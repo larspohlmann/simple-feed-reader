@@ -157,22 +157,26 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
   middle whatever the engine rounds. The row's other items centre on it;
   one that should not (a column that stays at the top) says `align-self: start`. The slot gives up its
   own end margin. The slot must share a flex line with its text, in a row direction. Bare text (a
-  chip's label, an `<app-button>`'s projected text) has no selector: `$text: null` lines the whole row
-  up on the baseline instead.
+  chip's label, an `<app-button>`'s projected text), a form field and a text whose edges are not plain
+  lines (a clamped excerpt, a flex box) have no selector: `$text: null` lines the whole row up on the
+  baseline instead.
+- **Every named text is trimmed** to its cap and baseline (`text-box: trim-both cap alphabetic`) and gets
+  what the trim took back as block margin, `(1lh - 1cap) / 2`, measured in its own font (#2612): its cap
+  centres where its line box did, and the row keeps its height. The text must be a block the trim reaches
+  (not a flex or grid box; space its children with margins), and it clips only inline
+  (`overflow-x: clip`): `overflow: hidden` would cut the ascenders and descenders that leave the cap box.
+  A text that sets its own block margin would undo the half-leading.
 - `box($inset, $slot, $text)`: a boxed note or a pill whose block padding is `$inset` (a bare `0` is
   fine); its side padding and icon gap are one lead space, `lead-space($inset)` = `$inset + (1lh - 1cap) / 2`,
   declared on the row as `--icon-lead-space`. With `$gap:` when items follow the text: only the icon gets
   the lead space (`lead-gap($gap)` is its end margin), the rest stay `$gap` apart.
-- A `box()` row with text trims that text to its cap and baseline (`text-box: trim-both cap alphabetic`)
-  and pads the lead space all round, so the text centres on the row in any font and the row keeps its
-  height (#2612). Padding of its own on such a row, or none, would undo that. The trimmed text clips only inline
-  (`overflow-x: clip`): `overflow: hidden` would cut the ascenders and descenders that leave the cap box.
 - An icon taller than the line keeps its clearance: `box` takes its size as `$slot-size:`, and a row outside
   it pads with `clearance($inset, $size)`; one line is then the icon plus the inset twice.
 - `fixed-row($height, $slot, $text)`: a row or chip whose height is set, not grown by its text (a
   sidebar row, a min-height chip); side padding and gap are `space($height)` = `($height - 1cap) / 2`
-  (`fixed-lead-space($height)` declares it alone), and the text sits `line-offset($height)` =
-  `($height - 1lh) / 2` from the top, where centring put it. `$gap:` as for `box`. The sidebar's `label-x`
+  (`fixed-lead-space($height)` declares it alone), and the trimmed text's block margin is `space($height)`,
+  so its cap centres in the row. A `first-line()` row at least `$height` tall (a head beside taller
+  buttons) passes `$height` as its third argument for the same margin. `$gap:` as for `box`. The sidebar's `label-x`
   derives where a row's label starts from the same `space()`.
 - `centred-line`: a row with a min-height that wraps keeps its single line centred in it.
 - `alone($slot)`: a glyph with no text beside it (an icon-only button) takes its own box back, centred,
