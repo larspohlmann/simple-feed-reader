@@ -1245,7 +1245,7 @@
       "joined": "inscription {{age}}",
       "statFeeds": "Flux",
       "statTags": "Étiquettes",
-      "staleShort": "{{count}} en retard",
+      "staleShort": "{{count}} non actualisés",
       "dangerZone": "Zone de danger",
       "deleteTitle": "Supprimer le compte",
       "deleteDesc": "Supprime le compte et tout ce qui lui appartient. Cette action est irréversible."
