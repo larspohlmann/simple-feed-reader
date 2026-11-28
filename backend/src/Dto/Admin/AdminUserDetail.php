@@ -10,15 +10,9 @@ namespace App\Dto\Admin;
  */
 final readonly class AdminUserDetail
 {
-    /**
-     * @param list<AdminUserTag> $tags
-     * @param list<AdminUserSubscription> $subscriptions
-     */
     public function __construct(
         public AdminUserAccount $user,
         public AdminUserFootprint $footprint,
-        public array $tags,
-        public array $subscriptions,
         public AdminUserLimits $limits,
     ) {
     }

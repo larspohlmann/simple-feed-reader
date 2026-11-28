@@ -1,0 +1,34 @@
+@use 'sass:list';
+@use 'sass:map';
+
+$tones: (
+  neutral: (
+    var(--surface-0),
+    var(--text-secondary),
+  ),
+  success: (
+    var(--bg-success),
+    var(--success),
+  ),
+  warning: (
+    var(--bg-warning),
+    var(--warning),
+  ),
+  danger: (
+    var(--bg-danger),
+    var(--danger),
+  ),
+);
+
+@mixin shape {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-sm);
+}
+
+@mixin tone($name) {
+  $pair: map.get($tones, $name);
+
+  background: list.nth($pair, 1);
+  color: list.nth($pair, 2);
+}

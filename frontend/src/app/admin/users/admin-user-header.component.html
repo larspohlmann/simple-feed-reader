@@ -1,0 +1,56 @@
+@let d = detail();
+<div class="top">
+  <app-avatar size="md" [name]="d.user.email" [toneSeed]="d.user.email" />
+  <div class="identity">
+    <h2 class="email" [attr.title]="d.user.email">{{ d.user.email }}</h2>
+    <p class="sub">
+      <span class="badge" [attr.data-s]="d.user.status">{{
+        'admin.status.' + d.user.status | transloco
+      }}</span>
+      @if (d.footprint.dormant) {
+        <span class="badge dormant">{{ 'admin.detail.dormant' | transloco }}</span>
+      }
+      <span class="facts">{{ roleLabel() }} · {{ languageName() }} · {{ joinedLabel() }}</span>
+    </p>
+  </div>
+  <div class="actions">
+    <ng-content select="[headerActions]" />
+  </div>
+</div>
+
+<dl class="stats">
+  <div class="stat" data-stat="feeds">
+    <dt>{{ 'admin.detail.statFeeds' | transloco }}</dt>
+    <dd>
+      <span class="value"
+        >{{ d.footprint.feedsCount }} <small>/ {{ d.footprint.feedsLimit }}</small></span
+      >
+      <span class="meter" aria-hidden="true"
+        ><span class="meter-fill" [style.width.%]="meterShare()"></span
+      ></span>
+      @if (d.footprint.staleFeedsCount > 0) {
+        <span class="stale">{{
+          'admin.detail.staleShort' | transloco: { count: d.footprint.staleFeedsCount }
+        }}</span>
+      }
+    </dd>
+  </div>
+  <div class="stat" data-stat="tags">
+    <dt>{{ 'admin.detail.statTags' | transloco }}</dt>
+    <dd>
+      <span class="value">{{ d.footprint.tagsCount }}</span>
+    </dd>
+  </div>
+  <div class="stat" data-stat="last-login">
+    <dt>{{ 'admin.lastLogin' | transloco }}</dt>
+    <dd>
+      <span class="value">{{ lastLoginLabel() }}</span>
+    </dd>
+  </div>
+  <div class="stat" data-stat="last-refresh">
+    <dt>{{ 'admin.detail.lastRefresh' | transloco }}</dt>
+    <dd>
+      <span class="value">{{ lastRefreshLabel() }}</span>
+    </dd>
+  </div>
+</dl>

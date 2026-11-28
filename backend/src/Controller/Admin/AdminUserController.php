@@ -70,10 +70,7 @@ final readonly class AdminUserController
         $user = $this->users->getById($id);
         $userId = $user->requireId();
 
-        // Loaded once and passed to every mapper: the subscription x tag join is this endpoint's heaviest query.
-        $subscriptions = AdminUserJson::positionOrdered(
-            $this->subscriptions->findForUserWithTags($userId, SubscriptionSet::All),
-        );
+        $subscriptions = $this->subscriptions->findForUserWithTags($userId, SubscriptionSet::All);
         $tags = $this->tags->findForUser($userId);
         $footprint = $this->statistics->forUser($user, $subscriptions, $tags);
         $identities = $this->identities->providersByUserId([$user])[$userId] ?? [];
@@ -81,8 +78,6 @@ final readonly class AdminUserController
         return new JsonResponse(new AdminUserDetail(
             user: AdminUserJson::account($user, $identities),
             footprint: AdminUserJson::footprint($footprint),
-            tags: AdminUserJson::tags($tags, $subscriptions),
-            subscriptions: AdminUserJson::subscriptions($subscriptions),
             limits: AdminUserJson::limits($user),
         ));
     }
