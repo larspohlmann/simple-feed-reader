@@ -120,12 +120,17 @@ $-tiers: (
     content: '';
     position: absolute;
     inset: -1px;
-    padding: 1px;
+    border: 1px solid transparent;
     border-radius: inherit;
     pointer-events: none;
     background: -tier-token($tier, gradient) border-box;
-    mask:
-      linear-gradient(#000 0 0) content-box exclude,
-      linear-gradient(#000 0 0);
+    background-clip: border-area;
+
+    // iOS WebKit drops a mask while repainting scrolled tiles, flooding the host with the rim (#2638).
+    @supports not (background-clip: border-area) {
+      mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+    }
   }
 }

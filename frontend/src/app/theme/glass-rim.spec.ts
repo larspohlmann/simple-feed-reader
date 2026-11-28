@@ -180,16 +180,30 @@ describe('ring', () => {
     });
   });
 
-  it('paints the rim on an ::after masked to the border area', () => {
-    expect(PROBED['.dot::after']).toEqual({
+  const [unconditional, withoutBorderArea] = compile(
+    `@use 'glass-rim'; .dot { @include glass-rim.ring(var(--border-strong), control); }`,
+  )
+    .split('@supports not (background-clip: border-area)')
+    .map(rulesBySelector);
+
+  it('clips the rim of an ::after to its transparent border, with no mask', () => {
+    expect(unconditional['.dot::after']).toEqual({
       content: '""',
       position: 'absolute',
       inset: '-1px',
-      padding: '1px',
+      border: '1px solid transparent',
       'border-radius': 'inherit',
       'pointer-events': 'none',
       background: rim('rim-control-'),
-      mask: 'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
+      'background-clip': 'border-area',
+    });
+  });
+
+  it('masks the rim to the border only where border-area is missing', () => {
+    expect(withoutBorderArea).toEqual({
+      '.dot::after': {
+        mask: 'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
+      },
     });
   });
 

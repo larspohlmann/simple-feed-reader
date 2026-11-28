@@ -31,6 +31,12 @@ const EXEMPT: readonly Exemption[] = [
     reason: 'the rim itself: its ::after paints over this transparent border',
   },
   {
+    file: 'app/theme/_glass-rim.scss',
+    selector: '&::after',
+    reason:
+      'the ring’s ::after: background-clip: border-area paints the rim into this transparent border',
+  },
+  {
     file: 'app/shared/color-field/color-field.component.scss',
     selector: '.swatch',
     reason: 'a 2px selection ring around a user colour, not chrome',
