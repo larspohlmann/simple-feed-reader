@@ -67,11 +67,6 @@ export class AdminUserLimitsComponent {
     () => trialDaysRemaining(this.detail().limits.trialEndsAt) ?? 0,
   );
 
-  /** A suspended account whose trial has ended was suspended by the trial, not by an admin. */
-  protected readonly suspendedByTrial = computed(
-    () => this.detail().user.status === 'suspended' && this.trialState() === 'expired',
-  );
-
   protected readonly trialDescriptionKey = computed(() => {
     switch (this.trialState()) {
       case 'none':
@@ -79,7 +74,8 @@ export class AdminUserLimitsComponent {
       case 'active':
         return 'admin.detail.trialActiveDesc';
       case 'expired':
-        return this.suspendedByTrial()
+        // An expired trial on a suspended account means the trial did the suspending.
+        return this.detail().user.status === 'suspended'
           ? 'admin.detail.trialSuspendedDesc'
           : 'admin.detail.trialExpiredDesc';
     }
@@ -92,9 +88,10 @@ export class AdminUserLimitsComponent {
 
   protected readonly trialActionKey = computed(() => trialActionKeys[this.trialState()]);
 
-  protected readonly trialDaysValid = computed(() => {
+  protected readonly validTrialDays = computed(() => {
     const days = this.trialDays();
-    return days !== null && Number.isInteger(days) && days >= 1 && days <= maxTrialDays;
+    const isValid = days !== null && Number.isInteger(days) && days >= 1 && days <= maxTrialDays;
+    return isValid ? days : null;
   });
 
   protected readonly maxFeedsValid = computed(() => {
@@ -113,8 +110,8 @@ export class AdminUserLimitsComponent {
   }
 
   protected startTrial(): void {
-    const days = this.trialDays();
-    if (days === null || !this.trialDaysValid()) return;
+    const days = this.validTrialDays();
+    if (days === null) return;
     this.trialStarted.emit(days);
   }
 

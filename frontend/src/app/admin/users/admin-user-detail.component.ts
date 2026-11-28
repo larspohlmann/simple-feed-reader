@@ -140,19 +140,7 @@ export class AdminUserDetailComponent {
     return formatLongDate(iso, this.language.lang());
   }
 
-  approvedLabel(iso: string | null): string {
-    return this.formatDateOrNever(iso, 'admin.detail.neverApproved');
-  }
-
-  loginLabel(iso: string | null): string {
-    return this.formatDateOrNever(iso, 'admin.neverLoggedIn');
-  }
-
-  lastRefreshLabel(iso: string | null): string {
-    return this.formatDateOrNever(iso, 'admin.detail.neverRefreshed');
-  }
-
-  private formatDateOrNever(iso: string | null, neverKey: string): string {
+  formatDateOrNever(iso: string | null, neverKey: string): string {
     return formatDateOr(iso, this.language.lang(), this.i18n.translate(neverKey));
   }
 

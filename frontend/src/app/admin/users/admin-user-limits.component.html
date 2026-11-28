@@ -1,5 +1,5 @@
-@let limits = detail().limits;
 @let defaultLimit = detail().footprint.feedsLimit;
+@let isCustomLimit = detail().limits.maxSubscriptions !== null;
 <app-settings-row
   data-row="trial"
   [stackable]="true"
@@ -28,7 +28,7 @@
     (input)="readTrialDays($event)"
   />
   <span class="unit">{{ 'admin.detail.trialDaysUnit' | transloco }}</span>
-  <app-button size="sm" [disabled]="!trialDaysValid()" (click)="startTrial()">
+  <app-button size="sm" [disabled]="validTrialDays() === null" (click)="startTrial()">
     {{ trialActionKey() | transloco }}
   </app-button>
   @if (trialState() !== 'none') {
@@ -43,12 +43,12 @@
   [stackable]="true"
   [title]="'admin.detail.feedLimitTitle' | transloco"
   [description]="
-    limits.maxSubscriptions === null
-      ? ('admin.detail.feedLimitDefaultDesc' | transloco: { limit: defaultLimit })
-      : ('admin.detail.feedLimitCustomDesc' | transloco)
+    isCustomLimit
+      ? ('admin.detail.feedLimitCustomDesc' | transloco)
+      : ('admin.detail.feedLimitDefaultDesc' | transloco: { limit: defaultLimit })
   "
 >
-  @if (limits.maxSubscriptions !== null) {
+  @if (isCustomLimit) {
     <span rowTitleTip class="pill" data-tone="neutral">{{
       'admin.detail.customPill' | transloco
     }}</span>
@@ -57,7 +57,7 @@
     type="number"
     class="number-field"
     min="1"
-    [placeholder]="limits.maxSubscriptions === null ? defaultLimit : ''"
+    [placeholder]="isCustomLimit ? '' : defaultLimit"
     [value]="maxFeedsSeed() ?? ''"
     [attr.aria-label]="'admin.detail.feedLimitTitle' | transloco"
     (input)="readMaxFeeds($event)"
@@ -65,7 +65,7 @@
   <app-button size="sm" [disabled]="!maxFeedsValid()" (click)="saveLimit()">
     {{ 'admin.detail.saveLimit' | transloco }}
   </app-button>
-  @if (limits.maxSubscriptions !== null) {
+  @if (isCustomLimit) {
     <app-button size="sm" variant="ghost" (click)="limitSaved.emit(null)">
       {{ 'admin.detail.resetLimit' | transloco }}
     </app-button>

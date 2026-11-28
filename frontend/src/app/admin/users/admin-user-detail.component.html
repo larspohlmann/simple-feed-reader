@@ -3,14 +3,18 @@
 </a>
 
 <app-settings-stack>
-  @if (error()) {
+  @if (error() || !detail()) {
     <app-settings-group icon="person" [title]="'admin.detail.title' | transloco">
-      <app-error-banner
-        class="state"
-        [message]="error()!.detail || error()!.title"
-        [actionLabel]="'admin.retry' | transloco"
-        (action)="load()"
-      />
+      @if (error(); as loadError) {
+        <app-error-banner
+          class="state"
+          [message]="loadError.detail || loadError.title"
+          [actionLabel]="'admin.retry' | transloco"
+          (action)="load()"
+        />
+      } @else {
+        <app-skeleton class="state" [label]="'admin.loadingUser' | transloco" [rows]="5" />
+      }
     </app-settings-group>
   } @else if (detail(); as d) {
     @if (actionError()) {
@@ -63,13 +67,19 @@
         <span class="value">{{ formatDate(d.user.createdAt) }}</span>
       </app-settings-row>
       <app-settings-row [title]="'admin.detail.approved' | transloco">
-        <span class="value">{{ approvedLabel(d.user.approvedAt) }}</span>
+        <span class="value">{{
+          formatDateOrNever(d.user.approvedAt, 'admin.detail.neverApproved')
+        }}</span>
       </app-settings-row>
       <app-settings-row [title]="'admin.lastLogin' | transloco">
-        <span class="value">{{ loginLabel(d.user.lastLoginAt) }}</span>
+        <span class="value">{{
+          formatDateOrNever(d.user.lastLoginAt, 'admin.neverLoggedIn')
+        }}</span>
       </app-settings-row>
       <app-settings-row [title]="'admin.detail.lastRefresh' | transloco">
-        <span class="value">{{ lastRefreshLabel(d.footprint.lastRefreshAt) }}</span>
+        <span class="value">{{
+          formatDateOrNever(d.footprint.lastRefreshAt, 'admin.detail.neverRefreshed')
+        }}</span>
       </app-settings-row>
       @if (d.user.identities.length) {
         <app-settings-row [title]="'admin.detail.identities' | transloco">
@@ -90,9 +100,5 @@
         </app-settings-row>
       </app-settings-group>
     }
-  } @else {
-    <app-settings-group icon="person" [title]="'admin.detail.title' | transloco">
-      <app-skeleton class="state" [label]="'admin.loadingUser' | transloco" [rows]="5" />
-    </app-settings-group>
   }
 </app-settings-stack>
