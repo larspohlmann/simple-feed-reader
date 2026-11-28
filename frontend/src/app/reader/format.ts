@@ -90,17 +90,23 @@ export function relativeTimeUntil(iso: string, locale = 'en', now: Date = new Da
   return relativeFormatter(locale, 'short').format(value, unit);
 }
 
+/** One formatter per locale, not one per call: an `Intl.DateTimeFormat`
+ *  resolves locale data, and these labels render from a template (re-read on
+ *  every change-detection pass). Mirrors `relativeFormatters` above. */
+const longDateFormatters = new Map<string, Intl.DateTimeFormat>();
+const longDateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /** A localised long date (e.g. "July 22, 2026" / "22. Juli 2026"). */
 export function formatLongDate(iso: string, locale = 'en'): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(date);
+  let formatter = longDateFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'long' });
+    longDateFormatters.set(locale, formatter);
+  }
+  return formatter.format(date);
 }
-
-/** One formatter per locale, not one per call: an `Intl.DateTimeFormat`
- *  resolves locale data, and this label renders from a template (re-read on
- *  every change-detection pass). Mirrors `relativeFormatters` above. */
-const longDateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
 
 /** A localised long date with a HH:MM clock time, browser timezone — for a
  *  diagnostic timestamp where the exact minute of a fetch attempt matters. */
