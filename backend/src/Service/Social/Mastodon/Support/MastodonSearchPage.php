@@ -53,7 +53,7 @@ final class MastodonSearchPage
         }
 
         $statuses = array_values($statusesById);
-        usort($statuses, static fn (JsonNodeModel $left, JsonNodeModel $right): int => MastodonTimelinePage::compareIds(
+        usort($statuses, static fn (JsonNodeModel $left, JsonNodeModel $right): int => MastodonIds::compare(
             $right->string('id') ?? '',
             $left->string('id') ?? '',
         ));

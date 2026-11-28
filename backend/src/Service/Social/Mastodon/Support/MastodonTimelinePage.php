@@ -268,26 +268,12 @@ final class MastodonTimelinePage
     /** @param list<JsonNodeModel> $statuses */
     private static function pickNewestId(array $statuses): ?string
     {
-        $newest = null;
-        foreach ($statuses as $status) {
-            $id = $status->string('id');
-            if (null !== $id && (null === $newest || self::isHigherId($id, $newest))) {
-                $newest = $id;
-            }
-        }
+        $ids = array_values(array_filter(
+            array_map(static fn (JsonNodeModel $status): ?string => $status->string('id'), $statuses),
+            \is_string(...),
+        ));
 
-        return $newest;
-    }
-
-    /** Ids are digit strings that may outgrow an int: compare by length, then digit by digit. */
-    public static function compareIds(string $id, string $other): int
-    {
-        return \strlen($id) <=> \strlen($other) ?: strcmp($id, $other);
-    }
-
-    private static function isHigherId(string $id, string $than): bool
-    {
-        return self::compareIds($id, $than) > 0;
+        return [] === $ids ? null : MastodonIds::newest($ids);
     }
 
     private function __construct()
