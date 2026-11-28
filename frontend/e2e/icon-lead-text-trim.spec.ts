@@ -1,11 +1,11 @@
-import { expect, Locator, Page } from '@playwright/test';
+import { expect, Locator } from '@playwright/test';
 import { DESKTOP, measureFirstLine, settle, Setup, Surface, test } from './support/first-line';
-import { entryWire } from './support/reader';
+import { centreY } from './support/geometry';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import {
+  COUNTED_ENTRY,
   MAGAZINE,
   ONE_ENTRY,
-  ORGANISE,
   PAYWALLED_BODY,
   POST,
   stubArticle,
@@ -13,8 +13,8 @@ import {
 } from './support/icon-rows';
 
 /**
- * #2612: a `box()` row trims its text to cap and baseline and pads the lead space all round, so the text
- * centres on the row in any font and the row keeps the height it had untrimmed.
+ * #2612: every text beside an icon-lead slot is trimmed to cap and baseline and gets its half-leading
+ * back as margin, so its cap centres where its line box did and the row keeps its untrimmed height.
  */
 const CENTRE_TOLERANCE = 0.25;
 const HEIGHT_TOLERANCE = 0.1;
@@ -38,36 +38,57 @@ const WARNING: Surface = {
   path: '/?subscription=1&entry=1',
 };
 
-/** The row's height as it renders, then with the text untrimmed and the row padded by `inset` only. */
+/** The row's height as it renders, then with its texts untrimmed and their margins gone. */
 async function measureHeights(
   row: Locator,
   text: string,
-  inset: string,
 ): Promise<{ trimmed: number; untrimmed: number }> {
   const trimmed = (await row.boundingBox())!.height;
-  const untrimmed = await row.evaluate(
-    (element, { textSelector, blockInset }) => {
-      const style = document.createElement('style');
-      const rowSelector = '[data-untrim-row]';
-      element.setAttribute('data-untrim-row', '');
-      const texts = textSelector
-        .split(',')
-        .map((selector) => `${rowSelector} ${selector.trim()}`)
-        .join(', ');
-      style.textContent = `${rowSelector} { padding-block: ${blockInset} !important; } ${texts} { text-box: none !important; }`;
-      document.head.append(style);
-      const height = element.getBoundingClientRect().height;
-      style.remove();
-      element.removeAttribute('data-untrim-row');
-      return height;
-    },
-    { textSelector: text, blockInset: inset },
-  );
+  const untrimmed = await row.evaluate((element, textSelector) => {
+    const style = document.createElement('style');
+    const rowSelector = '[data-untrim-row]';
+    element.setAttribute('data-untrim-row', '');
+    const texts = textSelector
+      .split(',')
+      .map((selector) => `${rowSelector} ${selector.trim()}`)
+      .join(', ');
+    style.textContent = `${texts} { text-box: none !important; margin-block: 0 !important; }`;
+    document.head.append(style);
+    const height = element.getBoundingClientRect().height;
+    style.remove();
+    element.removeAttribute('data-untrim-row');
+    return height;
+  }, text);
   return { trimmed, untrimmed };
 }
 
+const LIKES: Surface = { ...MAGAZINE, stub: (page) => stubMagazine(page, [COUNTED_ENTRY]) };
+
+const DISCOVER: Surface = {
+  viewport: DESKTOP,
+  stub: async (page) => {
+    await stubMagazine(page, ONE_ENTRY);
+    await page.route('**/api/catalog', (route) =>
+      route.fulfill({
+        json: {
+          categories: [
+            {
+              id: 1,
+              name: 'Science',
+              icon: 'memory',
+              color: '#3b82f6',
+              feeds: [{ id: 100, title: 'A feed', description: 'A feed', subscribed: false }],
+            },
+          ],
+        },
+      }),
+    );
+  },
+  path: '/discover',
+};
+
 for (const setup of SETUPS) {
-  test.describe(`a box() row's text, ${setup.theme} at ${setup.step}%`, () => {
+  test.describe(`an icon-lead text, ${setup.theme} at ${setup.step}%`, () => {
     test('a tag pill centres its name on the pill and keeps its height', async ({
       openSurface,
     }) => {
@@ -87,11 +108,55 @@ for (const setup of SETUPS) {
         `${label}: the name's cap middle ${capMiddle} against the pill centre ${box.y + box.height / 2}`,
       ).toBeLessThanOrEqual(CENTRE_TOLERANCE);
 
-      const { trimmed, untrimmed } = await measureHeights(pill, '> .name', 'var(--space-0)');
+      const { trimmed, untrimmed } = await measureHeights(pill, '> .name');
       expect(
         Math.abs(trimmed - untrimmed),
         `${label}: pill height ${trimmed} against untrimmed ${untrimmed}`,
       ).toBeLessThanOrEqual(HEIGHT_TOLERANCE);
+    });
+
+    test('a like count puts its thumb level with the star and keeps its height', async ({
+      openSurface,
+    }) => {
+      const page = await openSurface(setup, LIKES);
+      const like = page.locator('app-entry-like button').first();
+      await expect(like.locator('.count')).toBeVisible();
+      await settle(page, setup.theme);
+
+      const actions = page.locator('app-entry-actions').first();
+      const [thumb, star] = await Promise.all([
+        centreY(like.locator('app-icon')),
+        centreY(actions.locator('app-icon').filter({ hasText: /^star$/ })),
+      ]);
+      const label = `${setup.theme} at ${setup.step}%`;
+      expect(
+        Math.abs(thumb - star),
+        `${label}: the thumb centre ${thumb} against the star centre ${star}`,
+      ).toBeLessThanOrEqual(HEIGHT_TOLERANCE);
+
+      const { trimmed, untrimmed } = await measureHeights(like, '> .count');
+      expect(
+        Math.abs(trimmed - untrimmed),
+        `${label}: like row height ${trimmed} against untrimmed ${untrimmed}`,
+      ).toBeLessThanOrEqual(HEIGHT_TOLERANCE);
+    });
+
+    test('a discover category title centres its cap on the action buttons', async ({
+      openSurface,
+    }) => {
+      const page = await openSurface(setup, DISCOVER);
+      const head = page.locator('.cat-head').first();
+      await expect(head.locator('.cat-act button').first()).toBeVisible();
+      await settle(page, setup.theme);
+
+      const [{ capMiddle }, action] = await Promise.all([
+        measureFirstLine({ icon: head.locator('.cat-ico'), firstLine: head.locator('h2') }),
+        centreY(head.locator('.cat-act button').first()),
+      ]);
+      expect(
+        Math.abs(capMiddle - action),
+        `${setup.theme} at ${setup.step}%: the title's cap middle ${capMiddle} against the action centre ${action}`,
+      ).toBeLessThanOrEqual(CENTRE_TOLERANCE);
     });
 
     test('a warning box keeps its height', async ({ openSurface }) => {
@@ -100,11 +165,7 @@ for (const setup of SETUPS) {
       await expect(box.locator('.warning-text')).toBeVisible();
       await settle(page, setup.theme);
 
-      const { trimmed, untrimmed } = await measureHeights(
-        box,
-        '> .warning-text, > .hint-text',
-        'var(--space-3)',
-      );
+      const { trimmed, untrimmed } = await measureHeights(box, '> .warning-text, > .hint-text');
       expect(
         Math.abs(trimmed - untrimmed),
         `${setup.theme} at ${setup.step}%: warning box height ${trimmed} against untrimmed ${untrimmed}`,
@@ -116,83 +177,13 @@ for (const setup of SETUPS) {
 const LONG_TAG_NAME =
   'A tag name long enough that its pill must cut it short with an ellipsis, psylocybin';
 
-const STUFF_TAG = [makeTag(9, 'Stuff', { icon: 'home' })];
-
-const ALL_PILLS: Surface = {
-  ...MAGAZINE,
-  stub: (page) =>
-    stubMagazine(
-      page,
-      [
-        entryWire({
-          id: 1,
-          title: 'One',
-          source: 'Heise',
-          isFavorite: true,
-          labels: [{ id: 1, name: 'Read later' }],
-          savedSearches: [{ id: 1, slug: 'psylocybin', term: 'psylocybin' }],
-        }),
-      ],
-      { tags: STUFF_TAG },
-    ),
-};
-
 const LONG_NAME_MAGAZINE: Surface = {
   ...MAGAZINE,
   stub: (page) => stubMagazine(page, ONE_ENTRY, { tags: [makeTag(9, LONG_TAG_NAME)] }),
 };
 
-const TRIMMED_SURFACES: [string, Surface, (page: Page) => Promise<void>, number][] = [
-  [
-    'the entry pills',
-    ALL_PILLS,
-    async (page) => {
-      for (const pill of ['.pill:has(app-tag-glyph)', '.pill.saved-search', '.pill.label']) {
-        await expect(page.locator(`app-entry-pills ${pill} .name`).first()).toBeVisible();
-      }
-    },
-    3,
-  ],
-  [
-    'the organise page',
-    ORGANISE,
-    async (page) => {
-      await page.getByRole('button', { name: 'Expand all' }).click();
-      await expect(page.locator('app-organise-feed-row .pill .name').first()).toBeVisible();
-    },
-    1,
-  ],
-];
-
-test.describe('trimmed text clips inline only', () => {
+test.describe('a trimmed text clips inline only', () => {
   const setup: Setup = { theme: 'classic', step: 100 };
-
-  for (const [name, surface, open, names] of TRIMMED_SURFACES) {
-    test(`no trimmed element on ${name} clips vertically, so ascenders and descenders show`, async ({
-      openSurface,
-    }) => {
-      const page = await openSurface(setup, surface);
-      await open(page);
-      await settle(page, setup.theme);
-
-      const trimmed = await page.evaluate(() =>
-        [...document.querySelectorAll('*')]
-          .filter((element) => getComputedStyle(element).textBoxTrim !== 'none')
-          .map((element) => ({
-            name: `${element.tagName.toLowerCase()}.${element.className}`,
-            overflowY: getComputedStyle(element).overflowY,
-          })),
-      );
-      const trimmedNames = trimmed.filter(({ name: trimmedName }) => trimmedName === 'span.name');
-      expect(trimmedNames.length, 'the name elements the guard must see').toBeGreaterThanOrEqual(
-        names,
-      );
-      expect(
-        trimmed.filter(({ overflowY }) => overflowY !== 'visible'),
-        'trimmed elements with a vertical clip',
-      ).toEqual([]);
-    });
-  }
 
   test('a long tag name still truncates', async ({ openSurface }) => {
     const page = await openSurface(setup, LONG_NAME_MAGAZINE);

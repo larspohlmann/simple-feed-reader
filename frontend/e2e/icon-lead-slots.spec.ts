@@ -22,7 +22,8 @@ import {
   stubSuggestedTags,
   UNLIKABLE_ENTRY,
 } from './support/icon-rows';
-import { stubOneFeedReader } from './support/reader';
+import { entryWire, stubOneFeedReader } from './support/reader';
+import { makeTag } from '../src/app/reader/testing/tag.factory';
 import { MENU_FINE, openAccountMenu } from './support/menu-rows';
 
 /**
@@ -42,6 +43,15 @@ const LIKED_AND_UNLIKABLE: EntryDto[] = [
   COUNTED_ENTRY,
   { ...UNLIKABLE_ENTRY, id: 2, title: 'Two' },
 ];
+
+const ALL_PILLS_ENTRY = entryWire({
+  id: 1,
+  title: 'One',
+  source: 'Heise',
+  isFavorite: true,
+  labels: [{ id: 1, name: 'Read later' }],
+  savedSearches: [{ id: 1, slug: 'psylocybin', term: 'psylocybin' }],
+});
 
 const SURFACES: SlotSurface[] = [
   {
@@ -69,10 +79,25 @@ const SURFACES: SlotSurface[] = [
     ],
   },
   {
+    name: 'the entry pills',
+    ...MAGAZINE,
+    stub: (page) =>
+      stubMagazine(page, [ALL_PILLS_ENTRY], { tags: [makeTag(9, 'Stuff', { icon: 'home' })] }),
+    open: async (page) => {
+      for (const pill of ['.pill:has(app-tag-glyph)', '.pill.saved-search', '.pill.label']) {
+        await expect(page.locator(`app-entry-pills ${pill} .name`).first()).toBeVisible();
+      }
+    },
+    expected: ['app-entry-pills .pill > app-tag-glyph'],
+  },
+  {
     name: 'organise',
     ...ORGANISE,
-    open: (page) => expect(page.getByRole('button', { name: 'New tag' })).toBeVisible(),
-    expected: ['button.sm > app-icon'],
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Expand all' }).click();
+      await expect(page.locator('app-organise-feed-row .pill .name').first()).toBeVisible();
+    },
+    expected: ['button.sm > app-icon', 'app-organise-feed-row .pill > app-tag-glyph'],
   },
   {
     name: 'organise health',
@@ -112,6 +137,27 @@ const SURFACES: SlotSurface[] = [
   },
 ];
 
+/** An element `text-box` trims, as it renders. */
+interface TrimmedReport {
+  name: string;
+  display: string;
+  overflowY: string;
+}
+
+/** Every element on the page whose `text-box` trims it. */
+async function findTrimmedTexts(page: Page): Promise<TrimmedReport[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('*')]
+      .filter((element) => getComputedStyle(element).textBoxTrim !== 'none')
+      .filter((element) => element.getClientRects().length > 0)
+      .map((element) => ({
+        name: [element.tagName.toLowerCase(), ...element.classList].join('.'),
+        display: getComputedStyle(element).display,
+        overflowY: getComputedStyle(element).overflowY,
+      })),
+  );
+}
+
 const POINTERS = [
   { pointer: 'fine', viewport: DESKTOP, touch: false },
   { pointer: 'coarse', viewport: PHONE, touch: true },
@@ -146,6 +192,15 @@ for (const surface of SURFACES) {
         expectNear(slot.strutBlockSize, slot.capHeight, `${slot.selector} strut against the cap`);
         expect(slot.display, `${slot.selector} display`).toBe('flex');
         if (slot.hasText) expect(slot.alignSelf, `${slot.selector} align-self`).toBe('baseline');
+      }
+
+      const trimmed = await findTrimmedTexts(page);
+      expect(trimmed.length, 'trimmed texts found').toBeGreaterThan(0);
+      for (const text of trimmed) {
+        expect(text.overflowY, `${text.name} trimmed, so it clips inline only`).toBe('visible');
+        expect(text.display, `${text.name} trimmed, so a block the trim reaches`).not.toMatch(
+          /flex|grid/,
+        );
       }
     });
   }

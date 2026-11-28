@@ -1099,10 +1099,18 @@ for (const setup of SETUPS) {
 
       const row = byline(page, 3);
       await expect(row.locator('app-avatar')).toHaveCount(0);
-      const [line, author] = await Promise.all([boxOf(row), boxOf(row.locator('.author'))]);
+      const [line, author, authorLine] = await Promise.all([
+        boxOf(row),
+        boxOf(row.locator('.author')),
+        measureToken(row.locator('.author'), '1lh'),
+      ]);
       expectNear(author.x, line.x, 'the author against the byline start');
-      expectNear(author.y, line.y, 'the author against the byline top');
-      expectNear(author.height, line.height, 'the author against the byline height');
+      expectNear(
+        author.y + author.height / 2,
+        line.y + line.height / 2,
+        'the author cap centre against the byline centre',
+      );
+      expectNear(line.height, authorLine, 'the byline against one author line');
     });
 
     test('the other byline items stand a space token apart', async ({ openSurface }) => {
