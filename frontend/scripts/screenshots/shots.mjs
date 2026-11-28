@@ -1,19 +1,22 @@
 // Captures the docs/screenshots set against the dev stack. See README.md next to this file.
 //
 //   node --env-file=.env.screenshots shots.mjs [set|shot ...]
-//   sets: public, admin, library, trending, social, listening, all
+//   sets: public, admin, library, trending, social, collections, listening, all
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  AIRY,
   apiGet,
   articles,
   BASE,
+  LABELS_STATE,
+  LABEL_NAMES,
   leaveOutDistressingNews,
   PHONE,
+  RAW,
   seedSettings,
   settle,
   signIn,
@@ -22,7 +25,6 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DOCS = join(HERE, '..', '..', '..', 'docs', 'screenshots');
-const RAW = join(tmpdir(), 'sfr-screenshots');
 mkdirSync(RAW, { recursive: true });
 
 const DESKTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 4 / 3 };
@@ -386,6 +388,28 @@ const podcastTag = () => {
     throw new Error('The listening set needs PODCAST_TAG (see podcast-setup.mjs)');
   return `/?tag=${process.env.PODCAST_TAG}`;
 };
+// The labels come from labels-setup.mjs, which records the ids it created.
+const labelPath = (name) => {
+  if (!existsSync(LABELS_STATE)) {
+    throw new Error('The collections set needs labels-setup.mjs setup');
+  }
+  const { labelIds } = JSON.parse(readFileSync(LABELS_STATE, 'utf8'));
+  return `/?view=favorites&label=${labelIds[LABEL_NAMES.indexOf(name)]}`;
+};
+
+async function showFavoritesLabels(page) {
+  const toggle = page.getByRole('button', { name: 'Show or hide the labels in Favorites' });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await settle(page, 800);
+}
+
+async function openFavoritesExport(page) {
+  await page.getByRole('button', { name: 'Manage Favorites' }).first().click();
+  await page.getByRole('menuitem', { name: 'Export' }).click();
+  await page.getByRole('dialog', { name: 'Export Favorites' }).waitFor();
+  await settle(page, 800);
+}
+
 const magazine = { layout: 'magazine' };
 const classic = { themeName: 'classic' };
 const LEMMY_COMMUNITIES = '/?network=lemmy&feedKind=profile';
@@ -503,6 +527,19 @@ const SETS = {
     phone('mobile-for-you-light', '/?view=for-you', magazine),
     phone('mobile-search-dark', '/?q=ocean', { ...magazine, theme: 'dark' }),
   ],
+  // Shot with the labels borrowed (labels-setup.mjs).
+  get collections() {
+    return [
+      desktop('your-stream-light', '/?view=your-stream', magazine),
+      phone('mobile-your-stream-light', '/?view=your-stream', magazine),
+      desktop('settings-your-stream-light', '/settings/your-stream'),
+      desktop('favorites-labels-light', labelPath('Weekend'), {
+        ...magazine,
+        before: showFavoritesLabels,
+      }),
+      desktop('export-light', '/?view=favorites', { ...magazine, before: openFavoritesExport }),
+    ];
+  },
   // Shot with the Trending feeds borrowed (trending-setup.mjs); they crowd every other list.
   trending: [
     desktop('trending-light', '/?view=trending&window=day', magazine),
@@ -568,6 +605,7 @@ function selectShots(arguments_) {
   }
   const known = Object.keys(SETS)
     .filter((set) => set !== 'listening' || process.env.PODCAST_TAG)
+    .filter((set) => set !== 'collections' || existsSync(LABELS_STATE))
     .flatMap((set) => SETS[set]);
   return arguments_.flatMap((key) => {
     if (key in SETS) return SETS[key];
@@ -609,7 +647,7 @@ async function capture(browser, shot) {
   await page.addInitScript(seedSettings, { theme, layout, themeName });
   await leaveOutDistressingNews(page, { startAt: shot.startAt });
   await stubPreferences(page, {
-    magazineStyle: 'airy',
+    ...AIRY,
     ...(themeName ? { theme: themeName } : {}),
     ...shot.preferences,
   });
