@@ -98,16 +98,15 @@ final class BlueskyTimelinePage
             || $authorDid === $item->node('reply')->node('parent')->node('author')->string('did');
     }
 
-    /** As the official app: a reply shows when it answers the account itself or someone the account follows. */
+    /** A reply is listed alone, so it is kept only when it answers the account; a self-thread is folded. */
     private static function isShown(JsonNodeModel $item, string $accountDid): bool
     {
-        if (!$item->has('reply')) {
+        if (!$item->has('reply') || self::REPOST === $item->node('reason')->type()) {
             return true;
         }
-        $parentAuthor = $item->node('reply')->node('parent')->node('author');
 
-        return $accountDid === $parentAuthor->string('did')
-            || null !== $parentAuthor->node('viewer')->string('following');
+        return $accountDid === $item->node('reply')->node('parent')->node('author')->string('did')
+            || self::continuesOwnThread($item);
     }
 
     private static function parseEntry(JsonNodeModel $item): ?ParsedEntryModel

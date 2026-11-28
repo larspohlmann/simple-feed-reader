@@ -11,8 +11,6 @@ use App\Enum\SocialNetwork;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Outbound\Fetch\Model\ApiResponseModel;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
-use App\Service\Social\Mastodon\MastodonAccountApi;
-use App\Service\Social\Mastodon\MastodonApiClient;
 use App\Service\Social\Mastodon\Support\MastodonFeedIds;
 use App\Service\Social\Mastodon\Support\MastodonTimelinePage;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
@@ -55,19 +53,19 @@ final readonly class MastodonTimelineSource implements TimelineSourceInterface
 
         $answer = $accepted[0] ?? throw new \LogicException('A Mastodon timeline is read with one request.');
 
-        return self::pageFrom($answer);
+        return self::pageFrom($answer, $socialFeed->getSocialAccount()->getIdentity());
     }
 
     public function dropSession(SocialAccount $account): void
     {
     }
 
-    private static function pageFrom(ApiResponseModel $accepted): TimelinePageModel
+    private static function pageFrom(ApiResponseModel $accepted, string $accountIdentity): TimelinePageModel
     {
         $statuses = JsonNodeModel::parseNodes(json_decode($accepted->body, true))
             ?? throw new SocialNetworkUnreachableException('The Mastodon instance answered without a timeline.');
 
-        return MastodonTimelinePage::fromStatuses($statuses);
+        return MastodonTimelinePage::fromTimelineStatuses($statuses, $accountIdentity);
     }
 
     private static function listId(SocialFeed $socialFeed): string

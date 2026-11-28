@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Mastodon\Support;
 
-use App\Service\Social\Mastodon\Support\MastodonTimelinePage;
-
 final class MastodonIds
 {
     public static function atOrBefore(string $id, string $other): bool
     {
-        return MastodonTimelinePage::compareIds($id, $other) <= 0;
+        return self::compare($id, $other) <= 0;
     }
 
     /** @param non-empty-list<string> $ids */
@@ -18,11 +16,17 @@ final class MastodonIds
     {
         return array_reduce(
             $ids,
-            static fn (string $newest, string $id): string => MastodonTimelinePage::compareIds($id, $newest) > 0
+            static fn (string $newest, string $id): string => self::compare($id, $newest) > 0
                 ? $id
                 : $newest,
             $ids[0],
         );
+    }
+
+    /** Ids are digit strings that may outgrow an int: compare by length, then digit by digit. */
+    public static function compare(string $id, string $other): int
+    {
+        return \strlen($id) <=> \strlen($other) ?: strcmp($id, $other);
     }
 
     private function __construct()
