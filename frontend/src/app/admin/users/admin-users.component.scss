@@ -80,7 +80,7 @@ app-avatar {
 }
 
 a.email {
-  min-width: 0;
+  min-width: 6ch;
   overflow-x: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -103,7 +103,10 @@ a.email::after {
 }
 
 .badge {
-  flex-shrink: 0;
+  flex-shrink: 3;
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
   white-space: nowrap;
 
   @include pill.shape;
