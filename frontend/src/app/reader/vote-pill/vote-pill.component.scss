@@ -15,11 +15,11 @@
 }
 
 :host(:not(.bare)) .pill {
-  @include glass-rim.ring(var(--border-strong), control);
-
   min-height: var(--vote-pill-height);
   border-radius: var(--radius);
   color: inherit;
+
+  @include glass-rim.ring(var(--border-strong), control);
 }
 
 // The arrow is a hit area that sizes the pill, so its box counts in the line (not --icon-lead-self).
