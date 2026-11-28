@@ -21,8 +21,6 @@
 
 .filters .filter {
   flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-1);
   padding: var(--row-pad-y) var(--row-pad-x);
   font-size: var(--fs-sm);
   white-space: nowrap;
