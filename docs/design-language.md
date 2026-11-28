@@ -410,7 +410,9 @@ has none at and above the default and `0.92…0.52` (8 % per step) when dimming;
 dark rests at `0.85` at every step and dims 20 % per step to `0.25`, or a white
 picture outshines the dimmed text. One guarded rule in `styles/_base.scss`
 applies it as a `filter` to `img`, `video` and `iframe`, and squared to `audio`,
-whose light native chrome must recede harder than a photo. Dimming steps also
+whose light native chrome must recede harder than a photo. Dimming steps scale
+`--on-media-scrim` by the same factor, so a label over a picture (Open in reader,
+the Short badge) dims with it (#2622). Dimming steps also
 emit `--user-colour-brightness` (8 % per step, both themes) for any element
 carrying `.user-colour` (an inline colour the palette cannot reach, e.g. a tag
 glyph). To retune, edit the rate constants and `$ranges`
