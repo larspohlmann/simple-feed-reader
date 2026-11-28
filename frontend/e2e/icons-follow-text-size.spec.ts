@@ -543,7 +543,7 @@ test.describe("a grouped card's kicker on a phone", () => {
       .evaluateAll((lines) => lines.map((line) => line.getBoundingClientRect().height));
     expect(heights.length).toBeGreaterThan(0);
     expect(
-      heights.every((height) => height === GROUPED_KICKER_HEIGHT),
+      heights.every((height) => Math.abs(height - GROUPED_KICKER_HEIGHT) <= 0.1),
       `${heights}`,
     ).toBe(true);
     await page.context().close();

@@ -213,13 +213,16 @@ header {
 }
 
 .menu .who {
-  @include icon-lead.first-line('> app-user-avatar', '> .who-text');
-
   display: flex;
+  align-items: center;
   min-width: 0;
   padding: var(--space-3) var(--icon-lead-space);
   gap: var(--icon-lead-space);
   font-size: var(--fs-sm);
+}
+
+.menu .who > app-user-avatar {
+  flex-shrink: 0;
 }
 
 .menu .who-text {

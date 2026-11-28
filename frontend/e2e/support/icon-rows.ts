@@ -262,3 +262,17 @@ export async function stubSuggestedTags(page: Page): Promise<void> {
 export async function openTagPicker(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Edit feed' }).first().click();
 }
+
+/** A reader body that reports the article as paywalled, so its notice shows. */
+export const PAYWALLED_BODY = {
+  status: 'ok',
+  url: 'https://news.invalid/story',
+  title: 'The story',
+  byline: null,
+  siteName: 'news.invalid',
+  contentHtml: '<p>The free preview.</p>',
+  excerpt: null,
+  paywalled: true,
+  originalHero: null,
+  extractedAt: '2026-11-24T10:00:00+00:00',
+};

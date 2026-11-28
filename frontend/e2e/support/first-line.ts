@@ -1,6 +1,7 @@
 import {
   BrowserContext,
   expect,
+  type ElementHandle,
   Locator,
   Page,
   test as base,
@@ -22,7 +23,7 @@ export interface LeadParts {
 export interface FirstLineMeasure {
   iconCentre: number;
   capMiddle: number;
-  /** How many lines of the first line's height the text block spans. */
+  /** How many lines the text block spans. */
   lines: number;
 }
 
@@ -33,11 +34,13 @@ export interface Rect {
   height: number;
 }
 
-export function expectNear(actual: number, expected: number, label: string) {
-  expect(Math.abs(actual - expected), `${label}: ${actual} vs ${expected}`).toBeLessThanOrEqual(
-    TOLERANCE,
-  );
-}
+export const nearWithin =
+  (tolerance: number) => (actual: number, expected: number, label: string) =>
+    expect(Math.abs(actual - expected), `${label}: ${actual} vs ${expected}`).toBeLessThanOrEqual(
+      tolerance,
+    );
+
+export const expectNear = nearWithin(TOLERANCE);
 
 export function expectOnCapMiddle({ iconCentre, capMiddle }: FirstLineMeasure, label = 'icon') {
   expectNear(iconCentre, capMiddle, `${label} centre against the cap middle`);
@@ -83,7 +86,29 @@ export async function measureContentHeight(element: Locator): Promise<number> {
   });
 }
 
-/** Runs in the page: the first line's cap middle and line height, read before its first character. */
+/** The lines the text beside the icon spans, counted from its line boxes, whatever `text-box` trims. */
+async function countTextLines(host: Locator, icon: ElementHandle | null): Promise<number> {
+  return host.evaluate((element, iconElement) => {
+    const lines: { top: number; bottom: number }[] = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim() || iconElement?.contains(node)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        const middle = rect.top + rect.height / 2;
+        const line = lines.find(({ top, bottom }) => top <= middle && middle <= bottom);
+        if (line) {
+          line.top = Math.min(line.top, rect.top);
+          line.bottom = Math.max(line.bottom, rect.bottom);
+        } else lines.push({ top: rect.top, bottom: rect.bottom });
+      }
+    }
+    return lines.length;
+  }, icon);
+}
+
+/** Runs in the page: the first line's cap middle, read before its first character. */
 function readFirstLine(element: Element, iconElement: Element | null) {
   const findFirstText = (): Text => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -115,7 +140,6 @@ function readFirstLine(element: Element, iconElement: Element | null) {
   const cap = measureCapBefore(text, parent);
   return {
     capMiddle: cap.top + cap.height / 2,
-    lineHeight: parseFloat(getComputedStyle(parent).lineHeight),
   };
 }
 
@@ -128,19 +152,19 @@ export async function measureFirstLine({
   block = firstLine,
 }: LeadParts): Promise<FirstLineMeasure> {
   const iconHandle = await icon.elementHandle();
-  const [iconCentre, line, blockHeight] = await Promise.all([
+  const [iconCentre, line, lines] = await Promise.all([
     icon.evaluate((element) => {
       const box = element.getBoundingClientRect();
       return box.top + box.height / 2;
     }),
     firstLine.evaluate(readFirstLine, iconHandle),
-    measureContentHeight(block),
+    countTextLines(block, iconHandle),
   ]);
   await iconHandle?.dispose();
   return {
     iconCentre,
     capMiddle: line.capMiddle,
-    lines: blockHeight / line.lineHeight,
+    lines,
   };
 }
 
@@ -176,6 +200,8 @@ export interface Surface {
   touch?: boolean;
   storage?: Record<string, string>;
   stub: (page: Page) => Promise<void>;
+  /** Fields `/api/me` answers over the stub profile. */
+  profile?: Record<string, unknown>;
   path: string;
 }
 
@@ -185,7 +211,10 @@ export const test = base.extend<{ openSurface: (setup: Setup, surface: Surface) 
     openSurface: async ({ browser }, use) => {
       const contexts: BrowserContext[] = [];
       await use(
-        async ({ step, theme }, { viewport = PHONE, touch = false, storage, stub, path }) => {
+        async (
+          { step, theme },
+          { viewport = PHONE, touch = false, storage, stub, profile, path },
+        ) => {
           const context = await browser.newContext({
             baseURL: test.info().project.use.baseURL,
             viewport,
@@ -203,7 +232,7 @@ export const test = base.extend<{ openSurface: (setup: Setup, surface: Surface) 
           });
           await stub(page);
           // After the surface stubs: a later route wins, and they answer /api/me too.
-          await stubAccountTheme(page, theme);
+          await stubAccountProfile(page, { theme, sidebarStyle: 'boxed' }, { profile });
           await page.goto(path);
           return page;
         },
@@ -219,10 +248,11 @@ export async function settle(page: Page, theme: ThemeName): Promise<void> {
   await settleAnimations(page.locator('body'));
 }
 
-/** An element an icon-lead strut rule selects, as it renders. `alone`: its strut is dropped. */
+/** An element an icon-lead strut rule selects, as it renders. `alone`: marked by `alone()`. */
 export interface SlotReport {
   selector: string;
   alone: boolean;
+  strutContent: string;
   strutBlockSize: number;
   capHeight: number;
   display: string;
@@ -298,7 +328,8 @@ function readSlots({
       const row = slot.parentElement;
       reports.push({
         selector,
-        alone: strut.content === 'none',
+        alone: style.getPropertyValue('--icon-lead-alone').trim() === '1',
+        strutContent: strut.content,
         strutBlockSize: parseFloat(strut.blockSize) || 0,
         capHeight: parseFloat(getComputedStyle(row ?? slot).getPropertyValue('--icon-lead-cap')),
         display: style.display,
