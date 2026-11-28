@@ -509,6 +509,63 @@ final class MastodonTimelinePageTest extends TestCase
         );
     }
 
+    /** @param array<string, mixed> $reply */
+    #[DataProvider('timelineReplies')]
+    public function testATimelineListsAReplyOnlyWhenItAnswersTheAccountOrItsAuthor(array $reply, int $listed): void
+    {
+        $page = MastodonTimelinePage::fromTimelineStatuses(
+            [self::timelineStatus(['in_reply_to_id' => '50'] + $reply)],
+            'alice@mastodon.example',
+        );
+
+        self::assertCount($listed, $page->parsed->entries);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, int}> */
+    public static function timelineReplies(): iterable
+    {
+        $alice = ['id' => '5', 'acct' => 'alice', 'url' => 'https://mastodon.example/@alice'];
+        $dan = ['id' => '8', 'acct' => 'dan@other.example', 'url' => 'https://other.example/@dan'];
+
+        yield 'to the account' => [['in_reply_to_account_id' => '5', 'mentions' => [$dan, $alice]], 1];
+        yield 'to its author' => [['in_reply_to_account_id' => '7', 'mentions' => []], 1];
+        yield 'to a followed account' => [['in_reply_to_account_id' => '8', 'mentions' => [$dan, $alice]], 0];
+        yield 'to an account it does not mention' => [['in_reply_to_account_id' => '9', 'mentions' => [$alice]], 0];
+    }
+
+    public function testATimelineListsPostsAndBoostsOfReplies(): void
+    {
+        $boostOfAReply = self::timelineStatus([
+            'id' => '103',
+            'uri' => 'https://mastodon.example/users/carol/statuses/103',
+            'account' => ['id' => '9', 'acct' => 'carol', 'url' => 'https://mastodon.example/@carol'],
+            'reblog' => self::statusFields(['in_reply_to_id' => '50', 'in_reply_to_account_id' => '8']),
+        ]);
+
+        $page = MastodonTimelinePage::fromTimelineStatuses(
+            [$boostOfAReply, self::timelineStatus()],
+            'alice@mastodon.example',
+        );
+
+        self::assertCount(2, $page->parsed->entries);
+    }
+
+    public function testATimelineCountsADroppedReplyTowardsItsNewestId(): void
+    {
+        $page = MastodonTimelinePage::fromTimelineStatuses([
+            self::timelineStatus(),
+            self::timelineStatus([
+                'id' => '110',
+                'uri' => 'https://mastodon.example/users/bob/statuses/110',
+                'in_reply_to_id' => '50',
+                'in_reply_to_account_id' => '8',
+            ]),
+        ], 'alice@mastodon.example');
+
+        self::assertCount(1, $page->parsed->entries);
+        self::assertSame('110', $page->newestId);
+    }
+
     private static function boostOfAStatusRepliedTo(int $replies): JsonNodeModel
     {
         return self::timelineStatus([

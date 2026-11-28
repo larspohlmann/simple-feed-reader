@@ -55,19 +55,19 @@ final readonly class MastodonTimelineSource implements TimelineSourceInterface
 
         $answer = $accepted[0] ?? throw new \LogicException('A Mastodon timeline is read with one request.');
 
-        return self::pageFrom($answer);
+        return self::pageFrom($answer, $socialFeed->getSocialAccount()->getIdentity());
     }
 
     public function dropSession(SocialAccount $account): void
     {
     }
 
-    private static function pageFrom(ApiResponseModel $accepted): TimelinePageModel
+    private static function pageFrom(ApiResponseModel $accepted, string $accountIdentity): TimelinePageModel
     {
         $statuses = JsonNodeModel::parseNodes(json_decode($accepted->body, true))
             ?? throw new SocialNetworkUnreachableException('The Mastodon instance answered without a timeline.');
 
-        return MastodonTimelinePage::fromStatuses($statuses);
+        return MastodonTimelinePage::fromTimelineStatuses($statuses, $accountIdentity);
     }
 
     private static function listId(SocialFeed $socialFeed): string

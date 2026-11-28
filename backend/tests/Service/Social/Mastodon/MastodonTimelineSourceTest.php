@@ -238,6 +238,23 @@ final class MastodonTimelineSourceTest extends TestCase
         self::assertSame('109', $page->newestId);
     }
 
+    public function testAHomeTimelineKeepsAReplyToTheAccountAndDropsOneToSomeoneElse(): void
+    {
+        $alice = ['id' => '5', 'acct' => 'alice', 'url' => 'https://mastodon.example/@alice'];
+        $dan = ['id' => '8', 'acct' => 'dan@other.example', 'url' => 'https://other.example/@dan'];
+        $body = json_encode([
+            ['in_reply_to_account_id' => '5', 'mentions' => [$alice]] + self::searchStatus('110', '50'),
+            ['in_reply_to_account_id' => '8', 'mentions' => [$dan]] + self::searchStatus('111', '51'),
+        ], \JSON_THROW_ON_ERROR);
+
+        $page = $this->pageOf(self::answered($body));
+
+        self::assertSame(
+            ['https://mastodon.example/users/bob/statuses/110'],
+            array_map(static fn (ParsedEntryModel $entry): string => $entry->guid, $page->parsed->entries),
+        );
+    }
+
     /** @return iterable<string, array{int}> */
     public static function refusals(): iterable
     {

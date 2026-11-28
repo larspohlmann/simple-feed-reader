@@ -28,12 +28,34 @@ final class MastodonTimelinePage
     /** @param list<JsonNodeModel> $statuses */
     public static function fromStatuses(array $statuses): TimelinePageModel
     {
+        return self::buildPage($statuses, static fn (): bool => true);
+    }
+
+    /**
+     * A home or list timeline lists a reply alone, so it keeps one only when it answers the account or its author.
+     *
+     * @param list<JsonNodeModel> $statuses
+     */
+    public static function fromTimelineStatuses(array $statuses, string $accountIdentity): TimelinePageModel
+    {
+        return self::buildPage(
+            $statuses,
+            static fn (JsonNodeModel $status): bool => self::isShown($status, $accountIdentity),
+        );
+    }
+
+    /**
+     * @param list<JsonNodeModel>           $statuses
+     * @param \Closure(JsonNodeModel): bool $isShown
+     */
+    private static function buildPage(array $statuses, \Closure $isShown): TimelinePageModel
+    {
         $byId = self::ownStatusesById($statuses);
         $entries = [];
         $selfReplies = [];
         $postsByGuid = [];
         foreach ($statuses as $status) {
-            $entry = self::parseEntry($status);
+            $entry = $isShown($status) ? self::parseEntry($status) : null;
             if (null === $entry) {
                 continue;
             }
@@ -70,6 +92,21 @@ final class MastodonTimelinePage
         }
 
         return $byId;
+    }
+
+    private static function isShown(JsonNodeModel $status, string $accountIdentity): bool
+    {
+        $repliedTo = $status->string('in_reply_to_account_id');
+        if (null === $repliedTo || $repliedTo === $status->node('account')->string('id')) {
+            return true;
+        }
+        foreach ($status->nodes('mentions') as $mention) {
+            if ($repliedTo === $mention->string('id')) {
+                return $accountIdentity === MastodonAuthor::identity($mention);
+            }
+        }
+
+        return false;
     }
 
     /** @param array<string, JsonNodeModel> $byId */
