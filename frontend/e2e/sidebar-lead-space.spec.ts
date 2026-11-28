@@ -180,8 +180,16 @@ const OWN_SURFACE: Record<string, Lead> = {
 /** Section heads: their label (or the social head's lead) follows the head's own formula; a head
  *  with a lead gaps it by the same lead space. */
 const HEADS: Record<string, Lead> = {
-  'the tags head': { row: '.tags-head', lead: null, label: '.tags-head .label' },
-  'the feeds head': { row: '.feeds-head', lead: null, label: '.feeds-head .label' },
+  'the tags head': {
+    row: '.tags-head',
+    lead: '.tags-head .favicon-slot',
+    label: '.tags-head .label',
+  },
+  'the feeds head': {
+    row: '.feeds-head',
+    lead: '.feeds-head .favicon-slot',
+    label: '.feeds-head .label',
+  },
   'the social head': {
     row: '[data-testid="sidebar-social-mastodon"]',
     lead: '[data-testid="sidebar-social-mastodon"] .favicon-slot',
