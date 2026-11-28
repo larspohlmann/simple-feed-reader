@@ -11,8 +11,10 @@ export const PHONE = {
 export const articles = (page) => page.locator('app-entry-list article');
 
 // An init script: the same reading settings on every page, whatever an earlier run left behind.
-export function seedSettings({ theme, layout }) {
+export function seedSettings({ theme, layout, themeName }) {
   localStorage.setItem('sfr.theme', theme);
+  if (themeName) localStorage.setItem('sfr.themeName', themeName);
+  else localStorage.removeItem('sfr.themeName');
   localStorage.setItem('sfr.lang', 'en');
   localStorage.setItem('sfr.readingFocus', 'false');
   localStorage.removeItem('sfr.sidebarHidden');

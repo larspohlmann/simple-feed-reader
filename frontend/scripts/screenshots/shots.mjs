@@ -17,7 +17,6 @@ import {
   seedSettings,
   settle,
   signIn,
-  stubAiryStyle,
   stubPreferences,
 } from './lib.mjs';
 
@@ -228,10 +227,6 @@ async function stubNotifications(page) {
   });
 }
 
-// The demo account has picked no countries; without a pick the page shows only the picker.
-const stubDirectoryScope = (page) =>
-  stubPreferences(page, { feedDirectoryScope: { countries: ['US', 'GB'], languages: ['en'] } });
-
 async function scrollEverythingToTop(page) {
   await page.evaluate(() => {
     for (const element of document.querySelectorAll('*')) {
@@ -392,6 +387,7 @@ const podcastTag = () => {
   return `/?tag=${process.env.PODCAST_TAG}`;
 };
 const magazine = { layout: 'magazine' };
+const classic = { themeName: 'classic' };
 const LEMMY_COMMUNITIES = '/?network=lemmy&feedKind=profile';
 const shotOn =
   (device) =>
@@ -423,11 +419,12 @@ const SETS = {
   library: [
     desktop('magazine-light', '/', { ...magazine, tag: 'Science' }),
     desktop('magazine-dark', '/', { ...magazine, theme: 'dark', tag: 'Tech' }),
-    desktop('magazine-airy-dark', '/', {
+    desktop('magazine-classic-light', '/', { ...magazine, ...classic, tag: 'Food' }),
+    desktop('magazine-classic-dark', '/', {
       ...magazine,
+      ...classic,
       theme: 'dark',
-      stub: stubAiryStyle,
-      tag: 'Food',
+      tag: 'Culture',
     }),
     desktop('pane-light', '/', {
       layout: 'pane',
@@ -449,6 +446,19 @@ const SETS = {
       tag: 'Culture',
       before: openArticleFrom('Dezeen'),
     }),
+    desktop('reader-classic-light', '/', {
+      ...magazine,
+      ...classic,
+      tag: 'Tech',
+      before: openArticleFrom('The Verge'),
+    }),
+    desktop('reader-classic-dark', '/', {
+      ...magazine,
+      ...classic,
+      theme: 'dark',
+      tag: 'News',
+      before: openArticleFrom('The Guardian'),
+    }),
     desktop('search-light', '/?q=climate', magazine),
     desktop('kept-light', '/?view=kept', magazine),
     desktop('for-you-light', '/?view=for-you', magazine),
@@ -456,7 +466,10 @@ const SETS = {
     phone('mobile-onboarding-light', '/discover'),
     desktop('organise-light', '/settings/organise', { before: expandAll }),
     desktop('settings-visibility-light', '/settings/visibility', { before: expandAll }),
-    desktop('settings-directory-light', '/settings/feed-directory', { stub: stubDirectoryScope }),
+    desktop('settings-directory-light', '/settings/feed-directory', {
+      // The demo account has picked no countries; without a pick the page shows only the picker.
+      preferences: { feedDirectoryScope: { countries: ['US', 'GB'], languages: ['en'] } },
+    }),
     desktop('settings-preferences-light', '/settings/preferences'),
     desktop('settings-email-light', '/settings/email'),
     desktop('settings-account-light', '/settings/account'),
@@ -467,6 +480,13 @@ const SETS = {
     phone('mobile-magazine-light', '/', { ...magazine, startAt: 3 }),
     phone('mobile-scrolled-light', '/', { ...magazine, startAt: 3, before: scrollListByTouch }),
     phone('mobile-magazine-dark', '/', { ...magazine, theme: 'dark', startAt: 6 }),
+    phone('mobile-magazine-classic-light', '/', { ...magazine, ...classic, startAt: 9 }),
+    phone('mobile-magazine-classic-dark', '/', {
+      ...magazine,
+      ...classic,
+      theme: 'dark',
+      startAt: 12,
+    }),
     phone('mobile-list-light', '/', { layout: 'list', startAt: 14 }),
     phone('mobile-sidebar-light', '/', { ...magazine, before: openSidebarDrawer }),
     phone('mobile-reader-light', '/', {
@@ -585,8 +605,14 @@ async function capture(browser, shot) {
   const isPhone = shot.device === 'phone';
   const context = await browser.newContext(DEVICES[shot.device]);
   const page = await context.newPage();
-  await page.addInitScript(seedSettings, { theme: shot.theme, layout: shot.layout });
+  const { theme, layout, themeName } = shot;
+  await page.addInitScript(seedSettings, { theme, layout, themeName });
   await leaveOutDistressingNews(page, { startAt: shot.startAt });
+  await stubPreferences(page, {
+    magazineStyle: 'airy',
+    ...(themeName ? { theme: themeName } : {}),
+    ...shot.preferences,
+  });
   if (shot.stub) await shot.stub(page);
   if (shot.auth !== false) await signIn(page);
   await page.goto(`${BASE}${shot.tag ? await tagPath(page, shot.tag) : shot.path}`);
