@@ -165,7 +165,8 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
   the lead space (`lead-gap($gap)` is its end margin), the rest stay `$gap` apart.
 - A `box()` row with text trims that text to its cap and baseline (`text-box: trim-both cap alphabetic`)
   and pads the lead space all round, so the text centres on the row in any font and the row keeps its
-  height (#2612). Padding of its own on such a row, or none, would undo that.
+  height (#2612). Padding of its own on such a row, or none, would undo that. The trimmed text clips only inline
+  (`overflow-x: clip`): `overflow: hidden` would cut the ascenders and descenders that leave the cap box.
 - An icon taller than the line keeps its clearance: `box` takes its size as `$slot-size:`, and a row outside
   it pads with `clearance($inset, $size)`; one line is then the icon plus the inset twice.
 - `fixed-row($height, $slot, $text)`: a row or chip whose height is set, not grown by its text (a
