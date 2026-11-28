@@ -3,6 +3,7 @@
   <img
     class="avatar"
     appProxiedImage
+    [appProxiedImageFallback]="proxyFallback()"
     [src]="source"
     alt=""
     loading="lazy"

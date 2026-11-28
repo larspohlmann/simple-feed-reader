@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { nextFrames } from './support/animations';
 import { signInWithLayout } from './support/auth';
+import { rightEdge } from './support/geometry';
 import { entryDetailJson, entryWire, readerFailedJson } from './support/reader';
 import { pageScrollY, rowTitleInView, scrollPageTo, pageScrollHeight } from './support/scroll';
 
@@ -10,11 +11,11 @@ const PHONE = { width: 375, height: 812 };
 const WIDE = { width: 1440, height: 900 };
 const LIST_OFFSET = 1200;
 
-const ENTRIES = Array.from({ length: 40 }, (_, i) =>
+const ENTRIES = Array.from({ length: 40 }, (_, index) =>
   entryWire({
-    id: i + 1,
-    title: `Entry number ${i + 1}`,
-    url: `https://example.invalid/${i + 1}`,
+    id: index + 1,
+    title: `Entry number ${index + 1}`,
+    url: `https://example.invalid/${index + 1}`,
     summary: 'A summary long enough to give the row some height. '.repeat(3),
     excerpt: 'A summary long enough to give the row some height. '.repeat(3),
     subscriptionId: 5,
@@ -24,8 +25,8 @@ const ENTRIES = Array.from({ length: 40 }, (_, i) =>
 
 const TALL_BODY = Array.from(
   { length: 40 },
-  (_, i) =>
-    `<p>Paragraph ${i} of filler text, long enough that the article overflows its pane.</p>`,
+  (_, index) =>
+    `<p>Paragraph ${index} of filler text, long enough that the article overflows its pane.</p>`,
 ).join('');
 
 async function stubReader(page: Page): Promise<void> {
@@ -96,7 +97,9 @@ test.describe('The list scrolls the page on a phone', () => {
     const rail = page.locator('app-entry-list app-progress-rail');
     await expect(rail).not.toHaveClass(/idle/);
     await expect
-      .poll(() => rail.evaluate((el) => parseFloat(el.style.getPropertyValue('--rail-fill'))))
+      .poll(() =>
+        rail.evaluate((element) => parseFloat(element.style.getPropertyValue('--rail-fill'))),
+      )
       .toBeGreaterThan(0);
     const box = (await rail.boundingBox())!;
     expect(box.x + box.width).toBeCloseTo(PHONE.width, 0);
@@ -180,10 +183,12 @@ test.describe('The list scrolls the page beside a pinned reader pane', () => {
   test('a wheel at the reader pane end does not scroll the list', async ({ page }) => {
     const scroller = page.locator('.main.split > .reader app-reader-view .scroller');
     expect(
-      await scroller.evaluate((el) => el.scrollHeight > el.clientHeight),
+      await scroller.evaluate((element) => element.scrollHeight > element.clientHeight),
       'the pane does not overflow — the case proves nothing',
     ).toBe(true);
-    await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+    await scroller.evaluate((element) =>
+      element.scrollTo({ top: element.scrollHeight, behavior: 'instant' }),
+    );
     await scrollPageTo(page, 400);
 
     const paneBox = (await scroller.boundingBox())!;
@@ -203,10 +208,6 @@ test.describe('The list scrolls the page beside a pinned reader pane', () => {
     const rail = page.locator('app-entry-list app-progress-rail');
     const column = page.locator('.main.split > .list');
     await expect(rail).not.toHaveClass(/idle/);
-    const rightEdge = async (target: typeof rail): Promise<number> => {
-      const box = (await target.boundingBox())!;
-      return box.x + box.width;
-    };
 
     expect(Math.abs((await rightEdge(rail)) - (await rightEdge(column)))).toBeLessThanOrEqual(1);
     const before = await rightEdge(rail);

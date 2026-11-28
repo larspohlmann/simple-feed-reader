@@ -6,9 +6,18 @@
       role="group"
       [attr.aria-label]="'admin.filterByStatus' | transloco"
     >
-      @for (f of filters; track f.status) {
-        <button [class.active]="filter() === f.status" (click)="setFilter(f.status)">
-          {{ 'admin.status.' + (f.status ?? 'all') | transloco }}
+      @for (status of filters; track status) {
+        <button
+          type="button"
+          class="filter"
+          [class.on]="filter() === status"
+          [attr.aria-pressed]="filter() === status"
+          (click)="setFilter(status)"
+        >
+          {{ 'admin.status.' + (status ?? 'all') | transloco }}
+          @if (countsShown()) {
+            <span class="count">{{ counts()[status ?? 'all'] }}</span>
+          }
         </button>
       }
     </div>
@@ -31,65 +40,73 @@
         [actionLabel]="'admin.retry' | transloco"
         (action)="load()"
       />
-    } @else if (users().length === 0) {
+    } @else if (visibleUsers().length === 0) {
       <p class="pad muted">{{ 'admin.noMatch' | transloco }}</p>
     } @else {
       <ul class="users">
-        @for (u of users(); track u.id) {
-          <li>
+        @for (u of visibleUsers(); track u.id) {
+          @let pending = isPending(u);
+          <li class="row" [class.pending]="pending">
+            <app-avatar
+              size="md"
+              [name]="avatarName(u)"
+              [url]="gravatarUrl(u)"
+              [proxyFallback]="false"
+            />
             <div class="who">
-              <a
-                class="email"
-                [routerLink]="['/settings/admin/users', u.id]"
-                [attr.aria-label]="emailLinkLabel(u)"
-              >
-                <span class="email-text">{{ u.email }}</span>
-                <app-icon class="chev" name="chevron_right" size="sm" />
-              </a>
-              <span class="meta">
-                <span class="badge" [attr.data-s]="u.status">{{
-                  'admin.status.' + u.status | transloco
-                }}</span>
-                @if (trialExpired(u)) {
-                  <span class="trial-expired">{{ 'admin.trialExpiredBadge' | transloco }}</span>
+              <span class="line">
+                <a
+                  class="email"
+                  [routerLink]="['/settings/admin/users', u.id]"
+                  [attr.aria-label]="emailLinkLabel(u)"
+                  >{{ u.email }}</a
+                >
+                @if (u.status !== 'active') {
+                  <span
+                    class="badge"
+                    [class.tone-warning]="pending"
+                    [class.tone-danger]="!pending"
+                    >{{ 'admin.status.' + u.status | transloco }}</span
+                  >
                 }
-                @if (u.identities.length) {
-                  <span class="prov">{{ u.identities.join(', ') }}</span>
+                @if (trialExpired(u)) {
+                  <span class="badge trial-expired tone-danger">{{
+                    'admin.trialExpiredBadge' | transloco
+                  }}</span>
+                }
+                @if (isSelf(u)) {
+                  <span class="badge tone-neutral">{{ 'admin.you' | transloco }}</span>
                 }
               </span>
-              <span class="footprint">
-                <span>{{ u.feedsCount }} {{ 'admin.feedsLabel' | transloco }}</span>
-                <span>·</span>
-                <span>{{ u.tagsCount }} {{ 'admin.tagsLabel' | transloco }}</span>
-                <span>·</span>
-                <span>{{ 'admin.lastLogin' | transloco }}: {{ lastLoginLabel(u) }}</span>
+              <span class="meta">
+                @if (pending) {
+                  {{ 'admin.signedUp' | transloco: { date: signedUpLabel(u) } }}
+                  @if (u.identities.length) {
+                    · {{ u.identities.join(', ') }}
+                  }
+                } @else {
+                  {{
+                    pluralKey('admin.feedCount', u.feedsCount) | transloco: { count: u.feedsCount }
+                  }}
+                  ·
+                  {{ pluralKey('admin.tagCount', u.tagsCount) | transloco: { count: u.tagsCount } }}
+                  · {{ lastLoginLabel(u) }}
+                }
               </span>
             </div>
-            <div class="acts">
-              @if (canApprove(u)) {
+            @if (pending) {
+              <div class="acts">
                 <app-button size="sm" (click)="act(u, 'approve')">
                   {{ 'admin.approve' | transloco }}
                 </app-button>
-              }
-              @if (canReject(u)) {
-                <app-button
-                  size="sm"
-                  variant="danger-outline"
-                  (click)="confirmThenAct(u, 'reject')"
-                >
-                  {{ 'admin.reject' | transloco }}
-                </app-button>
-              }
-              @if (canSuspend(u)) {
-                <app-button
-                  size="sm"
-                  variant="danger-outline"
-                  (click)="confirmThenAct(u, 'suspend')"
-                >
-                  {{ 'admin.suspend' | transloco }}
-                </app-button>
-              }
-            </div>
+                @if (canReject(u)) {
+                  <app-button size="sm" variant="danger-outline" (click)="confirmThenReject(u)">
+                    {{ 'admin.reject' | transloco }}
+                  </app-button>
+                }
+              </div>
+            }
+            <app-icon class="chev" name="chevron_right" size="sm" />
           </li>
         }
       </ul>

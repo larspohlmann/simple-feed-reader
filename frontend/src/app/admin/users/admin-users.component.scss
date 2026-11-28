@@ -1,4 +1,6 @@
 @use '../../theme/breakpoints' as bp;
+@use '../../theme/pill-toggle';
+@use 'pill';
 
 // `.state` (base styling in theme/_utilities.scss) marks panel-level blocks;
 // `.users`/`.pad` take their inset in their own rules below instead, since
@@ -9,23 +11,28 @@
 
 .filters {
   display: flex;
-  flex-wrap: wrap;
+  overflow-x: auto;
   gap: var(--space-1);
 }
 
-.filters button {
-  padding: var(--row-pad-y) var(--row-pad-x);
-  font-size: var(--fs-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--text-secondary);
-  cursor: pointer;
+.filter {
+  @include pill-toggle.pill-toggle;
 }
 
-.filters button.active {
-  border-color: var(--accent);
-  color: var(--accent);
+.filter {
+  flex-shrink: 0;
+  padding: var(--row-pad-y) var(--row-pad-x);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.count {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.filter.on .count {
+  color: inherit;
 }
 
 .users {
@@ -34,12 +41,25 @@
   padding: var(--panel-inset-y) var(--panel-inset-x);
 }
 
-.users li {
+.row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: var(--row-pad-comfy-y) var(--row-pad-comfy-x);
   border-bottom: 1px solid var(--border);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.row:has(a.email:focus-visible) {
+  outline: var(--focus-ring);
+}
+
+app-avatar {
+  flex-shrink: 0;
 }
 
 .who {
@@ -50,42 +70,67 @@
   gap: var(--space-1);
 }
 
-.email-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
-
-.footprint {
+.line {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
 }
 
 a.email {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  max-width: 100%;
+  min-width: 4ch;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-primary);
   text-decoration: none;
 }
 
-a.email:hover .email-text {
+a.email:hover {
   text-decoration: underline;
+}
+
+a.email:focus-visible {
+  outline: none;
+}
+
+a.email::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+
+  @include pill.shape;
+}
+
+.tone-neutral {
+  @include pill.tone(neutral);
+}
+
+.tone-warning {
+  @include pill.tone(warning);
+}
+
+.tone-danger {
+  @include pill.tone(danger);
+}
+
+.meta {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.acts {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .chev {
@@ -93,45 +138,30 @@ a.email:hover .email-text {
   color: var(--text-muted);
 }
 
-.badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius);
-  background: var(--surface-0);
-  color: var(--text-secondary);
-}
-
-.badge[data-s='active'] {
-  background: var(--bg-success);
-  color: var(--success);
-}
-
-.badge[data-s='suspended'],
-.badge[data-s='rejected'] {
-  background: var(--bg-danger);
-  color: var(--danger);
-}
-
-.trial-expired {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius);
-  background: var(--bg-danger);
-  color: var(--danger);
-}
-
-.acts {
-  display: flex;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
 @media (width <= bp.$bp-sm) {
-  .users li {
-    flex-direction: column;
-    align-items: stretch;
+  .row.pending {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'avatar who chev'
+      'avatar acts chev';
+    row-gap: var(--space-2);
   }
 
-  .acts {
-    justify-content: flex-end;
+  .row.pending app-avatar {
+    grid-area: avatar;
+  }
+
+  .row.pending .who {
+    grid-area: who;
+  }
+
+  .row.pending .acts {
+    grid-area: acts;
+  }
+
+  .row.pending .chev {
+    grid-area: chev;
   }
 }
 

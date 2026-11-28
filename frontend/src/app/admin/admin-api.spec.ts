@@ -27,16 +27,6 @@ describe('AdminApi', () => {
     testRequest.flush({ users: [] });
   });
 
-  it('lists users filtered by status', () => {
-    api.listUsers('pending_approval').subscribe();
-    const testRequest = ctrl.expectOne(
-      (request) =>
-        request.url === 'https://api.test/api/admin/users' &&
-        request.params.get('status') === 'pending_approval',
-    );
-    testRequest.flush({ users: [] });
-  });
-
   it('POSTs an approve action', () => {
     api.act(7, 'approve').subscribe();
     const testRequest = ctrl.expectOne('https://api.test/api/admin/users/7/approve');

@@ -15,6 +15,11 @@ export async function boxOf(locator: Locator) {
   return (await locator.boundingBox())!;
 }
 
+export async function rightEdge(locator: Locator): Promise<number> {
+  const { x, width } = await boxOf(locator);
+  return x + width;
+}
+
 export async function centreY(locator: Locator): Promise<number> {
   const box = await boxOf(locator);
   return box.y + box.height / 2;
