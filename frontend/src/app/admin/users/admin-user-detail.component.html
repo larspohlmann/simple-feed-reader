@@ -3,11 +3,7 @@
 </a>
 
 <app-settings-stack>
-  @if (loading()) {
-    <app-settings-group icon="person" [title]="'admin.detail.title' | transloco">
-      <app-skeleton class="state" [label]="'admin.loadingUser' | transloco" [rows]="5" />
-    </app-settings-group>
-  } @else if (error()) {
+  @if (error()) {
     <app-settings-group icon="person" [title]="'admin.detail.title' | transloco">
       <app-error-banner
         class="state"
@@ -94,5 +90,9 @@
         </app-settings-row>
       </app-settings-group>
     }
+  } @else {
+    <app-settings-group icon="person" [title]="'admin.detail.title' | transloco">
+      <app-skeleton class="state" [label]="'admin.loadingUser' | transloco" [rows]="5" />
+    </app-settings-group>
   }
 </app-settings-stack>

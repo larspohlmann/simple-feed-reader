@@ -261,6 +261,22 @@ describe('AdminUserDetailComponent', () => {
     ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
   });
 
+  it('keeps the header and limits mounted while the reload after an action is pending', () => {
+    const { fixture, root } = mountLoaded({ user: { ...detail.user, status: 'pending_approval' } });
+    const header = root.querySelector('app-admin-user-header');
+    const limits = limitsRows(fixture);
+
+    fixture.componentInstance.act('approve');
+    ctrl.expectOne('https://api.test/api/admin/users/7/approve').flush({ status: 'active' });
+    const reload = ctrl.expectOne('https://api.test/api/admin/users/7');
+    fixture.detectChanges();
+
+    expect(root.querySelector('app-admin-user-header')).toBe(header);
+    expect(limitsRows(fixture)).toBe(limits);
+    expect(root.querySelector('app-skeleton')).toBeNull();
+    reload.flush(detail);
+  });
+
   it('offers Suspend in the header for an active account', () => {
     const { root } = mountLoaded();
 

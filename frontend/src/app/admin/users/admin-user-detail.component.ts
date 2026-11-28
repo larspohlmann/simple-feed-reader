@@ -50,7 +50,6 @@ export class AdminUserDetailComponent {
   private readonly language = inject(LanguageService);
 
   readonly detail = signal<AdminUserDetailDto | null>(null);
-  readonly loading = signal(true);
   readonly error = signal<Problem | null>(null);
   // A failed action (e.g. a race with another admin) is shown inline without
   // wiping the loaded detail — unlike a load error, which has nothing to show.
@@ -61,23 +60,17 @@ export class AdminUserDetailComponent {
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id = Number(params.get('id'));
+      this.detail.set(null);
       this.load();
     });
   }
 
   load(): void {
-    this.loading.set(true);
     this.error.set(null);
     this.actionError.set(null);
     this.api.userDetail(this.id).subscribe({
-      next: (detail) => {
-        this.detail.set(detail);
-        this.loading.set(false);
-      },
-      error: (failure: HttpErrorResponse) => {
-        this.error.set(parseProblem(failure));
-        this.loading.set(false);
-      },
+      next: (detail) => this.detail.set(detail),
+      error: (failure: HttpErrorResponse) => this.error.set(parseProblem(failure)),
     });
   }
 
