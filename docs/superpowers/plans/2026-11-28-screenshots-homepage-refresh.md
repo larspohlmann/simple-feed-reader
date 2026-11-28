@@ -14,7 +14,7 @@
 
 - Branch `feature/2630-screenshots-homepage-refresh`; PR into `develop` with `Closes #2630`; no Claude attribution.
 - Capture against `http://localhost:4200`, from this checkout (the one that ran `docker compose up`).
-- Demo account `jamie.park@example.com`; its password is reset by Lars in his terminal (`docker compose exec php bin/console app:user:reset-password jamie.park@example.com --generate`), never by the agent.
+- Demo account `jamie.park@example.com`, signed in with the credentials already in `frontend/.env.screenshots`. Only if that sign-in fails does Lars reset the password (the agent never runs `app:user:reset-password`).
 - No violent or distressing story or picture in any shot or tour scene; look at every image.
 - No lead article repeated across shots.
 - Social accounts are borrowed via `social-setup.mjs` and torn down afterwards; Lars's home timeline never appears in All items.
@@ -110,7 +110,7 @@
 
 Starts only once the other session's work is merged into `develop` and merged into this branch.
 
-- [ ] **Step 1:** `git merge origin/develop`; `docker compose up -d`; wait for :4200. Ask Lars to reset the demo password and fill `frontend/.env.screenshots`.
+- [ ] **Step 1:** `git merge origin/develop`; `docker compose up -d`; wait for :4200. `frontend/.env.screenshots` already holds the demo sign-in and the social credentials from the last refresh; only if a sign-in fails, ask Lars.
 - [ ] **Step 2:** If the magazine default on `develop` is now airy (`backend/src/Entity/ReadingSettings.php` `MagazineStyle::Airy`), drop `magazineStyle: 'airy'` from Task 1's stub and `stubAiryStyle` from `tour.mjs`.
 - [ ] **Step 3:** Check Your stream has entries: `GET /api/entries/your-stream` as the demo returns at least 8 items. If not, stop and ask Lars.
 - [ ] **Step 4:** Follow `frontend/scripts/screenshots/README.md`: social setup (Bluesky, Mastodon, Lemmy), `labels-setup.mjs setup`, shoot `public`, `social`, `collections`; borrow Trending feeds and shoot the Trending shots; borrow podcasts and shoot `listening`; tear everything down. Delete `docs/screenshots/magazine-airy-dark.webp`.
