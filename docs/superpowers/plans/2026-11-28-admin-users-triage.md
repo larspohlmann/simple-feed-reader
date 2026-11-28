@@ -127,13 +127,16 @@ New i18n keys under `admin` (en values; translate the other three):
 - `signedUp` `"Signed up {{date}}"`
 - `you` `"You"`
 
+`avatarName` (Task 1) collapses runs of separators: split on `/[._+-]+/` and drop empty parts.
+
 Remove `admin.feedsLabel`, `admin.tagsLabel`, `admin.lastLogin` from all four files if `grep -rn` finds no other user after this task.
 
 Row anatomy, in order: `app-avatar` (size `sm`, `[name]="avatarName(u)"`, no tone seed) · `.who` (line 1: `a.email` with the email, then badges; line 2: `.meta`) · `.acts` (pending only: Approve `size="sm"`, Reject `size="sm" variant="danger-outline"` when `canReject`) · `app-icon.chev` `chevron_right` `size="sm"`.
 
-- Badges, after the email: status badge only when `u.status !== 'active'` (`data-s` drives tone: pending statuses `--bg-warning`/`--warning`, rejected/suspended keep today's `--bg-danger`/`--danger`); `admin.trialExpiredBadge` as today; `admin.you` neutral badge when `isSelf(u)`.
+- Design-language rules (from the #2612 session, account menu `.menu .who` precedent): the avatar centres on the whole two-line block — a plain flex row with `align-items: center`, **no `icon-lead` mixin**, and `app-avatar { flex-shrink: 0 }`. The chevron is a trailing icon, not a lead: no icon-lead mixin, centred, spaced by the row's gap token. Never use `--icon-lead-space` in this row. The email truncates with `overflow-x: clip; text-overflow: ellipsis; white-space: nowrap`, never `overflow: hidden`.
+- Badges, after the email, all through `@use 'pill'` (`./_pill.scss`, the #2624 admin recipe): `@include pill.shape` + `@include pill.tone(…)`. Status badge only when `u.status !== 'active'` (pending statuses `warning`, rejected/suspended `danger`); `admin.trialExpiredBadge` as today but `danger` through the recipe; `admin.you` `neutral` when `isSelf(u)`. Delete the hand-rolled `.badge`/`.trial-expired` colour rules.
 - `.meta`: pending → `signedUp` with `signedUpLabel(u)`, then ` · ` and `u.identities.join(', ')` when non-empty. Otherwise `feedCountOne|Other` · `tagCountOne|Other` · `lastLoginOn` with `lastLoginLabel(u)`.
-- Filters: `{{ label }}<span class="count">{{ counts()[f ?? 'all'] }}</span>`; `.filters` gets `flex-wrap: nowrap; overflow-x: auto` and hidden scrollbar is not required.
+- Filters: each button is `@include pill-toggle.pill-toggle` (`theme/_pill-toggle.scss`; its label is bare text, `$text: null`), selected state via its `.on` class plus `[attr.aria-pressed]`; replace today's hand-rolled border/radius/colour rules. Content `{{ label }}<span class="count">{{ counts()[f ?? 'all'] }}</span>`, the count in `--text-muted` `--fs-xs` (accent-inherited while `.on`). `.filters` gets `flex-wrap: nowrap; overflow-x: auto`; a hidden scrollbar is not required.
 - Stretched link: `li.row { position: relative }`, `a.email::after { content: ''; position: absolute; inset: 0 }`, `.acts { position: relative; z-index: 1 }`. Hover underlines the email; `:focus-visible` outline goes on the row via `li.row:has(a.email:focus-visible)`.
 - `li.row:last-child { border-bottom: none }`. Delete the `bp-sm` column-stacking media query: rows never stack.
 
