@@ -17,6 +17,12 @@
 
   // Not inherited: a slot's box is its own, never its wrapper's.
   @include register-length(--icon-lead-self, false);
+
+  @property --icon-lead-alone {
+    syntax: '<integer>';
+    inherits: false;
+    initial-value: 0;
+  }
 }
 
 // calc() cannot add a bare 0 to a length.
@@ -66,7 +72,7 @@
 
 // The text and the slot share a baseline; the slot's is the bottom of a cap-tall strut centred in it, so
 // the glyph centres on the cap middle of the text's first line, whatever rounding the engine applies.
-@mixin -first-line-slots($slot, $text) {
+@mixin -first-line-slots($slot, $text, $gap: null) {
   @if $text {
     #{$slot},
     #{$text} {
@@ -83,12 +89,16 @@
     // No height in the line, so a glyph taller than it cannot move the text; --icon-lead-self keeps a box.
     block-size: var(--icon-lead-self);
     margin-block: calc(var(--icon-lead-self) / -2);
-    margin-inline-end: 0;
 
-    // Important, so no consumer rule drops the strut; alone() overrides it by coming later.
+    @if $gap {
+      margin-inline-end: lead-gap($gap);
+    } @else {
+      margin-inline-end: 0;
+    }
+
     &::before {
-      content: '' !important;
-      block-size: var(--icon-lead-cap) !important;
+      content: '';
+      block-size: var(--icon-lead-cap);
     }
   }
 }
@@ -101,13 +111,15 @@
 // A slot with no text beside it takes its own box back, centred in its row, with no lead space after it.
 @mixin alone($slot) {
   #{$slot} {
+    --icon-lead-alone: 1;
+
     align-self: center;
     block-size: auto;
     margin-block: 0;
     margin-inline-end: 0;
 
     &::before {
-      content: none !important;
+      content: none;
     }
   }
 }
@@ -141,32 +153,39 @@
   }
 }
 
-// Without $gap, the lead space parts every item; with it, only the lead keeps it to the text.
-@mixin -gap-slots($slot, $gap) {
-  @if $gap {
-    #{$slot} {
-      margin-inline-end: lead-gap($gap);
+// A text trimmed to its cap leaves the lead space round the row; a slot taller than that is kept clear of the edges.
+@mixin -box-padding($inset, $text, $slot-size) {
+  @if not $text {
+    $block: $inset;
+
+    @if $slot-size {
+      $block: clearance($inset, $slot-size);
     }
+
+    padding: #{$block} var(--icon-lead-space);
+  } @else if $slot-size {
+    padding: max(var(--icon-lead-space), calc(#{$inset} + (#{$slot-size} - 1cap) / 2))
+      var(--icon-lead-space);
+  } @else {
+    padding: var(--icon-lead-space);
   }
 }
 
 // $slot-size: the icon's size, when it can be taller than the line.
 @mixin box($inset, $slot, $text, $slot-size: null, $gap: null) {
   $inset: -to-length($inset);
-  $block: $inset;
-
-  @if $slot-size {
-    $block: clearance($inset, $slot-size);
-  }
 
   @include lead-space($inset);
   @include -first-line-properties($text);
-
-  padding: #{$block} var(--icon-lead-space);
-
+  @include -box-padding($inset, $text, $slot-size);
   @include -gap-properties($gap);
-  @include -first-line-slots($slot, $text);
-  @include -gap-slots($slot, $gap);
+  @include -first-line-slots($slot, $text, $gap);
+
+  @if $text {
+    #{$text} {
+      text-box: trim-both cap alphabetic;
+    }
+  }
 }
 
 @mixin centred-line {
@@ -184,8 +203,7 @@
 }
 
 @mixin fixed-row-slots($height, $slot, $text, $gap: null) {
-  @include -first-line-slots($slot, $text);
-  @include -gap-slots($slot, $gap);
+  @include -first-line-slots($slot, $text, $gap);
 
   #{$text} {
     margin-block: line-offset($height);

@@ -81,6 +81,18 @@ describe('icon-lead', () => {
     expect(block).toMatch(/initial-value:\s*0px/);
   });
 
+  it('registers --icon-lead-alone as a non-inherited integer that starts at 0', () => {
+    const block = registration('--icon-lead-alone');
+
+    expect(block).toMatch(/syntax:\s*"<integer>"/);
+    expect(block).toMatch(/inherits:\s*false/);
+    expect(block).toMatch(/initial-value:\s*0/);
+  });
+
+  it('declares no !important', () => {
+    expect(css).not.toContain('!important');
+  });
+
   it('measures the cap on the row, lines the slot and the text up on one baseline and centres the rest', () => {
     expect(rules['.row']).toMatchObject({ '--icon-lead-cap': '1cap', 'align-items': 'center' });
     expect(rules['.row > .glyph, .row > .text']).toMatchObject({ 'align-self': 'baseline' });
@@ -95,8 +107,8 @@ describe('icon-lead', () => {
       'margin-inline-end': '0',
     });
     expect(rules['.row > .glyph::before']).toMatchObject({
-      content: '"" !important',
-      'block-size': 'var(--icon-lead-cap) !important',
+      content: '""',
+      'block-size': 'var(--icon-lead-cap)',
     });
   });
 
@@ -115,22 +127,31 @@ describe('icon-lead', () => {
   it('derives a note padding and gap from one lead space, measured on the note', () => {
     expect(rules['.note']).toMatchObject({
       '--icon-lead-space': 'calc(var(--space-3) + (1lh - 1cap) / 2)',
-      padding: 'var(--space-3) var(--icon-lead-space)',
+      padding: 'var(--icon-lead-space)',
       gap: 'var(--icon-lead-space)',
     });
+  });
+
+  it.each(['.note', '.flush', '.pill'])('trims the text of %s to its cap', (row) => {
+    expect(rules[row]).toMatchObject({ padding: expect.not.stringContaining('max(') });
+    expect(rules[`${row} > .text`]).toEqual({ 'text-box': 'trim-both cap alphabetic' });
+  });
+
+  it('pads the text rows by the lead space all round', () => {
+    expect(rules['.flush']).toMatchObject({ padding: 'var(--icon-lead-space)' });
+    expect(rules['.pill']).toMatchObject({ padding: 'var(--icon-lead-space)' });
   });
 
   it('takes a unitless 0 inset as a length calc() can add', () => {
     expect(rules['.flush']).toMatchObject({
       '--icon-lead-space': 'calc(0px + (1lh - 1cap) / 2)',
-      padding: '0px var(--icon-lead-space)',
     });
   });
 
   it('keeps a glyph taller than the line its inset clear of the edges', () => {
     expect(rules['.tall']).toMatchObject({
       padding:
-        'max(var(--space-2), var(--space-2) + (var(--icon-lg) - 1lh) / 2) var(--icon-lead-space)',
+        'max(var(--icon-lead-space), var(--space-2) + (var(--icon-lg) - 1cap) / 2) var(--icon-lead-space)',
     });
   });
 
@@ -141,13 +162,26 @@ describe('icon-lead', () => {
       'margin-block': '0',
       'margin-inline-end': '0',
     });
-    expect(rules['.alone > .glyph.only::before']).toMatchObject({ content: 'none !important' });
+    expect(rules['.alone > .glyph.only::before']).toMatchObject({ content: 'none' });
+  });
+
+  it('marks an alone() slot, and keeps its box padding and the trim off it', () => {
+    expect(rules['.alone > .glyph.only']).toMatchObject({ '--icon-lead-alone': '1' });
+    expect(rules['.alone']).toMatchObject({ padding: 'var(--space-1) var(--icon-lead-space)' });
+    expect(Object.keys(rules).filter((selector) => selector.startsWith('.alone'))).toEqual([
+      '.alone',
+      '.alone > .glyph',
+      '.alone > .glyph::before',
+      '.alone > .glyph.only',
+      '.alone > .glyph.only::before',
+    ]);
+    expect(rules['.alone > .text']).toBeUndefined();
   });
 
   it('lines a whole row up on the baseline when its text is bare', () => {
     expect(rules['.bare']).toMatchObject({ 'align-items': 'baseline' });
     expect(rules['.bare > .glyph::before']).toMatchObject({
-      'block-size': 'var(--icon-lead-cap) !important',
+      'block-size': 'var(--icon-lead-cap)',
     });
   });
 
@@ -181,6 +215,20 @@ describe('icon-lead', () => {
       });
     },
   );
+
+  it('declares a slot end margin once: the lead gap with a $gap, otherwise 0', () => {
+    const countMargins = (selector: string) =>
+      css
+        .match(new RegExp(`\\${selector}\\s*\\{[^}]*`, 'g'))!
+        .join('')
+        .match(/margin-inline-end:/g);
+
+    expect(countMargins('.pill > .glyph')).toHaveLength(1);
+    expect(rules['.pill > .glyph']).toMatchObject({
+      'margin-inline-end': 'calc(var(--icon-lead-space) - var(--space-1))',
+    });
+    expect(rules['.note > .glyph']).toMatchObject({ 'margin-inline-end': '0' });
+  });
 
   it('declares a gap once, the token or the lead space', () => {
     const countGaps = (row: string) =>
