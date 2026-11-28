@@ -1,3 +1,4 @@
+@use '../../../theme/breakpoints' as bp;
 @use '../../../theme/corner-circle-button' as circle;
 @use '../../../theme/list-chrome';
 @use '../../../theme/icon-lead';
@@ -53,6 +54,14 @@
 
 :host-context([data-theme='dark']) .reader {
   --sheet: var(--surface-read);
+}
+
+/* Full width keeps a gutter of page beside the sheet, as the other widths do, once
+   the pane is wider than a phone; there the sheet fills the column at every width. */
+@container reader-pane (width > #{bp.$bp-md}) {
+  :host([data-reading-width='full']) .reader {
+    --sheet-measure: calc(100% - 4 * var(--space-5));
+  }
 }
 
 /* Split pane: the shell's bar floats over this panel and the toolbar hangs
