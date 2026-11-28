@@ -83,6 +83,23 @@ export async function measureContentHeight(element: Locator): Promise<number> {
   });
 }
 
+/** The lines the text inside `host` spans: distinct line boxes, whatever `text-box` trims off them. */
+async function countTextLines(host: Locator): Promise<number> {
+  return host.evaluate((element) => {
+    const tops: number[] = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        if (!tops.some((top) => Math.abs(top - rect.top) < rect.height / 2)) tops.push(rect.top);
+      }
+    }
+    return tops.length;
+  });
+}
+
 /** Runs in the page: the first line's cap middle and line height, read before its first character. */
 function readFirstLine(element: Element, iconElement: Element | null) {
   const findFirstText = (): Text => {
@@ -115,7 +132,6 @@ function readFirstLine(element: Element, iconElement: Element | null) {
   const cap = measureCapBefore(text, parent);
   return {
     capMiddle: cap.top + cap.height / 2,
-    lineHeight: parseFloat(getComputedStyle(parent).lineHeight),
   };
 }
 
@@ -128,19 +144,19 @@ export async function measureFirstLine({
   block = firstLine,
 }: LeadParts): Promise<FirstLineMeasure> {
   const iconHandle = await icon.elementHandle();
-  const [iconCentre, line, blockHeight] = await Promise.all([
+  const [iconCentre, line, lines] = await Promise.all([
     icon.evaluate((element) => {
       const box = element.getBoundingClientRect();
       return box.top + box.height / 2;
     }),
     firstLine.evaluate(readFirstLine, iconHandle),
-    measureContentHeight(block),
+    countTextLines(block),
   ]);
   await iconHandle?.dispose();
   return {
     iconCentre,
     capMiddle: line.capMiddle,
-    lines: blockHeight / line.lineHeight,
+    lines,
   };
 }
 
