@@ -173,10 +173,14 @@ export class AdminUsersComponent implements OnInit {
   }
 
   private async hashGravatars(users: readonly AdminUserDto[]): Promise<void> {
-    const hashes = await Promise.all(
-      users.map(async (user) => [user.id, await sha256Hex(normalizeEmail(user.email))] as const),
-    );
-    if (this.users() === users) this.gravatarHashes.set(new Map(hashes));
+    try {
+      const hashes = await Promise.all(
+        users.map(async (user) => [user.id, await sha256Hex(normalizeEmail(user.email))] as const),
+      );
+      if (this.users() === users) this.gravatarHashes.set(new Map(hashes));
+    } catch {
+      // Without Web Crypto (an insecure http origin) the rows keep their initials.
+    }
   }
 
   avatarName(user: AdminUserDto): string {

@@ -523,4 +523,18 @@ describe('AdminUsersComponent', () => {
     expect(fixture.componentInstance.gravatarUrl(user(1))).toBeNull();
     expect(fixture.componentInstance.gravatarUrl(user(2))).not.toBeNull();
   });
+
+  it('keeps initials when the email cannot be hashed', async () => {
+    const digest = jest.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('no crypto'));
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+    digest.mockRestore();
+    expect(fixture.componentInstance.gravatarUrl(user(1))).toBeNull();
+    expect(rows(fixture)[0].querySelector('app-avatar img')).toBeNull();
+    expect(rows(fixture)[0].querySelector('app-avatar .initials')).not.toBeNull();
+  });
 });
