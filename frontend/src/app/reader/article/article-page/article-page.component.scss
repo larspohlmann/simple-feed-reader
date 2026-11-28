@@ -36,6 +36,13 @@ article {
     max(var(--space-5), var(--reader-focus-tail, 0%), var(--reader-cinema-tail, 0%));
 }
 
+/* Inside the gutter the layer keeps beside the full-width sheet. */
+@container reader-pane (width > #{bp.$bp-md}) {
+  app-article-layer[data-reading-width='full'] article {
+    --article-measure: calc(100% - 4 * var(--space-5));
+  }
+}
+
 @container reader-pane (width > #{bp.$container-reader-cinema}) {
   /* The width at which a whole 16:9 frame and its toggle still fit the visible pane. */
   article {
