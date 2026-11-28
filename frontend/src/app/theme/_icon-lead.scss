@@ -103,12 +103,17 @@
   }
 }
 
-// The text's cap stands where its line box stood: the trim's half-leading comes back as margin.
-@mixin -trimmed-text($text, $margin: calc((1lh - 1cap) / 2)) {
+// The trim's half-leading comes back as margin, so the cap stands where the line box did, or centres in $height.
+@mixin -trimmed-text($text, $height: null) {
   @if $text {
     #{$text} {
       text-box: trim-both cap alphabetic;
-      margin-block: $margin;
+
+      @if $height {
+        margin-block: space($height);
+      } @else {
+        margin-block: calc((1lh - 1cap) / 2);
+      }
     }
   }
 }
@@ -117,12 +122,7 @@
 @mixin first-line($slot, $text, $height: null) {
   @include -first-line-properties($text);
   @include -first-line-slots($slot, $text);
-
-  @if $height {
-    @include -trimmed-text($text, space($height));
-  } @else {
-    @include -trimmed-text($text);
-  }
+  @include -trimmed-text($text, $height);
 }
 
 // A slot with no text beside it takes its own box back, centred in its row, with no lead space after it.
@@ -205,7 +205,7 @@
 
 @mixin fixed-row-slots($height, $slot, $text, $gap: null) {
   @include -first-line-slots($slot, $text, $gap);
-  @include -trimmed-text($text, space($height));
+  @include -trimmed-text($text, $height);
 }
 
 // The baseline group starts at the row's top; the margins put a one-line text where centring did.
