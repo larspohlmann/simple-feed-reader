@@ -45,7 +45,8 @@
     } @else {
       <ul class="users">
         @for (u of visibleUsers(); track u.id) {
-          <li class="row">
+          @let pending = isPending(u);
+          <li class="row" [class.pending]="pending">
             <app-avatar
               size="md"
               [name]="avatarName(u)"
@@ -63,8 +64,8 @@
                 @if (u.status !== 'active') {
                   <span
                     class="badge"
-                    [class.tone-warning]="isPending(u)"
-                    [class.tone-danger]="!isPending(u)"
+                    [class.tone-warning]="pending"
+                    [class.tone-danger]="!pending"
                     >{{ 'admin.status.' + u.status | transloco }}</span
                   >
                 }
@@ -78,26 +79,22 @@
                 }
               </span>
               <span class="meta">
-                @if (isPending(u)) {
+                @if (pending) {
                   {{ 'admin.signedUp' | transloco: { date: signedUpLabel(u) } }}
                   @if (u.identities.length) {
                     · {{ u.identities.join(', ') }}
                   }
                 } @else {
                   {{
-                    (u.feedsCount === 1 ? 'admin.feedCountOne' : 'admin.feedCountOther')
-                      | transloco: { count: u.feedsCount }
+                    pluralKey('admin.feedCount', u.feedsCount) | transloco: { count: u.feedsCount }
                   }}
                   ·
-                  {{
-                    (u.tagsCount === 1 ? 'admin.tagCountOne' : 'admin.tagCountOther')
-                      | transloco: { count: u.tagsCount }
-                  }}
+                  {{ pluralKey('admin.tagCount', u.tagsCount) | transloco: { count: u.tagsCount } }}
                   · {{ lastLoginLabel(u) }}
                 }
               </span>
             </div>
-            @if (isPending(u)) {
+            @if (pending) {
               <div class="acts">
                 <app-button size="sm" (click)="act(u, 'approve')">
                   {{ 'admin.approve' | transloco }}

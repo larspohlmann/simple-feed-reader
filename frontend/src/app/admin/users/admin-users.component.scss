@@ -11,16 +11,13 @@
 
 .filters {
   display: flex;
-  flex-wrap: nowrap;
   overflow-x: auto;
   gap: var(--space-1);
 }
 
 .filter {
   @include pill-toggle.pill-toggle;
-}
 
-.filters .filter {
   flex-shrink: 0;
   padding: var(--row-pad-y) var(--row-pad-x);
   font-size: var(--fs-sm);
@@ -139,8 +136,8 @@ a.email::after {
   color: var(--text-muted);
 }
 
-@media (width < bp.$bp-sm) {
-  .row:has(.acts) {
+@media (width <= bp.$bp-sm) {
+  .row.pending {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -149,19 +146,19 @@ a.email::after {
     row-gap: var(--space-2);
   }
 
-  .row:has(.acts) app-avatar {
+  .row.pending app-avatar {
     grid-area: avatar;
   }
 
-  .row:has(.acts) .who {
+  .row.pending .who {
     grid-area: who;
   }
 
-  .row:has(.acts) .acts {
+  .row.pending .acts {
     grid-area: acts;
   }
 
-  .row:has(.acts) .chev {
+  .row.pending .chev {
     grid-area: chev;
   }
 }

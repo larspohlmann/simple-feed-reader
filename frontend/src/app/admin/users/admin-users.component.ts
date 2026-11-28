@@ -5,7 +5,8 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Problem, parseProblem } from '../../core/problem';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/i18n/language.service';
-import { formatDateOr, formatLongDate, trialExpired } from '../../reader/format';
+import { pluralKey } from '../../core/i18n/plural-key';
+import { formatLongDate, trialExpired } from '../../reader/format';
 import { AvatarComponent } from '../../shared/avatar/avatar.component';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { gravatarUrlFor } from '../../shared/user-avatar/gravatar';
@@ -65,6 +66,8 @@ export class AdminUsersComponent implements OnInit {
   readonly filter = signal<AdminUserStatus | null>(null);
   private readonly loaded = signal(false);
   readonly countsShown = computed(() => this.loaded() && this.error() === null);
+
+  protected readonly pluralKey = pluralKey;
 
   private readonly gravatarUrls = signal<ReadonlyMap<number, string | null>>(new Map());
 
@@ -134,9 +137,7 @@ export class AdminUsersComponent implements OnInit {
     return user.id === this.selfId();
   }
 
-  /** The active UI language drives the date format (via Intl), not `LOCALE_ID` —
-   *  Transloco switches language at runtime, and a static `LOCALE_ID` can't follow
-   *  that. */
+  // The UI language, not `LOCALE_ID`, picks the format: Transloco switches it at runtime.
   lastLoginLabel(user: AdminUserDto): string {
     if (user.lastLoginAt === null) return this.i18n.translate('admin.neverSignedIn');
     return this.i18n.translate('admin.lastLoginOn', {
@@ -166,7 +167,7 @@ export class AdminUsersComponent implements OnInit {
   }
 
   signedUpLabel(user: AdminUserDto): string {
-    return formatDateOr(user.createdAt, this.language.lang(), '');
+    return formatLongDate(user.createdAt, this.language.lang());
   }
 
   gravatarUrl(user: AdminUserDto): string | null {
@@ -190,9 +191,6 @@ export class AdminUsersComponent implements OnInit {
       .join(' ');
   }
 
-  /** Rejecting cuts off a person's access — a destructive action that gets the
-   *  two-step treatment: an initiating danger-outline button, then the
-   *  filled-danger confirm. */
   confirmThenReject(user: AdminUserDto): void {
     const data: ConfirmData = {
       title: this.i18n.translate('admin.confirm.rejectTitle'),
