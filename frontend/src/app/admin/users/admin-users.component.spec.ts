@@ -54,6 +54,13 @@ describe('AdminUsersComponent', () => {
     return fixture;
   }
 
+  function mountWith(users: AdminUserDto[], currentId = 99, lang: Lang = 'en') {
+    const fixture = mount(currentId, lang);
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users });
+    fixture.detectChanges();
+    return fixture;
+  }
+
   beforeEach(() => {
     dialogClosed = new Subject<boolean | undefined>();
     dialogOpen.mockClear();
@@ -65,33 +72,25 @@ describe('AdminUsersComponent', () => {
   });
 
   it('loads all users on init and renders rows', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1), user(2)] });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1), user(2)]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('u1@x');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('u2@x');
   });
 
   it('loads once without a status param and filters in the browser', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { status: 'active' }), user(2, { status: 'suspended' })],
-    });
+    const fixture = mountWith([user(1, { status: 'active' }), user(2, { status: 'suspended' })]);
     fixture.componentInstance.setFilter('suspended');
     ctrl.expectNone(() => true);
     expect(fixture.componentInstance.visibleUsers().map((listed) => listed.id)).toEqual([2]);
   });
 
   it('counts every status and the total', () => {
-    const component = mount().componentInstance;
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [
-        user(1, { status: 'active' }),
-        user(2, { status: 'active' }),
-        user(3, { status: 'pending_approval' }),
-        user(4, { status: 'suspended' }),
-      ],
-    });
+    const component = mountWith([
+      user(1, { status: 'active' }),
+      user(2, { status: 'active' }),
+      user(3, { status: 'pending_approval' }),
+      user(4, { status: 'suspended' }),
+    ]).componentInstance;
     expect(component.counts()).toEqual({
       all: 4,
       active: 2,
@@ -103,25 +102,19 @@ describe('AdminUsersComponent', () => {
   });
 
   it('lists pending accounts first under All, in server order otherwise', () => {
-    const component = mount().componentInstance;
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [
-        user(1, { status: 'active' }),
-        user(2, { status: 'pending_verification' }),
-        user(3, { status: 'active' }),
-        user(4, { status: 'pending_approval' }),
-      ],
-    });
+    const component = mountWith([
+      user(1, { status: 'active' }),
+      user(2, { status: 'pending_verification' }),
+      user(3, { status: 'active' }),
+      user(4, { status: 'pending_approval' }),
+    ]).componentInstance;
     expect(component.visibleUsers().map((listed) => listed.id)).toEqual([2, 4, 1, 3]);
     component.setFilter('active');
     expect(component.visibleUsers().map((listed) => listed.id)).toEqual([1, 3]);
   });
 
   it('keeps the selected filter across the reload an action triggers', () => {
-    const component = mount().componentInstance;
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1), user(2, { status: 'active' })],
-    });
+    const component = mountWith([user(1), user(2, { status: 'active' })]).componentInstance;
     component.setFilter('pending_approval');
     component.act(user(1), 'approve');
     ctrl.expectOne('https://api.test/api/admin/users/1/approve').flush({ status: 'active' });
@@ -133,8 +126,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('offers Reject only on a pending account that is not the admin', () => {
-    const component = mount(1).componentInstance;
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
+    const component = mountWith([], 1).componentInstance;
     expect(component.canReject(user(1))).toBe(false);
     expect(component.canReject(user(2))).toBe(true);
     expect(component.canReject(user(2, { status: 'active' }))).toBe(false);
@@ -144,17 +136,14 @@ describe('AdminUsersComponent', () => {
   });
 
   it('re-fetches after an action', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    const fixture = mountWith([user(1)]);
     fixture.componentInstance.act(user(1), 'approve');
     ctrl.expectOne('https://api.test/api/admin/users/1/approve').flush({ status: 'active' });
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
   });
 
   it('keeps the loaded list and shows an inline error when an action fails', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1)]);
     const component = fixture.componentInstance;
 
     component.act(user(1), 'approve');
@@ -198,9 +187,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('rejects only after the confirm dialog is confirmed', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1)]);
 
     fixture.componentInstance.confirmThenReject(user(1));
     expect(dialogOpen).toHaveBeenCalled();
@@ -212,9 +199,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('does nothing when the confirm dialog is cancelled', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1)]);
 
     fixture.componentInstance.confirmThenReject(user(1));
     dialogClosed.next(false);
@@ -222,34 +207,28 @@ describe('AdminUsersComponent', () => {
   });
 
   it('derives two-word initials from the email local part', () => {
-    const component = mount().componentInstance;
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
+    const component = mountWith([]).componentInstance;
     expect(component.avatarName(user(1, { email: 'jamie.park@example.com' }))).toBe('jamie park');
     expect(component.avatarName(user(1, { email: 'probe-17@example.com' }))).toBe('probe 17');
     expect(component.avatarName(user(1, { email: '.a__b+-c.@example.com' }))).toBe('a b c');
   });
 
   it('labels the sign-up date in the active language', () => {
-    const component = mount(99, 'de').componentInstance;
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
+    const component = mountWith([], 99, 'de').componentInstance;
     expect(component.signedUpLabel(user(1, { createdAt: '2026-07-29T09:00:00+00:00' }))).toBe(
       '29. Juli 2026',
     );
   });
 
   it('shows the footprint counts and links each row to the detail page', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [
-        user(1, {
-          status: 'active',
-          feedsCount: 12,
-          tagsCount: 3,
-          lastLoginAt: '2026-07-29T09:00:00+00:00',
-        }),
-      ],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([
+      user(1, {
+        status: 'active',
+        feedsCount: 12,
+        tagsCount: 3,
+        lastLoginAt: '2026-07-29T09:00:00+00:00',
+      }),
+    ]);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('12 feeds');
@@ -261,11 +240,9 @@ describe('AdminUsersComponent', () => {
   });
 
   it('says an account that never signed in never signed in, as a whole phrase', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { status: 'active', feedsCount: 0, tagsCount: 0, lastLoginAt: null })],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([
+      user(1, { status: 'active', feedsCount: 0, tagsCount: 0, lastLoginAt: null }),
+    ]);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Never signed in');
@@ -298,30 +275,26 @@ describe('AdminUsersComponent', () => {
   });
 
   it('does not run adjacent counts together in the rendered text', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { status: 'active', feedsCount: 12, tagsCount: 3 })],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1, { status: 'active', feedsCount: 12, tagsCount: 3 })]);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).not.toContain('feeds3');
   });
 
   it('formats the last-login date in the active UI language via Intl, not a fixed locale', () => {
-    const en = mount(99, 'en');
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { status: 'active', lastLoginAt: '2026-07-29T09:00:00+00:00' })],
-    });
-    en.detectChanges();
+    const en = mountWith(
+      [user(1, { status: 'active', lastLoginAt: '2026-07-29T09:00:00+00:00' })],
+      99,
+      'en',
+    );
     const enText = en.nativeElement.textContent as string;
     expect(enText).toContain('July 29, 2026');
 
-    const de = mount(99, 'de');
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { status: 'active', lastLoginAt: '2026-07-29T09:00:00+00:00' })],
-    });
-    de.detectChanges();
+    const de = mountWith(
+      [user(1, { status: 'active', lastLoginAt: '2026-07-29T09:00:00+00:00' })],
+      99,
+      'de',
+    );
     const deText = de.nativeElement.textContent as string;
     expect(deText).toContain('29. Juli 2026');
 
@@ -331,9 +304,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it("uses the openDetail translation as the row link's accessible name, alongside the email", () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1)]);
 
     const link = fixture.nativeElement.querySelector('a[href="/settings/admin/users/1"]');
     const label = link.getAttribute('aria-label') as string;
@@ -350,9 +321,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('renders the queue as a settings group with its filters in the header', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1)]);
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('app-settings-group')).not.toBeNull();
@@ -360,14 +329,10 @@ describe('AdminUsersComponent', () => {
   });
 
   it('flags a row whose trial has expired', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [
-        user(1, { trialEndsAt: new Date(Date.now() - 86_400_000).toISOString() }),
-        user(2, { trialEndsAt: null }),
-      ],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([
+      user(1, { trialEndsAt: new Date(Date.now() - 86_400_000).toISOString() }),
+      user(2, { trialEndsAt: null }),
+    ]);
 
     expect(fixture.nativeElement.querySelectorAll('.trial-expired').length).toBe(1);
   });
@@ -381,11 +346,7 @@ describe('AdminUsersComponent', () => {
   }
 
   it('renders Approve and Reject only on pending rows, and no Suspend anywhere', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1), user(2, { status: 'active' })],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1), user(2, { status: 'active' })]);
 
     const [pending, active] = rows(fixture);
     expect(buttonLabels(pending)).toEqual(['Approve', 'Reject']);
@@ -394,11 +355,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('shows a status badge only for accounts that are not active', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1), user(2, { status: 'active' })],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1), user(2, { status: 'active' })]);
 
     const [pending, active] = rows(fixture);
     expect(pending.querySelectorAll('.badge').length).toBe(1);
@@ -406,11 +363,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('marks the signed-in admin’s row with You', () => {
-    const fixture = mount(1);
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { status: 'active' }), user(2, { status: 'active' })],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1, { status: 'active' }), user(2, { status: 'active' })], 1);
 
     const [own, other] = rows(fixture);
     expect(own.textContent).toContain('You');
@@ -418,11 +371,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('pluralises feed and tag counts', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { status: 'active', feedsCount: 1, tagsCount: 1 })],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1, { status: 'active', feedsCount: 1, tagsCount: 1 })]);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('1 feed');
@@ -432,11 +381,9 @@ describe('AdminUsersComponent', () => {
   });
 
   it('shows the sign-up date and providers on a pending row instead of the footprint', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { createdAt: '2026-11-27T10:00:00+00:00', identities: ['google'] })],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([
+      user(1, { createdAt: '2026-11-27T10:00:00+00:00', identities: ['google'] }),
+    ]);
 
     const text = rows(fixture)[0].textContent as string;
     expect(text).toContain('Signed up November 27, 2026');
@@ -445,11 +392,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('prints each filter count in its pill', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1), user(2, { status: 'active' })],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1), user(2, { status: 'active' })]);
 
     const pills = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.filters button'),
@@ -476,9 +419,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('keeps the actions outside the row link so the stretched link never contains them', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1)]);
 
     const row = rows(fixture)[0];
     expect(row.querySelector('a.email button')).toBeNull();
@@ -504,11 +445,7 @@ describe('AdminUsersComponent', () => {
   }
 
   it('shows initials until the gravatar hash resolves, then the gravatar image', async () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { email: ' Jamie.Park@Example.com ' })],
-    });
-    fixture.detectChanges();
+    const fixture = mountWith([user(1, { email: ' Jamie.Park@Example.com ' })]);
     expect(rows(fixture)[0].querySelector('app-avatar img')).toBeNull();
     expect(rows(fixture)[0].querySelector('app-avatar .initials')!.textContent).toContain('JP');
 
@@ -520,8 +457,7 @@ describe('AdminUsersComponent', () => {
   });
 
   it('falls back to initials when the gravatar image fails, without asking the proxy', async () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    const fixture = mountWith([user(1)]);
     const image = await untilAvatarImage(fixture, 0);
     image!.dispatchEvent(new Event('error'));
     for (let attempt = 0; attempt < 20; attempt++) {
@@ -545,8 +481,7 @@ describe('AdminUsersComponent', () => {
         await new Promise((resolve) => setTimeout(resolve));
       }
     };
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    const fixture = mountWith([user(1)]);
     fixture.componentInstance.load();
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(2)] });
     await settle();
@@ -560,8 +495,7 @@ describe('AdminUsersComponent', () => {
 
   it('keeps initials when the email cannot be hashed', async () => {
     jest.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('no crypto'));
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    const fixture = mountWith([user(1)]);
     for (let attempt = 0; attempt < 10; attempt++) {
       await new Promise((resolve) => setTimeout(resolve));
       fixture.detectChanges();
