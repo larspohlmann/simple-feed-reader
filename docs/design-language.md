@@ -1637,6 +1637,7 @@ for without a referrer.
 | `url` | `string \| null` | `null` — initials straight away |
 | `toneSeed` | `string \| null` | `null` — neutral initials on `--surface-sunken` |
 | `size` | `'sm' \| 'md'` | `'sm'` — `--icon-md`; `'md'` is `--space-6` |
+| `proxyFallback` | `boolean` | `true` — a failed picture is retried through the image proxy; `false` for a source whose 404 is deliberate (Gravatar's `d=404`) |
 
 ```html
 <app-avatar [url]="post.authorAvatarUrl" [name]="post.authorName" [toneSeed]="post.authorHandle" />

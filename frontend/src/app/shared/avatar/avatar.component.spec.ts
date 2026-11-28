@@ -2,13 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { AvatarComponent, AvatarSize } from './avatar.component';
 import { ImageProxyService } from '../proxied-image/image-proxy.service';
 
-const failingProxy = { recover: () => Promise.resolve('failed' as const) };
+const failingProxy = { recover: jest.fn(() => Promise.resolve('failed' as const)) };
 
 interface AvatarInputs {
   url?: string | null;
   name?: string;
   toneSeed?: string | null;
   size?: AvatarSize;
+  proxyFallback?: boolean;
 }
 
 function mount(inputs: AvatarInputs = {}) {
@@ -19,7 +20,7 @@ function mount(inputs: AvatarInputs = {}) {
   });
   const fixture = TestBed.createComponent(AvatarComponent);
   fixture.componentRef.setInput('name', inputs.name ?? 'Ann Poster');
-  for (const key of ['url', 'toneSeed', 'size'] as const) {
+  for (const key of ['url', 'toneSeed', 'size', 'proxyFallback'] as const) {
     if (key in inputs) fixture.componentRef.setInput(key, inputs[key]);
   }
   fixture.detectChanges();
@@ -55,6 +56,17 @@ describe('AvatarComponent', () => {
     fixture.detectChanges();
 
     expect(host(fixture).querySelector('img')).toBeNull();
+    expect(host(fixture).querySelector('.avatar.initials')!.textContent).toBe('AP');
+  });
+
+  it('skips the proxy and shows the initials at once when its fallback is off', () => {
+    failingProxy.recover.mockClear();
+    const fixture = mount({ url: 'https://cdn.test/ann.jpg', proxyFallback: false });
+
+    host(fixture).querySelector('img.avatar')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(failingProxy.recover).not.toHaveBeenCalled();
     expect(host(fixture).querySelector('.avatar.initials')!.textContent).toBe('AP');
   });
 

@@ -46,7 +46,12 @@
       <ul class="users">
         @for (u of visibleUsers(); track u.id) {
           <li class="row">
-            <app-avatar size="md" [name]="avatarName(u)" [url]="gravatarUrl(u)" />
+            <app-avatar
+              size="md"
+              [name]="avatarName(u)"
+              [url]="gravatarUrl(u)"
+              [proxyFallback]="false"
+            />
             <div class="who">
               <span class="line">
                 <a

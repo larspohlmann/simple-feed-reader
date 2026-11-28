@@ -1,4 +1,4 @@
-import { Directive, ElementRef, Injector, inject, output } from '@angular/core';
+import { Directive, ElementRef, Injector, inject, input, output } from '@angular/core';
 import { ImageProxyService } from './image-proxy.service';
 
 /** An <img> that retries through the backend proxy before it counts as broken. */
@@ -7,6 +7,7 @@ import { ImageProxyService } from './image-proxy.service';
   host: { '(error)': 'onError()' },
 })
 export class ProxiedImageDirective {
+  readonly appProxiedImageFallback = input(true);
   readonly imageFailed = output<void>();
 
   private readonly image = inject<ElementRef<HTMLImageElement>>(ElementRef).nativeElement;
@@ -14,6 +15,10 @@ export class ProxiedImageDirective {
   private readonly injector = inject(Injector);
 
   protected onError(): void {
+    if (!this.appProxiedImageFallback()) {
+      this.imageFailed.emit();
+      return;
+    }
     void this.injector
       .get(ImageProxyService)
       .recover(this.image)
