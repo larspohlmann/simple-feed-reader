@@ -59,7 +59,10 @@ describe('AdminUsersComponent', () => {
     dialogOpen.mockClear();
   });
 
-  afterEach(() => ctrl.verify());
+  afterEach(() => {
+    ctrl.verify();
+    jest.restoreAllMocks();
+  });
 
   it('loads all users on init and renders rows', () => {
     const fixture = mount();
@@ -248,8 +251,6 @@ describe('AdminUsersComponent', () => {
     });
     fixture.detectChanges();
 
-    // Full rendered substrings, not bare numbers: a dropped or typo'd i18n key
-    // (e.g. `admin.feedsLabel` → `admin.zzzA`) must fail this test.
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('12 feeds');
     expect(text).toContain('3 tags');
@@ -390,11 +391,6 @@ describe('AdminUsersComponent', () => {
     expect(buttonLabels(pending)).toEqual(['Approve', 'Reject']);
     expect(active.querySelectorAll('button').length).toBe(0);
     expect(buttonLabels(fixture.nativeElement)).not.toContain('Suspend');
-    expect(
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.acts button')).map(
-        (button) => button.textContent!.trim(),
-      ),
-    ).not.toContain('Suspend');
   });
 
   it('shows a status badge only for accounts that are not active', () => {
@@ -537,26 +533,39 @@ describe('AdminUsersComponent', () => {
   });
 
   it('ignores hashes that resolve after a newer load replaced the list', async () => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    let releaseFirstLoad!: () => void;
+    const firstLoadHeld = new Promise<void>((resolve) => (releaseFirstLoad = resolve));
+    jest.spyOn(crypto.subtle, 'digest').mockImplementationOnce(async (algorithm, bytes) => {
+      await firstLoadHeld;
+      return digest(algorithm, bytes);
+    });
+    const settle = async () => {
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+    };
     const fixture = mount();
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
     fixture.componentInstance.load();
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(2)] });
-    for (let attempt = 0; attempt < 10; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve));
-    }
+    await settle();
+    expect(fixture.componentInstance.gravatarUrl(user(2))).not.toBeNull();
+
+    releaseFirstLoad();
+    await settle();
     expect(fixture.componentInstance.gravatarUrl(user(1))).toBeNull();
     expect(fixture.componentInstance.gravatarUrl(user(2))).not.toBeNull();
   });
 
   it('keeps initials when the email cannot be hashed', async () => {
-    const digest = jest.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('no crypto'));
+    jest.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('no crypto'));
     const fixture = mount();
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
     for (let attempt = 0; attempt < 10; attempt++) {
       await new Promise((resolve) => setTimeout(resolve));
       fixture.detectChanges();
     }
-    digest.mockRestore();
     expect(fixture.componentInstance.gravatarUrl(user(1))).toBeNull();
     expect(rows(fixture)[0].querySelector('app-avatar img')).toBeNull();
     expect(rows(fixture)[0].querySelector('app-avatar .initials')).not.toBeNull();
