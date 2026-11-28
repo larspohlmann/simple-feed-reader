@@ -17,7 +17,9 @@
 
 .filter {
   @include pill-toggle.pill-toggle;
+}
 
+.filter {
   flex-shrink: 0;
   padding: var(--row-pad-y) var(--row-pad-x);
   font-size: var(--fs-sm);
