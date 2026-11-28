@@ -37,7 +37,7 @@ The fix should centre the text on any font, in both themes, with no measured con
 - **C. `text-box: trim-both cap alphabetic` on the row's text, with the trimmed half-leading added back to the block padding.**
   - The browser trims to the real cap height, so this is exact for any font.
   - The row's height stays the same.
-  - Browsers without support (Firefox, at last check) keep today's behaviour behind `@supports`.
+  - Chrome 133+, Safari 18.2+ and Firefox 154+ all support it, so no `@supports` and no fallback.
 
 Lars picked C.
 
@@ -50,33 +50,48 @@ A spike in Playwright Chromium on a tag pill, across all seven steps:
 
 ## Design
 
+Simplicity rule (Lars): no rule may exist only to undo or out-rank another rule of the module.
+
 ### `box()` (`src/app/theme/_icon-lead.scss`)
 
-When `$text` is given, emit an `@supports (text-box: trim-both cap alphabetic)` block:
+When `$text` is given:
 
-- **On the text:** `text-box: trim-both cap alphabetic`.
-- **On the row:** block padding becomes `$block + (1lh - 1cap) / 2`, where `$block` is today's inset or `clearance()`. The trim removes `(1lh - 1cap) / 2` from each end of the text, so the outer height is unchanged. That also holds for wrapped multi-line text, because only the first line's top and the last line's bottom are trimmed.
+- **On the text:** `text-box: trim-both cap alphabetic`. The text's edges are now its cap top and its baseline.
+- **On the row:** `padding: var(--icon-lead-space)` all round. The lead space is already `inset + (1lh - 1cap) / 2`, the distance from the edge to the cap. Before the trim that is the inline padding only, so the row's height is unchanged, one line or wrapped (only the first line's top and the last line's bottom are trimmed).
+- **With `$slot-size`** (the listen row), the block padding is `max(var(--icon-lead-space), inset + ($slot-size - 1cap) / 2)`. This is today's `clearance()` measured against the trimmed text, so it is the same length.
 
-Rows where `$text` is `null` are untouched: buttons, menu items, pill toggles, the header tag glyph, category chips and glyph-only admin rows. The inline padding (`--icon-lead-space`) is unchanged.
+Rows where `$text` is `null` keep today's padding: buttons, menu items, pill toggles, the header tag glyph, category chips and glyph-only admin rows. `clearance()` stays for `reader-panel`, which is no `box()`.
+
+The trim says where the text sits in the row; the strut still says where the glyph sits against the text. They set different things, so neither overrides the other.
+
+### No `!important` race
+
+- **Today.** The strut's `content` and `block-size` are `!important` (#2563), so `alone()` has to be `!important` too and wins only by coming later. No consumer sets a slot's `::before` or `block-size` (`vote-pill` uses `::after` on purpose), so the `!important`s guard against nothing.
+- **Change.** Drop all three `!important`s. `alone()` still wins by order, as today. The guard against a lost strut or a lost `alone()` is the slot scanner (below), not specificity.
+
+### One `margin-inline-end`
+
+Today `first-line` sets the slot's `margin-inline-end: 0` and `$gap` overrides it with `lead-gap($gap)`. Set it once: `lead-gap($gap)` with a `$gap`, otherwise `0`.
 
 ### `alone()` marker
 
-- **The mixin.** `alone()` sets `--icon-lead-alone: 1` on its slot. It is registered in `register` as a non-inherited `<integer>` with initial value 0, so a glyph inside does not inherit it.
+- **The mixin.** `alone()` sets `--icon-lead-alone: 1` on its slot. It is registered in `register` as a non-inherited `<integer>` with initial value 0, so a slot inside an alone slot (list actions use descendant selectors) does not inherit it.
 - **The scanner** (`findLeadSlots` in `e2e/support/first-line.ts`) reads the marker from the slot's computed style. A slot whose marker is `1` must report `::before` `content: none` and `align-self: center`.
-- **Slots without the marker** are checked as strut slots, as today. A slot whose strut was removed by something other than `alone()` therefore still fails on its cap height.
+- **Slots without the marker** are checked as strut slots, as today. A strut dropped by anything other than `alone()` therefore fails on its cap height.
 
 ### Tests
 
 - **`theme/icon-lead.spec.ts`** (compiled CSS):
-  - the `@supports` block, with its `text-box` and block padding, is emitted for a `box()` that has text
-  - no such block is emitted for one without text
+  - a `box()` with text pads `var(--icon-lead-space)` all round and trims its text
+  - one without text keeps today's padding and trims nothing
+  - no `!important` remains in the module's output
   - `alone()` emits the marker
 - **e2e, centring.** A tag pill's text cap middle sits within 0.25px of the pill's centre, in both themes at 100% and 150%. It goes next to the existing icon-lead e2e specs.
 - **e2e, the guard proves itself.** A temporary override that makes one `alone()` slot keep its strut fails `icon-lead-slots.spec.ts`. That failure is quoted in the PR, then the override is removed.
 
 ### Docs
 
-`docs/design-language.md`, "Icons beside text": one paragraph on the trim, and the marker replacing the documented ordering rule as the guard.
+`docs/design-language.md`, the icon-lead section: one paragraph on the trim; the `!important` sentences go, and the marker and scanner replace them as the guard.
 
 ## Non-goals
 
@@ -85,7 +100,6 @@ Rows where `$text` is `null` are untouched: buttons, menu items, pill toggles, t
   - Chromium draws text on baselines snapped to whole CSS pixels, and that includes the glyph, which is text too. The letters and the glyph snap from their own boxes, so at some steps they round apart by up to about 1px.
   - WebKit keeps them together within 0.45px.
   - Layout can't remove this, and the trim neither causes nor fixes it.
-- **Firefox.** No fallback beyond today's behaviour.
 
 ## Sign-off
 

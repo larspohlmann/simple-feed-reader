@@ -4,7 +4,7 @@
 
 **Goal:** Centre the text of every `box()` row that has text on its row (#2612), and make the slot scanner know which slots are meant to be `alone()` (#2614).
 
-**Architecture:** `box()` gains an `@supports (text-box: trim-both cap alphabetic)` block when `$text` is given. It trims the text to cap and alphabetic, and adds the trimmed half-leading back to the row's block padding. `alone()` sets a non-inherited registered marker, `--icon-lead-alone: 1`. The e2e scanner reads that marker instead of inferring `alone` from `content: none`.
+**Architecture:** When `$text` is given, `box()` trims the text to cap and alphabetic and pads the row `var(--icon-lead-space)` all round, which keeps its height. The module drops its `!important`s and sets each slot declaration once. `alone()` sets a non-inherited registered marker, `--icon-lead-alone: 1`, and the e2e scanner reads that marker instead of inferring `alone` from `content: none`.
 
 **Tech Stack:** Sass (`frontend/src/app/theme/_icon-lead.scss`), Jest compiled-CSS spec, Playwright e2e.
 
@@ -12,20 +12,21 @@
 
 ## Global Constraints
 
-- Trim value: exactly `text-box: trim-both cap alphabetic`. The `@supports` condition is exactly `(text-box: trim-both cap alphabetic)`.
-- Inside `@supports`, the row's block padding is `calc(<block> + (1lh - 1cap) / 2)`. `<block>` is today's inset, or `clearance($inset, $slot-size)` when `$slot-size` is given. Inline padding stays `var(--icon-lead-space)`.
-- Rows with `$text: null` emit nothing new. That covers buttons, menu items, pill toggles, the header glyph, category chips and admin rows.
+- **Simplicity rule (Lars): no rule may exist only to undo or out-rank another rule of the module.** No `@supports`, no `!important`, no declaration set twice for one selector.
+- Trim value: exactly `text-box: trim-both cap alphabetic`, unconditional. Chrome 133+, Safari 18.2+ and Firefox 154+ support it.
+- A `box()` with `$text`: `padding: var(--icon-lead-space)`. With `$slot-size` as well: `padding: max(var(--icon-lead-space), calc(<inset> + (<slot-size> - 1cap) / 2)) var(--icon-lead-space)`.
+- A `box()` with `$text: null` keeps its padding exactly as today, `<block> var(--icon-lead-space)`.
+- Slot `margin-inline-end` is declared once: `lead-gap($gap)` with a `$gap`, otherwise `0`.
 - Marker: `--icon-lead-alone`, registered `syntax: '<integer>'`, `inherits: false`, `initial-value: 0`, set to `1` by `alone()`.
-- No Firefox fallback beyond today's behaviour.
 - Paint rounding of glyph against text in Chromium is out of scope (Lars: "don't fix it").
-- Hex colours, ad-hoc px and inline styles are forbidden by Stylelint. Comments follow CLAUDE.md: none unless a reader would get the code wrong, one line.
+- Hex colours, ad-hoc px and inline styles are forbidden by Stylelint. Comments follow CLAUDE.md: none unless a reader would get the code wrong, one line. Update the module's existing comments that mention `!important` or order.
 - Jest runs only in the Docker `frontend` container: `docker compose exec -T frontend npx jest <path>`. Playwright runs from `frontend/` against the Docker stack (`npx playwright test <spec>`). Check that the stack belongs to this worktree first (preflight), and otherwise run against the worktree dev server, as earlier icon-lead e2e work did.
 
 ## Review Focus
 
-1. **A consumer rule after `@include icon-lead.box(...)` that sets `padding`.** Sass emits the nested `@supports` rule after the parent, so it overrides a later consumer `padding`, or is overridden by an unlayered one in another sheet. No changed row may change outer height by more than 0.1px (task 3 measures this).
+1. **A consumer rule that sets `padding` on a `box()` row with text.** It would undo the trim's compensation. Check all six text rows (`entry-pills`, `tag-picker`, `bulk-tag-dialog`, `organise-feed-row`, `listen-row`, `warning-box`), and dropping the `!important`s, every slot's `::before`/`block-size`. No changed row may change outer height by more than 0.1px (task 3 measures this).
 2. **Wrapped multi-line text** (warning box, organise row names). Only the first line's top and the last line's bottom are trimmed, so the height is unchanged. The task 3 warning-box height check pins this.
-3. **The listen row with `$slot-size`.** The trim adds to `clearance()`, not to the inset. The task 1 compiled-CSS test pins the exact expression.
+3. **The listen row with `$slot-size`.** Its block padding is measured against the trimmed text. The task 1 compiled-CSS test pins the exact expression.
 4. **A glyph inside an `alone()` slot.** It must not inherit the marker, or nested slots would be misread. Pinned by `inherits: false` in task 1, and by task 2 checking only slots whose own computed marker is 1.
 5. **A slot whose strut is dropped by something other than `alone()`.** It must still fail as a strut slot. Task 2 proves this by breaking a rule.
 
@@ -38,31 +39,33 @@
 - Test: `frontend/src/app/theme/icon-lead.spec.ts`
 
 **Interfaces:**
-- Produces: the compiled CSS shape that tasks 2 and 3 rely on, an `@supports (text-box: trim-both cap alphabetic)` block holding `<row> { padding-block: … }` and `<row> <text> { text-box: trim-both cap alphabetic }`, and `--icon-lead-alone: 1` on every `alone()` slot.
+- Produces: the compiled CSS shape that tasks 2 and 3 rely on, `<row> { padding: var(--icon-lead-space) }` and `<row> <text> { text-box: trim-both cap alphabetic }` for a `box()` with text, and `--icon-lead-alone: 1` on every `alone()` slot.
 
 - [ ] **Step 1: Write the failing tests.** In `icon-lead.spec.ts`:
   - Extend the registration `it.each` (or add a sibling test) so `--icon-lead-alone` is checked for `syntax: "<integer>"`, `inherits: false` and `initial-value: 0`.
-  - Add tests that read the `@supports` block from `css`. A helper can extract the `@supports (text-box: trim-both cap alphabetic) { … }` body for a selector, or the spec can compile a second probe; `rulesBySelector` strips no `@supports`, so check what it returns first.
-    - `.note` → `padding-block: calc(var(--space-3) + (1lh - 1cap) / 2)`, and `.note > .text` → `text-box: trim-both cap alphabetic`
-    - `.flush` → `calc(0px + (1lh - 1cap) / 2)`
-    - `.tall` → `calc(max(var(--space-2), var(--space-2) + (var(--icon-lg) - 1lh) / 2) + (1lh - 1cap) / 2)`, the exact string being whatever Sass emits for the `clearance()` plus half-leading
-    - `.alone` (text null) → no `@supports` rule for `.alone` at all
-  - `.alone > .glyph.only` → `'--icon-lead-alone': '1'`.
-  - Today's outer `padding` assertions stay unchanged, since the fallback is untouched.
+  - `.note` → `padding: 'var(--icon-lead-space)'` and `.note > .text` → `'text-box': 'trim-both cap alphabetic'`; likewise `.flush` and `.pill`.
+  - `.tall` → `padding` equal to the exact string Sass emits for `max(var(--icon-lead-space), calc(var(--space-2) + (var(--icon-lg) - 1cap) / 2)) var(--icon-lead-space)`.
+  - `.alone` (text null) keeps `padding: 'var(--space-1) var(--icon-lead-space)'`, and no rule in the compiled CSS carries `text-box` for it.
+  - `expect(css).not.toContain('!important')`.
+  - Each slot selector declares `margin-inline-end` once: in `.pill > .glyph` it is the `lead-gap`; in `.note > .glyph` it is `0`; the raw CSS has exactly one `margin-inline-end` across `.pill > .glyph` rules. Use the existing `countGaps`-style regex.
+  - `.alone > .glyph.only` → `'--icon-lead-alone': '1'`, and its `::before` is `content: 'none'`.
+  - Update the existing assertions that expect `'"" !important'`, `'var(--icon-lead-cap) !important'`, `'none !important'`, and today's `.note`/`.flush`/`.tall` padding, to the new values.
 
-- [ ] **Step 2: Run and see them fail.** `docker compose exec -T frontend npx jest src/app/theme/icon-lead.spec.ts`. Expected: the new tests FAIL (no `@supports` and no marker), the old ones pass.
+- [ ] **Step 2: Run and see them fail.** `docker compose exec -T frontend npx jest src/app/theme/icon-lead.spec.ts`. Expected: the new and changed tests FAIL, the rest pass.
 
 - [ ] **Step 3: Implement.**
-  - In `register`, add `@property --icon-lead-alone { syntax: '<integer>'; inherits: false; initial-value: 0; }`. A private `register-integer` mixin is fine if it reads better; `register-length` keeps its name.
-  - In `box()`, after `padding`, when `$text` is set: `@supports (text-box: trim-both cap alphabetic) { padding-block: calc(#{$block} + (1lh - 1cap) / 2); #{$text} { text-box: trim-both cap alphabetic; } }`.
-  - In `alone()`, add `--icon-lead-alone: 1;` to the slot rule.
-  - Replace the comment on the strut's `::before` ("alone() overrides it by coming later") only if it is now wrong. The ordering is still how the override works, so it most likely stays.
+  - In `register`, add `@property --icon-lead-alone { syntax: '<integer>'; inherits: false; initial-value: 0; }`.
+  - In `box()`: with `$text`, emit the padding from Global Constraints and `#{$text} { text-box: trim-both cap alphabetic; }`; without `$text`, keep today's padding. `clearance()` stays (used by `reader-panel`).
+  - Drop every `!important` in the module, and the comment on the strut that justifies them.
+  - Fold `-gap-slots`'s `margin-inline-end` into `-first-line-slots` so each slot rule sets it once. `fixed-row-slots` uses both mixins, so keep its output identical.
+  - In `alone()`, add `--icon-lead-alone: 1;` and drop the `!important`.
+  - Grep every consumer of `box()` with text for a `padding` or `padding-block` declared on the same row, and every `::before`/`block-size` on a slot selector; report any found (expected: none, `vote-pill`'s `.pill > .arrow { block-size: auto }` is a deliberate opt-out of a first-line slot and stays).
 
 - [ ] **Step 4: Run and see them pass.** The same command. Expected: all tests PASS.
 
 - [ ] **Step 5: Lint.** Run `docker compose exec -T frontend npx stylelint src/app/theme/_icon-lead.scss` and `npx prettier --check` on both files. Expected: clean.
 
-- [ ] **Step 6: Commit.** `git commit -m "feat(#2612): trim box() text to cap and alphabetic, and mark alone() slots"`. The marker is #2614's, but it ships with the module change; the message may name both issues.
+- [ ] **Step 6: Commit.** `git commit -m "feat(#2612): trim box() text to its cap, drop the strut's !important, and mark alone() slots"`.
 
 ### Task 2: The scanner reads the marker (#2614)
 
@@ -83,7 +86,7 @@
 - [ ] **Step 3: Run it green.** `npx playwright test e2e/icon-lead-slots.spec.ts --trace off`. Expected: all 10 tests PASS.
 
 - [ ] **Step 4: Prove the guard by breaking it.** Do this twice, temporarily. Never commit the breakages.
-  - (a) In `button.component.scss`, move the `alone()` include above the `box()` include, or otherwise make the strut rule win, so the alone slot keeps its `::before`. Run the spec. Expected: FAIL on `… alone drops its strut` for `button … app-icon.alone`, on a surface that renders an alone button (organise or the list). If no surface in SURFACES renders an alone slot, add one to `expected` (an icon-only button, e.g. organise's header action) so the break is visible. Quote the failure line.
+  - (a) In `button.component.scss`, move the `alone()` include above the `box()` include, so the strut rule wins by order and the alone slot keeps its `::before`. Run the spec. Expected: FAIL on `… alone drops its strut` for `button … app-icon.alone`, on a surface that renders an alone button (organise or the list). If no surface in SURFACES renders an alone slot, add one to `expected` (an icon-only button, e.g. organise's header action) so the break is visible. Quote the failure line.
   - (b) Drop `--icon-lead-alone: 1` from `alone()`. Expected: FAIL on that slot's strut against the cap, since it is checked as a strut slot. Quote the failure.
   - Restore both, rerun, and see it green. Both quoted FAIL lines go into the task report, for the PR.
 
@@ -104,15 +107,15 @@
   - Open the magazine (`MAGAZINE`, desktop) and take the first `app-entry-pills a.pill:has(app-tag-glyph)`.
   - Measure the `.name` text's cap middle in the page. The baseline comes from a zero-size inline-block marker prepended to `.name`, then removed. The cap height comes from the `--icon-lead-cap` registered property on the pill (already `1cap` in px). The cap middle is `baseline - cap / 2`.
   - Assert `|capMiddle - (pill.top + pill.height / 2)| <= 0.25`, with a label naming theme and step.
-  - Add a height pin: `pill.height` equals the same pill's height with `text-box: none !important` injected on `.name` and `padding-block` reset by removing the trim (simplest: measure, then inject `@supports` neutralising CSS and measure again), within 0.1px. Do the same for the warning box on a paywalled article, reusing `PAYWALLED_BODY` and `openArticle` from the first-line spec setup. That pins Review Focus 1 and 2.
+  - Add a height pin: `pill.height` equals, within 0.1px, the height of the same pill after injecting `text-box: none` on `.name` and today's `padding-block` (the inset) on the pill. Do the same for the warning box on a paywalled article, reusing `PAYWALLED_BODY` and `openArticle` from the first-line spec setup. That pins Review Focus 1 and 2.
 
-- [ ] **Step 2: See it fail on develop's CSS.** Temporarily revert task 1's `box()` hunk, or inject `text-box: none !important` on `.name` plus the old `padding-block`. Run it. Expected: FAIL in classic (offset about −0.45 to −1.2px, per the spec). Quote the line. Restore.
+- [ ] **Step 2: See it fail on develop's CSS.** Temporarily revert task 1's `box()` hunk. Run it. Expected: FAIL in classic (offset about −0.45 to −1.2px, per the spec). Quote the line. Restore.
 
 - [ ] **Step 3: Run it green.** Expected: PASS for all four theme × step cases and both height pins.
 
 - [ ] **Step 4: Docs.** In `docs/design-language.md`'s icon-lead section:
-  - Add one paragraph: a `box()` row with text trims that text to cap and alphabetic behind `@supports`, and adds the half-leading back to its block padding, so the text centres on the row in any font and the height is unchanged; Firefox keeps the untrimmed line.
-  - Update the sentence about `e2e/icon-lead-slots.spec.ts` to say that `alone()` slots are found by `--icon-lead-alone` and must drop their strut.
+  - Add one paragraph: a `box()` row with text trims that text to cap and alphabetic and pads the lead space all round, so the text centres on the row in any font and the height is unchanged.
+  - Remove the `!important` and include-order sentences (added in #2563). Say that `alone()` marks its slot with `--icon-lead-alone` and `e2e/icon-lead-slots.spec.ts` checks every marked slot drops its strut and every other slot keeps it.
   - Keep it short.
 
 - [ ] **Step 5: Lint and commit.** Run `npx eslint` and `npx prettier --check` on the spec. `git commit -m "test(#2612): pin box() text to its row's centre, and document the trim"`.
