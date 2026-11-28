@@ -40,7 +40,7 @@ what state, how big" at a glance, and put each decision one row away.
      Control: days input + `Start trial` / `Extend` / `Restart` by state, plus a link-style
      `Make permanent` when a trial exists.
    - Feed limit row. Label "Feed limit" (+ `custom` pill when overridden); description "Uses the instance
-     default (500)." or "Instance default is 500."; control: number input (empty = default) + Save, plus
+     default (500)." or "Overrides the instance default." (the API carries only the effective limit); control: number input (empty = default) + Save, plus
      link-style `Reset to default` when overridden.
 4. **Account** group, read-only rows: Registered, Approved, Last login, Last refresh (full dates),
    Sign-in methods (only when the account has linked identities).
