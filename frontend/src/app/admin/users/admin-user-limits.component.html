@@ -57,7 +57,7 @@
     type="number"
     class="number-field"
     min="1"
-    [placeholder]="defaultLimit"
+    [placeholder]="limits.maxSubscriptions === null ? defaultLimit : ''"
     [value]="maxFeeds() ?? ''"
     [attr.aria-label]="'admin.detail.feedLimitTitle' | transloco"
     (input)="readMaxFeeds($event)"

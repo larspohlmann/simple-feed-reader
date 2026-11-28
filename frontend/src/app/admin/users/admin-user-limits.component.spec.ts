@@ -183,7 +183,9 @@ describe('AdminUserLimitsComponent', () => {
     expect(normalised(feedLimit.querySelector('.row-desc')?.textContent)).toBe(
       'Overrides the instance default.',
     );
-    expect((feedLimit.querySelector('input') as HTMLInputElement).value).toBe('50');
+    const input = feedLimit.querySelector('input') as HTMLInputElement;
+    expect(input.value).toBe('50');
+    expect(input.placeholder).toBe('');
     expect(buttonLabels(feedLimit)).toEqual(['Save', 'Reset to default']);
 
     clickButton(feedLimit, 'Reset to default');
