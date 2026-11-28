@@ -166,7 +166,7 @@ export class AdminUserDetailComponent {
   private deleteAccount(): void {
     this.actionError.set(null);
     this.api.deleteUser(this.id).subscribe({
-      next: () => void this.router.navigate(['/admin/users']),
+      next: () => void this.router.navigate(['/settings/admin/users']),
       error: (failure: HttpErrorResponse) => this.actionError.set(parseProblem(failure)),
     });
   }

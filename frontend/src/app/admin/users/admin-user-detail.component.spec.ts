@@ -309,7 +309,7 @@ describe('AdminUserDetailComponent', () => {
     );
   });
 
-  it('deletes the account and returns to the user list once confirmed', () => {
+  it('deletes the account and returns straight to the settings user list once confirmed', () => {
     const { root } = mountLoaded();
     const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
@@ -320,7 +320,7 @@ describe('AdminUserDetailComponent', () => {
     expect(request.request.method).toBe('DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
 
-    expect(navigate).toHaveBeenCalledWith(['/admin/users']);
+    expect(navigate).toHaveBeenCalledWith(['/settings/admin/users']);
   });
 
   it('passes the account email as the required confirmation text', () => {
