@@ -41,6 +41,11 @@ const USERS = [
   account(4, 'grace@example.invalid', { feedsCount: 1, tagsCount: 1 }),
   account(5, 'linus@example.invalid'),
   account(6, 'margaret@example.invalid', { status: 'suspended' }),
+  account(7, 'jamie.park@example.de', {
+    status: 'pending_approval',
+    approvedAt: null,
+    lastLoginAt: null,
+  }),
 ];
 
 interface Layout {
@@ -168,6 +173,20 @@ for (const layout of LAYOUTS) {
         );
         expect(clipped).toBeGreaterThan(0);
         await expect(pending.locator('.badge').first()).toBeVisible();
+      });
+
+      test('an email that fits its line keeps it whole and pushes the badge under it', async ({
+        page,
+      }) => {
+        const pending = page.locator('li.row', { hasText: 'jamie.park@example.de' });
+        const email = pending.locator('a.email');
+        const clipped = await email.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        );
+        expect(clipped).toBeLessThanOrEqual(0);
+        const emailBox = await box(email);
+        const badge = await box(pending.locator('.badge').first());
+        expect(badge.y).toBeGreaterThanOrEqual(emailBox.y + emailBox.height);
       });
 
       test("a pending row's buttons take their own line in the text column", async ({ page }) => {

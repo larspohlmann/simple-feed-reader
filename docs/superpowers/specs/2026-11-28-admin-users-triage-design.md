@@ -34,6 +34,9 @@ alignment drifts. Frontend only; no API change.
 - **Phone** (below `bp-sm`): a pending row's Approve and Reject drop to their own line under the
   text, still inside the row between the avatar column and the chevron (Lars, 2026-11-28); the
   email ellipsises, the status badge stays whole. Desktop keeps them on the row.
+- **Email and badges share a line only when they fit**: when the whole email and its badges don't
+  fit beside each other, the badges move under the email (Lars, 2026-11-28), so the email keeps the
+  full width before it ellipsises.
 - **No divider under the last row.**
 
 ## Calls I made (correct any)
