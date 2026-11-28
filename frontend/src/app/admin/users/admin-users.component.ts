@@ -6,6 +6,7 @@ import { Problem, parseProblem } from '../../core/problem';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { formatDateOr, trialExpired } from '../../reader/format';
+import { AvatarComponent } from '../../shared/avatar/avatar.component';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
@@ -20,6 +21,7 @@ import { AdminAction, AdminUserDto, AdminUserStatus } from '../admin.models';
 @Component({
   selector: 'app-admin-users',
   imports: [
+    AvatarComponent,
     ButtonComponent,
     ErrorBannerComponent,
     SettingsGroupComponent,
@@ -160,7 +162,11 @@ export class AdminUsersComponent implements OnInit {
   }
 
   avatarName(user: AdminUserDto): string {
-    return user.email.split('@')[0].replace(/[._+-]/g, ' ');
+    return user.email
+      .split('@')[0]
+      .split(/[._+-]+/)
+      .filter((part) => part !== '')
+      .join(' ');
   }
 
   /** Rejecting cuts off a person's access — a destructive action that gets the

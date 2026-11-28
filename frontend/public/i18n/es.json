@@ -1200,8 +1200,6 @@
     "reject": "Rechazar",
     "suspend": "Suspender",
     "delete": "Eliminar cuenta",
-    "feedsLabel": "feeds",
-    "tagsLabel": "etiquetas",
     "lastLogin": "Último acceso",
     "neverLoggedIn": "nunca",
     "openDetail": "Ver detalles",
@@ -1304,12 +1302,17 @@
     "inactive": "inactivo",
     "feedCountOne": "{{count}} feed",
     "feedCountOther": "{{count}} feeds",
+    "tagCountOne": "{{count}} etiqueta",
+    "tagCountOther": "{{count}} etiquetas",
     "confirmDelete": {
       "categoryTitle": "Eliminar categoría",
       "categoryMessage": "¿Eliminar “{{name}}” y todos sus feeds?",
       "feedTitle": "Eliminar feed",
       "feedMessage": "¿Eliminar “{{title}}”?"
-    }
+    },
+    "lastLoginOn": "Último acceso {{date}}",
+    "signedUp": "Registrado el {{date}}",
+    "you": "Tú"
   },
   "auth": {
     "email": "Correo electrónico",

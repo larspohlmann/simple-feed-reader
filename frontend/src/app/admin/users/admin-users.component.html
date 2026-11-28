@@ -7,8 +7,15 @@
       [attr.aria-label]="'admin.filterByStatus' | transloco"
     >
       @for (status of filters; track status) {
-        <button [class.active]="filter() === status" (click)="setFilter(status)">
-          {{ 'admin.status.' + (status ?? 'all') | transloco }}
+        <button
+          type="button"
+          class="filter"
+          [class.on]="filter() === status"
+          [attr.aria-pressed]="filter() === status"
+          (click)="setFilter(status)"
+        >
+          {{ 'admin.status.' + (status ?? 'all') | transloco
+          }}<span class="count">{{ counts()[status ?? 'all'] }}</span>
         </button>
       }
     </div>
@@ -36,33 +43,51 @@
     } @else {
       <ul class="users">
         @for (u of visibleUsers(); track u.id) {
-          <li>
+          <li class="row">
+            <app-avatar size="sm" [name]="avatarName(u)" />
             <div class="who">
-              <a
-                class="email"
-                [routerLink]="['/settings/admin/users', u.id]"
-                [attr.aria-label]="emailLinkLabel(u)"
-              >
-                <span class="email-text">{{ u.email }}</span>
-                <app-icon class="chev" name="chevron_right" size="sm" />
-              </a>
-              <span class="meta">
-                <span class="badge" [attr.data-s]="u.status">{{
-                  'admin.status.' + u.status | transloco
-                }}</span>
-                @if (trialExpired(u)) {
-                  <span class="trial-expired">{{ 'admin.trialExpiredBadge' | transloco }}</span>
+              <span class="line">
+                <a
+                  class="email"
+                  [routerLink]="['/settings/admin/users', u.id]"
+                  [attr.aria-label]="emailLinkLabel(u)"
+                  >{{ u.email }}</a
+                >
+                @if (u.status !== 'active') {
+                  <span
+                    class="badge"
+                    [class.tone-warning]="isPending(u)"
+                    [class.tone-danger]="!isPending(u)"
+                    >{{ 'admin.status.' + u.status | transloco }}</span
+                  >
                 }
-                @if (u.identities.length) {
-                  <span class="prov">{{ u.identities.join(', ') }}</span>
+                @if (trialExpired(u)) {
+                  <span class="badge trial-expired tone-danger">{{
+                    'admin.trialExpiredBadge' | transloco
+                  }}</span>
+                }
+                @if (isSelf(u)) {
+                  <span class="badge tone-neutral">{{ 'admin.you' | transloco }}</span>
                 }
               </span>
-              <span class="footprint">
-                <span>{{ u.feedsCount }} {{ 'admin.feedsLabel' | transloco }}</span>
-                <span>·</span>
-                <span>{{ u.tagsCount }} {{ 'admin.tagsLabel' | transloco }}</span>
-                <span>·</span>
-                <span>{{ 'admin.lastLogin' | transloco }}: {{ lastLoginLabel(u) }}</span>
+              <span class="meta">
+                @if (isPending(u)) {
+                  {{ 'admin.signedUp' | transloco: { date: signedUpLabel(u) } }}
+                  @if (u.identities.length) {
+                    · {{ u.identities.join(', ') }}
+                  }
+                } @else {
+                  {{
+                    (u.feedsCount === 1 ? 'admin.feedCountOne' : 'admin.feedCountOther')
+                      | transloco: { count: u.feedsCount }
+                  }}
+                  ·
+                  {{
+                    (u.tagsCount === 1 ? 'admin.tagCountOne' : 'admin.tagCountOther')
+                      | transloco: { count: u.tagsCount }
+                  }}
+                  · {{ 'admin.lastLoginOn' | transloco: { date: lastLoginLabel(u) } }}
+                }
               </span>
             </div>
             <div class="acts">
@@ -77,6 +102,7 @@
                 </app-button>
               }
             </div>
+            <app-icon class="chev" name="chevron_right" size="sm" />
           </li>
         }
       </ul>

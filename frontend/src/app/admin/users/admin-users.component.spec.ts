@@ -4,7 +4,7 @@ import { Subject } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { API_BASE_URL } from '../../core/api';
 import { AuthService } from '../../core/auth/auth.service';
 import { Lang } from '../../core/i18n/language';
@@ -222,6 +222,7 @@ describe('AdminUsersComponent', () => {
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
     expect(component.avatarName(user(1, { email: 'jamie.park@example.com' }))).toBe('jamie park');
     expect(component.avatarName(user(1, { email: 'probe-17@example.com' }))).toBe('probe 17');
+    expect(component.avatarName(user(1, { email: '.a__b+-c.@example.com' }))).toBe('a b c');
   });
 
   it('labels the sign-up date in the active language', () => {
@@ -251,6 +252,7 @@ describe('AdminUsersComponent', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('12 feeds');
     expect(text).toContain('3 tags');
+    expect(text).toContain('Last login July 29, 2026');
 
     const link = fixture.nativeElement.querySelector('a[href="/settings/admin/users/1"]');
     expect(link).not.toBeNull();
@@ -339,5 +341,124 @@ describe('AdminUsersComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.trial-expired').length).toBe(1);
+  });
+
+  function rows(fixture: { nativeElement: unknown }): HTMLElement[] {
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('ul.users > li.row'));
+  }
+
+  function buttonLabels(row: HTMLElement): string[] {
+    return Array.from(row.querySelectorAll('button')).map((button) => button.textContent!.trim());
+  }
+
+  it('renders Approve and Reject only on pending rows, and no Suspend anywhere', () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1), user(2, { status: 'active' })],
+    });
+    fixture.detectChanges();
+
+    const [pending, active] = rows(fixture);
+    expect(buttonLabels(pending)).toEqual(['Approve', 'Reject']);
+    expect(active.querySelectorAll('button').length).toBe(0);
+    expect(buttonLabels(fixture.nativeElement)).not.toContain('Suspend');
+    expect(
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.acts button')).map(
+        (button) => button.textContent!.trim(),
+      ),
+    ).not.toContain('Suspend');
+  });
+
+  it('shows a status badge only for accounts that are not active', () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1), user(2, { status: 'active' })],
+    });
+    fixture.detectChanges();
+
+    const [pending, active] = rows(fixture);
+    expect(pending.querySelectorAll('.badge').length).toBe(1);
+    expect(active.querySelectorAll('.badge').length).toBe(0);
+  });
+
+  it('marks the signed-in admin’s row with You', () => {
+    const fixture = mount(1);
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1, { status: 'active' }), user(2, { status: 'active' })],
+    });
+    fixture.detectChanges();
+
+    const [own, other] = rows(fixture);
+    expect(own.textContent).toContain('You');
+    expect(other.textContent).not.toContain('You');
+  });
+
+  it('pluralises feed and tag counts', () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1, { status: 'active', feedsCount: 1, tagsCount: 1 })],
+    });
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('1 feed');
+    expect(text).toContain('1 tag');
+    expect(text).not.toContain('1 feeds');
+    expect(text).not.toContain('1 tags');
+  });
+
+  it('shows the sign-up date and providers on a pending row instead of the footprint', () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1, { createdAt: '2026-11-27T10:00:00+00:00', identities: ['google'] })],
+    });
+    fixture.detectChanges();
+
+    const text = rows(fixture)[0].textContent as string;
+    expect(text).toContain('Signed up November 27, 2026');
+    expect(text).toContain('google');
+    expect(text).not.toContain('feeds');
+  });
+
+  it('prints each filter count in its pill', () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1), user(2, { status: 'active' })],
+    });
+    fixture.detectChanges();
+
+    const pills = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.filters button'),
+    );
+    expect(pills.every((pill) => pill.querySelector('span.count') !== null)).toBe(true);
+    expect(pills[0].textContent).toContain('2');
+    expect(pills[0].textContent).toContain('All');
+    expect(pills[0].getAttribute('aria-pressed')).toBe('true');
+    expect(pills[0].classList).toContain('on');
+  });
+
+  it('approving from a row calls the API and does not navigate', () => {
+    const fixture = mount();
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    fixture.detectChanges();
+
+    const approve = rows(fixture)[0].querySelector('.acts button') as HTMLButtonElement;
+    approve.click();
+
+    ctrl.expectOne('https://api.test/api/admin/users/1/approve').flush({ status: 'active' });
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the actions outside the row link so the stretched link never contains them', () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    fixture.detectChanges();
+
+    const row = rows(fixture)[0];
+    expect(row.querySelector('a.email button')).toBeNull();
+    expect(row.querySelector('.acts')!.closest('a')).toBeNull();
+    expect(row.lastElementChild!.matches('app-icon.chev')).toBe(true);
   });
 });
