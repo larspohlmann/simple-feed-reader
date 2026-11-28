@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Admin;
 
-use App\Entity\Feed;
-use App\Entity\Subscription;
-use App\Entity\Tag;
 use App\Entity\User;
 use App\Service\Library\Subscription\SubscriptionLimitResolver;
 use App\Service\Library\Subscription\SubscriptionService;
@@ -31,30 +28,14 @@ final class UserStatisticsTest extends TestCase
     /**
      * @param list<?string> $fetchedAt one entry per subscribed feed
      *
-     * @return list<Subscription>
+     * @return list<?\DateTimeImmutable>
      */
-    private function subscriptions(User $user, array $fetchedAt): array
+    private function fetchTimes(array $fetchedAt): array
     {
-        $subscriptions = [];
-        foreach ($fetchedAt as $stamp) {
-            $feed = new Feed('https://example.test/feed');
-            if (null !== $stamp) {
-                $feed->recordSuccessfulFetch(new \DateTimeImmutable($stamp), 60);
-            }
-            $subscriptions[] = new Subscription($user, $feed, new \DateTimeImmutable(self::NOW));
-        }
-
-        return $subscriptions;
-    }
-
-    /**
-     * @return list<Tag>
-     */
-    private function tags(User $user, int $count): array
-    {
-        return 0 === $count
-            ? []
-            : array_map(static fn (int $index): Tag => new Tag($user, 'tag' . $index), range(1, $count));
+        return array_map(
+            static fn (?string $stamp): ?\DateTimeImmutable => null === $stamp ? null : new \DateTimeImmutable($stamp),
+            $fetchedAt,
+        );
     }
 
     private function statistics(): UserStatistics
@@ -67,8 +48,8 @@ final class UserStatisticsTest extends TestCase
         $user = $this->user('2026-07-30 08:00:00');
         $footprint = $this->statistics()->forUser(
             $user,
-            $this->subscriptions($user, ['2026-07-31 06:00:00', '2026-07-30 06:00:00']),
-            $this->tags($user, 3),
+            $this->fetchTimes(['2026-07-31 06:00:00', '2026-07-30 06:00:00']),
+            3,
         );
 
         self::assertSame(2, $footprint->feedsCount);
@@ -81,12 +62,12 @@ final class UserStatisticsTest extends TestCase
         $user = $this->user('2026-07-30 08:00:00');
         $footprint = $this->statistics()->forUser(
             $user,
-            $this->subscriptions($user, [
+            $this->fetchTimes([
                 '2026-07-20 06:00:00',
                 '2026-07-29 18:30:00',
                 '2026-07-25 06:00:00',
             ]),
-            $this->tags($user, 0),
+            0,
         );
 
         self::assertEquals(new \DateTimeImmutable('2026-07-29 18:30:00'), $footprint->lastRefreshAt);
@@ -95,7 +76,7 @@ final class UserStatisticsTest extends TestCase
     public function testAnAccountWithoutFeedsHasNeverRefreshed(): void
     {
         $user = $this->user('2026-07-30 08:00:00');
-        $footprint = $this->statistics()->forUser($user, $this->subscriptions($user, []), $this->tags($user, 0));
+        $footprint = $this->statistics()->forUser($user, $this->fetchTimes([]), 0);
 
         self::assertNull($footprint->lastRefreshAt);
         self::assertSame(0, $footprint->feedsCount);
@@ -108,13 +89,13 @@ final class UserStatisticsTest extends TestCase
         $user = $this->user('2026-07-30 08:00:00');
         $footprint = $this->statistics()->forUser(
             $user,
-            $this->subscriptions($user, [
+            $this->fetchTimes([
                 '2026-07-31 06:00:00', // fresh
                 '2026-07-25 12:00:00', // exactly 6 days — fresh
                 '2026-07-24 12:00:00', // exactly 7 days — stale
                 null,                  // never fetched — stale
             ]),
-            $this->tags($user, 0),
+            0,
         );
 
         self::assertSame(2, $footprint->staleFeedsCount);
@@ -131,10 +112,10 @@ final class UserStatisticsTest extends TestCase
         $ninetyDaysAndOneSecond = $this->user('2026-05-02 11:59:59');
         $statistics = $this->statistics();
 
-        self::assertFalse($statistics->forUser($recent, [], [])->dormant);
-        self::assertTrue($statistics->forUser($stale, [], [])->dormant);
-        self::assertFalse($statistics->forUser($exactlyNinetyDays, [], [])->dormant);
-        self::assertTrue($statistics->forUser($ninetyDaysAndOneSecond, [], [])->dormant);
+        self::assertFalse($statistics->forUser($recent, [], 0)->dormant);
+        self::assertTrue($statistics->forUser($stale, [], 0)->dormant);
+        self::assertFalse($statistics->forUser($exactlyNinetyDays, [], 0)->dormant);
+        self::assertTrue($statistics->forUser($ninetyDaysAndOneSecond, [], 0)->dormant);
     }
 
     public function testAnAccountThatNeverSignedInIsDormantOnlyOnceItIsOldEnough(): void
@@ -143,7 +124,7 @@ final class UserStatisticsTest extends TestCase
         $abandoned = $this->user(null, '2026-01-01 09:00:00');
         $statistics = $this->statistics();
 
-        self::assertFalse($statistics->forUser($young, [], [])->dormant);
-        self::assertTrue($statistics->forUser($abandoned, [], [])->dormant);
+        self::assertFalse($statistics->forUser($young, [], 0)->dormant);
+        self::assertTrue($statistics->forUser($abandoned, [], 0)->dormant);
     }
 }

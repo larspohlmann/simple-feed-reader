@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Admin;
 
-use App\Entity\Subscription;
-use App\Entity\Tag;
 use App\Entity\User;
 use App\Service\Library\Subscription\SubscriptionLimitResolver;
 use App\Service\Operations\Admin\Model\UserFootprintModel;
@@ -26,34 +24,31 @@ final readonly class UserStatistics
     }
 
     /**
-     * @param list<Subscription> $subscriptions
-     * @param list<Tag> $tags
+     * @param list<?\DateTimeImmutable> $feedFetchTimes
      */
-    public function forUser(User $user, array $subscriptions, array $tags): UserFootprintModel
+    public function forUser(User $user, array $feedFetchTimes, int $tagsCount): UserFootprintModel
     {
         $now = $this->clock->now();
 
         return new UserFootprintModel(
-            feedsCount: \count($subscriptions),
-            tagsCount: \count($tags),
+            feedsCount: \count($feedFetchTimes),
+            tagsCount: $tagsCount,
             feedsLimit: $this->subscriptionLimits->resolve($user),
-            staleFeedsCount: $this->countStale($subscriptions, $now),
-            lastRefreshAt: $this->newestFetch($subscriptions),
+            staleFeedsCount: $this->countStale($feedFetchTimes, $now),
+            lastRefreshAt: $this->newestFetch($feedFetchTimes),
             dormant: $this->isDormant($user, $now),
         );
     }
 
     /**
-     * @param list<Subscription> $subscriptions
+     * @param list<?\DateTimeImmutable> $feedFetchTimes
      */
-    private function countStale(array $subscriptions, \DateTimeImmutable $now): int
+    private function countStale(array $feedFetchTimes, \DateTimeImmutable $now): int
     {
         $cutoff = $now->modify(\sprintf('-%d days', self::STALE_AFTER_DAYS));
         $stale = 0;
 
-        foreach ($subscriptions as $subscription) {
-            $fetchedAt = $subscription->getFeed()->getLastFetchedAt();
-
+        foreach ($feedFetchTimes as $fetchedAt) {
             // Inclusive (exactly 7 days is stale), unlike isDormant()'s strict `<`: the spec wants the asymmetry.
             if (null === $fetchedAt || $fetchedAt <= $cutoff) {
                 ++$stale;
@@ -64,21 +59,11 @@ final readonly class UserStatistics
     }
 
     /**
-     * @param list<Subscription> $subscriptions
+     * @param list<?\DateTimeImmutable> $feedFetchTimes
      */
-    private function newestFetch(array $subscriptions): ?\DateTimeImmutable
+    private function newestFetch(array $feedFetchTimes): ?\DateTimeImmutable
     {
-        $newest = null;
-
-        foreach ($subscriptions as $subscription) {
-            $fetchedAt = $subscription->getFeed()->getLastFetchedAt();
-
-            if (null !== $fetchedAt && (null === $newest || $fetchedAt > $newest)) {
-                $newest = $fetchedAt;
-            }
-        }
-
-        return $newest;
+        return [] === $feedFetchTimes ? null : max($feedFetchTimes);
     }
 
     /**
