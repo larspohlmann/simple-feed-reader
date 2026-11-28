@@ -586,14 +586,6 @@ const MENU_CASES: MenuCase[] = [
     centred: true,
   },
   {
-    name: 'the account menu who block',
-    ...MENU_FINE,
-    row: accountRow((menu) => menu.locator('.who')),
-    icon: 'app-user-avatar',
-    text: '.who-email',
-    centred: false,
-  },
-  {
     name: 'a share menu post item',
     ...MENU_FINE,
     row: shareRow(0),
@@ -638,10 +630,9 @@ const MENU_CASES: MenuCase[] = [
 /** A menu item that is no row: the text of `item` starts where the lead icons of its menu do. */
 const EDGE_CASES = [
   { name: 'the account menu heading', menu: MENU_CASES[0], item: '.head' },
-  { name: 'the account menu who avatar', menu: MENU_CASES[0], item: '.who > app-user-avatar' },
-  { name: 'the share popover quote hint', menu: MENU_CASES[5], item: '.quote-hint' },
-  { name: 'the action-sheet note', menu: MENU_CASES[8], item: '.note' },
-  { name: 'the action-sheet title', menu: MENU_CASES[8], item: '.title' },
+  { name: 'the share popover quote hint', menu: MENU_CASES[4], item: '.quote-hint' },
+  { name: 'the action-sheet note', menu: MENU_CASES[7], item: '.note' },
+  { name: 'the action-sheet title', menu: MENU_CASES[7], item: '.title' },
 ];
 
 /** The first text's line box: its middle against the row's, in px. */
@@ -653,7 +644,7 @@ async function measureLineInRow(row: Locator, text: string | null): Promise<numb
   return line.top + line.height / 2 - (box.top + box.height / 2);
 }
 
-/** The left of the first icon of `row`'s menu, and the left of the edge item's text (or avatar). */
+/** The left of the first icon of `row`'s menu, and the left of the edge item's text. */
 async function measureEdge(row: Locator, icon: string, item: string): Promise<[number, number]> {
   const menu = row.locator('xpath=ancestor::*[@role="menu"][1]');
   const sheet = row.locator('xpath=ancestor::app-action-sheet[1]');
@@ -663,9 +654,7 @@ async function measureEdge(row: Locator, icon: string, item: string): Promise<[n
     .locator(icon)
     .first()
     .evaluate((element) => element.getBoundingClientRect().left);
-  const itemLeft = item.endsWith('app-user-avatar')
-    ? await edgeItem.evaluate((element) => element.getBoundingClientRect().left)
-    : (await firstTextRect(edgeItem)).left;
+  const { left: itemLeft } = await firstTextRect(edgeItem);
   return [iconLeft, itemLeft];
 }
 
@@ -701,6 +690,21 @@ for (const setup of SETUPS) {
         expectNear(itemLeft, iconLeft, 'the item against the row icons');
       });
     }
+
+    test('the account menu avatar centres on its email and status block', async ({
+      openSurface,
+    }) => {
+      const page = await openSurface(setup, MENU_FINE);
+      const who = (await openAccountMenu(page)).locator('.who');
+      await expect(who.locator('.who-sub')).toBeVisible();
+      await settle(page, setup.theme);
+
+      const [avatar, text] = await Promise.all([
+        centreY(who.locator('app-user-avatar')),
+        centreY(who.locator('.who-text')),
+      ]);
+      expectNear(avatar, text, 'the avatar centre against the text block centre');
+    });
 
     test('a count pill in the account menu keeps the gap token after its label, centred in the row', async ({
       openSurface,
