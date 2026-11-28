@@ -10,6 +10,25 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds Your stream, labels and export for Favorites and Kept, and likes on every article.
+
+**Your stream.** New articles that match your interests, gathered next to
+For you. It needs no AI: it learns your words from what you favorite,
+keep, like and share, and from your saved searches. Settings → Your stream
+shows the words and sets how wide the matching is.
+
+**Labels and export for Favorites and Kept.** Sort Favorites and Kept into
+labels, shown as subfolders in the sidebar. Every account starts with
+"Read later". Download either list or a single label as a bookmarks file
+for your browser, or as Google Reader JSON that FreshRSS can import.
+
+**Likes on every article.** Every article now has a thumbs-up. On Bluesky
+and Mastodon posts it likes on the network as before. Everywhere else the
+like stays in the reader. Every like counts toward For you and Your stream,
+and a new Liked view lists everything you liked.
+
 ## [v1.10.8] - 2026-11-26
 
 ## What's Changed
