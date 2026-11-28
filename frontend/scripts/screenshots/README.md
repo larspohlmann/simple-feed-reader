@@ -50,7 +50,7 @@ node --env-file=.env.screenshots scripts/screenshots/trending-setup.mjs status
 node --env-file=.env.screenshots scripts/screenshots/shots.mjs trending
 node --env-file=.env.screenshots scripts/screenshots/trending-setup.mjs teardown
 
-# The collections shots (Your stream, labels, export) need labels the demo does not have: borrow
+# The collections shots (labels, export) need labels the demo does not have: borrow
 # three, shoot, give them back. Teardown deletes only the labels setup created, never an entry.
 node --env-file=.env.screenshots scripts/screenshots/labels-setup.mjs
 node --env-file=.env.screenshots scripts/screenshots/shots.mjs collections

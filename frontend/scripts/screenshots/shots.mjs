@@ -450,12 +450,13 @@ const SETS = {
       ...classic,
       theme: 'dark',
       tag: 'Culture',
+      startAt: 3,
     }),
     desktop('pane-light', '/', {
       layout: 'pane',
       tag: 'Tech',
       startAt: 4,
-      before: openArticleInPaneFrom('Ars Technica'),
+      before: openArticleInPaneFrom('Wired'),
     }),
     desktop('pane-dark', '/', {
       layout: 'pane',
@@ -474,15 +475,15 @@ const SETS = {
     desktop('reader-classic-light', '/', {
       ...magazine,
       ...classic,
-      tag: 'Tech',
-      before: openArticleFrom('The Verge'),
+      tag: 'Food',
+      before: openArticleFrom('101 Cookbooks'),
     }),
     desktop('reader-classic-dark', '/', {
       ...magazine,
       ...classic,
       theme: 'dark',
-      tag: 'News',
-      before: openArticleFrom('The Guardian'),
+      tag: 'Science',
+      before: openArticleFrom('NASA'),
     }),
     desktop('search-light', '/?q=climate', magazine),
     desktop('kept-light', '/?view=kept', magazine),
@@ -526,14 +527,14 @@ const SETS = {
       before: openArticleFrom('Science News'),
     }),
     phone('mobile-for-you-light', '/?view=for-you', magazine),
+    desktop('your-stream-light', '/?view=your-stream', magazine),
+    phone('mobile-your-stream-light', '/?view=your-stream', magazine),
+    desktop('settings-your-stream-light', '/settings/your-stream'),
     phone('mobile-search-dark', '/?q=ocean', { ...magazine, theme: 'dark' }),
   ],
-  // Shot with the labels borrowed (labels-setup.mjs).
+  // Shot with the labels borrowed (labels-setup.mjs): labels and export.
   get collections() {
     return [
-      desktop('your-stream-light', '/?view=your-stream', magazine),
-      phone('mobile-your-stream-light', '/?view=your-stream', magazine),
-      desktop('settings-your-stream-light', '/settings/your-stream'),
       desktop('favorites-labels-light', labelPath('Weekend'), {
         ...magazine,
         before: showFavoritesLabels,
