@@ -634,6 +634,7 @@ const MENU_CASES: MenuCase[] = [
 /** A menu item that is no row: the text of `item` starts where the lead icons of its menu do. */
 const EDGE_CASES = [
   { name: 'the account menu heading', menu: MENU_CASES[0], item: '.head' },
+  { name: 'the account menu who avatar', menu: MENU_CASES[0], item: '.who > app-user-avatar' },
   { name: 'the share popover quote hint', menu: MENU_CASES[4], item: '.quote-hint' },
   { name: 'the action-sheet note', menu: MENU_CASES[7], item: '.note' },
   { name: 'the action-sheet title', menu: MENU_CASES[7], item: '.title' },
@@ -648,7 +649,7 @@ async function measureLineInRow(row: Locator, text: string | null): Promise<numb
   return line.top + line.height / 2 - (box.top + box.height / 2);
 }
 
-/** The left of the first icon of `row`'s menu, and the left of the edge item's text. */
+/** The left of the first icon of `row`'s menu, and the left of the edge item's text (or avatar). */
 async function measureEdge(row: Locator, icon: string, item: string): Promise<[number, number]> {
   const menu = row.locator('xpath=ancestor::*[@role="menu"][1]');
   const sheet = row.locator('xpath=ancestor::app-action-sheet[1]');
@@ -658,7 +659,9 @@ async function measureEdge(row: Locator, icon: string, item: string): Promise<[n
     .locator(icon)
     .first()
     .evaluate((element) => element.getBoundingClientRect().left);
-  const { left: itemLeft } = await firstTextRect(edgeItem);
+  const itemLeft = item.endsWith('app-user-avatar')
+    ? await edgeItem.evaluate((element) => element.getBoundingClientRect().left)
+    : (await firstTextRect(edgeItem)).left;
   return [iconLeft, itemLeft];
 }
 
