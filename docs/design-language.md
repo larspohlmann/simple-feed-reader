@@ -157,9 +157,12 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
   middle whatever the engine rounds. The row's other items centre on it;
   one that should not (a column that stays at the top) says `align-self: start`. The slot gives up its
   own end margin. The slot must share a flex line with its text, in a row direction. Bare text (a
-  chip's label, an `<app-button>`'s projected text), a form field and a text whose edges are not plain
-  lines (a clamped excerpt, a flex box) have no selector: `$text: null` lines the whole row up on the
-  baseline instead.
+  chip's label, an `<app-button>`'s projected text), a form field and a text the trim cannot serve have
+  no selector: `$text: null` lines the whole row up on the baseline instead. The trim cannot serve a
+  text whose first or last line is clamped (the trim cuts the clamped line's ink), a flex or grid box
+  (the trim does not reach into it, but the margin still applies), or one whose first or last line is
+  set in a different font from the text element (the margin is measured in the element's font, the trim
+  in the line's, so the row's height moves).
 - **Every named text is trimmed** to its cap and baseline (`text-box: trim-both cap alphabetic`) and gets
   what the trim took back as block margin, `(1lh - 1cap) / 2`, measured in its own font (#2612): its cap
   centres where its line box did, and the row keeps its height. The text must be a block the trim reaches
