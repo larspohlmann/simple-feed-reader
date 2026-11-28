@@ -48,7 +48,11 @@ const SURFACES: SlotSurface[] = [
     name: 'the article',
     ...SCORED_ARTICLE,
     open: openArticle,
-    expected: ['.byline > app-avatar', 'app-social-counts-row .count > app-icon'],
+    expected: [
+      '.byline > app-avatar',
+      'app-social-counts-row .count > app-icon',
+      '.reply > app-icon',
+    ],
   },
   {
     name: 'the list',
