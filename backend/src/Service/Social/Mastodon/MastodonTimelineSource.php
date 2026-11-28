@@ -11,8 +11,6 @@ use App\Enum\SocialNetwork;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Outbound\Fetch\Model\ApiResponseModel;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
-use App\Service\Social\Mastodon\MastodonAccountApi;
-use App\Service\Social\Mastodon\MastodonApiClient;
 use App\Service\Social\Mastodon\Support\MastodonFeedIds;
 use App\Service\Social\Mastodon\Support\MastodonTimelinePage;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
