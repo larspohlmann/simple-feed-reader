@@ -31,8 +31,9 @@ alignment drifts. Frontend only; no API change.
 - **Filters** keep today's pill look and add a count to each pill. They stay on one line and
   scroll sideways on a phone. The page loads the list once and filters in the browser, so the
   counts cost nothing and switching filters no longer refetches.
-- **Phone**: the row never stacks; a pending row's two buttons stay on the row, the email
-  ellipsises.
+- **Phone** (below `bp-sm`): a pending row's Approve and Reject drop to their own line under the
+  text, still inside the row between the avatar column and the chevron (Lars, 2026-11-28); the
+  email ellipsises, the status badge stays whole. Desktop keeps them on the row.
 - **No divider under the last row.**
 
 ## Calls I made (correct any)

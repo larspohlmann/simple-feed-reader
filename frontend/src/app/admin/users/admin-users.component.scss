@@ -1,3 +1,4 @@
+@use '../../theme/breakpoints' as bp;
 @use '../../theme/pill-toggle';
 @use 'pill';
 
@@ -101,10 +102,7 @@ a.email::after {
 }
 
 .badge {
-  flex-shrink: 3;
-  min-width: 0;
-  overflow-x: clip;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
   white-space: nowrap;
 
   @include pill.shape;
@@ -138,6 +136,33 @@ a.email::after {
 .chev {
   flex-shrink: 0;
   color: var(--text-muted);
+}
+
+@media (width < bp.$bp-sm) {
+  .row:has(.acts) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'avatar who chev'
+      'avatar acts chev';
+    row-gap: var(--space-2);
+  }
+
+  .row:has(.acts) app-avatar {
+    grid-area: avatar;
+  }
+
+  .row:has(.acts) .who {
+    grid-area: who;
+  }
+
+  .row:has(.acts) .acts {
+    grid-area: acts;
+  }
+
+  .row:has(.acts) .chev {
+    grid-area: chev;
+  }
 }
 
 .pad {

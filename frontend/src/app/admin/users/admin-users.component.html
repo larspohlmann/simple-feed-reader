@@ -90,18 +90,18 @@
                 }
               </span>
             </div>
-            <div class="acts">
-              @if (isPending(u)) {
+            @if (isPending(u)) {
+              <div class="acts">
                 <app-button size="sm" (click)="act(u, 'approve')">
                   {{ 'admin.approve' | transloco }}
                 </app-button>
-              }
-              @if (canReject(u)) {
-                <app-button size="sm" variant="danger-outline" (click)="confirmThenReject(u)">
-                  {{ 'admin.reject' | transloco }}
-                </app-button>
-              }
-            </div>
+                @if (canReject(u)) {
+                  <app-button size="sm" variant="danger-outline" (click)="confirmThenReject(u)">
+                    {{ 'admin.reject' | transloco }}
+                  </app-button>
+                }
+              </div>
+            }
             <app-icon class="chev" name="chevron_right" size="sm" />
           </li>
         }
