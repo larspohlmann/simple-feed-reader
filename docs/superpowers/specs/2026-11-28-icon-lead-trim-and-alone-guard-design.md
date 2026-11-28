@@ -64,6 +64,18 @@ Rows where `$text` is `null` keep today's padding: buttons, menu items, pill tog
 
 The trim says where the text sits in the row; the strut still says where the glyph sits against the text. They set different things, so neither overrides the other.
 
+### Unified: every icon-lead text is trimmed (supersedes the `box()` padding above)
+
+Lars, on the real render: a like count's thumb sat 1px above the star, bookmark and check beside it, and jumped as the sidebar width moved the row. That is the same off-centre text as #2612, in a `first-line()` row; it was identical on Strato. Ruling: "unify the rules".
+
+- **One rule for every text the module names**, in `box()`, `first-line()` and `fixed-row()`: `text-box: trim-both cap alphabetic`, and a block margin that puts back exactly what the trim removed, measured in the text's own font.
+  - `box()` and `first-line()`: `margin-block: calc((1lh - 1cap) / 2)`. Every row keeps its height, wrapped text included, and the text's cap centres where its line box centred.
+  - `fixed-row()`: the text's margin was `(height - 1lh) / 2`; trimmed it is `(height - 1cap) / 2`, which is `space($height)`, one declaration.
+- **`box()` goes back to today's padding**, `<block> var(--icon-lead-space)` with `clearance()` for a tall slot; the three-way padding of the first cut is deleted.
+- **A row whose text is bare** (`$text: null`) is unchanged: the trim needs an element.
+- **A trimmed text clips inline only.** Its ink rises above and falls below its box, so `overflow: hidden` on it cuts ascenders and descenders; use `overflow-x: clip`. A text that must clamp lines is reported to Lars, not worked around.
+- **Measured on a like row** (classic, 100%, 2× density, shifted through eighths of a pixel): today the thumb paints 1px above the star at 7 of 8 offsets; trimmed, 0px at all 8.
+
 ### No `!important` race
 
 - **Today.** The strut's `content` and `block-size` are `!important` (#2563), so `alone()` has to be `!important` too and wins only by coming later. No consumer sets a slot's `::before` or `block-size` (`vote-pill` uses `::after` on purpose), so the `!important`s guard against nothing.
@@ -95,7 +107,6 @@ Today `first-line` sets the slot's `margin-inline-end: 0` and `$gap` overrides i
 
 ## Non-goals
 
-- **`fixed-row()` and `first-line()` rows.** The same trim could centre them, but #2612 names `box()`. This is a possible follow-up.
 - **Chromium's paint rounding.** The glyph's box sits on the text's cap middle within 0.15px at every step.
   - Chromium draws text on baselines snapped to whole CSS pixels, and that includes the glyph, which is text too. The letters and the glyph snap from their own boxes, so at some steps they round apart by up to about 1px.
   - WebKit keeps them together within 0.45px.

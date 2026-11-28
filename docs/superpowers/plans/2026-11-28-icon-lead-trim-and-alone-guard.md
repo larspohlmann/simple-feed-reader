@@ -120,7 +120,28 @@
 
 - [ ] **Step 5: Lint and commit.** Run `npx eslint` and `npx prettier --check` on the spec. `git commit -m "test(#2612): pin box() text to its row's centre, and document the trim"`.
 
+### Task 4: One trim rule for every icon-lead text (supersedes Task 1's `box()` padding)
+
+Spec section: "Unified: every icon-lead text is trimmed". Lars: "go ahead, unify the rules".
+
+**Files:**
+- Modify: `frontend/src/app/theme/_icon-lead.scss`, `frontend/src/app/theme/icon-lead.spec.ts`
+- Modify: consumer `.scss` files only where a trimmed text clips vertically (`overflow: hidden` → `overflow-x: clip`) or sets its own `margin-block` that the rule would fight
+- Modify: `frontend/e2e/icon-lead-slots.spec.ts` / `e2e/support/first-line.ts` (guard), `frontend/e2e/icon-lead-box-centring.spec.ts` (height pin's untrimmed arm), `docs/design-language.md`
+
+**Interfaces:**
+- Produces: one private mixin that emits, on a `$text` selector, `text-box: trim-both cap alphabetic` and a `margin-block` (default `calc((1lh - 1cap) / 2)`; `fixed-row-slots` passes `space($height)`). `box()`, `first-line()`/`-first-line-slots` and `fixed-row-slots` use it whenever `$text` is not null. `box()` padding returns to `#{$block} var(--icon-lead-space)` (`$block` = inset, or `clearance()` with `$slot-size`); `-box-padding` is deleted.
+
+- [ ] **Step 1: Compiled-CSS tests first** (`icon-lead.spec.ts`): `.row > .text`, `.note > .text`, `.pill > .text`, `.fixed > .text` carry the trim and their margin (`calc((1lh - 1cap) / 2)`, or `calc((var(--sidebar-row-h) - 1cap) / 2)` for `.fixed`); `.note`/`.flush`/`.tall` padding back to the original `<block> var(--icon-lead-space)` strings; `.bare` and `.alone` (no text) emit no `text-box`; still no `!important`, and no selector declares `margin-block` twice. Run, see them fail.
+- [ ] **Step 2: Implement** the mixin and the three call sites; delete `-box-padding`. Run, see them pass.
+- [ ] **Step 3: Consumer audit.** For every `first-line`/`box`/`fixed-row` text selector in `src` (about 30 rows): (a) any `overflow: hidden` on the text itself → `overflow-x: clip`; (b) any own `margin-block`/`margin-top`/`margin-bottom` on the text that the rule now competes with → resolve so one declaration wins by design, not by order, and list each in the report; (c) any line clamp on a trimmed text → stop and report it (do not work around). Grep, fix, list every row touched.
+- [ ] **Step 4: Guard everywhere.** Move the "trimmed text ⇒ `overflow-y: visible`" check into the slot scanner so it runs on every `icon-lead-slots` surface (keep the box-centring one or delete it as duplicate — one place). Prove it by breaking one first-line text (e.g. entry-like `.count { overflow: hidden }`), quote the FAIL, restore.
+- [ ] **Step 5: Centring for a first-line row.** In `icon-lead-box-centring.spec.ts` (rename if the name no longer fits), add the like row: the thumb's glyph box centre equals the star's glyph box centre within 0.1px, both themes, 100% and 150%; and the like row's height equals its untrimmed height (`text-box: none; margin-block: 0` injected) within 0.1px. Update the existing height pin's untrimmed arm to `text-box: none; margin-block: 0` (padding is no longer touched). See the new case fail on the Task 3 head first (revert the module hunk temporarily), quote it, restore.
+- [ ] **Step 6: Whole e2e set for the module:** `icon-lead-slots`, `icon-lead-first-line`, `icon-lead-box-centring`, `sidebar-lead-space`, `icons-follow-text-size`; jest `src/app/theme`; stylelint/prettier/eslint/tsc. Fix what the rule legitimately moved (a cap-middle expectation that assumed the untrimmed box) and report each.
+- [ ] **Step 7: Docs.** `docs/design-language.md` icon-lead section: one rule for every text beside an icon (trim + half-leading margin), `box()` padding is the inset again; remove the paragraph that said `box()` pads the lead space all round.
+- [ ] **Step 8: Commit** `feat(#2612): trim every icon-lead text and give its half-leading back as margin`.
+
 ### After the tasks (controller, not a task)
 
-- Real-render sign-off: before and after crops at 100% and 150% in both themes of tag pills, the tag picker, an organise row, the listen row and a warning box, sent to Lars.
+- Real-render sign-off: before and after crops at 100% and 150% in both themes of tag pills (tag, label, saved search), the tag picker, an organise row, the listen row, a warning box, the like/action row, the sidebar, a list action and a settings group head, sent to Lars.
 - Then `/simplify` and the pre-PR gate run: frontend only (`npm run check` in the container, `npm run build`), plus the three icon-lead e2e specs.
