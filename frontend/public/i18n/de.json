@@ -1310,7 +1310,8 @@
       "feedTitle": "Feed löschen",
       "feedMessage": "„{{title}}“ löschen?"
     },
-    "lastLoginOn": "Letzter Login {{date}}",
+    "lastLoginOn": "Letzte Anmeldung {{date}}",
+    "neverSignedIn": "Noch nie angemeldet",
     "signedUp": "Registriert am {{date}}",
     "you": "Du"
   },

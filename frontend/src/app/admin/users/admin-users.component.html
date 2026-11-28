@@ -14,8 +14,10 @@
           [attr.aria-pressed]="filter() === status"
           (click)="setFilter(status)"
         >
-          {{ 'admin.status.' + (status ?? 'all') | transloco
-          }}<span class="count">{{ counts()[status ?? 'all'] }}</span>
+          {{ 'admin.status.' + (status ?? 'all') | transloco }}
+          @if (countsShown()) {
+            <span class="count">{{ counts()[status ?? 'all'] }}</span>
+          }
         </button>
       }
     </div>
@@ -86,7 +88,7 @@
                     (u.tagsCount === 1 ? 'admin.tagCountOne' : 'admin.tagCountOther')
                       | transloco: { count: u.tagsCount }
                   }}
-                  · {{ 'admin.lastLoginOn' | transloco: { date: lastLoginLabel(u) } }}
+                  · {{ lastLoginLabel(u) }}
                 }
               </span>
             </div>

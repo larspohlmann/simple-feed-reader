@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
@@ -25,10 +25,8 @@ export class AdminApi {
     return this.http.get<{ queues: QueueDepthDto[] }>(`${this.base}/api/admin/queues`);
   }
 
-  listUsers(status?: AdminUserStatus | null): Observable<{ users: AdminUserDto[] }> {
-    let params = new HttpParams();
-    if (status) params = params.set('status', status);
-    return this.http.get<{ users: AdminUserDto[] }>(`${this.base}/api/admin/users`, { params });
+  listUsers(): Observable<{ users: AdminUserDto[] }> {
+    return this.http.get<{ users: AdminUserDto[] }>(`${this.base}/api/admin/users`);
   }
 
   act(id: number, action: AdminAction): Observable<{ status: AdminUserStatus }> {

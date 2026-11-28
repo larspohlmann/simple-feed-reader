@@ -1311,7 +1311,8 @@
       "feedMessage": "Supprimer « {{title}} » ?"
     },
     "lastLoginOn": "Dernière connexion {{date}}",
-    "signedUp": "Inscrit le {{date}}",
+    "neverSignedIn": "Jamais connecté",
+    "signedUp": "Inscription le {{date}}",
     "you": "Vous"
   },
   "auth": {

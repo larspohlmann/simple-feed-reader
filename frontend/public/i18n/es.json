@@ -1311,7 +1311,8 @@
       "feedMessage": "¿Eliminar “{{title}}”?"
     },
     "lastLoginOn": "Último acceso {{date}}",
-    "signedUp": "Registrado el {{date}}",
+    "neverSignedIn": "Nunca ha iniciado sesión",
+    "signedUp": "Se registró el {{date}}",
     "you": "Tú"
   },
   "auth": {

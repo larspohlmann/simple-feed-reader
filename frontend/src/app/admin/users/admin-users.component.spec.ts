@@ -259,14 +259,41 @@ describe('AdminUsersComponent', () => {
     expect(link).not.toBeNull();
   });
 
-  it('renders an account that never signed in as never', () => {
+  it('says an account that never signed in never signed in, as a whole phrase', () => {
     const fixture = mount();
     ctrl.expectOne('https://api.test/api/admin/users').flush({
       users: [user(1, { status: 'active', feedsCount: 0, tagsCount: 0, lastLoginAt: null })],
     });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('never');
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Never signed in');
+    expect(text).not.toContain('Last login');
+  });
+
+  it('hides the filter counts until the list has loaded', () => {
+    const fixture = mount();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('.filters .count').length).toBe(0);
+
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    fixture.detectChanges();
+    expect(element.querySelectorAll('.filters .count').length).toBe(6);
+  });
+
+  it('hides the filter counts while the list failed to load', () => {
+    const fixture = mount();
+    ctrl
+      .expectOne('https://api.test/api/admin/users')
+      .flush(
+        { type: 'about:blank', title: 'Down', status: 500 },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.filters .count').length).toBe(
+      0,
+    );
   });
 
   it('does not run adjacent counts together in the rendered text', () => {

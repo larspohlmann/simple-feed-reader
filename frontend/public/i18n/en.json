@@ -1311,6 +1311,7 @@
       "feedMessage": "Delete \"{{title}}\"?"
     },
     "lastLoginOn": "Last login {{date}}",
+    "neverSignedIn": "Never signed in",
     "signedUp": "Signed up {{date}}",
     "you": "You"
   },

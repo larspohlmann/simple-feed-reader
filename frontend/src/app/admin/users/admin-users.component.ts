@@ -5,7 +5,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Problem, parseProblem } from '../../core/problem';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/i18n/language.service';
-import { formatDateOr, trialExpired } from '../../reader/format';
+import { formatDateOr, formatLongDate, trialExpired } from '../../reader/format';
 import { AvatarComponent } from '../../shared/avatar/avatar.component';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { gravatarUrl, normalizeEmail, sha256Hex } from '../../shared/user-avatar/gravatar';
@@ -63,6 +63,8 @@ export class AdminUsersComponent implements OnInit {
   // rows to show.
   readonly actionError = signal<Problem | null>(null);
   readonly filter = signal<AdminUserStatus | null>(null);
+  private readonly loaded = signal(false);
+  readonly countsShown = computed(() => this.loaded() && this.error() === null);
 
   private readonly gravatarHashes = signal<ReadonlyMap<number, string>>(new Map());
 
@@ -109,6 +111,7 @@ export class AdminUsersComponent implements OnInit {
     this.api.listUsers().subscribe({
       next: (response) => {
         this.users.set(response.users);
+        this.loaded.set(true);
         this.loading.set(false);
         void this.hashGravatars(response.users);
       },
@@ -133,13 +136,12 @@ export class AdminUsersComponent implements OnInit {
 
   /** The active UI language drives the date format (via Intl), not `LOCALE_ID` —
    *  Transloco switches language at runtime, and a static `LOCALE_ID` can't follow
-   *  that. Falls back to the "never" translation when the account has no login. */
+   *  that. */
   lastLoginLabel(user: AdminUserDto): string {
-    return formatDateOr(
-      user.lastLoginAt,
-      this.language.lang(),
-      this.i18n.translate('admin.neverLoggedIn'),
-    );
+    if (user.lastLoginAt === null) return this.i18n.translate('admin.neverSignedIn');
+    return this.i18n.translate('admin.lastLoginOn', {
+      date: formatLongDate(user.lastLoginAt, this.language.lang()),
+    });
   }
 
   /** The link's visible text stays the email address; the accessible name adds
