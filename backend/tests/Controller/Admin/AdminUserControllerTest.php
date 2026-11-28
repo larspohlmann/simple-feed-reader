@@ -400,7 +400,7 @@ final class AdminUserControllerTest extends ApiTestCase
     }
 
     /** The empty case, with complete key coverage on the account and footprint sections, so a renamed field fails. */
-    public function testTheDetailEndpointReturnsTheAccountItsFootprintAndItsLists(): void
+    public function testTheDetailEndpointReturnsTheAccountItsFootprintAndItsLimits(): void
     {
         $admin = $this->admin();
         $token = $this->tokenFor($admin);
@@ -446,8 +446,7 @@ final class AdminUserControllerTest extends ApiTestCase
         self::assertSame(0, $footprint['staleFeedsCount']);
         self::assertNull($footprint['lastRefreshAt']);
         self::assertFalse($footprint['dormant']);
-        self::assertSame([], $body['tags']);
-        self::assertSame([], $body['subscriptions']);
+        self::assertSame(['user', 'footprint', 'limits'], array_keys($body));
 
         $limits = $this->section($body, 'limits');
         self::assertSame(['trialEndsAt', 'maxSubscriptions'], array_keys($limits));
@@ -477,10 +476,10 @@ final class AdminUserControllerTest extends ApiTestCase
     }
 
     /**
-     * The only fixture that records a fetch, so the only one that pins a real lastRefreshAt, staleFeedsCount and
-     * lastFetchedAt rather than null and zero.
+     * The only fixture that records a fetch, so the only one that pins a real lastRefreshAt and staleFeedsCount
+     * rather than null and zero.
      */
-    public function testTheFootprintAndSubscriptionRowCarryARealFetchTimestamp(): void
+    public function testTheFootprintCarriesARealFetchTimestamp(): void
     {
         $admin = $this->admin();
         $token = $this->tokenFor($admin);
@@ -508,13 +507,6 @@ final class AdminUserControllerTest extends ApiTestCase
 
         self::assertSame(1, $footprint['staleFeedsCount']);
         self::assertSame($expectedFetchStamp, $footprint['lastRefreshAt']);
-
-        $subscriptions = $body['subscriptions'];
-        self::assertIsArray($subscriptions);
-        self::assertCount(1, $subscriptions);
-        $row = $subscriptions[0];
-        self::assertIsArray($row);
-        self::assertSame($expectedFetchStamp, $row['lastFetchedAt']);
     }
 
     public function testTheDetailEndpointNeverLeaksThePasswordHash(): void
@@ -543,129 +535,10 @@ final class AdminUserControllerTest extends ApiTestCase
     }
 
     /**
-     * Complete key coverage on every tag and subscription row, distinct non-zero counts (a swap between the two tags
-     * shows), and insertion order unlike position order in both lists, so a sort by id or createdAt fails.
-     */
-    public function testTheDetailListsCarryTheFullTagAndSubscriptionRows(): void
-    {
-        $admin = $this->admin();
-        $token = $this->tokenFor($admin);
-        $user = $this->factory()->create('librarian@example.com');
-
-        /** @var EntityManagerInterface $entityManager */
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-
-        $tagArchive = new Tag($user, 'archive');
-        $tagArchive->setColor('#00ff00');
-        $tagArchive->setIcon('archive-icon');
-        $tagArchive->setPosition(0);
-        $tagReading = new Tag($user, 'reading');
-        $tagReading->setColor('#ff0000');
-        $tagReading->setIcon('book-icon');
-        $tagReading->setPosition(1);
-        $entityManager->persist($tagArchive);
-        $entityManager->persist($tagReading);
-
-        $feedOne = new Feed('https://example.com/librarian-one.xml');
-        $feedOne->setTitle('Librarian Weekly');
-        $entityManager->persist($feedOne);
-        $feedTwo = new Feed('https://example.com/librarian-two.xml');
-        $feedTwo->setTitle('Second Shelf');
-        $entityManager->persist($feedTwo);
-
-        // Inserted first but placed second, with its tags attached in reverse position order (reading, then
-        // archive), so both sorts are exercised.
-        $subscriptionOne = new Subscription($user, $feedOne, new \DateTimeImmutable('2026-07-05 12:00:00'));
-        $subscriptionOne->setCustomTitle('My Weekly Read');
-        $subscriptionOne->setPosition(1);
-        $subscriptionOne->addTag($tagReading, 1);
-        $subscriptionOne->addTag($tagArchive, 0);
-        $entityManager->persist($subscriptionOne);
-
-        // Inserted SECOND but placed FIRST by position.
-        $subscriptionTwo = new Subscription($user, $feedTwo, new \DateTimeImmutable('2026-07-06 12:00:00'));
-        $subscriptionTwo->setPosition(0);
-        $subscriptionTwo->addTag($tagArchive, 0);
-        $entityManager->persist($subscriptionTwo);
-
-        $entityManager->flush();
-
-        $this->call('GET', '/api/admin/users/' . $user->getId(), $token);
-
-        self::assertResponseIsSuccessful();
-        $body = $this->payload($this->client);
-        $footprint = $this->section($body, 'footprint');
-
-        self::assertSame(2, $footprint['feedsCount']);
-        self::assertSame(2, $footprint['tagsCount']);
-
-        $tags = $body['tags'];
-        self::assertIsArray($tags);
-        self::assertCount(2, $tags);
-        foreach ($tags as $tagRow) {
-            self::assertIsArray($tagRow);
-            self::assertSame(['id', 'name', 'color', 'icon', 'position', 'feedsCount'], array_keys($tagRow));
-        }
-        self::assertSame(['archive', 'reading'], array_column($tags, 'name'));
-        self::assertSame(['#00ff00', '#ff0000'], array_column($tags, 'color'));
-        self::assertSame(['archive-icon', 'book-icon'], array_column($tags, 'icon'));
-        self::assertSame([0, 1], array_column($tags, 'position'));
-        // Distinct and non-zero: archive is on both subscriptions, reading on
-        // only one — a swap between the two rows would show up as [1, 2].
-        self::assertSame([2, 1], array_column($tags, 'feedsCount'));
-
-        $subscriptions = $body['subscriptions'];
-        self::assertIsArray($subscriptions);
-        self::assertCount(2, $subscriptions);
-        foreach ($subscriptions as $subscriptionRow) {
-            self::assertIsArray($subscriptionRow);
-            self::assertSame(
-                ['id', 'title', 'customTitle', 'url', 'position', 'createdAt', 'lastFetchedAt', 'tags'],
-                array_keys($subscriptionRow),
-            );
-        }
-
-        // Position order (0, 1) — NOT insertion/createdAt order, under which
-        // "Librarian Weekly" (created first) would come first.
-        self::assertSame(['Second Shelf', 'Librarian Weekly'], array_column($subscriptions, 'title'));
-        self::assertSame([0, 1], array_column($subscriptions, 'position'));
-
-        $secondShelfRow = $subscriptions[0];
-        self::assertIsArray($secondShelfRow);
-        self::assertSame($subscriptionTwo->getId(), $secondShelfRow['id']);
-        self::assertNull($secondShelfRow['customTitle']);
-        self::assertSame('https://example.com/librarian-two.xml', $secondShelfRow['url']);
-        self::assertIsString($secondShelfRow['createdAt']);
-        self::assertStringStartsWith('2026-07-06T12:00:00', $secondShelfRow['createdAt']);
-        self::assertNull($secondShelfRow['lastFetchedAt']);
-        $secondShelfTags = $secondShelfRow['tags'];
-        self::assertIsArray($secondShelfTags);
-        self::assertSame(['archive'], array_column($secondShelfTags, 'name'));
-
-        $weeklyRow = $subscriptions[1];
-        self::assertIsArray($weeklyRow);
-        self::assertSame($subscriptionOne->getId(), $weeklyRow['id']);
-        self::assertSame('Librarian Weekly', $weeklyRow['title']);
-        self::assertSame('My Weekly Read', $weeklyRow['customTitle']);
-        self::assertSame('https://example.com/librarian-one.xml', $weeklyRow['url']);
-        // Attached [reading, archive] but returned in POSITION order
-        // [archive(0), reading(1)].
-        $weeklyTags = $weeklyRow['tags'];
-        self::assertIsArray($weeklyTags);
-        self::assertSame(['archive', 'reading'], array_column($weeklyTags, 'name'));
-        foreach ($weeklyTags as $tagOnSubscription) {
-            self::assertIsArray($tagOnSubscription);
-            self::assertSame(['id', 'name', 'color', 'icon'], array_keys($tagOnSubscription));
-        }
-        // The row's tag chips carry the same icon as the tag list, so the admin UI renders one glyph for both.
-        self::assertSame(['archive-icon', 'book-icon'], array_column($weeklyTags, 'icon'));
-    }
-
-    /**
      * One read of the subscription x tag join and one of the tag list, at two very different sizes, each subscription
      * with its own attached tag: a per-subscription tag lookup or a dropped join fetch shows up as growth.
      */
-    public function testTheDetailListsCostTheSameNumberOfQueriesHoweverManySubscriptionsAndTagsExist(): void
+    public function testTheDetailCostsTheSameNumberOfQueriesHoweverManySubscriptionsAndTagsExist(): void
     {
         $admin = $this->admin();
         $token = $this->tokenFor($admin);
