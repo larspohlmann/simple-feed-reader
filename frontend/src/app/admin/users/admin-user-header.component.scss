@@ -93,7 +93,7 @@ app-avatar {
   padding: var(--space-2) var(--space-3);
 }
 
-.stat + .stat {
+.stat:nth-child(n + 2) {
   border-inline-start: 1px solid var(--border);
 }
 
@@ -143,6 +143,11 @@ dd {
 @media (width <= bp.$bp-sm) {
   .top {
     flex-wrap: wrap;
+  }
+
+  .email {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .actions {

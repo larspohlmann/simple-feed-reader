@@ -74,6 +74,7 @@ describe('AdminUserHeaderComponent', () => {
     const root = mount(buildDetail({ user: { roles: ['ROLE_USER', 'ROLE_ADMIN'], locale: 'de' } }));
 
     expect(textOf(root, '.email')).toBe('reader@example.com');
+    expect(root.querySelector('.email')?.getAttribute('title')).toBe('reader@example.com');
     const badge = root.querySelector('.badge') as HTMLElement;
     expect(badge.getAttribute('data-s')).toBe('active');
     expect(badge.textContent?.trim()).toBe('Active');

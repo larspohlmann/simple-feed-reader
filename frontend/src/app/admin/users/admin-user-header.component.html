@@ -2,7 +2,7 @@
 <div class="top">
   <app-avatar size="md" [name]="d.user.email" [toneSeed]="d.user.email" />
   <div class="identity">
-    <h2 class="email">{{ d.user.email }}</h2>
+    <h2 class="email" [attr.title]="d.user.email">{{ d.user.email }}</h2>
     <p class="sub">
       <span class="badge" [attr.data-s]="d.user.status">{{
         'admin.status.' + d.user.status | transloco
