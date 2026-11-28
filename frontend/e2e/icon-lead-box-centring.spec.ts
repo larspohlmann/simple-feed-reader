@@ -6,6 +6,7 @@ import {
   MAGAZINE,
   ONE_ENTRY,
   ORGANISE,
+  PAYWALLED_BODY,
   POST,
   stubArticle,
   stubMagazine,
@@ -24,19 +25,6 @@ const SETUPS: Setup[] = [
   { theme: 'classic', step: 100 },
   { theme: 'classic', step: 150 },
 ];
-
-const PAYWALLED_BODY = {
-  status: 'ok',
-  url: 'https://news.invalid/story',
-  title: 'The story',
-  byline: null,
-  siteName: 'news.invalid',
-  contentHtml: '<p>The free preview.</p>',
-  excerpt: null,
-  paywalled: true,
-  originalHero: null,
-  extractedAt: '2026-11-24T10:00:00+00:00',
-};
 
 const WARNING: Surface = {
   viewport: DESKTOP,
@@ -60,7 +48,7 @@ async function measureHeights(
   const untrimmed = await row.evaluate(
     (element, { textSelector, blockInset }) => {
       const style = document.createElement('style');
-      const rowSelector = `[data-untrim-row]`;
+      const rowSelector = '[data-untrim-row]';
       element.setAttribute('data-untrim-row', '');
       const texts = textSelector
         .split(',')
@@ -128,7 +116,7 @@ for (const setup of SETUPS) {
 const LONG_TAG_NAME =
   'A tag name long enough that its pill must cut it short with an ellipsis, psylocybin';
 
-const ASCENDERS_AND_DESCENDERS = [makeTag(9, 'Stuff', { icon: 'home' })];
+const STUFF_TAG = [makeTag(9, 'Stuff', { icon: 'home' })];
 
 const ALL_PILLS: Surface = {
   ...MAGAZINE,
@@ -145,7 +133,7 @@ const ALL_PILLS: Surface = {
           savedSearches: [{ id: 1, slug: 'psylocybin', term: 'psylocybin' }],
         }),
       ],
-      { tags: ASCENDERS_AND_DESCENDERS },
+      { tags: STUFF_TAG },
     ),
 };
 
@@ -154,7 +142,7 @@ const LONG_NAME_MAGAZINE: Surface = {
   stub: (page) => stubMagazine(page, ONE_ENTRY, { tags: [makeTag(9, LONG_TAG_NAME)] }),
 };
 
-const TRIMMED_SURFACES: [string, Surface, (page: Page) => Promise<void>][] = [
+const TRIMMED_SURFACES: [string, Surface, (page: Page) => Promise<void>, number][] = [
   [
     'the entry pills',
     ALL_PILLS,
@@ -163,6 +151,7 @@ const TRIMMED_SURFACES: [string, Surface, (page: Page) => Promise<void>][] = [
         await expect(page.locator(`app-entry-pills ${pill} .name`).first()).toBeVisible();
       }
     },
+    3,
   ],
   [
     'the organise page',
@@ -171,13 +160,14 @@ const TRIMMED_SURFACES: [string, Surface, (page: Page) => Promise<void>][] = [
       await page.getByRole('button', { name: 'Expand all' }).click();
       await expect(page.locator('app-organise-feed-row .pill .name').first()).toBeVisible();
     },
+    1,
   ],
 ];
 
 test.describe('trimmed text clips inline only', () => {
   const setup: Setup = { theme: 'classic', step: 100 };
 
-  for (const [name, surface, open] of TRIMMED_SURFACES) {
+  for (const [name, surface, open, names] of TRIMMED_SURFACES) {
     test(`no trimmed element on ${name} clips vertically, so ascenders and descenders show`, async ({
       openSurface,
     }) => {
@@ -185,15 +175,22 @@ test.describe('trimmed text clips inline only', () => {
       await open(page);
       await settle(page, setup.theme);
 
-      const clipped = await page.evaluate(() =>
+      const trimmed = await page.evaluate(() =>
         [...document.querySelectorAll('*')]
-          .filter((element) => {
-            const style = getComputedStyle(element);
-            return style.textBoxTrim !== 'none' && style.overflowY !== 'visible';
-          })
-          .map((element) => `${element.tagName.toLowerCase()}.${element.className}`),
+          .filter((element) => getComputedStyle(element).textBoxTrim !== 'none')
+          .map((element) => ({
+            name: `${element.tagName.toLowerCase()}.${element.className}`,
+            overflowY: getComputedStyle(element).overflowY,
+          })),
       );
-      expect(clipped, 'trimmed elements with a vertical clip').toEqual([]);
+      const trimmedNames = trimmed.filter(({ name: trimmedName }) => trimmedName === 'span.name');
+      expect(trimmedNames.length, 'the name elements the guard must see').toBeGreaterThanOrEqual(
+        names,
+      );
+      expect(
+        trimmed.filter(({ overflowY }) => overflowY !== 'visible'),
+        'trimmed elements with a vertical clip',
+      ).toEqual([]);
     });
   }
 
@@ -203,10 +200,24 @@ test.describe('trimmed text clips inline only', () => {
     await expect(name).toBeVisible();
     await settle(page, setup.theme);
 
-    const { scrollWidth, clientWidth } = await name.evaluate((element) => ({
-      scrollWidth: element.scrollWidth,
-      clientWidth: element.clientWidth,
-    }));
-    expect(scrollWidth, 'the name is wider than its box').toBeGreaterThan(clientWidth);
+    const clip = await name.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const pill = element.parentElement!.getBoundingClientRect();
+      const pillStyle = getComputedStyle(element.parentElement!);
+      return {
+        overflowX: style.overflowX,
+        textOverflow: style.textOverflow,
+        wider: element.scrollWidth > element.clientWidth,
+        spill:
+          element.getBoundingClientRect().right -
+          (pill.right -
+            parseFloat(pillStyle.paddingRight) -
+            parseFloat(pillStyle.borderRightWidth)),
+      };
+    });
+    expect(clip.wider, 'the name is wider than its box').toBe(true);
+    expect(clip.overflowX, 'the name clips inline').not.toBe('visible');
+    expect(clip.textOverflow, 'the cut shows an ellipsis').toBe('ellipsis');
+    expect(clip.spill, 'the name ends inside the pill').toBeLessThanOrEqual(0.5);
   });
 });

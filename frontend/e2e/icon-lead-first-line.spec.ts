@@ -25,6 +25,7 @@ import {
   openArticle,
   openTagPicker,
   ORGANISE,
+  PAYWALLED_BODY,
   POST,
   SCORED_ARTICLE,
   SCORED_POST,
@@ -59,19 +60,6 @@ const LONG_STORY = aStory({
   id: 601,
   title: 'A story five outlets ran under headlines that each had to be long enough to wrap twice',
 });
-
-const PAYWALLED_BODY = {
-  status: 'ok',
-  url: 'https://news.invalid/story',
-  title: 'The story',
-  byline: null,
-  siteName: 'news.invalid',
-  contentHtml: '<p>The free preview.</p>',
-  excerpt: null,
-  paywalled: true,
-  originalHero: null,
-  extractedAt: '2026-11-24T10:00:00+00:00',
-};
 
 /** The icon, the element whose first line it hangs on, and the whole text block, per surface. */
 interface Case extends Surface {
