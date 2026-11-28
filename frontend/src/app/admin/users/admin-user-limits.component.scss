@@ -1,30 +1,27 @@
 @use '../../theme/breakpoints' as bp;
+@use 'pill';
 
 :host {
   display: block;
 }
 
 .pill {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-sm);
+  @include pill.shape;
+
   font-weight: normal;
   letter-spacing: normal;
 }
 
 .pill[data-tone='neutral'] {
-  background: var(--surface-0);
-  color: var(--text-secondary);
+  @include pill.tone(neutral);
 }
 
 .pill[data-tone='warning'] {
-  background: var(--bg-warning);
-  color: var(--warning);
+  @include pill.tone(warning);
 }
 
 .pill[data-tone='danger'] {
-  background: var(--bg-danger);
-  color: var(--danger);
+  @include pill.tone(danger);
 }
 
 .number-field {

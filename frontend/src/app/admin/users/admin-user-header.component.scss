@@ -1,5 +1,6 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/glass-rim';
+@use 'pill';
 
 :host {
   @include glass-rim.filled(var(--surface-1));
@@ -46,27 +47,22 @@ app-avatar {
 }
 
 .badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--surface-0);
-  color: var(--text-secondary);
+  @include pill.shape;
+  @include pill.tone(neutral);
 }
 
 .badge[data-s='active'] {
-  background: var(--bg-success);
-  color: var(--success);
+  @include pill.tone(success);
 }
 
 .badge[data-s='pending_approval'],
 .badge[data-s='pending_verification'] {
-  background: var(--bg-warning);
-  color: var(--warning);
+  @include pill.tone(warning);
 }
 
 .badge[data-s='suspended'],
 .badge[data-s='rejected'] {
-  background: var(--bg-danger);
-  color: var(--danger);
+  @include pill.tone(danger);
 }
 
 .actions {
