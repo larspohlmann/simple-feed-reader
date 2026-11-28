@@ -185,7 +185,8 @@ describe.each(['light', 'dark'] as const)('%s brightness steps', (theme) => {
   });
 
   it.each(STEPS[theme])('step %i redefines every colour token and nothing else', (step) => {
-    const mediaToken = step < 0 ? ['media-brightness', 'user-colour-brightness'] : [];
+    const mediaToken =
+      step < 0 ? ['media-brightness', 'on-media-scrim', 'user-colour-brightness'] : [];
     expect(Object.keys(paletteAt(theme, step)).sort()).toEqual(
       [...SCALED, ...BRAND_MARKS, 'rim-light', ...mediaToken].sort(),
     );
@@ -242,6 +243,16 @@ describe.each(['light', 'dark'] as const)('%s brightness steps', (theme) => {
   it.each(STEPS[theme])('step %i dims media only when dimming', (step) => {
     expect(paletteAt(theme, step)['media-brightness']).toBe(MEDIA[theme][step]);
   });
+
+  it.each(STEPS[theme].filter((step) => step < 0))(
+    'step %i dims the label over a picture with the picture',
+    (step) => {
+      const white = Math.round(255 * Number(MEDIA[theme][step]));
+      expect(paletteAt(theme, step)['on-media-scrim']).toBe(
+        `rgba(${white}, ${white}, ${white}, 0.92)`,
+      );
+    },
+  );
 
   it.each(STEPS[theme])('step %i dims user colours 8 %% per dimming step', (step) => {
     expect(paletteAt(theme, step)['user-colour-brightness']).toBe(USER_COLOUR[step]);

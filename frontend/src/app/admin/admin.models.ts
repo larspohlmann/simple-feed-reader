@@ -47,32 +47,6 @@ export interface AdminUserFootprintDto {
   dormant: boolean;
 }
 
-export interface AdminUserTagDto {
-  id: number;
-  name: string;
-  color: string | null;
-  icon: string | null;
-  position: number;
-  /** How many of this account's feeds carry the tag. */
-  feedsCount: number;
-}
-
-export interface AdminUserSubscriptionDto {
-  id: number;
-  /** The feed's own title; null until the first successful fetch. */
-  title: string | null;
-  customTitle: string | null;
-  url: string;
-  position: number;
-  createdAt: string;
-  /** null when the underlying feed has never been fetched. */
-  lastFetchedAt: string | null;
-  /** Carries `icon` alongside `color` so a subscription's tag chips render the
-   *  same glyph the account's own tag list shows for it, rather than falling
-   *  back to a plain colour dot. */
-  tags: { id: number; name: string; color: string | null; icon: string | null }[];
-}
-
 /** Kept off {@link AdminUserAccountDto} because the backend detail response
  *  carries it as a sibling `limits` object, not a field on `user`. Mirrors
  *  backend `AdminUserLimits` field-for-field. */
@@ -86,8 +60,6 @@ export interface AdminUserLimitsDto {
 export interface AdminUserDetailDto {
   user: AdminUserAccountDto;
   footprint: AdminUserFootprintDto;
-  tags: AdminUserTagDto[];
-  subscriptions: AdminUserSubscriptionDto[];
   limits: AdminUserLimitsDto;
 }
 

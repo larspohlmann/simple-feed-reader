@@ -1,0 +1,41 @@
+@use '../../theme/breakpoints' as bp;
+@use 'pill';
+
+:host {
+  display: block;
+}
+
+.pill {
+  @include pill.shape;
+
+  font-weight: normal;
+  letter-spacing: normal;
+}
+
+.pill[data-tone='neutral'] {
+  @include pill.tone(neutral);
+}
+
+.pill[data-tone='warning'] {
+  @include pill.tone(warning);
+}
+
+.pill[data-tone='danger'] {
+  @include pill.tone(danger);
+}
+
+.number-field {
+  width: 8ch;
+}
+
+.unit {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+@media (width <= bp.$bp-sm) {
+  .number-field {
+    flex: 1;
+    min-width: 0;
+  }
+}

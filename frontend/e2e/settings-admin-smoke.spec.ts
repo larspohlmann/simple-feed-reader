@@ -55,8 +55,9 @@ test('settings shell navigates sections; admin pages live inside it', async ({ p
   await expect(firstUser).toBeVisible();
   await firstUser.click();
   await expect(page).toHaveURL(/\/settings\/admin\/users\/\d+$/);
-  await expect(page.getByRole('heading', { name: 'Tags' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Feeds' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Limits' })).toBeVisible();
+  // Not Danger zone: on a fresh database the first account is the signed-in admin, who gets none.
+  await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
 });
 
 /** Every tag group on Organise, untagged excluded: only a real tag offers the
