@@ -81,7 +81,10 @@ Rows where `$text` is `null` are untouched: buttons, menu items, pill toggles, t
 ## Non-goals
 
 - **`fixed-row()` and `first-line()` rows.** The same trim could centre them, but #2612 names `box()`. This is a possible follow-up.
-- **Glyph-vs-text jitter.** At each text step the glyph sits between −0.9 and +0.8px off the cap middle, in both themes and with or without the trim. That is pixel snapping of the glyph, filed as its own issue.
+- **Chromium's paint rounding.** The glyph's box sits on the text's cap middle within 0.15px at every step.
+  - Chromium draws text on baselines snapped to whole CSS pixels, and that includes the glyph, which is text too. The letters and the glyph snap from their own boxes, so at some steps they round apart by up to about 1px.
+  - WebKit keeps them together within 0.45px.
+  - Layout can't remove this, and the trim neither causes nor fixes it.
 - **Firefox.** No fallback beyond today's behaviour.
 
 ## Sign-off
