@@ -18,6 +18,7 @@ import {
  */
 const CENTRE_TOLERANCE = 0.25;
 const HEIGHT_TOLERANCE = 0.1;
+const GLYPH_TOLERANCE = 0.1;
 
 const SETUPS: Setup[] = [
   { theme: 'graphite', step: 100 },
@@ -132,7 +133,7 @@ for (const setup of SETUPS) {
       expect(
         Math.abs(thumb - star),
         `${label}: the thumb centre ${thumb} against the star centre ${star}`,
-      ).toBeLessThanOrEqual(HEIGHT_TOLERANCE);
+      ).toBeLessThanOrEqual(GLYPH_TOLERANCE);
 
       const { trimmed, untrimmed } = await measureHeights(like, '> .count');
       expect(

@@ -28,8 +28,9 @@ import { MENU_FINE, openAccountMenu } from './support/menu-rows';
 import { AI_CONNECTION, GMAIL_HINT, HEALTH_DIALOG } from './support/settings-rows';
 
 /**
- * #2563: every slot the icon-lead module styles keeps its cap strut, whatever a consumer's own rules
- * say. Slots are found by their strut rule, so a surface needs no list of its rows.
+ * #2563, #2612: every icon-lead slot keeps its cap strut, or drops it when `alone()` marks it, and every
+ * trimmed text is a block that clips only inline. Slots are found by their strut rule, so a surface
+ * needs no list of its rows.
  */
 const SETUP: Setup = { theme: 'graphite', step: 100 };
 
@@ -169,7 +170,7 @@ const POINTERS = [
 
 for (const surface of SURFACES) {
   for (const { pointer, viewport, touch } of POINTERS) {
-    test(`every icon-lead slot on ${surface.name}, ${pointer}, keeps its cap strut`, async ({
+    test(`every icon-lead slot and trimmed text on ${surface.name}, ${pointer}, holds`, async ({
       openSurface,
     }) => {
       const page = await openSurface(SETUP, { ...surface, viewport, touch });
@@ -184,6 +185,12 @@ for (const surface of SURFACES) {
           slots.some((slot) => slot.expected.includes(selector)),
           `${selector} reported`,
         ).toBe(true);
+        if (selector.includes('.alone')) {
+          expect(
+            slots.filter((slot) => slot.expected.includes(selector)).every((slot) => slot.alone),
+            `${selector} marked alone`,
+          ).toBe(true);
+        }
       }
       for (const slot of slots) {
         if (slot.alone) {

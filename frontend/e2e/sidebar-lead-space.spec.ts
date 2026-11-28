@@ -98,7 +98,7 @@ async function openSidebar(
 
 interface Lead {
   row: string;
-  lead: string | null;
+  lead: string;
   label: string;
 }
 
@@ -114,7 +114,7 @@ interface LeadMeasure {
 /** `row` is the element whose height and font set the lead space; `lead` and `label` sit inside it. */
 async function measure(page: Page, { row, lead, label }: Lead): Promise<LeadMeasure> {
   const rowElement = page.locator(row);
-  const [height, cap, left, labelLeft, leadColumn] = await Promise.all([
+  const [height, cap, left, labelLeft, { left: leadLeft, right: leadRight }] = await Promise.all([
     measureContentHeight(rowElement),
     measureToken(rowElement, '1cap'),
     // A head that bleeds to the card's edges starts, for its label, where it would without the bleed.
@@ -125,15 +125,12 @@ async function measure(page: Page, { row, lead, label }: Lead): Promise<LeadMeas
     ),
     page.locator(label).evaluate((element) => element.getBoundingClientRect().left),
     // A lead's column is its box padded by its start margin on both sides (a favicon's 2px).
-    lead
-      ? page.locator(lead).evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          const margin = parseFloat(getComputedStyle(element).marginLeft) || 0;
-          return { left: box.left - margin, right: box.right + margin };
-        })
-      : null,
+    page.locator(lead).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const margin = parseFloat(getComputedStyle(element).marginLeft) || 0;
+      return { left: box.left - margin, right: box.right + margin };
+    }),
   ]);
-  const { left: leadLeft, right: leadRight } = leadColumn ?? { left: labelLeft, right: labelLeft };
   return {
     expected: (height - cap) / 2,
     start: leadLeft - left,
@@ -222,11 +219,11 @@ async function railLeft(page: Page, host: string, pseudo: '::before' | '::after'
   );
 }
 
-/** The lead starts and gaps by one lead space; a lead-less head only starts by it. */
+/** The lead starts and gaps by one lead space. */
 async function expectLeadSpaces(page: Page, name: string, lead: Lead): Promise<void> {
   const row = await measure(page, lead);
   expectNear(row.start, row.expected, `${name}: inset`);
-  if (lead.lead) expectNear(row.gap, row.expected, `${name}: gap`);
+  expectNear(row.gap, row.expected, `${name}: gap`);
 }
 
 const DESKTOP = { width: 1280, height: 900 };

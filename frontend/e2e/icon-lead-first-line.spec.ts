@@ -564,9 +564,13 @@ const shareRow = (index: number) => async (page: Page) =>
 const sheetRow = (index: number) => async (page: Page) =>
   (await openShareSheet(page)).getByRole('menuitem').nth(index);
 
+const ACCOUNT_SETTINGS = 'the account menu Settings item';
+const SHARE_TARGET = 'a share menu target item';
+const SHEET_HINT = 'an action-sheet item with a hint';
+
 const MENU_CASES: MenuCase[] = [
   {
-    name: 'the account menu Settings item',
+    name: ACCOUNT_SETTINGS,
     ...MENU_FINE,
     row: accountRow((menu) => menu.locator('a[href="/settings"]')),
     icon: 'app-icon',
@@ -598,7 +602,7 @@ const MENU_CASES: MenuCase[] = [
     centred: true,
   },
   {
-    name: 'a share menu target item',
+    name: SHARE_TARGET,
     ...MENU_FINE,
     row: shareRow(1),
     icon: 'app-share-target-logo',
@@ -622,7 +626,7 @@ const MENU_CASES: MenuCase[] = [
     centred: true,
   },
   {
-    name: 'an action-sheet item with a hint',
+    name: SHEET_HINT,
     ...MENU_COARSE,
     row: sheetRow(0),
     icon: 'app-masked-logo',
@@ -631,13 +635,19 @@ const MENU_CASES: MenuCase[] = [
   },
 ];
 
+const menuCase = (name: string): MenuCase => MENU_CASES.find((menu) => menu.name === name)!;
+
 /** A menu item that is no row: the text of `item` starts where the lead icons of its menu do. */
 const EDGE_CASES = [
-  { name: 'the account menu heading', menu: MENU_CASES[0], item: '.head' },
-  { name: 'the account menu who avatar', menu: MENU_CASES[0], item: '.who > app-user-avatar' },
-  { name: 'the share popover quote hint', menu: MENU_CASES[4], item: '.quote-hint' },
-  { name: 'the action-sheet note', menu: MENU_CASES[7], item: '.note' },
-  { name: 'the action-sheet title', menu: MENU_CASES[7], item: '.title' },
+  { name: 'the account menu heading', menu: menuCase(ACCOUNT_SETTINGS), item: '.head' },
+  {
+    name: 'the account menu who avatar',
+    menu: menuCase(ACCOUNT_SETTINGS),
+    item: '.who > app-user-avatar',
+  },
+  { name: 'the share popover quote hint', menu: menuCase(SHARE_TARGET), item: '.quote-hint' },
+  { name: 'the action-sheet note', menu: menuCase(SHEET_HINT), item: '.note' },
+  { name: 'the action-sheet title', menu: menuCase(SHEET_HINT), item: '.title' },
 ];
 
 /** The first text's line box: its middle against the row's, in px. */
@@ -731,7 +741,7 @@ for (const setup of SETUPS) {
     test('a count pill in the account menu keeps the gap token after its label, centred in the row', async ({
       openSurface,
     }) => {
-      const menu = MENU_CASES[1];
+      const menu = menuCase('the account menu notification item');
       const page = await openSurface(setup, menu);
       const row = await menu.row(page);
       await expect(row.locator('app-count-pill')).toBeVisible();
