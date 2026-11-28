@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { compileScssFile, compileScssSource, cssRules, rulesBySelector } from './sass-testing';
+import { compileScssFile, compileScssSource, rulesBySelector } from './sass-testing';
 
 const PROBE = `
 @use 'sass:map';
@@ -180,41 +180,28 @@ describe('ring', () => {
     });
   });
 
-  const ringCss = compile(
+  const [unconditional, withoutBorderArea] = compile(
     `@use 'glass-rim'; .dot { @include glass-rim.ring(var(--border-strong), control); }`,
-  );
-  const underSupports = (condition: string): Record<string, Record<string, string>> => {
-    const opening = `@supports ${condition} {`;
-    const start = ringCss.indexOf(opening);
-    expect(start).toBeGreaterThanOrEqual(0);
-    const body = ringCss.slice(start + opening.length);
-    return rulesBySelector(body.slice(0, body.indexOf('}\n}') + 1));
-  };
+  )
+    .split('@supports not (background-clip: border-area)')
+    .map(rulesBySelector);
 
-  it('paints the rim over the border box of an ::after outside every @supports', () => {
-    const [unconditional] = cssRules(ringCss.slice(0, ringCss.indexOf('@supports'))).filter(
-      ({ selector }) => selector === '.dot::after',
-    );
-    expect(unconditional.declarations).toEqual({
+  it('clips the rim of an ::after to its transparent border, with no mask', () => {
+    expect(unconditional['.dot::after']).toEqual({
       content: '""',
       position: 'absolute',
       inset: '-1px',
+      border: '1px solid transparent',
       'border-radius': 'inherit',
       'pointer-events': 'none',
       background: rim('rim-control-'),
+      'background-clip': 'border-area',
     });
   });
 
-  it('clips the rim to a transparent border with no mask where border-area exists', () => {
-    expect(underSupports('(background-clip: border-area)')).toEqual({
-      '.dot::after': { border: '1px solid transparent', 'background-clip': 'border-area' },
-    });
-  });
-
-  it('masks the rim to the border area only where border-area is missing', () => {
-    expect(underSupports('not (background-clip: border-area)')).toEqual({
+  it('masks the rim to the border only where border-area is missing', () => {
+    expect(withoutBorderArea).toEqual({
       '.dot::after': {
-        padding: '1px',
         mask: 'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
       },
     });

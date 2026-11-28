@@ -32,7 +32,7 @@ const EXEMPT: readonly Exemption[] = [
   },
   {
     file: 'app/theme/_glass-rim.scss',
-    selector: '@supports (background-clip: border-area)',
+    selector: '&::after',
     reason:
       'the ring’s ::after: background-clip: border-area paints the rim into this transparent border',
   },
