@@ -22,6 +22,10 @@ const PROBE = `
   @include icon-lead.centred-line;
 }
 
+.headed {
+  @include icon-lead.first-line('> .glyph', '> .text', var(--control-h));
+}
+
 .bare {
   @include icon-lead.first-line('> .glyph', null);
 }
@@ -127,31 +131,69 @@ describe('icon-lead', () => {
   it('derives a note padding and gap from one lead space, measured on the note', () => {
     expect(rules['.note']).toMatchObject({
       '--icon-lead-space': 'calc(var(--space-3) + (1lh - 1cap) / 2)',
-      padding: 'var(--icon-lead-space)',
+      padding: 'var(--space-3) var(--icon-lead-space)',
       gap: 'var(--icon-lead-space)',
+    });
+    expect(rules['.pill']).toMatchObject({ padding: 'var(--space-1) var(--icon-lead-space)' });
+  });
+
+  it.each(['.row', '.note', '.pill', '.flush', '.tall'])(
+    'trims the text of %s to its cap and gives the half-leading back as margin',
+    (row) => {
+      expect(rules[`${row} > .text`]).toEqual({
+        'text-box': 'trim-both cap alphabetic',
+        'margin-block': 'calc((1lh - 1cap) / 2)',
+      });
+    },
+  );
+
+  it('with a $height, trims a first-line text and centres its cap on that height', () => {
+    expect(rules['.headed > .text']).toEqual({
+      'text-box': 'trim-both cap alphabetic',
+      'margin-block': 'calc((var(--control-h) - 1cap) / 2)',
+    });
+    expect(rules['.headed > .glyph, .headed > .text']).toMatchObject({ 'align-self': 'baseline' });
+  });
+
+  it('trims a fixed-height row text and centres its cap in the row', () => {
+    expect(rules['.fixed > .text']).toEqual({
+      'text-box': 'trim-both cap alphabetic',
+      'margin-block': 'calc((var(--sidebar-row-h) - 1cap) / 2)',
     });
   });
 
-  it.each(['.note', '.flush', '.pill'])('trims the text of %s to its cap', (row) => {
-    expect(rules[row]).toMatchObject({ padding: expect.not.stringContaining('max(') });
-    expect(rules[`${row} > .text`]).toEqual({ 'text-box': 'trim-both cap alphabetic' });
+  it.each(['.bare', '.alone'])('trims nothing in %s, whose text is bare', (row) => {
+    const own = Object.entries(rules).filter(([selector]) => selector.startsWith(row));
+
+    expect(own.length).toBeGreaterThan(0);
+    own.forEach(([, declarations]) => expect(declarations['text-box']).toBeUndefined());
   });
 
-  it('pads the text rows by the lead space all round', () => {
-    expect(rules['.flush']).toMatchObject({ padding: 'var(--icon-lead-space)' });
-    expect(rules['.pill']).toMatchObject({ padding: 'var(--icon-lead-space)' });
+  it('declares a margin-block once per selector', () => {
+    const blocks = css.replace(/@property[^{]*\{[^}]*\}/g, '').match(/[^{}]+\{[^}]*\}/g)!;
+    const counts = new Map<string, number>();
+
+    blocks.forEach((block) => {
+      const [selector, body] = block.split('{');
+      const declared = (body.match(/margin-block:/g) ?? []).length;
+
+      counts.set(selector.trim(), (counts.get(selector.trim()) ?? 0) + declared);
+    });
+
+    expect([...counts].filter(([, count]) => count > 1)).toEqual([]);
   });
 
   it('takes a unitless 0 inset as a length calc() can add', () => {
     expect(rules['.flush']).toMatchObject({
       '--icon-lead-space': 'calc(0px + (1lh - 1cap) / 2)',
+      padding: '0px var(--icon-lead-space)',
     });
   });
 
   it('keeps a glyph taller than the line its inset clear of the edges', () => {
     expect(rules['.tall']).toMatchObject({
       padding:
-        'max(var(--icon-lead-space), var(--space-2) + (var(--icon-lg) - 1cap) / 2) var(--icon-lead-space)',
+        'max(var(--space-2), var(--space-2) + (var(--icon-lg) - 1lh) / 2) var(--icon-lead-space)',
     });
   });
 
@@ -194,9 +236,6 @@ describe('icon-lead', () => {
       '--icon-lead-space': 'calc((var(--sidebar-row-h) - 1cap) / 2)',
       'padding-inline-start': 'var(--icon-lead-space)',
       gap: 'var(--icon-lead-space)',
-    });
-    expect(rules['.fixed > .text']).toMatchObject({
-      'margin-block': 'calc((var(--sidebar-row-h) - 1lh) / 2)',
     });
     expect(rules['.offset']).toMatchObject({
       'margin-block-start': 'calc((var(--control-h) - 1lh) / 2)',

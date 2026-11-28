@@ -38,10 +38,12 @@ app-searchable-select {
 }
 
 .conn-who {
-  display: flex;
-  flex-direction: column;
   flex: 1;
   min-width: 0;
+}
+
+.conn-who > * {
+  display: block;
 }
 
 .conn-who .model {

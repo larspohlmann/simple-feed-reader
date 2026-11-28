@@ -191,7 +191,7 @@
   .folder-head .label {
     flex: 0 1 auto;
     min-width: 0;
-    overflow: hidden;
+    overflow-x: clip;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -508,7 +508,7 @@
   .section-head .label {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
+    overflow-x: clip;
     color: var(--text-secondary);
     font-weight: 600;
     white-space: nowrap;

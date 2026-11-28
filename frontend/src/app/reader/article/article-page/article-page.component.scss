@@ -166,7 +166,7 @@ article {
 .mini-title,
 .bar-title {
   min-width: 0;
-  overflow: hidden;
+  overflow-x: clip;
   color: var(--text-secondary);
   white-space: nowrap;
   text-overflow: ellipsis;

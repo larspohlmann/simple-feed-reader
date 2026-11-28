@@ -13,7 +13,7 @@
   @include icon-lead.fixed-row(
     var(--search-row-h),
     '> app-icon, > app-spinner',
-    '> .input',
+    null,
     $gap: var(--space-2)
   );
 
@@ -33,7 +33,6 @@
 
 .row > .input {
   block-size: 100%;
-  margin-block: 0;
 }
 
 .input {
@@ -53,6 +52,7 @@
 // test: jest-preset-angular never compiles or injects SCSS under Jest, so a
 // jsdom style assertion here would pass regardless of the actual CSS.
 .clear-or-dismiss {
+  align-self: center;
   display: flex;
   align-items: center;
 

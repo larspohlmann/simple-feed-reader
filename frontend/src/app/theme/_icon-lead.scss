@@ -103,9 +103,26 @@
   }
 }
 
-@mixin first-line($slot, $text) {
+// The text's cap stands where its line box stood: the trim's half-leading comes back as margin.
+@mixin -trimmed-text($text, $margin: calc((1lh - 1cap) / 2)) {
+  @if $text {
+    #{$text} {
+      text-box: trim-both cap alphabetic;
+      margin-block: $margin;
+    }
+  }
+}
+
+// $height: a row at least that tall, whose text's cap centres in it as in a fixed row.
+@mixin first-line($slot, $text, $height: null) {
   @include -first-line-properties($text);
   @include -first-line-slots($slot, $text);
+
+  @if $height {
+    @include -trimmed-text($text, space($height));
+  } @else {
+    @include -trimmed-text($text);
+  }
 }
 
 // A slot with no text beside it takes its own box back, centred in its row, with no lead space after it.
@@ -153,39 +170,23 @@
   }
 }
 
-// A text trimmed to its cap leaves the lead space round the row; a slot taller than that is kept clear of the edges.
-@mixin -box-padding($inset, $text, $slot-size) {
-  @if not $text {
-    $block: $inset;
-
-    @if $slot-size {
-      $block: clearance($inset, $slot-size);
-    }
-
-    padding: #{$block} var(--icon-lead-space);
-  } @else if $slot-size {
-    padding: max(var(--icon-lead-space), calc(#{$inset} + (#{$slot-size} - 1cap) / 2))
-      var(--icon-lead-space);
-  } @else {
-    padding: var(--icon-lead-space);
-  }
-}
-
 // $slot-size: the icon's size, when it can be taller than the line.
 @mixin box($inset, $slot, $text, $slot-size: null, $gap: null) {
   $inset: -to-length($inset);
+  $block: $inset;
+
+  @if $slot-size {
+    $block: clearance($inset, $slot-size);
+  }
 
   @include lead-space($inset);
   @include -first-line-properties($text);
-  @include -box-padding($inset, $text, $slot-size);
+
+  padding: #{$block} var(--icon-lead-space);
+
   @include -gap-properties($gap);
   @include -first-line-slots($slot, $text, $gap);
-
-  @if $text {
-    #{$text} {
-      text-box: trim-both cap alphabetic;
-    }
-  }
+  @include -trimmed-text($text);
 }
 
 @mixin centred-line {
@@ -204,10 +205,7 @@
 
 @mixin fixed-row-slots($height, $slot, $text, $gap: null) {
   @include -first-line-slots($slot, $text, $gap);
-
-  #{$text} {
-    margin-block: line-offset($height);
-  }
+  @include -trimmed-text($text, space($height));
 }
 
 // The baseline group starts at the row's top; the margins put a one-line text where centring did.
