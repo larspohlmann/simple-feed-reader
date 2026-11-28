@@ -50,6 +50,20 @@ final class SubscriptionRepository extends ServiceEntityRepository
         return $rows;
     }
 
+    /** @return list<?\DateTimeImmutable> one entry per subscription, null for a feed never fetched */
+    public function findFeedFetchTimesForUser(int $userId): array
+    {
+        /** @var list<array{lastFetchedAt: ?\DateTimeImmutable}> $rows */
+        $rows = $this->createQueryBuilder('s')
+            ->select('f.fetchSchedule.lastFetchedAt AS lastFetchedAt')
+            ->join('s.feed', 'f')
+            ->andWhere('s.user = :userId')->setParameter('userId', $userId)
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_column($rows, 'lastFetchedAt');
+    }
+
     public function findOneForUserAndFeedUrl(int $userId, string $feedUrl): ?Subscription
     {
         /** @var Subscription|null $subscription */

@@ -535,10 +535,11 @@ final class AdminUserControllerTest extends ApiTestCase
     }
 
     /**
-     * One read of the subscription x tag join and one of the tag list, at two very different sizes, each subscription
-     * with its own attached tag: a per-subscription tag lookup or a dropped join fetch shows up as growth.
+     * The footprint is one read of the subscriptions' feed fetch times and one tag count, at two very different sizes,
+     * each subscription with its own attached tag: a tag join, a hydrated tag list or a per-row lookup shows up as
+     * growth or as a subscription_tag read.
      */
-    public function testTheDetailCostsTheSameNumberOfQueriesHoweverManySubscriptionsAndTagsExist(): void
+    public function testTheDetailFootprintCostsTwoReadsHoweverManySubscriptionsAndTagsExist(): void
     {
         $admin = $this->admin();
         $token = $this->tokenFor($admin);
@@ -546,12 +547,12 @@ final class AdminUserControllerTest extends ApiTestCase
         $smallReads = $this->detailReadCountsForFreshUser($token, count: 2);
         $largeReads = $this->detailReadCountsForFreshUser($token, count: 11);
 
-        $expected = ['subscriptions' => 1, 'tags' => 1];
-        self::assertSame($expected, $smallReads, 'two rows should already cost exactly one read per table');
+        $expected = ['subscriptions' => 1, 'tags' => 1, 'subscriptionTags' => 0];
+        self::assertSame($expected, $smallReads, 'two rows should already cost one read per table and no tag join');
         self::assertSame(
             $smallReads,
             $largeReads,
-            'the batched subscription/tag reads must not grow with how many rows the user owns',
+            'the footprint reads must not grow with how many rows the user owns',
         );
     }
 
@@ -560,7 +561,7 @@ final class AdminUserControllerTest extends ApiTestCase
      * attached tag, requests the detail screen, and returns how many queries
      * touched each table.
      *
-     * @return array{subscriptions: int, tags: int}
+     * @return array{subscriptions: int, tags: int, subscriptionTags: int}
      */
     private function detailReadCountsForFreshUser(string $token, int $count): array
     {
@@ -589,6 +590,8 @@ final class AdminUserControllerTest extends ApiTestCase
         return [
             'subscriptions' => \count($recorder->queriesMatching('from subscription')),
             'tags' => \count($recorder->queriesMatching('from tag')),
+            'subscriptionTags' => \count($recorder->queriesMatching('from subscription_tag'))
+                + \count($recorder->queriesMatching('join subscription_tag')),
         ];
     }
 }
