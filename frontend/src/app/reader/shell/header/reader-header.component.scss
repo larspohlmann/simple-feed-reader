@@ -221,6 +221,10 @@ header {
   font-size: var(--fs-sm);
 }
 
+.menu .who > app-user-avatar {
+  flex-shrink: 0;
+}
+
 .menu .who-text {
   display: flex;
   flex-direction: column;

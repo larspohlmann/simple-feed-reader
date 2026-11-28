@@ -1,6 +1,8 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { aCommentPost, aStory, anEntryComment } from '../src/testing/entry-testing';
+import { stubAccountProfile } from './support/auth';
 import { boxOf, centreY } from './support/geometry';
+import { stubImageHost } from './support/images';
 import {
   DESKTOP,
   expectNear,
@@ -553,6 +555,8 @@ interface MenuCase extends LeadCase {
   centred: boolean;
 }
 
+const LONG_EMAIL = 'someone.with.a.rather.long.mailbox.name@an-equally-long-domain.example.invalid';
+
 const accountRow = (select: (menu: Locator) => Locator) => async (page: Page) =>
   select(await openAccountMenu(page));
 const shareRow = (index: number) => async (page: Page) =>
@@ -691,19 +695,34 @@ for (const setup of SETUPS) {
       });
     }
 
-    test('the account menu avatar centres on its email and status block', async ({
+    test('the account menu avatar stays round and centres on its email and status block', async ({
       openSurface,
     }) => {
       const page = await openSurface(setup, MENU_FINE);
+      await stubAccountProfile(
+        page,
+        { theme: setup.theme, sidebarStyle: 'boxed' },
+        { profile: { email: LONG_EMAIL } },
+      );
+      await stubImageHost(page, 'www.gravatar.com');
+      await page.reload();
       const who = (await openAccountMenu(page)).locator('.who');
-      await expect(who.locator('.who-sub')).toBeVisible();
+      await expect(who.locator('.who-email')).toHaveText(LONG_EMAIL);
+      await expect(who.locator('app-user-avatar img')).toBeVisible();
       await settle(page, setup.theme);
 
-      const [avatar, text] = await Promise.all([
-        centreY(who.locator('app-user-avatar')),
-        centreY(who.locator('.who-text')),
-      ]);
-      expectNear(avatar, text, 'the avatar centre against the text block centre');
+      const email = who.locator('.who-email');
+      expect(
+        await email.evaluate((element) => element.scrollWidth > element.clientWidth),
+        'the email ellipsizes',
+      ).toBe(true);
+      const avatar = await boxOf(who.locator('app-user-avatar'));
+      expectNear(avatar.width, avatar.height, 'the avatar width against its height');
+      expectNear(
+        avatar.y + avatar.height / 2,
+        await centreY(who.locator('.who-text')),
+        'the avatar centre against the text block centre',
+      );
     });
 
     test('a count pill in the account menu keeps the gap token after its label, centred in the row', async ({
