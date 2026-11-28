@@ -105,9 +105,9 @@ app-reader-header.hidden {
 }
 
 /* A hairline and a faint cast along the sheet's edge, drawn as shadows so they add no width.
-   Above the fixed list frame (2), which would otherwise cover the cast. */
+   Above the fixed list frame (2) and the full-page article (5), which would otherwise cover the cast. */
 .body:not(.is-narrow) .sidebar.sidebar-airy {
-  z-index: 3;
+  z-index: 6;
   box-shadow:
     1px 0 0 var(--border),
     2px 0 var(--space-2) var(--airy-edge-cast);
@@ -335,13 +335,14 @@ app-reader-header.hidden {
 
 /* Nothing in normal flow can sit "below the header" (fixed, opaque). This
    wrapper is positioned instead, dropped by the bar's height (zero shift for
-   the main column). z-index sits between the list header (3) and article (5/12). */
+   the main column). Above the sidebar (6), whose sheet would hide the banners' start;
+   under the app bar (10) and the immersive article (12). */
 .under-header {
   position: fixed;
   top: var(--app-bar-h, var(--bar-h));
   left: 0;
   right: 0;
-  z-index: 4;
+  z-index: 7;
 
   /* Travels with the app bar, like `.list-header`: it hangs beneath the bar,
      so staying put while it retracts would float it over nothing. A banner
