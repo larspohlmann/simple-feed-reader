@@ -40,6 +40,7 @@ const USERS = [
   account(3, 'ada@example.invalid'),
   account(4, 'grace@example.invalid', { feedsCount: 1, tagsCount: 1 }),
   account(5, 'linus@example.invalid'),
+  account(6, 'margaret@example.invalid', { status: 'suspended' }),
 ];
 
 interface Layout {
@@ -140,7 +141,25 @@ for (const layout of LAYOUTS) {
       }
     });
 
+    test('every status badge shows its whole label', async ({ page }) => {
+      const badges = await page.locator('li.row .badge').all();
+      expect(badges.length).toBeGreaterThan(1);
+      for (const badge of badges) {
+        const clipped = await badge.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        );
+        expect(clipped).toBeLessThanOrEqual(0);
+      }
+    });
+
     if (layout.phone) {
+      test('the page never scrolls sideways', async ({ page }) => {
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+      });
+
       test('a long email ellipsises while the pending badge stays visible', async ({ page }) => {
         const pending = page.locator('li.row', { hasText: LONG_EMAIL });
         const email = pending.locator('a.email');
@@ -149,6 +168,27 @@ for (const layout of LAYOUTS) {
         );
         expect(clipped).toBeGreaterThan(0);
         await expect(pending.locator('.badge').first()).toBeVisible();
+      });
+
+      test("a pending row's buttons take their own line in the text column", async ({ page }) => {
+        const pending = page.locator('li.row', { hasText: LONG_EMAIL });
+        const email = await box(pending.locator('a.email'));
+        const approve = await box(pending.getByRole('button', { name: layout.labels.approve }));
+        const meta = await box(pending.locator('.meta'));
+        expect(approve.y).toBeGreaterThanOrEqual(email.y + email.height);
+        expect(approve.y).toBeGreaterThanOrEqual(meta.y + meta.height);
+        expect(approve.x).toBeGreaterThan(await rightEdge(pending.locator('app-avatar')));
+        expect(Math.abs(approve.x - email.x)).toBeLessThanOrEqual(1);
+        expect(await rightEdge(pending.locator('.acts'))).toBeLessThanOrEqual(
+          (await box(pending.locator('app-icon.chev'))).x,
+        );
+      });
+    } else {
+      test("a pending row's buttons stay on the row", async ({ page }) => {
+        const pending = page.locator('li.row', { hasText: LONG_EMAIL });
+        const email = await box(pending.locator('a.email'));
+        const approve = await box(pending.getByRole('button', { name: layout.labels.approve }));
+        expect(approve.y).toBeLessThan(email.y + email.height);
       });
     }
 
