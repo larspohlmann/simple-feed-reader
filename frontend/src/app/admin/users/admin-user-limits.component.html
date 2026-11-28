@@ -1,0 +1,73 @@
+@let limits = detail().limits;
+@let defaultLimit = detail().footprint.feedsLimit;
+<app-settings-row
+  data-row="trial"
+  [stackable]="true"
+  [title]="'admin.detail.trialTitle' | transloco"
+  [description]="trialDescriptionKey() | transloco: { date: trialEndLabel() }"
+>
+  @switch (trialState()) {
+    @case ('active') {
+      <span rowTitleTip class="pill" data-tone="warning">{{
+        'admin.detail.trialDaysLeft' | transloco: { days: trialDaysLeft() }
+      }}</span>
+    }
+    @case ('expired') {
+      <span rowTitleTip class="pill" data-tone="danger">{{
+        'admin.detail.trialExpiredPill' | transloco
+      }}</span>
+    }
+  }
+  <input
+    type="number"
+    class="number-field"
+    min="1"
+    [max]="maxTrialDays"
+    [value]="trialDays() ?? ''"
+    [attr.aria-label]="'admin.detail.trialDays' | transloco"
+    (input)="readTrialDays($event)"
+  />
+  <span class="unit">{{ 'admin.detail.trialDaysUnit' | transloco }}</span>
+  <app-button size="sm" [disabled]="!trialDaysValid()" (click)="startTrial()">
+    {{ trialActionKey() | transloco }}
+  </app-button>
+  @if (trialState() !== 'none') {
+    <app-button size="sm" variant="ghost" (click)="trialCleared.emit()">
+      {{ 'admin.detail.makePermanent' | transloco }}
+    </app-button>
+  }
+</app-settings-row>
+
+<app-settings-row
+  data-row="feed-limit"
+  [stackable]="true"
+  [title]="'admin.detail.feedLimitTitle' | transloco"
+  [description]="
+    limits.maxSubscriptions === null
+      ? ('admin.detail.feedLimitDefaultDesc' | transloco: { limit: defaultLimit })
+      : ('admin.detail.feedLimitCustomDesc' | transloco)
+  "
+>
+  @if (limits.maxSubscriptions !== null) {
+    <span rowTitleTip class="pill" data-tone="neutral">{{
+      'admin.detail.customPill' | transloco
+    }}</span>
+  }
+  <input
+    type="number"
+    class="number-field"
+    min="1"
+    [placeholder]="defaultLimit"
+    [value]="maxFeeds() ?? ''"
+    [attr.aria-label]="'admin.detail.feedLimitTitle' | transloco"
+    (input)="readMaxFeeds($event)"
+  />
+  <app-button size="sm" [disabled]="!maxFeedsValid()" (click)="saveLimit()">
+    {{ 'admin.detail.saveLimit' | transloco }}
+  </app-button>
+  @if (limits.maxSubscriptions !== null) {
+    <app-button size="sm" variant="ghost" (click)="limitSaved.emit(null)">
+      {{ 'admin.detail.resetLimit' | transloco }}
+    </app-button>
+  }
+</app-settings-row>

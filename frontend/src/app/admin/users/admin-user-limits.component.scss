@@ -1,0 +1,44 @@
+@use '../../theme/breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.pill {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: normal;
+  letter-spacing: normal;
+}
+
+.pill[data-tone='neutral'] {
+  background: var(--surface-0);
+  color: var(--text-secondary);
+}
+
+.pill[data-tone='warning'] {
+  background: var(--bg-warning);
+  color: var(--warning);
+}
+
+.pill[data-tone='danger'] {
+  background: var(--bg-danger);
+  color: var(--danger);
+}
+
+.number-field {
+  width: 8ch;
+}
+
+.unit {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+@media (width <= bp.$bp-sm) {
+  .number-field {
+    flex: 1;
+    min-width: 0;
+  }
+}
