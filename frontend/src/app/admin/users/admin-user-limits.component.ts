@@ -45,6 +45,11 @@ export class AdminUserLimitsComponent {
 
   protected readonly trialDays = signal<number | null>(14);
   protected readonly maxFeeds = linkedSignal(() => this.detail().limits.maxSubscriptions);
+  // A number input holding "1e" or "-" reports '' like an empty one; that must not read as "default".
+  private readonly maxFeedsUnparseable = linkedSignal(() => {
+    this.detail();
+    return false;
+  });
 
   protected readonly trialState = computed<TrialState>(() => {
     const endsAt = this.detail().limits.trialEndsAt;
@@ -87,6 +92,7 @@ export class AdminUserLimitsComponent {
   });
 
   protected readonly maxFeedsValid = computed(() => {
+    if (this.maxFeedsUnparseable()) return false;
     const limit = this.maxFeeds();
     return limit === null || (Number.isInteger(limit) && limit >= 1);
   });
@@ -96,6 +102,7 @@ export class AdminUserLimitsComponent {
   }
 
   protected readMaxFeeds(event: Event): void {
+    this.maxFeedsUnparseable.set((event.target as HTMLInputElement).validity.badInput);
     this.maxFeeds.set(this.readNumber(event));
   }
 

@@ -250,6 +250,22 @@ describe('AdminUserLimitsComponent', () => {
     expect((feedLimit.querySelector('app-button button') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('keeps Save disabled and the override intact when the feed limit is unparseable', () => {
+    const { fixture, root } = mount(buildDetail({ limits: { maxSubscriptions: 50 } }));
+    const saved: (number | null)[] = [];
+    fixture.componentInstance.limitSaved.subscribe((limit) => saved.push(limit));
+    const feedLimit = row(root, 'feed-limit');
+    const input = feedLimit.querySelector('input') as HTMLInputElement;
+    Object.defineProperty(input, 'validity', { value: { badInput: true } });
+
+    typeInto(input, '');
+    fixture.detectChanges();
+    clickButton(feedLimit, 'Save');
+
+    expect(saved).toEqual([]);
+    expect((feedLimit.querySelector('app-button button') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('re-seeds the feed-limit field when detail changes', () => {
     const { fixture, root } = mount(buildDetail({}));
     const input = row(root, 'feed-limit').querySelector('input') as HTMLInputElement;
