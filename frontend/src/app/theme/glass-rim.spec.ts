@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { compileScssFile, compileScssSource, rulesBySelector } from './sass-testing';
+import { compileScssFile, compileScssSource, cssRules, rulesBySelector } from './sass-testing';
 
 const PROBE = `
 @use 'sass:map';
@@ -180,16 +180,43 @@ describe('ring', () => {
     });
   });
 
-  it('paints the rim on an ::after masked to the border area', () => {
-    expect(PROBED['.dot::after']).toEqual({
+  const ringCss = compile(
+    `@use 'glass-rim'; .dot { @include glass-rim.ring(var(--border-strong), control); }`,
+  );
+  const underSupports = (condition: string): Record<string, Record<string, string>> => {
+    const opening = `@supports ${condition} {`;
+    const start = ringCss.indexOf(opening);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const body = ringCss.slice(start + opening.length);
+    return rulesBySelector(body.slice(0, body.indexOf('}\n}') + 1));
+  };
+
+  it('paints the rim over the border box of an ::after outside every @supports', () => {
+    const [unconditional] = cssRules(ringCss.slice(0, ringCss.indexOf('@supports'))).filter(
+      ({ selector }) => selector === '.dot::after',
+    );
+    expect(unconditional.declarations).toEqual({
       content: '""',
       position: 'absolute',
       inset: '-1px',
-      padding: '1px',
       'border-radius': 'inherit',
       'pointer-events': 'none',
       background: rim('rim-control-'),
-      mask: 'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
+    });
+  });
+
+  it('clips the rim to a transparent border with no mask where border-area exists', () => {
+    expect(underSupports('(background-clip: border-area)')).toEqual({
+      '.dot::after': { border: '1px solid transparent', 'background-clip': 'border-area' },
+    });
+  });
+
+  it('masks the rim to the border area only where border-area is missing', () => {
+    expect(underSupports('not (background-clip: border-area)')).toEqual({
+      '.dot::after': {
+        padding: '1px',
+        mask: 'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
+      },
     });
   });
 

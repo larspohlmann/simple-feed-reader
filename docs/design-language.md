@@ -485,7 +485,7 @@ the bottom. A 135° rim on a circle read as a lopsided outline (#1843).
 | Mixin | For | Where in the rule |
 |---|---|---|
 | `glass-rim.filled($fill, $base: var(--border), $tier: surface)` | an element with a solid fill: the fill rides the padding box, the rim the border box beneath it | first |
-| `glass-rim.ring($base: var(--border), $tier: surface)` | a see-through element: a masked `::after` paints the rim | last (it nests `&::after`) |
+| `glass-rim.ring($base: var(--border), $tier: surface)` | a see-through element: an `::after` paints the rim, clipped by `background-clip: border-area` — a mask only where that is missing, as iOS WebKit drops masks while scrolling (#2638) | last (it nests `&::after`) |
 
 `ring` sets `position: relative` and owns `::after`, so its host must not be
 `overflow: hidden` (the ring sits in the border area and would be clipped) or
