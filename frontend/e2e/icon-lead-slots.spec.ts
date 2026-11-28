@@ -15,12 +15,14 @@ import {
   MAGAZINE,
   openArticle,
   openTagPicker,
+  ONE_ENTRY,
   ORGANISE,
   SCORED_ARTICLE,
   stubMagazine,
   stubSuggestedTags,
   UNLIKABLE_ENTRY,
 } from './support/icon-rows';
+import { stubOneFeedReader } from './support/reader';
 import { MENU_FINE, openAccountMenu } from './support/menu-rows';
 
 /**
@@ -69,6 +71,24 @@ const SURFACES: SlotSurface[] = [
     expected: ['button.sm > app-icon'],
   },
   {
+    name: 'organise health',
+    ...ORGANISE,
+    stub: (page) => stubMagazine(page, ONE_ENTRY, { status: 'gone' }),
+    open: async (page) => {
+      await page.locator('.health-card .health-head').click();
+      await expect(page.locator('[data-test=unsubscribe] button')).toBeVisible();
+    },
+    expected: ['button.sm > app-icon.alone'],
+  },
+  {
+    name: 'the list header',
+    viewport: PHONE,
+    stub: (page) => stubOneFeedReader(page, 'Design feeds'),
+    path: '/?subscription=1',
+    open: (page) => expect(page.locator('.list-header .list-action').first()).toBeVisible(),
+    expected: ['.list-action > app-icon'],
+  },
+  {
     name: 'the account menu',
     ...MENU_FINE,
     open: async (page) => {
@@ -113,9 +133,11 @@ for (const surface of SURFACES) {
       }
       for (const slot of slots) {
         if (slot.alone) {
+          expect(slot.strutContent, `${slot.selector} alone drops its strut`).toBe('none');
           expect(slot.alignSelf, `${slot.selector} alone`).toBe('center');
           continue;
         }
+        expect(slot.strutContent, `${slot.selector} keeps its strut`).not.toBe('none');
         expect(slot.capHeight, `${slot.selector} cap`).toBeGreaterThan(0);
         expectNear(slot.strutBlockSize, slot.capHeight, `${slot.selector} strut against the cap`);
         expect(slot.display, `${slot.selector} display`).toBe('flex');

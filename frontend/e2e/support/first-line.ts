@@ -241,10 +241,11 @@ export async function settle(page: Page, theme: ThemeName): Promise<void> {
   await settleAnimations(page.locator('body'));
 }
 
-/** An element an icon-lead strut rule selects, as it renders. `alone`: its strut is dropped. */
+/** An element an icon-lead strut rule selects, as it renders. `alone`: marked by `alone()`. */
 export interface SlotReport {
   selector: string;
   alone: boolean;
+  strutContent: string;
   strutBlockSize: number;
   capHeight: number;
   display: string;
@@ -320,7 +321,8 @@ function readSlots({
       const row = slot.parentElement;
       reports.push({
         selector,
-        alone: strut.content === 'none',
+        alone: style.getPropertyValue('--icon-lead-alone').trim() === '1',
+        strutContent: strut.content,
         strutBlockSize: parseFloat(strut.blockSize) || 0,
         capHeight: parseFloat(getComputedStyle(row ?? slot).getPropertyValue('--icon-lead-cap')),
         display: style.display,
