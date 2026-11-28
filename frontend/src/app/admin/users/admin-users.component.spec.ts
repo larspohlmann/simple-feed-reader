@@ -496,14 +496,11 @@ describe('AdminUsersComponent', () => {
     expect(image!.src).toContain('s=64');
   });
 
-  it('falls back to initials when the gravatar image fails', async () => {
+  it('falls back to initials when the gravatar image fails, without asking the proxy', async () => {
     const fixture = mount();
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
     const image = await untilAvatarImage(fixture, 0);
     image!.dispatchEvent(new Event('error'));
-    ctrl
-      .expectOne((request) => request.url.endsWith('/api/image-proxy'))
-      .flush(null, { status: 404, statusText: 'Not Found' });
     for (let attempt = 0; attempt < 20; attempt++) {
       await new Promise((resolve) => setTimeout(resolve));
       fixture.detectChanges();

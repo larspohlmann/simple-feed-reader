@@ -6,6 +6,8 @@ import { API_BASE_URL } from '../../core/api';
 export type ProxyOutcome = 'recovered' | 'failed' | 'superseded';
 
 const MAX_IN_FLIGHT = 4;
+// Gravatar URLs ask for `d=404`: its failure means "no avatar", which the proxy can't fix.
+const GRAVATAR_HOST = 'www.gravatar.com';
 
 /** Retries an image the browser could not load direct through the backend proxy (#475). */
 @Injectable({ providedIn: 'root' })
@@ -18,7 +20,7 @@ export class ImageProxyService {
 
   async recover(image: HTMLImageElement): Promise<ProxyOutcome> {
     const source = image.currentSrc || image.src;
-    if (!isForeignHttp(source) || this.tried.get(image) === source) return 'failed';
+    if (!isRecoverable(source) || this.tried.get(image) === source) return 'failed';
     this.tried.set(image, source);
 
     let bytes: Blob | null;
@@ -66,6 +68,10 @@ export class ImageProxyService {
 
 function shows(image: HTMLImageElement): string {
   return image.currentSrc || image.src;
+}
+
+function isRecoverable(source: string): boolean {
+  return isForeignHttp(source) && new URL(source).hostname !== GRAVATAR_HOST;
 }
 
 function isForeignHttp(source: string): boolean {

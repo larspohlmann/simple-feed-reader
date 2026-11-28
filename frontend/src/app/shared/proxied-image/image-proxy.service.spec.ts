@@ -106,6 +106,13 @@ describe('ImageProxyService', () => {
     http.expectNone(() => true);
   });
 
+  it("fails a gravatar image without a request, since its 404 means there's no avatar", async () => {
+    const gravatar = image('https://www.gravatar.com/avatar/ab12?s=64&d=404');
+
+    expect(await service.recover(gravatar)).toBe('failed');
+    http.expectNone(() => true);
+  });
+
   it('does not swap in a proxied result once the element shows another image', async () => {
     const img = image(IMAGE);
     const outcome = service.recover(img);
