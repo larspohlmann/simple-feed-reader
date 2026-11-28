@@ -181,30 +181,44 @@ final class BlueskyTimelinePageTest extends TestCase
         ];
     }
 
-    /** @param array<string, mixed> $parent */
+    /** @param array<string, mixed> $reply */
     #[DataProvider('replies')]
-    public function testAReplyShowsOnlyWhenItAnswersTheAccountOrSomeoneItFollows(array $parent, int $shown): void
+    public function testAReplyIsListedOnlyWhenItAnswersTheAccount(array $reply, int $listed): void
     {
-        $item = self::item(['reply' => ['root' => $parent, 'parent' => $parent]]);
+        $page = BlueskyTimelinePage::fromItems([self::item(['reply' => $reply])], self::ALICE);
 
-        self::assertCount($shown, BlueskyTimelinePage::fromItems([$item], self::ALICE)->parsed->entries);
+        self::assertCount($listed, $page->parsed->entries);
+        self::assertSame([], $page->selfReplies);
     }
 
     /** @return iterable<string, array{array<string, mixed>, int}> */
     public static function replies(): iterable
     {
-        yield 'to the account' => [['author' => ['did' => self::ALICE, 'viewer' => []]], 1];
-        yield 'to a followed account' => [
-            [
-                'author' => [
-                    'did' => 'did:plc:dan',
-                    'viewer' => ['following' => 'at://did:plc:alice/app.bsky.graph.follow/1'],
-                ],
-            ],
-            1,
+        $account = ['did' => self::ALICE, 'viewer' => []];
+        $followed = ['did' => 'did:plc:dan', 'viewer' => ['following' => 'at://did:plc:alice/app.bsky.graph.follow/1']];
+        $stranger = ['did' => 'did:plc:eve', 'viewer' => []];
+        $deleted = ['$type' => 'app.bsky.feed.defs#notFoundPost', 'notFound' => true];
+
+        yield 'to the account' => [self::replyBetween($account, $account), 1];
+        yield 'to the account under a followed root' => [self::replyBetween($followed, $account), 1];
+        yield 'to a followed account' => [self::replyBetween($followed, $followed), 0];
+        yield 'to a stranger' => [self::replyBetween($stranger, $stranger), 0];
+        yield 'to a deleted post' => [['root' => $deleted, 'parent' => $deleted], 0];
+        yield 'to its author under a followed root' => [
+            self::replyBetween($followed, ['did' => self::BOB, 'viewer' => $followed['viewer']]),
+            0,
         ];
-        yield 'to a stranger' => [['author' => ['did' => 'did:plc:eve', 'viewer' => []]], 0];
-        yield 'to a deleted post' => [['$type' => 'app.bsky.feed.defs#notFoundPost', 'notFound' => true], 0];
+    }
+
+    public function testARepostOfAReplyIsListed(): void
+    {
+        $followed = ['did' => 'did:plc:dan', 'viewer' => ['following' => 'at://did:plc:alice/app.bsky.graph.follow/1']];
+        $item = self::item([
+            'reply' => self::replyBetween($followed, $followed),
+            'reason' => ['$type' => 'app.bsky.feed.defs#reasonRepost', 'by' => ['did' => 'did:plc:dan']],
+        ]);
+
+        self::assertCount(1, BlueskyTimelinePage::fromItems([$item], self::ALICE)->parsed->entries);
     }
 
     public function testAnItemWithoutAPostUriIsSkipped(): void
@@ -289,7 +303,7 @@ final class BlueskyTimelinePageTest extends TestCase
     #[DataProvider('notSelfReplies')]
     public function testAnythingButASelfReplyStaysAnEntry(array $item): void
     {
-        $page = BlueskyTimelinePage::fromItems([self::item($item)], self::BOB);
+        $page = BlueskyTimelinePage::fromItems([self::item($item)], self::ALICE);
 
         self::assertCount(1, $page->parsed->entries);
         self::assertSame([], $page->selfReplies);
@@ -298,10 +312,7 @@ final class BlueskyTimelinePageTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>}> */
     public static function notSelfReplies(): iterable
     {
-        yield 'a reply to someone else' => [['reply' => self::reply(self::ALICE, self::ALICE, self::PARENT_URI)]];
-        yield 'a self-reply under someone else\'s root' => [
-            ['reply' => self::reply(self::ALICE, self::BOB, self::PARENT_URI)],
-        ];
+        yield 'a reply to the account' => [['reply' => self::reply(self::ALICE, self::ALICE, self::PARENT_URI)]];
         yield 'a repost of a self-reply' => [[
             'reply' => self::reply(self::BOB, self::BOB, self::PARENT_URI),
             'reason' => [
@@ -310,9 +321,23 @@ final class BlueskyTimelinePageTest extends TestCase
                 'indexedAt' => '2026-10-12T09:30:00Z',
             ],
         ]];
-        yield 'a reply without its root' => [[
-            'reply' => ['parent' => ['uri' => self::PARENT_URI, 'author' => ['did' => self::BOB]]],
+        yield 'a reply to the account without its root' => [[
+            'reply' => ['parent' => ['uri' => self::PARENT_URI, 'author' => ['did' => self::ALICE]]],
         ]];
+    }
+
+    /**
+     * @param array<string, mixed> $rootAuthor
+     * @param array<string, mixed> $parentAuthor
+     *
+     * @return array<string, mixed>
+     */
+    private static function replyBetween(array $rootAuthor, array $parentAuthor): array
+    {
+        return [
+            'root' => ['uri' => self::ROOT_URI, 'author' => $rootAuthor],
+            'parent' => ['uri' => self::PARENT_URI, 'author' => $parentAuthor],
+        ];
     }
 
     /** @return array<string, mixed> */
