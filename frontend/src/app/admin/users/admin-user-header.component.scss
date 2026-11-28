@@ -57,6 +57,12 @@ app-avatar {
   color: var(--success);
 }
 
+.badge[data-s='pending_approval'],
+.badge[data-s='pending_verification'] {
+  background: var(--bg-warning);
+  color: var(--warning);
+}
+
 .badge[data-s='suspended'],
 .badge[data-s='rejected'] {
   background: var(--bg-danger);

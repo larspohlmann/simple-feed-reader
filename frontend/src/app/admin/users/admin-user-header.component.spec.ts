@@ -93,6 +93,14 @@ describe('AdminUserHeaderComponent', () => {
     expect(facts).not.toContain('Admin');
   });
 
+  it('keys the status pill to a pending status so it takes the warning colours', () => {
+    const root = mount(buildDetail({ user: { status: 'pending_approval' } }));
+
+    const badge = root.querySelector('.badge') as HTMLElement;
+    expect(badge.getAttribute('data-s')).toBe('pending_approval');
+    expect(badge.textContent?.trim()).toBe('Pending approval');
+  });
+
   it('shows used of limit and sizes the meter to the share', () => {
     const root = mount(buildDetail({}));
 
