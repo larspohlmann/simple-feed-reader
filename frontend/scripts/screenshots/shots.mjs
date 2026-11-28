@@ -443,6 +443,7 @@ const SETS = {
   library: [
     desktop('magazine-light', '/', { ...magazine, tag: 'Science' }),
     desktop('magazine-dark', '/', { ...magazine, theme: 'dark', tag: 'Tech' }),
+    desktop('magazine-airy-dark', '/', { ...magazine, theme: 'dark', tag: 'Sport' }),
     desktop('magazine-classic-light', '/', { ...magazine, ...classic, tag: 'Food' }),
     desktop('magazine-classic-dark', '/', {
       ...magazine,
