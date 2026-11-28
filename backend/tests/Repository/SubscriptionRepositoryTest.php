@@ -96,6 +96,32 @@ final class SubscriptionRepositoryTest extends DbTestCase
         );
     }
 
+    public function testFeedFetchTimesListOneEntryPerSubscriptionWithNullForNeverFetched(): void
+    {
+        $owner = $this->userFactory()->create('fetch-times-owner@example.com');
+        $early = $this->subscriptionToFeed($owner, 'https://example.com/early.xml');
+        $early->getFeed()->recordSuccessfulFetch(new \DateTimeImmutable('2026-07-20 08:00:00'), 60);
+        $this->subscriptionToFeed($owner, 'https://example.com/never.xml');
+        $late = $this->subscriptionToFeed($owner, 'https://example.com/late.xml');
+        $late->getFeed()->recordSuccessfulFetch(new \DateTimeImmutable('2026-07-30 10:00:00'), 60);
+        $foreign = $this->subscriptionToFeed(
+            $this->userFactory()->create('fetch-times-other@example.com'),
+            'https://example.com/foreign.xml',
+        );
+        $foreign->getFeed()->recordSuccessfulFetch(new \DateTimeImmutable('2026-07-31 11:00:00'), 60);
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        $times = $this->repository()->findFeedFetchTimesForUser($owner->requireId());
+
+        $formatted = array_map(
+            static fn (?\DateTimeImmutable $fetchedAt): ?string => $fetchedAt?->format('Y-m-d\TH:i:s'),
+            $times,
+        );
+        sort($formatted);
+        self::assertSame([null, '2026-07-20T08:00:00', '2026-07-30T10:00:00'], $formatted);
+    }
+
     private function scopeRepository(): SubscriptionScopeRepository
     {
         $repository = self::getContainer()->get(SubscriptionScopeRepository::class);

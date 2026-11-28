@@ -6,7 +6,6 @@ namespace App\Controller\Admin;
 
 use App\Dto\Admin\AdminUserDetail;
 use App\Entity\User;
-use App\Enum\SubscriptionSet;
 use App\Enum\UserStatus;
 use App\Exception\ValidationException;
 use App\Http\AdminUserJson;
@@ -70,9 +69,11 @@ final readonly class AdminUserController
         $user = $this->users->getById($id);
         $userId = $user->requireId();
 
-        $subscriptions = $this->subscriptions->findForUserWithTags($userId, SubscriptionSet::All);
-        $tags = $this->tags->findForUser($userId);
-        $footprint = $this->statistics->forUser($user, $subscriptions, $tags);
+        $footprint = $this->statistics->forUser(
+            $user,
+            $this->subscriptions->findFeedFetchTimesForUser($userId),
+            $this->tags->countForUser($userId),
+        );
         $identities = $this->identities->providersByUserId([$user])[$userId] ?? [];
 
         return new JsonResponse(new AdminUserDetail(
