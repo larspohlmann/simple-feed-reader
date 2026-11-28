@@ -129,6 +129,7 @@ test('the sections follow the order of the page plan', () => {
   assert.deepEqual(sections, [
     'tour',
     'layouts',
+    'themes',
     'trending',
     'features',
     'social',

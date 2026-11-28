@@ -12,9 +12,17 @@ screenshots; the [gallery](screenshots.md) has more.
   video (including streaming video) played inline; you can switch to the feed's
   own version at any time, or open the original page. If the text is only the
   free preview of a paywalled article, the reader tells you.
+- Three article widths in the preferences: standard, wide, and full width, which fills
+  the reader pane while keeping a margin of page on both sides.
 - Read/unread tracking with "mark all read", favorites, and a separate
   "keep" list. Sort either list with your own labels, shown as pills on each
-  row and in the article header.
+  row and in the article header and as folders under the list in the sidebar.
+- Export Favorites, Kept or a single label as a bookmarks file (`bookmarks.html`,
+  for browsers and tools such as Raindrop, Linkding, Wallabag or Pinboard) or as
+  Google Reader JSON with the article text and labels, for feed readers such as
+  FreshRSS.
+- A thumbs-up on every article. On a connected network the like goes to the
+  network; anywhere else it is kept locally and counts toward your recommendations.
 - Full-text search across your articles, including exact phrases in quotes.
   Save a search as a named view in the sidebar, each with its own unread
   count — open one, or open all as a combined list.
@@ -92,6 +100,10 @@ screenshots; the [gallery](screenshots.md) has more.
 - Share a page's link to Bluesky, Mastodon or a Lemmy community from one
   composer. A passage you select in an article goes out as a quote with a link
   that jumps to it.
+- Write a text post on Bluesky or Mastodon from the "+" next to the network's
+  bell in the sidebar.
+- Links to Lemmy and Mastodon posts, communities and accounts open on your own
+  instance, where you are signed in, rather than on the instance they came from.
 - A Bluesky post shows what it embeds — images, video, a link card or the
   post it quotes — fetched from Bluesky's public AppView once the post
   arrives, and retried on later refreshes for three days.
@@ -106,7 +118,8 @@ screenshots; the [gallery](screenshots.md) has more.
 - Notifications from connected accounts: each network's sidebar section
   carries a bell with the unseen count. The list groups likes, reposts,
   replies, mentions, quotes, ended polls and follows; a row opens its post in
-  the reader when the reader holds it, and on the network otherwise.
+  the reader when the reader holds it, and on the network otherwise. While any
+  are unseen, the browser tab's icon carries a red dot.
 - A feed directory in Settings: about 50,000 news sites and podcasts from the
   InfoBubble sources catalog, narrowed to the countries and languages you
   choose. Filter by category, article length and language, search sites and
@@ -114,7 +127,10 @@ screenshots; the [gallery](screenshots.md) has more.
 - Preview every feed before you subscribe: Add shows the feeds it finds at an
   address with their recent items, whether entries carry images, and whether
   the feed delivers full text or only summaries.
-- Import and export your subscriptions as OPML.
+- Import and export your subscriptions as OPML. The import shows the file's
+  folders and feeds before anything is added: tick the feeds to import, rename the
+  tag a folder becomes, put everything under a parent tag, and tag feeds one by
+  one or in bulk.
 - Feed health is visible in the settings — active, erroring, or gone, with a
   plain-language explanation.
 - An Organise page gathers every feed and tag in one place: reorder them by
@@ -151,6 +167,14 @@ screenshots; the [gallery](screenshots.md) has more.
   synopsis; without one, its most representative headline stands.
 - Follow a story to keep it in the sidebar, hide one you don't care about, or
   turn Trending off in Settings → Preferences.
+
+## Your stream
+
+- New articles that match the words standing out in what you favorite, keep,
+  like and share, and in your saved searches, compared with everything your feeds
+  bring in. No AI connection is needed.
+- Settings → Your stream turns it on or off, sets how strict the match is in five
+  steps, and shows the word list.
 
 ## "For you" — AI recommendations (optional)
 
@@ -202,5 +226,9 @@ screenshots; the [gallery](screenshots.md) has more.
 - Special effort went into mobile: a collapsible sidebar with swipe gestures,
   pull-to-refresh, and touch-friendly controls. The floating buttons sit
   together in one bottom corner, on the side you choose.
-- Light and dark themes, following your system setting if you want.
+- Two themes, Graphite and Classic (ivory paper, a deep teal accent and the
+  Newsreader serif), each in light and dark, following your system setting if
+  you want. The theme is kept with your account.
+- The magazine and the sidebar each come boxed or airy: framed cards, or one open
+  sheet with faint rules.
 - The interface is available in English, German, French and Spanish.

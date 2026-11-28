@@ -1,5 +1,12 @@
 // Helpers shared by the screenshot and tour scripts.
 
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+export const RAW = join(tmpdir(), 'sfr-screenshots');
+export const LABELS_STATE = join(RAW, 'labels.json');
+export const LABEL_NAMES = ['Weekend', 'Recipes', 'Long reads'];
+
 export const BASE = process.env.SHOT_BASE_URL ?? 'http://localhost:4200';
 export const PHONE = {
   viewport: { width: 390, height: 760 },
@@ -11,8 +18,10 @@ export const PHONE = {
 export const articles = (page) => page.locator('app-entry-list article');
 
 // An init script: the same reading settings on every page, whatever an earlier run left behind.
-export function seedSettings({ theme, layout }) {
+export function seedSettings({ theme, layout, themeName }) {
   localStorage.setItem('sfr.theme', theme);
+  if (themeName) localStorage.setItem('sfr.themeName', themeName);
+  else localStorage.removeItem('sfr.themeName');
   localStorage.setItem('sfr.lang', 'en');
   localStorage.setItem('sfr.readingFocus', 'false');
   localStorage.removeItem('sfr.sidebarHidden');
@@ -39,8 +48,8 @@ export async function stubPreferences(pageOrContext, preferences) {
     });
   });
 }
-export const stubAiryStyle = (pageOrContext) =>
-  stubPreferences(pageOrContext, { magazineStyle: 'airy' });
+export const AIRY = { magazineStyle: 'airy', sidebarStyle: 'airy' };
+export const stubAiryStyle = (pageOrContext) => stubPreferences(pageOrContext, AIRY);
 
 // A shop window shows no violence: lists and Trending leave out the entries and stories whose
 // title or summary is about killing, war, abuse or disaster, so no shot and no tour scene leads

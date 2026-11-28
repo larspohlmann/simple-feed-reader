@@ -50,6 +50,12 @@ node --env-file=.env.screenshots scripts/screenshots/trending-setup.mjs status
 node --env-file=.env.screenshots scripts/screenshots/shots.mjs trending
 node --env-file=.env.screenshots scripts/screenshots/trending-setup.mjs teardown
 
+# The collections shots (labels, export) need labels the demo does not have: borrow
+# three, shoot, give them back. Teardown deletes only the labels setup created, never an entry.
+node --env-file=.env.screenshots scripts/screenshots/labels-setup.mjs
+node --env-file=.env.screenshots scripts/screenshots/shots.mjs collections
+node --env-file=.env.screenshots scripts/screenshots/labels-setup.mjs teardown
+
 # The Listening shots need podcasts the demo does not follow: borrow some, shoot, give them back.
 node --env-file=.env.screenshots scripts/screenshots/podcast-setup.mjs        # prints PODCAST_TAG=<id>
 PODCAST_TAG=<id> node --env-file=.env.screenshots scripts/screenshots/shots.mjs listening

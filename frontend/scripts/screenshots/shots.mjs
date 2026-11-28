@@ -1,29 +1,30 @@
 // Captures the docs/screenshots set against the dev stack. See README.md next to this file.
 //
 //   node --env-file=.env.screenshots shots.mjs [set|shot ...]
-//   sets: public, admin, library, trending, social, listening, all
+//   sets: public, admin, library, trending, social, collections, listening, all
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  AIRY,
   apiGet,
   articles,
   BASE,
+  LABELS_STATE,
+  LABEL_NAMES,
   leaveOutDistressingNews,
   PHONE,
+  RAW,
   seedSettings,
   settle,
   signIn,
-  stubAiryStyle,
   stubPreferences,
 } from './lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DOCS = join(HERE, '..', '..', '..', 'docs', 'screenshots');
-const RAW = join(tmpdir(), 'sfr-screenshots');
 mkdirSync(RAW, { recursive: true });
 
 const DESKTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 4 / 3 };
@@ -228,10 +229,6 @@ async function stubNotifications(page) {
   });
 }
 
-// The demo account has picked no countries; without a pick the page shows only the picker.
-const stubDirectoryScope = (page) =>
-  stubPreferences(page, { feedDirectoryScope: { countries: ['US', 'GB'], languages: ['en'] } });
-
 async function scrollEverythingToTop(page) {
   await page.evaluate(() => {
     for (const element of document.querySelectorAll('*')) {
@@ -391,7 +388,30 @@ const podcastTag = () => {
     throw new Error('The listening set needs PODCAST_TAG (see podcast-setup.mjs)');
   return `/?tag=${process.env.PODCAST_TAG}`;
 };
+// The labels come from labels-setup.mjs, which records the ids it created.
+const labelPath = (name) => {
+  if (!existsSync(LABELS_STATE)) {
+    throw new Error('The collections set needs labels-setup.mjs setup');
+  }
+  const { labelIds } = JSON.parse(readFileSync(LABELS_STATE, 'utf8'));
+  return `/?view=favorites&label=${labelIds[LABEL_NAMES.indexOf(name)]}`;
+};
+
+async function showFavoritesLabels(page) {
+  const toggle = page.getByRole('button', { name: 'Show or hide the labels in Favorites' });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await settle(page, 800);
+}
+
+async function openFavoritesExport(page) {
+  await page.getByRole('button', { name: 'Manage Favorites' }).first().click();
+  await page.getByRole('menuitem', { name: 'Export' }).click();
+  await page.getByRole('dialog', { name: 'Export Favorites' }).waitFor();
+  await settle(page, 800);
+}
+
 const magazine = { layout: 'magazine' };
+const classic = { themeName: 'classic' };
 const LEMMY_COMMUNITIES = '/?network=lemmy&feedKind=profile';
 const shotOn =
   (device) =>
@@ -423,17 +443,20 @@ const SETS = {
   library: [
     desktop('magazine-light', '/', { ...magazine, tag: 'Science' }),
     desktop('magazine-dark', '/', { ...magazine, theme: 'dark', tag: 'Tech' }),
-    desktop('magazine-airy-dark', '/', {
+    desktop('magazine-airy-dark', '/', { ...magazine, theme: 'dark', tag: 'Sport' }),
+    desktop('magazine-classic-light', '/', { ...magazine, ...classic, tag: 'Food' }),
+    desktop('magazine-classic-dark', '/', {
       ...magazine,
+      ...classic,
       theme: 'dark',
-      stub: stubAiryStyle,
-      tag: 'Food',
+      tag: 'Culture',
+      startAt: 3,
     }),
     desktop('pane-light', '/', {
       layout: 'pane',
       tag: 'Tech',
       startAt: 4,
-      before: openArticleInPaneFrom('Ars Technica'),
+      before: openArticleInPaneFrom('Wired'),
     }),
     desktop('pane-dark', '/', {
       layout: 'pane',
@@ -449,6 +472,19 @@ const SETS = {
       tag: 'Culture',
       before: openArticleFrom('Dezeen'),
     }),
+    desktop('reader-classic-light', '/', {
+      ...magazine,
+      ...classic,
+      tag: 'Food',
+      before: openArticleFrom('101 Cookbooks'),
+    }),
+    desktop('reader-classic-dark', '/', {
+      ...magazine,
+      ...classic,
+      theme: 'dark',
+      tag: 'Science',
+      before: openArticleFrom('NASA'),
+    }),
     desktop('search-light', '/?q=climate', magazine),
     desktop('kept-light', '/?view=kept', magazine),
     desktop('for-you-light', '/?view=for-you', magazine),
@@ -456,7 +492,10 @@ const SETS = {
     phone('mobile-onboarding-light', '/discover'),
     desktop('organise-light', '/settings/organise', { before: expandAll }),
     desktop('settings-visibility-light', '/settings/visibility', { before: expandAll }),
-    desktop('settings-directory-light', '/settings/feed-directory', { stub: stubDirectoryScope }),
+    desktop('settings-directory-light', '/settings/feed-directory', {
+      // The demo account has picked no countries; without a pick the page shows only the picker.
+      preferences: { feedDirectoryScope: { countries: ['US', 'GB'], languages: ['en'] } },
+    }),
     desktop('settings-preferences-light', '/settings/preferences'),
     desktop('settings-email-light', '/settings/email'),
     desktop('settings-account-light', '/settings/account'),
@@ -467,6 +506,13 @@ const SETS = {
     phone('mobile-magazine-light', '/', { ...magazine, startAt: 3 }),
     phone('mobile-scrolled-light', '/', { ...magazine, startAt: 3, before: scrollListByTouch }),
     phone('mobile-magazine-dark', '/', { ...magazine, theme: 'dark', startAt: 6 }),
+    phone('mobile-magazine-classic-light', '/', { ...magazine, ...classic, startAt: 9 }),
+    phone('mobile-magazine-classic-dark', '/', {
+      ...magazine,
+      ...classic,
+      theme: 'dark',
+      startAt: 12,
+    }),
     phone('mobile-list-light', '/', { layout: 'list', startAt: 14 }),
     phone('mobile-sidebar-light', '/', { ...magazine, before: openSidebarDrawer }),
     phone('mobile-reader-light', '/', {
@@ -481,8 +527,21 @@ const SETS = {
       before: openArticleFrom('Science News'),
     }),
     phone('mobile-for-you-light', '/?view=for-you', magazine),
+    desktop('your-stream-light', '/?view=your-stream', magazine),
+    phone('mobile-your-stream-light', '/?view=your-stream', magazine),
+    desktop('settings-your-stream-light', '/settings/your-stream'),
     phone('mobile-search-dark', '/?q=ocean', { ...magazine, theme: 'dark' }),
   ],
+  // Shot with the labels borrowed (labels-setup.mjs): labels and export.
+  get collections() {
+    return [
+      desktop('favorites-labels-light', labelPath('Weekend'), {
+        ...magazine,
+        before: showFavoritesLabels,
+      }),
+      desktop('export-light', '/?view=favorites', { ...magazine, before: openFavoritesExport }),
+    ];
+  },
   // Shot with the Trending feeds borrowed (trending-setup.mjs); they crowd every other list.
   trending: [
     desktop('trending-light', '/?view=trending&window=day', magazine),
@@ -548,6 +607,7 @@ function selectShots(arguments_) {
   }
   const known = Object.keys(SETS)
     .filter((set) => set !== 'listening' || process.env.PODCAST_TAG)
+    .filter((set) => set !== 'collections' || existsSync(LABELS_STATE))
     .flatMap((set) => SETS[set]);
   return arguments_.flatMap((key) => {
     if (key in SETS) return SETS[key];
@@ -585,8 +645,14 @@ async function capture(browser, shot) {
   const isPhone = shot.device === 'phone';
   const context = await browser.newContext(DEVICES[shot.device]);
   const page = await context.newPage();
-  await page.addInitScript(seedSettings, { theme: shot.theme, layout: shot.layout });
+  const { theme, layout, themeName } = shot;
+  await page.addInitScript(seedSettings, { theme, layout, themeName });
   await leaveOutDistressingNews(page, { startAt: shot.startAt });
+  await stubPreferences(page, {
+    ...AIRY,
+    ...(themeName ? { theme: themeName } : {}),
+    ...shot.preferences,
+  });
   if (shot.stub) await shot.stub(page);
   if (shot.auth !== false) await signIn(page);
   await page.goto(`${BASE}${shot.tag ? await tagPath(page, shot.tag) : shot.path}`);
