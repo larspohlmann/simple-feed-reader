@@ -1,10 +1,11 @@
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
 import {
   presetLocalStorage,
   STUB_PROFILE,
   stubAccountProfile,
   stubAuthToken,
 } from './support/auth';
+import { boxOf, rightEdge } from './support/geometry';
 
 const SELF_ID = STUB_PROFILE.id;
 const LONG_EMAIL = `${'a-very-long-local-part-'.repeat(2)}x@example.invalid`;
@@ -88,17 +89,6 @@ async function openUsers(page: Page, lang: string): Promise<void> {
   await expect(page.locator('li.row')).toHaveCount(USERS.length);
 }
 
-async function box(locator: Locator) {
-  const found = await locator.boundingBox();
-  if (!found) throw new Error('element has no box');
-  return found;
-}
-
-async function rightEdge(locator: Locator): Promise<number> {
-  const { x, width } = await box(locator);
-  return x + width;
-}
-
 for (const layout of LAYOUTS) {
   test.describe(`admin users triage, ${layout.name}`, () => {
     test.use({ viewport: layout.viewport });
@@ -110,7 +100,9 @@ for (const layout of LAYOUTS) {
     test('every chevron sits at the same x', async ({ page }) => {
       const chevrons = page.locator('li.row app-icon.chev');
       await expect(chevrons).toHaveCount(USERS.length);
-      const xs = await Promise.all((await chevrons.all()).map(async (chev) => (await box(chev)).x));
+      const xs = await Promise.all(
+        (await chevrons.all()).map(async (chev) => (await boxOf(chev)).x),
+      );
       for (const x of xs) expect(Math.abs(x - xs[0])).toBeLessThanOrEqual(1);
     });
 
@@ -126,7 +118,7 @@ for (const layout of LAYOUTS) {
     test('the filters stay on one line without vertical overflow', async ({ page }) => {
       const filters = page.locator('.filters');
       const ys = await Promise.all(
-        (await filters.getByRole('button').all()).map(async (button) => (await box(button)).y),
+        (await filters.getByRole('button').all()).map(async (button) => (await boxOf(button)).y),
       );
       expect(ys.length).toBeGreaterThan(1);
       for (const y of ys) expect(Math.abs(y - ys[0])).toBeLessThanOrEqual(1);
@@ -184,36 +176,36 @@ for (const layout of LAYOUTS) {
           (element) => element.scrollWidth - element.clientWidth,
         );
         expect(clipped).toBeLessThanOrEqual(0);
-        const emailBox = await box(email);
-        const badge = await box(pending.locator('.badge').first());
+        const emailBox = await boxOf(email);
+        const badge = await boxOf(pending.locator('.badge').first());
         expect(badge.y).toBeGreaterThanOrEqual(emailBox.y + emailBox.height);
       });
 
       test("a pending row's buttons take their own line in the text column", async ({ page }) => {
         const pending = page.locator('li.row', { hasText: LONG_EMAIL });
-        const email = await box(pending.locator('a.email'));
-        const approve = await box(pending.getByRole('button', { name: layout.labels.approve }));
-        const meta = await box(pending.locator('.meta'));
+        const email = await boxOf(pending.locator('a.email'));
+        const approve = await boxOf(pending.getByRole('button', { name: layout.labels.approve }));
+        const meta = await boxOf(pending.locator('.meta'));
         expect(approve.y).toBeGreaterThanOrEqual(email.y + email.height);
         expect(approve.y).toBeGreaterThanOrEqual(meta.y + meta.height);
         expect(approve.x).toBeGreaterThan(await rightEdge(pending.locator('app-avatar')));
         expect(Math.abs(approve.x - email.x)).toBeLessThanOrEqual(1);
         expect(await rightEdge(pending.locator('.acts'))).toBeLessThanOrEqual(
-          (await box(pending.locator('app-icon.chev'))).x,
+          (await boxOf(pending.locator('app-icon.chev'))).x,
         );
       });
     } else {
       test("a pending row's buttons stay on the row", async ({ page }) => {
         const pending = page.locator('li.row', { hasText: LONG_EMAIL });
-        const email = await box(pending.locator('a.email'));
-        const approve = await box(pending.getByRole('button', { name: layout.labels.approve }));
+        const email = await boxOf(pending.locator('a.email'));
+        const approve = await boxOf(pending.getByRole('button', { name: layout.labels.approve }));
         expect(approve.y).toBeLessThan(email.y + email.height);
       });
     }
 
     test('clicking a row meta line opens that account', async ({ page }) => {
       const meta = page.locator('li.row', { hasText: 'ada@example.invalid' }).locator('.meta');
-      const { x, y, width, height } = await box(meta);
+      const { x, y, width, height } = await boxOf(meta);
       await page.mouse.click(x + width / 2, y + height / 2);
       await expect(page).toHaveURL(/\/settings\/admin\/users\/3$/);
     });

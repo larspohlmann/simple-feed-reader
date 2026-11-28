@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { nextFrames } from './support/animations';
 import { signInWithLayout } from './support/auth';
+import { rightEdge } from './support/geometry';
 import { entryDetailJson, entryWire, readerFailedJson } from './support/reader';
 import { pageScrollY, rowTitleInView, scrollPageTo, pageScrollHeight } from './support/scroll';
 
@@ -203,10 +204,6 @@ test.describe('The list scrolls the page beside a pinned reader pane', () => {
     const rail = page.locator('app-entry-list app-progress-rail');
     const column = page.locator('.main.split > .list');
     await expect(rail).not.toHaveClass(/idle/);
-    const rightEdge = async (target: typeof rail): Promise<number> => {
-      const box = (await target.boundingBox())!;
-      return box.x + box.width;
-    };
 
     expect(Math.abs((await rightEdge(rail)) - (await rightEdge(column)))).toBeLessThanOrEqual(1);
     const before = await rightEdge(rail);
