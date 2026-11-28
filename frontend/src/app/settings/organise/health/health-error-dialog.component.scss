@@ -53,13 +53,12 @@
 }
 
 .hero-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
   min-width: 0;
 }
 
 .hero-code {
+  display: block;
+  margin-block-end: var(--space-1);
   color: var(--text-primary);
   font-family: inherit;
   font-size: inherit;

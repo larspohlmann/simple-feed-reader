@@ -2,7 +2,7 @@
 @use '../../../theme/icon-lead';
 
 .g-head {
-  @include icon-lead.first-line('> .g-icon', '> .g-text');
+  @include icon-lead.first-line('> .g-icon', null);
 
   display: flex;
   flex-wrap: wrap;
