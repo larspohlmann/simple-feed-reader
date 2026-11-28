@@ -8,6 +8,7 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { formatDateOr, trialExpired } from '../../reader/format';
 import { AvatarComponent } from '../../shared/avatar/avatar.component';
 import { ButtonComponent } from '../../shared/button/button.component';
+import { gravatarUrl, normalizeEmail, sha256Hex } from '../../shared/user-avatar/gravatar';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
@@ -17,6 +18,8 @@ import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.componen
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { AdminApi } from '../admin-api';
 import { AdminAction, AdminUserDto, AdminUserStatus } from '../admin.models';
+
+const GRAVATAR_SIZE = 64;
 
 @Component({
   selector: 'app-admin-users',
@@ -60,6 +63,8 @@ export class AdminUsersComponent implements OnInit {
   // rows to show.
   readonly actionError = signal<Problem | null>(null);
   readonly filter = signal<AdminUserStatus | null>(null);
+
+  private readonly gravatarHashes = signal<ReadonlyMap<number, string>>(new Map());
 
   private readonly selfId = computed(() => this.auth.user()?.id ?? -1);
 
@@ -105,6 +110,7 @@ export class AdminUsersComponent implements OnInit {
       next: (response) => {
         this.users.set(response.users);
         this.loading.set(false);
+        void this.hashGravatars(response.users);
       },
       error: (error: HttpErrorResponse) => {
         this.error.set(parseProblem(error));
@@ -159,6 +165,18 @@ export class AdminUsersComponent implements OnInit {
 
   signedUpLabel(user: AdminUserDto): string {
     return formatDateOr(user.createdAt, this.language.lang(), '');
+  }
+
+  gravatarUrl(user: AdminUserDto): string | null {
+    const hash = this.gravatarHashes().get(user.id);
+    return hash === undefined ? null : gravatarUrl(hash, GRAVATAR_SIZE);
+  }
+
+  private async hashGravatars(users: readonly AdminUserDto[]): Promise<void> {
+    const hashes = await Promise.all(
+      users.map(async (user) => [user.id, await sha256Hex(normalizeEmail(user.email))] as const),
+    );
+    if (this.users() === users) this.gravatarHashes.set(new Map(hashes));
   }
 
   avatarName(user: AdminUserDto): string {

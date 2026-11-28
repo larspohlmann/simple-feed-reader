@@ -9,6 +9,7 @@ import { API_BASE_URL } from '../../core/api';
 import { AuthService } from '../../core/auth/auth.service';
 import { Lang } from '../../core/i18n/language';
 import { LanguageService } from '../../core/i18n/language.service';
+import { normalizeEmail, sha256Hex } from '../../shared/user-avatar/gravatar';
 import { AdminUsersComponent } from './admin-users.component';
 import { AdminUserDto } from '../admin.models';
 
@@ -460,5 +461,66 @@ describe('AdminUsersComponent', () => {
     expect(row.querySelector('a.email button')).toBeNull();
     expect(row.querySelector('.acts')!.closest('a')).toBeNull();
     expect(row.lastElementChild!.matches('app-icon.chev')).toBe(true);
+  });
+
+  async function untilAvatarImage(
+    fixture: ReturnType<typeof mount>,
+    row: number,
+  ): Promise<HTMLImageElement | null> {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      fixture.detectChanges();
+      const image = rows(fixture)[row].querySelector('app-avatar img');
+      if (image) return image as HTMLImageElement;
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    return null;
+  }
+
+  async function sha256OfEmail(email: string): Promise<string> {
+    return sha256Hex(normalizeEmail(email));
+  }
+
+  it('shows initials until the gravatar hash resolves, then the gravatar image', async () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1, { email: ' Jamie.Park@Example.com ' })],
+    });
+    fixture.detectChanges();
+    expect(rows(fixture)[0].querySelector('app-avatar img')).toBeNull();
+    expect(rows(fixture)[0].querySelector('app-avatar .initials')!.textContent).toContain('JP');
+
+    const image = await untilAvatarImage(fixture, 0);
+    const hash = await sha256OfEmail('jamie.park@example.com');
+    expect(image!.src.startsWith('https://www.gravatar.com/avatar/')).toBe(true);
+    expect(image!.src).toContain(hash);
+    expect(image!.src).toContain('s=64');
+  });
+
+  it('falls back to initials when the gravatar image fails', async () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    const image = await untilAvatarImage(fixture, 0);
+    image!.dispatchEvent(new Event('error'));
+    ctrl
+      .expectOne((request) => request.url.endsWith('/api/image-proxy'))
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    }
+    expect(rows(fixture)[0].querySelector('app-avatar img')).toBeNull();
+    expect(rows(fixture)[0].querySelector('app-avatar .initials')).not.toBeNull();
+  });
+
+  it('ignores hashes that resolve after a newer load replaced the list', async () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    fixture.componentInstance.load();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(2)] });
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    expect(fixture.componentInstance.gravatarUrl(user(1))).toBeNull();
+    expect(fixture.componentInstance.gravatarUrl(user(2))).not.toBeNull();
   });
 });

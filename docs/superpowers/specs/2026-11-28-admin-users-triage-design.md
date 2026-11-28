@@ -24,7 +24,8 @@ alignment drifts. Frontend only; no API change.
 - **Status badge only when the account isn't Active**: pending statuses in the warning tone,
   rejected and suspended in the danger tone. The trial-expired badge stays as it is.
 - **"You"** badge (neutral) on the signed-in admin's row.
-- **Leading avatar**: `app-avatar`, neutral initials (no tone seed), named by the email.
+- **Leading avatar**: `app-avatar` at `md`, showing the account's Gravatar (hashed in the browser, as
+  `app-user-avatar` does), with neutral initials (no tone seed) from the email when there is none.
 - **Meta line**: pending rows read "Signed up <date> · <identity providers>"; all other rows read
   "<n> feeds · <n> tags · Last login <date|never>", pluralised through Transloco.
 - **Filters** keep today's pill look and add a count to each pill. They stay on one line and
