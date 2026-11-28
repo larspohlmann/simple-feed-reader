@@ -25,6 +25,7 @@ import {
 import { entryWire, stubOneFeedReader } from './support/reader';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import { MENU_FINE, openAccountMenu } from './support/menu-rows';
+import { AI_CONNECTION, GMAIL_HINT, HEALTH_DIALOG } from './support/settings-rows';
 
 /**
  * #2563: every slot the icon-lead module styles keeps its cap strut, whatever a consumer's own rules
@@ -109,6 +110,9 @@ const SURFACES: SlotSurface[] = [
     },
     expected: ['button.sm > app-icon.alone'],
   },
+  { name: 'the health error dialog', ...HEALTH_DIALOG, expected: ['.hero > .hero-icon'] },
+  { name: 'the AI connection', ...AI_CONNECTION, expected: ['.conn > .conn-dot'] },
+  { name: 'the Gmail hint', ...GMAIL_HINT, expected: ['.gmail-hint > app-icon'] },
   {
     name: 'the list header',
     viewport: PHONE,
