@@ -154,8 +154,7 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
 
 - `first-line($slot, $text)` on the row: the slot and the named text share a baseline, and the slot's
   baseline is the bottom of a zero-width `1cap` strut centred in it, so the glyph centres on the cap
-  middle whatever the engine rounds. The strut's `content` and `block-size` are `!important`, so a
-  consumer's own `::before` or `block-size` rule cannot drop it. The row's other items centre on it;
+  middle whatever the engine rounds. The row's other items centre on it;
   one that should not (a column that stays at the top) says `align-self: start`. The slot gives up its
   own end margin. The slot must share a flex line with its text, in a row direction. Bare text (a
   chip's label, an `<app-button>`'s projected text) has no selector: `$text: null` lines the whole row
@@ -164,6 +163,9 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
   fine); its side padding and icon gap are one lead space, `lead-space($inset)` = `$inset + (1lh - 1cap) / 2`,
   declared on the row as `--icon-lead-space`. With `$gap:` when items follow the text: only the icon gets
   the lead space (`lead-gap($gap)` is its end margin), the rest stay `$gap` apart.
+- A `box()` row with text trims that text to its cap and baseline (`text-box: trim-both cap alphabetic`)
+  and pads the lead space all round, so the text centres on the row in any font and the row keeps its
+  height (#2612). Padding of its own on such a row, or none, would undo that.
 - An icon taller than the line keeps its clearance: `box` takes its size as `$slot-size:`, and a row outside
   it pads with `clearance($inset, $size)`; one line is then the icon plus the inset twice.
 - `fixed-row($height, $slot, $text)`: a row or chip whose height is set, not grown by its text (a
@@ -173,9 +175,8 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
   derives where a row's label starts from the same `space()`.
 - `centred-line`: a row with a min-height that wraps keeps its single line centred in it.
 - `alone($slot)`: a glyph with no text beside it (an icon-only button) takes its own box back, centred,
-  with no lead space after it. In an `<app-button>` it carries `class="alone"`. Its `content: none` is
-  `!important` too and wins on order: include `alone` after the row's mixin, with a selector at least as
-  specific.
+  with no lead space after it, and marks its slot `--icon-lead-alone: 1`. In an `<app-button>` it
+  carries `class="alone"`. Include it after the row's mixin, with a selector at least as specific.
 - A slot has no height in the line. One that paints a box of its own (a logo, a chip, a wrapper holding a
   glyph and its badge) publishes that box's height as `--icon-lead-self` on itself (`self-sized($size)` for a
   host sized by it, `padded-slot($size, $padding)` for a chip round a glyph): the slot keeps the box
@@ -197,8 +198,10 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
   resolve `1cap`. A slot projected from outside needs `::ng-deep`.
 
 `e2e/icon-lead-first-line.spec.ts` pins it: icon centre within 0.5px of the first line's cap middle, and
-a painted glyph inside its control. `e2e/icon-lead-slots.spec.ts` finds every slot by its strut rule and
-pins its cap strut, on a fine and a coarse pointer, and each surface names the slots it must show.
+a painted glyph inside its control. `e2e/icon-lead-slots.spec.ts` finds every slot by its strut rule, on a
+fine and a coarse pointer: a slot marked `--icon-lead-alone` must drop its strut, every other keeps its cap
+strut, and each surface names the slots it must show. `e2e/icon-lead-box-centring.spec.ts` pins a `box()`
+row's trimmed text on its row's centre and its height at the untrimmed one.
 `e2e/sidebar-lead-space.spec.ts` pins the sidebar's lead spaces and its exclusion markers.
 
 Not part of it: the feed-intro logo, favicons inside a run of text, the story-sources thumbnail tile, the
