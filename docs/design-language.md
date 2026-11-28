@@ -208,8 +208,10 @@ line's cap middle, one line or five (#2558). `theme/_icon-lead.scss` is the one 
 `e2e/icon-lead-first-line.spec.ts` pins it: icon centre within 0.5px of the first line's cap middle, and
 a painted glyph inside its control. `e2e/icon-lead-slots.spec.ts` finds every slot by its strut rule, on a
 fine and a coarse pointer: a slot marked `--icon-lead-alone` must drop its strut, every other keeps its cap
-strut, and each surface names the slots it must show. `e2e/icon-lead-box-centring.spec.ts` pins a `box()`
-row's trimmed text on its row's centre and its height at the untrimmed one.
+strut, each surface names the slots it must show, and every trimmed text must be a block (not a flex or
+grid box) with `overflow-y: visible`. `e2e/icon-lead-text-trim.spec.ts` pins a trimmed text's cap on its
+row's centre or level with its neighbour (a tag pill, the like row against the star, a discover head
+against its buttons), the row's height at its untrimmed one, and a long name still truncating.
 `e2e/sidebar-lead-space.spec.ts` pins the sidebar's lead spaces and its exclusion markers.
 
 Not part of it: the feed-intro logo, favicons inside a run of text, the story-sources thumbnail tile, the
