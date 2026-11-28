@@ -68,18 +68,82 @@ describe('AdminUsersComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('u2@x');
   });
 
-  it('offers Approve+Reject for a pending user, and re-fetches after an action', () => {
+  it('loads once without a status param and filters in the browser', () => {
     const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
-    fixture.detectChanges();
-    const component = fixture.componentInstance;
-    expect(component.canApprove(user(1))).toBe(true);
-    expect(component.canReject(user(1))).toBe(true);
-    expect(component.canSuspend(user(1))).toBe(false);
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1, { status: 'active' }), user(2, { status: 'suspended' })],
+    });
+    fixture.componentInstance.setFilter('suspended');
+    ctrl.expectNone(() => true);
+    expect(fixture.componentInstance.visibleUsers().map((listed) => listed.id)).toEqual([2]);
+  });
 
+  it('counts every status and the total', () => {
+    const component = mount().componentInstance;
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [
+        user(1, { status: 'active' }),
+        user(2, { status: 'active' }),
+        user(3, { status: 'pending_approval' }),
+        user(4, { status: 'suspended' }),
+      ],
+    });
+    expect(component.counts()).toEqual({
+      all: 4,
+      active: 2,
+      pending_approval: 1,
+      pending_verification: 0,
+      rejected: 0,
+      suspended: 1,
+    });
+  });
+
+  it('lists pending accounts first under All, in server order otherwise', () => {
+    const component = mount().componentInstance;
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [
+        user(1, { status: 'active' }),
+        user(2, { status: 'pending_verification' }),
+        user(3, { status: 'active' }),
+        user(4, { status: 'pending_approval' }),
+      ],
+    });
+    expect(component.visibleUsers().map((listed) => listed.id)).toEqual([2, 4, 1, 3]);
+    component.setFilter('active');
+    expect(component.visibleUsers().map((listed) => listed.id)).toEqual([1, 3]);
+  });
+
+  it('keeps the selected filter across the reload an action triggers', () => {
+    const component = mount().componentInstance;
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1), user(2, { status: 'active' })],
+    });
+    component.setFilter('pending_approval');
     component.act(user(1), 'approve');
     ctrl.expectOne('https://api.test/api/admin/users/1/approve').flush({ status: 'active' });
-    // action triggers a reload of the current filter:
+    ctrl.expectOne('https://api.test/api/admin/users').flush({
+      users: [user(1, { status: 'active' }), user(2, { status: 'active' }), user(3)],
+    });
+    expect(component.filter()).toBe('pending_approval');
+    expect(component.visibleUsers().map((listed) => listed.id)).toEqual([3]);
+  });
+
+  it('offers Reject only on a pending account that is not the admin', () => {
+    const component = mount(1).componentInstance;
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
+    expect(component.canReject(user(1))).toBe(false);
+    expect(component.canReject(user(2))).toBe(true);
+    expect(component.canReject(user(2, { status: 'active' }))).toBe(false);
+    expect(component.isPending(user(2, { status: 'pending_verification' }))).toBe(true);
+    expect(component.isPending(user(2, { status: 'rejected' }))).toBe(false);
+    expect(component.isSelf(user(1))).toBe(true);
+  });
+
+  it('re-fetches after an action', () => {
+    const fixture = mount();
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
+    fixture.componentInstance.act(user(1), 'approve');
+    ctrl.expectOne('https://api.test/api/admin/users/1/approve').flush({ status: 'active' });
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
   });
 
@@ -129,62 +193,43 @@ describe('AdminUsersComponent', () => {
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
   });
 
-  it('offers only Suspend for an active user', () => {
-    const component = mount().componentInstance;
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
-    const active = user(1, { status: 'active' });
-    expect(component.canApprove(active)).toBe(false);
-    expect(component.canSuspend(active)).toBe(true);
-    expect(component.canReject(active)).toBe(false);
-  });
-
-  it('hides Reject/Suspend on the current admin’s own row', () => {
-    const component = mount(1).componentInstance;
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
-    const self = user(1, { status: 'active' });
-    expect(component.canSuspend(self)).toBe(false);
-    expect(component.canReject(user(1, { status: 'pending_approval' }))).toBe(false); // id 1 == self
-  });
-
-  it('changing the filter refetches with the status param', () => {
-    const component = mount().componentInstance;
-    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
-    component.setFilter('suspended');
-    ctrl
-      .expectOne(
-        (request) =>
-          request.url === 'https://api.test/api/admin/users' &&
-          request.params.get('status') === 'suspended',
-      )
-      .flush({ users: [] });
-  });
-
-  it('suspends only after the confirm dialog is confirmed', () => {
+  it('rejects only after the confirm dialog is confirmed', () => {
     const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { status: 'active' })],
-    });
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
     fixture.detectChanges();
 
-    fixture.componentInstance.confirmThenAct(user(1, { status: 'active' }), 'suspend');
+    fixture.componentInstance.confirmThenReject(user(1));
     expect(dialogOpen).toHaveBeenCalled();
-    ctrl.expectNone('https://api.test/api/admin/users/1/suspend');
+    ctrl.expectNone('https://api.test/api/admin/users/1/reject');
 
     dialogClosed.next(true);
-    ctrl.expectOne('https://api.test/api/admin/users/1/suspend').flush({});
+    ctrl.expectOne('https://api.test/api/admin/users/1/reject').flush({});
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
   });
 
   it('does nothing when the confirm dialog is cancelled', () => {
     const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users').flush({
-      users: [user(1, { status: 'active' })],
-    });
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [user(1)] });
     fixture.detectChanges();
 
-    fixture.componentInstance.confirmThenAct(user(1, { status: 'active' }), 'suspend');
+    fixture.componentInstance.confirmThenReject(user(1));
     dialogClosed.next(false);
-    ctrl.expectNone('https://api.test/api/admin/users/1/suspend');
+    ctrl.expectNone('https://api.test/api/admin/users/1/reject');
+  });
+
+  it('derives two-word initials from the email local part', () => {
+    const component = mount().componentInstance;
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
+    expect(component.avatarName(user(1, { email: 'jamie.park@example.com' }))).toBe('jamie park');
+    expect(component.avatarName(user(1, { email: 'probe-17@example.com' }))).toBe('probe 17');
+  });
+
+  it('labels the sign-up date in the active language', () => {
+    const component = mount(99, 'de').componentInstance;
+    ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
+    expect(component.signedUpLabel(user(1, { createdAt: '2026-07-29T09:00:00+00:00' }))).toBe(
+      '29. Juli 2026',
+    );
   });
 
   it('shows the footprint counts and links each row to the detail page', () => {

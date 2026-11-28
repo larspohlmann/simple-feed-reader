@@ -41,13 +41,13 @@ export class AdminUsersComponent implements OnInit {
 
   // The label for each entry comes from the `admin.status.<key>` translation key
   // ('all' for the no-filter option).
-  readonly filters: { status: AdminUserStatus | null }[] = [
-    { status: null },
-    { status: 'pending_approval' },
-    { status: 'pending_verification' },
-    { status: 'active' },
-    { status: 'rejected' },
-    { status: 'suspended' },
+  readonly filters: readonly (AdminUserStatus | null)[] = [
+    null,
+    'pending_approval',
+    'pending_verification',
+    'active',
+    'rejected',
+    'suspended',
   ];
 
   readonly users = signal<AdminUserDto[]>([]);
@@ -61,20 +61,45 @@ export class AdminUsersComponent implements OnInit {
 
   private readonly selfId = computed(() => this.auth.user()?.id ?? -1);
 
+  readonly visibleUsers = computed(() => {
+    const status = this.filter();
+    const users = this.users();
+    if (status !== null) return users.filter((user) => user.status === status);
+    return [
+      ...users.filter((user) => this.isPending(user)),
+      ...users.filter((user) => !this.isPending(user)),
+    ];
+  });
+
+  readonly counts = computed(() => {
+    const counts: Record<AdminUserStatus | 'all', number> = {
+      all: 0,
+      pending_approval: 0,
+      pending_verification: 0,
+      active: 0,
+      rejected: 0,
+      suspended: 0,
+    };
+    for (const user of this.users()) {
+      counts.all++;
+      counts[user.status]++;
+    }
+    return counts;
+  });
+
   ngOnInit(): void {
     this.load();
   }
 
   setFilter(status: AdminUserStatus | null): void {
     this.filter.set(status);
-    this.load();
   }
 
   load(): void {
     this.loading.set(true);
     this.error.set(null);
     this.actionError.set(null);
-    this.api.listUsers(this.filter()).subscribe({
+    this.api.listUsers().subscribe({
       next: (response) => {
         this.users.set(response.users);
         this.loading.set(false);
@@ -94,7 +119,7 @@ export class AdminUsersComponent implements OnInit {
     });
   }
 
-  private isSelf(user: AdminUserDto): boolean {
+  isSelf(user: AdminUserDto): boolean {
     return user.id === this.selfId();
   }
 
@@ -122,29 +147,32 @@ export class AdminUsersComponent implements OnInit {
     return trialExpired(user.trialEndsAt);
   }
 
-  canApprove(user: AdminUserDto): boolean {
-    return user.status !== 'active';
-  }
-  canReject(user: AdminUserDto): boolean {
-    return (
-      !this.isSelf(user) &&
-      (user.status === 'pending_approval' || user.status === 'pending_verification')
-    );
-  }
-  canSuspend(user: AdminUserDto): boolean {
-    return !this.isSelf(user) && user.status === 'active';
+  isPending(user: AdminUserDto): boolean {
+    return user.status === 'pending_approval' || user.status === 'pending_verification';
   }
 
-  /** Rejecting or suspending cuts off a person's access — that is a
-   *  destructive action and gets the two-step treatment: an initiating
-   *  danger-outline button, then the filled-danger confirm. */
-  confirmThenAct(user: AdminUserDto, action: 'reject' | 'suspend'): void {
+  canReject(user: AdminUserDto): boolean {
+    return this.isPending(user) && !this.isSelf(user);
+  }
+
+  signedUpLabel(user: AdminUserDto): string {
+    return formatDateOr(user.createdAt, this.language.lang(), '');
+  }
+
+  avatarName(user: AdminUserDto): string {
+    return user.email.split('@')[0].replace(/[._+-]/g, ' ');
+  }
+
+  /** Rejecting cuts off a person's access — a destructive action that gets the
+   *  two-step treatment: an initiating danger-outline button, then the
+   *  filled-danger confirm. */
+  confirmThenReject(user: AdminUserDto): void {
     const data: ConfirmData = {
-      title: this.i18n.translate(`admin.confirm.${action}Title`),
-      message: this.i18n.translate(`admin.confirm.${action}Message`, { email: user.email }),
-      confirmLabel: this.i18n.translate(`admin.${action}`),
+      title: this.i18n.translate('admin.confirm.rejectTitle'),
+      message: this.i18n.translate('admin.confirm.rejectMessage', { email: user.email }),
+      confirmLabel: this.i18n.translate('admin.reject'),
       danger: true,
     };
-    this.confirm.confirmThen(data, () => this.act(user, action));
+    this.confirm.confirmThen(data, () => this.act(user, 'reject'));
   }
 }
