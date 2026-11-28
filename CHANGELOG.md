@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.0] - 2026-11-28
+
 ### Highlights
 
 This release adds Your stream, labels and export for Favorites and Kept, and likes on every article.
@@ -28,6 +30,41 @@ for your browser, or as Google Reader JSON that FreshRSS can import.
 and Mastodon posts it likes on the network as before. Everywhere else the
 like stays in the reader. Every like counts toward For you and Your stream,
 and a new Liked view lists everything you liked.
+
+## What's Changed
+* fix(#2575): trending synopsis takes the summary line height by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2576
+* fix(#2577): drop a body player for the enclosure's file whatever host serves it by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2578
+* fix(#2579): the listen row wraps instead of breaking the Listen button mid-word by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2580
+* refactor(#2583): move language-aware stemming into foundation/stemming by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2584
+* Labels for Favorites and Kept, shown as sidebar subfolders by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2586
+* For you stream: a constant interest-matched stream next to For you by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2588
+* Social sweeps reopen the entity manager through ManagerReopener by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2590
+* Thumbs-up on every article, local likes, and a Liked view (#2587) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2591
+* Sidebar views regroup under All items; the thumb joins the action cluster by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2595
+* For you stream settings: on/off, the generated word list, five-step precision by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2596
+* For you stream settings polish: collapsible word list, clearer copy, Narrow/Wide stepper, ON joins by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2598
+* The thumbs-up reads the size of the star, bookmark and tick by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2600
+* Reading focus is off by default by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2603
+* fix(#2604): the phpmd gate judges the checkout a command runs in by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2605
+* feat(#2592): article width preference — standard, wide, full by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2606
+* feat(#2607): lead the Tags and Feeds heads with an icon by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2608
+* Export Favorites, Kept and their labels as bookmarks and Google Reader JSON (#2585) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2609
+* Label menu: Export above Delete (#2610) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2611
+* fix(#2563): put the last icon rows on icon-lead and guard the strut by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2615
+* feat(#2601): your stream — the for you stream without ai, with its own settings by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2616
+* feat(#2613): centre every Material Symbol by its ink by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2617
+* revert(#2613): drop per-glyph ink centring by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2618
+* Full reading width keeps a page gutter; sidebar shadow shows beside an open article by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2621
+* fix(#2622): the label over a picture dims with the picture by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2623
+* Admin user page: profile header, limits, account and danger zone; drop tags and feeds by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2626
+* feat(#2612, #2614): one trim rule for every icon-lead text, and a guard for alone() slots by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2628
+* Admin user detail reads fetch times and a tag count, not every feed's tags by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2629
+* Admin users list: triage layout (#2627) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2632
+* Refresh the screenshots, tour and homepage: airy, Classic, Your stream, labels, export by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2633
+* docs(#2634): v1.11.0 highlights by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2635
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.10.8...v1.11.0
 
 ## [v1.10.8] - 2026-11-26
 
