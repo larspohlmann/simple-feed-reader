@@ -23,7 +23,7 @@
     class="number-field"
     min="1"
     [max]="maxTrialDays"
-    [value]="trialDays() ?? ''"
+    [value]="defaultTrialDays"
     [attr.aria-label]="'admin.detail.trialDays' | transloco"
     (input)="readTrialDays($event)"
   />
@@ -58,7 +58,7 @@
     class="number-field"
     min="1"
     [placeholder]="limits.maxSubscriptions === null ? defaultLimit : ''"
-    [value]="maxFeeds() ?? ''"
+    [value]="maxFeedsSeed() ?? ''"
     [attr.aria-label]="'admin.detail.feedLimitTitle' | transloco"
     (input)="readMaxFeeds($event)"
   />

@@ -266,6 +266,22 @@ describe('AdminUserLimitsComponent', () => {
     expect((feedLimit.querySelector('app-button button') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it.each(['trial', 'feed-limit'] as const)(
+    'never rewrites the %s field while it is typed into',
+    (key) => {
+      const { fixture, root } = mount(buildDetail({}));
+      const input = row(root, key).querySelector('input') as HTMLInputElement;
+      typeInto(input, '5');
+      fixture.detectChanges();
+      Object.defineProperty(input, 'valueAsNumber', { value: Number.NaN });
+
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(input.value).toBe('5');
+    },
+  );
+
   it('re-seeds the feed-limit field when detail changes', () => {
     const { fixture, root } = mount(buildDetail({}));
     const input = row(root, 'feed-limit').querySelector('input') as HTMLInputElement;

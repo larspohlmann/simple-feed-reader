@@ -18,6 +18,7 @@ import { AdminUserDetailDto } from '../admin.models';
 type TrialState = 'none' | 'active' | 'expired';
 
 const maxTrialDays = 3650;
+const defaultTrialDays = 14;
 
 const trialActionKeys: Record<TrialState, string> = {
   none: 'admin.detail.startTrial',
@@ -43,12 +44,17 @@ export class AdminUserLimitsComponent {
 
   protected readonly maxTrialDays = maxTrialDays;
 
-  protected readonly trialDays = signal<number | null>(14);
-  protected readonly maxFeeds = linkedSignal(() => this.detail().limits.maxSubscriptions);
+  protected readonly defaultTrialDays = defaultTrialDays;
+
+  // The inputs bind only these seeds: binding the typed state would let Angular wipe "5e" as ''.
+  protected readonly maxFeedsSeed = computed(() => this.detail().limits.maxSubscriptions);
+
+  protected readonly trialDays = signal<number | null>(defaultTrialDays);
+  protected readonly maxFeeds = linkedSignal(() => this.maxFeedsSeed());
   // A number input holding "1e" or "-" reports '' like an empty one; that must not read as "default".
-  private readonly maxFeedsUnparseable = linkedSignal(() => {
-    this.detail();
-    return false;
+  private readonly maxFeedsUnparseable = linkedSignal({
+    source: this.maxFeedsSeed,
+    computation: () => false,
   });
 
   protected readonly trialState = computed<TrialState>(() => {
