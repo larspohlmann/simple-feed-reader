@@ -1200,8 +1200,6 @@
     "reject": "Ablehnen",
     "suspend": "Sperren",
     "delete": "Konto löschen",
-    "feedsLabel": "Feeds",
-    "tagsLabel": "Tags",
     "lastLogin": "Letzte Anmeldung",
     "neverLoggedIn": "nie",
     "openDetail": "Details ansehen",
@@ -1304,12 +1302,18 @@
     "inactive": "inaktiv",
     "feedCountOne": "{{count}} Feed",
     "feedCountOther": "{{count}} Feeds",
+    "tagCountOne": "{{count}} Tag",
+    "tagCountOther": "{{count}} Tags",
     "confirmDelete": {
       "categoryTitle": "Kategorie löschen",
       "categoryMessage": "„{{name}}“ samt aller Feeds darin löschen?",
       "feedTitle": "Feed löschen",
       "feedMessage": "„{{title}}“ löschen?"
-    }
+    },
+    "lastLoginOn": "Letzte Anmeldung {{date}}",
+    "neverSignedIn": "Noch nie angemeldet",
+    "signedUp": "Registriert am {{date}}",
+    "you": "Du"
   },
   "auth": {
     "email": "E-Mail",

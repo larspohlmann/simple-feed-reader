@@ -5,18 +5,26 @@ import { ProxiedImageDirective } from './proxied-image.directive';
 
 @Component({
   imports: [ProxiedImageDirective],
-  template: `<img appProxiedImage [src]="src" (imageFailed)="failed.set(true)" alt="" />`,
+  template: `<img
+    appProxiedImage
+    [appProxiedImageFallback]="fallback"
+    [src]="src"
+    (imageFailed)="failed.set(true)"
+    alt=""
+  />`,
 })
 class HostComponent {
   src = 'https://www.oxmoxhh.de/cover.png';
+  fallback = true;
   readonly failed = signal(false);
 }
 
 describe('ProxiedImageDirective', () => {
   let recover: jest.Mock<Promise<ProxyOutcome>, [HTMLImageElement]>;
 
-  function mount() {
+  function mount(fallback = true) {
     const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.fallback = fallback;
     fixture.detectChanges();
     return fixture;
   }
@@ -60,5 +68,14 @@ describe('ProxiedImageDirective', () => {
 
     expect(recover).toHaveBeenCalled();
     expect(fixture.componentInstance.failed()).toBe(false);
+  });
+
+  it('reports the failure straight away, without the proxy, when the fallback is off', () => {
+    const fixture = mount(false);
+
+    fixture.nativeElement.querySelector('img').dispatchEvent(new Event('error'));
+
+    expect(recover).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.failed()).toBe(true);
   });
 });

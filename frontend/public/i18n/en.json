@@ -1200,8 +1200,6 @@
     "reject": "Reject",
     "suspend": "Suspend",
     "delete": "Delete account",
-    "feedsLabel": "feeds",
-    "tagsLabel": "tags",
     "lastLogin": "Last login",
     "neverLoggedIn": "never",
     "openDetail": "View details",
@@ -1304,12 +1302,18 @@
     "inactive": "inactive",
     "feedCountOne": "{{count}} feed",
     "feedCountOther": "{{count}} feeds",
+    "tagCountOne": "{{count}} tag",
+    "tagCountOther": "{{count}} tags",
     "confirmDelete": {
       "categoryTitle": "Delete category",
       "categoryMessage": "Delete \"{{name}}\" and every feed in it?",
       "feedTitle": "Delete feed",
       "feedMessage": "Delete \"{{title}}\"?"
-    }
+    },
+    "lastLoginOn": "Last login {{date}}",
+    "neverSignedIn": "Never signed in",
+    "signedUp": "Signed up {{date}}",
+    "you": "You"
   },
   "auth": {
     "email": "Email",

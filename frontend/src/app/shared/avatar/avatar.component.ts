@@ -23,6 +23,7 @@ export class AvatarComponent {
   /** Colours the initials; without a seed they stay neutral. */
   readonly toneSeed = input<string | null>(null);
   readonly size = input<AvatarSize>('sm');
+  readonly proxyFallback = input(true);
 
   protected readonly src = computed(() => avatarThumbnailUrl(this.url()));
   protected readonly failed = linkedSignal({ source: this.url, computation: () => false });

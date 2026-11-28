@@ -5,8 +5,11 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Problem, parseProblem } from '../../core/problem';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/i18n/language.service';
-import { formatDateOr, trialExpired } from '../../reader/format';
+import { pluralKey } from '../../core/i18n/plural-key';
+import { formatLongDate, trialExpired } from '../../reader/format';
+import { AvatarComponent } from '../../shared/avatar/avatar.component';
 import { ButtonComponent } from '../../shared/button/button.component';
+import { gravatarUrlFor } from '../../shared/user-avatar/gravatar';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
@@ -17,9 +20,12 @@ import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { AdminApi } from '../admin-api';
 import { AdminAction, AdminUserDto, AdminUserStatus } from '../admin.models';
 
+const GRAVATAR_SIZE = 64;
+
 @Component({
   selector: 'app-admin-users',
   imports: [
+    AvatarComponent,
     ButtonComponent,
     ErrorBannerComponent,
     SettingsGroupComponent,
@@ -41,13 +47,13 @@ export class AdminUsersComponent implements OnInit {
 
   // The label for each entry comes from the `admin.status.<key>` translation key
   // ('all' for the no-filter option).
-  readonly filters: { status: AdminUserStatus | null }[] = [
-    { status: null },
-    { status: 'pending_approval' },
-    { status: 'pending_verification' },
-    { status: 'active' },
-    { status: 'rejected' },
-    { status: 'suspended' },
+  readonly filters: readonly (AdminUserStatus | null)[] = [
+    null,
+    'pending_approval',
+    'pending_verification',
+    'active',
+    'rejected',
+    'suspended',
   ];
 
   readonly users = signal<AdminUserDto[]>([]);
@@ -58,8 +64,40 @@ export class AdminUsersComponent implements OnInit {
   // rows to show.
   readonly actionError = signal<Problem | null>(null);
   readonly filter = signal<AdminUserStatus | null>(null);
+  private readonly loaded = signal(false);
+  readonly countsShown = computed(() => this.loaded() && this.error() === null);
+
+  protected readonly pluralKey = pluralKey;
+
+  private readonly gravatarUrls = signal<ReadonlyMap<number, string | null>>(new Map());
 
   private readonly selfId = computed(() => this.auth.user()?.id ?? -1);
+
+  readonly visibleUsers = computed(() => {
+    const status = this.filter();
+    const users = this.users();
+    if (status !== null) return users.filter((user) => user.status === status);
+    return [
+      ...users.filter((user) => this.isPending(user)),
+      ...users.filter((user) => !this.isPending(user)),
+    ];
+  });
+
+  readonly counts = computed(() => {
+    const counts: Record<AdminUserStatus | 'all', number> = {
+      all: 0,
+      pending_approval: 0,
+      pending_verification: 0,
+      active: 0,
+      rejected: 0,
+      suspended: 0,
+    };
+    for (const user of this.users()) {
+      counts.all++;
+      counts[user.status]++;
+    }
+    return counts;
+  });
 
   ngOnInit(): void {
     this.load();
@@ -67,17 +105,18 @@ export class AdminUsersComponent implements OnInit {
 
   setFilter(status: AdminUserStatus | null): void {
     this.filter.set(status);
-    this.load();
   }
 
   load(): void {
     this.loading.set(true);
     this.error.set(null);
     this.actionError.set(null);
-    this.api.listUsers(this.filter()).subscribe({
+    this.api.listUsers().subscribe({
       next: (response) => {
         this.users.set(response.users);
+        this.loaded.set(true);
         this.loading.set(false);
+        void this.resolveGravatars(response.users);
       },
       error: (error: HttpErrorResponse) => {
         this.error.set(parseProblem(error));
@@ -94,19 +133,16 @@ export class AdminUsersComponent implements OnInit {
     });
   }
 
-  private isSelf(user: AdminUserDto): boolean {
+  isSelf(user: AdminUserDto): boolean {
     return user.id === this.selfId();
   }
 
-  /** The active UI language drives the date format (via Intl), not `LOCALE_ID` —
-   *  Transloco switches language at runtime, and a static `LOCALE_ID` can't follow
-   *  that. Falls back to the "never" translation when the account has no login. */
+  // The UI language, not `LOCALE_ID`, picks the format: Transloco switches it at runtime.
   lastLoginLabel(user: AdminUserDto): string {
-    return formatDateOr(
-      user.lastLoginAt,
-      this.language.lang(),
-      this.i18n.translate('admin.neverLoggedIn'),
-    );
+    if (user.lastLoginAt === null) return this.i18n.translate('admin.neverSignedIn');
+    return this.i18n.translate('admin.lastLoginOn', {
+      date: formatLongDate(user.lastLoginAt, this.language.lang()),
+    });
   }
 
   /** The link's visible text stays the email address; the accessible name adds
@@ -122,29 +158,46 @@ export class AdminUsersComponent implements OnInit {
     return trialExpired(user.trialEndsAt);
   }
 
-  canApprove(user: AdminUserDto): boolean {
-    return user.status !== 'active';
-  }
-  canReject(user: AdminUserDto): boolean {
-    return (
-      !this.isSelf(user) &&
-      (user.status === 'pending_approval' || user.status === 'pending_verification')
-    );
-  }
-  canSuspend(user: AdminUserDto): boolean {
-    return !this.isSelf(user) && user.status === 'active';
+  isPending(user: AdminUserDto): boolean {
+    return user.status === 'pending_approval' || user.status === 'pending_verification';
   }
 
-  /** Rejecting or suspending cuts off a person's access — that is a
-   *  destructive action and gets the two-step treatment: an initiating
-   *  danger-outline button, then the filled-danger confirm. */
-  confirmThenAct(user: AdminUserDto, action: 'reject' | 'suspend'): void {
+  canReject(user: AdminUserDto): boolean {
+    return this.isPending(user) && !this.isSelf(user);
+  }
+
+  signedUpLabel(user: AdminUserDto): string {
+    return formatLongDate(user.createdAt, this.language.lang());
+  }
+
+  gravatarUrl(user: AdminUserDto): string | null {
+    return this.gravatarUrls().get(user.id) ?? null;
+  }
+
+  private async resolveGravatars(users: readonly AdminUserDto[]): Promise<void> {
+    const urls = await Promise.all(
+      users.map(
+        async (user) => [user.id, await gravatarUrlFor(user.email, GRAVATAR_SIZE)] as const,
+      ),
+    );
+    if (this.users() === users) this.gravatarUrls.set(new Map(urls));
+  }
+
+  avatarName(user: AdminUserDto): string {
+    return user.email
+      .split('@')[0]
+      .split(/[._+-]+/)
+      .filter((part) => part !== '')
+      .join(' ');
+  }
+
+  confirmThenReject(user: AdminUserDto): void {
     const data: ConfirmData = {
-      title: this.i18n.translate(`admin.confirm.${action}Title`),
-      message: this.i18n.translate(`admin.confirm.${action}Message`, { email: user.email }),
-      confirmLabel: this.i18n.translate(`admin.${action}`),
+      title: this.i18n.translate('admin.confirm.rejectTitle'),
+      message: this.i18n.translate('admin.confirm.rejectMessage', { email: user.email }),
+      confirmLabel: this.i18n.translate('admin.reject'),
       danger: true,
     };
-    this.confirm.confirmThen(data, () => this.act(user, action));
+    this.confirm.confirmThen(data, () => this.act(user, 'reject'));
   }
 }

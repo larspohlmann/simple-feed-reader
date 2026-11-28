@@ -1200,8 +1200,6 @@
     "reject": "Refuser",
     "suspend": "Suspendre",
     "delete": "Supprimer le compte",
-    "feedsLabel": "flux",
-    "tagsLabel": "étiquettes",
     "lastLogin": "Dernière connexion",
     "neverLoggedIn": "jamais",
     "openDetail": "Voir les détails",
@@ -1304,12 +1302,18 @@
     "inactive": "inactif",
     "feedCountOne": "{{count}} flux",
     "feedCountOther": "{{count}} flux",
+    "tagCountOne": "{{count}} étiquette",
+    "tagCountOther": "{{count}} étiquettes",
     "confirmDelete": {
       "categoryTitle": "Supprimer la catégorie",
       "categoryMessage": "Supprimer « {{name}} » et tous les flux qu'elle contient ?",
       "feedTitle": "Supprimer le flux",
       "feedMessage": "Supprimer « {{title}} » ?"
-    }
+    },
+    "lastLoginOn": "Dernière connexion {{date}}",
+    "neverSignedIn": "Jamais connecté",
+    "signedUp": "Inscription le {{date}}",
+    "you": "Vous"
   },
   "auth": {
     "email": "E-mail",

@@ -1,4 +1,4 @@
-import { gravatarUrl, normalizeEmail, sha256Hex } from './gravatar';
+import { gravatarUrl, gravatarUrlFor, normalizeEmail, sha256Hex } from './gravatar';
 
 describe('normalizeEmail', () => {
   it('trims and lower-cases', () => {
@@ -18,5 +18,21 @@ describe('gravatarUrl', () => {
   it('builds a sized avatar URL that 404s when there is no avatar', () => {
     const url = gravatarUrl('deadbeef', 48);
     expect(url).toBe('https://www.gravatar.com/avatar/deadbeef?s=48&d=404');
+  });
+});
+
+describe('gravatarUrlFor', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('hashes the normalised email into a sized avatar URL', async () => {
+    const hash = await sha256Hex('foo@example.com');
+
+    expect(await gravatarUrlFor('  Foo@Example.COM ', 48)).toBe(gravatarUrl(hash, 48));
+  });
+
+  it('resolves null when the email cannot be hashed', async () => {
+    jest.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('no crypto'));
+
+    expect(await gravatarUrlFor('foo@example.com', 48)).toBeNull();
   });
 });

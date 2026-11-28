@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import { IconComponent } from '../icon/icon.component';
-import { gravatarUrl, normalizeEmail, sha256Hex } from './gravatar';
+import { gravatarUrlFor } from './gravatar';
 
 /**
  * The user's Gravatar when their email has one, falling back to the generic
@@ -31,9 +31,9 @@ export class UserAvatarComponent {
       this.failed.set(false);
       this.src.set(null);
       if (!email) return;
-      void sha256Hex(normalizeEmail(email)).then((hash) => {
-        // Ignore a hash that resolved after the input changed to another user.
-        if (this.email() === email) this.src.set(gravatarUrl(hash, size * 2));
+      void gravatarUrlFor(email, size * 2).then((url) => {
+        // Ignore a URL that resolved after the input changed to another user.
+        if (this.email() === email) this.src.set(url);
       });
     });
   }
