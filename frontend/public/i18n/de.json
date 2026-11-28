@@ -1243,7 +1243,13 @@
       "noFeeds": "Dieses Konto hat keine Feeds.",
       "originalTitle": "Ursprünglich",
       "subscribedOn": "Abonniert seit",
-      "backToUsers": "Benutzer"
+      "backToUsers": "Benutzer",
+      "roleAdmin": "Admin",
+      "roleUser": "Benutzer",
+      "joined": "beigetreten {{age}}",
+      "statFeeds": "Feeds",
+      "statTags": "Tags",
+      "staleShort": "{{count}} veraltet"
     },
     "catalog": "Feed-Katalog",
     "catalogImport": "Katalog-Import",

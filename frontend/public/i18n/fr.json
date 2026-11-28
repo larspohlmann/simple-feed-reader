@@ -1243,7 +1243,13 @@
       "noFeeds": "Ce compte n'a aucun flux.",
       "originalTitle": "À l'origine",
       "subscribedOn": "Abonnement",
-      "backToUsers": "Utilisateurs"
+      "backToUsers": "Utilisateurs",
+      "roleAdmin": "Admin",
+      "roleUser": "Utilisateur",
+      "joined": "inscription {{age}}",
+      "statFeeds": "Flux",
+      "statTags": "Étiquettes",
+      "staleShort": "{{count}} en retard"
     },
     "catalog": "Catalogue de flux",
     "catalogImport": "Import du catalogue",
