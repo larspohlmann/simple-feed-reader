@@ -153,12 +153,13 @@ interface TrimmedReport {
 async function findTrimmedTexts(page: Page): Promise<TrimmedReport[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll('*')]
-      .filter((element) => getComputedStyle(element).textBoxTrim !== 'none')
-      .filter((element) => element.getClientRects().length > 0)
-      .map((element) => ({
+      .map((element) => ({ element, style: getComputedStyle(element) }))
+      .filter(({ style }) => style.textBoxTrim !== 'none')
+      .filter(({ element }) => element.getClientRects().length > 0)
+      .map(({ element, style }) => ({
         name: [element.tagName.toLowerCase(), ...element.classList].join('.'),
-        display: getComputedStyle(element).display,
-        overflowY: getComputedStyle(element).overflowY,
+        display: style.display,
+        overflowY: style.overflowY,
       })),
   );
 }

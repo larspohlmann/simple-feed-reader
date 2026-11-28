@@ -1,5 +1,13 @@
 import { expect, Locator } from '@playwright/test';
-import { DESKTOP, measureFirstLine, settle, Setup, Surface, test } from './support/first-line';
+import {
+  DESKTOP,
+  nearWithin,
+  measureFirstLine,
+  settle,
+  Setup,
+  Surface,
+  test,
+} from './support/first-line';
 import { centreY } from './support/geometry';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import {
@@ -17,8 +25,9 @@ import {
  * back as margin, so its cap centres where its line box did and the row keeps its untrimmed height.
  */
 const CENTRE_TOLERANCE = 0.25;
-const HEIGHT_TOLERANCE = 0.1;
-const GLYPH_TOLERANCE = 0.1;
+const EXACT_TOLERANCE = 0.1;
+const expectCentred = nearWithin(CENTRE_TOLERANCE);
+const expectExact = nearWithin(EXACT_TOLERANCE);
 
 const SETUPS: Setup[] = [
   { theme: 'graphite', step: 100 },
@@ -44,8 +53,8 @@ async function measureHeights(
   row: Locator,
   text: string,
 ): Promise<{ trimmed: number; untrimmed: number }> {
-  const trimmed = (await row.boundingBox())!.height;
-  const untrimmed = await row.evaluate((element, textSelector) => {
+  return row.evaluate((element, textSelector) => {
+    const trimmed = element.getBoundingClientRect().height;
     const style = document.createElement('style');
     const rowSelector = '[data-untrim-row]';
     element.setAttribute('data-untrim-row', '');
@@ -55,12 +64,16 @@ async function measureHeights(
       .join(', ');
     style.textContent = `${texts} { text-box: none !important; margin-block: 0 !important; }`;
     document.head.append(style);
-    const height = element.getBoundingClientRect().height;
+    const untrimmed = element.getBoundingClientRect().height;
     style.remove();
     element.removeAttribute('data-untrim-row');
-    return height;
+    return { trimmed, untrimmed };
   }, text);
-  return { trimmed, untrimmed };
+}
+
+async function expectHeightKept(row: Locator, text: string, label: string): Promise<void> {
+  const { trimmed, untrimmed } = await measureHeights(row, text);
+  expectExact(trimmed, untrimmed, `${label}: height`);
 }
 
 const LIKES: Surface = { ...MAGAZINE, stub: (page) => stubMagazine(page, [COUNTED_ENTRY]) };
@@ -102,18 +115,10 @@ for (const setup of SETUPS) {
         icon: pill.locator('app-tag-glyph'),
         firstLine: pill.locator('.name'),
       });
-      const box = (await pill.boundingBox())!;
       const label = `${setup.theme} at ${setup.step}%`;
-      expect(
-        Math.abs(capMiddle - (box.y + box.height / 2)),
-        `${label}: the name's cap middle ${capMiddle} against the pill centre ${box.y + box.height / 2}`,
-      ).toBeLessThanOrEqual(CENTRE_TOLERANCE);
+      expectCentred(capMiddle, await centreY(pill), `${label}: the name's cap middle`);
 
-      const { trimmed, untrimmed } = await measureHeights(pill, '> .name');
-      expect(
-        Math.abs(trimmed - untrimmed),
-        `${label}: pill height ${trimmed} against untrimmed ${untrimmed}`,
-      ).toBeLessThanOrEqual(HEIGHT_TOLERANCE);
+      await expectHeightKept(pill, '> .name', `${label}: pill`);
     });
 
     test('a like count puts its thumb level with the star and keeps its height', async ({
@@ -130,16 +135,9 @@ for (const setup of SETUPS) {
         centreY(actions.locator('app-icon').filter({ hasText: /^star$/ })),
       ]);
       const label = `${setup.theme} at ${setup.step}%`;
-      expect(
-        Math.abs(thumb - star),
-        `${label}: the thumb centre ${thumb} against the star centre ${star}`,
-      ).toBeLessThanOrEqual(GLYPH_TOLERANCE);
+      expectExact(thumb, star, `${label}: the thumb centre against the star centre`);
 
-      const { trimmed, untrimmed } = await measureHeights(like, '> .count');
-      expect(
-        Math.abs(trimmed - untrimmed),
-        `${label}: like row height ${trimmed} against untrimmed ${untrimmed}`,
-      ).toBeLessThanOrEqual(HEIGHT_TOLERANCE);
+      await expectHeightKept(like, '> .count', `${label}: like row`);
     });
 
     test('a discover category title centres its cap on the action buttons', async ({
@@ -154,10 +152,11 @@ for (const setup of SETUPS) {
         measureFirstLine({ icon: head.locator('.cat-ico'), firstLine: head.locator('h2') }),
         centreY(head.locator('.cat-act button').first()),
       ]);
-      expect(
-        Math.abs(capMiddle - action),
-        `${setup.theme} at ${setup.step}%: the title's cap middle ${capMiddle} against the action centre ${action}`,
-      ).toBeLessThanOrEqual(CENTRE_TOLERANCE);
+      expectCentred(
+        capMiddle,
+        action,
+        `${setup.theme} at ${setup.step}%: the title's cap middle against the action centre`,
+      );
     });
 
     test('a warning box keeps its height', async ({ openSurface }) => {
@@ -166,11 +165,11 @@ for (const setup of SETUPS) {
       await expect(box.locator('.warning-text')).toBeVisible();
       await settle(page, setup.theme);
 
-      const { trimmed, untrimmed } = await measureHeights(box, '> .warning-text, > .hint-text');
-      expect(
-        Math.abs(trimmed - untrimmed),
-        `${setup.theme} at ${setup.step}%: warning box height ${trimmed} against untrimmed ${untrimmed}`,
-      ).toBeLessThanOrEqual(HEIGHT_TOLERANCE);
+      await expectHeightKept(
+        box,
+        '> .warning-text, > .hint-text',
+        `${setup.theme} at ${setup.step}%: warning box`,
+      );
     });
   });
 }

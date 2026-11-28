@@ -1,6 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { aCommentPost, aStory, anEntryComment } from '../src/testing/entry-testing';
-import { stubAccountProfile } from './support/auth';
 import { boxOf, centreY } from './support/geometry';
 import { stubImageHost } from './support/images';
 import {
@@ -711,14 +710,14 @@ for (const setup of SETUPS) {
     test('the account menu avatar stays round and centres on its email and status block', async ({
       openSurface,
     }) => {
-      const page = await openSurface(setup, MENU_FINE);
-      await stubAccountProfile(
-        page,
-        { theme: setup.theme, sidebarStyle: 'boxed' },
-        { profile: { email: LONG_EMAIL } },
-      );
-      await stubImageHost(page, 'www.gravatar.com');
-      await page.reload();
+      const page = await openSurface(setup, {
+        ...MENU_FINE,
+        profile: { email: LONG_EMAIL },
+        stub: async (stubbed) => {
+          await MENU_FINE.stub(stubbed);
+          await stubImageHost(stubbed, 'www.gravatar.com');
+        },
+      });
       const who = (await openAccountMenu(page)).locator('.who');
       await expect(who.locator('.who-email')).toHaveText(LONG_EMAIL);
       await expect(who.locator('app-user-avatar img')).toBeVisible();

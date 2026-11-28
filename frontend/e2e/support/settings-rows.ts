@@ -1,5 +1,4 @@
 import { expect, Page } from '@playwright/test';
-import { stubAccountProfile } from './auth';
 import { DESKTOP, Surface } from './first-line';
 import { ONE_ENTRY, ORGANISE, stubMagazine } from './icon-rows';
 
@@ -90,14 +89,9 @@ export const GMAIL_HINT: SettingsRow = {
         }),
     );
   },
-  path: '/',
+  profile: { roles: ['ROLE_USER', 'ROLE_ADMIN'] },
+  path: '/settings/admin/mail',
   open: async (page) => {
-    await stubAccountProfile(
-      page,
-      { theme: 'graphite', sidebarStyle: 'boxed' },
-      { profile: { roles: ['ROLE_USER', 'ROLE_ADMIN'] } },
-    );
-    await page.goto('/settings/admin/mail');
     await page.locator('[data-testid=mail-test-button] button').click();
     await expect(page.locator('.gmail-hint .gmail-hint-body')).toBeVisible();
   },

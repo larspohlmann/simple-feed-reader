@@ -34,11 +34,13 @@ export interface Rect {
   height: number;
 }
 
-export function expectNear(actual: number, expected: number, label: string) {
-  expect(Math.abs(actual - expected), `${label}: ${actual} vs ${expected}`).toBeLessThanOrEqual(
-    TOLERANCE,
-  );
-}
+export const nearWithin =
+  (tolerance: number) => (actual: number, expected: number, label: string) =>
+    expect(Math.abs(actual - expected), `${label}: ${actual} vs ${expected}`).toBeLessThanOrEqual(
+      tolerance,
+    );
+
+export const expectNear = nearWithin(TOLERANCE);
 
 export function expectOnCapMiddle({ iconCentre, capMiddle }: FirstLineMeasure, label = 'icon') {
   expectNear(iconCentre, capMiddle, `${label} centre against the cap middle`);
@@ -198,6 +200,8 @@ export interface Surface {
   touch?: boolean;
   storage?: Record<string, string>;
   stub: (page: Page) => Promise<void>;
+  /** Fields `/api/me` answers over the stub profile. */
+  profile?: Record<string, unknown>;
   path: string;
 }
 
@@ -207,7 +211,10 @@ export const test = base.extend<{ openSurface: (setup: Setup, surface: Surface) 
     openSurface: async ({ browser }, use) => {
       const contexts: BrowserContext[] = [];
       await use(
-        async ({ step, theme }, { viewport = PHONE, touch = false, storage, stub, path }) => {
+        async (
+          { step, theme },
+          { viewport = PHONE, touch = false, storage, stub, profile, path },
+        ) => {
           const context = await browser.newContext({
             baseURL: test.info().project.use.baseURL,
             viewport,
@@ -225,7 +232,7 @@ export const test = base.extend<{ openSurface: (setup: Setup, surface: Surface) 
           });
           await stub(page);
           // After the surface stubs: a later route wins, and they answer /api/me too.
-          await stubAccountTheme(page, theme);
+          await stubAccountProfile(page, { theme, sidebarStyle: 'boxed' }, { profile });
           await page.goto(path);
           return page;
         },
