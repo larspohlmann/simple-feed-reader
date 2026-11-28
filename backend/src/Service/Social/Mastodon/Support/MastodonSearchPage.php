@@ -30,7 +30,7 @@ final class MastodonSearchPage
         return MastodonTimelinePage::fromStatuses(array_values(array_filter(
             self::collectDistinctStatuses($accepted),
             static fn (JsonNodeModel $status): bool => null === $status->string('in_reply_to_id')
-                && $matches(self::buildSearchedPost(MastodonTimelinePage::resolveOriginal($status))),
+                && $matches(self::buildSearchedPost(MastodonStatusEntry::resolveOriginal($status))),
         )));
     }
 
