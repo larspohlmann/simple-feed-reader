@@ -20,3 +20,12 @@ export async function sha256Hex(input: string): Promise<string> {
 export function gravatarUrl(hashHex: string, size: number): string {
   return `https://www.gravatar.com/avatar/${hashHex}?s=${size}&d=404`;
 }
+
+/** Null without Web Crypto (an insecure http origin) or when hashing fails. */
+export async function gravatarUrlFor(email: string, size: number): Promise<string | null> {
+  try {
+    return gravatarUrl(await sha256Hex(normalizeEmail(email)), size);
+  } catch {
+    return null;
+  }
+}
