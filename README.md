@@ -19,6 +19,14 @@ beside the list, and the compact list.
   <img src="docs/screenshots/list-light.webp" alt="The compact list" width="32%">
 </p>
 
+Two themes, each in light and dark: Graphite, and Classic with ivory paper and
+serif type.
+
+<p>
+  <img src="docs/screenshots/magazine-classic-light.webp" alt="The magazine in the Classic theme" width="74%">
+  <img src="docs/screenshots/mobile-magazine-classic-dark.webp" alt="The Classic theme on a phone, dark" width="24%">
+</p>
+
 The same reader on a phone: the magazine, an article, the sidebar drawer, and
 "For you".
 
@@ -29,11 +37,17 @@ The same reader on a phone: the magazine, an article, the sidebar drawer, and
   <img src="docs/screenshots/mobile-for-you-light.webp" alt="For you on a phone" width="24%">
 </p>
 
-An AI model of your choice ranks your unread articles into "For you"; a
-curated catalog gets a new account started.
+An AI model of your choice ranks your unread articles into "For you"; without
+any AI, Your stream picks new articles that match what you favorite, keep and
+share. A curated catalog gets a new account started.
 
 <p>
   <img src="docs/screenshots/for-you-light.webp" alt="The For you recommendations" width="49%">
+  <img src="docs/screenshots/your-stream-light.webp" alt="Your stream" width="49%">
+</p>
+
+<p>
+  <img src="docs/screenshots/favorites-labels-light.webp" alt="Favorites sorted with labels, shown as folders in the sidebar" width="49%">
   <img src="docs/screenshots/onboarding-light.webp" alt="Guided feed discovery from the curated catalog" width="49%">
 </p>
 

@@ -17,7 +17,8 @@ feeds, tags, and saved searches. The lead card gets the big image.
 
 ![Magazine layout, dark theme](screenshots/magazine-dark.webp)
 
-The airy style drops the card frames and lets the images breathe.
+The magazine and the sidebar each come boxed or airy; every shot here shows the
+airy style, which drops the card frames and lets the images breathe.
 
 ![Magazine layout in the airy style, dark theme](screenshots/magazine-airy-dark.webp)
 
@@ -43,6 +44,25 @@ original. Switch to the feed's own version at any time.
 
 ![Reader view, dark theme](screenshots/reader-dark.webp)
 
+### The Classic theme
+
+Warm ivory paper, a deep teal accent and the Newsreader serif on everything,
+in light and dark. Picked in Settings → Preferences next to the default
+Graphite theme.
+
+![The magazine in the Classic theme, light](screenshots/magazine-classic-light.webp)
+
+![The magazine in the Classic theme, dark](screenshots/magazine-classic-dark.webp)
+
+![Reader view in the Classic theme, light](screenshots/reader-classic-light.webp)
+
+![Reader view in the Classic theme, dark](screenshots/reader-classic-dark.webp)
+
+<p>
+  <img src="screenshots/mobile-magazine-classic-light.webp" alt="The Classic theme on a phone, light" width="24%">
+  <img src="screenshots/mobile-magazine-classic-dark.webp" alt="The Classic theme on a phone, dark" width="24%">
+</p>
+
 ### Search and saved searches
 
 Full-text search across your articles, with matches highlighted. Save a search
@@ -50,11 +70,19 @@ as a named view in the sidebar; each keeps its own unread count.
 
 ![Search results for "climate"](screenshots/search-light.webp)
 
-### Kept
+### Favorites and Kept
 
-Alongside favorites, a separate list for the articles you want to come back to.
+Two lists for the articles you want to come back to. Labels sort them: each
+label is a folder under its list in the sidebar and a pill on the article.
+
+![Favorites narrowed to one label, with the label folders in the sidebar](screenshots/favorites-labels-light.webp)
 
 ![The kept list](screenshots/kept-light.webp)
+
+A list, or a single label, exports as a bookmarks file or as Google Reader JSON
+with the article text and labels.
+
+![The export dialog for Favorites](screenshots/export-light.webp)
 
 ## Listening
 
@@ -131,6 +159,20 @@ An optional personal feed. A model of your choice ranks your unread entries
 against what you favorite, keep and read.
 
 ![The "For you" recommendations](screenshots/for-you-light.webp)
+
+## Your stream
+
+New articles that match the words standing out in what you favorite, keep,
+like and share, and in your saved searches. It needs no AI connection; its
+settings turn it on or off, set how strict the match is and show the words.
+
+![Your stream](screenshots/your-stream-light.webp)
+
+![Settings → Your stream](screenshots/settings-your-stream-light.webp)
+
+<p>
+  <img src="screenshots/mobile-your-stream-light.webp" alt="Your stream on a phone" width="24%">
+</p>
 
 ## On a phone
 
