@@ -63,15 +63,9 @@ final readonly class UserStatistics
      */
     private function newestFetch(array $feedFetchTimes): ?\DateTimeImmutable
     {
-        $newest = null;
+        $fetched = array_filter($feedFetchTimes);
 
-        foreach ($feedFetchTimes as $fetchedAt) {
-            if (null !== $fetchedAt && (null === $newest || $fetchedAt > $newest)) {
-                $newest = $fetchedAt;
-            }
-        }
-
-        return $newest;
+        return [] === $fetched ? null : max($fetched);
     }
 
     /**

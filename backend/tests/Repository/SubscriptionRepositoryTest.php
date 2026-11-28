@@ -115,16 +115,11 @@ final class SubscriptionRepositoryTest extends DbTestCase
         $times = $this->repository()->findFeedFetchTimesForUser($owner->requireId());
 
         $formatted = array_map(
-            static function (?\DateTimeImmutable $fetchedAt): ?string {
-                return $fetchedAt?->format('Y-m-d\TH:i:s');
-            },
+            static fn (?\DateTimeImmutable $fetchedAt): ?string => $fetchedAt?->format('Y-m-d\TH:i:s'),
             $times,
         );
         sort($formatted);
         self::assertSame([null, '2026-07-20T08:00:00', '2026-07-30T10:00:00'], $formatted);
-        $types = array_map(get_debug_type(...), $times);
-        sort($types);
-        self::assertSame(['DateTimeImmutable', 'DateTimeImmutable', 'null'], $types);
     }
 
     private function scopeRepository(): SubscriptionScopeRepository
