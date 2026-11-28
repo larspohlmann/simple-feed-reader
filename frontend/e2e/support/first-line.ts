@@ -1,6 +1,7 @@
 import {
   BrowserContext,
   expect,
+  type ElementHandle,
   Locator,
   Page,
   test as base,
@@ -22,7 +23,7 @@ export interface LeadParts {
 export interface FirstLineMeasure {
   iconCentre: number;
   capMiddle: number;
-  /** How many lines of the first line's height the text block spans. */
+  /** How many lines the text block spans. */
   lines: number;
 }
 
@@ -83,24 +84,29 @@ export async function measureContentHeight(element: Locator): Promise<number> {
   });
 }
 
-/** The lines the text inside `host` spans: distinct line boxes, whatever `text-box` trims off them. */
-async function countTextLines(host: Locator): Promise<number> {
-  return host.evaluate((element) => {
-    const tops: number[] = [];
+/** The lines the text beside the icon spans, counted from its line boxes, whatever `text-box` trims. */
+async function countTextLines(host: Locator, icon: ElementHandle | null): Promise<number> {
+  return host.evaluate((element, iconElement) => {
+    const lines: { top: number; bottom: number }[] = [];
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.textContent?.trim()) continue;
+      if (!node.textContent?.trim() || iconElement?.contains(node)) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       for (const rect of range.getClientRects()) {
-        if (!tops.some((top) => Math.abs(top - rect.top) < rect.height / 2)) tops.push(rect.top);
+        const middle = rect.top + rect.height / 2;
+        const line = lines.find(({ top, bottom }) => top <= middle && middle <= bottom);
+        if (line) {
+          line.top = Math.min(line.top, rect.top);
+          line.bottom = Math.max(line.bottom, rect.bottom);
+        } else lines.push({ top: rect.top, bottom: rect.bottom });
       }
     }
-    return tops.length;
-  });
+    return lines.length;
+  }, icon);
 }
 
-/** Runs in the page: the first line's cap middle and line height, read before its first character. */
+/** Runs in the page: the first line's cap middle, read before its first character. */
 function readFirstLine(element: Element, iconElement: Element | null) {
   const findFirstText = (): Text => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -150,7 +156,7 @@ export async function measureFirstLine({
       return box.top + box.height / 2;
     }),
     firstLine.evaluate(readFirstLine, iconHandle),
-    countTextLines(block),
+    countTextLines(block, iconHandle),
   ]);
   await iconHandle?.dispose();
   return {
