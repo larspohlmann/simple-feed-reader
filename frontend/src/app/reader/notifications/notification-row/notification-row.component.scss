@@ -6,7 +6,7 @@
 }
 
 .row {
-  @include icon-lead.first-line('> .kind', '> .body');
+  @include icon-lead.first-line('> .kind', null);
 
   display: grid;
   grid-template-columns: var(--icon-lg) 1fr auto;

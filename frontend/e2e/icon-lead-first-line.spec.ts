@@ -1,6 +1,7 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { aCommentPost, aStory, anEntryComment } from '../src/testing/entry-testing';
 import { boxOf, centreY } from './support/geometry';
+import { stubImageHost } from './support/images';
 import {
   DESKTOP,
   expectNear,
@@ -25,6 +26,7 @@ import {
   openArticle,
   openTagPicker,
   ORGANISE,
+  PAYWALLED_BODY,
   POST,
   SCORED_ARTICLE,
   SCORED_POST,
@@ -59,19 +61,6 @@ const LONG_STORY = aStory({
   id: 601,
   title: 'A story five outlets ran under headlines that each had to be long enough to wrap twice',
 });
-
-const PAYWALLED_BODY = {
-  status: 'ok',
-  url: 'https://news.invalid/story',
-  title: 'The story',
-  byline: null,
-  siteName: 'news.invalid',
-  contentHtml: '<p>The free preview.</p>',
-  excerpt: null,
-  paywalled: true,
-  originalHero: null,
-  extractedAt: '2026-11-24T10:00:00+00:00',
-};
 
 /** The icon, the element whose first line it hangs on, and the whole text block, per surface. */
 interface Case extends Surface {
@@ -565,6 +554,8 @@ interface MenuCase extends LeadCase {
   centred: boolean;
 }
 
+const LONG_EMAIL = 'someone.with.a.rather.long.mailbox.name@an-equally-long-domain.example.invalid';
+
 const accountRow = (select: (menu: Locator) => Locator) => async (page: Page) =>
   select(await openAccountMenu(page));
 const shareRow = (index: number) => async (page: Page) =>
@@ -572,9 +563,13 @@ const shareRow = (index: number) => async (page: Page) =>
 const sheetRow = (index: number) => async (page: Page) =>
   (await openShareSheet(page)).getByRole('menuitem').nth(index);
 
+const ACCOUNT_SETTINGS = 'the account menu Settings item';
+const SHARE_TARGET = 'a share menu target item';
+const SHEET_HINT = 'an action-sheet item with a hint';
+
 const MENU_CASES: MenuCase[] = [
   {
-    name: 'the account menu Settings item',
+    name: ACCOUNT_SETTINGS,
     ...MENU_FINE,
     row: accountRow((menu) => menu.locator('a[href="/settings"]')),
     icon: 'app-icon',
@@ -598,14 +593,6 @@ const MENU_CASES: MenuCase[] = [
     centred: true,
   },
   {
-    name: 'the account menu who block',
-    ...MENU_FINE,
-    row: accountRow((menu) => menu.locator('.who')),
-    icon: 'app-user-avatar',
-    text: '.who-email',
-    centred: false,
-  },
-  {
     name: 'a share menu post item',
     ...MENU_FINE,
     row: shareRow(0),
@@ -614,7 +601,7 @@ const MENU_CASES: MenuCase[] = [
     centred: true,
   },
   {
-    name: 'a share menu target item',
+    name: SHARE_TARGET,
     ...MENU_FINE,
     row: shareRow(1),
     icon: 'app-share-target-logo',
@@ -638,7 +625,7 @@ const MENU_CASES: MenuCase[] = [
     centred: true,
   },
   {
-    name: 'an action-sheet item with a hint',
+    name: SHEET_HINT,
     ...MENU_COARSE,
     row: sheetRow(0),
     icon: 'app-masked-logo',
@@ -647,13 +634,19 @@ const MENU_CASES: MenuCase[] = [
   },
 ];
 
+const menuCase = (name: string): MenuCase => MENU_CASES.find((menu) => menu.name === name)!;
+
 /** A menu item that is no row: the text of `item` starts where the lead icons of its menu do. */
 const EDGE_CASES = [
-  { name: 'the account menu heading', menu: MENU_CASES[0], item: '.head' },
-  { name: 'the account menu who avatar', menu: MENU_CASES[0], item: '.who > app-user-avatar' },
-  { name: 'the share popover quote hint', menu: MENU_CASES[5], item: '.quote-hint' },
-  { name: 'the action-sheet note', menu: MENU_CASES[8], item: '.note' },
-  { name: 'the action-sheet title', menu: MENU_CASES[8], item: '.title' },
+  { name: 'the account menu heading', menu: menuCase(ACCOUNT_SETTINGS), item: '.head' },
+  {
+    name: 'the account menu who avatar',
+    menu: menuCase(ACCOUNT_SETTINGS),
+    item: '.who > app-user-avatar',
+  },
+  { name: 'the share popover quote hint', menu: menuCase(SHARE_TARGET), item: '.quote-hint' },
+  { name: 'the action-sheet note', menu: menuCase(SHEET_HINT), item: '.note' },
+  { name: 'the action-sheet title', menu: menuCase(SHEET_HINT), item: '.title' },
 ];
 
 /** The first text's line box: its middle against the row's, in px. */
@@ -714,10 +707,40 @@ for (const setup of SETUPS) {
       });
     }
 
+    test('the account menu avatar stays round and centres on its email and status block', async ({
+      openSurface,
+    }) => {
+      const page = await openSurface(setup, {
+        ...MENU_FINE,
+        profile: { email: LONG_EMAIL },
+        stub: async (stubbed) => {
+          await MENU_FINE.stub(stubbed);
+          await stubImageHost(stubbed, 'www.gravatar.com');
+        },
+      });
+      const who = (await openAccountMenu(page)).locator('.who');
+      await expect(who.locator('.who-email')).toHaveText(LONG_EMAIL);
+      await expect(who.locator('app-user-avatar img')).toBeVisible();
+      await settle(page, setup.theme);
+
+      const email = who.locator('.who-email');
+      expect(
+        await email.evaluate((element) => element.scrollWidth > element.clientWidth),
+        'the email ellipsizes',
+      ).toBe(true);
+      const avatar = await boxOf(who.locator('app-user-avatar'));
+      expectNear(avatar.width, avatar.height, 'the avatar width against its height');
+      expectNear(
+        avatar.y + avatar.height / 2,
+        await centreY(who.locator('.who-text')),
+        'the avatar centre against the text block centre',
+      );
+    });
+
     test('a count pill in the account menu keeps the gap token after its label, centred in the row', async ({
       openSurface,
     }) => {
-      const menu = MENU_CASES[1];
+      const menu = menuCase('the account menu notification item');
       const page = await openSurface(setup, menu);
       const row = await menu.row(page);
       await expect(row.locator('app-count-pill')).toBeVisible();
@@ -1088,10 +1111,18 @@ for (const setup of SETUPS) {
 
       const row = byline(page, 3);
       await expect(row.locator('app-avatar')).toHaveCount(0);
-      const [line, author] = await Promise.all([boxOf(row), boxOf(row.locator('.author'))]);
+      const [line, author, authorLine] = await Promise.all([
+        boxOf(row),
+        boxOf(row.locator('.author')),
+        measureToken(row.locator('.author'), '1lh'),
+      ]);
       expectNear(author.x, line.x, 'the author against the byline start');
-      expectNear(author.y, line.y, 'the author against the byline top');
-      expectNear(author.height, line.height, 'the author against the byline height');
+      expectNear(
+        author.y + author.height / 2,
+        line.y + line.height / 2,
+        'the author cap centre against the byline centre',
+      );
+      expectNear(line.height, authorLine, 'the byline against one author line');
     });
 
     test('the other byline items stand a space token apart', async ({ openSurface }) => {
