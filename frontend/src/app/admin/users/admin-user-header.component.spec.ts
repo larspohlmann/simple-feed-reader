@@ -35,8 +35,6 @@ function buildDetail(overrides: {
       ...overrides.footprint,
     },
     limits: { trialEndsAt: null, maxSubscriptions: null },
-    tags: [],
-    subscriptions: [],
   };
 }
 

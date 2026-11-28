@@ -37,8 +37,6 @@ function buildDetail(overrides: {
       dormant: false,
     },
     limits: { trialEndsAt: null, maxSubscriptions: null, ...overrides.limits },
-    tags: [],
-    subscriptions: [],
   };
 }
 

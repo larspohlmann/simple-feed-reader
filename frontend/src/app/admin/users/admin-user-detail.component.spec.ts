@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -11,10 +12,7 @@ import { Lang } from '../../core/i18n/language';
 import { LanguageService } from '../../core/i18n/language.service';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { AdminUserDetailComponent } from './admin-user-detail.component';
-
-function cellTexts(root: HTMLElement, selector: string): string[] {
-  return Array.from(root.querySelectorAll(selector), (cell) => (cell.textContent ?? '').trim());
-}
+import { AdminUserLimitsComponent } from './admin-user-limits.component';
 
 const detail = {
   user: {
@@ -26,37 +24,54 @@ const detail = {
     createdAt: '2026-01-01T09:00:00+00:00',
     approvedAt: '2026-01-02T09:00:00+00:00',
     lastLoginAt: '2026-07-29T09:00:00+00:00',
-    identities: ['google'],
+    identities: ['password', 'google'],
   },
   footprint: {
     feedsCount: 2,
     tagsCount: 1,
     feedsLimit: 500,
     staleFeedsCount: 1,
-    // null on purpose: the main render test exercises the "never" fallback
-    // for lastRefresh while lastLoginAt (above) is present, so the two
-    // date/never fields cannot be satisfied by one shared assertion.
+    // null on purpose: a present login next to an absent refresh proves the two
+    // date rows, and their "never" fallbacks, are not interchangeable.
     lastRefreshAt: null,
     dormant: false,
   },
-  tags: [{ id: 3, name: 'Tech', color: '#112233', icon: 'memory', position: 0, feedsCount: 2 }],
   limits: {
     trialEndsAt: null,
     maxSubscriptions: null,
   },
-  subscriptions: [
-    {
-      id: 5,
-      title: 'Ars Technica',
-      customTitle: null,
-      url: 'https://example.test/feed',
-      position: 0,
-      createdAt: '2026-02-01T09:00:00+00:00',
-      lastFetchedAt: '2026-07-30T06:00:00+00:00',
-      tags: [{ id: 3, name: 'Tech', color: '#112233', icon: 'memory' }],
-    },
-  ],
 };
+
+function groupTitles(root: HTMLElement): string[] {
+  return Array.from(root.querySelectorAll('app-settings-group .g-title'), (title) =>
+    (title.textContent ?? '').trim(),
+  );
+}
+
+function group(root: HTMLElement, title: string): HTMLElement {
+  const groups = Array.from(root.querySelectorAll<HTMLElement>('app-settings-group'));
+  const found = groups.find(
+    (candidate) => candidate.querySelector('.g-title')?.textContent?.trim() === title,
+  );
+  if (!found) throw new Error(`No "${title}" group`);
+  return found;
+}
+
+function rowValues(root: HTMLElement, title: string): Record<string, string> {
+  const rows = Array.from(group(root, title).querySelectorAll('app-settings-row'));
+  return Object.fromEntries(
+    rows.map((row) => [
+      (row.querySelector('.row-title')?.textContent ?? '').trim(),
+      (row.querySelector('.row-control')?.textContent ?? '').trim(),
+    ]),
+  );
+}
+
+function buttonLabels(root: Element | null | undefined): string[] {
+  return Array.from(root?.querySelectorAll('button') ?? [], (button) =>
+    (button.textContent ?? '').trim(),
+  );
+}
 
 describe('AdminUserDetailComponent', () => {
   let ctrl: HttpTestingController;
@@ -68,10 +83,8 @@ describe('AdminUserDetailComponent', () => {
     TestBed.configureTestingModule({
       imports: [
         // The active Transloco language must move together with the
-        // LanguageService stub below: the "never"/"nie" text below comes from
-        // the `transloco` pipe, while the dates come from `LanguageService`
-        // feeding `Intl` directly — both need to agree for the German test to
-        // exercise the real translated output, not just the date formatting.
+        // LanguageService stub below: "never"/"nie" comes from Transloco while
+        // the dates come from LanguageService feeding Intl directly.
         provideTranslocoTesting({
           translocoConfig: {
             availableLangs: ['en', 'de'],
@@ -97,6 +110,18 @@ describe('AdminUserDetailComponent', () => {
     return fixture;
   }
 
+  function mountLoaded(overrides: object = {}, currentId = 99) {
+    const fixture = mount(currentId);
+    ctrl.expectOne('https://api.test/api/admin/users/7').flush({ ...detail, ...overrides });
+    fixture.detectChanges();
+    return { fixture, root: fixture.nativeElement as HTMLElement };
+  }
+
+  function limitsRows(fixture: ReturnType<typeof mount>): AdminUserLimitsComponent {
+    return fixture.debugElement.query(By.directive(AdminUserLimitsComponent))
+      .componentInstance as AdminUserLimitsComponent;
+  }
+
   beforeEach(() => {
     dialogClosed = new Subject<boolean | undefined>();
     dialogOpen.mockClear();
@@ -104,321 +129,63 @@ describe('AdminUserDetailComponent', () => {
 
   afterEach(() => ctrl.verify());
 
-  it('renders the identity, activity and footprint fields in their own labelled slots', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+  it('renders the header, Limits, Account and Danger zone groups and no tag or feed list', () => {
+    const { root } = mountLoaded();
 
-    expect(element.querySelector('h2')?.textContent).toContain('detailed@example.com');
-
-    // Account card: status and roles are two DISTINCT dt/dd pairs, not one
-    // pair carrying both — a status-as-term regression collapses them.
-    const accountDds = cellTexts(element, '.card.account dd');
-    expect(accountDds[0]).toBe('Active');
-    expect(accountDds[1]).toBe('ROLE_USER');
-    expect(accountDds[2]).toBe('en');
-    // Created carries the date AND its age, e.g. "January 1, 2026 (211 days
-    // ago)" — the day count moves with the clock, so only the stable parts
-    // are pinned here.
-    expect(accountDds[3]).toContain('January 1, 2026');
-    expect(accountDds[3]).toContain('ago');
-    expect(accountDds[4]).toBe('January 2, 2026');
-    expect(accountDds[5]).toBe('google');
-
-    // The status dt/dd pair renders as a badge keyed by status, matching the
-    // list page's own status badge, not bare text.
-    const statusBadge = element
-      .querySelector('.card.account dd')
-      ?.querySelector('.badge') as HTMLElement;
-    expect(statusBadge).not.toBeNull();
-    expect(statusBadge.getAttribute('data-s')).toBe('active');
-
-    // Activity card: a present login next to an absent refresh — proves the
-    // two date fields, and their "never" fallbacks, are not interchangeable.
-    const activityDds = cellTexts(element, '.card.activity dd');
-    expect(activityDds[0]).toBe('July 29, 2026');
-    expect(activityDds[1]).toBe('never');
-    expect(element.querySelector('.card.activity .flag')).toBeNull();
-
-    // Footprint card: feedsCount (2) and tagsCount (1) are different numbers
-    // on purpose, so a swap between them is visible.
-    const footprintPs = cellTexts(element, '.card.footprint p');
-    expect(footprintPs[0]).toBe('2 of 500 feeds');
-    expect(footprintPs[1]).toBe('1 tags');
-    expect(footprintPs[2]).toBe('1 not refreshed recently');
-    expect(element.textContent).toContain('Limits');
-    expect(element.textContent).toContain('No trial');
-
-    // The feed row: name, tag chip and a labelled, non-dash freshness date.
-    // The label must be real (visually hidden) TEXT in the accessible content
-    // — not an aria-label/title attribute on a plain <span>, which ARIA
-    // forbids naming (role=generic) and most screen readers ignore.
-    const feedRow = element.querySelector('.rows li.feed') as HTMLElement;
-    expect(feedRow.querySelector('.name')?.textContent).toContain('Ars Technica');
-    expect(feedRow.querySelector('.chip')?.textContent).toContain('Tech');
-    const freshness = feedRow.querySelector('.count') as HTMLElement;
-    const freshnessLabel = freshness.querySelector('.sr-only') as HTMLElement;
-    expect(freshnessLabel.textContent?.trim()).toBe('Last refresh:');
-    expect(freshness.textContent?.replace(/\s+/g, ' ').trim()).toBe('Last refresh: July 30, 2026');
+    expect(root.querySelector('app-admin-user-header h2')?.textContent).toContain(
+      'detailed@example.com',
+    );
+    expect(groupTitles(root)).toEqual(['Limits', 'Account', 'Danger zone']);
+    expect(group(root, 'Limits').querySelector('app-admin-user-limits')).not.toBeNull();
+    const headings = Array.from(root.querySelectorAll('h2, h3'), (heading) =>
+      (heading.textContent ?? '').trim(),
+    );
+    expect(headings).not.toContain('Tags');
+    expect(headings).not.toContain('Feeds');
   });
 
-  it('renders dormant only when the server says so', () => {
-    const dormantDetail = { ...detail, footprint: { ...detail.footprint, dormant: true } };
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(dormantDetail);
-    fixture.detectChanges();
+  it('shows the account dates in full, each in its own row', () => {
+    const { root } = mountLoaded();
 
-    const flag = fixture.nativeElement.querySelector('.card.activity .flag');
-    expect(flag).not.toBeNull();
-    expect(flag.textContent).toContain('Dormant');
-  });
-
-  it('renders a feed that has never been fetched with an explicit "never", not a dash', () => {
-    const neverFetched = {
-      ...detail,
-      subscriptions: [{ ...detail.subscriptions[0], lastFetchedAt: null }],
-    };
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(neverFetched);
-    fixture.detectChanges();
-
-    const freshness = fixture.nativeElement.querySelector('.rows li.feed .count') as HTMLElement;
-    const normalised = freshness.textContent?.replace(/\s+/g, ' ').trim();
-    expect(normalised).toBe('Last refresh: never');
-    expect(normalised).not.toContain('—');
+    expect(rowValues(root, 'Account')).toEqual({
+      Registered: 'January 1, 2026',
+      Approved: 'January 2, 2026',
+      'Last login': 'July 29, 2026',
+      'Last refresh': 'never',
+      'Sign-in method': 'password · google',
+    });
   });
 
   it('renders "never" instead of a dash when the account has not yet been approved', () => {
-    const neverApproved = { ...detail, user: { ...detail.user, approvedAt: null } };
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(neverApproved);
-    fixture.detectChanges();
+    const { root } = mountLoaded({ user: { ...detail.user, approvedAt: null } });
 
-    const approvedDd = fixture.nativeElement.querySelectorAll('.card.account dd')[4] as HTMLElement;
-    expect(approvedDd.textContent?.trim()).toBe('never');
-    expect(approvedDd.textContent?.trim()).not.toBe('—');
+    expect(rowValues(root, 'Account')['Approved']).toBe('never');
   });
 
-  it('falls back to the feed URL when neither the feed title nor a custom title is set', () => {
-    const untitled = {
-      ...detail,
-      subscriptions: [
-        {
-          ...detail.subscriptions[0],
-          title: null,
-          customTitle: null,
-          url: 'https://example.test/never-fetched.xml',
-        },
-      ],
-    };
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(untitled);
-    fixture.detectChanges();
+  it('lists sign-in methods only when the account has some', () => {
+    const { root } = mountLoaded({ user: { ...detail.user, identities: [] } });
 
-    const name = fixture.nativeElement.querySelector('.rows li.feed .name') as HTMLElement;
-    expect(name.textContent?.trim()).toBe('https://example.test/never-fetched.xml');
-  });
-
-  it('shows the custom title as the name and the real feed title alongside it, when both exist', () => {
-    const renamed = {
-      ...detail,
-      subscriptions: [{ ...detail.subscriptions[0], customTitle: 'My Ars Feed' }],
-    };
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(renamed);
-    fixture.detectChanges();
-
-    const row = fixture.nativeElement.querySelector('.rows li.feed') as HTMLElement;
-    expect(row.querySelector('.name')?.textContent?.trim()).toBe('My Ars Feed');
-    // The real feed title must still be visible somewhere in the row — not
-    // just carried in data and dropped from the render, which is the bug
-    // this test guards against.
-    expect(row.querySelector('.original')?.textContent).toContain('Ars Technica');
-  });
-
-  it('does not render an "original title" row when the feed has no custom title', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
-
-    const row = fixture.nativeElement.querySelector('.rows li.feed') as HTMLElement;
-    expect(row.querySelector('.original')).toBeNull();
-  });
-
-  it('renders the subscribed-on date for every feed row', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
-
-    const row = fixture.nativeElement.querySelector('.rows li.feed') as HTMLElement;
-    const subscribed = row.querySelector('.subscribed') as HTMLElement;
-    // subscriptions[0].createdAt is 2026-02-01T09:00:00+00:00 in the fixture.
-    expect(subscribed.textContent).toContain('February 1, 2026');
-  });
-
-  it("renders a subscription's tag chip with the tag's own icon, matching the Tags list above it", () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-
-    // Both the Tags-list glyph and the feed-row chip glyph must render the
-    // icon (a <span class="material-symbols-outlined">memory</span>), not a
-    // plain colour dot — they describe the same tag and must look the same.
-    const tagsListGlyph = element.querySelector('.rows li .material-symbols-outlined');
-    const feedChipGlyph = element.querySelector('.rows li.feed .chip .material-symbols-outlined');
-    expect(tagsListGlyph?.textContent?.trim()).toBe('memory');
-    expect(feedChipGlyph?.textContent?.trim()).toBe('memory');
-  });
-
-  it('keeps the tags and subscriptions in the order the API returned them', () => {
-    const scrambled = {
-      ...detail,
-      tags: [
-        { id: 3, name: 'Zulu', color: '#112233', icon: null, position: 0, feedsCount: 2 },
-        { id: 4, name: 'Anemone', color: '#445566', icon: null, position: 1, feedsCount: 1 },
-      ],
-      subscriptions: [
-        { ...detail.subscriptions[0], id: 5, title: 'Second Shelf', tags: [] },
-        { ...detail.subscriptions[0], id: 6, title: 'Aardvark Weekly', tags: [] },
-      ],
-    };
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(scrambled);
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-
-    // Neither name is alphabetically first in both lists at once, so a stray
-    // sort — or a reversal — of either list changes what is asserted here.
-    const tagNames = Array.from(element.querySelectorAll('.rows li .name')).map((node) =>
-      node.textContent?.trim(),
-    );
-    expect(tagNames[0]).toBe('Zulu');
-    expect(tagNames[1]).toBe('Anemone');
-
-    const feedNames = Array.from(element.querySelectorAll('.rows li.feed .name')).map((node) =>
-      node.textContent?.trim(),
-    );
-    expect(feedNames[0]).toBe('Second Shelf');
-    expect(feedNames[1]).toBe('Aardvark Weekly');
-  });
-
-  it('renders empty states when the account has no tags and no feeds', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush({
-      ...detail,
-      footprint: { ...detail.footprint, feedsCount: 0, tagsCount: 0 },
-      tags: [],
-      subscriptions: [],
-    });
-    fixture.detectChanges();
-
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('This account has no tags.');
-    expect(text).toContain('This account has no feeds.');
-  });
-
-  it('shows an active trial with the days remaining', () => {
-    const trialEndsAt = new Date(Date.now() + 5 * 86_400_000).toISOString();
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush({
-      ...detail,
-      limits: { ...detail.limits, trialEndsAt },
-    });
-    fixture.detectChanges();
-
-    const line = fixture.nativeElement.querySelector('[data-testid="trial-status"]') as HTMLElement;
-    // Pinned to the exact interpolated fragment, not a bare "5" — the
-    // footprint card also renders "2 of 500 feeds", and toContain('5') would
-    // pass off that "500" alone, hiding an off-by-one in trialDaysLeft().
-    expect(line.textContent).toContain('(5 days left)');
-  });
-
-  it('shows that a suspended account was ended by its trial', () => {
-    const trialEndsAt = new Date(Date.now() - 86_400_000).toISOString();
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush({
-      ...detail,
-      user: { ...detail.user, status: 'suspended' },
-      limits: { ...detail.limits, trialEndsAt },
-    });
-    fixture.detectChanges();
-
-    const flagLine = fixture.nativeElement.querySelector('.card.footprint .flag') as HTMLElement;
-    expect(flagLine).not.toBeNull();
-    expect(flagLine.textContent).toContain('Suspended');
-    expect(flagLine.textContent).toContain('trial ended');
-  });
-
-  it('starts a trial through the API', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
-
-    const daysInput = fixture.nativeElement.querySelectorAll(
-      '.limit-control input[type="number"]',
-    )[0] as HTMLInputElement;
-    daysInput.value = '30';
-    daysInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    const startButton = Array.from(
-      fixture.nativeElement.querySelectorAll('.limit-control button'),
-    ).find(
-      (button) => (button as HTMLElement).textContent?.trim() === 'Start trial',
-    ) as HTMLButtonElement;
-    startButton.click();
-
-    const testRequest = ctrl.expectOne('https://api.test/api/admin/users/7/trial');
-    expect(testRequest.request.method).toBe('POST');
-    expect(testRequest.request.body).toEqual({ days: 30 });
-    testRequest.flush({ status: 'active', trialEndsAt: null });
-
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-  });
-
-  it('saves a max-feeds override through the API', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
-
-    const maxFeedsInput = fixture.nativeElement.querySelectorAll(
-      '.limit-control input[type="number"]',
-    )[1] as HTMLInputElement;
-    maxFeedsInput.value = '42';
-    maxFeedsInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    const saveButton = Array.from(
-      fixture.nativeElement.querySelectorAll('.limit-control button'),
-    ).find((button) => (button as HTMLElement).textContent?.trim() === 'Save') as HTMLButtonElement;
-    saveButton.click();
-
-    const testRequest = ctrl.expectOne('https://api.test/api/admin/users/7/subscription-limit');
-    expect(testRequest.request.method).toBe('PUT');
-    expect(testRequest.request.body).toEqual({ maxSubscriptions: 42 });
-    testRequest.flush({ maxSubscriptions: 42 });
-
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
+    expect(Object.keys(rowValues(root, 'Account'))).toEqual([
+      'Registered',
+      'Approved',
+      'Last login',
+      'Last refresh',
+    ]);
   });
 
   it('formats every date in the active UI language via Intl, not a fixed locale', () => {
     const fixture = mount(99, '7', 'de');
     ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
     fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const root = fixture.nativeElement as HTMLElement;
 
-    const accountDds = element.querySelectorAll('.card.account dd');
-    expect(accountDds[3]?.textContent).toContain('1. Januar 2026');
-    expect(accountDds[3]?.textContent).toContain('vor');
-    expect(accountDds[4]?.textContent?.trim()).toBe('2. Januar 2026');
-    const activityDds = element.querySelectorAll('.card.activity dd');
-    expect(activityDds[0]?.textContent?.trim()).toBe('29. Juli 2026');
-    // The German "never" is a different string from the English one, so this
-    // also proves the fallback branch (not just formatDate) follows the
-    // active language, rather than merely being an untranslated literal.
-    expect(activityDds[1]?.textContent?.trim()).toBe('nie');
+    const values = Object.values(rowValues(root, 'Konto'));
+    expect(values.slice(0, 4)).toEqual([
+      '1. Januar 2026',
+      '2. Januar 2026',
+      '29. Juli 2026',
+      'nie',
+    ]);
   });
 
   it('shows an error banner instead of a blank screen when the account does not exist', () => {
@@ -430,10 +197,12 @@ describe('AdminUserDetailComponent', () => {
         { status: 404, statusText: 'Not Found' },
       );
     fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
 
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Not found');
-    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    expect(groupTitles(root)).toEqual(['Account details']);
+    expect(group(root, 'Account details').querySelector('[role="alert"]')?.textContent).toContain(
+      'Not found',
+    );
   });
 
   it('retries the load when the load-error banner action is clicked', () => {
@@ -453,13 +222,8 @@ describe('AdminUserDetailComponent', () => {
     ctrl.expectOne('https://api.test/api/admin/users/404404').flush(detail);
   });
 
-  it('dismisses the action-error banner when its action is clicked', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush({
-      ...detail,
-      user: { ...detail.user, status: 'pending_approval' },
-    });
-    fixture.detectChanges();
+  it('shows a failed action above the header and dismisses it when its action is clicked', () => {
+    const { fixture, root } = mountLoaded({ user: { ...detail.user, status: 'pending_approval' } });
 
     fixture.componentInstance.act('approve');
     ctrl
@@ -470,59 +234,56 @@ describe('AdminUserDetailComponent', () => {
       );
     fixture.detectChanges();
 
-    const dismiss = fixture.nativeElement.querySelector(
-      '[role="alert"] button',
-    ) as HTMLButtonElement;
+    const banner = root.querySelector('[role="alert"]') as HTMLElement;
+    expect(banner.textContent).toContain('Gone');
+    const header = root.querySelector('app-admin-user-header') as HTMLElement;
+    expect(banner.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const dismiss = banner.querySelector('button') as HTMLButtonElement;
     expect(dismiss.textContent?.trim()).toBe('Dismiss');
     dismiss.click();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('offers Approve and Reject for a pending account, and reloads after approving', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush({
-      ...detail,
-      user: { ...detail.user, status: 'pending_approval' },
-    });
-    fixture.detectChanges();
+  it('offers Approve and Reject in the header for a pending account, and reloads after approving', () => {
+    const { root } = mountLoaded({ user: { ...detail.user, status: 'pending_approval' } });
 
-    // The badge tracks the real status, not a value hardcoded from the other
-    // fixture (which is 'active') -- a static badge would still pass every
-    // other assertion in this file.
-    const statusBadge = fixture.nativeElement.querySelector('.card.account .badge') as HTMLElement;
-    expect(statusBadge.getAttribute('data-s')).toBe('pending_approval');
+    expect(buttonLabels(root.querySelector('app-admin-user-header .actions'))).toEqual([
+      'Approve',
+      'Reject',
+    ]);
 
-    const approveButton = Array.from(fixture.nativeElement.querySelectorAll('.acts button')).find(
-      (button) => (button as HTMLElement).textContent?.trim() === 'Approve',
-    ) as HTMLButtonElement | undefined;
-    expect(approveButton).toBeDefined();
-
-    fixture.componentInstance.act('approve');
+    const approve = root.querySelector('app-admin-user-header .actions button') as HTMLElement;
+    approve.click();
     ctrl.expectOne('https://api.test/api/admin/users/7/approve').flush({ status: 'active' });
     ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
   });
 
-  it("hides every status action on the admin's own row, even though the DOM would otherwise show one", () => {
-    const fixture = mount(7); // currentId === detail.user.id, status 'active'
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
+  it('offers Suspend in the header for an active account', () => {
+    const { root } = mountLoaded();
 
-    expect(fixture.nativeElement.querySelectorAll('.acts button').length).toBe(0);
+    expect(buttonLabels(root.querySelector('app-admin-user-header .actions'))).toEqual(['Suspend']);
+  });
+
+  it("hides the Danger zone delete row on the admin's own account", () => {
+    const { root } = mountLoaded({}, 7);
+
+    expect(groupTitles(root)).toEqual(['Limits', 'Account']);
+    expect(buttonLabels(root)).not.toContain('Delete account…');
+  });
+
+  it("leaves no account action on the admin's own account but the limits", () => {
+    const { root } = mountLoaded({}, 7);
+
+    expect(buttonLabels(root.querySelector('app-admin-user-header'))).toEqual([]);
   });
 
   it('suspends only after the confirm dialog is confirmed, for an account that is not the admin', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
+    const { root } = mountLoaded();
 
-    const suspendButton = Array.from(fixture.nativeElement.querySelectorAll('.acts button')).find(
-      (button) => (button as HTMLElement).textContent?.trim() === 'Suspend',
-    ) as HTMLButtonElement | undefined;
-    expect(suspendButton).toBeDefined();
-
-    fixture.componentInstance.confirmThenAct('suspend');
+    (root.querySelector('app-admin-user-header .actions button') as HTMLElement).click();
     expect(dialogOpen).toHaveBeenCalled();
     ctrl.expectNone('https://api.test/api/admin/users/7/suspend');
 
@@ -532,40 +293,27 @@ describe('AdminUserDetailComponent', () => {
   });
 
   it('does nothing when the confirm dialog is cancelled', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
+    const { fixture } = mountLoaded();
 
     fixture.componentInstance.confirmThenAct('suspend');
     dialogClosed.next(false);
     ctrl.expectNone('https://api.test/api/admin/users/7/suspend');
   });
 
-  it('offers Delete in the action row for a rejected account', () => {
-    const fixture = mount();
-    // 'rejected' leaves canApprove() true (status !== 'active'), so this also
-    // proves Delete does not depend on any one status action being offered.
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush({
-      ...detail,
-      user: { ...detail.user, status: 'rejected' },
-    });
-    fixture.detectChanges();
+  it('offers Delete in the Danger zone for a rejected account', () => {
+    const { root } = mountLoaded({ user: { ...detail.user, status: 'rejected' } });
 
-    const deleteButton = Array.from(fixture.nativeElement.querySelectorAll('.acts button')).find(
-      (button) => (button as HTMLElement).textContent?.trim() === 'Delete account',
-    ) as HTMLButtonElement | undefined;
-    expect(deleteButton).toBeDefined();
+    expect(rowValues(root, 'Danger zone')).toEqual({ 'Delete account': 'Delete account…' });
+    expect(group(root, 'Danger zone').textContent).toContain(
+      'Removes the account and everything it owns. This cannot be undone.',
+    );
   });
 
   it('deletes the account and returns to the user list once confirmed', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
+    const { root } = mountLoaded();
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    const router = TestBed.inject(Router);
-    const navigate = jest.spyOn(router, 'navigate').mockResolvedValue(true);
-
-    fixture.componentInstance.confirmThenDelete();
+    (group(root, 'Danger zone').querySelector('button') as HTMLElement).click();
     dialogClosed.next(true);
 
     const request = ctrl.expectOne('https://api.test/api/admin/users/7');
@@ -576,64 +324,71 @@ describe('AdminUserDetailComponent', () => {
   });
 
   it('passes the account email as the required confirmation text', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
+    const { fixture } = mountLoaded();
 
     fixture.componentInstance.confirmThenDelete();
 
-    // dialogOpen is declared with a no-argument implementation above (it only
-    // needs to return `{ closed }` for every other test), so its inferred
-    // mock-call type is the empty tuple; the config Dialog.open is actually
-    // called with is asserted through here instead.
+    // dialogOpen's no-argument mock types its calls as the empty tuple.
     const [, config] = dialogOpen.mock.calls.at(-1) as unknown as [unknown, { data: ConfirmData }];
     expect(config.data.requireText).toBe('detailed@example.com');
     expect(config.data.confirmLabel).toBe('Delete account');
   });
 
   it('does not delete the account when the confirm dialog is cancelled', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
-    fixture.detectChanges();
+    const { fixture } = mountLoaded();
 
     fixture.componentInstance.confirmThenDelete();
     dialogClosed.next(false);
     ctrl.expectNone('https://api.test/api/admin/users/7');
   });
 
-  it('shows skeleton rows instead of a spinner while the account loads', () => {
-    const fixture = mount();
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('app-skeleton')).not.toBeNull();
-    expect(element.querySelector('app-spinner')).toBeNull();
+  it('starts a trial, clears it and saves a limit through the API when the limits rows emit', () => {
+    const { fixture } = mountLoaded();
+
+    limitsRows(fixture).trialStarted.emit(30);
+    const start = ctrl.expectOne('https://api.test/api/admin/users/7/trial');
+    expect(start.request.method).toBe('POST');
+    expect(start.request.body).toEqual({ days: 30 });
+    start.flush({ status: 'active', trialEndsAt: null });
+    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
+    fixture.detectChanges();
+
+    limitsRows(fixture).trialCleared.emit();
+    const clear = ctrl.expectOne('https://api.test/api/admin/users/7/trial');
+    expect(clear.request.method).toBe('DELETE');
+    clear.flush({ status: 'active', trialEndsAt: null });
+    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
+    fixture.detectChanges();
+
+    limitsRows(fixture).limitSaved.emit(42);
+    const save = ctrl.expectOne('https://api.test/api/admin/users/7/subscription-limit');
+    expect(save.request.method).toBe('PUT');
+    expect(save.request.body).toEqual({ maxSubscriptions: 42 });
+    save.flush({ maxSubscriptions: 42 });
     ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
   });
 
-  it('renders the user, their tags and their feeds as three settings groups', () => {
-    const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
+  it('shows a failed limits action in the action banner', () => {
+    const { fixture, root } = mountLoaded();
+
+    limitsRows(fixture).limitSaved.emit(null);
+    ctrl
+      .expectOne('https://api.test/api/admin/users/7/subscription-limit')
+      .flush(
+        { type: 'about:blank', title: 'Too low', status: 422 },
+        { status: 422, statusText: 'Unprocessable' },
+      );
     fixture.detectChanges();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('app-settings-group').length,
-    ).toBe(3);
+
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Too low');
   });
 
-  it("projects the account actions into the group's header, not its panel", () => {
+  it('shows skeleton rows under the generic title while the account loads', () => {
     const fixture = mount();
-    ctrl.expectOne('https://api.test/api/admin/users/7').flush({
-      ...detail,
-      user: { ...detail.user, status: 'pending_approval' },
-    });
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
-
-    // `groupActions` only projects from a direct child of app-settings-group:
-    // one `@if` level deep is tolerated, two silently drop the content out of
-    // `.g-head` and into the panel instead. Asserting the buttons live inside
-    // `.g-head .acts` -- not merely that `.acts` exists somewhere on the page
-    // -- is what catches that regression.
-    const actionsInHead = element.querySelectorAll('.g-head .acts app-button');
-    expect(actionsInHead.length).toBeGreaterThan(0);
-    expect(element.querySelector('.g-head .acts')?.textContent).toContain('Approve');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(groupTitles(root)).toEqual(['Account details']);
+    expect(root.querySelector('app-skeleton')).not.toBeNull();
+    expect(root.querySelector('app-spinner')).toBeNull();
+    ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
   });
 });
