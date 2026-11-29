@@ -194,6 +194,7 @@ final class LinkArticleReaderTest extends DbTestCase
         self::assertSame('A talk', $result->title);
         self::assertSame('YouTube', $result->siteName);
         self::assertSame(self::PLAYER_LINK . '<p>Said &lt;first&gt; &amp; more</p>', $result->contentHtml);
+        self::assertSame('Said <first> & more', $result->excerpt);
         self::assertNull($result->preview);
     }
 
