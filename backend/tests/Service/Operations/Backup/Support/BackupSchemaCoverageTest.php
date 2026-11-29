@@ -123,7 +123,7 @@ final class BackupSchemaCoverageTest extends DbTestCase
             'totals', 'totals.entries', 'totals.entryStates',
         ],
         BackupSchema::KIND_FOOTER => [
-            'counts', 'counts.tag', 'counts.savedSearch', 'counts.feed', 'counts.subscription',
+            'counts', 'counts.tag', 'counts.label', 'counts.savedSearch', 'counts.feed', 'counts.subscription',
             'counts.entry', 'counts.entryState', 'counts.entryShare',
         ],
     ];
@@ -368,8 +368,6 @@ final class BackupSchemaCoverageTest extends DbTestCase
         ],
         Label::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
-            'position' => 'A label travels by name on the marks that carry it; a restore creates the labels it '
-                . 'lacks at the end of the list, in the order the file meets them.',
         ],
     ];
 

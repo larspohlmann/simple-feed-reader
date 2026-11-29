@@ -73,6 +73,75 @@ final class LabelOrderingTest extends DbTestCase
         $this->ordering()->reorder($user, [$first->requireId(), $first->requireId()]);
     }
 
+    public function testOrderRestoredPutsListedFirstThenTheRestAlphabetically(): void
+    {
+        $user = $this->user('label-restored-order@example.com');
+        $this->label($user, 'beta', 0);
+        $this->label($user, 'Alpha', 1);
+        $this->label($user, 'Zed', 2);
+
+        $this->ordering()->orderRestored($user, ['Zed']);
+
+        self::assertSame(['Zed', 'Alpha', 'beta', 'Read later'], $this->reloadedNames($user));
+        self::assertSame([0, 1, 2, 3], $this->reloadedPositions($user));
+    }
+
+    public function testOrderRestoredOrdersCaseOnlyTwinsById(): void
+    {
+        $user = $this->user('label-restored-twins@example.com');
+        $this->label($user, 'b', 0);
+        $this->label($user, 'a', 1);
+        $this->label($user, 'A', 2);
+
+        $this->ordering()->orderRestored($user, []);
+
+        self::assertSame(['a', 'A', 'b', 'Read later'], $this->reloadedNames($user));
+    }
+
+    public function testOrderRestoredCreatesAListedNameTheAccountLacks(): void
+    {
+        $user = $this->user('label-restored-new@example.com');
+        $this->label($user, 'Old', 0);
+
+        $this->ordering()->orderRestored($user, ['New', 'Old']);
+
+        self::assertSame(['New', 'Old', 'Read later'], $this->reloadedNames($user));
+    }
+
+    public function testOrderRestoredResolvesARepeatedOrCaseShiftedNameToOneLabelAtItsFirstPlace(): void
+    {
+        $user = $this->user('label-restored-repeat@example.com');
+        $this->label($user, 'Work', 0);
+        $this->label($user, 'Home', 1);
+
+        $this->ordering()->orderRestored($user, ['Home', 'work', 'HOME', 'Work']);
+
+        self::assertSame(['Home', 'Work', 'Read later'], $this->reloadedNames($user));
+        self::assertSame([0, 1, 2], $this->reloadedPositions($user));
+    }
+
+    /** @return list<string> */
+    private function reloadedNames(User $user): array
+    {
+        $this->entityManager->clear();
+
+        return array_map(
+            static fn (Label $label): string => $label->getName(),
+            $this->labels()->findForUser($user->requireId()),
+        );
+    }
+
+    /** @return list<int> */
+    private function reloadedPositions(User $user): array
+    {
+        $this->entityManager->clear();
+
+        return array_map(
+            static fn (Label $label): int => $label->getPosition(),
+            $this->labels()->findForUser($user->requireId()),
+        );
+    }
+
     private function label(User $user, string $name, int $position): Label
     {
         $label = new Label($user, $name);

@@ -18,6 +18,7 @@ final readonly class LabelOrdering
         private LabelRepository $labels,
         private ExactSetGuard $exactSet,
         private PositionReorderer $reorderer,
+        private LabelEditor $editor,
     ) {
     }
 
@@ -27,6 +28,37 @@ final readonly class LabelOrdering
         $byId = $this->ownedLabelsById($user);
         $this->exactSet->assertPermutation($orderedLabelIds, array_keys($byId), self::ALL_LABELS_MESSAGE);
         $this->reorderer->reorder($orderedLabelIds, $byId);
+    }
+
+    /**
+     * A restore's order: the listed names first, a name the account lacks created, then every other label
+     * alphabetically. A name listed twice, in any case, keeps its first place.
+     *
+     * @param list<string> $namesInOrder
+     */
+    public function orderRestored(User $user, array $namesInOrder): void
+    {
+        $listed = [];
+        foreach ($namesInOrder as $name) {
+            $label = $this->editor->ensureNamed($user, $name);
+            $listed[$label->requireId()] ??= $label;
+        }
+
+        $byId = $listed + self::alphabetically(array_diff_key($this->ownedLabelsById($user), $listed));
+        $this->reorderer->reorder(array_keys($byId), $byId);
+    }
+
+    /**
+     * @param array<int, Label> $byId
+     *
+     * @return array<int, Label>
+     */
+    private static function alphabetically(array $byId): array
+    {
+        uksort($byId, static fn (int $leftId, int $rightId): int => [mb_strtolower($byId[$leftId]->getName()), $leftId]
+            <=> [mb_strtolower($byId[$rightId]->getName()), $rightId]);
+
+        return $byId;
     }
 
     /** @return array<int, Label> */

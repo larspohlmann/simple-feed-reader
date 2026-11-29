@@ -8,6 +8,7 @@ use App\Entity\Feed;
 use App\Entity\InclusionSwitches;
 use App\Entity\User;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
+use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Library\Tag\Factory\TagFactory;
 use App\Service\Operations\Backup\Dto\FeedLine;
@@ -17,21 +18,25 @@ use App\Service\Operations\Backup\Exception\BackupLoadFailedException;
 use App\Service\Operations\Backup\Factory\RestoredFoundationFactory;
 use App\Service\Operations\Backup\Pass\RestoreLoadPass;
 use App\Service\Operations\Backup\RestoreFeeds\RestoreFeedsInterface;
+use App\Tests\DbTestCase;
+use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\UnsavedUserSettings;
 use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\ORM\EntityManagerInterface;
-use PHPUnit\Framework\TestCase;
 use Symfony\Component\String\Slugger\AsciiSlugger;
 
 /**
  * Pins the one-query feed lookup, and the flush wrap no file content can reach: pass 1 refuses duplicates, so only a
- * driver failure is left, which a fake EntityManager whose flush() throws stands in for.
+ * driver failure is left, which a fake EntityManager whose flush() throws stands in for. The label order runs on the
+ * real database, so a run that reaches it needs a saved user.
  */
-final class RestoreLoadPassTest extends TestCase
+final class RestoreLoadPassTest extends DbTestCase
 {
+    use SeedsUsers;
+
     public function testTheFeedLookupRunsOnceForTheWholeFileAndCreatesWhatItMisses(): void
     {
-        $user = new User('one-lookup@example.com', new \DateTimeImmutable('2026-08-01'));
+        $user = $this->user('one-lookup@example.com');
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $feeds = $this->createMock(RestoreFeedsInterface::class);
         $feeds->expects($this->once())
@@ -44,6 +49,7 @@ final class RestoreLoadPassTest extends TestCase
             $this->savedSearchSlug(),
             self::rows(),
             UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
         );
 
         $result = $pass->run($user, (function () {
@@ -59,7 +65,7 @@ final class RestoreLoadPassTest extends TestCase
 
     public function testFeedsWithNoSubscriptionAreStillResolvedAtTheFinalFlush(): void
     {
-        $user = new User('feeds-only@example.com', new \DateTimeImmutable('2026-08-01'));
+        $user = $this->user('feeds-only@example.com');
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $feeds = $this->createMock(RestoreFeedsInterface::class);
         $feeds->expects($this->once())
@@ -72,6 +78,7 @@ final class RestoreLoadPassTest extends TestCase
             $this->savedSearchSlug(),
             self::rows(),
             UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
         );
 
         // No subscription line ever runs, so loadSubscription() never gets a
@@ -122,6 +129,7 @@ final class RestoreLoadPassTest extends TestCase
             $this->savedSearchSlug(),
             self::rows(),
             UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
+            $this->labelOrdering(),
         );
 
         $this->expectException(BackupLoadFailedException::class);
@@ -138,6 +146,7 @@ final class RestoreLoadPassTest extends TestCase
             $this->savedSearchSlug(),
             self::rows(),
             UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
+            $this->labelOrdering(),
         );
 
         try {
@@ -151,6 +160,14 @@ final class RestoreLoadPassTest extends TestCase
                 $exception->getPrevious()?->getMessage(),
             );
         }
+    }
+
+    private function labelOrdering(): LabelOrdering
+    {
+        $ordering = self::getContainer()->get(LabelOrdering::class);
+        self::assertInstanceOf(LabelOrdering::class, $ordering);
+
+        return $ordering;
     }
 
     private function dbalException(): DbalException

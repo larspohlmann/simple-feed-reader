@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\Feed;
+use App\Entity\Label;
 use App\Entity\RecommendationPoolLimits;
 use App\Entity\RecommendationSettings;
 use App\Entity\RecommendationSettingsValues;
@@ -152,7 +153,7 @@ final class AccountBackupExporterTest extends DbTestCase
             array_column($entriesPart, 'kind'),
         );
         self::assertSame(
-            ['header', 'account', 'tag', 'savedSearch', 'feed', 'subscription', 'footer'],
+            ['header', 'account', 'tag', 'label', 'savedSearch', 'feed', 'subscription', 'footer'],
             array_column($foundationPart, 'kind'),
         );
 
@@ -162,17 +163,17 @@ final class AccountBackupExporterTest extends DbTestCase
         self::assertSame('de', $foundationPart[1]['locale']);
         self::assertSame('Tech', $foundationPart[2]['name']);
         self::assertSame(1, $foundationPart[2]['position']);
-        self::assertSame('savedSearch', $foundationPart[3]['kind']);
-        self::assertSame('climate policy', $foundationPart[3]['term']);
-        self::assertTrue($foundationPart[3]['wholeWord']);
-        self::assertFalse($foundationPart[3]['phrase']);
-        self::assertSame(3, $foundationPart[3]['position']);
-        self::assertSame('https://one.example/feed.xml', $foundationPart[4]['url']);
-        self::assertArrayNotHasKey('etag', $foundationPart[4]);
-        self::assertArrayNotHasKey('status', $foundationPart[4]);
-        self::assertSame('My One', $foundationPart[5]['customTitle']);
-        self::assertSame(4, $foundationPart[5]['position']);
-        self::assertSame([['name' => 'Tech', 'position' => 3]], $foundationPart[5]['tags']);
+        self::assertSame('savedSearch', $foundationPart[4]['kind']);
+        self::assertSame('climate policy', $foundationPart[4]['term']);
+        self::assertTrue($foundationPart[4]['wholeWord']);
+        self::assertFalse($foundationPart[4]['phrase']);
+        self::assertSame(3, $foundationPart[4]['position']);
+        self::assertSame('https://one.example/feed.xml', $foundationPart[5]['url']);
+        self::assertArrayNotHasKey('etag', $foundationPart[5]);
+        self::assertArrayNotHasKey('status', $foundationPart[5]);
+        self::assertSame('My One', $foundationPart[6]['customTitle']);
+        self::assertSame(4, $foundationPart[6]['position']);
+        self::assertSame([['name' => 'Tech', 'position' => 3]], $foundationPart[6]['tags']);
         self::assertSame('guid-1', $entriesPart[1]['guid']);
         self::assertSame(hash('sha256', 'guid-1'), $entriesPart[1]['guidHash']);
         self::assertSame('<p>body</p>', $entriesPart[1]['contentHtml']);
@@ -182,14 +183,14 @@ final class AccountBackupExporterTest extends DbTestCase
         self::assertSame('2026-08-04T00:00:00+00:00', $entriesPart[3]['sharedAt']);
         self::assertSame(
             [
-                'tag' => 0, 'savedSearch' => 0, 'feed' => 0, 'subscription' => 0,
+                'tag' => 0, 'label' => 0, 'savedSearch' => 0, 'feed' => 0, 'subscription' => 0,
                 'entry' => 1, 'entryState' => 1, 'entryShare' => 1,
             ],
             self::footerOf($entriesPart)['counts'],
         );
         self::assertSame(
             [
-                'tag' => 1, 'savedSearch' => 1, 'feed' => 1, 'subscription' => 1,
+                'tag' => 1, 'label' => 1, 'savedSearch' => 1, 'feed' => 1, 'subscription' => 1,
                 'entry' => 0, 'entryState' => 0, 'entryShare' => 0,
             ],
             self::footerOf($foundationPart)['counts'],
@@ -452,6 +453,39 @@ final class AccountBackupExporterTest extends DbTestCase
         );
     }
 
+    public function testEveryLabelIsWrittenInTheReadersOrderWithItsPosition(): void
+    {
+        $user = $this->makeUser('export-labels@example.com');
+        foreach ($this->entityManager->getRepository(Label::class)->findBy(['user' => $user]) as $defaultLabel) {
+            $this->entityManager->remove($defaultLabel);
+        }
+        $this->persistLabel($user, 'Alpha', 1);
+        $this->persistLabel($user, 'Beta', 0);
+        $this->entityManager->flush();
+
+        $parts = $this->decodedParts($user);
+
+        self::assertCount(1, $parts);
+        $labelLines = array_values(array_filter($parts[0], static fn (array $line): bool => 'label' === $line['kind']));
+        self::assertSame(
+            [
+                ['kind' => 'label', 'name' => 'Beta', 'position' => 0],
+                ['kind' => 'label', 'name' => 'Alpha', 'position' => 1],
+            ],
+            $labelLines,
+        );
+        $counts = self::footerOf($parts[0])['counts'];
+        self::assertIsArray($counts);
+        self::assertSame(2, $counts['label']);
+    }
+
+    private function persistLabel(User $user, string $name, int $position): void
+    {
+        $label = new Label($user, $name);
+        $label->setPosition($position);
+        $this->entityManager->persist($label);
+    }
+
     public function testAnAccountWithNoEntriesYieldsOnlyTheFoundation(): void
     {
         $user = $this->makeUser('export-no-entries@example.com');
@@ -608,15 +642,15 @@ final class AccountBackupExporterTest extends DbTestCase
         [$entriesPart, $foundationPart] = $this->decodedParts($user);
 
         $rss = 'https://bsky.app/profile/' . BlueskyProfiles::RUSTY . '/rss';
-        $feedLine = $foundationPart[3];
+        $feedLine = $foundationPart[4];
         self::assertSame(
             ['feed', $rss, SourceFormat::XML],
             [$feedLine['kind'], $feedLine['url'], $feedLine['sourceFormat']],
         );
         self::assertSame($rss, FeedLine::fromLine($feedLine)->url);
-        self::assertSame($rss, $foundationPart[4]['feedUrl']);
-        self::assertSame('Rusty, the person', $foundationPart[4]['customTitle']);
-        self::assertSame([['name' => 'People', 'position' => 0]], $foundationPart[4]['tags']);
+        self::assertSame($rss, $foundationPart[5]['feedUrl']);
+        self::assertSame('Rusty, the person', $foundationPart[5]['customTitle']);
+        self::assertSame([['name' => 'People', 'position' => 0]], $foundationPart[5]['tags']);
         self::assertSame($rss, $entriesPart[1]['feedUrl']);
         $exported = json_encode([$entriesPart, $foundationPart], \JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString('social:', $exported);
@@ -636,7 +670,7 @@ final class AccountBackupExporterTest extends DbTestCase
         $foundationPart = $this->decodedParts($user)[0];
 
         self::assertSame(
-            ['header', 'account', 'feed', 'subscription', 'footer'],
+            ['header', 'account', 'label', 'feed', 'subscription', 'footer'],
             array_column($foundationPart, 'kind'),
         );
     }

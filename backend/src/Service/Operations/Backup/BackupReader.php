@@ -12,6 +12,7 @@ use App\Service\Operations\Backup\Dto\EntryShareLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
 use App\Service\Operations\Backup\Dto\FooterLine;
+use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Dto\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
@@ -33,6 +34,7 @@ final readonly class BackupReader
 
     private const array COUNTED_KINDS = [
         BackupSchema::KIND_TAG,
+        BackupSchema::KIND_LABEL,
         BackupSchema::KIND_SAVED_SEARCH,
         BackupSchema::KIND_FEED,
         BackupSchema::KIND_SUBSCRIPTION,
@@ -206,6 +208,7 @@ final readonly class BackupReader
         return match ($kind) {
             BackupSchema::KIND_ACCOUNT => AccountLine::fromLine($decoded),
             BackupSchema::KIND_TAG => TagLine::fromLine($decoded),
+            BackupSchema::KIND_LABEL => LabelLine::fromLine($decoded),
             BackupSchema::KIND_SAVED_SEARCH => SavedSearchLine::fromLine($decoded),
             BackupSchema::KIND_FEED => FeedLine::fromLine($decoded),
             BackupSchema::KIND_SUBSCRIPTION => SubscriptionLine::fromLine($decoded),

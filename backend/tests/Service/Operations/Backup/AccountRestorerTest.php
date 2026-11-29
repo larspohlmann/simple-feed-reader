@@ -738,7 +738,7 @@ final class AccountRestorerTest extends DbTestCase
         $targetId = $target->requireId();
         $entryId = $targetRows['entry']->requireId();
         self::assertSame(
-            ['Read later', 'Work'],
+            ['Work', 'Read later'],
             array_column($this->entryLabels()->findLabelsByEntryIds($targetId, [$entryId])[$entryId] ?? [], 'name'),
         );
         self::assertSame(

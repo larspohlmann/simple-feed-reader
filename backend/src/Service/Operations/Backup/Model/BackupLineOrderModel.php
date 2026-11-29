@@ -16,13 +16,14 @@ final readonly class BackupLineOrderModel
         BackupSchema::KIND_HEADER => 0,
         BackupSchema::KIND_ACCOUNT => 1,
         BackupSchema::KIND_TAG => 2,
-        BackupSchema::KIND_SAVED_SEARCH => 3,
-        BackupSchema::KIND_FEED => 4,
-        BackupSchema::KIND_SUBSCRIPTION => 5,
-        BackupSchema::KIND_ENTRY => 6,
-        BackupSchema::KIND_ENTRY_STATE => 7,
-        BackupSchema::KIND_ENTRY_SHARE => 8,
-        BackupSchema::KIND_FOOTER => 9,
+        BackupSchema::KIND_LABEL => 3,
+        BackupSchema::KIND_SAVED_SEARCH => 4,
+        BackupSchema::KIND_FEED => 5,
+        BackupSchema::KIND_SUBSCRIPTION => 6,
+        BackupSchema::KIND_ENTRY => 7,
+        BackupSchema::KIND_ENTRY_STATE => 8,
+        BackupSchema::KIND_ENTRY_SHARE => 9,
+        BackupSchema::KIND_FOOTER => 10,
     ];
 
     private const array SINGLETON_KINDS = [

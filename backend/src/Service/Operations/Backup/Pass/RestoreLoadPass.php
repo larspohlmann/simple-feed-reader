@@ -12,9 +12,11 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
+use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
+use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Dto\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
@@ -27,8 +29,8 @@ use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * The foundation's load (settings, tags, saved searches, feeds, subscriptions), built per restore for its name => Tag
- * and url => Feed maps. It assumes a freshly reset account; entries and states belong to EntryPartRestorer.
+ * The foundation's load (settings, tags, labels, saved searches, feeds, subscriptions), built per restore for its
+ * name => Tag and url => Feed maps. It assumes a freshly reset account; entries and states belong to EntryPartRestorer.
  */
 final class RestoreLoadPass
 {
@@ -40,6 +42,9 @@ final class RestoreLoadPass
 
     /** @var list<FeedLine> held back until one lookup resolves them all */
     private array $heldFeedLines = [];
+
+    /** @var list<LabelLine> applied after the final flush, as ensureNamed() flushes on its own */
+    private array $labelLines = [];
 
     /** @var list<SavedSearch> held back until the flush that assigns their id */
     private array $loadedSavedSearches = [];
@@ -55,6 +60,7 @@ final class RestoreLoadPass
         private readonly SavedSearchSlug $slug,
         private readonly RestoredFoundationFactory $foundationFactory,
         private readonly AccountSettingsModel $accountSettings,
+        private readonly LabelOrdering $labelOrdering,
     ) {
     }
 
@@ -70,6 +76,7 @@ final class RestoreLoadPass
         $this->resolveHeldFeeds();
         $this->flush();
         $this->regenerateSavedSearchSlugs();
+        $this->orderLabels();
 
         return RestoreResultModel::fromFoundationCounts(
             tags: $this->counts['tags'],
@@ -84,6 +91,7 @@ final class RestoreLoadPass
         match (true) {
             $line instanceof AccountLine => $this->loadAccount($line),
             $line instanceof TagLine => $this->loadTag($line),
+            $line instanceof LabelLine => $this->labelLines[] = $line,
             $line instanceof SavedSearchLine => $this->loadSavedSearch($line),
             $line instanceof FeedLine => $this->holdFeed($line),
             $line instanceof SubscriptionLine => $this->loadSubscription($line),
@@ -153,6 +161,17 @@ final class RestoreLoadPass
             $this->slug->assignTo($savedSearch);
         }
         $this->flush();
+    }
+
+    /** Runs with no label line too: the labels the wipe kept then come back alphabetically. */
+    private function orderLabels(): void
+    {
+        $lines = $this->labelLines;
+        usort($lines, static fn (LabelLine $left, LabelLine $right): int => $left->position <=> $right->position);
+        $this->labelOrdering->orderRestored(
+            $this->user,
+            array_map(static fn (LabelLine $line): string => $line->name, $lines),
+        );
     }
 
     private function holdFeed(FeedLine $line): void
