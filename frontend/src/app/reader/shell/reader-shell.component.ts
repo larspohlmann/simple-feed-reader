@@ -375,7 +375,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   // Preserve the underlying list so clearing a direct search returns to it.
   onSearch(term: string): void {
     void this.router.navigate(['/'], {
-      queryParams: { q: term || null, ...entryChangeParams(null) },
+      queryParams: { q: term || null, muted: null, ...entryChangeParams(null) },
       queryParamsHandling: 'merge',
     });
   }

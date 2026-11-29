@@ -2455,6 +2455,18 @@ describe('ReaderShellComponent', () => {
       fixture.detectChanges();
       ctrl.expectNone((request) => request.url === LIST_URL);
     });
+
+    it('is left by a search, so clearing the search returns to the list, not the layer', () => {
+      const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const fixture = bootOnTag();
+
+      fixture.componentInstance.onSearch('crypto');
+
+      expect(nav).toHaveBeenCalledWith(
+        ['/'],
+        expect.objectContaining({ queryParams: expect.objectContaining({ muted: null }) }),
+      );
+    });
   });
 
   describe('selection query params (#408 follow-up)', () => {
@@ -2536,7 +2548,7 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: 'angular', entry: null, link: null },
+          queryParams: { q: 'angular', muted: null, entry: null, link: null },
           queryParamsHandling: 'merge',
         }),
       );
@@ -2551,7 +2563,7 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: null, entry: null, link: null },
+          queryParams: { q: null, muted: null, entry: null, link: null },
           queryParamsHandling: 'merge',
         }),
       );
