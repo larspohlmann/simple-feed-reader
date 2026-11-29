@@ -8,11 +8,13 @@ use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\Label;
+use App\Entity\LinkCardContent;
 use App\Entity\MutedTerm;
 use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
 use App\Enum\MutedTermKind;
+use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Enum\VoteScore;
 use App\Repository\EntryListRow;
@@ -21,6 +23,7 @@ use App\Repository\TrendingStoryListQuery;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
+use App\Service\Curation\Trending\Model\StoryHeadlineModel;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Tests\DbTestCase;
 use App\Tests\Support\EntryShareFixtures;
@@ -191,6 +194,35 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         self::assertSame($this->sortedIds([$this->members[0], $this->members[1]]), $unread);
     }
 
+    public function testMemberHeadlinesTakeEachOutletsNewestUnmutedHeadline(): void
+    {
+        $delta = $this->fixtures->feed('delta');
+        $members = [
+            $this->fixtures->entry($delta, 'Delta: older', '2031-05-14 08:00:00'),
+            $this->fixtures->entry($delta, 'Delta: newest, muted', '2031-05-14 11:00:00'),
+            $this->fixtures->entry($this->fixtures->feed('epsilon'), 'Epsilon: muted', '2031-05-14 10:00:00'),
+            $this->fixtures->entry($this->fixtures->feed('zeta'), 'Zeta', '2031-05-14 09:00:00'),
+        ];
+        $story = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 12:00:00', ...$members);
+        $this->muteEntry($this->reader, $members[1], $this->term);
+        $this->muteEntry($this->reader, $members[2], $this->term);
+
+        self::assertSame(['Zeta', 'Delta: older'], $this->headlinesOf($story));
+    }
+
+    public function testCardHeadlinesLeaveAMutedPostsCardOut(): void
+    {
+        $shown = $this->shareCard('ann', 'Port strike halts traffic', 'https://outlet.example/strike');
+        $muted = $this->shareCard('ben', 'Dockers walk out', 'https://other.example/strike');
+        $story = $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 12:00:00', [
+            [$shown, 'outlet.example'],
+            [$muted, 'other.example'],
+        ]);
+        $this->muteEntry($this->reader, $muted, $this->term);
+
+        self::assertSame(['Port strike halts traffic'], $this->headlinesOf($story));
+    }
+
     private function storyOfTheMembers(): TrendingStory
     {
         return $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', ...$this->members);
@@ -209,6 +241,28 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
                 new ReaderWindowModel($this->reader->requireId(), TrendingWindow::Day, 2, []),
                 TrendingStories::MAX_STORIES,
             ),
+        );
+    }
+
+    private function shareCard(string $account, string $cardTitle, string $cardUrl): Entry
+    {
+        return $this->fixtures->linkShare(
+            $this->fixtures->feed($account, SocialNetwork::Mastodon),
+            '2031-05-14 08:00:00',
+            new LinkCardContent($cardUrl, $cardTitle, null, null, 'Outlet'),
+        );
+    }
+
+    /** @return list<string> */
+    private function headlinesOf(TrendingStory $story): array
+    {
+        $this->fixtures->flush();
+        $stories = $this->entityManager->getRepository(TrendingStory::class);
+        self::assertInstanceOf(TrendingStoryRepository::class, $stories);
+
+        return array_map(
+            static fn (StoryHeadlineModel $headline): string => $headline->headline,
+            $stories->findMemberHeadlines($story->requireId(), 12),
         );
     }
 
