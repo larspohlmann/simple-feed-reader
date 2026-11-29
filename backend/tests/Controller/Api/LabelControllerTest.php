@@ -108,6 +108,25 @@ final class LabelControllerTest extends ApiTestCase
         self::assertSame('label_name_taken', $conflict['type']);
     }
 
+    public function testUpdateTrimsTheName(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-trim@example.com'));
+        $labelId = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+
+        $updated = $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, [
+            'name' => '  Recipes ',
+            'color' => null,
+            'icon' => null,
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['label' => ['id' => $labelId, 'name' => 'Recipes', 'color' => null, 'icon' => null]],
+            $updated,
+        );
+    }
+
     public function testUpdateStoresColourAndIcon(): void
     {
         $client = self::createClient();
