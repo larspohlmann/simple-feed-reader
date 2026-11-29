@@ -48,17 +48,14 @@ final class EntryListRepository extends ServiceEntityRepository
      */
     public function listForUser(EntryQuery $query): array
     {
-        $groupSubscriptionIds = $this->feedGroupSubscriptionIds($query);
-        if ($groupSubscriptionIds === []) {
+        $listScope = $this->resolveListScope($query);
+        if ($listScope === null) {
             return [];
         }
 
         $ordering = $query->ordering();
-        $applyScope = $this->buildListScope($query, $groupSubscriptionIds);
-        $collapseScope = CollapseScope::fromScopes(
-            $applyScope,
-            $this->buildListScope($query->withoutReadFilter(), $groupSubscriptionIds),
-        );
+        $applyScope = $listScope->buildFor($query);
+        $collapseScope = CollapseScope::fromScopes($applyScope, $listScope->buildFor($query->withoutReadFilter()));
 
         $pageQuery = function () use ($query, $ordering, $applyScope, $collapseScope): QueryBuilder {
             $qb = $this->projection->orderedBy($this->projection->rowQueryBuilder($query->userId), $ordering)
@@ -83,7 +80,7 @@ final class EntryListRepository extends ServiceEntityRepository
             new DateOrderedQueries(
                 $pageQuery,
                 $windowProbe,
-                $this->scopeProbe($query, $groupSubscriptionIds),
+                $this->scopeProbe($query, $listScope),
             ),
         );
         $survivors = array_map(fn (array $row): EntryListRow => $this->rowHydrator->hydrate($row), $rows);
@@ -101,7 +98,7 @@ final class EntryListRepository extends ServiceEntityRepository
         if ($likedEntryIds === []) {
             return 0;
         }
-        $applyScope = $this->buildListScope(new EntryQuery($userId, EntryView::Liked), null);
+        $applyScope = new EntryListScope($this->scope, null)->buildFor(new EntryQuery($userId, EntryView::Liked));
         $qb = $this->createQueryBuilder('e')
             ->select('COUNT(e.id)')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user');
@@ -142,33 +139,16 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param non-empty-list<int>|null $groupSubscriptionIds
-     *
-     * @return \Closure(QueryBuilder, EntryAliases): void
-     */
-    private function buildListScope(EntryQuery $query, ?array $groupSubscriptionIds): \Closure
-    {
-        return function (QueryBuilder $qb, EntryAliases $aliases) use ($query, $groupSubscriptionIds): void {
-            $this->scope->applyList($qb, $aliases, $query);
-            if ($groupSubscriptionIds !== null) {
-                $this->scope->inSubscriptions($qb, $aliases, $groupSubscriptionIds);
-            }
-        };
-    }
-
-    /**
-     * @param non-empty-list<int>|null $groupSubscriptionIds
-     *
      * @return \Closure(): QueryBuilder
      */
-    private function scopeProbe(EntryQuery $query, ?array $groupSubscriptionIds): \Closure
+    private function scopeProbe(EntryQuery $query, EntryListScope $listScope): \Closure
     {
-        return function () use ($query, $groupSubscriptionIds): QueryBuilder {
+        return function () use ($query, $listScope): QueryBuilder {
             $qb = $this->createQueryBuilder('e')
                 ->select('e.id')
                 ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
                 ->setParameter('user', $query->userId);
-            $this->buildListScope($query->inAllView(), $groupSubscriptionIds)($qb, EntryAliases::primary());
+            $listScope->buildFor($query->inAllView())($qb, EntryAliases::primary());
 
             return $qb;
         };
@@ -293,18 +273,18 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * The feed group as the caller's subscription ids, or null when the list is not a group. A constant id list lets
-     * MySQL drive the page from `subscription`; the tag predicate itself forces a walk of every entry (#1735).
-     *
-     * @return list<int>|null
+     * The list's scope, or null when its feed group holds none of the caller's subscriptions. The group becomes a
+     * constant id list so MySQL drives the page from `subscription`; the tag predicate forces a walk of every entry
+     * (#1735).
      */
-    private function feedGroupSubscriptionIds(EntryQuery $query): ?array
+    private function resolveListScope(EntryQuery $query): ?EntryListScope
     {
         if ($query->feedGroup === null) {
-            return null;
+            return new EntryListScope($this->scope, null);
         }
+        $groupSubscriptionIds = $this->subscriptionScopes->idsForUserInFeedGroup($query->userId, $query->feedGroup);
 
-        return $this->subscriptionScopes->idsForUserInFeedGroup($query->userId, $query->feedGroup);
+        return $groupSubscriptionIds === [] ? null : new EntryListScope($this->scope, $groupSubscriptionIds);
     }
 
     private function unreadMatchQueryBuilder(EntrySearchQuery $query): QueryBuilder
