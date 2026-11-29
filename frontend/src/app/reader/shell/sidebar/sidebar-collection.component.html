@@ -58,12 +58,7 @@
 </div>
 @if (shown) {
   <div class="sublist" [class.organising]="organising()">
-    <div
-      class="label-drop"
-      cdkDropList
-      [cdkDropListEnterPredicate]="acceptsOwnLabels"
-      (cdkDropListDropped)="moveLabel($event)"
-    >
+    <div class="label-drop" cdkDropList (cdkDropListDropped)="moveLabel($event)">
       @for (folder of labelFolders(); track folder.filter) {
         <div
           class="label-row"

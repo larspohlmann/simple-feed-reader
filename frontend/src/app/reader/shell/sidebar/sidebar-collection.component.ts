@@ -1,4 +1,10 @@
-import { CdkDrag, CdkDragHandle, CdkDropList, DragStartDelay } from '@angular/cdk/drag-drop';
+import {
+  CdkDrag,
+  CdkDragHandle,
+  CdkDropList,
+  CdkDropListGroup,
+  DragStartDelay,
+} from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -25,7 +31,6 @@ import { TOUCH_DRAG_START_DELAY } from '../../../shared/touch-drag-delay';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { ToastService } from '../../../shared/toast/toast.service';
-import { isLabelDrag } from '../../drag-payload';
 import { ExportDialogService } from '../../export/export-dialog.service';
 import { LayoutService } from '../../layout.service';
 import {
@@ -57,12 +62,16 @@ interface LabelFolder extends CollectionFolder {
 
 type CollectionSelection = SelectionOf<LabelCollection>;
 
+const MOVE_STEPS: Partial<Record<string, number>> = { moveUp: -1, moveDown: 1 };
+
 const isCollectionSelection = (selection: Selection): selection is CollectionSelection =>
   selection.kind === 'favorites' || selection.kind === 'kept';
 
 /** The sidebar's Favorites or Kept block (#2581): the collection's head, with a subfolder per label it holds. */
 @Component({
   selector: 'app-sidebar-collection',
+  // Its own drop group: the sidebar's would connect Favorites to Kept and to the feed lists.
+  hostDirectives: [CdkDropListGroup],
   imports: [
     CdkDrag,
     CdkDragHandle,
@@ -123,10 +132,6 @@ export class SidebarCollectionComponent {
     if (this.labelFolders().length === 0 || unlabeled === 0) return null;
     return { ...this.folderFor('unlabeled', unlabeled), label: null };
   });
-
-  /** Only this block's own labels: Favorites and Kept share the sidebar's drop group. */
-  protected readonly acceptsOwnLabels = (drag: CdkDrag, list: CdkDropList): boolean =>
-    isLabelDrag(drag.data) && drag.dropContainer === list;
 
   /** The label the list is narrowed to, when it is this collection's list. */
   protected readonly activeFilter = computed((): LabelFilter | null => {
@@ -240,9 +245,9 @@ export class SidebarCollectionComponent {
         if (label === null) return;
         if (choice === 'rename') this.startRename(label);
         if (choice === 'delete') this.confirmDelete(label);
-        if (choice === 'moveUp') this.moveLabel({ previousIndex: index, currentIndex: index - 1 });
-        if (choice === 'moveDown')
-          this.moveLabel({ previousIndex: index, currentIndex: index + 1 });
+        const step = choice === undefined ? undefined : MOVE_STEPS[choice];
+        if (step !== undefined)
+          this.moveLabel({ previousIndex: index, currentIndex: index + step });
       });
   }
 
@@ -270,7 +275,7 @@ export class SidebarCollectionComponent {
         id: 'moveDown',
         label: this.transloco.translate('reader.moveTagDown'),
         symbol: 'arrow_downward',
-        disabled: index === this.labelFolders().length - 1,
+        disabled: index >= this.labelFolders().length - 1,
       },
     ];
   }

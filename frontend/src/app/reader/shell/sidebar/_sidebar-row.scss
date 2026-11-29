@@ -574,7 +574,6 @@
   }
 }
 
-// A dragged row's clone on <body>: lifted on the filled card, its handle lit, $hidden (the row's controls) gone.
 @mixin drag-preview($hidden, $handle: '.handle') {
   @include glass-rim.filled(var(--surface-1), var(--border));
 
@@ -590,7 +589,6 @@
   }
 }
 
-// Where a dragged row lands: a straight signal-coloured line in its slot.
 @mixin drag-placeholder-line {
   height: var(--space-0);
   min-height: var(--space-0);

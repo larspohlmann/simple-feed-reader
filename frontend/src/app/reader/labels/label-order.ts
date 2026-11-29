@@ -1,4 +1,3 @@
-import { moveItemInArray } from '@angular/cdk/drag-drop';
 import { LabelPill } from './labels.models';
 
 export function byLabelOrder(
@@ -21,13 +20,9 @@ export function placeLabel(
 ): number[] {
   if (previousIndex === currentIndex) return [...fullOrder];
   const moved = visible[previousIndex];
-  const reordered = [...visible];
-  moveItemInArray(reordered, previousIndex, currentIndex);
   const rest = fullOrder.filter((id) => id !== moved);
-  const movingUp = currentIndex < previousIndex;
-  const neighbour = movingUp ? reordered[currentIndex + 1] : reordered[currentIndex - 1];
-  const neighbourIndex = rest.indexOf(neighbour);
-  if (neighbourIndex < 0) return [...fullOrder];
-  const insertAt = movingUp ? neighbourIndex : neighbourIndex + 1;
+  const displacedIndex = rest.indexOf(visible[currentIndex]);
+  if (displacedIndex < 0) return [...fullOrder];
+  const insertAt = currentIndex < previousIndex ? displacedIndex : displacedIndex + 1;
   return [...rest.slice(0, insertAt), moved, ...rest.slice(insertAt)];
 }

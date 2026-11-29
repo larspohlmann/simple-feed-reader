@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import { CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -798,17 +798,12 @@ describe('SidebarCollectionComponent (#2581)', () => {
       expect(reorder).not.toHaveBeenCalled();
     });
 
-    it('takes only its own labels into its list', () => {
+    it('keeps its labels in a drop group of their own', () => {
       const fixture = mount('favorites');
       toggle(fixture);
-      const list = dropList(fixture);
-      const other = {} as CdkDropList;
+      const group = fixture.debugElement.injector.get(CdkDropListGroup<CdkDropList>);
 
-      expect(list.enterPredicate({ data: home, dropContainer: list } as never, list)).toBe(true);
-      expect(list.enterPredicate({ data: home, dropContainer: other } as never, list)).toBe(false);
-      expect(
-        list.enterPredicate({ data: { feedUrl: 'x' }, dropContainer: list } as never, list),
-      ).toBe(false);
+      expect([...group._items]).toEqual([dropList(fixture)]);
     });
 
     it('moves a label down past the next label this collection shows', () => {

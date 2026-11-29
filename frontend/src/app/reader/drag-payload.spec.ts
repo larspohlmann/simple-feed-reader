@@ -1,5 +1,5 @@
 import { aSubscription } from '../../testing/subscription-testing';
-import { isLabelDrag, isSubscriptionDrag } from './drag-payload';
+import { isSubscriptionDrag } from './drag-payload';
 import { LabelTally } from './labels/labels.models';
 import { TagDto } from './models';
 
@@ -19,15 +19,9 @@ const tag: TagDto = {
 };
 
 describe('drag payloads (#2640)', () => {
-  it('takes a label for a label drag, and neither a feed nor a tag', () => {
-    expect(isLabelDrag(label)).toBe(true);
-    expect(isLabelDrag(aSubscription())).toBe(false);
-    expect(isLabelDrag(tag)).toBe(false);
-    expect(isLabelDrag(null)).toBe(false);
-  });
-
-  it('takes no label for a feed drag', () => {
+  it('takes neither a label nor a tag for a feed drag', () => {
     expect(isSubscriptionDrag(label)).toBe(false);
+    expect(isSubscriptionDrag(tag)).toBe(false);
     expect(isSubscriptionDrag(aSubscription())).toBe(true);
   });
 });

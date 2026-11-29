@@ -70,13 +70,13 @@ export class LabelsStore {
   }
 
   rename(id: number, name: string): Observable<void> {
-    return this.reloadAfter(
+    return this.thenReload(
       this.api.rename(id, name).pipe(tap((label) => this.rows.renameLabelLocally(id, label.name))),
     );
   }
 
   remove(id: number): Observable<void> {
-    return this.reloadAfter(this.api.remove(id).pipe(tap(() => this.rows.dropLabelLocally(id))));
+    return this.thenReload(this.api.remove(id).pipe(tap(() => this.rows.dropLabelLocally(id))));
   }
 
   attach(entryId: number, labelId: number): Observable<void> {
@@ -92,7 +92,7 @@ export class LabelsStore {
     this.storedLabels.update((labels) => [...labels, label]);
   }
 
-  private reloadAfter(write: Observable<unknown>): Observable<void> {
+  private thenReload(write: Observable<unknown>): Observable<void> {
     return write.pipe(
       tap(() => this.reload()),
       map(() => undefined),

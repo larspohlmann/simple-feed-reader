@@ -48,7 +48,6 @@
   gap: var(--space-0);
 }
 
-/* Organise mode leads a row with its handle column, as it does a feed row. */
 .sublist.organising .label-row {
   --row-inset: 0px;
 }
@@ -70,7 +69,6 @@
   --row-inset: 0px;
 }
 
-/* Where the label lands: the feed rows' signal-coloured line. */
 .label-row.cdk-drag-placeholder {
   @include row.drag-placeholder-line;
 }
