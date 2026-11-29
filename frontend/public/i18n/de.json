@@ -225,7 +225,7 @@
       "empty": "Noch keine stummgeschalteten Begriffe.",
       "showAll": "Alle stummgeschalteten Beiträge anzeigen",
       "hiddenTitle": "Stummgeschaltete Beiträge",
-      "hiddenEmpty": "Hier ist nichts mehr stummgeschaltet.",
+      "hiddenEmpty": "Es ist nichts mehr stummgeschaltet.",
       "reason": {
         "words": "Stummgeschaltet wegen „{{term}}“",
         "account": "Stummgeschalteter Account {{term}}"

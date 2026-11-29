@@ -20,19 +20,14 @@
   display: block;
 }
 
+/* A text run, not a flex row: a byline that wraps keeps its mark on the first line. */
 .byline {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.byline app-favicon {
-  margin-inline-end: 0;
-}
-
-.byline-text {
-  min-width: 0;
+  display: block;
   overflow-wrap: anywhere;
+}
+
+.byline :is(app-favicon, app-network-logo) {
+  margin-inline-end: var(--space-1);
 }
 
 .thumb {

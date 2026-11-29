@@ -225,7 +225,7 @@
       "empty": "Aún no hay términos silenciados.",
       "showAll": "Ver todas las publicaciones silenciadas",
       "hiddenTitle": "Publicaciones silenciadas",
-      "hiddenEmpty": "Aquí ya no hay nada silenciado.",
+      "hiddenEmpty": "Ya no hay nada silenciado.",
       "reason": {
         "words": "Silenciado por «{{term}}»",
         "account": "Cuenta silenciada {{term}}"

@@ -3,8 +3,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { EntryDto } from '../../models';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
 import { SubscriptionRows } from '../../state/subscription-rows';
-import { sourceNameOf } from '../../entry/entry-source/source-name';
-import { feedAvatarUrl, networkOf } from '../../state/social-sections';
+import { entryNetwork, sourceNameOf } from '../../entry/entry-source/source-name';
+import { feedAvatarUrl } from '../../state/social-sections';
 import { SocialNetworkName } from '../../../core/social-network';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
@@ -63,7 +63,7 @@ export class StorySharersComponent {
     return {
       share,
       name: sourceNameOf(share, this.rows),
-      network: share.social?.network ?? (feed ? networkOf(feed) : null),
+      network: entryNetwork(share, this.rows),
       avatarUrl: share.poster?.imageUrl ?? feedAvatarUrl(feed),
     };
   }

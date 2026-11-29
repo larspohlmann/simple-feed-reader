@@ -2,10 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
+import { SubscriptionRows } from '../../reader/state/subscription-rows';
+import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { makeSubscription } from '../../reader/testing/subscription.factory';
 import { ProxiedImageDirective } from '../../shared/proxied-image/proxied-image.directive';
 import { MutedPostDto } from './muted-terms-api';
 import { MutedPostsComponent } from './muted-posts.component';
@@ -26,7 +29,7 @@ function aPost(over: Partial<MutedPostDto> = {}): MutedPostDto {
     social: null,
     community: null,
     discussionHomeUrl: null,
-    score: null,
+    subscriptionId: 1,
     mutedBy: { kind: 'words', term: 'crypto' },
     ...over,
   };
@@ -36,6 +39,9 @@ describe('MutedPostsComponent (#2649)', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<MutedPostsComponent>;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let subscriptionRows: SubscriptionRows;
+  let navigate: jest.SpyInstance;
+  const loadSubscriptions = jest.fn();
 
   function mount(termId: string | null = null): void {
     params = new BehaviorSubject(convertToParamMap(termId === null ? {} : { termId }));
@@ -47,9 +53,13 @@ describe('MutedPostsComponent (#2649)', () => {
         provideRouter([]),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: ActivatedRoute, useValue: { paramMap: params } },
+        { provide: SubscriptionsStore, useValue: { loadIfStale: loadSubscriptions } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    subscriptionRows = TestBed.inject(SubscriptionRows);
+    navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    loadSubscriptions.mockReset();
     fixture = TestBed.createComponent(MutedPostsComponent);
     fixture.detectChanges();
   }
@@ -107,8 +117,15 @@ describe('MutedPostsComponent (#2649)', () => {
     expect(source.textContent).not.toContain('Jane Writer');
   });
 
-  it("names a social post by its author, behind the network's logo", () => {
+  it("names a network post by its author and feed, behind the network's logo", () => {
     mount();
+    subscriptionRows.stored.set([
+      makeSubscription({
+        id: 9,
+        title: 'politics - Lemmy.World',
+        social: { network: 'lemmy', accountId: null, kind: 'profile' },
+      }),
+    ]);
     flush([
       aPost({
         id: 1,
@@ -128,7 +145,7 @@ describe('MutedPostsComponent (#2649)', () => {
         author: 'carol',
         community: { name: 'technology', url: 'https://lemmy.example/c/technology' },
       }),
-      aPost({ id: 4, source: 'politics - Lemmy.World', author: 'dave', score: 0 }),
+      aPost({ id: 4, subscriptionId: 9, source: 'stale title', author: 'dave' }),
     ]);
 
     const sources = rows().map((row) => row.querySelector('[data-testid="muted-post-source"]')!);
@@ -141,11 +158,72 @@ describe('MutedPostsComponent (#2649)', () => {
       null,
       null,
     ]);
-    expect(sources[0].textContent).toContain('Alice');
-    expect(sources[0].textContent).not.toContain('Home');
-    expect(sources[1].textContent).toContain('bob.bsky.social');
-    expect(sources[2].textContent).toContain('carol');
-    expect(sources[3].textContent).toContain('dave');
+    expect(sources.map((source) => source.textContent?.split(' · ').slice(0, 2))).toEqual([
+      ['Alice', 'Home'],
+      ['bob.bsky.social', 'Bluesky search'],
+      ['carol', 'Lemmy feed'],
+      ['dave', 'politics - Lemmy.World'],
+    ]);
+  });
+
+  it("tells a post's copies in two feeds apart by the feed", () => {
+    mount();
+    const social = { network: 'mastodon', isLiked: false, canLike: true, isOwn: false } as const;
+    flush([
+      aPost({ id: 1, source: 'Home', author: 'Alice', social }),
+      aPost({ id: 2, source: 'Local', author: 'Alice', social }),
+    ]);
+
+    const bylines = rows().map((row) => row.querySelector('.byline-text')?.textContent ?? '');
+    expect(bylines[0]).toContain('Alice · Home ·');
+    expect(bylines[1]).toContain('Alice · Local ·');
+  });
+
+  it("names a profile feed's post once when the author is the feed", () => {
+    mount();
+    flush([
+      aPost({
+        source: 'Alice',
+        author: 'Alice',
+        social: { network: 'bluesky', isLiked: false, canLike: false, isOwn: false },
+      }),
+    ]);
+
+    expect(rows()[0].querySelector('.byline-text')?.textContent).toMatch(/^Alice · \S/);
+    expect(rows()[0].querySelector('.byline-text')?.textContent).not.toContain('Alice · Alice');
+  });
+
+  it('loads the subscriptions, so a deep link knows each feed and its network', () => {
+    mount();
+    flush([]);
+
+    expect(loadSubscriptions).toHaveBeenCalled();
+  });
+
+  it('heads a term\'s page "Muted posts" once its request failed', () => {
+    mount('7');
+    pending().flush(null, { status: 502, statusText: 'Bad Gateway' });
+    fixture.detectChanges();
+
+    expect(root().textContent).toContain('Muted posts');
+    expect(root().textContent).not.toContain('Loading…');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('returns to the section when the term is gone', () => {
+    mount('7');
+    pending().flush(null, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/settings/muted-terms'], { replaceUrl: true });
+    expect(root().querySelector('app-error-banner')).toBeNull();
+  });
+
+  it('returns to the section from a term id that names no term, without asking', () => {
+    mount('abc');
+
+    expect(navigate).toHaveBeenCalledWith(['/settings/muted-terms'], { replaceUrl: true });
+    http.expectNone((request) => request.url === ENTRIES_URL);
   });
 
   it('shows the picture of a post that has one, and drops it when it fails to load', () => {

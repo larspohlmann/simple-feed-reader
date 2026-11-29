@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DoctrineMigrations;
 
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
@@ -94,7 +95,7 @@ final class Version20261129230000 extends AbstractMigration
         $this->addSql('CREATE INDEX idx_muted_entry_term ON muted_entry (muted_term_id)');
     }
 
-    private function requireSqlite(object $platform): void
+    private function requireSqlite(AbstractPlatform $platform): void
     {
         $this->abortIf(
             !$platform instanceof SQLitePlatform,

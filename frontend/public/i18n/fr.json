@@ -225,7 +225,7 @@
       "empty": "Aucun terme masqué pour l'instant.",
       "showAll": "Voir toutes les publications masquées",
       "hiddenTitle": "Publications masquées",
-      "hiddenEmpty": "Plus rien n'est masqué ici.",
+      "hiddenEmpty": "Plus rien n'est masqué.",
       "reason": {
         "words": "Masqué pour « {{term}} »",
         "account": "Compte masqué {{term}}"

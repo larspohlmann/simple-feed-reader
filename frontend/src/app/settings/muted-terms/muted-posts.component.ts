@@ -1,15 +1,17 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Subscription, map } from 'rxjs';
 import { LanguageService } from '../../core/i18n/language.service';
 import { parseProblem, problemText } from '../../core/problem';
 import { SocialNetworkName } from '../../core/social-network';
 import { entryRelativeTime } from '../../reader/format';
-import { entryLinkNetwork } from '../../reader/own-instance/entry-link-facts';
+import { entryNetwork } from '../../reader/entry/entry-source/source-name';
 import { entryParam } from '../../reader/query/slug';
+import { SubscriptionRows } from '../../reader/state/subscription-rows';
+import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { FaviconComponent } from '../../shared/favicon/favicon.component';
@@ -22,14 +24,10 @@ import { SettingsStackComponent } from '../../shared/settings/stack/settings-sta
 import { MutedTermLabel } from './muted-term';
 import { MutedPostDto, MutedTermsApi } from './muted-terms-api';
 
-/** A Lemmy community's own feed names neither community nor home URL, but only a Lemmy post carries a score. */
-function networkFor(post: MutedPostDto): SocialNetworkName | null {
-  return entryLinkNetwork(post) ?? (post.score === null ? null : 'lemmy');
-}
-
-/** A social post names its author, a feed's article the feed. */
-function bylineFor(post: MutedPostDto, network: SocialNetworkName | null): string {
-  return network === null ? post.source : (post.poster?.name ?? post.author ?? post.source);
+/** A network post names its author and the feed it came through, so its copies in other feeds tell apart. */
+function bylineFor(post: MutedPostDto, network: SocialNetworkName | null, feed: string): string {
+  const author = network === null ? null : (post.poster?.name ?? post.author);
+  return author === null || author === feed ? feed : `${author} · ${feed}`;
 }
 
 function termIdFrom(value: string | null): number | null {
@@ -61,6 +59,8 @@ export class MutedPostsComponent {
   private readonly api = inject(MutedTermsApi);
   private readonly language = inject(LanguageService);
   private readonly i18n = inject(TranslocoService);
+  private readonly router = inject(Router);
+  private readonly subscriptions = inject(SubscriptionRows);
 
   /** The one term the page narrows to; null lists every term's. */
   protected readonly term = toSignal(
@@ -74,10 +74,12 @@ export class MutedPostsComponent {
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);
   protected readonly loadError = signal<string | null>(null);
-  /** A term's own reason line heads its page; never "Muted posts" while its name loads. */
+  /** A term's own reason line heads its page; never "Muted posts" while its name loads, but once it failed. */
   protected readonly heading = computed(() => {
     const label = this.termLabel();
-    if (this.term() === null) return { key: 'settings.mutedTerms.hiddenTitle', params: {} };
+    if (this.term() === null || (label === null && this.loadError() !== null)) {
+      return { key: 'settings.mutedTerms.hiddenTitle', params: {} };
+    }
     if (label === null) return { key: 'common.loading', params: {} };
     return { key: `settings.mutedTerms.reason.${label.kind}`, params: { term: label.term } };
   });
@@ -85,11 +87,12 @@ export class MutedPostsComponent {
   private readonly brokenImages = signal<ReadonlySet<number>>(new Set());
   protected readonly rows = computed(() =>
     this.posts().map((post) => {
-      const network = networkFor(post);
+      const network = entryNetwork(post, this.subscriptions);
+      const feed = this.subscriptions.find(post.subscriptionId)?.title ?? post.source;
       return {
         post,
         network,
-        byline: bylineFor(post, network),
+        byline: bylineFor(post, network, feed),
         image: this.brokenImages().has(post.id) ? null : post.imageUrl,
         when: entryRelativeTime(post, this.language.lang()),
         entry: entryParam(post.id, post.title),
@@ -100,9 +103,13 @@ export class MutedPostsComponent {
   private request: Subscription | null = null;
 
   constructor() {
+    inject(SubscriptionsStore).loadIfStale();
     inject(ActivatedRoute)
       .paramMap.pipe(takeUntilDestroyed())
-      .subscribe(() => this.fetchFirstPage());
+      .subscribe((params) => {
+        if (params.has('termId') && this.term() === null) this.returnToSection();
+        else this.fetchFirstPage();
+      });
   }
 
   protected loadMore(): void {
@@ -142,10 +149,19 @@ export class MutedPostsComponent {
         this.finishLoading();
       },
       error: (error: HttpErrorResponse) => {
+        if (cursor === null && this.term() !== null && error.status === HttpStatusCode.NotFound) {
+          this.returnToSection();
+          return;
+        }
         this.loadError.set(problemText(parseProblem(error), this.i18n));
         this.finishLoading();
       },
     });
+  }
+
+  /** A term that is gone, or never was, has no page: its section lists what is muted now. */
+  private returnToSection(): void {
+    void this.router.navigate(['/settings/muted-terms'], { replaceUrl: true });
   }
 
   private finishLoading(): void {

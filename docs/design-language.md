@@ -1407,7 +1407,7 @@ stacks.
 | Input | Type | Default |
 |---|---|---|
 | `title` | `string` | `''` |
-| `description` | `string` | `''` — omits the `.row-desc` element when empty |
+| `description` | `string` | `''` — renders the `[rowDescription]` slot instead when empty |
 | `stackable` | `boolean` | `false` |
 | `labelFor` | `string` | `''` |
 | `error` | `string \| null` | `null` — mirrors `app-field`'s error slot; renders a `role="alert"` message below the row |

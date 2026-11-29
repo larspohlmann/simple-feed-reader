@@ -19,8 +19,8 @@ entry-list scopes opens a muted page that lists what the chip counts.
   - A new subscription runs the user's terms over that feed's existing entries.
 - Every read adds one predicate. `Repository/MutedEntryDql` renders "no `muted_entry` row for this user, or the entry
   is exempt", and `Repository/MutedEntrySql` is its native twin for Trending.
-- The muted page is an overlay over the list, opened by `?muted=1`, as a Trending story is (#2329). The list beneath
-  stays mounted, so Back returns to it untouched.
+- The muted page is a Settings sub-page under Muted terms (`/settings/muted-terms/hidden[/<termId>]`); it replaced a
+  first build as an overlay over the list (see Decisions).
 
 **Tech Stack:** Symfony 8.1 / Doctrine ORM (PHP 8.5), one SQLite + MySQL migration, Angular 20 standalone + signals,
 Transloco (de/en/fr/es), PHPUnit 12, Jest, Playwright.

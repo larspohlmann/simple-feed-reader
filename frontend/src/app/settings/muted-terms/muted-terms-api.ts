@@ -29,7 +29,7 @@ export interface MutedPostDto extends Pick<
   | 'social'
   | 'community'
   | 'discussionHomeUrl'
-  | 'score'
+  | 'subscriptionId'
 > {
   /** The term that hides it; null when its mute went between two reads. */
   mutedBy: MutedTermLabel | null;
@@ -62,7 +62,7 @@ export class MutedTermsApi {
     return this.http.delete<void>(`${this.base}/api/me/muted-terms/${id}`);
   }
 
-  /** What the mutes hide across All items, read or not, newest first; `term` narrows it to one term's. */
+  /** What the mutes hide in every subscribed feed, read or not, newest first; `term` narrows it to one term's. */
   hiddenPosts(term: number | null, cursor: string | null): Observable<MutedPostsPage> {
     let params = new HttpParams().set('view', 'all').set('muted', '1').set('limit', PAGE_SIZE);
     if (term !== null) params = params.set('mutedTerm', term);
