@@ -67,6 +67,7 @@ final class ShareLinkCardsWiring
             PostEnrichers::sharedLinkWriter($entityManager),
             $entityManager,
             EntryIndexers::with($indexWriter),
+            ArrivedEntriesWiring::buildMatcher($entityManager, $clock),
             new NaiveUtcClock($clock),
         );
     }

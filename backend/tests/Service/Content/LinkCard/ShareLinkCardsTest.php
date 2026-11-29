@@ -9,8 +9,11 @@ use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
+use App\Entity\MutedEntry;
 use App\Entity\QuotedPostContent;
 use App\Entity\ShareEnrichment;
+use App\Entity\Subscription;
+use App\Enum\MutedTermKind;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\ShareKind;
 use App\Repository\ShareEnrichmentRepository;
@@ -19,8 +22,10 @@ use App\Service\Content\LinkCard\ShareLinkCards;
 use App\Service\Content\Reader\Exception\PageFetchException;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\RecordingLogger;
+use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\ShareLinkCardsWiring;
 use App\Tests\Support\StubPageCardReader;
@@ -31,6 +36,9 @@ use Symfony\Component\Clock\MockClock;
 
 final class ShareLinkCardsTest extends DbTestCase
 {
+    use MutesEntries;
+    use SeedsUsers;
+
     private MockClock $clock;
     private StubPageCardReader $pages;
     private RecordingLogger $logger;
@@ -86,6 +94,24 @@ final class ShareLinkCardsTest extends DbTestCase
         $indexed = $this->indexWriter->upserted();
         self::assertSame([$post->requireId()], array_column($indexed, 'id'));
         self::assertSame('Reposting for the crew', $indexed[0]->summary);
+    }
+
+    public function testACardThatRewritesTheSummaryReMatchesMutes(): void
+    {
+        $alice = $this->user('alice@example.com');
+        $this->entityManager->persist(new Subscription($alice, $this->feed, new \DateTimeImmutable('2026-11-01')));
+        $term = $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $post = $this->queuedPost(
+            1,
+            '<p>RE: <a href="https://q.example/@a/1">https://q.example/@a/1</a></p><p>Reposting for the crew</p>',
+        );
+        $post->recordText($post->getText()->withSummary('(g+) RE: https://q.example/@a/1'));
+        $this->muteEntry($alice, $post, $term);
+
+        $this->shareLinkCards->complete($this->claimable(), self::fiveFetches());
+
+        self::assertSame('Reposting for the crew', $this->indexWriter->upserted()[0]->summary);
+        self::assertSame(0, $this->countMutedEntries());
     }
 
     public function testAMastodonQuoteBecomesAQuotedPostWithoutALinkCardForItsStatus(): void
@@ -589,5 +615,10 @@ final class ShareLinkCardsTest extends DbTestCase
     private function enrichments(): ShareEnrichmentRepository
     {
         return PostEnrichers::enrichments($this->entityManager);
+    }
+
+    private function countMutedEntries(): int
+    {
+        return $this->entityManager->getRepository(MutedEntry::class)->count([]);
     }
 }
