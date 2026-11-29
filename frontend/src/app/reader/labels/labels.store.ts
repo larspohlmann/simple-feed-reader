@@ -58,7 +58,7 @@ export class LabelsStore {
 
   /** Shows the new order at once; the reload after the PATCH, failed or not, restores what the server kept. */
   reorder(labelIds: number[]): void {
-    this.loads.forget();
+    this.loads.supersede();
     const byId = new Map(this.storedLabels().map((label) => [label.id, label]));
     this.storedLabels.set(
       labelIds.flatMap((id) => {

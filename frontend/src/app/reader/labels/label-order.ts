@@ -8,13 +8,16 @@ export function byLabelOrder(
   return (left, right) => rank(left) - rank(right) || left.id - right.id;
 }
 
+export interface LabelMove {
+  previousIndex: number;
+  currentIndex: number;
+}
+
 /** The full order after the visible list moved one label, the hidden labels keeping their places around it. */
-// eslint-disable-next-line @typescript-eslint/max-params -- the cdk drop event's own four values
 export function placeLabel(
   fullOrder: readonly number[],
   visible: readonly number[],
-  previousIndex: number,
-  currentIndex: number,
+  { previousIndex, currentIndex }: LabelMove,
 ): number[] {
   if (previousIndex === currentIndex) return [...fullOrder];
   const moved = visible[previousIndex];

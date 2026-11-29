@@ -85,6 +85,27 @@ describe('LabelsStore (#2581)', () => {
     expect(store.labels().map((label) => label.id)).toEqual([2, 1]);
   });
 
+  it('does not let a poll tick GET the old order while the reorder is out', () => {
+    jest.useFakeTimers({ now: new Date('2026-11-27T12:00:00Z') });
+    try {
+      store.reload();
+      answerTallies([
+        { ...work, id: 1 },
+        { ...work, id: 2 },
+      ]);
+      jest.setSystemTime(Date.now() + SIDEBAR_RELOAD_INTERVAL_MS);
+
+      store.reorder([2, 1]);
+      store.reloadIfStale();
+
+      ctrl.expectNone(LABELS_URL);
+      ctrl.expectOne({ method: 'PATCH', url: `${LABELS_URL}/reorder` }).flush(null);
+      answerTallies([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('is not clobbered by a reload that was already out when the reorder happened', () => {
     const alpha: LabelTally = { ...work, id: 1, name: 'Alpha' };
     const beta: LabelTally = { ...work, id: 2, name: 'Beta' };

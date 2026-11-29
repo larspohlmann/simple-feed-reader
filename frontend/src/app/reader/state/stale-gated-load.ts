@@ -35,6 +35,13 @@ export class StaleGatedLoad {
     return this.inFlight === null && countsAreStale(this.lastLoadedAt);
   }
 
+  /** Drops the load out and counts the data as just loaded, so the poll leaves it be while a write is out. */
+  supersede(): void {
+    this.inFlight?.unsubscribe();
+    this.inFlight = null;
+    this.lastLoadedAt = Date.now();
+  }
+
   forget(): void {
     this.inFlight?.unsubscribe();
     this.inFlight = null;

@@ -14,16 +14,22 @@ describe('placeLabel (#2640)', () => {
   ])(
     'moving visible %i to %i gives %j, the hidden label keeping its place',
     (from, to, expected) => {
-      expect(placeLabel(full, visible, from, to)).toEqual(expected);
+      expect(placeLabel(full, visible, { previousIndex: from, currentIndex: to })).toEqual(
+        expected,
+      );
     },
   );
 
   it('leaves the order alone when the neighbour is not in the full order', () => {
-    expect(placeLabel([first, second], [first, 99, second], 2, 1)).toEqual([first, second]);
+    expect(
+      placeLabel([first, second], [first, 99, second], { previousIndex: 2, currentIndex: 1 }),
+    ).toEqual([first, second]);
   });
 
   it('drops no id and doubles none when the moved label has a known neighbour', () => {
-    expect(placeLabel([first, second], [first, 99, second], 2, 0)).toEqual([second, first]);
+    expect(
+      placeLabel([first, second], [first, 99, second], { previousIndex: 2, currentIndex: 0 }),
+    ).toEqual([second, first]);
   });
 });
 
