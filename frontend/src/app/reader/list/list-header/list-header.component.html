@@ -7,47 +7,52 @@
        rows (#419). -->
   <div class="title-row">
     <h2 #listTitle tabindex="-1" [class.search-title]="selection().kind === 'search'">
-      @if (titleTag(); as tag) {
-        <!-- A named step rather than `text`, so the glyph carries the weight of the
-             title beside it. Stepping down on collapse keeps that balance: a fixed
-             px would tower over the 13px the heading drops to. -->
-        <app-tag-glyph [name]="tag.icon" [color]="tag.color" [size]="collapsed() ? 'xs' : 'md'" />
-      }
-      @if (selection().kind === 'subscription') {
-        <!-- The feed's own favicon, the same icon the sidebar row shows, so the
-             heading and the row that led here read as the same feed. It sits
-             inside the ellipsised h2 so the clip (from the end) never touches it. -->
-        <app-favicon
-          [url]="titleFaviconUrl()"
-          [avatarUrl]="titleAvatarUrl()"
-          [size]="collapsed() ? 16 : 20"
-        />
-      }
-      @if (titleNetwork(); as network) {
-        <app-network-logo [network]="network" />
-      }
-      @if (titleLabel(); as label) {
-        <app-label-glyph
-          [icon]="label.icon"
-          [color]="label.color"
-          [size]="collapsed() ? 'xs' : 'md'"
-        />
-      }
-      @if (titleIcon(); as icon) {
-        <!-- The fixed views (All items, Favorites, Kept, Recently read, For you,
-             search) lead with the same glyph their sidebar row shows. Sized like
-             the tag glyph and stepped down on collapse for the same reason (#411). -->
-        <app-icon
-          [name]="icon"
-          [size]="collapsed() ? 'xs' : 'md'"
-          [class.story-glyph]="selection().kind === 'trending-story'"
-        />
+      @if (lead(); as lead) {
+        <!-- One slot whatever the glyph, so the cap-line alignment never misses a new kind (#2655). -->
+        <span class="lead">
+          @if (lead.kind === 'tag') {
+            <!-- A named step rather than `text`, so the glyph carries the weight of the
+                 title beside it. Stepping down on collapse keeps that balance: a fixed
+                 px would tower over the 13px the heading drops to. -->
+            <app-tag-glyph
+              [name]="lead.tag.icon"
+              [color]="lead.tag.color"
+              [size]="collapsed() ? 'xs' : 'md'"
+            />
+          } @else if (lead.kind === 'favicon') {
+            <!-- The feed's own favicon, the same icon the sidebar row shows, so the
+                 heading and the row that led here read as the same feed. It sits
+                 inside the ellipsised h2 so the clip (from the end) never touches it. -->
+            <app-favicon
+              [url]="titleFaviconUrl()"
+              [avatarUrl]="titleAvatarUrl()"
+              [size]="collapsed() ? 16 : 20"
+            />
+          } @else if (lead.kind === 'network') {
+            <app-network-logo [network]="lead.network" />
+          } @else if (lead.kind === 'label') {
+            <app-label-glyph
+              [icon]="lead.glyph.icon"
+              [color]="lead.glyph.color"
+              [size]="collapsed() ? 'xs' : 'md'"
+            />
+          } @else {
+            <!-- The fixed views (All items, Favorites, Kept, Recently read, For you,
+                 search) lead with the same glyph their sidebar row shows. Sized like
+                 the tag glyph and stepped down on collapse for the same reason (#411). -->
+            <app-icon
+              [name]="lead.name"
+              [size]="collapsed() ? 'xs' : 'md'"
+              [class.story-glyph]="selection().kind === 'trending-story'"
+            />
+          }
+        </span>
       }
       @if (selection().kind === 'search') {
         <!-- Split so "Results for" stays small/muted while the term stays
              prominent (#581). The `{{ ' ' }}` between them is load-bearing, not
              decoration: Angular drops a whitespace-only text node between elements. -->
-        <span
+        <span class="title-text"
           ><span class="results-prefix">{{ searchTitlePrefix() }}</span
           ><br class="compact-search-title-break" />{{ ' '
           }}<span class="results-term">{{ searchTitleTerm() }}</span>
@@ -56,7 +61,7 @@
           }
         </span>
       } @else {
-        <span>{{ title() }}</span>
+        <span class="title-text">{{ title() }}</span>
         @if (headingCount(); as count) {
           <!-- The count's meaning, for the heading's accessible name: the visible
                pill outside this h2 is a bare number and aria-hidden, so this is

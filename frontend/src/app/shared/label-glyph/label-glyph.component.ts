@@ -8,6 +8,7 @@ import { TagGlyphComponent } from '../tag-glyph/tag-glyph.component';
   selector: 'app-label-glyph',
   imports: [IconComponent, TagGlyphComponent],
   templateUrl: './label-glyph.component.html',
+  styleUrl: './label-glyph.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LabelGlyphComponent {

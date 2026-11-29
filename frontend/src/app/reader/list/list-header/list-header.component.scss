@@ -39,10 +39,7 @@ $title-floor: 6rem;
 
 /* The lead is a slot beside the title span, so the title's clip never reaches it. */
 h2 {
-  @include icon-lead.first-line(
-    '> app-tag-glyph, > app-favicon, > app-network-logo, > app-icon',
-    '> span:not(.sr-only)'
-  );
+  @include icon-lead.first-line('> .lead', '> .title-text');
 
   --title-size: var(--fs-lg);
 
@@ -60,19 +57,28 @@ h2 {
      the number the scroller reserves. */
 }
 
-h2 > span:not(.sr-only) {
+h2 > .title-text {
   min-width: 0;
   overflow: clip visible;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* A network's logo at the tag glyph's size; it steps down with the heading on collapse. */
-h2 > app-network-logo {
+/* The slot keeps the glyph's box, a step down on collapse with the glyphs inside it. */
+h2 > .lead {
   --icon-lead-self: var(--icon-md);
 }
 
-:host(.collapsed) h2 > app-network-logo {
+:host(.collapsed) h2 > .lead {
+  --icon-lead-self: var(--icon-xs);
+}
+
+/* A network's logo at the tag glyph's size; it steps down with the heading on collapse. */
+h2 .lead > app-network-logo {
+  --icon-lead-self: var(--icon-md);
+}
+
+:host(.collapsed) h2 .lead > app-network-logo {
   --icon-lead-self: var(--icon-xs);
 }
 
@@ -86,7 +92,7 @@ h2.search-title {
 /* The search title alone wraps (#581 follow-up): its "Results for" lead plus
    term and count run long enough on mobile that ellipsis lost information.
    Every other title keeps the single-line ellipsis above. */
-h2.search-title > span:not(.sr-only) {
+h2.search-title > .title-text {
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
@@ -179,7 +185,7 @@ h2.search-title > span:not(.sr-only) {
     line-height: var(--lh-tight);
   }
 
-  :host(.collapsed.is-story) h2 > span:not(.sr-only) {
+  :host(.collapsed.is-story) h2 > .title-text {
     overflow: visible;
     text-overflow: clip;
     white-space: normal;
