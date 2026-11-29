@@ -504,6 +504,36 @@ describe('ListHeading for a Favorites or Kept label (#2581)', () => {
     expect(heading.title()).toBe('Favorites');
     expect(heading.titleCount()).toEqual({ value: 42, counts: 'items' });
   });
+
+  it("leads with the label's own icon and colour (#2652)", () => {
+    TestBed.overrideProvider(LabelsStore, {
+      useValue: {
+        loaded: signal(true),
+        labels: signal([{ ...work, icon: 'rocket', color: '#ff0000' }]),
+        unlabeled: signal({ favoriteCount: 5, keptCount: 2 }),
+      },
+    });
+
+    expect(headingWith({ kind: 'kept', label: 3 }, collectionCounts).titleLabel()).toEqual({
+      icon: 'rocket',
+      color: '#ff0000',
+    });
+  });
+
+  it('leads Unlabeled with the label_off glyph its sidebar row shows (#2652)', () => {
+    expect(labelledHeading({ kind: 'kept', label: 'unlabeled' }).titleLabel()).toEqual({
+      icon: 'label_off',
+      color: null,
+    });
+  });
+
+  it.each<[string, Selection]>([
+    ['the whole collection', { kind: 'kept' }],
+    ['a label that no longer exists', { kind: 'kept', label: 99 }],
+    ['a list that sorts no labels', { kind: 'all', unread: false }],
+  ])('leaves the collection icon for %s (#2652)', (_case, selection) => {
+    expect(labelledHeading(selection).titleLabel()).toBeNull();
+  });
 });
 
 describe('ListHeading for the Trending list (#2017)', () => {
