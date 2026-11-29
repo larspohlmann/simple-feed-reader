@@ -10,11 +10,7 @@ export interface LabelPill {
 }
 
 /** What an edit sets on a label; it replaces all three. */
-export interface LabelChange {
-  name: string;
-  color: string | null;
-  icon: string | null;
-}
+export type LabelChange = Omit<LabelPill, 'id'>;
 
 /** A label with how many of the reader's favorites, kept posts and saved articles carry it. */
 export interface LabelTally extends LabelPill {

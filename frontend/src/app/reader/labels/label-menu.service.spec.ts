@@ -150,7 +150,9 @@ describe('LabelMenu', () => {
       });
       TestBed.inject(LabelMenu).open(anEntry(), anchor, handler());
 
-      expect(checks().map((check) => check.glyph)).toEqual([
+      expect(
+        checks().map((check) => ({ icon: check.glyph?.icon, color: check.glyph?.color })),
+      ).toEqual([
         { icon: 'restaurant', color: '#ff8800' },
         { icon: null, color: null },
       ]);
