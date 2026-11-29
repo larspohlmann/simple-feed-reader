@@ -1961,7 +1961,16 @@
     },
     "labels": {
       "unlabeled": "Unlabeled",
-      "rename": "Rename",
+      "edit": "Edit label…",
+      "editDialog": {
+        "title": "Edit label",
+        "name": "Name",
+        "colour": "Colour",
+        "icon": "Icon",
+        "none": "None",
+        "save": "Save",
+        "saving": "Saving…"
+      },
       "delete": "Delete",
       "deleteTitle": "Delete label",
       "deleteConfirmOne": "Delete “{{name}}”? It's on 1 article.",

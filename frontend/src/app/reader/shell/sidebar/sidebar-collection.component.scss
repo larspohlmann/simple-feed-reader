@@ -17,20 +17,12 @@
 @include row.row-link('.nav');
 @include row.row-states('.label-row', '.label-row.active');
 
-.label-row:not(.active) app-label-glyph {
+.label-row:not(.active) .nav > :is(app-label-glyph, app-icon) {
   color: var(--text-muted);
 }
 
 .label-row.active .nav {
   color: var(--accent);
-}
-
-.label-row .rename {
-  flex: 1;
-  min-width: 0;
-  height: calc(var(--row-box) - 2 * var(--space-1));
-  margin-block: var(--space-1);
-  padding: 0 var(--space-2);
 }
 
 @include row.menu-takes-chevron-column('.label-row .dots');

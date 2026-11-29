@@ -65,7 +65,7 @@
           [class.active]="!organising() && folder.filter === activeFilter()"
           cdkDrag
           [cdkDragData]="folder.label"
-          [cdkDragDisabled]="dragLocked() || renamingId() === folder.filter"
+          [cdkDragDisabled]="dragLocked()"
           [cdkDragStartDelay]="dragDelay()"
         >
           @if (organising()) {
@@ -98,20 +98,7 @@
 
 <ng-template #row let-folder>
   @let label = folder.label;
-  @if (label !== null && renamingId() === label.id) {
-    <ng-container *ngTemplateOutlet="rowGlyph; context: { $implicit: label }" />
-    <input
-      #renameField
-      class="name rename"
-      type="text"
-      [maxLength]="labelNameMax"
-      [value]="label.name"
-      [attr.aria-label]="'reader.labels.nameField' | transloco"
-      (keydown.enter)="saveRename(label, renameField.value)"
-      (keydown.escape)="cancelRename()"
-      (blur)="cancelRename()"
-    />
-  } @else if (organising()) {
+  @if (organising()) {
     <span class="nav">
       <ng-container *ngTemplateOutlet="rowGlyph; context: { $implicit: label }" />
       <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
@@ -142,8 +129,8 @@
     >
       <ng-template>
         @if (label !== null) {
-          <button role="menuitem" (click)="startRename(label)">
-            {{ 'reader.labels.rename' | transloco }}
+          <button role="menuitem" (click)="openEditDialog(label)">
+            {{ 'reader.labels.edit' | transloco }}
           </button>
         }
         <button role="menuitem" (click)="openExportDialog(folder.filter, exportTitle(folder))">
