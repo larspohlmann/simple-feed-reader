@@ -20,6 +20,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use Symfony\Component\Clock\MockClock;
 
@@ -254,6 +255,42 @@ final class MutedTermBackfillTest extends DbTestCase
 
         $row = $this->entityManager->getRepository(MutedEntry::class)->findOneBy(['entry' => $entry]);
         self::assertSame($first->requireId(), $row?->getMutedTerm()->requireId());
+    }
+
+    public function testMatchFeedsForUserWalksOnlyTheIdRangeOfTheGivenFeeds(): void
+    {
+        $crowded = $this->persistFeed('https://example.com/crowded.xml');
+        $alice = $this->subscribedUser('alice@example.com', $crowded);
+        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $this->persistMutedTerm($alice, MutedTermKind::Words, 'tablet');
+        for ($count = 0; $count < 3; ++$count) {
+            $this->persistEntry($crowded, 'Filler');
+        }
+        $fresh = $this->persistFeed();
+        $this->subscribe($alice, $fresh);
+        $entry = $this->persistEntryAtId($fresh, '(g+) far above', MutedTermBackfill::ID_SPAN * 50 + 1);
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $muted = $this->backfill->matchFeedsForUser($alice->requireId(), [$fresh->requireId()]);
+
+        self::assertSame(1, $muted);
+        self::assertCount(2, $recorder->queriesMatching('order by e0_.id'), 'one slice for each of the two terms');
+        self::assertSame([$entry->requireId()], $this->findMutedEntryIds());
+    }
+
+    private function persistEntryAtId(Feed $feed, string $title, int $id): Entry
+    {
+        $entry = $this->persistEntry($feed, $title);
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE entry SET id = ' . $id . ' WHERE id = ' . $entry->requireId(),
+        );
+        $this->entityManager->clear();
+        $moved = $this->entityManager->find(Entry::class, $id);
+        self::assertInstanceOf(Entry::class, $moved);
+
+        return $moved;
     }
 
     private function startBackfill(User $user, MutedTermKind $kind, string $term): MutedTerm

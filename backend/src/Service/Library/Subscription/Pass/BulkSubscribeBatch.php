@@ -79,6 +79,17 @@ final class BulkSubscribeBatch
         };
     }
 
+    /** @return list<int> each feed of the batch once; call it after the flush, when a new feed has its id */
+    public function subscribedFeedIds(): array
+    {
+        $feedIds = [];
+        foreach ($this->subscriptionsByUrl as $subscription) {
+            $feedIds[$subscription->getFeed()->requireId()] = true;
+        }
+
+        return array_keys($feedIds);
+    }
+
     public function recordSubscribed(string $url, Subscription $subscription): void
     {
         $this->subscriptionsByUrl[$url] = $subscription;

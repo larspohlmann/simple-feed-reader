@@ -54,7 +54,8 @@ final readonly class MutedTermBackfill
     }
 
     /**
-     * Matches every term of the user against the entries of the given feeds, which the user has just subscribed to.
+     * Matches every term of the user against the entries of the given feeds, which the user has just subscribed to,
+     * walking only the id range those feeds' entries span.
      * It leaves the unit of work alone: the caller is a request that still holds its own entities.
      *
      * @param list<int> $feedIds
@@ -63,12 +64,16 @@ final readonly class MutedTermBackfill
      */
     public function matchFeedsForUser(int $userId, array $feedIds): int
     {
-        $newestEntryId = $this->candidates->findNewestEntryId();
+        $terms = $this->mutedTerms->findForUser($userId);
+        $range = [] === $terms || [] === $feedIds ? null : $this->candidates->findEntryIdRange($feedIds);
+        if (null === $range) {
+            return 0;
+        }
         $muted = 0;
-        foreach ($this->mutedTerms->findForUser($userId) as $term) {
+        foreach ($terms as $term) {
             $model = MutedTermModel::fromTerm($term);
-            for ($after = 0; $after < $newestEntryId; $after += self::ID_SPAN) {
-                $upTo = min($after + self::ID_SPAN, $newestEntryId);
+            for ($after = $range->oldestEntryId - 1; $after < $range->newestEntryId; $after += self::ID_SPAN) {
+                $upTo = min($after + self::ID_SPAN, $range->newestEntryId);
                 $muted += $this->matchSlice($model, $after, $upTo, $feedIds)->entriesMuted;
             }
         }

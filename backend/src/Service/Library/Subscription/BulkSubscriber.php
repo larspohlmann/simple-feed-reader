@@ -11,6 +11,7 @@ use App\Repository\FeedRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\TagRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
+use App\Service\Library\Mute\MutedTermBackfill;
 use App\Service\Library\Subscription\Model\BulkSkipReason;
 use App\Service\Library\Subscription\Model\BulkSubscribeItemModel;
 use App\Service\Library\Subscription\Model\BulkSubscribeResultModel;
@@ -38,6 +39,7 @@ final readonly class BulkSubscriber
         private BulkTagger $bulkTagger,
         private FeedFactory $feedFactory,
         private TagStructureLock $tagStructureLock,
+        private MutedTermBackfill $mutedTermBackfill,
     ) {
     }
 
@@ -76,6 +78,7 @@ final readonly class BulkSubscriber
         }
 
         $this->entityManager->flush();
+        $this->mutedTermBackfill->matchFeedsForUser($batch->user->requireId(), $batch->subscribedFeedIds());
 
         return $batch->result();
     }

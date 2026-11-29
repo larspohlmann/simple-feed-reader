@@ -12,6 +12,7 @@ use App\Repository\FeedRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\SubscriptionTagRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
+use App\Service\Library\Mute\MutedTermBackfill;
 use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
 use App\Service\Library\Subscription\Exception\SubscriptionLimitReachedException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -31,6 +32,7 @@ final readonly class SubscriptionCreator
         private ClockInterface $clock,
         private SubscriptionLimitResolver $subscriptionLimits,
         private FeedFactory $feedFactory,
+        private MutedTermBackfill $mutedTermBackfill,
     ) {
     }
 
@@ -55,6 +57,7 @@ final readonly class SubscriptionCreator
         }
 
         $feed = $this->feeds->findOneBy(['url' => $feedUrl]);
+        $feedExisted = null !== $feed;
         if (null === $feed) {
             // New shared feed: nextFetchAt null => due immediately. XML and
             // scraped metadata still wait for the refresh pipeline.
@@ -79,6 +82,9 @@ final readonly class SubscriptionCreator
         $this->attachTags($subscription, $tags);
         $this->entityManager->persist($subscription);
         $this->entityManager->flush();
+        if ($feedExisted) {
+            $this->mutedTermBackfill->matchFeedsForUser($userId, [$feed->requireId()]);
+        }
 
         return $subscription;
     }

@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Subscription;
 
 use App\Entity\Feed;
+use App\Entity\MutedEntry;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
+use App\Enum\MutedTermKind;
 use App\Service\Library\Subscription\BulkSubscriber;
 use App\Service\Library\Subscription\Model\BulkSubscribeItemModel;
 use App\Service\Library\Subscription\Model\TagStyleModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\TagJoins;
@@ -20,6 +23,7 @@ use Symfony\Component\Clock\MockClock;
 
 final class BulkSubscriberTest extends DbTestCase
 {
+    use MutesEntries;
     use SeedsUsers;
 
     private function subscriber(): BulkSubscriber
@@ -710,5 +714,44 @@ final class BulkSubscriberTest extends DbTestCase
         self::assertNotNull($subscription);
 
         return $subscription;
+    }
+
+    public function testBulkSubscribeMutesMatchingEntriesOfFeedsThatExisted(): void
+    {
+        $existing = $this->persistFeed('https://shared.example.com/rss.xml');
+        $matching = $this->persistEntry($existing, '(g+) x');
+        $this->persistEntry($existing, 'Plain');
+        $alice = $this->user('alice@example.com');
+        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+
+        $this->subscriber()->subscribeAll($alice, [
+            new BulkSubscribeItemModel('https://shared.example.com/rss.xml', 'Shared'),
+            new BulkSubscribeItemModel('https://fresh.example.com/rss.xml', 'Fresh'),
+        ]);
+
+        $rows = $this->entityManager->getRepository(MutedEntry::class)->findAll();
+        self::assertCount(1, $rows);
+        self::assertSame($matching->requireId(), $rows[0]->getEntry()->requireId());
+    }
+
+    public function testBulkSubscribeMatchesTheTermsInOneSliceQueryPerTermNotPerFeed(): void
+    {
+        $alice = $this->user('alice@example.com');
+        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $items = [];
+        for ($index = 0; $index < 5; ++$index) {
+            $url = sprintf('https://shared%d.example.com/rss.xml', $index);
+            $this->persistEntry($this->persistFeed($url), '(g+) x');
+            $items[] = new BulkSubscribeItemModel($url, 'Shared');
+        }
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->subscriber()->subscribeAll($alice, $items);
+
+        self::assertCount(1, $recorder->queriesMatching('from muted_term'));
+        self::assertCount(1, $recorder->queriesMatching('min(e0_.id)'));
+        self::assertCount(5, $this->entityManager->getRepository(MutedEntry::class)->findAll());
     }
 }

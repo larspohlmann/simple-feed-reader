@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
+use App\Service\Library\Mute\Model\EntryIdRangeModel;
 use App\Service\Library\Mute\Model\MutedTermSliceModel;
 use App\Service\Library\Search\Support\LikePattern;
 use Doctrine\ORM\EntityManagerInterface;
@@ -24,6 +25,26 @@ final readonly class MutedTermCandidateRepository
     {
         return (int) $this->entityManager->createQuery(sprintf('SELECT MAX(entry.id) FROM %s entry', Entry::class))
             ->getSingleScalarResult();
+    }
+
+    /**
+     * @param list<int> $feedIds
+     *
+     * @return EntryIdRangeModel|null null when none of the feeds holds an entry
+     */
+    public function findEntryIdRange(array $feedIds): ?EntryIdRangeModel
+    {
+        /** @var array{oldest: int|string|null, newest: int|string|null} $row */
+        $row = $this->entityManager->createQuery(sprintf(
+            'SELECT MIN(entry.id) AS oldest, MAX(entry.id) AS newest FROM %s entry WHERE entry.feed IN (:feedIds)',
+            Entry::class,
+        ))
+            ->setParameter('feedIds', $feedIds)
+            ->getSingleResult();
+
+        return null === $row['oldest'] || null === $row['newest']
+            ? null
+            : new EntryIdRangeModel((int) $row['oldest'], (int) $row['newest']);
     }
 
     /**
