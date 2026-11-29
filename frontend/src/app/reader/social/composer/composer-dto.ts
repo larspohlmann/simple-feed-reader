@@ -64,10 +64,10 @@ export interface PostDraftDto {
   communityId?: number;
 }
 
-/** A post the network took: its address in the thread and where a browser shows it; a reply's answer adds its comment. */
+/** A post the network took: its address in the thread and where a browser shows it. */
 export interface PublishedPostDto {
   address: string;
   url: string | null;
-  /** A reply's answer only: the reply as the comments panel shows it; null until the network shows it. */
+  /** A reply's answer only; null until the network shows it. */
   comment?: EntryCommentDto | null;
 }

@@ -33,7 +33,6 @@ describe('PostSentDialogComponent', () => {
     kind: 'link',
     network: 'bluesky',
     subject: story,
-    comment: null,
     ...overrides,
   });
 

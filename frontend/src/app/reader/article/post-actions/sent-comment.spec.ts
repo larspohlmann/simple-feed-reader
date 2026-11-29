@@ -10,7 +10,6 @@ describe('sentComment', () => {
     kind: 'reply',
     network: 'bluesky',
     subject: { kind: 'post', authorName: null, authorHandle: null, excerpt: '', card: null },
-    comment: null,
   };
 
   it('shows the text escaped, in paragraphs, as the reader’s own fresh reply', () => {

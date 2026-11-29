@@ -220,7 +220,6 @@ export class ComposerLane {
       text: context.lemmy === null ? text : this.trimmedTitle(),
       authorHandle: account?.handle ?? null,
       subject: context.subject,
-      comment: published.comment ?? null,
     };
   }
 

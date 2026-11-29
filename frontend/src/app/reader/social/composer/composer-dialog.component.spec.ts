@@ -291,7 +291,6 @@ describe('ComposerDialogComponent', () => {
         kind: 'reply',
         network: 'mastodon',
         subject: QUOTED,
-        comment: null,
       },
     ]);
   });
@@ -1002,7 +1001,6 @@ describe('ComposerDialogComponent', () => {
         text: TITLE,
         authorHandle: handle,
         subject: STORY,
-        comment: null,
       });
       const blueskySent = sentPost('bluesky', '@alice.bsky.social');
       const mastodonSent = sentPost('mastodon', '@alice@mastodon.example');

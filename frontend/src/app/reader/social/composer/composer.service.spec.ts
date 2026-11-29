@@ -17,7 +17,6 @@ describe('Composer', () => {
     text: 'Hi',
     authorHandle: '@a',
     subject: null,
-    comment: null,
   };
   let closed: Observable<SentPost[] | undefined>;
   let dialog: { open: jest.Mock };

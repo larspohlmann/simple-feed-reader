@@ -153,7 +153,6 @@ describe('ComposerLanes', () => {
       text: 'Hi',
       authorHandle: '@alice@mastodon.example',
       subject: QUOTED,
-      comment: null,
     });
   });
 
@@ -168,18 +167,6 @@ describe('ComposerLanes', () => {
       .subscribe((post) => (sent = post));
 
     expect(sent?.comment).toBe(comment);
-  });
-
-  it('carries no comment when the answer has none', () => {
-    api.send.mockReturnValue(of({ address: 'https://x/9', url: null }));
-    let sent: SentPost | undefined;
-
-    initialised()
-      .primary()
-      .send(DRAFT, 'Hi')
-      .subscribe((post) => (sent = post));
-
-    expect(sent?.comment).toBeNull();
   });
 
   it('a failed send keeps sent null and sets sendError', () => {
