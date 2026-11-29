@@ -159,11 +159,13 @@ A test per surface proves the predicate is applied: a muted entry is absent, a s
 - `POST /api/me/muted-terms` `{kind, term}` → 201 with the term; 409 problem on a duplicate, 422 on an empty,
   overlong or over-limit term, 422 on an account term that is no handle.
 - `DELETE /api/me/muted-terms/{id}` → 204.
-- `GET /api/entries` (`EntryController::list`) gains a `muted=1` flag, valid on All items only (views all
-  and unread): `?view=all&muted=1` returns every muted row of every subscription, feeds switched out of All
-  items included, newest first, each with `mutedBy: {kind, term}`, and skips duplicate collapse. `mutedTerm=<id>`
-  narrows it to the rows that term hides, the same attribution as the term's `mutedCount`; another user's
-  term → 404, `mutedTerm` without `muted=1` → 422. Any other scope with `muted=1` → 422 problem.
+- `GET /api/entries` (`EntryController::list`) gains a `muted=1` flag, valid on view=all only, with no
+  narrower scope, so it lists exactly what Settings counts: `?view=all&muted=1` returns every muted row of
+  every subscription, read or not and feeds switched out of All items included, newest first, each with
+  `mutedBy: {kind, term}`, and skips duplicate collapse. `mutedTerm=<id>` narrows it to the rows that term
+  hides, the same attribution as the term's `mutedCount`, and the page then names it at the top as
+  `mutedTerm: {kind, term}`; another user's term → 404, `mutedTerm` without `muted=1` → 422. Any other view
+  or scope with `muted=1` → 422 problem.
 - No entry page carries a muted count.
 
 ## Frontend

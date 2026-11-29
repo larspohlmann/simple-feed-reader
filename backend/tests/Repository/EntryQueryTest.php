@@ -162,12 +162,13 @@ final class EntryQueryTest extends TestCase
     public function testAllItemsListsWhatTheMutesHide(): void
     {
         self::assertTrue((new EntryQuery(1, EntryView::All))->allowsMutedListing());
-        self::assertTrue((new EntryQuery(1, EntryView::Unread))->allowsMutedListing());
     }
 
     /** @return iterable<string, array{EntryQuery}> */
     public static function listsWithNoMutedListing(): iterable
     {
+        yield 'unread' => [new EntryQuery(1, EntryView::Unread)];
+        yield 'viewed' => [new EntryQuery(1, EntryView::Viewed)];
         yield 'a subscription' => [new EntryQuery(1, EntryView::All, subscriptionId: 5)];
         yield 'a tag' => [new EntryQuery(1, EntryView::All, tagId: 3)];
         yield 'a feed group' => [new EntryQuery(1, EntryView::All, feedGroup: FeedGroup::Feeds)];
@@ -199,5 +200,6 @@ final class EntryQueryTest extends TestCase
         self::assertNull($query->mutedTermId);
         self::assertSame(9, $query->withMutedTerm(9)->mutedTermId);
         self::assertSame(9, $query->withMutedTerm(9)->withMutedOnly()->mutedTermId);
+        self::assertNull($query->withMutedTerm(9)->withMutedTerm(null)->mutedTermId);
     }
 }

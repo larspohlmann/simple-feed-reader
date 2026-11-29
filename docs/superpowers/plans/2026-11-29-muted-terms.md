@@ -134,9 +134,11 @@ Transloco (de/en/fr/es), PHPUnit 12, Jest, Playwright.
 - **The muted page is a full-screen overlay at `?view=all&muted=1`**, in the Trending-story layer pattern. It is
   a plain list with no planner, and the list beneath stays mounted. The reader shows no count: Settings is the
   only way in, through "Show all muted posts" and each term's hidden count, which adds `mutedTerm=<id>` (Lars).
-  Browser Back returns to Settings; the page's back button closes onto All items. It lists read posts and posts
-  of feeds switched out of All items too, so a term's page holds as many rows as its Settings count. It reaches story-overlay parity through a narrow
-  patch (swipe-back, app-bar tap, open row), not a shared covering-layer rework (Lars).
+  Browser Back returns to Settings; the page's back button closes onto All items. The API accepts `muted=1` on
+  view=all only, and the list takes read posts and feeds switched out of All items too, so a term's page holds
+  as many rows as its Settings count. A narrowed page names its term at the top (`mutedTerm: {kind, term}`), so
+  its heading needs no row. It reaches story-overlay parity through a narrow patch (swipe-back, app-bar tap, open
+  row), not a shared covering-layer rework (Lars).
 - **Row completion** (`POST /api/entries/complete`) reads through `findCompletionRowsForUser`, which neither hides
   muted rows nor collapses copies, so muted favorites and muted-page rows complete.
 - **Backup:** terms ride on the account line through a new `AccountLineSource`, which keeps the exporter under

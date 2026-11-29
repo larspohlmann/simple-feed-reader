@@ -18,12 +18,10 @@ final readonly class MutedListParameters
     /**
      * @throws ValidationException when a term narrows a list that is not the muted one
      */
-    public function requireMutedTermId(): ?int
+    public function ensureTermNarrowsMutedList(): void
     {
         if ($this->mutedTerm !== null && !$this->muted) {
             throw new ValidationException(['mutedTerm' => ['mutedTerm needs muted=1.']]);
         }
-
-        return $this->mutedTerm;
     }
 }

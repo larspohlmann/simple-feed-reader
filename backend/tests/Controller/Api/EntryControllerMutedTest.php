@@ -86,13 +86,6 @@ final class EntryControllerMutedTest extends ApiTestCase
         self::assertSame(['kind' => 'words', 'term' => '(g+)'], $page['entries'][0]['mutedBy']);
     }
 
-    public function testTheMutedListFollowsTheReadFilter(): void
-    {
-        $page = $this->fetchList('view=unread&muted=1');
-
-        self::assertSame($this->collectEntryIds([$this->newestMuted]), self::collectIds($page));
-    }
-
     public function testTheMutedListPagesWithACursor(): void
     {
         $first = $this->fetchList('muted=1&limit=1');
@@ -173,6 +166,31 @@ final class EntryControllerMutedTest extends ApiTestCase
         $this->assertRejected($this->client, Response::HTTP_NOT_FOUND);
     }
 
+    public function testAMutedPageNamesTheTermItIsNarrowedTo(): void
+    {
+        $narrowed = $this->fetchList('muted=1&mutedTerm=' . $this->term->requireId());
+
+        self::assertSame(['kind' => 'words', 'term' => '(g+)'], $narrowed['mutedTerm']);
+        self::assertArrayNotHasKey('mutedTerm', $this->fetchList('muted=1'));
+    }
+
+    public function testAMutedPageNamesItsTermEvenWithNoRow(): void
+    {
+        $quietTerm = $this->persistMutedTerm($this->user, MutedTermKind::Account, 'alice@example.social');
+
+        $page = $this->fetchList('muted=1&mutedTerm=' . $quietTerm->requireId());
+
+        self::assertSame([], self::collectIds($page));
+        self::assertSame(['kind' => 'account', 'term' => 'alice@example.social'], $page['mutedTerm']);
+    }
+
+    public function testAWrongScopeIsRefusedBeforeTheTermIsLookedUp(): void
+    {
+        $this->client->request('GET', '/api/entries?muted=1&view=unread&mutedTerm=999999', server: $this->headers);
+
+        $this->assertRejected($this->client, Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
     public function testATermWithoutTheMutedListIsRefused(): void
     {
         $this->client->request('GET', '/api/entries?mutedTerm=' . $this->term->requireId(), server: $this->headers);
@@ -210,6 +228,8 @@ final class EntryControllerMutedTest extends ApiTestCase
     /** @return iterable<string, array{string}> */
     public static function listsWithNoMutedList(): iterable
     {
+        yield 'unread' => ['view=unread'];
+        yield 'viewed' => ['view=viewed'];
         yield 'a tag' => ['tag={tag}'];
         yield 'a subscription' => ['subscription={subscription}'];
         yield 'a feed group' => ['group=feeds'];
@@ -219,20 +239,6 @@ final class EntryControllerMutedTest extends ApiTestCase
         yield 'favorites' => ['view=favorites'];
         yield 'liked' => ['view=liked'];
         yield 'for you' => ['view=for-you'];
-    }
-
-    #[DataProvider('viewsThatHideNoMutes')]
-    public function testAViewThatHidesNoMutesCarriesNoMutedCount(string $view): void
-    {
-        self::assertArrayNotHasKey('mutedCount', $this->fetchList('view=' . $view));
-    }
-
-    /** @return iterable<string, array{string}> */
-    public static function viewsThatHideNoMutes(): iterable
-    {
-        foreach (['favorites', 'kept', 'shared', 'liked'] as $view) {
-            yield $view => [$view];
-        }
     }
 
     public function testADeepLinkOpensAMutedEntry(): void

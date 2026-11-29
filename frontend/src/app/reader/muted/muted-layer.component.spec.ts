@@ -85,7 +85,7 @@ describe('MutedLayerComponent (#2649)', () => {
   });
 
   it('asks for the newest first whatever order the list beneath keeps', () => {
-    mount({ kind: 'tag', id: 3, unread: false, order: 'oldest' });
+    mount({ kind: 'all', unread: false, order: 'oldest' });
 
     const request = ctrl.expectOne((pending) => pending.url === ENTRIES_URL);
     expect(request.request.params.get('order')).toBeNull();
@@ -93,7 +93,7 @@ describe('MutedLayerComponent (#2649)', () => {
   });
 
   it('renders one plain row per entry, each with the term that hides it', () => {
-    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    const fixture = mount({ kind: 'all', unread: false });
     flushMuted([
       anEntry({ id: 1, title: 'Bitcoin', mutedBy: { kind: 'words', term: 'crypto' } }),
       anEntry({ id: 2, title: 'Toot', mutedBy: { kind: 'account', term: 'alice@example.social' } }),
@@ -117,12 +117,39 @@ describe('MutedLayerComponent (#2649)', () => {
     request.flush({
       entries: [anEntry({ id: 1, mutedBy: { kind: 'words', term: 'crypto' } })],
       nextCursor: null,
+      mutedTerm: { kind: 'words', term: 'crypto' },
     });
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('h2')?.textContent?.trim()).toBe('Muted for “crypto”');
     expect(element.querySelector('.muted-reason')).toBeNull();
+  });
+
+  it('never heads a term while it loads as All items', () => {
+    const fixture = mount({ kind: 'all', unread: false }, 7);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('h2')?.textContent?.trim()).toBe(
+      'Loading…',
+    );
+    flushMuted([]);
+  });
+
+  it('heads a term that hides nothing any more by the name the page gives', () => {
+    const fixture = mount({ kind: 'all', unread: false }, 7);
+    ctrl
+      .expectOne((pending) => pending.url === ENTRIES_URL)
+      .flush({
+        entries: [],
+        nextCursor: null,
+        mutedTerm: { kind: 'account', term: 'alice@example.social' },
+      });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('h2')?.textContent?.trim()).toBe(
+      'Muted account alice@example.social',
+    );
   });
 
   it('sends no term when the layer lists every term', () => {
@@ -134,7 +161,7 @@ describe('MutedLayerComponent (#2649)', () => {
   });
 
   it("is headed by the list's own title", () => {
-    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    const fixture = mount({ kind: 'all', unread: false });
     flushMuted([]);
     fixture.detectChanges();
 
@@ -168,7 +195,7 @@ describe('MutedLayerComponent (#2649)', () => {
   });
 
   it('marks the row whose article is open', () => {
-    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    const fixture = mount({ kind: 'all', unread: false });
     flushMuted([anEntry({ id: 1 }), anEntry({ id: 2 })]);
     fixture.componentRef.setInput('openEntryId', 2);
     fixture.detectChanges();
@@ -178,7 +205,7 @@ describe('MutedLayerComponent (#2649)', () => {
   });
 
   it('is swiped off full screen, back onto the list beneath', fakeAsync(() => {
-    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    const fixture = mount({ kind: 'all', unread: false });
     flushMuted([]);
     fixture.componentRef.setInput('fullscreen', true);
     fixture.detectChanges();
@@ -199,7 +226,7 @@ describe('MutedLayerComponent (#2649)', () => {
   }));
 
   it('takes the app bar: a tap scrolls the layer back to its top', () => {
-    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    const fixture = mount({ kind: 'all', unread: false });
     flushMuted([]);
     const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 

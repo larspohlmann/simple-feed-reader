@@ -101,7 +101,7 @@ final readonly class EntryQuery
     }
 
     #[\NoDiscard]
-    public function withMutedTerm(int $termId): self
+    public function withMutedTerm(?int $termId): self
     {
         return clone($this, ['mutedTermId' => $termId]);
     }
@@ -112,21 +112,18 @@ final readonly class EntryQuery
         return $this->view === EntryView::Unread ? $this->inAllView() : $this;
     }
 
-    /** Only all items lists what the mutes hide: Settings opens it on every mute (#2649). */
     public function allowsMutedListing(): bool
     {
-        return $this->view->hidesMutedEntries()
-            && $this->subscriptionId === null
-            && !$this->isNarrowed();
+        return $this->view->allowsMutedListing() && $this->subscriptionId === null && !$this->isNarrowed();
     }
 
     /**
-     * @throws ValidationException when the list is not all items
+     * @throws ValidationException when the list is not all items, read or not
      */
     public function requireMutedListing(): self
     {
         if (!$this->allowsMutedListing()) {
-            throw new ValidationException(['muted' => ['muted=1 needs all items.']]);
+            throw new ValidationException(['muted' => [EntryView::MUTED_LISTING_RULE]]);
         }
 
         return $this;

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
-import { MutedTermKind } from '../../reader/models';
+import { MutedTermKind } from '../../reader/muted/muted-term';
 
 export interface MutedTermDto {
   id: number;

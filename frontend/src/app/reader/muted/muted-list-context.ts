@@ -1,6 +1,9 @@
 import { Injectable, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { queryFromSelection } from '../query/entry-query';
 import { EntryQuery } from '../models';
+import { MutedTermLabel } from './muted-term';
 import { Selection } from '../query/query';
 import { MutedOverlay } from '../shell/muted-overlay.service';
 import { ListContext } from '../state/list-context';
@@ -28,6 +31,17 @@ export class MutedListContext extends ListContext {
   readonly selection = computed(() => this.layer().selection);
   /** The one term the list narrows to; null lists every term's. */
   readonly term = computed(() => this.layer().term);
+  private readonly landedTerm = toSignal(
+    this.entries.listLanded.pipe(
+      map(({ query, page }) => ({ id: query.mutedTerm ?? null, label: page?.mutedTerm ?? null })),
+    ),
+    { initialValue: null },
+  );
+  /** The narrowing term's name as the API gave it; null while it loads, or when the list lists every term's. */
+  readonly termLabel = computed<MutedTermLabel | null>(() => {
+    const landed = this.landedTerm();
+    return landed !== null && landed.id === this.term() ? landed.label : null;
+  });
 
   constructor() {
     super();

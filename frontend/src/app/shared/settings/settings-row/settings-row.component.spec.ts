@@ -36,6 +36,17 @@ class TitleTipHostComponent {}
 @Component({
   imports: [SettingsRowComponent],
   template: `
+    <app-settings-row title="T">
+      <a rowDescription href="/x" class="described">3 hidden</a>
+      <button class="ctl">x</button>
+    </app-settings-row>
+  `,
+})
+class DescriptionSlotHostComponent {}
+
+@Component({
+  imports: [SettingsRowComponent],
+  template: `
     <app-settings-row title="Scraping">
       <span rowTitleTip class="badge" data-badge>Experimental</span>
       <button data-control>on</button>
@@ -110,9 +121,24 @@ describe('SettingsRowComponent', () => {
     expect(el.querySelector('.row')?.classList.contains('stackable')).toBe(true);
   });
 
-  it('omits the description element when description is empty', async () => {
+  it('leaves the description empty when there is none, for :empty to hide', async () => {
     const { el } = await renderNoDescription();
-    expect(el.querySelector('.row-desc')).toBeNull();
+    expect(el.querySelector('.row-desc:not(.row-desc-slot)')).toBeNull();
+    expect(el.querySelector('.row-desc-slot')?.childNodes).toHaveLength(0);
+  });
+
+  it('sets projected description content in the description type, under the title', async () => {
+    await TestBed.configureTestingModule({
+      imports: [DescriptionSlotHostComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(DescriptionSlotHostComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.row-main > .row-desc > a.described')?.textContent).toBe(
+      '3 hidden',
+    );
+    expect(element.querySelector('.row-control a.described')).toBeNull();
   });
 
   it('does not apply the stackable class by default', async () => {

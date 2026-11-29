@@ -87,18 +87,14 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * What listForUser() hides from the same scope, keyset-paged in the query's order with no copy collapse: each
-     * muted copy is its own row.
+     * What the mutes hide across all items (EntryQuery::requireMutedListing()), keyset-paged in the query's order
+     * with no copy collapse: each muted copy is its own row.
      *
      * @return list<EntryListRow>
      */
     public function listMutedForUser(EntryQuery $query): array
     {
-        $listScope = $this->resolveListScope($query);
-        if ($listScope === null) {
-            return [];
-        }
-
+        $listScope = new EntryListScope($this->scope, null);
         $mutedQuery = $query->withMutedOnly();
         $ordering = $mutedQuery->ordering();
         $qb = $this->projection->orderedBy($this->projection->rowQueryBuilder($query->userId), $ordering)

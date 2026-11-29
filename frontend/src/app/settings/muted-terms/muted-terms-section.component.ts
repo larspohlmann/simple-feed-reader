@@ -12,7 +12,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Subscription } from 'rxjs';
 import { parseProblem, problemText } from '../../core/problem';
-import { MutedTermKind } from '../../reader/models';
+import { MutedTermKind } from '../../reader/muted/muted-term';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { ButtonComponent } from '../../shared/button/button.component';

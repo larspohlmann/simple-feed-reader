@@ -6,21 +6,23 @@ namespace App\Tests\Dto\Entry;
 
 use App\Dto\Entry\MutedListParameters;
 use App\Exception\ValidationException;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 
 final class MutedListParametersTest extends TestCase
 {
-    public function testTheMutedListNarrowsToItsTerm(): void
+    #[DoesNotPerformAssertions]
+    public function testATermMayNarrowTheMutedList(): void
     {
-        self::assertSame(4, (new MutedListParameters(muted: true, mutedTerm: 4))->requireMutedTermId());
-        self::assertNull((new MutedListParameters(muted: true))->requireMutedTermId());
-        self::assertNull((new MutedListParameters())->requireMutedTermId());
+        (new MutedListParameters(muted: true, mutedTerm: 4))->ensureTermNarrowsMutedList();
+        (new MutedListParameters(muted: true))->ensureTermNarrowsMutedList();
+        (new MutedListParameters())->ensureTermNarrowsMutedList();
     }
 
     public function testATermWithoutTheMutedListIsRefused(): void
     {
         $this->expectException(ValidationException::class);
 
-        (new MutedListParameters(mutedTerm: 4))->requireMutedTermId();
+        (new MutedListParameters(mutedTerm: 4))->ensureTermNarrowsMutedList();
     }
 }

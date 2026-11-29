@@ -47,6 +47,11 @@
   line-height: 1.45;
 }
 
+// A row with nothing in the slot keeps the height of one without a description.
+.row-desc-slot:empty {
+  display: none;
+}
+
 .row-control {
   display: flex;
   flex: none;

@@ -26,9 +26,11 @@ async function stubEntries(page: Page): Promise<(string | null)[]> {
       if (route.request().method() !== 'GET') return route.fallback();
       const params = new URL(route.request().url()).searchParams;
       const muted = params.get('muted') === '1';
-      if (muted) mutedTerms.push(params.get('mutedTerm'));
+      const mutedTerm = params.get('mutedTerm');
+      if (muted) mutedTerms.push(mutedTerm);
+      const named = mutedTerm === null ? {} : { mutedTerm: { kind: 'words', term: '(g+)' } };
       await route.fulfill({
-        json: { entries: muted ? [MUTED_ENTRY] : LIST_ENTRIES, nextCursor: null },
+        json: { entries: muted ? [MUTED_ENTRY] : LIST_ENTRIES, nextCursor: null, ...named },
       });
     },
   );

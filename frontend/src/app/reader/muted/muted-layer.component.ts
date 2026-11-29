@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  computed,
   inject,
   input,
   signal,
@@ -64,10 +63,6 @@ export class MutedLayerComponent {
   protected readonly overlay = inject(MutedOverlay);
   protected readonly context = inject(MutedListContext);
   protected readonly heading = inject(ListHeading);
-  /** Narrowed to one term, the layer is headed by that term rather than repeating it on every row. */
-  protected readonly termReason = computed(() =>
-    this.context.term() === null ? null : (this.context.entries.entries()[0]?.mutedBy ?? null),
-  );
   protected readonly gestures = inject(ArticleGestures);
   private readonly scrollHosts = inject(ScrollHosts);
   private readonly pageLayer = inject(PageLayer, { optional: true });

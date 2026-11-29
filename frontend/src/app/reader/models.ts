@@ -12,6 +12,7 @@ import { TrendingWindow } from './trending/trending.models';
 import { FeedLanguage, FeedLanguageChoice } from './feed-language';
 import { SidebarTotalsDto } from './sidebar-totals';
 import { LabelFilter, LabelPill } from './labels/labels.models';
+import { MutedTermLabel } from './muted/muted-term';
 
 export type {
   DiscoverResult,
@@ -299,10 +300,8 @@ export interface EntryDto {
   /** Only on a followed story's row (#2272): when it, or the latest copy of it the reader sees, joined the story. */
   joinedAt?: string;
   /** Only on a muted list's row (#2649): the term that hides it; null when its mute went between two reads. */
-  mutedBy?: { kind: MutedTermKind; term: string } | null;
+  mutedBy?: MutedTermLabel | null;
 }
-
-export type MutedTermKind = 'words' | 'account';
 
 /** The `/api/entries/{id}` detail shape: every list field plus the full body,
  *  which the list endpoints omit to keep pages small (#1100), its chapters (#1808) and transcript (#1809). */
@@ -320,6 +319,8 @@ export interface EntriesPage {
    *  unreachable). The typo-tolerant engine can match rows the literal term never
    *  appears in, so highlighting must prefer this over splitting the typed term. */
   matchedWords?: string[];
+  /** Only on a muted list narrowed to one term (#2649): that term, so the page is headed before any row lands. */
+  mutedTerm?: MutedTermLabel;
 }
 
 export interface EntryStateDto {

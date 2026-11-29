@@ -11,10 +11,12 @@
     <app-icon name="arrow_back" size="md" />
   </button>
   <h2>
-    @if (termReason(); as reason) {
-      {{ 'reader.muted.reason.' + reason.kind | transloco: { term: reason.term } }}
-    } @else {
+    @if (context.term() === null) {
       {{ 'reader.muted.title' | transloco: { list: heading.title() } }}
+    } @else if (context.termLabel(); as label) {
+      {{ 'reader.muted.reason.' + label.kind | transloco: { term: label.term } }}
+    } @else {
+      {{ 'common.loading' | transloco }}
     }
   </h2>
 </header>

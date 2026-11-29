@@ -67,7 +67,7 @@ final readonly class EntryController
         // Parsed here, not by a MapQueryParameter filter, so a bad view is the same
         // `validation_error` as every other invalid field, which the client switches on.
         $entryView = EntryView::fromRequestValue($view);
-        $mutedTermId = $mutedList->requireMutedTermId();
+        $mutedList->ensureTermNarrowsMutedList();
         if ($mutedList->muted) {
             $entryView->requireMutedListing();
         }
@@ -100,15 +100,17 @@ final readonly class EntryController
         }
 
         $sort = EntryListSort::forView($entryView);
-        if ($mutedTermId !== null) {
-            $query = $query->withMutedTerm($this->mutedTerms->requireOneForUser($userId, $mutedTermId)->requireId());
-        }
         if ($mutedList->muted) {
             $query = $query->requireMutedListing();
+            $mutedTerm = $mutedList->mutedTerm === null
+                ? null
+                : $this->mutedTerms->requireOneForUser($userId, $mutedList->mutedTerm);
+            $query = $query->withMutedTerm($mutedTerm?->requireId());
             $rows = $this->enricher->enrich($this->entryList->listMutedForUser($query), $userId);
             $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));
+            $page = $this->entryPage->fromMuted($rows, $reasons, $query->limit, $sort);
 
-            return new JsonResponse($this->entryPage->fromMuted($rows, $reasons, $query->limit, $sort));
+            return new JsonResponse($this->entryPage->withMutedTerm($page, $mutedTerm));
         }
 
         $rows = $this->enricher->enrich($this->entryList->listForUser($query), $userId);

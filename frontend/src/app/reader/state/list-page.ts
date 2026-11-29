@@ -8,6 +8,7 @@ export interface ListPage extends Partial<
   items: ListItem[];
   nextCursor: string | null;
   matchedWords?: EntriesPage['matchedWords'];
+  mutedTerm?: EntriesPage['mutedTerm'];
 }
 
 export function listPageOf(page: EntriesPage | StoryPageDto): ListPage {

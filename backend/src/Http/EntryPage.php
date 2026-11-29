@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Entity\MutedTerm;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
@@ -50,6 +51,27 @@ final readonly class EntryPage
         );
 
         return $page;
+    }
+
+    /**
+     * A muted page narrowed to one term names it at the top, so a client heads the page before any row arrives
+     * and when none does.
+     *
+     * @param array{entries: list<array<string, mixed>>, nextCursor: string|null} $page
+     *
+     * @return array{
+     *     entries: list<array<string, mixed>>,
+     *     nextCursor: string|null,
+     *     mutedTerm?: array{kind: string, term: string},
+     * }
+     */
+    public function withMutedTerm(array $page, ?MutedTerm $term): array
+    {
+        if ($term === null) {
+            return $page;
+        }
+
+        return $page + ['mutedTerm' => ['kind' => $term->getKind()->value, 'term' => $term->getTerm()]];
     }
 
     /**

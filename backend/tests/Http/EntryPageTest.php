@@ -7,6 +7,8 @@ namespace App\Tests\Http;
 use App\Entity\Entry;
 use App\Entity\Exception\UnpersistedEntityException;
 use App\Entity\Feed;
+use App\Entity\MutedTerm;
+use App\Entity\User;
 use App\Enum\MutedTermKind;
 use App\Http\EntryPage;
 use App\Pagination\EntryCursor;
@@ -87,6 +89,21 @@ final class EntryPageTest extends TestCase
             $page['nextCursor'],
             'A page filled to MAX_LIMIT is full; passing the unclamped 150 here would read it as short.',
         );
+    }
+
+    public function testANarrowedMutedPageNamesItsTerm(): void
+    {
+        $created = new \DateTimeImmutable('2026-11-29');
+        $user = new User('page-term@example.com', $created);
+        $handle = 'alice@example.social';
+        $term = new MutedTerm($user, MutedTermKind::Account, $handle, $handle, $created);
+        $page = JsonMappers::entryPage()->fromMuted([], [], 1, EntryListSort::PublishedDate);
+
+        self::assertSame(
+            ['kind' => 'account', 'term' => 'alice@example.social'],
+            JsonMappers::entryPage()->withMutedTerm($page, $term)['mutedTerm'] ?? null,
+        );
+        self::assertSame($page, JsonMappers::entryPage()->withMutedTerm($page, null));
     }
 
     public function testAMutedPageNamesEachEntrysReason(): void
