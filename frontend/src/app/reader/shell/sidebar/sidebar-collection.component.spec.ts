@@ -717,13 +717,16 @@ describe('SidebarCollectionComponent (#2581)', () => {
     const showMore = (fixture: ComponentFixture<unknown>): HTMLButtonElement | null =>
       root(fixture).querySelector<HTMLButtonElement>('.show-more');
 
-    it('shows the first six rows and a "Show more" link naming the rest', () => {
+    it('shows the first six labels, a "Show more" link naming the rest, and Unlabeled last', () => {
       labels.set(eight);
       const fixture = mount('favorites');
       toggle(fixture);
 
-      expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6']);
-      expect(showMore(fixture)?.textContent).toContain('Show 3 more');
+      expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'Unlabeled']);
+      expect(showMore(fixture)?.textContent).toContain('Show 2 more');
+      expect(root(fixture).querySelector('.sublist > :last-child .name')?.textContent).toContain(
+        'Unlabeled',
+      );
     });
 
     it('reveals every row on "Show more" and caps them again on "Show less"', () => {
@@ -738,15 +741,15 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       showMore(fixture)!.click();
       fixture.detectChanges();
-      expect(rowNames(fixture)).toHaveLength(6);
+      expect(rowNames(fixture)).toHaveLength(7);
     });
 
-    it('counts Unlabeled as a row, and shows no link at six', () => {
-      labels.set(eight.slice(0, 5));
+    it('leaves Unlabeled out of the six, and shows no link at six labels', () => {
+      labels.set(eight.slice(0, 6));
       const fixture = mount('favorites');
       toggle(fixture);
 
-      expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'Unlabeled']);
+      expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'Unlabeled']);
       expect(showMore(fixture)).toBeNull();
     });
 
@@ -754,16 +757,8 @@ describe('SidebarCollectionComponent (#2581)', () => {
       labels.set(eight);
       const fixture = mount('favorites', { kind: 'favorites', label: 8 });
 
-      expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L8']);
-      expect(showMore(fixture)?.textContent).toContain('Show 2 more');
-    });
-
-    it('pins Unlabeled when it is the active filter', () => {
-      labels.set(eight);
-      const fixture = mount('favorites', { kind: 'favorites', label: 'unlabeled' });
-
-      expect(rowNames(fixture).at(-1)).toBe('Unlabeled');
-      expect(rowNames(fixture)).toHaveLength(7);
+      expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L8', 'Unlabeled']);
+      expect(showMore(fixture)?.textContent).toContain('Show 1 more');
     });
 
     it('caps the list again when the block is re-opened', () => {
@@ -775,7 +770,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       toggle(fixture);
       toggle(fixture);
 
-      expect(rowNames(fixture)).toHaveLength(6);
+      expect(rowNames(fixture)).toHaveLength(7);
     });
 
     it('lists every label and no link while organising', () => {

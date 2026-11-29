@@ -61,8 +61,6 @@ type CollectionSelection = SelectionOf<LabelCollection>;
 
 const MOVE_STEPS: Partial<Record<string, number>> = { moveUp: -1, moveDown: 1 };
 
-const isLabelFolder = (folder: CollectionFolder): folder is LabelFolder => folder.label !== null;
-
 const isCollectionSelection = (selection: Selection): selection is CollectionSelection =>
   selection.kind === 'favorites' || selection.kind === 'kept';
 
@@ -144,29 +142,16 @@ export class SidebarCollectionComponent {
   /** Whether "Show more" is open. In memory only, reset when the block re-opens. */
   protected readonly listExpanded = signal(false);
 
-  private readonly allFolders = computed((): CollectionFolder[] => {
-    const unlabeled = this.unlabeledFolder();
-    return unlabeled === null ? this.labelFolders() : [...this.labelFolders(), unlabeled];
-  });
-
   /** Organising shows every label, so each can be dragged; otherwise the list is capped. */
-  private readonly visibleFolders = computed((): CollectionFolder[] => {
-    const all = this.allFolders();
+  protected readonly visibleLabelFolders = computed((): LabelFolder[] => {
+    const all = this.labelFolders();
     if (this.organising() || this.listExpanded()) return all;
     const activeFilter = this.activeFilter();
     return limitSidebarRows(all, (folder) => folder.filter === activeFilter);
   });
 
-  protected readonly visibleLabelFolders = computed(() =>
-    this.visibleFolders().filter(isLabelFolder),
-  );
-
-  protected readonly visibleUnlabeledFolder = computed(
-    () => this.visibleFolders().find((folder) => !isLabelFolder(folder)) ?? null,
-  );
-
   protected readonly hiddenFolderCount = computed(
-    () => this.allFolders().length - this.visibleFolders().length,
+    () => this.labelFolders().length - this.visibleLabelFolders().length,
   );
 
   protected readonly folder = folderToggle(
