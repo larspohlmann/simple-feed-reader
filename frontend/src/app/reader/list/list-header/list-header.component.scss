@@ -64,6 +64,15 @@ h2 > .title-text {
   white-space: nowrap;
 }
 
+/* The slot keeps the glyph's box, a step down on collapse with the glyphs inside it. */
+h2 > .lead {
+  --icon-lead-self: var(--icon-md);
+}
+
+:host(.collapsed) h2 > .lead {
+  --icon-lead-self: var(--icon-xs);
+}
+
 /* A network's logo at the tag glyph's size; it steps down with the heading on collapse. */
 h2 .lead > app-network-logo {
   --icon-lead-self: var(--icon-md);
