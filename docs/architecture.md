@@ -297,9 +297,8 @@ So `Service/Curation/Recommendation/Llm` holds the LLM engine, which depends on 
   a post says and how it goes out (a reply, a quote, a shared link or a post of text alone, all through one
   `publish()`), on top of `Social/Social`, which never names it: deleting a post stays in
   `Social/Social` (`PostDeleterInterface`).
-- **A network user's handle is its own leaf** (#2667). `Social/AuthorHandle` reads `name@instance` from a profile
-  URL through each network's keyed `AuthorHandleRuleInterface` and names no other module, so muting, the network
-  modules and `src/Http` all point down at it.
+- **A network user's handle is its own leaf** (#2667): muting, the network modules and `src/Http` depend on
+  `Social/AuthorHandle`, which names none of them. In `Social/Social` it would close `Social → Subscription → Mute`.
 
 Enforced by `ServiceModuleCycleRule` and `ServiceModuleBoundaryRule`, both in `backend/tests/PhpStan/` and run by
 `composer stan`. A collector records every `App\Service` name a module's code mentions (imports, class names and
@@ -354,7 +353,7 @@ Decided in #1202.
 - **A social network's facts live in its adapter** (#2358). What one network does differently — its post addresses,
   profile feed URLs, private feed rules, search, reconnect credentials — is a method on that network's keyed adapter
   of an interface in `Social/Social` (`PostAddressRule/`, `ProfileFeedRule/`, `PrivateFeedRule/`, `SearchSource/`,
-  `NetworkVerifier/`), picked by `SocialNetwork->value`; the adapters sit in the network module's root. A function only one network needs is a static
+  `NetworkVerifier/`) or, for an author's handle, in `Social/AuthorHandle` (`AuthorHandleRule/`, §9), picked by `SocialNetwork->value`; the adapters sit in the network module's root. A function only one network needs is a static
   helper named for it (`Social/Bluesky/Support/BlueskyProfileFeed`).
   No shared file in `Service/Social/Social` matches on a `SocialNetwork` case to state a fact. Since #2367 the
   import questions (`ImportRule/`) and voting (`PostVoter/`) are keyed adapters too, and the private feed rule says
