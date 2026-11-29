@@ -76,7 +76,7 @@ describe('LabelMenuPanelComponent', () => {
     );
 
   const newLabelItem = (fixture: ComponentFixture<LabelMenuPanelComponent>): HTMLButtonElement =>
-    fixture.nativeElement.querySelector('[role="menuitem"]');
+    fixture.nativeElement.querySelector('[role="menuitem"]:not(.show-more)');
 
   const nameField = (fixture: ComponentFixture<LabelMenuPanelComponent>): HTMLInputElement | null =>
     fixture.nativeElement.querySelector('input.new-label');
@@ -215,6 +215,66 @@ describe('LabelMenuPanelComponent', () => {
     fixture.detectChanges();
 
     expect(boxNames(fixture)).toEqual(['Work']);
+  });
+
+  describe('row limit (#2663)', () => {
+    const eight = Array.from({ length: 8 }, (_, index) => tally(index + 1, `L${index + 1}`));
+    const showMore = (
+      fixture: ComponentFixture<LabelMenuPanelComponent>,
+    ): HTMLButtonElement | null => fixture.nativeElement.querySelector('.show-more');
+
+    it('lists the first six labels and a "Show more" item naming the rest', () => {
+      labels.set(eight);
+      const fixture = mount(anEntry());
+
+      expect(boxNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6']);
+      expect(showMore(fixture)?.textContent).toContain('Show 2 more');
+      expect(showMore(fixture)?.getAttribute('role')).toBe('menuitem');
+    });
+
+    it('lists every label on "Show more" and six again on "Show less"', () => {
+      labels.set(eight);
+      const fixture = mount(anEntry());
+      showMore(fixture)!.click();
+      fixture.detectChanges();
+
+      expect(boxNames(fixture)).toHaveLength(8);
+      expect(showMore(fixture)?.textContent).toContain('Show less');
+
+      showMore(fixture)!.click();
+      fixture.detectChanges();
+      expect(boxNames(fixture)).toHaveLength(6);
+    });
+
+    it('shows no "Show more" item at six labels', () => {
+      labels.set(eight.slice(0, 6));
+      const fixture = mount(anEntry());
+
+      expect(boxNames(fixture)).toHaveLength(6);
+      expect(showMore(fixture)).toBeNull();
+    });
+
+    it('keeps every label the entry carries in view, checked', () => {
+      labels.set(eight);
+      const fixture = mount(anEntry({ labels: [{ id: 8, name: 'L8', color: null, icon: null }] }));
+
+      expect(boxNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L8']);
+      expect(boxes(fixture).at(-1)!.checked).toBe(true);
+      expect(showMore(fixture)?.textContent).toContain('Show 1 more');
+    });
+
+    it('lists every match while a filter is typed, with no "Show more" item', () => {
+      labels.set([...eight, tally(9, 'L9')]);
+      const fixture = mount(anEntry());
+      const filter: HTMLInputElement = fixture.nativeElement.querySelector('input.filter');
+
+      filter.value = 'l';
+      filter.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(boxNames(fixture)).toHaveLength(9);
+      expect(showMore(fixture)).toBeNull();
+    });
   });
 
   describe('on a row that leaves its label’s list while the menu is up (#2581)', () => {

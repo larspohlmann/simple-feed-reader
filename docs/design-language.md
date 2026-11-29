@@ -98,7 +98,7 @@ The grouped-card sidebar's own measures. The fixed ones sit on `:root`, not in t
 | `--sidebar-drawer-nav-w` | `336px` | the phone sheet's card column; with its 12/12/12/10 padding and right border the sheet is 359px, inside a 390pt iPhone |
 | `--sidebar-row-h` | `36px` | a row straight on a card: a view or view head, a root tag |
 | `--sidebar-sub-row-h` | `32px` | a section head, a row in a section (feeds, saved searches, a network's feeds), a child tag, a group's own feeds |
-| `--sidebar-leaf-row-h` | `30px` | a child tag's feeds, inside its box; the saved-search "Show more" |
+| `--sidebar-leaf-row-h` | `30px` | a child tag's feeds, inside its box; the "Show more" under saved searches and a Kept or Favorites block (`<app-sidebar-show-more>`) |
 | `--sidebar-slot` | `28px` | the ⋯ and chevron columns |
 | `--sidebar-frame-h` | `36px` | the foot's stepper and segmented frames |
 | `--sidebar-card-pad` | `calc(var(--space-1) + var(--space-0))` | a card's padding, a group's bottom padding, the inner box's right and bottom margin |
@@ -1539,7 +1539,7 @@ checkbox outside a menu.
 `LabelMenu.open(entry, anchor, actions)` puts labels on an entry and takes them
 off. On a fine pointer it opens `app-label-menu-panel` as a popover at `anchor`
 (`TOOLBAR_MENU_POSITIONS`): an `<app-menu-checkbox>` per label, led by the label's own glyph, a filter field
-above them from nine labels on, and a "New label…" item that turns into a name
+above them from nine labels on, a "Show more" item past six labels (`cappedRows`, below), and a "New label…" item that turns into a name
 field (Enter creates and attaches; a taken name toasts and keeps the field). On
 a coarse pointer it opens the `<app-action-sheet>` with an `ActionSheetCheck` per
 label and a "New label…" action that opens `NewLabelDialogComponent` in
@@ -1551,6 +1551,20 @@ labels. A row's `app-entry-actions` closes the popover when it leaves the page
 menu renders outside the trigger's injector.
 
 **Not for:** tags — a feed's tags are edited in its own dialog.
+
+---
+
+### `cappedRows` (`shared/row-limit.ts`, #2663)
+
+A list that shows six rows and a "Show N more" / "Show less" link: Saved searches and the
+Kept and Favorites blocks in the sidebar (link: `<app-sidebar-show-more>`), and the label
+menu (a `role="menuitem"` of its own). `cappedRows({ rows, isPinned, showAll })` returns
+`visible`, `hiddenCount`, `expanded`, `toggle()` and `collapse()`. A pinned row past the cap
+still shows (the active saved search or label, every label an entry carries); `showAll`
+lifts the cap while organising or filtering. The open state is in memory only, and a
+section collapses it when it re-opens.
+
+**Not for:** the magazine's collapsed-run widget (`WIDGET_PREVIEW` in `magazine-planner.ts`), which previews a run inside the list.
 
 ---
 
