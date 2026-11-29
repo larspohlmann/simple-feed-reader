@@ -35,6 +35,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'muted-terms',
+        title: sectionLabelKey('muted-terms'),
+        loadComponent: () =>
+          import('./muted-terms/muted-terms-section.component').then(
+            (module) => module.MutedTermsSectionComponent,
+          ),
+      },
+      {
         path: 'feed-directory',
         title: sectionLabelKey('feed-directory'),
         loadComponent: () =>

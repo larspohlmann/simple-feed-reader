@@ -207,6 +207,22 @@
       "testMailRateLimited": "Too many test emails in a short time. Wait a few minutes, then try again.",
       "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log."
     },
+    "mutedTerms": {
+      "title": "Muted terms",
+      "caption": "Posts that mention one of these words, or come from one of these accounts, are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay.",
+      "kindWords": "Words",
+      "kindAccount": "Account",
+      "placeholderWords": "e.g. (g+)",
+      "placeholderAccount": "e.g. name@mastodon.social",
+      "add": "Mute",
+      "remove": "Remove",
+      "hiddenCount": "{{count}} hidden",
+      "matching": "Matching…",
+      "empty": "No muted terms yet.",
+      "errorTaken": "That term is already muted.",
+      "errorLimit": "You can mute up to 100 terms.",
+      "errorHandle": "That is not an account handle, like name@mastodon.social."
+    },
     "yourStream": {
       "title": "Your stream",
       "caption": "Entries from your feeds that match what you favourite, keep, like and share, as they arrive.",

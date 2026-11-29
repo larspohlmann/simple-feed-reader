@@ -42,6 +42,13 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('VisibilitySectionComponent');
   });
 
+  it('loads the Muted terms page on its own path', async () => {
+    const route = sections.find((candidate) => candidate.path === 'muted-terms')!;
+    const loaded = await (route.loadComponent as () => Promise<unknown>)();
+
+    expect((loaded as { name: string }).name).toBe('MutedTermsSectionComponent');
+  });
+
   it('forwards the retired Tags path to Organise, so an old bookmark still lands', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter(SETTINGS_ROUTES)] });
     const router = TestBed.inject(Router);

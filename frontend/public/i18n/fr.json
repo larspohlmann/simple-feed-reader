@@ -207,6 +207,22 @@
       "testMailRateLimited": "Trop d'e-mails de test en peu de temps. Patientez quelques minutes, puis réessayez.",
       "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur."
     },
+    "mutedTerms": {
+      "title": "Termes masqués",
+      "caption": "Les publications qui contiennent l'un de ces mots, ou qui viennent de l'un de ces comptes, sont masquées dans toutes les listes. Les favoris et les publications mises de côté, aimées, partagées ou avec un label restent toujours visibles.",
+      "kindWords": "Mots",
+      "kindAccount": "Compte",
+      "placeholderWords": "par ex. (g+)",
+      "placeholderAccount": "par ex. nom@mastodon.social",
+      "add": "Masquer",
+      "remove": "Retirer",
+      "hiddenCount": "Masqués : {{count}}",
+      "matching": "Recherche en cours…",
+      "empty": "Aucun terme masqué pour l'instant.",
+      "errorTaken": "Ce terme est déjà masqué.",
+      "errorLimit": "Vous pouvez masquer jusqu'à 100 termes.",
+      "errorHandle": "Ce n'est pas un identifiant de compte, comme nom@mastodon.social."
+    },
     "yourStream": {
       "title": "Votre fil",
       "caption": "Les articles de vos flux qui correspondent à ce que vous mettez en favori, conservez, aimez et partagez, dès leur arrivée.",

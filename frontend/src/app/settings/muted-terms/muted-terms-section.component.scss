@@ -1,0 +1,31 @@
+.add-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+}
+
+.add-line {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-end;
+  inline-size: 100%;
+}
+
+.add-field {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.kind-badge {
+  margin-inline-end: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+  color: var(--text-muted);
+}

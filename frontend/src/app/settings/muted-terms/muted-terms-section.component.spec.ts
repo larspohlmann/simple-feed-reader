@@ -1,0 +1,219 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+import { API_BASE_URL } from '../../core/api';
+import { EntriesStore } from '../../reader/state/entries.store';
+import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { MutedTermDto } from './muted-terms-api';
+import { BACKFILL_POLL_MS, MutedTermsSectionComponent } from './muted-terms-section.component';
+
+const URL = '/api/me/muted-terms';
+
+function aTerm(over: Partial<MutedTermDto> = {}): MutedTermDto {
+  return { id: 1, kind: 'words', term: 'crypto', mutedCount: 3, backfilling: false, ...over };
+}
+
+describe('MutedTermsSectionComponent', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<MutedTermsSectionComponent>;
+  const entries = { reload: jest.fn() };
+  const subscriptions = { reloadCountsQuietly: jest.fn() };
+
+  function mount(terms: MutedTermDto[]): void {
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '' },
+        { provide: EntriesStore, useValue: entries },
+        { provide: SubscriptionsStore, useValue: subscriptions },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(MutedTermsSectionComponent);
+    fixture.detectChanges();
+    http.expectOne(URL).flush({ terms });
+    fixture.detectChanges();
+  }
+
+  const root = (): HTMLElement => fixture.nativeElement;
+  const input = (): HTMLInputElement =>
+    root().querySelector<HTMLInputElement>('[data-testid="muted-term-input"]')!;
+  const rows = (): HTMLElement[] =>
+    Array.from(root().querySelectorAll<HTMLElement>('[data-testid="muted-term-row"]'));
+
+  function type(value: string): void {
+    input().value = value;
+    input().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  function submit(): void {
+    root()
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => jest.clearAllMocks());
+
+  afterEach(() => {
+    http.verify();
+    jest.useRealTimers();
+  });
+
+  it('lists the terms, saying Matching for one still backfilling', () => {
+    mount([aTerm(), aTerm({ id: 2, term: 'ai', backfilling: true })]);
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0].textContent).toContain('crypto');
+    expect(rows()[0].textContent).toContain('3');
+    expect(rows()[1].textContent).toContain('Matching…');
+    expect(rows()[1].textContent).not.toContain('hidden');
+  });
+
+  it('says so when there are no terms', () => {
+    mount([]);
+    expect(root().querySelector('[data-testid="muted-terms-empty"]')).not.toBeNull();
+  });
+
+  it('follows the chosen kind in the placeholder', () => {
+    mount([]);
+    expect(input().placeholder).toBe('e.g. (g+)');
+    root().querySelectorAll<HTMLElement>('app-segmented-choice button')[1].click();
+    fixture.detectChanges();
+    expect(input().placeholder).toBe('e.g. name@mastodon.social');
+  });
+
+  it('adds a term, clears the input and reloads the lists', () => {
+    mount([]);
+    type('  (g+) ');
+    submit();
+    const request = http.expectOne(URL);
+    expect(request.request.body).toEqual({ kind: 'words', term: '(g+)' });
+    request.flush(
+      { term: aTerm({ id: 5, term: '(g+)', mutedCount: 0 }) },
+      { status: 201, statusText: 'Created' },
+    );
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(1);
+    expect(input().value).toBe('');
+    expect(entries.reload).toHaveBeenCalledTimes(1);
+    expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the pinned copy for a 409 and keeps the typed text', () => {
+    mount([]);
+    type('crypto');
+    submit();
+    http
+      .expectOne(URL)
+      .flush(
+        { type: 'muted_term_taken', title: 'Term already muted', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain(
+      'That term is already muted.',
+    );
+    expect(input().value).toBe('crypto');
+    expect(entries.reload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['muted_term_limit_reached', 'You can mute up to 100 terms.'],
+    ['muted_term_not_a_handle', 'That is not an account handle, like name@mastodon.social.'],
+  ])('shows the pinned copy for %s', (type422, copy) => {
+    mount([]);
+    type('x');
+    submit();
+    http
+      .expectOne(URL)
+      .flush(
+        { type: type422, title: 't', status: 422 },
+        { status: 422, statusText: 'Unprocessable' },
+      );
+    fixture.detectChanges();
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain(copy);
+  });
+
+  it('shows the server message for a problem it has no copy for', () => {
+    mount([]);
+    type('x');
+    submit();
+    http.expectOne(URL).flush(
+      {
+        type: 'invalid_muted_term',
+        title: 'Invalid muted term',
+        status: 422,
+        detail: 'Too long.',
+      },
+      { status: 422, statusText: 'Unprocessable' },
+    );
+    fixture.detectChanges();
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain('Too long.');
+  });
+
+  it('clears a stale inline error when the kind changes', () => {
+    mount([]);
+    type('crypto');
+    submit();
+    http
+      .expectOne(URL)
+      .flush(
+        { type: 'muted_term_taken', title: 't', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    root().querySelectorAll<HTMLElement>('app-segmented-choice button')[1].click();
+    fixture.detectChanges();
+    expect(root().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('sends one POST for a double submit', () => {
+    mount([]);
+    type('crypto');
+    submit();
+    submit();
+    expect(http.match(URL)).toHaveLength(1);
+  });
+
+  it('removes a term and then reloads the entries and the counts', () => {
+    mount([aTerm({ id: 7 })]);
+    root().querySelector<HTMLElement>('[data-testid="muted-term-remove"]')!.click();
+    const request = http.expectOne(`${URL}/7`);
+    expect(request.request.method).toBe('DELETE');
+    expect(entries.reload).not.toHaveBeenCalled();
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(0);
+    expect(entries.reload).toHaveBeenCalledTimes(1);
+    expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+  });
+
+  describe('backfill poll', () => {
+    beforeEach(() => jest.useFakeTimers());
+
+    it('re-lists every 5 s while a term backfills and stops when none does', () => {
+      mount([aTerm({ backfilling: true })]);
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush({ terms: [aTerm({ backfilling: true })] });
+      fixture.detectChanges();
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush({ terms: [aTerm({ mutedCount: 9 })] });
+      fixture.detectChanges();
+      expect(rows()[0].textContent).toContain('9');
+      jest.advanceTimersByTime(BACKFILL_POLL_MS * 3);
+      http.expectNone(URL);
+    });
+
+    it('stops polling once the component is destroyed', () => {
+      mount([aTerm({ backfilling: true })]);
+      fixture.destroy();
+      jest.advanceTimersByTime(BACKFILL_POLL_MS * 3);
+      http.expectNone(URL);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+  });
+});

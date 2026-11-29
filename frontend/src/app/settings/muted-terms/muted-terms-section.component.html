@@ -1,0 +1,80 @@
+<app-settings-stack>
+  <app-settings-group
+    icon="visibility_off"
+    [title]="'settings.mutedTerms.title' | transloco"
+    [caption]="'settings.mutedTerms.caption' | transloco"
+  >
+    <form class="add-form" data-testid="muted-terms-form" (submit)="$event.preventDefault(); add()">
+      <app-segmented-choice
+        [options]="kindChoices"
+        [selected]="kind()"
+        ariaLabelKey="settings.mutedTerms.title"
+        labelPrefix="settings.mutedTerms.kind"
+        (pick)="pickKind($event)"
+      />
+      <div class="add-line">
+        <app-field
+          class="add-field"
+          [label]="'settings.mutedTerms.kind' + kind() | transloco"
+          [error]="addError()"
+        >
+          <input
+            type="text"
+            data-testid="muted-term-input"
+            autocomplete="off"
+            autocapitalize="off"
+            [placeholder]="'settings.mutedTerms.placeholder' + kind() | transloco"
+            [value]="text()"
+            (input)="typeText($event)"
+          />
+        </app-field>
+        <app-button
+          type="submit"
+          variant="primary"
+          data-testid="muted-term-add"
+          [loading]="adding()"
+          [disabled]="!canAdd()"
+        >
+          {{ 'settings.mutedTerms.add' | transloco }}
+        </app-button>
+      </div>
+    </form>
+
+    @if (loadError(); as message) {
+      <app-error-banner [message]="message" />
+    }
+
+    @if (loaded() && terms().length === 0 && loadError() === null) {
+      <p class="empty" data-testid="muted-terms-empty">
+        {{ 'settings.mutedTerms.empty' | transloco }}
+      </p>
+    }
+
+    @for (term of terms(); track term.id) {
+      <app-settings-row
+        data-testid="muted-term-row"
+        [title]="term.term"
+        [description]="
+          (term.backfilling ? 'settings.mutedTerms.matching' : 'settings.mutedTerms.hiddenCount')
+            | transloco: { count: term.mutedCount }
+        "
+      >
+        <span class="kind-badge">{{
+          (term.kind === 'words'
+            ? 'settings.mutedTerms.kindWords'
+            : 'settings.mutedTerms.kindAccount'
+          ) | transloco
+        }}</span>
+        <app-button
+          variant="outline"
+          size="sm"
+          data-testid="muted-term-remove"
+          [disabled]="isRemoving(term)"
+          (click)="remove(term)"
+        >
+          {{ 'settings.mutedTerms.remove' | transloco }}
+        </app-button>
+      </app-settings-row>
+    }
+  </app-settings-group>
+</app-settings-stack>
