@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Library\Mute\Model;
+namespace App\Service\Social\AuthorHandle\Model;
 
 final readonly class AuthorHandleModel
 {

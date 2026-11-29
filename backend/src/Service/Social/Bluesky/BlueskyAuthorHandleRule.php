@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Service\Social\Bluesky;
 
 use App\Enum\SocialNetwork;
-use App\Service\Library\Mute\AuthorHandleRule\AuthorHandleRuleInterface;
-use App\Service\Library\Mute\Model\AuthorHandleModel;
+use App\Service\Social\AuthorHandle\AuthorHandleRule\AuthorHandleRuleInterface;
+use App\Service\Social\AuthorHandle\Model\AuthorHandleModel;
 use App\Service\Social\Bluesky\Support\BlueskyActor;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 

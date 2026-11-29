@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Enum\SocialNetwork;
-use App\Service\Library\Mute\AuthorHandles;
+use App\Service\Social\AuthorHandle\AuthorHandles;
 use App\Service\Social\Bluesky\BlueskyAuthorHandleRule;
 use App\Service\Social\Lemmy\LemmyAuthorHandleRule;
 use App\Service\Social\Mastodon\MastodonAuthorHandleRule;

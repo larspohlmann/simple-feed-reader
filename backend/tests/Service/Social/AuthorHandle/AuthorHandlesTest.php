@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Library\Mute;
+namespace App\Tests\Service\Social\AuthorHandle;
 
 use App\Enum\SocialNetwork;
-use App\Service\Library\Mute\AuthorHandles;
+use App\Service\Social\AuthorHandle\AuthorHandles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
