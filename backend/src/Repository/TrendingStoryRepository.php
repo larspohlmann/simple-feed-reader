@@ -340,6 +340,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             . ' WHERE ' . implode(' AND ', [
                 'story.user_id = :user',
                 'hidden.story_id IS NULL',
+                MutedEntrySql::buildNotMuted('member_entry', 'story.user_id'),
                 TrendingPlacementSql::buildPlacedCondition($reader->window, 'story_member'),
                 ...TrendingSourcesSql::noEarlierCopies($reader->window),
                 ...self::notShownInAShorterWindow($reader),

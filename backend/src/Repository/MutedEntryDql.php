@@ -14,7 +14,8 @@ use App\Entity\SocialLike;
 /**
  * The one DQL definition of "a muted term hides it": a muted_entry row of :user, unless the entry is starred, kept,
  * liked, shared or labelled by :user. The caller binds :user; every alias carries the entry alias, so the fragment
- * sits beside EntryLikeDql and EntryShareDql on the same entry and once per entry alias in one query.
+ * sits beside EntryLikeDql and EntryShareDql on the same entry and once per entry alias in one query. Its native
+ * twin is MutedEntrySql: change the exemptions in both.
  */
 final class MutedEntryDql
 {
