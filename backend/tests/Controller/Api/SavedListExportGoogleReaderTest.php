@@ -96,7 +96,7 @@ final class SavedListExportGoogleReaderTest extends ApiTestCase
                 'title' => 'Site title',
                 'htmlUrl' => 'https://export.example/',
             ],
-            'categories' => [self::STARRED, 'user/-/label/Alpha', 'user/-/label/Beta'],
+            'categories' => [self::STARRED, 'user/-/label/Beta', 'user/-/label/Alpha'],
         ], $items[0]);
     }
 

@@ -1,4 +1,6 @@
 import { signal } from '@angular/core';
+import { CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
@@ -31,6 +33,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
   const unlabeled = signal<UnlabeledTally>({ favoriteCount: 1, keptCount: 1 });
   const rename = jest.fn();
   const remove = jest.fn();
+  const reorder = jest.fn();
   const ask = jest.fn();
   const showProblem = jest.fn();
   const openSheet = jest.fn();
@@ -48,7 +51,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       imports: [SidebarCollectionComponent, provideTranslocoTesting()],
       providers: [
         provideRouter([{ path: '**', children: [] }]),
-        { provide: LabelsStore, useValue: { labels, unlabeled, rename, remove } },
+        { provide: LabelsStore, useValue: { labels, unlabeled, rename, remove, reorder } },
         {
           provide: SubscriptionsStore,
           useValue: { favoritesCount: signal(7), keptCount: signal(0) },
@@ -157,7 +160,10 @@ describe('SidebarCollectionComponent (#2581)', () => {
     const fixture = mount('favorites');
     toggle(fixture);
 
-    expect(root(fixture).querySelectorAll('.sublist > .label-row')).toHaveLength(2);
+    expect(root(fixture).querySelectorAll('.sublist .label-row')).toHaveLength(2);
+    expect(root(fixture).querySelector('.sublist > .label-row .name')?.textContent).toContain(
+      'Unlabeled',
+    );
   });
 
   it('keeps the store’s order, the one label order, Unlabeled last', () => {
@@ -616,6 +622,8 @@ describe('SidebarCollectionComponent (#2581)', () => {
           title: 'Home',
           actions: [
             expect.objectContaining({ id: 'rename', label: 'Rename' }),
+            expect.objectContaining({ id: 'moveUp', label: 'Move up', disabled: true }),
+            expect.objectContaining({ id: 'moveDown', label: 'Move down', disabled: true }),
             expect.objectContaining({ id: 'export', label: 'Export' }),
             expect.objectContaining({ id: 'delete', label: 'Delete', danger: true }),
           ],
@@ -634,7 +642,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       expect(root(fixture).querySelector('.chevzone')).toBeNull();
       expect(root(fixture).querySelector('a')).toBeNull();
       expect(root(fixture).querySelector('.count, .section-count')).toBeNull();
-      expect(root(fixture).querySelectorAll('.handle-gap')).toHaveLength(0);
+      expect(root(fixture).querySelectorAll('.handle-gap')).toHaveLength(1);
     });
 
     it('highlights no row while organising, whatever the selection filters by', () => {
@@ -702,6 +710,132 @@ describe('SidebarCollectionComponent (#2581)', () => {
         { collection: 'favorites', label: null, title: 'Favorites' },
         { collection: 'favorites', label: 'unlabeled', title: 'Favorites – Unlabeled' },
       ]);
+    });
+  });
+  describe('ordering (#2640)', () => {
+    const [home, work, keptOnly, play] = [
+      tally(1, 'Home'),
+      tally(2, 'Work'),
+      tally(3, 'Kept only', { favoriteCount: 0 }),
+      tally(4, 'Play'),
+    ];
+    const dropList = (fixture: ComponentFixture<unknown>): CdkDropList =>
+      fixture.debugElement.query(By.directive(CdkDropList)).injector.get(CdkDropList);
+    const drop = (fixture: ComponentFixture<unknown>, from: number, to: number): void => {
+      const list = dropList(fixture);
+      list.dropped.emit({
+        previousIndex: from,
+        currentIndex: to,
+        container: list,
+        previousContainer: list,
+      } as CdkDragDrop<unknown>);
+    };
+
+    beforeEach(() => labels.set([home, work, keptOnly, play]));
+
+    it('gives each label row a handle while organising, and Unlabeled none', () => {
+      const fixture = mount('favorites', { kind: 'all', unread: false }, true);
+
+      const rows = Array.from(root(fixture).querySelectorAll('.label-row'));
+      expect(rows.map((row) => row.querySelector('.handle') !== null)).toEqual([
+        true,
+        true,
+        true,
+        false,
+      ]);
+      expect(rows[3].querySelector('.handle-gap')).not.toBeNull();
+    });
+
+    it('draws no handle outside organise mode', () => {
+      const fixture = mount('favorites');
+      toggle(fixture);
+
+      expect(root(fixture).querySelector('.handle, .handle-gap')).toBeNull();
+    });
+
+    it('keeps Unlabeled out of the drop list', () => {
+      const fixture = mount('favorites');
+      toggle(fixture);
+
+      const listed = Array.from(root(fixture).querySelectorAll('.label-drop .name'));
+      expect(listed.map((name) => name.textContent?.trim())).toEqual(['Home', 'Work', 'Play']);
+    });
+
+    it('locks the label drags when the sidebar locks them', () => {
+      coarse.set(true);
+      const fixture = mount('favorites');
+      fixture.componentRef.setInput('dragLocked', true);
+      toggle(fixture);
+
+      const rows = Array.from(root(fixture).querySelectorAll('.label-drop .label-row'));
+      expect(rows).toHaveLength(3);
+      expect(rows.every((row) => row.classList.contains('cdk-drag-disabled'))).toBe(true);
+    });
+
+    it('lets the label rows drag on a fine pointer', () => {
+      const fixture = mount('favorites');
+      toggle(fixture);
+
+      const rows = Array.from(root(fixture).querySelectorAll('.label-drop .label-row'));
+      expect(rows.some((row) => row.classList.contains('cdk-drag-disabled'))).toBe(false);
+    });
+
+    it('stores a drop in Favorites with the Kept-only label keeping its place', () => {
+      const fixture = mount('favorites');
+      toggle(fixture);
+
+      drop(fixture, 2, 0);
+
+      expect(reorder).toHaveBeenCalledWith([play.id, home.id, work.id, keptOnly.id]);
+    });
+
+    it('stores nothing when a label is dropped back where it was', () => {
+      const fixture = mount('favorites');
+      toggle(fixture);
+
+      drop(fixture, 1, 1);
+
+      expect(reorder).not.toHaveBeenCalled();
+    });
+
+    it('keeps its labels in a drop group of their own', () => {
+      const fixture = mount('favorites');
+      toggle(fixture);
+      const group = fixture.debugElement.injector.get(CdkDropListGroup<CdkDropList>);
+
+      expect([...group._items]).toEqual([dropList(fixture)]);
+    });
+
+    it('moves a label down past the next label this collection shows', () => {
+      openSheet.mockReturnValue(of('moveDown'));
+      const fixture = mount('favorites', { kind: 'all', unread: false }, true);
+
+      root(fixture).querySelector<HTMLButtonElement>('.label-row .dots')!.click();
+
+      const [{ actions }] = openSheet.mock.calls[0];
+      expect(actions).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: 'moveUp', disabled: true }),
+          expect.objectContaining({ id: 'moveDown', disabled: false }),
+        ]),
+      );
+      expect(reorder).toHaveBeenCalledWith([work.id, home.id, keptOnly.id, play.id]);
+    });
+
+    it('moves the last label up and offers no move down from it', () => {
+      openSheet.mockReturnValue(of('moveUp'));
+      const fixture = mount('favorites', { kind: 'all', unread: false }, true);
+
+      root(fixture).querySelectorAll<HTMLButtonElement>('.label-drop .label-row .dots')[2].click();
+
+      const [{ actions }] = openSheet.mock.calls[0];
+      expect(actions).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: 'moveUp', disabled: false }),
+          expect.objectContaining({ id: 'moveDown', disabled: true }),
+        ]),
+      );
+      expect(reorder).toHaveBeenCalledWith([home.id, play.id, work.id, keptOnly.id]);
     });
   });
 });

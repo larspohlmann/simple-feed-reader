@@ -9,7 +9,6 @@ import { SocialPostApi, VoteAnswer } from '../social-post-api';
 import { VoteValue } from '../vote-pill/vote';
 import { EntryDto, EntryStatePatch } from '../models';
 import { LabelPill } from '../labels/labels.models';
-import { byLabelName } from '../labels/label-order';
 import { CompletedEntryDto, withCompleted } from './completed-entry';
 import { InFlightPatches, RowPatch, valuesBefore } from './in-flight-patches';
 import { buildLikePatch, buildVotePatch, localStatePatch } from './optimistic-patches';
@@ -188,7 +187,7 @@ export class EntryRowCache {
   /** Shows a label renamed on the server under its new name on every row; no request. */
   renameLabelLocally(labelId: number, name: string): void {
     this.patchLabelled(labelId, (labels) =>
-      labels.map((label) => (label.id === labelId ? { ...label, name } : label)).sort(byLabelName),
+      labels.map((label) => (label.id === labelId ? { ...label, name } : label)),
     );
   }
 

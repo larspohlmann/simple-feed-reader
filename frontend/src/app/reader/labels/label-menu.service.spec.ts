@@ -139,8 +139,8 @@ describe('LabelMenu', () => {
         expect.objectContaining({
           id: entry.id,
           labels: [
-            { id: 1, name: 'Home' },
             { id: 2, name: 'Work' },
+            { id: 1, name: 'Home' },
           ],
         }),
         { id: 2, name: 'Work' },

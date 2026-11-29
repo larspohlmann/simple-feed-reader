@@ -23,7 +23,7 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class LabelRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
+    public function __construct(ManagerRegistry $registry, private readonly NextPosition $nextPosition)
     {
         parent::__construct($registry, Label::class);
     }
@@ -38,6 +38,27 @@ final class LabelRepository extends ServiceEntityRepository
             ->getQuery()
             ->setLockMode(LockMode::PESSIMISTIC_WRITE)
             ->getScalarResult();
+    }
+
+    /** @return list<Label> the user's labels in their own order */
+    public function findForUser(int $userId): array
+    {
+        /** @var list<Label> $labels */
+        $labels = $this->createQueryBuilder('l')
+            ->andWhere('IDENTITY(l.user) = :user')->setParameter('user', $userId)
+            ->orderBy('l.position', 'ASC')
+            ->addOrderBy('l.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $labels;
+    }
+
+    public function nextPositionForUser(int $userId): int
+    {
+        return $this->nextPosition->in(
+            $this->createQueryBuilder('l')->andWhere('IDENTITY(l.user) = :user')->setParameter('user', $userId),
+        );
     }
 
     public function findOneForUser(int $userId, int $labelId): ?Label
@@ -114,8 +135,8 @@ final class LabelRepository extends ServiceEntityRepository
             ->andWhere('IDENTITY(l.user) = :user')
             ->setParameter('user', $userId)
             ->setParameter('true', true, Types::BOOLEAN)
-            ->groupBy('l.id', 'l.name')
-            ->orderBy('LOWER(l.name)', 'ASC')
+            ->groupBy('l.id', 'l.name', 'l.position')
+            ->orderBy('l.position', 'ASC')
             ->addOrderBy('l.id', 'ASC')
             ->getQuery()
             ->getArrayResult();

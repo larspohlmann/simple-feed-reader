@@ -7,7 +7,8 @@ import { SubscriptionRows } from '../../state/subscription-rows';
 import { makeSubscription } from '../../testing/subscription.factory';
 import { SavedSearchMembershipDto, SubscriptionTagDto } from '../../models';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
-import { signal } from '@angular/core';
+import { Signal, signal } from '@angular/core';
+import { LabelsStore } from '../../labels/labels.store';
 import { anEntry } from '../../../../testing/entry-testing';
 import { LabelMenu } from '../../labels/label-menu.service';
 import { ListContext } from '../../state/list-context';
@@ -193,7 +194,21 @@ describe('EntryPillsComponent', () => {
         name,
       }));
 
-    function mountLabelled(entry: EntryDto, selection: Selection | null = null) {
+    function mountLabelled(
+      entry: EntryDto,
+      selection: Selection | null = null,
+      order: Signal<ReadonlyMap<number, number>> | string[] = [],
+    ) {
+      const orderSignal = Array.isArray(order)
+        ? signal(
+            new Map(
+              order.map((name, index) => [
+                labels(5).find((label) => label.name === name)!.id,
+                index,
+              ]),
+            ),
+          )
+        : order;
       TestBed.resetTestingModule();
       const open = jest.fn();
       const actions = { open: jest.fn() } as unknown as EntryActionHandler;
@@ -203,6 +218,7 @@ describe('EntryPillsComponent', () => {
           provideRouter([{ path: '**', children: [] }]),
           { provide: LabelMenu, useValue: { open, isOpenAt: () => false } },
           { provide: EntryActionHandler, useValue: actions },
+          { provide: LabelsStore, useValue: { order: orderSignal } },
           ...(selection === null
             ? []
             : [{ provide: ListContext, useValue: { selection: signal(selection) } }]),
@@ -211,7 +227,7 @@ describe('EntryPillsComponent', () => {
       const fixture = TestBed.createComponent(EntryPillsComponent);
       fixture.componentRef.setInput('labelled', entry);
       fixture.detectChanges();
-      return { element: fixture.nativeElement as HTMLElement, open, actions };
+      return { element: fixture.nativeElement as HTMLElement, open, actions, fixture };
     }
 
     const labelPills = (element: HTMLElement) => [...element.querySelectorAll('a.pill.label')];
@@ -222,7 +238,7 @@ describe('EntryPillsComponent', () => {
       expect(labelPills(element).map((pill) => pill.querySelector('.name')?.textContent)).toEqual([
         'Alpha',
         'Beta',
-        'Delta',
+        'Gamma',
       ]);
       expect(element.querySelector('button.more')?.textContent?.trim()).toBe('+1');
     });
@@ -233,20 +249,41 @@ describe('EntryPillsComponent', () => {
       expect(element.querySelector('button.more')).toBeNull();
     });
 
-    it('orders the labels as the sidebar does, accents aside, whatever order the entry delivers', () => {
-      const entry = anEntry({
-        isFavorite: true,
-        labels: [
-          { id: 9, name: 'Work' },
-          { id: 2, name: 'À lire plus tard' },
-        ],
-      });
+    it('orders the labels as the reader does in the sidebar, whatever order the entry delivers', () => {
+      const entry = anEntry({ isFavorite: true, labels: labels(2) });
 
-      const { element } = mountLabelled(entry);
+      const { element } = mountLabelled(entry, null, ['Beta', 'Alpha']);
 
       expect(labelPills(element).map((pill) => pill.querySelector('.name')?.textContent)).toEqual([
-        'À lire plus tard',
-        'Work',
+        'Beta',
+        'Alpha',
+      ]);
+    });
+
+    it('re-sorts when the store order changes', () => {
+      const order = signal(
+        new Map([
+          [1, 0],
+          [2, 1],
+        ]),
+      );
+      const { element, fixture } = mountLabelled(
+        anEntry({ isFavorite: true, labels: labels(2) }),
+        null,
+        order,
+      );
+
+      order.set(
+        new Map([
+          [2, 0],
+          [1, 1],
+        ]),
+      );
+      fixture.detectChanges();
+
+      expect(labelPills(element).map((pill) => pill.querySelector('.name')?.textContent)).toEqual([
+        'Beta',
+        'Alpha',
       ]);
     });
 

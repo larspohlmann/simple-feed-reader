@@ -738,7 +738,7 @@ final class AccountRestorerTest extends DbTestCase
         $targetId = $target->requireId();
         $entryId = $targetRows['entry']->requireId();
         self::assertSame(
-            ['Read later', 'Work'],
+            ['Work', 'Read later'],
             array_column($this->entryLabels()->findLabelsByEntryIds($targetId, [$entryId])[$entryId] ?? [], 'name'),
         );
         self::assertSame(
@@ -756,7 +756,7 @@ final class AccountRestorerTest extends DbTestCase
         $foundation = $this->backupOf($source);
         $entryParts = array_map(
             static fn (string $part): string => (string) gzencode((string) preg_replace(
-                '/,"labels":\\[[^\\]]*\\]/',
+                '/,"labels":\\[[^]]*]/',
                 '',
                 (string) gzdecode($part),
             )),

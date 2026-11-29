@@ -4,22 +4,24 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup;
 
+use App\Entity\Label;
 use App\Entity\SavedSearch;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\SubscriptionSet;
+use App\Repository\LabelRepository;
 use App\Repository\NetworkExclusionRepository;
 use App\Repository\SavedSearchNetworkInclusionRepository;
 use App\Repository\SavedSearchRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\TagRepository;
-use App\Repository\UserRepository;
 use App\Service\Identity\Account\AccountSettings;
 use App\Service\Library\Tag\Pass\TagTree;
 use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupHeader;
 use App\Service\Operations\Backup\Dto\FeedLine;
 use App\Service\Operations\Backup\Dto\FooterLine;
+use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Dto\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
@@ -40,9 +42,9 @@ use Psr\Clock\ClockInterface;
 final readonly class AccountBackupExporter
 {
     public function __construct(
-        private UserRepository $users,
         private AccountSettings $accountSettings,
         private TagRepository $tags,
+        private LabelRepository $labels,
         private SavedSearchRepository $savedSearches,
         private SavedSearchNetworkInclusionRepository $includedNetworks,
         private NetworkExclusionRepository $excludedNetworks,
@@ -60,7 +62,7 @@ final readonly class AccountBackupExporter
     {
         $userId = $user->requireId();
         $provenance = $this->buildProvenance($user, $sourceUrl);
-        $foundation = $this->foundationSnapshot($userId);
+        $foundation = $this->foundationSnapshot($user);
         $walk = $this->walkFactory->create($provenance, $userId);
 
         yield from $walk->entryParts($foundation->feedUrlsByFeedId);
@@ -77,13 +79,13 @@ final readonly class AccountBackupExporter
         );
     }
 
-    private function foundationSnapshot(int $userId): FoundationSnapshotModel
+    private function foundationSnapshot(User $user): FoundationSnapshotModel
     {
+        $userId = $user->requireId();
         $subscriptions = $this->exportedFeeds->buildExportsWithoutRepeats(
             $this->subscriptions->findForUserWithTags($userId, SubscriptionSet::Backup),
         );
         $feedsById = self::feedsById($subscriptions);
-        $user = $this->users->getById($userId);
 
         return new FoundationSnapshotModel(
             AccountLine::fromAccount(
@@ -94,6 +96,10 @@ final readonly class AccountBackupExporter
             array_map(
                 static fn (Tag $tag): string => TagLine::fromTag($tag)->toBackupLine(),
                 self::parentsFirst($this->tags->findForUser($userId)),
+            ),
+            array_map(
+                static fn (Label $label): string => LabelLine::fromLabel($label)->toBackupLine(),
+                $this->labels->findForUser($userId),
             ),
             array_map(
                 static fn (SavedSearch $savedSearch): string => SavedSearchLine::fromSavedSearch($savedSearch)

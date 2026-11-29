@@ -16,6 +16,7 @@ final readonly class FooterLine
 {
     private const array NO_COUNTS = [
         BackupSchema::KIND_TAG => 0,
+        BackupSchema::KIND_LABEL => 0,
         BackupSchema::KIND_SAVED_SEARCH => 0,
         BackupSchema::KIND_FEED => 0,
         BackupSchema::KIND_SUBSCRIPTION => 0,
@@ -25,7 +26,7 @@ final readonly class FooterLine
     ];
 
     /**
-     * @param array<string, int> $counts kind => count over tag/feed/subscription/entry/entryState/entryShare
+     * @param array<string, int> $counts kind => count over each counted line kind
      */
     public function __construct(
         public array $counts,

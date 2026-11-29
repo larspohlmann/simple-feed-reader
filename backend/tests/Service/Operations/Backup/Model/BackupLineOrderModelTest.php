@@ -46,6 +46,30 @@ final class BackupLineOrderModelTest extends TestCase
             ->admit('tag', 4);
     }
 
+    public function testALabelMayNotFollowASavedSearch(): void
+    {
+        $this->expectException(InvalidBackupException::class);
+        $this->expectExceptionMessage('Line 4 is out of order.');
+
+        (void) BackupLineOrderModel::beforeTheFirstLine()
+            ->admit('header', 1)
+            ->admit('account', 2)
+            ->admit('savedSearch', 3)
+            ->admit('label', 4);
+    }
+
+    public function testATagMayNotFollowALabel(): void
+    {
+        $this->expectException(InvalidBackupException::class);
+        $this->expectExceptionMessage('Line 4 is out of order.');
+
+        (void) BackupLineOrderModel::beforeTheFirstLine()
+            ->admit('header', 1)
+            ->admit('account', 2)
+            ->admit('label', 3)
+            ->admit('tag', 4);
+    }
+
     public function testASingletonKindMayNotRepeat(): void
     {
         $this->expectException(InvalidBackupException::class);

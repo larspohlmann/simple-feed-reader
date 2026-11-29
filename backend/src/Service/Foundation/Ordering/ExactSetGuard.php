@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Library\Tag;
+namespace App\Service\Foundation\Ordering;
 
 use App\Exception\InvalidSelectionException;
 

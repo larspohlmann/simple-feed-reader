@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: LabelRepository::class)]
 #[ORM\Table(name: 'label')]
 #[ORM\UniqueConstraint(name: 'uniq_label_user_name', columns: ['user_id', 'name'])]
-final class Label
+final class Label implements PositionedInterface
 {
     use PersistedId;
 
@@ -28,6 +28,9 @@ final class Label
     /** `utf8mb4_0900_bin`: byte-exact and NO PAD, like tag names. */
     #[ORM\Column(length: self::NAME_MAX_LENGTH, options: ['collation' => 'utf8mb4_0900_bin'])]
     private string $name;
+
+    #[ORM\Column(options: ['default' => 0])]
+    private int $position = 0;
 
     public function __construct(User $user, string $name)
     {
@@ -48,6 +51,16 @@ final class Label
     public function getName(): string
     {
         return $this->name;
+    }
+
+    public function getPosition(): int
+    {
+        return $this->position;
+    }
+
+    public function setPosition(int $position): void
+    {
+        $this->position = $position;
     }
 
     public function rename(string $name): void

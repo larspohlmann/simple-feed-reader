@@ -242,7 +242,7 @@ export interface EntryDto {
   isShared: boolean;
   /** One-way: the user actively opened this entry at least once (#307). */
   isViewed: boolean;
-  /** The reader's labels on this entry, alphabetical (#2581). */
+  /** The reader's labels on this entry, in the reader's label order. */
   labels: LabelPill[];
   /** The nocookie player of the YouTube Short the entry links (`…/embed/<id>#shorts`); null for any other entry. */
   shortPlayerUrl: string | null;
