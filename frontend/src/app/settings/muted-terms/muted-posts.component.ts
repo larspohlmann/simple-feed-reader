@@ -6,16 +6,31 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Subscription, map } from 'rxjs';
 import { LanguageService } from '../../core/i18n/language.service';
 import { parseProblem, problemText } from '../../core/problem';
+import { SocialNetworkName } from '../../core/social-network';
 import { entryRelativeTime } from '../../reader/format';
+import { entryLinkNetwork } from '../../reader/own-instance/entry-link-facts';
 import { entryParam } from '../../reader/query/slug';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
+import { FaviconComponent } from '../../shared/favicon/favicon.component';
 import { IconComponent } from '../../shared/icon/icon.component';
+import { NetworkLogoComponent } from '../../shared/network-logo/network-logo.component';
+import { ProxiedImageDirective } from '../../shared/proxied-image/proxied-image.directive';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { MutedTermLabel } from './muted-term';
 import { MutedPostDto, MutedTermsApi } from './muted-terms-api';
+
+/** A Lemmy community's own feed names neither community nor home URL, but only a Lemmy post carries a score. */
+function networkFor(post: MutedPostDto): SocialNetworkName | null {
+  return entryLinkNetwork(post) ?? (post.score === null ? null : 'lemmy');
+}
+
+/** A social post names its author, a feed's article the feed. */
+function bylineFor(post: MutedPostDto, network: SocialNetworkName | null): string {
+  return network === null ? post.source : (post.poster?.name ?? post.author ?? post.source);
+}
 
 function termIdFrom(value: string | null): number | null {
   const id = Number(value);
@@ -28,7 +43,10 @@ function termIdFrom(value: string | null): number | null {
   imports: [
     ButtonComponent,
     ErrorBannerComponent,
+    FaviconComponent,
     IconComponent,
+    NetworkLogoComponent,
+    ProxiedImageDirective,
     RouterLink,
     SettingsGroupComponent,
     SettingsRowComponent,
@@ -63,12 +81,20 @@ export class MutedPostsComponent {
     if (label === null) return { key: 'common.loading', params: {} };
     return { key: `settings.mutedTerms.reason.${label.kind}`, params: { term: label.term } };
   });
+  /** Posts whose picture failed through the proxy too; their row drops the thumbnail. */
+  private readonly brokenImages = signal<ReadonlySet<number>>(new Set());
   protected readonly rows = computed(() =>
-    this.posts().map((post) => ({
-      post,
-      when: entryRelativeTime(post, this.language.lang()),
-      entry: entryParam(post.id, post.title),
-    })),
+    this.posts().map((post) => {
+      const network = networkFor(post);
+      return {
+        post,
+        network,
+        byline: bylineFor(post, network),
+        image: this.brokenImages().has(post.id) ? null : post.imageUrl,
+        when: entryRelativeTime(post, this.language.lang()),
+        entry: entryParam(post.id, post.title),
+      };
+    }),
   );
   private lastCursor: string | null = null;
   private request: Subscription | null = null;
@@ -83,6 +109,10 @@ export class MutedPostsComponent {
     const cursor = this.nextCursor();
     if (cursor === null || this.loadingMore()) return;
     this.fetch(cursor);
+  }
+
+  protected dropImage(postId: number): void {
+    this.brokenImages.update((broken) => new Set(broken).add(postId));
   }
 
   protected retry(): void {

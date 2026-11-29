@@ -16,9 +16,32 @@
   color: var(--accent);
 }
 
-.byline,
 .reason {
   display: block;
+}
+
+.byline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.byline app-favicon {
+  margin-inline-end: 0;
+}
+
+.byline-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.thumb {
+  flex: none;
+  width: var(--space-7);
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--surface-2);
 }
 
 /* The chevron is the row's link; its box stretches over the whole row, so a tap anywhere on it opens the post. */

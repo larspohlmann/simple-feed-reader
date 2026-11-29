@@ -1,10 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
+import { ProxiedImageDirective } from '../../shared/proxied-image/proxied-image.directive';
 import { MutedPostDto } from './muted-terms-api';
 import { MutedPostsComponent } from './muted-posts.component';
 
@@ -17,6 +19,14 @@ function aPost(over: Partial<MutedPostDto> = {}): MutedPostDto {
     source: 'Coin Desk',
     publishedAt: new Date().toISOString(),
     createdAt: new Date().toISOString(),
+    author: null,
+    poster: null,
+    faviconUrl: 'https://coindesk.example/favicon.ico',
+    imageUrl: null,
+    social: null,
+    community: null,
+    discussionHomeUrl: null,
+    score: null,
     mutedBy: { kind: 'words', term: 'crypto' },
     ...over,
   };
@@ -82,6 +92,77 @@ describe('MutedPostsComponent (#2649)', () => {
       (reason) => reason.textContent?.trim(),
     );
     expect(reasons).toEqual(['Muted for “crypto”', 'Muted account alice@example.social']);
+  });
+
+  it("names a feed's article by the feed, behind its favicon", () => {
+    mount();
+    flush([aPost({ author: 'Jane Writer' })]);
+
+    const source = rows()[0].querySelector('[data-testid="muted-post-source"]')!;
+    expect(source.querySelector('app-favicon img')?.getAttribute('src')).toBe(
+      'https://coindesk.example/favicon.ico',
+    );
+    expect(source.querySelector('app-network-logo')).toBeNull();
+    expect(source.textContent).toContain('Coin Desk');
+    expect(source.textContent).not.toContain('Jane Writer');
+  });
+
+  it("names a social post by its author, behind the network's logo", () => {
+    mount();
+    flush([
+      aPost({
+        id: 1,
+        source: 'Home',
+        poster: { name: 'Alice', url: null, imageUrl: null },
+        social: { network: 'mastodon', isLiked: false, canLike: true, isOwn: false },
+      }),
+      aPost({
+        id: 2,
+        source: 'Bluesky search',
+        author: 'bob.bsky.social',
+        social: { network: 'bluesky', isLiked: false, canLike: false, isOwn: false },
+      }),
+      aPost({
+        id: 3,
+        source: 'Lemmy feed',
+        author: 'carol',
+        community: { name: 'technology', url: 'https://lemmy.example/c/technology' },
+      }),
+      aPost({ id: 4, source: 'politics - Lemmy.World', author: 'dave', score: 0 }),
+    ]);
+
+    const sources = rows().map((row) => row.querySelector('[data-testid="muted-post-source"]')!);
+    expect(
+      sources.map((source) => source.querySelector('app-network-logo svg')?.classList[0]),
+    ).toEqual(['mastodon', 'bluesky', 'lemmy', 'lemmy']);
+    expect(sources.map((source) => source.querySelector('app-favicon'))).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(sources[0].textContent).toContain('Alice');
+    expect(sources[0].textContent).not.toContain('Home');
+    expect(sources[1].textContent).toContain('bob.bsky.social');
+    expect(sources[2].textContent).toContain('carol');
+    expect(sources[3].textContent).toContain('dave');
+  });
+
+  it('shows the picture of a post that has one, and drops it when it fails to load', () => {
+    mount();
+    flush([aPost({ id: 1, imageUrl: 'https://coindesk.example/chart.jpg' }), aPost({ id: 2 })]);
+
+    const image = rows()[0].querySelector<HTMLImageElement>('[data-testid="muted-post-image"]');
+    expect(image?.getAttribute('src')).toBe('https://coindesk.example/chart.jpg');
+    expect(rows()[1].querySelector('[data-testid="muted-post-image"]')).toBeNull();
+
+    fixture.debugElement
+      .query(By.directive(ProxiedImageDirective))
+      .injector.get(ProxiedImageDirective)
+      .imageFailed.emit();
+    fixture.detectChanges();
+
+    expect(root().querySelector('[data-testid="muted-post-image"]')).toBeNull();
   });
 
   it("narrows to one term, headed by that term's reason line instead of every row repeating it", () => {

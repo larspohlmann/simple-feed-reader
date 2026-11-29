@@ -16,13 +16,33 @@
     @for (row of rows(); track row.post.id) {
       <app-settings-row data-testid="muted-post" [title]="row.post.title">
         <span rowDescription>
-          <span class="byline">{{ row.post.source }} · {{ row.when }}</span>
+          <span class="byline" data-testid="muted-post-source">
+            @if (row.network; as network) {
+              <app-network-logo [network]="network" />
+            } @else {
+              <app-favicon [url]="row.post.faviconUrl" [size]="14" />
+            }
+            <span class="byline-text">{{ row.byline }} · {{ row.when }}</span>
+          </span>
           @if (term() === null && row.post.mutedBy; as reason) {
             <span class="reason" data-testid="muted-post-reason">{{
               'settings.mutedTerms.reason.' + reason.kind | transloco: { term: reason.term }
             }}</span>
           }
         </span>
+        @if (row.image; as image) {
+          <img
+            class="thumb"
+            appProxiedImage
+            referrerpolicy="no-referrer"
+            [src]="image"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            data-testid="muted-post-image"
+            (imageFailed)="dropImage(row.post.id)"
+          />
+        }
         <a
           class="open"
           data-testid="muted-post-open"

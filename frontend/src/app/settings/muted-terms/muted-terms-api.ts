@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { PAGE_SIZE } from '../../reader/list/paging';
+import { EntryDto } from '../../reader/models';
 import { MutedTermKind, MutedTermLabel } from './muted-term';
 
 export interface MutedTermDto {
@@ -13,13 +14,23 @@ export interface MutedTermDto {
   backfilling: boolean;
 }
 
-/** One post a mute hides, as the muted list's row shows it. */
-export interface MutedPostDto {
-  id: number;
-  title: string;
-  source: string;
-  publishedAt: string | null;
-  createdAt: string;
+/** One post a mute hides, as the muted list's row shows it: where it comes from, its picture and its mute. */
+export interface MutedPostDto extends Pick<
+  EntryDto,
+  | 'id'
+  | 'title'
+  | 'source'
+  | 'publishedAt'
+  | 'createdAt'
+  | 'author'
+  | 'poster'
+  | 'faviconUrl'
+  | 'imageUrl'
+  | 'social'
+  | 'community'
+  | 'discussionHomeUrl'
+  | 'score'
+> {
   /** The term that hides it; null when its mute went between two reads. */
   mutedBy: MutedTermLabel | null;
 }

@@ -102,6 +102,7 @@ test('"Show all muted posts" lists every term\'s posts, each with its reason', a
   await expect(page.locator('app-sidebar')).toHaveCount(0);
   await expect(page.getByTestId('muted-post')).toHaveCount(1);
   await expect(page.getByTestId('muted-post-reason')).toHaveText('Muted for “(g+)”');
+  await expect(page.getByTestId('muted-post-source')).toContainText('Fixture feed');
   expect(mutedTerms).toEqual([null]);
 });
 
