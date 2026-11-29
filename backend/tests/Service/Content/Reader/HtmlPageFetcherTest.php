@@ -16,7 +16,7 @@ use App\Tests\Support\FetchWiring;
 use App\Tests\Support\GzipBomb;
 use App\Tests\Support\NoEgressProxy;
 use App\Tests\Support\PinnedRequestOptions;
-use App\Tests\Support\RecordingHttpClient;
+use App\Tests\Support\ResponseCapturingHttpClient;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Exception\TransportException;
@@ -401,7 +401,7 @@ final class HtmlPageFetcherTest extends TestCase
 
     public function testARedirectToAPageCarryingTheRequestedUrlFailsAsAnInterstitial(): void
     {
-        $client = RecordingHttpClient::over(new MockHttpClient([
+        $client = new ResponseCapturingHttpClient([
             new MockResponse('', [
                 'http_code' => Response::HTTP_FOUND,
                 'response_headers' => [
@@ -412,7 +412,7 @@ final class HtmlPageFetcherTest extends TestCase
                 '<html lang="en"><body><h1>Accept cookies</h1></body></html>',
                 ['http_code' => Response::HTTP_OK],
             ),
-        ]));
+        ]);
         $fetcher = $this->fetcher($client);
 
         try {
@@ -422,7 +422,7 @@ final class HtmlPageFetcherTest extends TestCase
             self::assertStringContainsString('return-to interstitial', $exception->getMessage());
         }
 
-        self::assertTrue($client->lastResponse()->getInfo('canceled'));
+        self::assertTrue($client->lastResponse?->getInfo('canceled'));
     }
 
     public function testRejectsA200ChallengeBody(): void
