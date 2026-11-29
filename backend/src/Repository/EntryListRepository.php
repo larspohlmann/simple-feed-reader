@@ -210,7 +210,7 @@ final class EntryListRepository extends ServiceEntityRepository
 
     /**
      * The unread entries, no newer than $until, that a search-scoped mark-read flips. It uses the search's own term
-     * predicate, so it marks exactly what the search lists.
+     * predicate and hides what the search hides, so it marks exactly what the search lists.
      *
      * @return list<int>
      */
@@ -311,6 +311,7 @@ final class EntryListRepository extends ServiceEntityRepository
     {
         $qb = $this->projection->unreadEntriesQueryBuilder($query->userId);
         $qb->andWhere($this->termsPredicateBuilder->build($qb, $query->terms, 'term'));
+        $this->scope->applyNotMuted($qb, EntryAliases::primary());
 
         return $qb;
     }

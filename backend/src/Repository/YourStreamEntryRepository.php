@@ -15,8 +15,8 @@ use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
- * Your stream's list and mark-read reads: the entries the sweep matched for the caller, while the
- * subscription, its network and its tags are switched in for Your stream.
+ * Your stream's list and mark-read reads: the entries the sweep matched for the caller that no muted
+ * term hides, while the subscription, its network and its tags are switched in for Your stream.
  *
  * @extends ServiceEntityRepository<Entry>
  */
@@ -101,5 +101,6 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
             $member,
         ));
         InclusionScopeDql::restrict($qb, $aliases->subscription, InclusionSurface::YourStream);
+        $qb->andWhere(MutedEntryDql::buildNotMuted($aliases->entry));
     }
 }
