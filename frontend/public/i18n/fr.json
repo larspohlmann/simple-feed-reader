@@ -223,7 +223,7 @@
       "add": "Masquer",
       "remove": "Retirer",
       "hiddenCount": "Masqués : {{count}}",
-      "matching": "Recherche en cours…",
+      "matching": "Recherche en cours",
       "empty": "Aucun terme masqué pour l'instant.",
       "showAll": "Voir toutes les publications masquées",
       "hiddenTitle": "Publications masquées",

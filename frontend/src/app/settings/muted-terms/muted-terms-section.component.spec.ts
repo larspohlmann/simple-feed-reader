@@ -71,7 +71,9 @@ describe('MutedTermsSectionComponent', () => {
     expect(rows()).toHaveLength(2);
     expect(rows()[0].textContent).toContain('crypto');
     expect(rows()[0].textContent).toContain('3 hidden');
-    expect(rows()[1].textContent).toContain('Matching…');
+    expect(rows()[1].textContent).toContain('Matching');
+    expect(rows()[0].querySelector('[data-testid="muted-term-matching"]')).toBeNull();
+    expect(rows()[1].querySelector('[data-testid="muted-term-matching"]')).not.toBeNull();
     expect(rows()[1].textContent).not.toContain('hidden');
   });
 

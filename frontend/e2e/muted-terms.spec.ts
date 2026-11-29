@@ -132,6 +132,7 @@ test('settings adds a muted term', async ({ page }) => {
 
   const row = page.getByTestId('muted-term-row');
   await expect(row).toContainText('(g+)');
-  await expect(row).toContainText('Matching…');
+  await expect(row).toContainText('Matching');
+  await expect(row.getByTestId('muted-term-matching')).toBeAttached();
   expect(posted).toEqual({ kind: 'words', term: '(g+)' });
 });

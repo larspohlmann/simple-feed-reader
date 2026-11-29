@@ -54,6 +54,7 @@
         <span rowDescription>
           @if (term.backfilling) {
             {{ 'settings.mutedTerms.matching' | transloco }}
+            <app-pending-dots class="matching-dots" data-testid="muted-term-matching" />
           } @else if (term.mutedCount > 0) {
             <a
               class="quiet-link"

@@ -223,7 +223,7 @@
       "add": "Silenciar",
       "remove": "Quitar",
       "hiddenCount": "Ocultos: {{count}}",
-      "matching": "Buscando…",
+      "matching": "Buscando",
       "empty": "Aún no hay términos silenciados.",
       "showAll": "Ver todas las publicaciones silenciadas",
       "hiddenTitle": "Publicaciones silenciadas",
