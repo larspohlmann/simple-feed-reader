@@ -9,6 +9,9 @@ export interface LabelPill {
   icon: string | null;
 }
 
+/** What draws a label: its icon and colour, each null for the plain default. */
+export type LabelGlyph = Pick<LabelPill, 'icon' | 'color'>;
+
 /** What an edit sets on a label; it replaces all three. */
 export type LabelChange = Omit<LabelPill, 'id'>;
 

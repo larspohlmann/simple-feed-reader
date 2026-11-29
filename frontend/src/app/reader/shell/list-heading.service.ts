@@ -28,13 +28,8 @@ import { TrendingWindowService } from '../trending/trending-window.service';
 import { ListContext } from '../state/list-context';
 import { networkFeedKindLabels, SocialSection, feedAvatarUrl } from '../state/social-sections';
 import { LabelsStore } from '../labels/labels.store';
-import { COLLECTIONS, LabelCollection } from '../labels/labels.models';
-
-/** The label subfolder a Favorites or Kept list is narrowed to, as the heading names and counts it. */
-interface LabelFolder {
-  name: string;
-  count: number;
-}
+import { LabelCollection } from '../labels/labels.models';
+import { findLabelFolder } from '../labels/label-folder';
 
 /** The title, counts and refresh times heading one host's list (#2329). */
 @Injectable()
@@ -74,6 +69,13 @@ export class ListHeading {
   });
 
   readonly selectedTag = computed(() => this.selectedTagNode()?.tag ?? null);
+
+  /** The glyph of the open Favorites or Kept label folder, the one its sidebar row shows. */
+  readonly titleLabel = computed(() => {
+    const selection = this.selection();
+    if (selection.kind !== 'favorites' && selection.kind !== 'kept') return null;
+    return this.labelFolder(selection)?.glyph ?? null;
+  });
 
   readonly selectedSubscription = computed(() => {
     const selection = this.selection();
@@ -176,18 +178,8 @@ export class ListHeading {
     },
   };
 
-  /** Null for the whole collection, before the tallies first load, and for a label that no longer exists. */
-  private labelFolder(selection: SelectionOf<LabelCollection>): LabelFolder | null {
-    if (!this.labels.loaded()) return null;
-    const countIn = COLLECTIONS[selection.kind].countField;
-    if (selection.label === 'unlabeled') {
-      return {
-        name: this.i18n.translate('reader.labels.unlabeled'),
-        count: this.labels.unlabeled()[countIn],
-      };
-    }
-    const label = this.labels.labels().find((tally) => tally.id === selection.label);
-    return label === undefined ? null : { name: label.name, count: label[countIn] };
+  private labelFolder(selection: SelectionOf<LabelCollection>) {
+    return findLabelFolder(selection, this.labels, this.i18n);
   }
 
   private networkTitle(selection: SelectionOf<'network'>): string {

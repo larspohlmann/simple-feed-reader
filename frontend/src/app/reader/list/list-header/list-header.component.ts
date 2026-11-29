@@ -13,6 +13,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
+import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
+import { LabelGlyph } from '../../labels/labels.models';
 import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { ListOrder, TagDto } from '../../models';
@@ -74,6 +76,7 @@ export interface TitleCount {
     ListActionDirective,
     FaviconComponent,
     TagGlyphComponent,
+    LabelGlyphComponent,
     NetworkLogoComponent,
   ],
   templateUrl: './list-header.component.html',
@@ -92,6 +95,7 @@ export class ListHeaderComponent {
   readonly searchCountLabel = input<string | null>(null);
   readonly titleCount = input<TitleCount>({ value: 0, counts: 'items' });
   readonly titleTag = input<TagDto | null>(null);
+  readonly titleLabel = input<LabelGlyph | null>(null);
   readonly titleFaviconUrl = input<string | null>(null);
   readonly titleLanguage = input<FeedLanguage | null>(null);
   readonly titleAvatarUrl = input<string | null>(null);
@@ -160,7 +164,9 @@ export class ListHeaderComponent {
   });
 
   /** The leading icon; null means the heading leads with its own glyph, favicon or logo. */
-  protected readonly titleIcon = computed(() => LIST_ICON[this.selection().kind]);
+  protected readonly titleIcon = computed(() =>
+    this.titleLabel() === null ? LIST_ICON[this.selection().kind] : null,
+  );
 
   /** A localised "last refreshed 5 min ago" label for a single-feed selection
    *  or the for-you list, or null when it doesn't apply (neither, or never

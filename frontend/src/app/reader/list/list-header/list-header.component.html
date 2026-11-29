@@ -26,6 +26,13 @@
       @if (titleNetwork(); as network) {
         <app-network-logo [network]="network" />
       }
+      @if (titleLabel(); as label) {
+        <app-label-glyph
+          [icon]="label.icon"
+          [color]="label.color"
+          [size]="collapsed() ? 'xs' : 'md'"
+        />
+      }
       @if (titleIcon(); as icon) {
         <!-- The fixed views (All items, Favorites, Kept, Recently read, For you,
              search) lead with the same glyph their sidebar row shows. Sized like

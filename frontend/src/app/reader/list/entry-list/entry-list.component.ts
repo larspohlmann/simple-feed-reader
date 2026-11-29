@@ -36,6 +36,7 @@ import { HandednessService } from '../../../core/preferences/handedness.service'
 import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
 import { withHiddenDuplicates } from './above-fold';
 import { ListAboveFold } from './list-above-fold';
+import { LabelGlyph } from '../../labels/labels.models';
 import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
 import { UnlockedVideoElements } from '../../media/autoplay/unlocked-video-elements';
 import { NearViewportMedia } from '../../media/near-viewport-media';
@@ -110,6 +111,7 @@ export class EntryListComponent {
    *  glyph and the colour the sidebar row already shows, so the same tag reads
    *  the same in both places; null for every other selection. */
   readonly titleTag = input<TagDto | null>(null);
+  readonly titleLabel = input<LabelGlyph | null>(null);
   /** The favicon of the feed the heading names, when scoped to one subscription
    *  — mirrors the sidebar row's icon so heading and row read as the same feed.
    *  Null, and unrendered, for every other selection. */
