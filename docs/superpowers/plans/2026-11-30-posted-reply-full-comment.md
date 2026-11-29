@@ -15,7 +15,7 @@
 - Only a reply (`ComposerKind::Reply`) gets a comment. The quote endpoint keeps answering exactly `{address, url}`, and a quote, a link post or a text post never triggers a Bluesky follow-up read.
 - One rendering path: the comment comes from `MastodonContextReplies`, `LemmyThread` and `BlueskyThreadReplies`, the mappers the comments endpoint uses, and is serialised by `CommentsJson`. No second mapper, no hand-built comment array.
 - Reply JSON: `{"address": string, "url": string|null, "comment": <CommentsJson comment>|null}`, camelCase as everywhere else. `comment` is null when the network has not shown the post yet or the follow-up read failed.
-- A failure after the network took the post never fails the request. A Bluesky follow-up read that throws `SocialCredentialsRejectedException`, `SocialNetworkThrottledException` or `SocialNetworkUnreachableException`, or finds no post, leaves `comment` null. The answer stays `201`.
+- A failure after the network took the post never fails the request. A Bluesky reply the AppView does not answer (empty, or a credentials, throttled or unreachable error) is assembled from the record as sent plus the account's AppView profile, and mapped through the same `BlueskyThreadReplies` path. `comment` is null only when the profile read fails too. The answer stays `201`.
 - The Bluesky follow-up read names the post by its DID-form AT URI: `AtPostUri::withAuthority($uri, $account->getIdentity())`. A Bluesky account's identity is its DID (`BlueskyVerifier`), and getPosts rejects handle-form URIs.
 - `byEntryAuthor` is judged the way the comments endpoint judges it, against the **entry's** post, never against the parent being answered:
   - Mastodon: the author prefix of `SocialPostAddresses::findPost($entry)->address` against the account's `url`/`uri`.
@@ -28,7 +28,7 @@
 
 ## Review Focus
 
-- **A Bluesky AppView that has not indexed the post yet, or a follow-up read that errors.** The reply was published, so the user expects `201`, `comment: null` and the stand-in, never an error toast that invites a duplicate resend. Pinned in Task 4.
+- **A Bluesky AppView that has not indexed the post yet, or a follow-up read that errors.** The reply was published, so the user expects `201` and the reply with their name, avatar and rich text, never an error toast that invites a duplicate resend. Pinned in Task 4 (assembled view, failed reads, profile failure).
 - **A reply to a reply (`?address=`).** `byEntryAuthor` must still compare with the entry's post author, not the parent's. Pinned in Task 1 (`thread` names the entry's post on a reply to a reply) and Tasks 2 and 4 (the mapper takes the entry address).
 - **The reader replying under their own post.** `byEntryAuthor: true` on all three networks, as after reload. Pinned in Tasks 2, 3 and 4.
 - **A Lemmy create answer whose comment is removed, deleted or renders to no HTML.** `LemmyThread` drops it, so `comment: null` and the SPA falls back. Must not throw. Pinned in Task 3.
@@ -301,22 +301,81 @@ git commit -m "feat(#2682): Lemmy answers the comment it published as its commen
 
 ---
 
-### Task 4: Bluesky reads the created post back once and answers it as a comment
+### Task 4: Bluesky answers the reply as a comment, from the AppView or from what it sent
 
 **Files:**
+- Create: `backend/src/Service/Social/Bluesky/Model/BlueskySentPostModel.php`
+- Create: `backend/src/Service/Social/Bluesky/Support/UnindexedPostView.php`
+- Create: `backend/src/Service/Social/Bluesky/BlueskyPublishedReplies.php`
 - Modify: `backend/src/Service/Social/Bluesky/BlueskyThreadReplies.php`
 - Modify: `backend/src/Service/Social/Bluesky/BlueskyPostWriter.php`
+- Test: `backend/tests/Service/Social/Bluesky/Support/UnindexedPostViewTest.php`
 - Test: `backend/tests/Service/Social/Bluesky/BlueskyThreadRepliesTest.php`
+- Test: `backend/tests/Service/Social/Bluesky/BlueskyPublishedRepliesTest.php`
 - Test: `backend/tests/Service/Social/Bluesky/BlueskyPostWriterTest.php`
+
+**What the writer has, checked against the source:**
+- `BlueskyRecords::createPost()` answers only the AT URI. It is DID-form, because `repo` is `$account->getIdentity()`, which is the DID (`BlueskyVerifier`).
+- The writer drops the `cid`. No mapping step reads a cid: neither `BlueskyThreadReplies::buildComment`, nor `BlueskyCommentPost::parsePost`, nor `PostEmbedRenderer::render`. A like or repost of the comment re-resolves the post by address (`BlueskyPostResolver`). So the assembled view carries no `cid`, and `createPost()`'s return type stays as it is.
+- The record is the `$fields` closure (`text`, `reply`, `embed`, `facets`, `langs`) plus `$type` and `createdAt`. `BlueskyRecords` adds the last two, and its `createdAt` never reaches the writer.
+  - Facets are included (`buildFacetsField`).
+  - A reply carries no `embed`: `SocialResponses::buildResponse` attaches an embed only to a quote, and `buildEmbedField` builds one only from `$publication->embed`.
+- No Bluesky client reads one profile through the account's session. `AppViewClient::getProfiles` (`Social/BlueskyPost`) already reads profiles by DID from the public AppView and keys them by DID. `BlueskyProfilePictures` and `AppViewHiddenProfiles` use it, and `Bluesky → BlueskyPost` is an existing dependency.
+  - So the plan reuses `AppViewClient::profiles([$did])` (one `app.bsky.actor.getProfiles?actors=<did>` call) instead of adding a `getProfile`.
+  - An account's profile is indexed long before its new post. The post lags, not the profile.
 
 **Interfaces:**
 - Consumes: `PublicationModel::$thread`, `PublishedPostModel::withComment()` (Task 1).
 - Produces:
-  - `BlueskyThreadReplies::buildPublishedReply(JsonNodeModel $post, ?string $entryPostAddress): EntryCommentModel` calls `buildComment($post, self::parsePublishedAt($post), <AtPostUri::parseAuthority($entryPostAddress), or null when the address is null>)`.
-  - `BlueskyPostWriter::__construct` gains `private BlueskyPostLookup $lookup, private BlueskyThreadReplies $replies`.
-  - `private function findComment(SocialAccount $account, string $uri, EntryThreadModel $thread): ?EntryCommentModel` reads `$this->lookup->byUri($account, [$didUri])[$didUri] ?? null`, with `$didUri = AtPostUri::withAuthority($uri, $account->getIdentity())`, and maps a found post. It returns null on `SocialCredentialsRejectedException | SocialNetworkThrottledException | SocialNetworkUnreachableException` or when the post is missing.
+  - `BlueskyThreadReplies::buildPublishedReply(JsonNodeModel $post, ?string $entryPostAddress): EntryCommentModel` calls `buildComment($post, self::parsePublishedAt($post), <AtPostUri::parseAuthority($entryPostAddress), or null when the address is null>)`. It is the single rendering path for both a fetched view and an assembled one.
+  - `final readonly class BlueskySentPostModel { __construct(public SocialAccount $account, public string $uri, public array $record) }`, where `$record` (`array<string, mixed>`) is the post record as sent, `$fields` plus `createdAt`. This is a per-publish value, so `findComment()` stays at two parameters.
+  - `UnindexedPostView::build(string $uri, array $record, JsonNodeModel $profile): JsonNodeModel` (a static-only `Support` class) builds an `app.bsky.feed.defs#postView`-shaped node:
+    `{uri, author: {did, handle, displayName, avatar} (read from $profile), record: {$type: 'app.bsky.feed.post', ...$record}, likeCount: 0, repostCount: 0, replyCount: 0, quoteCount: 0, viewer: {}, indexedAt: $record['createdAt']}`.
+    The zero counts are required: without them `BlueskyPostCounts::parsePost` answers null and the comment loses its `post` (no `isOwn`, no like button).
+  - `final readonly class BlueskyPublishedReplies { __construct(private BlueskyPostLookup $lookup, private AppViewClient $appView, private BlueskyThreadReplies $replies) }` has one public method, `findComment(BlueskySentPostModel $sent, ?string $entryPostAddress): ?EntryCommentModel`, which tries in this order:
+    1. `$this->lookup->byUri($sent->account, [$didUri])[$didUri]`, with `$didUri = AtPostUri::withAuthority($sent->uri, $sent->account->getIdentity())`. `SocialCredentialsRejectedException | SocialNetworkThrottledException | SocialNetworkUnreachableException` counts as "no post".
+    2. With no post: unless `$this->appView->isThrottled()`, it reads `$this->appView->profiles([$did])[$did]`, with `FetchException | AppViewAnswerException` counting as "no profile", and maps `UnindexedPostView::build($didUri, $sent->record, $profile)`.
+    3. With no profile either: null.
+    Both nodes go through `$this->replies->buildPublishedReply(…, $entryPostAddress)`.
+  - `BlueskyPostWriter::__construct` gains `private BlueskyPublishedReplies $publishedReplies` and `private NaiveUtcClock $clock`.
+    - `$fields` is memoised (built at most once per publish).
+    - With a thread, the writer calls `findComment(new BlueskySentPostModel($account, $uri, [...$fields(), 'createdAt' => <clock now, BlueskyRecords' 'Y-m-d\TH:i:s.v\Z' format>]), $publication->thread->postAddress)`.
+    - On a resend whose post already existed, this builds the fields once at that point. For a reply that means text, reply refs, facets (mention resolution) and langs, and no thumbnail upload, because a reply has no embed.
+
+**What the assembled view loses against the AppView's, and what the comment shows for each:**
+- `createdAt`: the writer's clock, not the record's (`BlueskyRecords` stamps its own). It is milliseconds apart on a first send. On a resend that found its post it is the resend time, not the first send's.
+- `viewer.replyDisabled` / `viewer.embeddingDisabled` (thread and post gates) are absent, so `canReply` and `canQuote` read true. The AppView view would read false under a gated thread.
+- Counts are 0, and `viewer.like` / `viewer.repost` are absent. Both are true of a post seconds old.
+- Author `labels` and `viewer` (muted, blocking) are absent. `buildComment` reads neither, so nothing changes.
+- Embed views: none are lost for a reply, since it sends no embed. For an embed the record did carry, `PostEmbedRenderer` would find no `#view` type and render nothing. That cannot happen while only quotes and link posts carry embeds.
+- Text: `BlueskyRichText::asHtml` reads only `record.text` and `record.facets`, both as sent, so links, mentions and hashtags render exactly as after reload.
 
 - [ ] **Step 1: Write the failing tests**
+
+`UnindexedPostViewTest` proves it is one rendering path:
+```php
+public function testTheAssembledViewRendersLikeTheAppViewsViewOfTheSamePost(): void
+{
+    $record = ['text' => 'Hi https://x.test', 'facets' => [<link facet over the URL>], 'reply' => [...], 'createdAt' => '2026-11-30T10:00:00.000Z'];
+    $profile = JsonNodeModel::fromValue(['did' => 'did:plc:alice', 'handle' => 'alice.test', 'displayName' => 'Alice', 'avatar' => 'https://cdn.example/a.jpg']);
+    $appViewView = JsonNodeModel::fromValue([/* the postView getPosts answers for that record: cid, zero counts, viewer {}, indexedAt = createdAt */]);
+    $replies = new BlueskyThreadReplies(/* as BlueskyThreadRepliesTest builds it */);
+
+    self::assertEquals(
+        $replies->buildPublishedReply($appViewView, self::ENTRY_POST),
+        $replies->buildPublishedReply(UnindexedPostView::build(self::REPLY_URI, $record, $profile), self::ENTRY_POST),
+    );
+}
+
+public function testTheAssembledViewCountsZeroSoTheCommentIsAPost(): void
+{
+    $comment = $replies->buildPublishedReply(UnindexedPostView::build(self::REPLY_URI, $record, $profile), null);
+
+    self::assertSame(self::REPLY_URI, $comment->post?->address);
+    self::assertSame('did:plc:alice', $comment->post?->authorIdentity);
+    self::assertFalse($comment->post?->viewer->isLiked);
+}
+```
 
 `BlueskyThreadRepliesTest` (pattern: `testASelfReplyRendersLikeItsThreadComment`):
 ```php
@@ -331,66 +390,88 @@ public function testAPublishedReplyNamesTheEntryAuthorByTheEntrysPostOnly(): voi
 }
 ```
 
-`BlueskyPostWriterTest`, with a `GET_POSTS = 'GET https://pds.example.test/xrpc/app.bsky.feed.getPosts'` route and an inline `{"posts":[<post view of REPLY_URI by did:plc:alice, displayName 'Alice', handle 'alice.test', avatar, record.text with a link facet>]}`:
+`BlueskyPublishedRepliesTest`, with routes `GET_POSTS = 'GET https://pds.example.test/xrpc/app.bsky.feed.getPosts'` and `GET_PROFILES = 'GET https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles'`:
 ```php
-public function testAReplyInAThreadIsReadBackOnceAndAnsweredAsItsComment(): void
+public function testAnIndexedReplyIsTheAppViewsView(): void
 {
-    $published = $writer->publish($account, $reply->withThread(new EntryThreadModel(self::POST_URI, null)));
-
-    self::assertSame(self::REPLY_URI, $published->address);
-    self::assertSame('Alice', $published->comment?->author->name);
-    self::assertSame('@alice.test', $published->comment?->author->handle);
-    self::assertStringContainsString('<a href=', $published->comment?->html ?? '');
-    self::assertFalse($published->comment?->byEntryAuthor);
-    self::assertSame([self::SESSION, self::CREATE_RECORD, self::GET_POSTS], $this->routesAsked());
+    // getPosts answers the view (displayName 'Alice (AppView)')
+    self::assertSame('Alice (AppView)', $published->findComment($sent, null)?->author->name);
+    self::assertNotContains(self::GET_PROFILES, $this->routesAsked());
     self::assertStringContainsString('uris=' . rawurlencode(self::REPLY_URI), <the getPosts request URL>);
 }
 
-public function testAReplyBlueskyDoesNotShowYetAnswersNoComment(): void
+public function testAReplyTheAppViewHasNotIndexedRendersFromItsRecordAndTheProfile(): void
 {
-    // getPosts answers {"posts":[]}
-    self::assertNull($published->comment);
-    self::assertSame(self::REPLY_URI, $published->address);
+    // getPosts {"posts":[]}; getProfiles {"profiles":[{did:'did:plc:alice', handle:'alice.test', displayName:'Alice', avatar:…}]}
+    $comment = $published->findComment($sent, 'at://did:plc:alice/app.bsky.feed.post/3own');
+
+    self::assertSame('Alice', $comment?->author->name);
+    self::assertSame('@alice.test', $comment?->author->handle);
+    self::assertSame('https://cdn.example/a.jpg', $comment?->author->avatarUrl);
+    self::assertStringContainsString('<a href="https://x.test"', $comment?->html ?? '');
+    self::assertTrue($comment?->byEntryAuthor);
+    self::assertSame(self::REPLY_URI, $comment?->post?->address);
+    self::assertStringContainsString('actors=' . rawurlencode('did:plc:alice'), <the getProfiles request URL>);
 }
 
-#[DataProvider('failedReads')]
-public function testAFailedReadBackStillAnswersThePublishedReply(MockResponse $answer): void
+#[DataProvider('failedPostReads')]
+public function testAFailedPostReadFallsBackToTheRecord(MockResponse $answer): void
 {
-    self::assertNull($published->comment);
-    self::assertSame(self::REPLY_URI, $published->address);
+    // getPosts fails; getProfiles answers
+    self::assertSame('Alice', $published->findComment($sent, null)?->author->name);
 }
 
-public static function failedReads(): iterable
+public static function failedPostReads(): iterable
 {
     yield 'unreachable' => [new MockResponse('', ['http_code' => Response::HTTP_BAD_GATEWAY])];
     yield 'throttled' => [new MockResponse('', ['http_code' => Response::HTTP_TOO_MANY_REQUESTS])];
 }
 
+public function testWithoutThePostOrTheProfileThereIsNoComment(): void
+{
+    // getPosts {"posts":[]}; getProfiles 502, or {"profiles":[]}
+    self::assertNull($published->findComment($sent, null));
+}
+```
+
+`BlueskyPostWriterTest`:
+```php
+public function testAReplyInAThreadAnswersItsComment(): void
+{
+    // getPosts {"posts":[]}, getProfiles answers: the record as sent shows
+    $published = $writer->publish($account, $reply->withThread(new EntryThreadModel(self::POST_URI, null)));
+
+    self::assertSame(self::REPLY_URI, $published->address);
+    self::assertSame('Alice', $published->comment?->author->name);
+    self::assertSame('2026-11-30T10:00:00+00:00', $published->comment?->publishedAt?->format(\DATE_ATOM)); // MockClock
+}
+
 public function testAQuoteOrAPostWithoutAThreadIsNeverReadBack(): void
 {
     self::assertNotContains(self::GET_POSTS, $this->routesAsked());
+    self::assertNotContains(self::GET_PROFILES, $this->routesAsked());
     self::assertNull($published->comment);
 }
 
-public function testAResentReplyThatFindsItsPostIsReadBackToo(): void
+public function testAResentReplyThatFindsItsPostStillAnswersItsComment(): void
 {
-    // as testRetryReturnsThePostAlreadyCreated, with a thread → GET_POSTS asked once, comment set
+    // as testRetryReturnsThePostAlreadyCreated, with a thread: no createRecord, comment set
 }
 ```
-Match the existing test helpers for route names and the asked-routes accessor (`$this->http->requests` / `routesAsked()`).
+Match the existing helpers for route names and the asked-routes accessor (`$this->http->requests` / `routesAsked()`). Build `AppViewClient` the way `BlueskyProfilePicturesTest` builds it.
 
-- [ ] **Step 2: Run the tests and see them fail.** Run `php bin/phpunit tests/Service/Social/Bluesky/BlueskyThreadRepliesTest.php tests/Service/Social/Bluesky/BlueskyPostWriterTest.php`. Expected: FAIL.
+- [ ] **Step 2: Run the tests and see them fail.** Run `php bin/phpunit tests/Service/Social/Bluesky/Support/UnindexedPostViewTest.php tests/Service/Social/Bluesky/BlueskyThreadRepliesTest.php tests/Service/Social/Bluesky/BlueskyPublishedRepliesTest.php tests/Service/Social/Bluesky/BlueskyPostWriterTest.php`. Expected: FAIL.
 
-- [ ] **Step 3: Implement.** `publish()` keeps building `$uri` as now. It then returns `PublishedPostModel` and adds `withComment()` only when a thread is set and `findComment()` found one.
+- [ ] **Step 3: Implement** the interfaces above. `publish()` keeps building `$uri` as now, then returns `PublishedPostModel`, with `withComment()` only when a thread is set and `findComment()` found one.
 
 - [ ] **Step 4: Run the tests and see them pass.** Run the Step 2 command plus `tests/Service/Social/Bluesky/BlueskyReplyThreadSourceTest.php`. Expected: PASS.
 
-- [ ] **Step 5: Gates.** Run `phpcs`, `phpstan` and `phpmd` on the changed files. Also run a full `composer stan` once here: `ServiceModuleCycleRule` needs the whole tree, and Tasks 1 to 4 are the only ones that add module dependencies. Expected: clean, no cycle reported.
+- [ ] **Step 5: Gates.** Run `phpcs`, `phpstan` and `phpmd` on the changed files. Also run a full `composer stan` once here: `ServiceModuleCycleRule` needs the whole tree, and Tasks 1 to 4 are the only ones that add module dependencies. `Bluesky → BlueskyPost` and `Bluesky → Foundation/Clock` already exist. Expected: clean, no cycle reported.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git commit -m "feat(#2682): Bluesky reads the published reply back once and answers it as its comment"
+git commit -m "feat(#2682): Bluesky answers the published reply as its comment, from its record while the AppView lags"
 ```
 
 ---
@@ -545,6 +626,10 @@ git commit -m "feat(#2682): the panel shows the reply the server answered, the s
 
 - **Mastodon `private`/`direct` replies.** The comments endpoint hides statuses that are not `public`/`unlisted` (`MastodonReplyThread::isShown`). The published comment is still answered and shown, as the stand-in is today, but it disappears on reload. This is unchanged behaviour, but it is now a "real-looking" comment.
 - **Server `depth` is 0.** A client must place the reply under its parent itself. The SPA does (`withReply`), and an iOS client has to do the same, exactly as with the stand-in.
-- **Bluesky AppView lag.** Right after `createRecord` the AppView often does not have the post yet. Then `comment: null` and the stand-in show, so the issue's symptom stays for those replies. This was accepted in the design, and a retry would add latency.
+- **Bluesky AppView lag** is covered by the assembled view (Task 4). What it gets wrong:
+  - `publishedAt` is the writer's clock, not the record's own `createdAt`: milliseconds off on a first send, the resend time on a resend that found its post.
+  - `canReply`/`canQuote` read true even under a thread or post gate.
+  - `comment` stays null only when the public AppView's `getProfiles` also fails or is throttled.
+  - The read uses the public AppView, not the user's session. That is deliberate: it reuses `AppViewClient::profiles`, the existing client method.
 - **`OwnReplies` identity match.** If the account identity and the network's author identity ever differ in form, `isOwn` comes out false. The comments endpoint does the same after reload, so the two at least agree.
-- **One more Bluesky call per reply** on the user's session. It uses no rate limiter beyond the PDS's own, the same as the composer's getPosts lookup.
+- **Up to two more Bluesky calls per reply**: one getPosts on the user's session, plus one public getProfiles while the AppView lags. A resend that found its post also builds the record's facets once, which can mean mention lookups.
