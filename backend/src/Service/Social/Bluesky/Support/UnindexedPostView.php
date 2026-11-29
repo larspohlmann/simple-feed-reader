@@ -7,7 +7,7 @@ namespace App\Service\Social\Bluesky\Support;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Social\Bluesky\Support\BlueskyRecordUri;
 
-/** The app.bsky.feed.defs#postView the AppView will answer for a post it has not indexed yet. */
+/** Stands in for the AppView's app.bsky.feed.defs#postView of a post it has not indexed yet. */
 final class UnindexedPostView
 {
     private function __construct()

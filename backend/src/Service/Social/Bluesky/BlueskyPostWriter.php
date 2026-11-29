@@ -101,11 +101,7 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
         }
     }
 
-    /**
-     * Built once, and only on first use, so a resend that finds its post uploads no thumbnail.
-     *
-     * @return \Closure(): array<string, mixed>
-     */
+    /** @return \Closure(): array<string, mixed> */
     private function buildFields(SocialAccount $account, PublicationModel $publication): \Closure
     {
         $fields = null;
@@ -123,7 +119,7 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
 
     private function formatNow(): string
     {
-        return $this->clock->now()->format('Y-m-d\TH:i:s.v\Z');
+        return $this->clock->now()->format(BlueskyRecords::DATETIME_FORMAT);
     }
 
     /** @throws SocialPostTooLongException */

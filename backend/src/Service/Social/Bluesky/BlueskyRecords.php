@@ -18,6 +18,8 @@ use App\Service\Social\Social\Model\SocialPostModel;
 /** Writes and deletes records in an account's own repo: likes and reposts of a post, and its own posts. */
 final readonly class BlueskyRecords
 {
+    public const string DATETIME_FORMAT = 'Y-m-d\TH:i:s.v\Z';
+
     private const string CREATE_RECORD = '/xrpc/com.atproto.repo.createRecord';
     private const string DELETE_RECORD = '/xrpc/com.atproto.repo.deleteRecord';
     private const string GET_RECORD = '/xrpc/com.atproto.repo.getRecord';
@@ -122,6 +124,6 @@ final readonly class BlueskyRecords
 
     private function now(): string
     {
-        return $this->clock->now()->format('Y-m-d\TH:i:s.v\Z');
+        return $this->clock->now()->format(self::DATETIME_FORMAT);
     }
 }
