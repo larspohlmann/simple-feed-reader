@@ -8,4 +8,5 @@ enum MutedTermKind: string
 {
     case Words = 'words';
     case Account = 'account';
+    case Title = 'title';
 }

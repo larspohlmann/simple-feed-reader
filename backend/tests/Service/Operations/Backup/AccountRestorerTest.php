@@ -748,6 +748,35 @@ final class AccountRestorerTest extends DbTestCase
         ));
     }
 
+    public function testATitleTermRoundTripsAndRematchesOnlyTheWholeTitle(): void
+    {
+        $user = $this->userFactory->create('muted-title-round-trip@example.com');
+        $feed = $this->persistFeed();
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $entry = $this->persistEntry($feed, 'Weekly Roundup');
+        $this->persistEntry($feed, 'The Weekly Roundup is back');
+        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Title, 'Weekly Roundup'));
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+
+        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
+        foreach ($entryParts as $entryPart) {
+            $this->entryPartRestorer()->load($this->reload($user), $entryPart);
+        }
+
+        $this->entityManager->clear();
+        $terms = $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $user->requireId()]);
+        self::assertSame(
+            [[MutedTermKind::Title, 'Weekly Roundup']],
+            array_map(static fn (MutedTerm $term): array => [$term->getKind(), $term->getTerm()], $terms),
+        );
+        self::assertSame(['Weekly Roundup'], $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT entry.title FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id WHERE muted.user_id = ?',
+            [$user->requireId()],
+        ));
+    }
+
     public function testAFavoritesLabelsSurviveTheRestoreWithoutDuplicatingTheDefaultLabel(): void
     {
         $source = $this->fullyPopulatedAccount()->create('labels-source@example.com');

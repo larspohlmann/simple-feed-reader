@@ -80,6 +80,32 @@ final class MutedEntryMatcherTest extends DbTestCase
         );
     }
 
+    public function testArrivalMutesAnEntryWhoseWholeTitleIsATitleTerm(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $term = $this->persistMutedTerm($alice, MutedTermKind::Title, 'Weekly Roundup');
+        $entry = $this->persistEntry($feed, '  WEEKLY   roundup ');
+        $this->persistEntry($feed, 'The Weekly Roundup is back');
+
+        $this->matcher->matchArrived([$entry]);
+
+        self::assertSame(
+            [[$alice->requireId(), $entry->requireId(), $term->requireId()]],
+            $this->findMutedRows(),
+        );
+    }
+
+    public function testArrivalLeavesAnEntryWhoseTitleOnlyContainsATitleTerm(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistMutedTerm($alice, MutedTermKind::Title, 'Weekly Roundup');
+        $entry = $this->persistEntry($feed, 'The Weekly Roundup is back');
+
+        self::assertSame([], $this->matcher->matchArrived([$entry]));
+    }
+
     public function testAnAccountTermMutesAMastodonPostByItsAuthor(): void
     {
         $feed = $this->persistFeed(NetworkFeedSubscriptions::MASTODON_PROFILE);

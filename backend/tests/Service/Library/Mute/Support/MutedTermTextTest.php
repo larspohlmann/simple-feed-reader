@@ -127,6 +127,33 @@ final class MutedTermTextTest extends TestCase
             'alice@a.social',
             MutedTermText::requireNormalized(MutedTermKind::Account, ' @Alice@A.Social '),
         );
+        self::assertSame(
+            'weekly roundup',
+            MutedTermText::requireNormalized(MutedTermKind::Title, "  Weekly \u{A0}  ROUNDUP "),
+        );
+    }
+
+    #[DataProvider('entryTitles')]
+    public function testBuildEntryTitleNormalisesTheTitleAsAWordsTermIs(string $title, string $expected): void
+    {
+        self::assertSame($expected, MutedTermText::buildEntryTitle($title));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function entryTitles(): iterable
+    {
+        yield 'case folds' => ['Weekly ROUNDUP', 'weekly roundup'];
+        yield 'whitespace collapses and trims' => ["  Weekly \t\n Roundup  ", 'weekly roundup'];
+        yield 'decomposed composes' => ["U\u{308}ber alles", 'über alles'];
+        yield 'entities decode' => ['Q&amp;A', 'q&a'];
+    }
+
+    public function testTheEntryWordsStartWithTheEntryTitle(): void
+    {
+        self::assertStringStartsWith(
+            MutedTermText::buildEntryTitle('Weekly  Roundup') . "\u{1F}",
+            MutedTermText::buildEntryWords('Weekly  Roundup', 'Summary'),
+        );
     }
 
     #[DataProvider('invalidTerms')]
@@ -141,6 +168,8 @@ final class MutedTermTextTest extends TestCase
     public static function invalidTerms(): iterable
     {
         yield 'empty words' => [MutedTermKind::Words, ''];
+        yield 'whitespace-only title' => [MutedTermKind::Title, " \u{A0} "];
+        yield 'title with a tab' => [MutedTermKind::Title, "a\tb"];
         yield 'whitespace-only words' => [MutedTermKind::Words, " \u{A0} "];
         yield 'lone at sign' => [MutedTermKind::Account, ' @ '];
         yield 'unit separator' => [MutedTermKind::Words, "a\u{1F}b"];

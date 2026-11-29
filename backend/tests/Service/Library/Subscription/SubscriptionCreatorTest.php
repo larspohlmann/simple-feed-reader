@@ -42,6 +42,22 @@ final class SubscriptionCreatorTest extends DbTestCase
         self::assertSame($term->requireId(), $rows[0]->getMutedTerm()->requireId());
     }
 
+    public function testSubscribingMutesTheEntriesWhoseWholeTitleIsATitleTerm(): void
+    {
+        $feed = $this->persistFeed();
+        $matching = $this->persistEntry($feed, 'Weekly Roundup');
+        $this->persistEntry($feed, 'Weekly Roundup #12');
+        $alice = $this->user('alice@example.com');
+        $this->persistMutedTerm($alice, MutedTermKind::Title, 'weekly roundup');
+
+        $this->creator()->create($alice, $feed->getUrl(), 'xml', []);
+
+        self::assertSame([$matching->requireId()], array_map(
+            static fn (MutedEntry $row): int => $row->getEntry()->requireId(),
+            $this->entityManager->getRepository(MutedEntry::class)->findBy(['user' => $alice]),
+        ));
+    }
+
     public function testSubscribingMutesNothingForAUserWithoutTerms(): void
     {
         $feed = $this->persistFeed();

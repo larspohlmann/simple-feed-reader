@@ -19,7 +19,8 @@ final readonly class MutedEntryTextFactory
     }
 
     /**
-     * Builds only what the terms read: the words for a Words term, the handle for an Account term.
+     * Builds only what the terms read: the words for a Words term, the title for a Title term, the handle for an
+     * Account term.
      *
      * @param list<MutedTermModel> $terms
      */
@@ -30,6 +31,7 @@ final readonly class MutedEntryTextFactory
             self::hasKind($terms, MutedTermKind::Words)
                 ? MutedTermText::buildEntryWords($entry->title, $entry->summary)
                 : '',
+            self::hasKind($terms, MutedTermKind::Title) ? MutedTermText::buildEntryTitle($entry->title) : '',
             self::hasKind($terms, MutedTermKind::Account)
                 ? $this->authorHandles->findHandle($entry->network, $entry->authorUrl)
                 : null,
