@@ -81,17 +81,29 @@ final class LabelControllerTest extends ApiTestCase
         $workId = $created['label']['id'];
         self::assertIsInt($workId);
 
-        $renamed = $this->send($client, 'PATCH', '/api/labels/' . $readLaterId, $headers, ['name' => 'READ LATER']);
+        $renamed = $this->send($client, 'PATCH', '/api/labels/' . $readLaterId, $headers, [
+            'name' => 'READ LATER',
+            'color' => null,
+            'icon' => null,
+        ]);
         self::assertResponseIsSuccessful();
         self::assertSame(
             ['label' => ['id' => $readLaterId, 'name' => 'READ LATER', 'color' => null, 'icon' => null]],
             $renamed,
         );
 
-        $this->send($client, 'PATCH', '/api/labels/' . $workId, $headers, ['name' => str_repeat('a', 61)]);
+        $this->send($client, 'PATCH', '/api/labels/' . $workId, $headers, [
+            'name' => str_repeat('a', 61),
+            'color' => null,
+            'icon' => null,
+        ]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
-        $conflict = $this->send($client, 'PATCH', '/api/labels/' . $workId, $headers, ['name' => 'read later']);
+        $conflict = $this->send($client, 'PATCH', '/api/labels/' . $workId, $headers, [
+            'name' => 'read later',
+            'color' => null,
+            'icon' => null,
+        ]);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('label_name_taken', $conflict['type']);
     }
@@ -112,7 +124,23 @@ final class LabelControllerTest extends ApiTestCase
         self::assertSame($this->tally($labelId, 'Recipes', 0, 0, 0, '#ff8800', 'restaurant'), $listed['labels'][0]);
     }
 
-    public function testUpdateWithoutStyleClearsIt(): void
+    public function testUpdateWithoutStyleIsRejectedAndKeepsTheStyle(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-style-missing@example.com'));
+        $labelId = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+        $styled = ['name' => 'Recipes', 'color' => '#ff8800', 'icon' => 'restaurant'];
+        $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, $styled);
+
+        $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, ['name' => 'Recipes']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $listed = $this->send($client, 'GET', '/api/labels', $headers);
+        self::assertIsArray($listed['labels']);
+        self::assertSame($this->tally($labelId, 'Recipes', 0, 0, 0, '#ff8800', 'restaurant'), $listed['labels'][0]);
+    }
+
+    public function testUpdateWithNullStyleClearsIt(): void
     {
         $client = self::createClient();
         $headers = $this->jsonBearerFor($this->factory()->create('label-style-clear@example.com'));
@@ -123,7 +151,11 @@ final class LabelControllerTest extends ApiTestCase
             'icon' => 'restaurant',
         ]);
 
-        $cleared = $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, ['name' => 'Recipes']);
+        $cleared = $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, [
+            'name' => 'Recipes',
+            'color' => null,
+            'icon' => null,
+        ]);
 
         self::assertResponseIsSuccessful();
         self::assertSame(
@@ -139,7 +171,7 @@ final class LabelControllerTest extends ApiTestCase
         $headers = $this->jsonBearerFor($this->factory()->create('label-style-bad@example.com'));
         $labelId = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
 
-        $payload = ['name' => 'Recipes', $field => $value];
+        $payload = ['name' => 'Recipes', 'color' => null, 'icon' => null, $field => $value];
         $problem = $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, $payload);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -196,7 +228,11 @@ final class LabelControllerTest extends ApiTestCase
         $foreignId = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $ownerHeaders));
         $headers = $this->jsonBearerFor($this->factory()->create('label-intruder@example.com'));
 
-        $this->send($client, 'PATCH', '/api/labels/' . $foreignId, $headers, ['name' => 'Mine now']);
+        $this->send($client, 'PATCH', '/api/labels/' . $foreignId, $headers, [
+            'name' => 'Mine now',
+            'color' => null,
+            'icon' => null,
+        ]);
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
 
         $this->send($client, 'DELETE', '/api/labels/' . $foreignId, $headers);
