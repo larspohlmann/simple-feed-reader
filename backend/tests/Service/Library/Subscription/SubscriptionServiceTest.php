@@ -18,6 +18,7 @@ use App\Service\Ingestion\Feed\Factory\FeedFactory;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Parser\Model\ParsedFeedModel;
+use App\Service\Library\Mute\MutedTermBackfill;
 use App\Service\Library\SavedPosts\SavedPostRescue;
 use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
 use App\Service\Library\Subscription\Exception\NotAFeedException;
@@ -40,8 +41,7 @@ use App\Service\Sourcing\Discovery\Model\ScrapeFallback;
 use App\Service\Sourcing\Discovery\ScrapeFallbackPolicy;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
-use App\Tests\Support\CopyReadStatePropagators;
-use App\Tests\Support\EntryIndexers;
+use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\EntryIngestors;
 use App\Tests\Support\FeedSchedulers;
 use App\Tests\Support\PostEnrichers;
@@ -114,6 +114,7 @@ final class SubscriptionServiceTest extends DbTestCase
                 $clock,
                 new SubscriptionLimitResolver(),
                 new FeedFactory(),
+                $this->mutedTermBackfill(),
             ),
             new ScrapeFallbackPolicy($readingSettings),
             new FirstFetchRecorder(
@@ -121,15 +122,22 @@ final class SubscriptionServiceTest extends DbTestCase
                 FeedSchedulers::build($clock),
                 $this->entityManager,
                 $clock,
-                EntryIndexers::with(new RecordingSearchIndexWriter()),
                 PostEnrichers::queue($this->entityManager, $clock),
-                CopyReadStatePropagators::build($this->entityManager, $clock),
+                ArrivedEntriesWiring::build($this->entityManager, $clock, new RecordingSearchIndexWriter()),
             ),
             new OrphanedFeedReclaimer(new OrphanedFeedRepository($this->entityManager)),
             $this->savedPostRescue(),
             $this->entityManager,
             $routes,
         );
+    }
+
+    private function mutedTermBackfill(): MutedTermBackfill
+    {
+        $backfill = self::getContainer()->get(MutedTermBackfill::class);
+        self::assertInstanceOf(MutedTermBackfill::class, $backfill);
+
+        return $backfill;
     }
 
     private function savedPostRescue(): SavedPostRescue

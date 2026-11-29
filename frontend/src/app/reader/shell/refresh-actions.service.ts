@@ -11,7 +11,8 @@ import { RefreshService } from '../state/refresh.service';
 import { RecommendationsService } from '../state/recommendations.service';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { LabelsStore } from '../labels/labels.store';
-import { RefreshScope, selectionQueryParams } from '../query/query';
+import { RefreshScope } from '../query/query';
+import { selectionQueryParams } from '../query/selection-params';
 import { queryFromSelection } from '../query/entry-query';
 import { SubscriptionDto } from '../models';
 import {

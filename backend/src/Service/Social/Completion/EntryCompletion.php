@@ -37,7 +37,7 @@ final readonly class EntryCompletion
      */
     public function complete(int $userId, array $entryIds): array
     {
-        $rows = $this->entryList->rowsByIdsForUser($userId, $entryIds);
+        $rows = $this->entryList->findCompletionRowsForUser($userId, $entryIds);
         $this->completeQueued(array_map(static fn (EntryListRow $row): Entry => $row->entry, $rows));
 
         return $rows;

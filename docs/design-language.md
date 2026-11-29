@@ -1407,7 +1407,7 @@ stacks.
 | Input | Type | Default |
 |---|---|---|
 | `title` | `string` | `''` |
-| `description` | `string` | `''` — omits the `.row-desc` element when empty |
+| `description` | `string` | `''` — renders the `[rowDescription]` slot instead when empty |
 | `stackable` | `boolean` | `false` |
 | `labelFor` | `string` | `''` |
 | `error` | `string \| null` | `null` — mirrors `app-field`'s error slot; renders a `role="alert"` message below the row |
@@ -1427,7 +1427,12 @@ The control projects through the default `<ng-content>`. A named
 `<ng-content select="[rowTitleTip]">` slot places an inline adornment
 immediately after the title text inside `.row-title` — an `<app-info-tip>`, or a
 small badge such as the preferences page's "Experimental" chip. The slot is
-positional, not typed. The inset hairline divider between rows is
+positional, not typed. A second slot, `<ng-content select="[rowDescription]">`, sits
+under the title in place of `description` when the description is more than
+text, such as the muted terms' hidden count, which links to what it hides. The
+row sets it in its own `.row-desc` type, and hides the slot while it is empty;
+the projecting component styles only what it adds, such as its link. The inset
+hairline divider between rows is
 automatic — `:host(:not(:last-child))` draws it, so the parent group supplies
 only the box. When `stackable`, on a narrow viewport (`bp.$bp-sm`) a select or
 number control fills the row width while a toggle keeps its natural size.

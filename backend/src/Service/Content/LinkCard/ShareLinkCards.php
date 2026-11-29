@@ -14,7 +14,7 @@ use App\Service\Content\LinkCard\Model\LinkCardBudgetModel;
 use App\Service\Content\LinkCard\Support\ReusableShareUrls;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Clock\Support\ElapsedSeconds;
-use App\Service\Library\Search\EntryIndexer;
+use App\Service\Ingestion\Ingest\RewrittenEntries;
 use App\Service\Social\Share\Model\ShareFetchPlanModel;
 use App\Service\Social\Share\Support\ShareTargets;
 use Doctrine\ORM\EntityManagerInterface;
@@ -32,7 +32,7 @@ final readonly class ShareLinkCards
         private LinkCardRepository $linkCards,
         private SharedLinkWriter $linkWriter,
         private EntityManagerInterface $entityManager,
-        private EntryIndexer $indexer,
+        private RewrittenEntries $rewrittenEntries,
         private NaiveUtcClock $clock,
     ) {
     }
@@ -88,7 +88,7 @@ final readonly class ShareLinkCards
         }
         $this->entityManager->flush();
         $this->enrichments->markDone($held, $claimedAt);
-        $this->indexer->index(array_map(static fn (ShareEnrichment $row): Entry => $row->getEntry(), $held));
+        $this->rewrittenEntries->settle(array_map(static fn (ShareEnrichment $row): Entry => $row->getEntry(), $held));
 
         return \count($held);
     }

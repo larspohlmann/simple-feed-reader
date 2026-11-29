@@ -207,6 +207,30 @@
       "testMailRateLimited": "Zu viele Test-E-Mails in kurzer Zeit. Warte ein paar Minuten und versuche es erneut.",
       "testMailFailed": "Die Test-E-Mail konnte nicht gesendet werden. Der Mailserver ist möglicherweise falsch konfiguriert oder nicht erreichbar – prüfe das Server-Log."
     },
+    "mutedTerms": {
+      "title": "Stummgeschaltete Begriffe",
+      "caption": "Beiträge, die eines dieser Wörter enthalten oder von einem dieser Accounts stammen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar.",
+      "kind": {
+        "words": "Wörter",
+        "account": "Account"
+      },
+      "placeholder": {
+        "words": "z. B. (g+)",
+        "account": "z. B. name@mastodon.social"
+      },
+      "add": "Stummschalten",
+      "remove": "Entfernen",
+      "hiddenCount": "Ausgeblendet: {{count}}",
+      "matching": "Wird abgeglichen…",
+      "empty": "Noch keine stummgeschalteten Begriffe.",
+      "showAll": "Alle stummgeschalteten Beiträge anzeigen",
+      "hiddenTitle": "Stummgeschaltete Beiträge",
+      "hiddenEmpty": "Es ist nichts mehr stummgeschaltet.",
+      "reason": {
+        "words": "Stummgeschaltet wegen „{{term}}“",
+        "account": "Stummgeschalteter Account {{term}}"
+      }
+    },
     "yourStream": {
       "title": "Dein Stream",
       "caption": "Einträge aus deinen Feeds, die zu dem passen, was du favorisierst, behältst, mit „Gefällt mir“ markierst und teilst, sobald sie ankommen.",
@@ -1159,6 +1183,9 @@
     }
   },
   "problem": {
+    "muted_term_taken": "Dieser Begriff ist schon stummgeschaltet.",
+    "muted_term_limit_reached": "Du kannst bis zu 100 Begriffe stummschalten.",
+    "muted_term_not_a_handle": "Das ist kein Account-Handle wie name@mastodon.social.",
     "not_a_feed": "Unter dieser Adresse ließ sich kein Feed lesen.",
     "feed_throttled": "Diese Seite begrenzt gerade die Anfragen – warte einen Moment und versuche es erneut.",
     "label_name_taken": "Du hast schon ein Label mit diesem Namen."

@@ -207,6 +207,30 @@
       "testMailRateLimited": "Too many test emails in a short time. Wait a few minutes, then try again.",
       "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log."
     },
+    "mutedTerms": {
+      "title": "Muted terms",
+      "caption": "Posts that mention one of these words, or come from one of these accounts, are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay.",
+      "kind": {
+        "words": "Words",
+        "account": "Account"
+      },
+      "placeholder": {
+        "words": "e.g. (g+)",
+        "account": "e.g. name@mastodon.social"
+      },
+      "add": "Mute",
+      "remove": "Remove",
+      "hiddenCount": "{{count}} hidden",
+      "matching": "Matching…",
+      "empty": "No muted terms yet.",
+      "showAll": "Show all muted posts",
+      "hiddenTitle": "Muted posts",
+      "hiddenEmpty": "Nothing is muted any more.",
+      "reason": {
+        "words": "Muted for “{{term}}”",
+        "account": "Muted account {{term}}"
+      }
+    },
     "yourStream": {
       "title": "Your stream",
       "caption": "Entries from your feeds that match what you favourite, keep, like and share, as they arrive.",
@@ -1159,6 +1183,9 @@
     }
   },
   "problem": {
+    "muted_term_taken": "That term is already muted.",
+    "muted_term_limit_reached": "You can mute up to 100 terms.",
+    "muted_term_not_a_handle": "That is not an account handle, like name@mastodon.social.",
     "not_a_feed": "No feed could be read at that address.",
     "feed_throttled": "This site is limiting requests right now — wait a moment and try again.",
     "label_name_taken": "You already have a label with that name."

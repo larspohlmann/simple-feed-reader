@@ -11,7 +11,7 @@ use App\Enum\ShareEnrichmentKind;
 use App\Repository\ShareEnrichmentRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
-use App\Service\Library\Search\EntryIndexer;
+use App\Service\Ingestion\Ingest\RewrittenEntries;
 use App\Service\Outbound\Fetch\Exception\FetchException;
 use App\Service\Social\BlueskyPost\EntryEmbedWriter\EntryEmbedWriterInterface;
 use App\Service\Social\BlueskyPost\Exception\AppViewAnswerException;
@@ -31,7 +31,7 @@ final readonly class PostEnricher
         private ShareEnrichmentRepository $enrichments,
         private AppViewClient $appView,
         private EntryEmbedWriterInterface $embedWriter,
-        private EntryIndexer $indexer,
+        private RewrittenEntries $rewrittenEntries,
         private NaiveUtcClock $clock,
         private LoggerInterface $logger,
     ) {
@@ -139,7 +139,7 @@ final readonly class PostEnricher
         }
         $this->entityManager->flush();
         $this->enrichments->release([...$unsettled, ...self::handedOn($claimed)], $claimedAt);
-        $this->indexer->index($filled);
+        $this->rewrittenEntries->settle($filled);
     }
 
     /**

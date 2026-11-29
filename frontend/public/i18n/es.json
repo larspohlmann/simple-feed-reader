@@ -207,6 +207,30 @@
       "testMailRateLimited": "Demasiados correos de prueba en poco tiempo. Espera unos minutos y vuelve a intentarlo.",
       "testMailFailed": "No se pudo enviar el correo de prueba. Puede que el servidor de correo esté mal configurado o no sea accesible; revisa el registro del servidor."
     },
+    "mutedTerms": {
+      "title": "Términos silenciados",
+      "caption": "Las publicaciones que contienen una de estas palabras, o que vienen de una de estas cuentas, se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con etiqueta siempre se mantienen.",
+      "kind": {
+        "words": "Palabras",
+        "account": "Cuenta"
+      },
+      "placeholder": {
+        "words": "p. ej. (g+)",
+        "account": "p. ej. nombre@mastodon.social"
+      },
+      "add": "Silenciar",
+      "remove": "Quitar",
+      "hiddenCount": "Ocultos: {{count}}",
+      "matching": "Buscando…",
+      "empty": "Aún no hay términos silenciados.",
+      "showAll": "Ver todas las publicaciones silenciadas",
+      "hiddenTitle": "Publicaciones silenciadas",
+      "hiddenEmpty": "Ya no hay nada silenciado.",
+      "reason": {
+        "words": "Silenciado por «{{term}}»",
+        "account": "Cuenta silenciada {{term}}"
+      }
+    },
     "yourStream": {
       "title": "Tu flujo",
       "caption": "Entradas de tus feeds que encajan con lo que marcas como favorito, guardas, te gusta y compartes, nada más llegar.",
@@ -1159,6 +1183,9 @@
     }
   },
   "problem": {
+    "muted_term_taken": "Ese término ya está silenciado.",
+    "muted_term_limit_reached": "Puedes silenciar hasta 100 términos.",
+    "muted_term_not_a_handle": "Eso no es un identificador de cuenta, como nombre@mastodon.social.",
     "not_a_feed": "No se pudo leer ningún feed en esa dirección.",
     "feed_throttled": "Este sitio está limitando las solicitudes ahora mismo; espera un momento y vuelve a intentarlo.",
     "label_name_taken": "Ya tienes un rótulo con ese nombre."

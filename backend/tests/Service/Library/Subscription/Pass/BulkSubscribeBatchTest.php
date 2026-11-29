@@ -8,6 +8,7 @@ use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
+use App\Service\Library\Subscription\Model\BulkSkipReason;
 use App\Service\Library\Subscription\Pass\BulkSubscribeBatch;
 use App\Service\Library\Subscription\Pass\BulkSubscribePositions;
 use App\Service\Library\Subscription\Pass\BulkSubscribeTagTree;
@@ -27,10 +28,10 @@ final class BulkSubscribeBatchTest extends TestCase
     {
         $batch = $this->batch(5);
 
-        $batch->countInvalid();
-        $batch->countAlreadySubscribed();
-        $batch->countAlreadySubscribed();
-        $batch->countOverLimit();
+        $batch->countSkipped(BulkSkipReason::Invalid);
+        $batch->countSkipped(BulkSkipReason::AlreadySubscribed);
+        $batch->countSkipped(BulkSkipReason::AlreadySubscribed);
+        $batch->countSkipped(BulkSkipReason::OverLimit);
 
         self::assertSame(1, $batch->result()->invalid);
         self::assertSame(2, $batch->result()->alreadySubscribed);
@@ -50,6 +51,19 @@ final class BulkSubscribeBatchTest extends TestCase
         self::assertFalse($batch->hasSubscribed('https://b.example.com/rss.xml'));
         self::assertTrue($batch->isFull());
         self::assertSame(1, $batch->result()->imported);
+    }
+
+    public function testOnlyTheStoredFeedsAreListedOnceEach(): void
+    {
+        $batch = $this->batch(5);
+        $stored = new Feed('https://stored.example.com/rss.xml');
+        (new \ReflectionProperty($stored, 'id'))->setValue($stored, 7);
+
+        $batch->rememberStoredFeed($stored);
+        $batch->rememberStoredFeed($stored);
+
+        self::assertSame([7], $batch->storedFeedIds());
+        self::assertSame([], $this->batch(5)->storedFeedIds());
     }
 
     public function testATagCreatedHereIsReportedWithTheResult(): void

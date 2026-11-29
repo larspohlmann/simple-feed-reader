@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Subscription\Pass;
 
+use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
+use App\Service\Library\Subscription\Model\BulkSkipReason;
 use App\Service\Library\Subscription\Model\BulkSubscribeItemModel;
 use App\Service\Library\Subscription\Model\BulkSubscribeResultModel;
 
@@ -16,6 +18,9 @@ final class BulkSubscribeBatch
 
     /** @var array<string, Subscription> keyed by the item's feed URL: a URL listed twice subscribes once */
     private array $subscriptionsByUrl = [];
+
+    /** @var array<int, true> keyed by id: the feeds of the batch stored before it, which may hold entries already */
+    private array $storedFeedIds = [];
 
     /** @var array<string, Tag> keyed by lowercased name: items naming one tag share one unflushed row */
     private array $tagsByName = [];
@@ -69,19 +74,24 @@ final class BulkSubscribeBatch
         $this->result = $this->result->with(tagsCreated: [$tag]);
     }
 
-    public function countInvalid(): void
+    public function countSkipped(BulkSkipReason $reason): void
     {
-        $this->result = $this->result->with(invalid: 1);
+        $this->result = match ($reason) {
+            BulkSkipReason::Invalid => $this->result->with(invalid: 1),
+            BulkSkipReason::AlreadySubscribed => $this->result->with(alreadySubscribed: 1),
+            BulkSkipReason::OverLimit => $this->result->with(skippedOverLimit: 1),
+        };
     }
 
-    public function countAlreadySubscribed(): void
+    /** @return list<int> */
+    public function storedFeedIds(): array
     {
-        $this->result = $this->result->with(alreadySubscribed: 1);
+        return array_keys($this->storedFeedIds);
     }
 
-    public function countOverLimit(): void
+    public function rememberStoredFeed(Feed $feed): void
     {
-        $this->result = $this->result->with(skippedOverLimit: 1);
+        $this->storedFeedIds[$feed->requireId()] = true;
     }
 
     public function recordSubscribed(string $url, Subscription $subscription): void

@@ -19,6 +19,9 @@ enum EntryView: string
     case Viewed = 'viewed';
     case ForYou = 'for-you';
 
+    /** The muted list's one rule (#2649): it lists exactly what Settings counts, so all items, read or not. */
+    public const string MUTED_LISTING_RULE = 'muted=1 needs view=all and no narrower scope.';
+
     /**
      * @throws ValidationException when the value names no view
      */
@@ -34,5 +37,29 @@ enum EntryView: string
     public function isChronological(): bool
     {
         return $this === self::All || $this === self::Unread;
+    }
+
+    public function hidesMutedEntries(): bool
+    {
+        return $this === self::All || $this === self::Unread || $this === self::Viewed;
+    }
+
+    public function allowsMutedListing(): bool
+    {
+        return $this === self::All;
+    }
+
+    /**
+     * Checked before an EntryQuery exists, so for-you, which never builds one, is refused too.
+     *
+     * @throws ValidationException when the view is not all
+     */
+    public function requireMutedListing(): self
+    {
+        if (!$this->allowsMutedListing()) {
+            throw new ValidationException(['muted' => [self::MUTED_LISTING_RULE]]);
+        }
+
+        return $this;
     }
 }

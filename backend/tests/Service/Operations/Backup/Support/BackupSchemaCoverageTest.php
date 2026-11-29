@@ -27,6 +27,8 @@ use App\Entity\LemmyPost;
 use App\Entity\LinkCard;
 use App\Entity\MailSendFailure;
 use App\Entity\MailServerSettings;
+use App\Entity\MutedEntry;
+use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
 use App\Entity\PrivateFeedSyncChange;
 use App\Entity\ProfileRun;
@@ -248,6 +250,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'a restore, which regroups Trending from the restored entries.',
         TrendingStoryHide::class => 'The Trending stories the reader hid (#2128): story ids do not survive '
             . 'a restore, which regroups Trending from the restored entries.',
+        MutedEntry::class => 'Which articles a muted term hides. A derived row: a restore matches every restored '
+            . 'term again, so it carries none.',
     ];
 
     /**
@@ -374,6 +378,13 @@ final class BackupSchemaCoverageTest extends DbTestCase
         ],
         Label::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
+        ],
+        MutedTerm::class => [
+            'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
+            'normalizedTerm' => 'Derived from term on restore.',
+            'createdAt' => 'The restore\'s own time.',
+            'matchedUpToEntryId' => 'Backfill bookkeeping; a restored term is matched again.',
+            'backfillCeilingEntryId' => 'Backfill bookkeeping; a restored term is matched again.',
         ],
     ];
 

@@ -39,10 +39,34 @@ final readonly class EntryScopePredicates
         if ($query->labelScope !== null) {
             $this->inLabelScope($qb, $aliases, $query->labelScope);
         }
-        if ($query->hidesExcludedFeeds()) {
+        // The muted list counts what every list hides, as Settings does, not only what All items would show.
+        if ($query->hidesExcludedFeeds() && !$query->mutedOnly) {
             InclusionScopeDql::restrict($qb, $aliases->subscription, InclusionSurface::AllItems);
         }
         $this->applyView($qb, $aliases, $query->view);
+        $this->applyMuting($qb, $aliases, $query);
+    }
+
+    private function applyMuting(QueryBuilder $qb, EntryAliases $aliases, EntryQuery $query): void
+    {
+        if ($query->mutedOnly) {
+            $qb->andWhere(MutedEntryDql::buildMutedOnly($aliases->entry));
+            if ($query->mutedTermId !== null) {
+                $qb->andWhere(MutedEntryDql::buildMutedByTerm($aliases->entry))
+                    ->setParameter('mutedTermId', $query->mutedTermId);
+            }
+
+            return;
+        }
+        if ($query->view->hidesMutedEntries()) {
+            $this->applyNotMuted($qb, $aliases);
+        }
+    }
+
+    /** Through the `:user` the caller binds, as every list-row and collapse query does. */
+    public function applyNotMuted(QueryBuilder $qb, EntryAliases $aliases): void
+    {
+        MutedEntryDql::restrict($qb, $aliases);
     }
 
     private function joinNetworkFeeds(QueryBuilder $qb, EntryAliases $aliases): void
@@ -76,6 +100,7 @@ final readonly class EntryScopePredicates
             SavedSearchNetworkInclusion::class,
             $inclusion,
         ));
+        $this->applyNotMuted($qb, $aliases);
     }
 
     /** Only the caller's labels count, through the `:user` every list-row query binds. */
@@ -102,6 +127,7 @@ final readonly class EntryScopePredicates
     public function applySearch(QueryBuilder $qb, EntryAliases $aliases, EntrySearchQuery $query): void
     {
         $qb->andWhere($this->terms->build($qb, $query->terms, 'term', $aliases->entry));
+        $this->applyNotMuted($qb, $aliases);
         if ($query->unread) {
             $this->unread($qb, $aliases);
         }

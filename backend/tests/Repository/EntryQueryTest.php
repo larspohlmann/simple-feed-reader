@@ -8,11 +8,13 @@ use App\Enum\EntryView;
 use App\Enum\FeedGroup;
 use App\Enum\ListOrder;
 use App\Enum\SocialNetwork;
+use App\Exception\ValidationException;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
 use App\Repository\LabelScope;
 use App\Repository\NetworkScope;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class EntryQueryTest extends TestCase
@@ -155,5 +157,49 @@ final class EntryQueryTest extends TestCase
         $labeled = new EntryQuery(userId: 7, view: EntryView::Kept)->withLabelScope(LabelScope::unlabeled());
 
         self::assertEquals(LabelScope::unlabeled(), $labeled->inAllView()->labelScope);
+    }
+
+    public function testAllItemsListsWhatTheMutesHide(): void
+    {
+        self::assertTrue((new EntryQuery(1, EntryView::All))->allowsMutedListing());
+    }
+
+    /** @return iterable<string, array{EntryQuery}> */
+    public static function listsWithNoMutedListing(): iterable
+    {
+        yield 'unread' => [new EntryQuery(1, EntryView::Unread)];
+        yield 'viewed' => [new EntryQuery(1, EntryView::Viewed)];
+        yield 'a subscription' => [new EntryQuery(1, EntryView::All, subscriptionId: 5)];
+        yield 'a tag' => [new EntryQuery(1, EntryView::All, tagId: 3)];
+        yield 'a feed group' => [new EntryQuery(1, EntryView::All, feedGroup: FeedGroup::Feeds)];
+        $bluesky = NetworkScope::whole(SocialNetwork::Bluesky);
+        yield 'a network' => [new EntryQuery(1, EntryView::All, networkScope: $bluesky)];
+        yield 'favorites' => [new EntryQuery(1, EntryView::Favorites)];
+    }
+
+    #[DataProvider('listsWithNoMutedListing')]
+    public function testEveryOtherListRefusesTheMutedListing(EntryQuery $query): void
+    {
+        self::assertFalse($query->allowsMutedListing());
+        $this->expectException(ValidationException::class);
+
+        $query->requireMutedListing();
+    }
+
+    public function testTheMutedListingKeepsTheQuery(): void
+    {
+        $query = new EntryQuery(1, EntryView::All);
+
+        self::assertSame($query, $query->requireMutedListing());
+    }
+
+    public function testAMutedTermIsUnsetUntilAWitherSetsIt(): void
+    {
+        $query = new EntryQuery(1, EntryView::All);
+
+        self::assertNull($query->mutedTermId);
+        self::assertSame(9, $query->withMutedTerm(9)->mutedTermId);
+        self::assertSame(9, $query->withMutedTerm(9)->withMutedOnly()->mutedTermId);
+        self::assertNull($query->withMutedTerm(9)->withMutedTerm(null)->mutedTermId);
     }
 }

@@ -36,6 +36,11 @@ final readonly class EntryAliases
         return new self('e4', 'es4', 'esh4', 's4', 'nf4');
     }
 
+    public static function buildPrefixed(string $prefix, string $alias): string
+    {
+        return $prefix === '' ? $alias : $prefix . ucfirst($alias);
+    }
+
     public function subscriptionKey(): string
     {
         return $this->subscription . '.id';

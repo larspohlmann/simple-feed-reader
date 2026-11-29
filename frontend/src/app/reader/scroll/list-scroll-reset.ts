@@ -12,12 +12,8 @@ import { distinctUntilChanged, skip, startWith } from 'rxjs';
 import { ListPreferences } from '../list/list-preferences.service';
 import { ListScrollMemory } from './list-scroll-memory';
 import { AccountViewContext } from '../query/account-view-context';
-import {
-  Selection,
-  listSelectionFrom,
-  sameSelection,
-  trendingStorySelection,
-} from '../query/query';
+import { Selection, sameSelection, trendingStorySelection } from '../query/query';
+import { listSelectionFrom } from '../query/selection-params';
 import { readerMatcher, selectionFromRoute } from '../query/reader-matcher';
 
 /** How the router says a navigation began. Taken from the event rather than

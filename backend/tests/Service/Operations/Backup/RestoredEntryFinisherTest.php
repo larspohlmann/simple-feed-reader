@@ -4,16 +4,26 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\Entry;
+use App\Entity\Feed;
+use App\Entity\MutedEntry;
+use App\Entity\Subscription;
+use App\Enum\MutedTermKind;
+use App\Repository\EntryRepository;
 use App\Service\Foundation\CanonicalItem\CanonicalItemLinker;
-use App\Service\Library\Reading\CopyReadStatePropagator;
-use App\Service\Library\Search\EntryIndexer;
+use App\Service\Ingestion\Ingest\ArrivedEntries;
 use App\Service\Operations\Backup\RestoredEntryFinisher;
 use App\Service\Operations\Backup\RestoreEntries\RestoreEntriesInterface;
 use App\Tests\DbTestCase;
+use App\Tests\Support\MutesEntries;
+use App\Tests\Support\SeedsUsers;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class RestoredEntryFinisherTest extends DbTestCase
 {
+    use MutesEntries;
+    use SeedsUsers;
+
     public function testTheWalkStartsRightBeforeTheLowestCreatedEntry(): void
     {
         $walked = new \ArrayObject();
@@ -30,6 +40,34 @@ final class RestoredEntryFinisherTest extends DbTestCase
         $this->buildFinisher($this->buildRecordingEntries($walked))->finishCreated([]);
 
         self::assertSame([], $walked->getArrayCopy());
+    }
+
+    public function testRestoredEntriesAreMatchedAgainstTheRestoredTerms(): void
+    {
+        $user = $this->user('restorer@example.com');
+        $feed = new Feed('https://example.com/feed.xml');
+        $this->entityManager->persist($feed);
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01')));
+        $this->persistMutedTerm($user, MutedTermKind::Words, '(g+)');
+        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
+        $muted = new Entry($feed, 'muted', null, '(g+) Neues', $published, $published);
+        $kept = new Entry($feed, 'kept', null, 'Neues', $published, $published);
+        $this->entityManager->persist($muted);
+        $this->entityManager->persist($kept);
+        $this->entityManager->flush();
+        $mutedId = $muted->requireId();
+        $entries = $this->entityManager->getRepository(Entry::class);
+        self::assertInstanceOf(EntryRepository::class, $entries);
+
+        $this->buildFinisher($entries)->finishCreated([$mutedId, $kept->requireId()]);
+
+        self::assertSame(
+            [$mutedId],
+            array_map(
+                static fn (MutedEntry $row): int => $row->getEntry()->requireId(),
+                $this->entityManager->getRepository(MutedEntry::class)->findAll(),
+            ),
+        );
     }
 
     /** @param \ArrayObject<int, int> $walked the id each walk started after, filled as the finisher asks */
@@ -64,13 +102,11 @@ final class RestoredEntryFinisherTest extends DbTestCase
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $linker = self::getContainer()->get(CanonicalItemLinker::class);
-        $indexer = self::getContainer()->get(EntryIndexer::class);
-        $copyReadStates = self::getContainer()->get(CopyReadStatePropagator::class);
+        $arrived = self::getContainer()->get(ArrivedEntries::class);
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
         self::assertInstanceOf(CanonicalItemLinker::class, $linker);
-        self::assertInstanceOf(EntryIndexer::class, $indexer);
-        self::assertInstanceOf(CopyReadStatePropagator::class, $copyReadStates);
+        self::assertInstanceOf(ArrivedEntries::class, $arrived);
 
-        return new RestoredEntryFinisher($entityManager, $entries, $linker, $indexer, $copyReadStates);
+        return new RestoredEntryFinisher($entityManager, $entries, $linker, $arrived);
     }
 }

@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Service\Library\Mute\Model;
+
+use App\Entity\MutedTerm;
+use App\Entity\User;
+use App\Enum\MutedTermKind;
+use App\Service\Library\Mute\Model\AuthorHandleModel;
+use App\Service\Library\Mute\Model\MutedEntryTextModel;
+use App\Service\Library\Mute\Model\MutedTermModel;
+use PHPUnit\Framework\TestCase;
+
+final class MutedTermModelTest extends TestCase
+{
+    public function testABareAccountMatchesTheNameOnAnyInstance(): void
+    {
+        $term = $this->account('alice');
+
+        $mastodon = new AuthorHandleModel('alice@a.social', 'alice');
+        $bluesky = new AuthorHandleModel('alice.bsky.social', 'alice');
+        $other = new AuthorHandleModel('alicesmith.bsky.social', 'alicesmith');
+
+        self::assertTrue($term->isMatchedBy($this->entry($mastodon)));
+        self::assertTrue($term->isMatchedBy($this->entry($bluesky)));
+        self::assertFalse($term->isMatchedBy($this->entry($other)));
+    }
+
+    public function testAQualifiedAccountMatchesExactly(): void
+    {
+        $mastodon = $this->account('alice@a.social');
+        $bluesky = $this->account('alice.bsky.social');
+
+        self::assertTrue($mastodon->isMatchedBy($this->entry(new AuthorHandleModel('alice@a.social', 'alice'))));
+        self::assertFalse($mastodon->isMatchedBy($this->entry(new AuthorHandleModel('alice@b.social', 'alice'))));
+        self::assertFalse($bluesky->isMatchedBy($this->entry(new AuthorHandleModel('alice.example.com', 'alice'))));
+    }
+
+    public function testADottedAccountWithoutInstanceIsAFullHandle(): void
+    {
+        $term = $this->account('alice.bsky.social');
+
+        self::assertTrue($term->isMatchedBy($this->entry(new AuthorHandleModel('alice.bsky.social', 'alice'))));
+        self::assertFalse($term->isMatchedBy($this->entry(new AuthorHandleModel('alice.bsky.social@a.social', 'x'))));
+    }
+
+    public function testAnAccountTermNeverMatchesAnEntryWithoutHandle(): void
+    {
+        self::assertFalse($this->account('alice')->isMatchedBy($this->entry(null)));
+    }
+
+    public function testABlankAccountTermMatchesNothing(): void
+    {
+        $handle = new AuthorHandleModel('alice@a.social', 'alice');
+
+        self::assertFalse($this->account('')->isMatchedBy($this->entry($handle)));
+    }
+
+    public function testAWordsTermIgnoresTheHandle(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Words, 'alice');
+
+        self::assertFalse($term->isMatchedBy($this->entry(new AuthorHandleModel('alice@a.social', 'alice'))));
+    }
+
+    public function testAWordsTermMatchesWholeWordsOnlyWhenItStartsAndEndsWithALetter(): void
+    {
+        $word = new MutedTermModel(1, 1, MutedTermKind::Words, 'bayern');
+        $punctuated = new MutedTermModel(1, 1, MutedTermKind::Words, '(g+)');
+
+        self::assertFalse($word->isMatchedBy(new MutedEntryTextModel(1, 'wetter in oberbayern', null)));
+        self::assertTrue($word->isMatchedBy(new MutedEntryTextModel(1, 'oberbayern und bayern', null)));
+        self::assertTrue($punctuated->isMatchedBy(new MutedEntryTextModel(1, 'golem(g+)-artikel', null)));
+    }
+
+    public function testFindPrefilterFragment(): void
+    {
+        $words = new MutedTermModel(1, 1, MutedTermKind::Words, 'überwachung');
+
+        self::assertSame('berwachung', $words->findPrefilterFragment());
+        self::assertSame('alice', $this->account('alice@a.social')->findPrefilterFragment());
+        self::assertSame('alice', $this->account('alice')->findPrefilterFragment());
+    }
+
+    private function account(string $needle): MutedTermModel
+    {
+        return new MutedTermModel(1, 1, MutedTermKind::Account, $needle);
+    }
+
+    private function entry(?AuthorHandleModel $handle): MutedEntryTextModel
+    {
+        return new MutedEntryTextModel(1, 'some title', $handle);
+    }
+
+    public function testFromTermCarriesTheNormalisedNeedleAndTheOwner(): void
+    {
+        $at = new \DateTimeImmutable('2026-11-29 10:00:00');
+        $user = new User('model@example.com', $at);
+        $term = new MutedTerm($user, MutedTermKind::Words, 'FC Bayern', 'fc bayern', $at);
+        (new \ReflectionProperty($term, 'id'))->setValue($term, 7);
+        (new \ReflectionProperty($user, 'id'))->setValue($user, 3);
+
+        $model = MutedTermModel::fromTerm($term);
+
+        self::assertEquals(new MutedTermModel(7, 3, MutedTermKind::Words, 'fc bayern'), $model);
+    }
+}

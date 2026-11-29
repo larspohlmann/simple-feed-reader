@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
-import { selectionQueryParams } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 import { SidebarGroupRowComponent } from './sidebar-group-row.component';
 import { SidebarSubtagPillComponent } from './sidebar-subtag-pill.component';
 

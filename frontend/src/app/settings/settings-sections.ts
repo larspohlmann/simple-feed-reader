@@ -31,6 +31,12 @@ export const SETTINGS_SECTIONS = [
     wide: true,
   },
   {
+    path: 'muted-terms',
+    icon: 'visibility_off',
+    labelKey: 'settings.mutedTerms.title',
+    group: 'general',
+  },
+  {
     path: 'feed-directory',
     icon: 'travel_explore',
     labelKey: 'settings.feedDirectory.title',

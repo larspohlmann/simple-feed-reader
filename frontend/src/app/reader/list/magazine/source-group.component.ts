@@ -6,7 +6,7 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { EntryCompactComponent } from './blocks/entry-compact/entry-compact.component';
 import { EntryPillsComponent } from '../../entry/entry-pills/entry-pills.component';
 import { EntryDto, SubscriptionTagDto } from '../../models';
-import { selectionQueryParams } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionRows } from '../../state/subscription-rows';
 import { feedAvatarUrl } from '../../state/social-sections';
 

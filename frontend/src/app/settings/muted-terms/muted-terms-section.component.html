@@ -1,0 +1,90 @@
+<app-settings-stack>
+  <app-settings-group
+    icon="visibility_off"
+    [title]="'settings.mutedTerms.title' | transloco"
+    [caption]="'settings.mutedTerms.caption' | transloco"
+  >
+    <form class="add-form" data-testid="muted-terms-form" (submit)="$event.preventDefault(); add()">
+      <app-segmented-choice
+        [options]="kindChoices"
+        [selected]="kind()"
+        ariaLabelKey="settings.mutedTerms.title"
+        labelPrefix="settings.mutedTerms.kind."
+        (pick)="pickKind($event)"
+      />
+      <div class="add-line">
+        <app-field class="add-field" [label]="'settings.mutedTerms.kind.' + kind() | transloco">
+          <input
+            type="text"
+            data-testid="muted-term-input"
+            autocomplete="off"
+            autocapitalize="off"
+            [placeholder]="'settings.mutedTerms.placeholder.' + kind() | transloco"
+            [value]="text()"
+            (input)="typeText($event)"
+          />
+        </app-field>
+        <app-button
+          type="submit"
+          variant="primary"
+          data-testid="muted-term-add"
+          [loading]="adding()"
+          [disabled]="!canAdd()"
+        >
+          {{ 'settings.mutedTerms.add' | transloco }}
+        </app-button>
+      </div>
+      @if (addError(); as message) {
+        <p class="add-error" role="alert">{{ message }}</p>
+      }
+    </form>
+
+    @if (loadError(); as message) {
+      <app-error-banner [message]="message" />
+    }
+
+    @if (loaded() && terms().length === 0 && loadError() === null) {
+      <p class="empty" data-testid="muted-terms-empty">
+        {{ 'settings.mutedTerms.empty' | transloco }}
+      </p>
+    }
+
+    @for (term of terms(); track term.id) {
+      <app-settings-row data-testid="muted-term-row" [title]="term.term">
+        <span rowDescription>
+          @if (term.backfilling) {
+            {{ 'settings.mutedTerms.matching' | transloco }}
+          } @else if (term.mutedCount > 0) {
+            <a
+              class="quiet-link"
+              data-testid="muted-term-hidden"
+              [routerLink]="['/settings/muted-terms/hidden', term.id]"
+              >{{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}</a
+            >
+          } @else {
+            {{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}
+          }
+        </span>
+        <span class="kind-badge">{{ 'settings.mutedTerms.kind.' + term.kind | transloco }}</span>
+        <app-button
+          variant="outline"
+          size="sm"
+          data-testid="muted-term-remove"
+          [disabled]="isRemoving(term)"
+          (click)="remove(term)"
+        >
+          {{ 'settings.mutedTerms.remove' | transloco }}
+        </app-button>
+      </app-settings-row>
+    }
+
+    @if (terms().length > 0) {
+      <a
+        class="show-all quiet-link"
+        data-testid="muted-terms-show-all"
+        routerLink="/settings/muted-terms/hidden"
+        >{{ 'settings.mutedTerms.showAll' | transloco }}</a
+      >
+    }
+  </app-settings-group>
+</app-settings-stack>

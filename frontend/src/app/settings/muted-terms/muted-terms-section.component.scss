@@ -1,0 +1,64 @@
+.add-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+}
+
+.add-line {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-end;
+  inline-size: 100%;
+}
+
+// The line aligns the input and the button by their bottoms, so the field drops its stacking margin and its
+// error goes below the whole line: either would hang under the input and push the button below it.
+.add-field {
+  flex: 1;
+  min-inline-size: 0;
+  margin-bottom: 0;
+}
+
+.add-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+.kind-badge {
+  margin-inline-end: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+  color: var(--text-muted);
+}
+
+.show-all {
+  display: inline-block;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+  font-size: var(--fs-sm);
+}
+
+/* Quiet, never the accent: a faint underline says link on touch, where no hover reveals it. */
+.quiet-link {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: var(--space-0);
+}
+
+.quiet-link:focus-visible {
+  text-decoration-color: currentcolor;
+}
+
+@media (hover: hover) {
+  .quiet-link:hover {
+    text-decoration-color: currentcolor;
+  }
+}

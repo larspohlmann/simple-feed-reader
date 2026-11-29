@@ -11,6 +11,8 @@ use App\Repository\FeedRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\TagRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
+use App\Service\Library\Mute\MutedTermBackfill;
+use App\Service\Library\Subscription\Model\BulkSkipReason;
 use App\Service\Library\Subscription\Model\BulkSubscribeItemModel;
 use App\Service\Library\Subscription\Model\BulkSubscribeResultModel;
 use App\Service\Library\Subscription\Pass\BulkSubscribeBatch;
@@ -37,6 +39,7 @@ final readonly class BulkSubscriber
         private BulkTagger $bulkTagger,
         private FeedFactory $feedFactory,
         private TagStructureLock $tagStructureLock,
+        private MutedTermBackfill $mutedTermBackfill,
     ) {
     }
 
@@ -75,6 +78,7 @@ final readonly class BulkSubscriber
         }
 
         $this->entityManager->flush();
+        $this->mutedTermBackfill->matchFeedsForUser($batch->user->requireId(), $batch->storedFeedIds());
 
         return $batch->result();
     }
@@ -100,12 +104,12 @@ final readonly class BulkSubscriber
     {
         $url = $item->feedUrl;
         if (!SubscribableUrl::isSubscribable($url)) {
-            $batch->countInvalid();
+            $batch->countSkipped(BulkSkipReason::Invalid);
 
             return;
         }
         if ($batch->hasSubscribed($url)) {
-            $batch->countAlreadySubscribed();
+            $batch->countSkipped(BulkSkipReason::AlreadySubscribed);
 
             return;
         }
@@ -113,12 +117,12 @@ final readonly class BulkSubscriber
         // Looked up, not created yet: an item over the cap must not leave an orphan Feed row behind.
         $feed = $this->feeds->findOneBy(['url' => $url]);
         if ($this->isSubscribedTo($batch->user, $feed)) {
-            $batch->countAlreadySubscribed();
+            $batch->countSkipped(BulkSkipReason::AlreadySubscribed);
 
             return;
         }
         if ($batch->isFull()) {
-            $batch->countOverLimit();
+            $batch->countSkipped(BulkSkipReason::OverLimit);
 
             return;
         }
@@ -126,6 +130,9 @@ final readonly class BulkSubscriber
         $subscription = $this->persistSubscription($batch, $feed ?? $this->persistNewFeed($item));
         $batch->tag($subscription, $item);
         $batch->recordSubscribed($url, $subscription);
+        if (null !== $feed) {
+            $batch->rememberStoredFeed($feed);
+        }
     }
 
     private function isSubscribedTo(User $user, ?Feed $feed): bool

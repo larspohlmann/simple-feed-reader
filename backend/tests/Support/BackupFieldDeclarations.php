@@ -12,6 +12,7 @@ use App\Entity\Feed;
 use App\Entity\FeedDirectoryScope;
 use App\Entity\Label;
 use App\Entity\LinkCard;
+use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
 use App\Entity\ReadingSettings;
 use App\Entity\SavedEntryOrigin;
@@ -155,6 +156,7 @@ final class BackupFieldDeclarations
         ],
         Label::class => ['name' => 'name', 'position' => 'position', 'color' => 'color', 'icon' => 'icon'],
         EntryLabel::class => ['label' => 'labels', 'entry' => ['feedUrl', 'guidHash']],
+        MutedTerm::class => ['kind' => ['mutedTerms', 'mutedTerms.kind'], 'term' => 'mutedTerms.term'],
     ];
 
     /** Doctrine class => the `kind` of the line its fields are written on. */
@@ -177,6 +179,7 @@ final class BackupFieldDeclarations
         EntryShare::class => BackupSchema::KIND_ENTRY_SHARE,
         Label::class => BackupSchema::KIND_LABEL,
         EntryLabel::class => BackupSchema::KIND_ENTRY_STATE,
+        MutedTerm::class => BackupSchema::KIND_ACCOUNT,
     ];
 
     private function __construct()

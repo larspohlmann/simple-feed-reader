@@ -9,6 +9,8 @@ use App\Entity\Feed;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\ShareEnrichment;
+use App\Entity\Subscription;
+use App\Enum\MutedTermKind;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\ShareKind;
 use App\Enum\SocialNetwork;
@@ -34,15 +36,17 @@ use App\Service\Social\BlueskyPost\PostEnricher;
 use App\Service\Social\Social\Pass\ReplyNode;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
+use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\Bluesky;
-use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\FailingEmbedWriter;
 use App\Tests\Support\FakeAppView;
 use App\Tests\Support\FakeReplyThreadSource;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\ReloadsEntities;
+use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SelfThreadEnrichers;
 use App\Tests\Support\ShareLinkCardsWiring;
 use App\Tests\Support\StubFeedFetcher;
@@ -55,7 +59,9 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class PostEnricherTest extends DbTestCase
 {
+    use MutesEntries;
     use ReloadsEntities;
+    use SeedsUsers;
 
     private const string TISCH = 'at://did:plc:qobvnkudcv3zlaklxxjduqoi/app.bsky.feed.post/3mxjuesq6v62t';
     private const string TECHPRESSO = 'at://did:plc:t3o4nfbk4lq62necw2n35m4f/app.bsky.feed.post/3my2nlat6px2v';
@@ -254,6 +260,25 @@ final class PostEnricherTest extends DbTestCase
         self::assertContains('Read this.', array_column($this->indexWriter->upserted(), 'summary'));
         self::assertCount(1, $this->cardsOf($this->reload($tisch)));
         self::assertSame(0, $this->pendingCount());
+    }
+
+    public function testAFilledPostIsReMatched(): void
+    {
+        $this->appView->knowsFixture('external');
+        $alice = $this->user('alice@example.com');
+        $this->entityManager->persist(new Subscription($alice, $this->feed, new \DateTimeImmutable('2026-10-01')));
+        $term = $this->persistMutedTerm($alice, MutedTermKind::Words, 'read this');
+        $post = $this->queuedEntry(self::TISCH, '<p>Read this.<br />' . Bluesky::CARD . '</p>');
+        $this->entityManager->flush();
+
+        $this->enricher()->enrich($this->feed);
+
+        self::assertSame(
+            [[$alice->requireId(), $post->requireId(), $term->requireId()]],
+            $this->entityManager->getConnection()->fetchAllNumeric(
+                'SELECT user_id, entry_id, muted_term_id FROM muted_entry',
+            ),
+        );
     }
 
     public function testAPostTheAppViewOmitsIsDequeuedAndKeepsItsText(): void
@@ -762,7 +787,7 @@ final class PostEnricherTest extends DbTestCase
             PostEnrichers::enrichments($this->entityManager),
             new AppViewClient($this->appView, $this->throttle),
             $embedWriter,
-            EntryIndexers::with($this->indexWriter),
+            ArrivedEntriesWiring::buildRewritten($this->entityManager, $this->clock, $this->indexWriter),
             $naiveUtcClock,
             $this->logger,
         );

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Worker;
 
 use App\Service\Operations\Worker\Message\AdvanceRecommendationRuns;
+use App\Service\Operations\Worker\Message\BackfillMutedTerms;
 use App\Service\Operations\Worker\Message\CompleteQueuedLinkCards;
 use App\Service\Operations\Worker\Message\CompleteQueuedTranscripts;
 use App\Service\Operations\Worker\Message\PollSocialNotifications;
@@ -66,6 +67,7 @@ final readonly class WorkerSchedule implements ScheduleProviderInterface
             ->add(RecurringMessage::every('5 minutes', new RunDueStoryAiTasks()))
             ->add(RecurringMessage::every('5 minutes', new RefreshYourStreamWords()))
             ->add(RecurringMessage::every('1 minute', new SweepYourStream()))
+            ->add(RecurringMessage::every('1 minute', new BackfillMutedTerms()))
             ->stateful($this->schedulerStateCache)
             ->processOnlyLastMissedRun(true);
     }

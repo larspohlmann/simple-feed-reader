@@ -35,7 +35,8 @@ import { COLLECTIONS, LabelCollection, LabelFilter, LabelTally } from '../../lab
 import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.component';
 import { LabelMove, placeLabel } from '../../labels/label-order';
 import { LabelsStore } from '../../labels/labels.store';
-import { Selection, SelectionOf, SelectionParams, selectionQueryParams } from '../../query/query';
+import { Selection, SelectionOf } from '../../query/query';
+import { SelectionParams, selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';

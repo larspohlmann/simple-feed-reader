@@ -8,14 +8,13 @@ use App\Entity\Entry;
 use App\Entity\EntryGuid;
 use App\Entity\Feed;
 use App\Service\Ingestion\Feed\FeedScheduler;
+use App\Service\Ingestion\Ingest\ArrivedEntries;
 use App\Service\Ingestion\Ingest\EntryIngestor;
 use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
 use App\Service\Ingestion\Ingest\StoredEntryRefresher;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Refresh\Model\FeedRefreshResultModel;
 use App\Service\Ingestion\Refresh\Model\IncomingFeedModel;
-use App\Service\Library\Reading\CopyReadStatePropagator;
-use App\Service\Library\Search\EntryIndexer;
 use App\Service\Social\Completion\ShareEnrichmentQueue;
 use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\Model\TimelinePageModel;
@@ -30,12 +29,11 @@ final readonly class IncomingPageStore
         private EntryIngestor $ingestor,
         private StoredEntryRefresher $storedEntryRefresher,
         private FeedScheduler $scheduler,
-        private EntryIndexer $indexer,
         private FeedShareEnrichment $shareEnrichment,
         private ShareEnrichmentQueue $enrichmentQueue,
         private TimelineSelfThreads $selfThreads,
         private DeletedPostTombstones $tombstones,
-        private CopyReadStatePropagator $copyReadStates,
+        private ArrivedEntries $arrived,
     ) {
     }
 
@@ -60,9 +58,7 @@ final readonly class IncomingPageStore
         $this->scheduler->recordSuccess($feed, \count($createdEntries));
         $this->settle($feed, $stored, $createdEntries);
         $this->entityManager->flush();
-        // Only the flush assigns ids, so indexing and inheriting have to follow it.
-        $this->indexer->index($createdEntries);
-        $this->copyReadStates->inheritRead($createdEntries);
+        $this->arrived->settle($createdEntries);
         $this->shareEnrichment->enrich($feed);
 
         return FeedRefreshResultModel::fetched(\count($createdEntries));

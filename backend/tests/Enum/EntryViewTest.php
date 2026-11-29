@@ -52,4 +52,37 @@ final class EntryViewTest extends TestCase
 
         self::assertSame([EntryView::All, EntryView::Unread], $chronological);
     }
+
+    public function testOnlyAllUnreadAndViewedHideMutedEntries(): void
+    {
+        $hiding = array_values(array_filter(
+            EntryView::cases(),
+            static fn (EntryView $view): bool => $view->hidesMutedEntries(),
+        ));
+
+        self::assertSame([EntryView::All, EntryView::Unread, EntryView::Viewed], $hiding);
+    }
+
+    public function testOnlyAllAllowsTheMutedListing(): void
+    {
+        self::assertSame(EntryView::All, EntryView::All->requireMutedListing());
+        $allowing = array_values(array_filter(
+            EntryView::cases(),
+            static fn (EntryView $view): bool => $view->allowsMutedListing(),
+        ));
+
+        self::assertSame([EntryView::All], $allowing);
+    }
+
+    public function testRequireMutedListingRefusesEveryOtherView(): void
+    {
+        foreach ([EntryView::Unread, EntryView::Viewed, EntryView::Favorites, EntryView::ForYou] as $view) {
+            try {
+                $view->requireMutedListing();
+                self::fail("The view '{$view->value}' must refuse a muted listing.");
+            } catch (ValidationException $exception) {
+                self::assertSame(['muted' => [EntryView::MUTED_LISTING_RULE]], $exception->errors);
+            }
+        }
+    }
 }

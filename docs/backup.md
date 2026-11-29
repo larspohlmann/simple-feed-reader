@@ -171,7 +171,7 @@ file.
 | Line | What the line holds |
 |---|---|
 | `header` | The format version, the export date, the address of the instance the file came from, and the account address the file came from. See the header field table below. |
-| `account` | Your language (`locale`), the scrape fallback setting (`scrapeFallbackEnabled`), the magazine style (`magazineStyle`), the sidebar style (`sidebarStyle`, `boxed` or `airy`; a file without it, or with another value, restores `boxed`), the theme (`theme`, `graphite` or `classic`; a file without it, or with another value, restores `graphite`), which corner the floating buttons sit in on a touch screen (`handedness`, `right` or `left`; a file without it, or with another value, restores `right`), how wide an article runs (`readingWidth`, `standard`, `wide` or `full`; a file without it, or with another value, restores `standard`), whether sharing is switched on (`sharingEnabled`; a file without it keeps sharing on), the share targets you hid (`hiddenShareTargets`; an id that is malformed or repeated is dropped, and only the first 64 ids are kept), whether shared articles are remembered (`rememberShares`; a file without it keeps remembering), whether Trending is shown (`trendingEnabled`; a file without it shows Trending), the countries and languages the feed directory shows (`feedDirectoryScope`, an object of `countries` and `languages`; a file without it, or with only one of the two filled, restores no scope), the social networks whose feeds count in your saved searches (`savedSearchIncludedNetworks`; a network not listed is left out), the social networks you keep out of For you (`forYouExcludedNetworks`; a network not listed is included), the social networks you keep out of All items (`allItemsExcludedNetworks`; a network not listed is included, and a file without it excludes none), and the social networks you keep out of Trending (`trendingExcludedNetworks`; likewise). |
+| `account` | Your language (`locale`), the scrape fallback setting (`scrapeFallbackEnabled`), the magazine style (`magazineStyle`), the sidebar style (`sidebarStyle`, `boxed` or `airy`; a file without it, or with another value, restores `boxed`), the theme (`theme`, `graphite` or `classic`; a file without it, or with another value, restores `graphite`), which corner the floating buttons sit in on a touch screen (`handedness`, `right` or `left`; a file without it, or with another value, restores `right`), how wide an article runs (`readingWidth`, `standard`, `wide` or `full`; a file without it, or with another value, restores `standard`), whether sharing is switched on (`sharingEnabled`; a file without it keeps sharing on), the share targets you hid (`hiddenShareTargets`; an id that is malformed or repeated is dropped, and only the first 64 ids are kept), whether shared articles are remembered (`rememberShares`; a file without it keeps remembering), whether Trending is shown (`trendingEnabled`; a file without it shows Trending), the countries and languages the feed directory shows (`feedDirectoryScope`, an object of `countries` and `languages`; a file without it, or with only one of the two filled, restores no scope), the social networks whose feeds count in your saved searches (`savedSearchIncludedNetworks`; a network not listed is left out), the social networks you keep out of For you (`forYouExcludedNetworks`; a network not listed is included), the social networks you keep out of All items (`allItemsExcludedNetworks`; a network not listed is included, and a file without it excludes none), the social networks you keep out of Trending (`trendingExcludedNetworks`; likewise), and the terms you muted (`mutedTerms`, each a `kind`, `words` or `account`, and its `term`; a file without it restores none, and an entry the app could not have saved is dropped). |
 | `tag` | Each tag: `name`, `color`, `icon`, `position` and `parent` (the parent tag's name, or null for a root), and whether its feeds show in All items (`includeInAllItems`), in "For you" (`includeInForYou`), in saved searches (`includeInSavedSearches`) and in Trending (`includeInTrending`); a file without a switch keeps the tag's feeds in. Roots are written before their children. |
 | `label` | Each label, in the order you gave your labels: `name`, `position`, `color` and `icon`. A restore keeps that order and gives each label its colour and icon again. A file from before labels had a colour and icon has neither key, and restores the labels unstyled. It gives a line to the label you already have of that name, whatever its upper and lower case, and creates the labels you lack; a name listed twice keeps its first place. The labels you have that the file does not list come after, in alphabetical order. A `name` that is empty or longer than 60 characters refuses the file. A file without `label` lines keeps the labels you have and lists them alphabetically. |
 | `savedSearch` | Each saved search: `term`, `wholeWord`, `phrase` and `position`. |
@@ -259,6 +259,7 @@ These rows belong to your account. A backup drops each of them completely.
 | `SavedSearchEntry` | Which articles match one of your saved searches. A derived row: the sweep that matches searches against articles rebuilds it, so a restore leaves it to be rebuilt rather than carrying it. |
 | `TrendingStoryFollow` | The Trending stories you follow. A story's id does not survive a restore, which groups Trending again from the restored articles, so the file leaves your follows out and you follow a story again after a restore. |
 | `TrendingStoryHide` | The Trending stories you hid. A story's id does not survive a restore, which groups Trending again from the restored articles, so the file leaves your hides out and a story you hid may show again after a restore. |
+| `MutedEntry` | Which articles a muted term hides. A derived row: a restore matches every restored term again, so it carries none. |
 
 Your "For you" **settings** and **results** are both dropped. A restore leaves
 the settings at their defaults; set them again once, and run the engine.
@@ -291,7 +292,7 @@ picker.
 | `passkeyOfferAnsweredAt` | Whether you have already been offered a passkey. It records that the app showed you the offer, not a setting you chose. A restore into a fresh account should let that account see the offer. |
 
 **On each row you own.** The reading settings, the sharing settings, the digest settings, each tag, each subscription, each
-article mark, each label, each included social network and each social network kept out of For you all hold one pointer to their owner.
+article mark, each label, each included social network, each social network kept out of For you and each muted term all hold one pointer to their owner.
 
 | Field | Why the file leaves it out |
 |---|---|
@@ -299,6 +300,15 @@ article mark, each label, each included social network and each social network k
 | `includeInDigest` | Whether a saved search feeds the email digest. The backup format does not carry it yet. |
 | `matchedUpToEntryId` | The membership sweep's high-water mark for a saved search: the id of the last article checked against its terms. A restored search starts at 0 and is checked against every article again. |
 | `slug` | The web address of a saved search: its id, then a short form of its search term. A restore gives the search a new id, so a carried-over slug would be stale; the restore pass regenerates it with `SavedSearchSlug`, as `SavedSearchEditor` does for a new search, once the flush that assigns the id has run. |
+
+**On a muted term.**
+
+| Field | Why the file leaves it out |
+|---|---|
+| `normalizedTerm` | Derived from term on restore. |
+| `createdAt` | The restore's own time. |
+| `matchedUpToEntryId` | Backfill bookkeeping; a restored term is matched again. |
+| `backfillCeilingEntryId` | Backfill bookkeeping; a restored term is matched again. |
 
 **On a feed.**
 

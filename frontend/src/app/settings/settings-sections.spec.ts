@@ -32,6 +32,11 @@ describe('SETTINGS_SECTIONS', () => {
     expect(paths[paths.indexOf('organise') + 1]).toBe('visibility');
   });
 
+  it('lists Muted terms right after Visibility', () => {
+    const paths = SETTINGS_SECTIONS.map((section) => section.path);
+    expect(paths[paths.indexOf('visibility') + 1]).toBe('muted-terms');
+  });
+
   it('lists Your stream directly before AI', () => {
     const paths = SETTINGS_SECTIONS.map((section) => section.path);
     expect(paths[paths.indexOf('ai') - 1]).toBe('your-stream');

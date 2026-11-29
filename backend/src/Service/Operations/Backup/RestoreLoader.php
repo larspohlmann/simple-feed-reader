@@ -6,8 +6,10 @@ namespace App\Service\Operations\Backup;
 
 use App\Entity\User;
 use App\Repository\FeedRepository;
+use App\Repository\MutedTermCandidateRepository;
 use App\Service\Identity\Account\AccountSettings;
 use App\Service\Library\Label\LabelOrdering;
+use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Factory\RestoredFoundationFactory;
 use App\Service\Operations\Backup\Model\RestoreResultModel;
@@ -28,6 +30,8 @@ final readonly class RestoreLoader
         private RestoredFoundationFactory $foundationFactory,
         private AccountSettings $accountSettings,
         private LabelOrdering $labelOrdering,
+        private MutedTermFactory $mutedTermFactory,
+        private MutedTermCandidateRepository $mutedTermCandidates,
     ) {
     }
 
@@ -40,6 +44,8 @@ final readonly class RestoreLoader
             $this->foundationFactory,
             $this->accountSettings->loadSettings($user),
             $this->labelOrdering,
+            $this->mutedTermFactory,
+            $this->mutedTermCandidates->findNewestEntryId(),
         );
 
         return $pass->run($user, $this->reader->read($gzipBytes, $user->requireId()));

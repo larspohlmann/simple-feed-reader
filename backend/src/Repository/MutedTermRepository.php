@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Entity\MutedTerm;
+use App\Enum\MutedTermKind;
+use App\Repository\Exception\RecordNotFoundException;
+use App\Service\Library\Mute\Model\MutedTermModel;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * @extends ServiceEntityRepository<MutedTerm>
+ */
+final class MutedTermRepository extends ServiceEntityRepository
+{
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, MutedTerm::class);
+    }
+
+    /** @return list<MutedTerm> lowest id first */
+    public function findForUser(int $userId): array
+    {
+        /** @var list<MutedTerm> $terms */
+        $terms = $this->createQueryBuilder('term')
+            ->where('IDENTITY(term.user) = :user')
+            ->setParameter('user', $userId)
+            ->orderBy('term.id')
+            ->getQuery()
+            ->getResult();
+
+        return $terms;
+    }
+
+    /**
+     * @param list<int> $userIds
+     *
+     * @return list<MutedTermModel> lowest id first
+     */
+    public function findModelsForUsers(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        /** @var list<array{id: int|string, userId: int|string, kind: MutedTermKind, needle: string}> $rows */
+        $rows = $this->createQueryBuilder('term')
+            ->select(
+                'term.id AS id',
+                'IDENTITY(term.user) AS userId',
+                'term.kind AS kind',
+                'term.normalizedTerm AS needle',
+            )
+            ->where('IDENTITY(term.user) IN (:userIds)')
+            ->setParameter('userIds', $userIds)
+            ->orderBy('term.id')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(
+            static fn (array $row): MutedTermModel => new MutedTermModel(
+                (int) $row['id'],
+                (int) $row['userId'],
+                $row['kind'],
+                $row['needle'],
+            ),
+            $rows,
+        );
+    }
+
+    public function countForUser(int $userId): int
+    {
+        return (int) $this->createQueryBuilder('term')
+            ->select('COUNT(term.id)')
+            ->where('IDENTITY(term.user) = :user')
+            ->setParameter('user', $userId)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    public function existsForUser(int $userId, MutedTermKind $kind, string $normalizedTerm): bool
+    {
+        return null !== $this->createQueryBuilder('term')
+            ->select('term.id')
+            ->where('IDENTITY(term.user) = :user')
+            ->andWhere('term.kind = :kind')
+            ->andWhere('term.normalizedTerm = :normalizedTerm')
+            ->setParameter('user', $userId)
+            ->setParameter('kind', $kind)
+            ->setParameter('normalizedTerm', $normalizedTerm)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    public function requireOneForUser(int $userId, int $termId): MutedTerm
+    {
+        $term = $this->createQueryBuilder('term')
+            ->where('term.id = :id')
+            ->andWhere('IDENTITY(term.user) = :user')
+            ->setParameter('id', $termId)
+            ->setParameter('user', $userId)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $term instanceof MutedTerm ? $term : throw new RecordNotFoundException('No such muted term.');
+    }
+
+    /** @return list<int> lowest first */
+    public function findBackfillingTermIds(): array
+    {
+        /** @var list<int|string> $termIds */
+        $termIds = $this->createQueryBuilder('term')
+            ->select('term.id')
+            ->where('term.matchedUpToEntryId < term.backfillCeilingEntryId')
+            ->orderBy('term.id')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map(intval(...), $termIds);
+    }
+
+    public function hasBackfilling(): bool
+    {
+        return [] !== $this->createQueryBuilder('term')
+            ->select('1')
+            ->where('term.matchedUpToEntryId < term.backfillCeilingEntryId')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getScalarResult();
+    }
+}

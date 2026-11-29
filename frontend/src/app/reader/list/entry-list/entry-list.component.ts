@@ -26,7 +26,7 @@ import { ListHeaderComponent, TitleCount } from '../list-header/list-header.comp
 import { ListEmptyStateComponent } from '../list-empty-state/list-empty-state.component';
 import { ReadingLayout } from '../../reading-layout.service';
 import { EntryDto, ListOrder, SubscriptionTagDto, TagDto } from '../../models';
-import { Selection, canScopedRefresh, offersMarkAboveRead, searchTermOf } from '../../query/query';
+import { Selection, isFeedList, offersMarkAboveRead, searchTermOf } from '../../query/query';
 import { searchWords } from '../../query/search-term';
 import { Problem } from '../../../core/problem';
 import { LayoutService } from '../../layout.service';
@@ -191,7 +191,7 @@ export class EntryListComponent {
   readonly refresh = output<void>();
 
   /** The refresh pull gesture is off in the cross-feed saved views. */
-  private readonly canRefresh = computed(() => canScopedRefresh(this.selection()));
+  private readonly canRefresh = computed(() => isFeedList(this.selection()));
 
   /** The current search's words, passed to every row for marking. Prefers what
    *  the engine actually matched, since it tolerates typos ("recieve" finds

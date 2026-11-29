@@ -6,17 +6,15 @@ namespace App\Service\Operations\Backup;
 
 use App\Entity\Entry;
 use App\Service\Foundation\CanonicalItem\CanonicalItemLinker;
-use App\Service\Library\Reading\CopyReadStatePropagator;
-use App\Service\Library\Search\EntryIndexer;
+use App\Service\Ingestion\Ingest\ArrivedEntries;
 use App\Service\Operations\Backup\Exception\BackupLoadFailedException;
 use App\Service\Operations\Backup\RestoreEntries\RestoreEntriesInterface;
 use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Completes the entries a restore wrote natively: links them to their canonical items, lets each inherit a copy's
- * read and hands them to the search index, in the keyset batches app:search:reindex walks in, so a restore of any
- * size hydrates one batch at a time.
+ * Completes the entries a restore wrote natively: links them to their canonical items and settles them as arrivals,
+ * in the keyset batches app:search:reindex walks in, so a restore of any size hydrates one batch at a time.
  */
 final readonly class RestoredEntryFinisher
 {
@@ -26,8 +24,7 @@ final readonly class RestoredEntryFinisher
         private EntityManagerInterface $entityManager,
         private RestoreEntriesInterface $entries,
         private CanonicalItemLinker $linker,
-        private EntryIndexer $indexer,
-        private CopyReadStatePropagator $copyReadStates,
+        private ArrivedEntries $arrived,
     ) {
     }
 
@@ -49,20 +46,19 @@ final readonly class RestoredEntryFinisher
                     $created[] = $entry;
                 }
             }
-            $this->linkToItemsAndInheritRead($created);
-            $this->indexer->index($created);
+            $this->linkAndSettle($created);
             $batchSize = \count($batch);
             $this->entityManager->clear();
         } while (self::BATCH === $batchSize);
     }
 
     /** @param list<Entry> $created */
-    private function linkToItemsAndInheritRead(array $created): void
+    private function linkAndSettle(array $created): void
     {
         try {
             $this->linker->linkClaimed($created);
             $this->entityManager->flush();
-            $this->copyReadStates->inheritRead($created);
+            $this->arrived->settle($created);
         } catch (DbalException $exception) {
             throw BackupLoadFailedException::duringEntries($exception);
         }

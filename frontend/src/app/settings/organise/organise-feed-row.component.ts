@@ -26,7 +26,7 @@ import {
 } from '../../shared/action-sheet/action-sheet.component';
 import { MenuCheckboxComponent } from '../../shared/menu-checkbox/menu-checkbox.component';
 import { LayoutService } from '../../reader/layout.service';
-import { selectionQueryParams } from '../../reader/query/query';
+import { selectionQueryParams } from '../../reader/query/selection-params';
 import { SubscriptionDto } from '../../reader/models';
 import { ManageActions } from '../../reader/feeds/manage/manage-actions.service';
 import {

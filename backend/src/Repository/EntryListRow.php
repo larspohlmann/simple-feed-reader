@@ -24,6 +24,16 @@ final readonly class EntryListRow
     ) {
     }
 
+    /**
+     * @param list<self> $rows
+     *
+     * @return list<int>
+     */
+    public static function collectEntryIds(array $rows): array
+    {
+        return array_map(static fn (self $row): int => $row->entry->requireId(), $rows);
+    }
+
     /** Whether the row's feed publishes articles, rather than a social network's posts. */
     public function isFromAnOutlet(): bool
     {

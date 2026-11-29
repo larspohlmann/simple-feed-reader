@@ -1,4 +1,7 @@
+import { SocialNetworkName } from '../../../core/social-network';
 import { EntryDto } from '../../models';
+import { entryLinkNetwork } from '../../own-instance/entry-link-facts';
+import { networkOf } from '../../state/social-sections';
 import { SubscriptionRows } from '../../state/subscription-rows';
 
 /** The poster when someone other than the feed posted it, else the feed by its display name. */
@@ -7,6 +10,15 @@ export function sourceNameOf(
   rows: SubscriptionRows,
 ): string {
   return entry.poster?.name ?? rows.find(entry.subscriptionId)?.title ?? entry.source;
+}
+
+/** The post's own network, else its feed's (a Lemmy community's own feed names no other), else its links'. */
+export function entryNetwork(
+  entry: Pick<EntryDto, 'social' | 'subscriptionId' | 'community' | 'discussionHomeUrl'>,
+  rows: SubscriptionRows,
+): SocialNetworkName | null {
+  const feed = rows.find(entry.subscriptionId);
+  return entry.social?.network ?? (feed ? networkOf(feed) : null) ?? entryLinkNetwork(entry);
 }
 
 export function formatCommunityLabel(

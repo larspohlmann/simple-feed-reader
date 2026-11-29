@@ -7,6 +7,8 @@ namespace App\Repository;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\KnownSocialCollection;
+use App\Entity\MutedEntry;
+use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
 use App\Entity\PrivateFeedSyncChange;
 use App\Entity\ProfileRun;
@@ -69,6 +71,8 @@ final readonly class AccountWipeRepository
     {
         $this->deleteByUser(EntryState::class, $user);
         $this->deleteByUser(EntryShare::class, $user);
+        $this->deleteByUser(MutedEntry::class, $user);
+        $this->deleteByUser(MutedTerm::class, $user);
         // The labels themselves stay, the default one included: a restore resolves the file's names onto them.
         $this->entryLabels->deleteForUser($user->requireId());
         $this->deleteByUser(TrendingStoryFollow::class, $user);

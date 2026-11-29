@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Worker;
 
 use App\Service\Operations\Worker\Message\AdvanceRecommendationRuns;
+use App\Service\Operations\Worker\Message\BackfillMutedTerms;
 use App\Service\Operations\Worker\Message\CompleteQueuedLinkCards;
 use App\Service\Operations\Worker\Message\CompleteQueuedTranscripts;
 use App\Service\Operations\Worker\Message\PollSocialNotifications;
@@ -42,7 +43,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
 
         $recurringMessages = $provider->getSchedule()->getRecurringMessages();
 
-        self::assertCount(19, $recurringMessages);
+        self::assertCount(20, $recurringMessages);
         $classes = array_map(
             static fn ($recurring) => self::firstMessageClass($recurring),
             $recurringMessages,
@@ -68,6 +69,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
                 RunDueStoryAiTasks::class,
                 RefreshYourStreamWords::class,
                 SweepYourStream::class,
+                BackfillMutedTerms::class,
             ],
             $classes,
         );
@@ -98,12 +100,13 @@ final class WorkerScheduleWiringTest extends KernelTestCase
                 'every 5 minutes',
                 'every 5 minutes',
                 'every 1 minute',
+                'every 1 minute',
             ],
             $frequencies,
         );
     }
 
-    public function testTheYourStreamSweepIsScheduledLast(): void
+    public function testTheMutedTermBackfillIsScheduledLast(): void
     {
         self::bootKernel();
         $provider = self::getContainer()->get(WorkerSchedule::class);
@@ -112,7 +115,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
         $last = array_last($provider->getSchedule()->getRecurringMessages());
         self::assertNotNull($last);
 
-        self::assertSame(SweepYourStream::class, self::firstMessageClass($last));
+        self::assertSame(BackfillMutedTerms::class, self::firstMessageClass($last));
         self::assertSame('every 1 minute', (string) $last->getTrigger());
     }
 

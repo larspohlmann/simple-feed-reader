@@ -78,6 +78,7 @@ final readonly class ReadingHistoryRepository
             ->setMaxResults($cap)
             ->setParameter('true', true, Types::BOOLEAN)
             ->setParameter('false', false, Types::BOOLEAN);
+        MutedEntryDql::restrict($qb, EntryAliases::primary());
 
         return $this->titledEntries($qb);
     }

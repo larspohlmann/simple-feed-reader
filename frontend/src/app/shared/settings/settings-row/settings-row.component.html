@@ -10,6 +10,8 @@
     </div>
     @if (description()) {
       <div class="row-desc">{{ description() }}</div>
+    } @else {
+      <div class="row-desc row-desc-slot"><ng-content select="[rowDescription]" /></div>
     }
   </div>
   <div class="row-control">

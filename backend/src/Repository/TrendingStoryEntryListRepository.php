@@ -125,7 +125,11 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         $row = $this->getEntityManager()->getConnection()->fetchAssociative(
             'SELECT ' . TrendingSourcesSql::sources() . ' AS outlet_count, '
             . TrendingSourcesSql::SHARES . ' AS share_count' . TrendingSourcesSql::MEMBERS
-            . ' WHERE ' . implode(' AND ', ['story.id = ?', ...TrendingSourcesSql::noEarlierCopies(null)]),
+            . ' WHERE ' . implode(' AND ', [
+                'story.id = ?',
+                MutedEntrySql::buildNotMuted('member_entry', 'story.user_id'),
+                ...TrendingSourcesSql::noEarlierCopies(null),
+            ]),
             [$query->storyId],
             [ParameterType::INTEGER],
         );
@@ -258,5 +262,6 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
             $member,
             $aliases->entry,
         ));
+        MutedEntryDql::restrict($qb, $aliases);
     }
 }

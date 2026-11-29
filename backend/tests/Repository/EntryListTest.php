@@ -23,6 +23,7 @@ use App\Enum\VoteScore;
 use App\Pagination\EntryCursor;
 use App\Repository\DateOrderedPage;
 use App\Repository\DuplicateCollapseDql;
+use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListRowHydrator;
@@ -142,6 +143,8 @@ final class EntryListTest extends DbTestCase
         $projection = $container->get(EntryProjection::class);
         /** @var SubscriptionScopeRepository $subscriptionScopes */
         $subscriptionScopes = $container->get(SubscriptionScopeRepository::class);
+        /** @var EntryDuplicateAttacher $duplicates */
+        $duplicates = $container->get(EntryDuplicateAttacher::class);
 
         return new EntryListRepository(
             $registry,
@@ -152,6 +155,7 @@ final class EntryListTest extends DbTestCase
             $dateOrderedPage,
             $projection,
             $subscriptionScopes,
+            $duplicates,
         );
     }
 

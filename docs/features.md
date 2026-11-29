@@ -38,6 +38,12 @@ screenshots; the [gallery](screenshots.md) has more.
   count. Other feeds that publish a comments feed get a "Load comments" button.
 - Article links lose their tracking parameters, so the same article arriving
   through two feeds or a shared post is recognised as one.
+- Muted terms: hide posts that mention a word or come from an account (a
+  Mastodon, Bluesky or Lemmy handle), in every list. Favorites, kept, liked,
+  shared and labelled posts always stay. The reader shows no count of what is
+  hidden: the Settings section lists each term with how many posts it hides,
+  and that count, like "Show all muted posts" under the list, opens a plain
+  Settings page of what the mutes hide, and why.
 
 ## Listening
 

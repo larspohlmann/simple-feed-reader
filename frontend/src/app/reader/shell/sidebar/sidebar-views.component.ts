@@ -7,7 +7,8 @@ import { PreferencesService } from '../../../core/preferences/preferences.servic
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';
 import { TrendingUnopened } from '../../trending/trending.models';
-import { Selection, selectionQueryParams } from '../../query/query';
+import { Selection } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 import { RecommendationsService } from '../../state/recommendations.service';
 import { NO_TRENDING_UNOPENED } from '../../trending/trending-window';
 

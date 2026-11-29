@@ -48,6 +48,20 @@ final class QueryRecorder implements Middleware
         return $this->queries;
     }
 
+    /**
+     * The statements whose first FROM names the table, so a subquery that only mentions it is not counted.
+     *
+     * @return list<string>
+     */
+    public function queriesSelectingFrom(string $table): array
+    {
+        return array_values(array_filter(
+            $this->queries,
+            static fn (string $sql): bool => preg_match('/\bFROM (\w+)/i', $sql, $match) === 1
+                && strtolower($match[1]) === strtolower($table),
+        ));
+    }
+
     /** @return list<string> */
     public function queriesMatching(string $needle): array
     {

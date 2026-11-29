@@ -9,6 +9,16 @@ use App\Entity\Entry;
 final readonly class EntryListRowHydrator
 {
     /**
+     * @param list<array<array-key, mixed>> $rows
+     *
+     * @return list<EntryListRow>
+     */
+    public function hydrateRows(array $rows): array
+    {
+        return array_map($this->hydrate(...), $rows);
+    }
+
+    /**
      * @param array<array-key, mixed> $row a mixed DQL result: [0 => Entry, scalars...]
      */
     public function hydrate(array $row): EntryListRow

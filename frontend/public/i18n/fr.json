@@ -207,6 +207,30 @@
       "testMailRateLimited": "Trop d'e-mails de test en peu de temps. Patientez quelques minutes, puis réessayez.",
       "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur."
     },
+    "mutedTerms": {
+      "title": "Termes masqués",
+      "caption": "Les publications qui contiennent l'un de ces mots, ou qui viennent de l'un de ces comptes, sont masquées dans toutes les listes. Les favoris et les publications mises de côté, aimées, partagées ou avec un label restent toujours visibles.",
+      "kind": {
+        "words": "Mots",
+        "account": "Compte"
+      },
+      "placeholder": {
+        "words": "par ex. (g+)",
+        "account": "par ex. nom@mastodon.social"
+      },
+      "add": "Masquer",
+      "remove": "Retirer",
+      "hiddenCount": "Masqués : {{count}}",
+      "matching": "Recherche en cours…",
+      "empty": "Aucun terme masqué pour l'instant.",
+      "showAll": "Voir toutes les publications masquées",
+      "hiddenTitle": "Publications masquées",
+      "hiddenEmpty": "Plus rien n'est masqué.",
+      "reason": {
+        "words": "Masqué pour « {{term}} »",
+        "account": "Compte masqué {{term}}"
+      }
+    },
     "yourStream": {
       "title": "Votre fil",
       "caption": "Les articles de vos flux qui correspondent à ce que vous mettez en favori, conservez, aimez et partagez, dès leur arrivée.",
@@ -1159,6 +1183,9 @@
     }
   },
   "problem": {
+    "muted_term_taken": "Ce terme est déjà masqué.",
+    "muted_term_limit_reached": "Vous pouvez masquer jusqu'à 100 termes.",
+    "muted_term_not_a_handle": "Ce n'est pas un identifiant de compte, comme nom@mastodon.social.",
     "not_a_feed": "Aucun flux n'a pu être lu à cette adresse.",
     "feed_throttled": "Ce site limite les requêtes en ce moment — patientez un instant et réessayez.",
     "label_name_taken": "Vous avez déjà un libellé portant ce nom."

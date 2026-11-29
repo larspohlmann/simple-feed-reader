@@ -30,7 +30,7 @@ import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { pluralKey } from '../../../core/i18n/plural-key';
 import { LayoutService } from '../../layout.service';
 import { TagDto } from '../../models';
-import { selectionQueryParams } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 import { FaviconUnseenDot } from '../favicon-unseen-dot.service';
 
 /**

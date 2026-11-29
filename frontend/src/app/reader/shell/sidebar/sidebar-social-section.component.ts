@@ -6,7 +6,8 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { NetworkFeedKind, SocialNetworkName } from '../../../core/social-network';
 import { PersistedToggle, persistedToggle } from '../../../core/preferences/persisted-toggle';
-import { Selection, notificationsNetworkOf, selectionQueryParams } from '../../query/query';
+import { Selection, notificationsNetworkOf } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 import { LayoutService } from '../../layout.service';
 import { ExclusionSurface } from '../../feed-exclusions';
 import {

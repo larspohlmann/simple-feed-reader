@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Entity\MutedTerm;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 
 /** The `{entries, nextCursor}` shape of every keyset-paginated entry list; the one place the cursor is decided. */
 final readonly class EntryPage
@@ -27,6 +29,49 @@ final readonly class EntryPage
     public function from(array $rows, int $limit, EntryListSort $sort): array
     {
         return $this->withMatchCount($rows, $limit, \count($rows), $sort);
+    }
+
+    /**
+     * As from(), each entry naming the term that hides it; null when its mute went between the two reads.
+     *
+     * @param list<EntryListRow>             $rows
+     * @param array<int, MutedTermDefinitionModel>   $reasons keyed by entry id
+     *
+     * @return array{entries: list<array<string, mixed>>, nextCursor: string|null}
+     */
+    public function fromMuted(array $rows, array $reasons, int $limit, EntryListSort $sort): array
+    {
+        $page = $this->from($rows, $limit, $sort);
+        $page['entries'] = array_map(
+            static fn (array $entry, EntryListRow $row): array => $entry + [
+                'mutedBy' => self::toMutedBy($reasons[$row->entry->requireId()] ?? null),
+            ],
+            $page['entries'],
+            $rows,
+        );
+
+        return $page;
+    }
+
+    /**
+     * A muted page narrowed to one term names it at the top, so a client heads the page before any row arrives
+     * and when none does.
+     *
+     * @param array{entries: list<array<string, mixed>>, nextCursor: string|null} $page
+     *
+     * @return array{
+     *     entries: list<array<string, mixed>>,
+     *     nextCursor: string|null,
+     *     mutedTerm?: array{kind: string, term: string},
+     * }
+     */
+    public function withMutedTerm(array $page, ?MutedTerm $term): array
+    {
+        if ($term === null) {
+            return $page;
+        }
+
+        return $page + ['mutedTerm' => ['kind' => $term->getKind()->value, 'term' => $term->getTerm()]];
     }
 
     /**
@@ -52,6 +97,16 @@ final readonly class EntryPage
             'entries' => array_map(fn ($row) => $this->entryJson->listRow($row), $rows),
             'nextCursor' => $nextCursor,
         ];
+    }
+
+    /** @return array{kind: string, term: string}|null */
+    private static function toMutedBy(?MutedTermDefinitionModel $reason): ?array
+    {
+        if ($reason === null) {
+            return null;
+        }
+
+        return ['kind' => $reason->kind->value, 'term' => $reason->term];
     }
 
     private static function cursorFromRow(?EntryListRow $row, EntryListSort $sort): ?string

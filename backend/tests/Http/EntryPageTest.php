@@ -7,6 +7,9 @@ namespace App\Tests\Http;
 use App\Entity\Entry;
 use App\Entity\Exception\UnpersistedEntityException;
 use App\Entity\Feed;
+use App\Entity\MutedTerm;
+use App\Entity\User;
+use App\Enum\MutedTermKind;
 use App\Http\EntryPage;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListRow;
@@ -14,6 +17,7 @@ use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSubscription;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\JsonMappers;
 use PHPUnit\Framework\TestCase;
@@ -85,6 +89,34 @@ final class EntryPageTest extends TestCase
             $page['nextCursor'],
             'A page filled to MAX_LIMIT is full; passing the unclamped 150 here would read it as short.',
         );
+    }
+
+    public function testANarrowedMutedPageNamesItsTerm(): void
+    {
+        $created = new \DateTimeImmutable('2026-11-29');
+        $user = new User('page-term@example.com', $created);
+        $handle = 'alice@example.social';
+        $term = new MutedTerm($user, MutedTermKind::Account, $handle, $handle, $created);
+        $page = JsonMappers::entryPage()->fromMuted([], [], 1, EntryListSort::PublishedDate);
+
+        self::assertSame(
+            ['kind' => 'account', 'term' => 'alice@example.social'],
+            JsonMappers::entryPage()->withMutedTerm($page, $term)['mutedTerm'] ?? null,
+        );
+        self::assertSame($page, JsonMappers::entryPage()->withMutedTerm($page, null));
+    }
+
+    public function testAMutedPageNamesEachEntrysReason(): void
+    {
+        $muted = $this->rowForEntry(9, new \DateTimeImmutable('2026-07-12T00:00:00Z'));
+        $unexplained = $this->rowForEntry(4, new \DateTimeImmutable('2026-07-10T00:00:00Z'));
+        $reasons = [9 => new MutedTermDefinitionModel(MutedTermKind::Words, '(g+)')];
+
+        $page = JsonMappers::entryPage()->fromMuted([$muted, $unexplained], $reasons, 2, EntryListSort::PublishedDate);
+
+        self::assertSame(['kind' => 'words', 'term' => '(g+)'], $page['entries'][0]['mutedBy']);
+        self::assertNull($page['entries'][1]['mutedBy']);
+        self::assertNotNull($page['nextCursor']);
     }
 
     public function testAnEntryWithNoIdRaisesALogicException(): void

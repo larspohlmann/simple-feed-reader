@@ -18,7 +18,7 @@ final class EntryLikeDql
 
         return \sprintf(
             '(%1$s OR EXISTS (SELECT 1 FROM %2$s %3$s WHERE %3$s.entry = %4$s AND %3$s.user = :user AND %5$s))',
-            self::buildNetworkLikeCondition($aliases),
+            self::buildNetworkLikeCondition($aliases->entry),
             EntryState::class,
             $localLike,
             $aliases->entry,
@@ -31,7 +31,7 @@ final class EntryLikeDql
     {
         return \sprintf(
             '(%s OR %s)',
-            self::buildNetworkLikeCondition($aliases),
+            self::buildNetworkLikeCondition($aliases->entry),
             self::buildLocalLikeCondition($aliases->state),
         );
     }
@@ -46,10 +46,11 @@ final class EntryLikeDql
         return \sprintf('%s.score = %d', $voteAlias, VoteScore::Up->value);
     }
 
-    private static function buildNetworkLikeCondition(EntryAliases $aliases): string
+    /** $aliasPrefix keeps the subquery aliases apart from another use of this condition on the same entry alias. */
+    public static function buildNetworkLikeCondition(string $entryAlias, string $aliasPrefix = ''): string
     {
-        $like = 'like' . ucfirst($aliases->entry);
-        $upvote = 'upvote' . ucfirst($aliases->entry);
+        $like = EntryAliases::buildPrefixed($aliasPrefix, 'like') . ucfirst($entryAlias);
+        $upvote = EntryAliases::buildPrefixed($aliasPrefix, 'upvote') . ucfirst($entryAlias);
 
         return \sprintf(
             'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.canonicalItem = %5$s.canonicalItem AND %2$s.user = :user)'
@@ -59,7 +60,7 @@ final class EntryLikeDql
             $like,
             DiscussionVote::class,
             $upvote,
-            $aliases->entry,
+            $entryAlias,
             self::buildUpvoteCondition($upvote),
         );
     }

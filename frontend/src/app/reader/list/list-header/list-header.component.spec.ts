@@ -1,10 +1,14 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ListHeaderComponent } from './list-header.component';
 import { Selection } from '../../query/query';
 
 function mount(selection: Selection, title: string): HTMLElement {
-  TestBed.configureTestingModule({ imports: [ListHeaderComponent, provideTranslocoTesting()] });
+  TestBed.configureTestingModule({
+    imports: [ListHeaderComponent, provideTranslocoTesting()],
+    providers: [provideRouter([])],
+  });
   const fixture = TestBed.createComponent(ListHeaderComponent);
   fixture.componentRef.setInput('selection', selection);
   fixture.componentRef.setInput('title', title);
@@ -62,5 +66,11 @@ describe('ListHeaderComponent', () => {
 
       expect(element.classList).not.toContain('is-story');
     });
+  });
+
+  it('carries no muted count: Settings is the way to muted posts (#2649)', () => {
+    const element = mount({ kind: 'tag', id: 3, unread: false }, 'Tech');
+
+    expect(element.querySelector('.muted-link, .muted-chip')).toBeNull();
   });
 });

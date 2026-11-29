@@ -17,7 +17,7 @@ import { ReaderApi } from '../reader-api';
 import { ForYouProgressComponent } from '../list/for-you-progress/for-you-progress.component';
 import { LayoutService } from '../layout.service';
 import { RecommendationRunReport } from '../models';
-import { selectionQueryParams } from '../query/query';
+import { selectionQueryParams } from '../query/selection-params';
 import { finishedShare, timeShare } from './run-progress';
 
 const BACKOFF_MS = 1500;

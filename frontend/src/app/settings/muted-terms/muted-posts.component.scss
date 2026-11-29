@@ -1,0 +1,79 @@
+:host {
+  display: block;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.back:hover,
+.back:focus-visible {
+  color: var(--accent);
+}
+
+.reason {
+  display: block;
+}
+
+/* A text run, not a flex row: a byline that wraps keeps its mark on the first line. */
+.byline {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.byline :is(app-favicon, app-network-logo) {
+  margin-inline-end: var(--space-1);
+}
+
+.thumb {
+  flex: none;
+  width: var(--space-7);
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+/* The chevron is the row's link; its box stretches over the whole row, so a tap anywhere on it opens the post. */
+.open {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  outline: var(--focus-ring);
+  border-radius: var(--radius);
+}
+
+@media (hover: hover) {
+  .open:hover {
+    color: var(--text-primary);
+  }
+}
+
+.state,
+.empty,
+.more {
+  display: block;
+  margin: 0;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+}
+
+.empty {
+  color: var(--text-muted);
+}
