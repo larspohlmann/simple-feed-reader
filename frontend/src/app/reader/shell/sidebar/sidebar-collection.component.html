@@ -76,7 +76,7 @@
           />
         } @else if (organising()) {
           <span class="nav">
-            <app-icon name="label" size="md" />
+            <app-icon [name]="label === null ? 'label_off' : 'label'" size="md" />
             <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
           </span>
         } @else {
@@ -86,7 +86,7 @@
             [queryParams]="folder.params"
             queryParamsHandling="merge"
           >
-            <app-icon name="label" size="md" />
+            <app-icon [name]="label === null ? 'label_off' : 'label'" size="md" />
             <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
             @if (folder.count > 0) {
               <span class="count">{{ folder.count }}</span>
