@@ -13,6 +13,7 @@ use App\Service\Operations\Maintenance\MaintenanceSweep\ImageVerificationTickSwe
 use App\Service\Operations\Maintenance\MaintenanceSweep\LinkCardsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\LinkResolutionsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\MaintenanceSweepInterface;
+use App\Service\Operations\Maintenance\MaintenanceSweep\MutedTermsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\NotificationPollTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\PrivateFeedSyncTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\ProfileImagesTickSweep;
@@ -44,6 +45,7 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
             'profileImages' => ProfileImagesTickSweep::class,
             'hiddenProfiles' => HiddenProfilesTickSweep::class,
             'savedSearchMemberships' => SavedSearchMembershipsTickSweep::class,
+            'mutedTerms' => MutedTermsTickSweep::class,
             'yourStream' => YourStreamTickSweep::class,
             'privateFeedSync' => PrivateFeedSyncTickSweep::class,
             'notificationPoll' => NotificationPollTickSweep::class,

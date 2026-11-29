@@ -7,7 +7,11 @@ namespace App\Repository;
 use App\Entity\Entry;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
+use App\Enum\MutedTermKind;
+use App\Service\Library\Mute\Model\MutedTermSliceModel;
+use App\Service\Library\Search\Support\LikePattern;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 
 final readonly class MutedTermCandidateRepository
 {
@@ -50,5 +54,67 @@ final readonly class MutedTermCandidateRepository
         }
 
         return $subscriberIds;
+    }
+
+    /**
+     * The entries of the user's subscribed feeds with an id in the slice, narrowed by the term's prefilter. The
+     * prefilter only drops entries that cannot match; the matcher decides the rest.
+     *
+     * @return list<Entry> each with its feed loaded
+     */
+    public function findCandidates(MutedTermSliceModel $slice): array
+    {
+        $queryBuilder = $this->entityManager->createQueryBuilder()
+            ->select('entry', 'feed')
+            ->from(Entry::class, 'entry')
+            ->join('entry.feed', 'feed')
+            ->where('entry.id > :after')
+            ->andWhere('entry.id <= :upTo')
+            ->andWhere(sprintf(
+                'EXISTS (SELECT 1 FROM %s subscription'
+                . ' WHERE subscription.feed = entry.feed AND subscription.user = :user)',
+                Subscription::class,
+            ))
+            ->orderBy('entry.id')
+            ->setParameter('after', $slice->afterEntryId)
+            ->setParameter('upTo', $slice->upToEntryId)
+            ->setParameter('user', $slice->userId);
+        if (null !== $slice->feedIds) {
+            $queryBuilder->andWhere('feed.id IN (:feedIds)')->setParameter('feedIds', $slice->feedIds);
+        }
+        $this->applyTermPrefilter($queryBuilder, $slice);
+
+        /** @var list<Entry> $entries */
+        $entries = $queryBuilder->getQuery()->getResult();
+
+        return $entries;
+    }
+
+    private function applyTermPrefilter(QueryBuilder $queryBuilder, MutedTermSliceModel $slice): void
+    {
+        if (MutedTermKind::Account === $slice->kind) {
+            $queryBuilder->andWhere('feed.network IS NOT NULL');
+        }
+        $fragment = $slice->prefilterFragment;
+        if (null === $fragment) {
+            return;
+        }
+        $queryBuilder->setParameter('fragment', LikePattern::containing($fragment));
+        $queryBuilder->andWhere(match ($slice->kind) {
+            MutedTermKind::Words => self::likeAny('entry.headline.title', 'entry.text.summary'),
+            MutedTermKind::Account => self::likeAny('entry.author.profileUrl'),
+        });
+    }
+
+    private static function likeAny(string ...$columns): string
+    {
+        return '(' . implode(' OR ', array_map(
+            static fn (string $column): string => sprintf(
+                "%s LIKE :fragment ESCAPE '%s'",
+                $column,
+                LikePattern::ESCAPE_CHARACTER,
+            ),
+            $columns,
+        )) . ')';
     }
 }

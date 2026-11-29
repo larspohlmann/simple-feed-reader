@@ -16,6 +16,7 @@ use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Curation\YourStream\Model\YourStreamSweepReportModel;
 use App\Service\Curation\YourStream\Model\YourStreamWordSweepReportModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
+use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
 use App\Service\Library\Search\Membership\Model\SavedSearchMembershipSweepReportModel;
 use App\Service\Operations\Logging\Loki\Model\LokiSpoolReportModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceSweepsModel;
@@ -44,6 +45,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'profileImages' => new ProfileImageSweepReportModel(18, 19),
                 'hiddenProfiles' => new HiddenProfileSwitchReportModel(24, 25),
                 'savedSearchMemberships' => new SavedSearchMembershipSweepReportModel(11, 12, 13, true),
+                'mutedTerms' => new MutedTermBackfillReportModel(2, 3, 4, true),
                 'yourStream' => new YourStreamSweepReportModel(5, 6, 7, true),
                 'privateFeedSync' => new PrivateFeedSyncReportModel(20, 21, 22, 23),
                 'notificationPoll' => new NotificationPollReportModel(40, 41, 42, 43),
@@ -118,6 +120,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                     'matchesInserted' => 13,
                     'caughtUp' => true,
                 ],
+                'mutedTerms' => ['termsSwept' => 2, 'entriesScanned' => 3, 'entriesMuted' => 4, 'caughtUp' => true],
                 'yourStream' => [
                     'usersSwept' => 5,
                     'entriesScanned' => 6,
