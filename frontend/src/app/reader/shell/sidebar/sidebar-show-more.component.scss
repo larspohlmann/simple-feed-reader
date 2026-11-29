@@ -1,0 +1,30 @@
+@use 'sidebar-row' as row;
+@include row.row-parts;
+
+:host {
+  display: contents;
+}
+
+.show-more {
+  --row-h: var(--sidebar-leaf-row-h);
+
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  @include row.row-geometry(var(--text-secondary));
+}
+
+.show-more app-icon {
+  color: var(--text-muted);
+}
+
+@media (hover: hover) {
+  .show-more:hover {
+    background: var(--surface-0);
+    color: var(--text-primary);
+  }
+}

@@ -1,0 +1,15 @@
+@if (expanded() || hiddenCount() > 0) {
+  <button
+    class="show-more"
+    type="button"
+    [attr.aria-expanded]="expanded()"
+    (click)="toggled.emit()"
+  >
+    <app-icon [name]="expanded() ? 'expand_less' : 'expand_more'" size="dense" />
+    <span class="name">{{
+      expanded()
+        ? ('reader.showLess' | transloco)
+        : ('reader.showMoreCount' | transloco: { count: hiddenCount() })
+    }}</span>
+  </button>
+}

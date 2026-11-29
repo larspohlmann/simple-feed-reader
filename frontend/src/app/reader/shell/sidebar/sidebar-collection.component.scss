@@ -29,7 +29,8 @@
 @include row.menu-takes-chevron-column('.collection-head .dots');
 
 .folder-head,
-.label-row {
+.label-row,
+app-sidebar-show-more {
   --row-inset: var(--icon-lead-space);
 }
 

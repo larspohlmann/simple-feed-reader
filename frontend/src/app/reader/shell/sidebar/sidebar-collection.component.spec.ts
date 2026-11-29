@@ -712,6 +712,81 @@ describe('SidebarCollectionComponent (#2581)', () => {
       ]);
     });
   });
+  describe('row limit (#2663)', () => {
+    const eight = Array.from({ length: 8 }, (_, index) => tally(index + 1, `L${index + 1}`));
+    const showMore = (fixture: ComponentFixture<unknown>): HTMLButtonElement | null =>
+      root(fixture).querySelector<HTMLButtonElement>('.show-more');
+
+    it('shows the first six rows and a "Show more" link naming the rest', () => {
+      labels.set(eight);
+      const fixture = mount('favorites');
+      toggle(fixture);
+
+      expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6']);
+      expect(showMore(fixture)?.textContent).toContain('Show 3 more');
+    });
+
+    it('reveals every row on "Show more" and caps them again on "Show less"', () => {
+      labels.set(eight);
+      const fixture = mount('favorites');
+      toggle(fixture);
+      showMore(fixture)!.click();
+      fixture.detectChanges();
+
+      expect(rowNames(fixture)).toEqual([...eight.map((label) => label.name), 'Unlabeled']);
+      expect(showMore(fixture)?.textContent).toContain('Show less');
+
+      showMore(fixture)!.click();
+      fixture.detectChanges();
+      expect(rowNames(fixture)).toHaveLength(6);
+    });
+
+    it('counts Unlabeled as a row, and shows no link at six', () => {
+      labels.set(eight.slice(0, 5));
+      const fixture = mount('favorites');
+      toggle(fixture);
+
+      expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'Unlabeled']);
+      expect(showMore(fixture)).toBeNull();
+    });
+
+    it('pins the active label after the six when it falls outside them', () => {
+      labels.set(eight);
+      const fixture = mount('favorites', { kind: 'favorites', label: 8 });
+
+      expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L8']);
+      expect(showMore(fixture)?.textContent).toContain('Show 2 more');
+    });
+
+    it('pins Unlabeled when it is the active filter', () => {
+      labels.set(eight);
+      const fixture = mount('favorites', { kind: 'favorites', label: 'unlabeled' });
+
+      expect(rowNames(fixture).at(-1)).toBe('Unlabeled');
+      expect(rowNames(fixture)).toHaveLength(7);
+    });
+
+    it('caps the list again when the block is re-opened', () => {
+      labels.set(eight);
+      const fixture = mount('favorites');
+      toggle(fixture);
+      showMore(fixture)!.click();
+      fixture.detectChanges();
+      toggle(fixture);
+      toggle(fixture);
+
+      expect(rowNames(fixture)).toHaveLength(6);
+    });
+
+    it('lists every label and no link while organising', () => {
+      labels.set(eight);
+      const fixture = mount('favorites', { kind: 'all', unread: false }, true);
+
+      expect(rowNames(fixture)).toHaveLength(9);
+      expect(showMore(fixture)).toBeNull();
+    });
+  });
+
   describe('ordering (#2640)', () => {
     const [home, work, keptOnly, play] = [
       tally(1, 'Home'),

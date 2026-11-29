@@ -3,9 +3,8 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { SavedSearchDto } from '../../models';
-
-/** How many saved-search rows the sidebar shows before the "Show more" link. */
-const SIDEBAR_SAVED_SEARCH_LIMIT = 6;
+import { limitSidebarRows } from './sidebar-row-limit';
+import { SidebarShowMoreComponent } from './sidebar-show-more.component';
 
 /** Ids of a saved-search list, ranked unread-first (count desc) then newest
  *  first (id desc). Id is the creation-order proxy — there is no date field. */
@@ -24,7 +23,7 @@ const sameIds = (current: readonly number[], frozen: readonly number[]): boolean
  *  and expanded state survive the list emptying and refilling. */
 @Component({
   selector: 'app-sidebar-saved-searches',
-  imports: [RouterLink, TranslocoPipe, IconComponent],
+  imports: [RouterLink, TranslocoPipe, IconComponent, SidebarShowMoreComponent],
   templateUrl: './sidebar-saved-searches.component.html',
   styleUrl: './sidebar-saved-searches.component.scss',
 })
@@ -83,17 +82,12 @@ export class SidebarSavedSearchesComponent {
    *  section re-opens (#876) — the section chevron and this are separate states. */
   readonly savedSearchListExpanded = signal(false);
 
-  /** The rows to render: the whole list when expanded; otherwise the top six,
-   *  plus the active search pinned as an extra row when it is not among them,
-   *  so the current selection is always visible (#876). */
+  /** The rows to render: the whole list when expanded, otherwise the capped list. */
   protected readonly visibleSavedSearches = computed(() => {
     const all = this.orderedSavedSearches();
     if (this.savedSearchListExpanded()) return all;
-    const top = all.slice(0, SIDEBAR_SAVED_SEARCH_LIMIT);
     const activeId = this.activeSavedSearchId();
-    if (activeId === null || top.some((row) => row.id === activeId)) return top;
-    const active = all.find((row) => row.id === activeId);
-    return active ? [...top, active] : top;
+    return limitSidebarRows(all, (row) => row.id === activeId);
   });
 
   /** How many ranked searches are not currently on screen. */

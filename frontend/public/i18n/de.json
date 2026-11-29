@@ -1590,7 +1590,7 @@
     "followedStoryQuiet": "ruhig",
     "followedStoryQuietHint": "Seit zwei Tagen nichts Neues",
     "followedStoryMenu": "Aktionen für die gefolgte Story",
-    "showMoreSavedSearches": "{{count}} weitere anzeigen",
+    "showMoreCount": "{{count}} weitere anzeigen",
     "saveSearch": "Suche speichern",
     "removeSavedSearch": "Gespeicherte Suche entfernen",
     "searchSaved": "Suche gespeichert",

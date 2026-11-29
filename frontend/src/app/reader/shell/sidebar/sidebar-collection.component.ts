@@ -15,6 +15,7 @@ import {
   computed,
   inject,
   input,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -39,7 +40,9 @@ import { Selection, SelectionOf } from '../../query/query';
 import { SelectionParams, selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SidebarRowActions } from './sidebar-row-actions.service';
+import { limitSidebarRows } from './sidebar-row-limit';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
+import { SidebarShowMoreComponent } from './sidebar-show-more.component';
 
 /** A subfolder of the block: a label, or the posts that carry none (`label` null). */
 interface CollectionFolder {
@@ -57,6 +60,8 @@ interface LabelFolder extends CollectionFolder {
 type CollectionSelection = SelectionOf<LabelCollection>;
 
 const MOVE_STEPS: Partial<Record<string, number>> = { moveUp: -1, moveDown: 1 };
+
+const isLabelFolder = (folder: CollectionFolder): folder is LabelFolder => folder.label !== null;
 
 const isCollectionSelection = (selection: Selection): selection is CollectionSelection =>
   selection.kind === 'favorites' || selection.kind === 'kept';
@@ -76,6 +81,7 @@ const isCollectionSelection = (selection: Selection): selection is CollectionSel
     IconComponent,
     LabelGlyphComponent,
     SidebarRowMenuComponent,
+    SidebarShowMoreComponent,
   ],
   templateUrl: './sidebar-collection.component.html',
   styleUrl: './sidebar-collection.component.scss',
@@ -135,6 +141,34 @@ export class SidebarCollectionComponent {
     return selection.label ?? null;
   });
 
+  /** Whether "Show more" is open. In memory only, reset when the block re-opens. */
+  protected readonly listExpanded = signal(false);
+
+  private readonly allFolders = computed((): CollectionFolder[] => {
+    const unlabeled = this.unlabeledFolder();
+    return unlabeled === null ? this.labelFolders() : [...this.labelFolders(), unlabeled];
+  });
+
+  /** Organising shows every label, so each can be dragged; otherwise the list is capped. */
+  private readonly visibleFolders = computed((): CollectionFolder[] => {
+    const all = this.allFolders();
+    if (this.organising() || this.listExpanded()) return all;
+    const activeFilter = this.activeFilter();
+    return limitSidebarRows(all, (folder) => folder.filter === activeFilter);
+  });
+
+  protected readonly visibleLabelFolders = computed(() =>
+    this.visibleFolders().filter(isLabelFolder),
+  );
+
+  protected readonly visibleUnlabeledFolder = computed(
+    () => this.visibleFolders().find((folder) => !isLabelFolder(folder)) ?? null,
+  );
+
+  protected readonly hiddenFolderCount = computed(
+    () => this.allFolders().length - this.visibleFolders().length,
+  );
+
   protected readonly folder = folderToggle(
     () => `sfr.sidebar.${this.collection()}.collapsed`,
     this.activeFilter,
@@ -143,6 +177,15 @@ export class SidebarCollectionComponent {
   protected readonly headCurrent = computed(
     () => this.selection().kind === this.collection() && this.activeFilter() === null,
   );
+
+  protected toggleFolder(): void {
+    this.folder.toggle();
+    this.listExpanded.set(false);
+  }
+
+  protected toggleList(): void {
+    this.listExpanded.update((open) => !open);
+  }
 
   protected listName(): string {
     return this.transloco.translate(`reader.${this.collection()}`);
