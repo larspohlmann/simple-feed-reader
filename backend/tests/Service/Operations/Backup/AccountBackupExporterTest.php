@@ -27,6 +27,7 @@ use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\FullyPopulatedAccount;
+use App\Tests\Support\PersistsLabels;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\StateMarks;
@@ -35,6 +36,8 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class AccountBackupExporterTest extends DbTestCase
 {
+    use PersistsLabels;
+
     private function hasher(): UserPasswordHasherInterface
     {
         $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
@@ -477,13 +480,6 @@ final class AccountBackupExporterTest extends DbTestCase
         $counts = self::footerOf($parts[0])['counts'];
         self::assertIsArray($counts);
         self::assertSame(2, $counts['label']);
-    }
-
-    private function persistLabel(User $user, string $name, int $position): void
-    {
-        $label = new Label($user, $name);
-        $label->setPosition($position);
-        $this->entityManager->persist($label);
     }
 
     public function testAnAccountWithNoEntriesYieldsOnlyTheFoundation(): void

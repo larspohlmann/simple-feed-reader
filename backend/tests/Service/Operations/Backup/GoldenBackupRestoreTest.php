@@ -11,6 +11,7 @@ use App\Service\Operations\Backup\AccountRestorer;
 use App\Service\Operations\Backup\EntryPartRestorer;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Tests\DbTestCase;
+use App\Tests\Support\PersistsLabels;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\UserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -23,6 +24,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  */
 final class GoldenBackupRestoreTest extends DbTestCase
 {
+    use PersistsLabels;
     use ReloadsEntities;
 
     private const string CONFIRMATION = 'REPLACE';
@@ -116,14 +118,6 @@ final class GoldenBackupRestoreTest extends DbTestCase
         );
 
         self::assertSame(['A', 'b', 'Später lesen'], $this->labelNames($user));
-    }
-
-    private function persistLabel(User $user, string $name, int $position): void
-    {
-        $label = new Label($user, $name);
-        $label->setPosition($position);
-        $this->entityManager->persist($label);
-        $this->entityManager->flush();
     }
 
     /** @return list<string> */

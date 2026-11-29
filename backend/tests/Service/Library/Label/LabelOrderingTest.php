@@ -10,10 +10,12 @@ use App\Exception\InvalidSelectionException;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\LabelOrdering;
 use App\Tests\DbTestCase;
+use App\Tests\Support\PersistsLabels;
 use App\Tests\Support\SeedsUsers;
 
 final class LabelOrderingTest extends DbTestCase
 {
+    use PersistsLabels;
     use SeedsUsers;
 
     private const string SET_MESSAGE = 'labelIds must list exactly all of your labels.';
@@ -22,9 +24,9 @@ final class LabelOrderingTest extends DbTestCase
     {
         $user = $this->user('label-orderer@example.com');
         $seeded = $this->labels()->findForUser($user->requireId())[0];
-        $first = $this->label($user, 'A', 1);
-        $second = $this->label($user, 'B', 2);
-        $third = $this->label($user, 'C', 3);
+        $first = $this->persistLabel($user, 'A', 1);
+        $second = $this->persistLabel($user, 'B', 2);
+        $third = $this->persistLabel($user, 'C', 3);
 
         $this->ordering()->reorder(
             $user,
@@ -43,8 +45,8 @@ final class LabelOrderingTest extends DbTestCase
     public function testReorderRefusesAMissingLabel(): void
     {
         $user = $this->user('label-missing@example.com');
-        $first = $this->label($user, 'A', 0);
-        $this->label($user, 'B', 1);
+        $first = $this->persistLabel($user, 'A', 0);
+        $this->persistLabel($user, 'B', 1);
 
         $this->expectException(InvalidSelectionException::class);
         $this->expectExceptionMessage(self::SET_MESSAGE);
@@ -54,8 +56,8 @@ final class LabelOrderingTest extends DbTestCase
     public function testReorderRefusesAnotherUsersLabel(): void
     {
         $user = $this->user('label-owner-orderer@example.com');
-        $own = $this->label($user, 'A', 0);
-        $stranger = $this->label($this->user('label-stranger-orderer@example.com'), 'B', 0);
+        $own = $this->persistLabel($user, 'A', 0);
+        $stranger = $this->persistLabel($this->user('label-stranger-orderer@example.com'), 'B', 0);
 
         $this->expectException(InvalidSelectionException::class);
         $this->expectExceptionMessage(self::SET_MESSAGE);
@@ -65,8 +67,8 @@ final class LabelOrderingTest extends DbTestCase
     public function testReorderRefusesARepeatedId(): void
     {
         $user = $this->user('label-repeat@example.com');
-        $first = $this->label($user, 'A', 0);
-        $this->label($user, 'B', 1);
+        $first = $this->persistLabel($user, 'A', 0);
+        $this->persistLabel($user, 'B', 1);
 
         $this->expectException(InvalidSelectionException::class);
         $this->expectExceptionMessage(self::SET_MESSAGE);
@@ -76,9 +78,9 @@ final class LabelOrderingTest extends DbTestCase
     public function testOrderRestoredPutsListedFirstThenTheRestAlphabetically(): void
     {
         $user = $this->user('label-restored-order@example.com');
-        $this->label($user, 'beta', 0);
-        $this->label($user, 'Alpha', 1);
-        $this->label($user, 'Zed', 2);
+        $this->persistLabel($user, 'beta', 0);
+        $this->persistLabel($user, 'Alpha', 1);
+        $this->persistLabel($user, 'Zed', 2);
 
         $this->ordering()->orderRestored($user, ['Zed']);
 
@@ -89,9 +91,9 @@ final class LabelOrderingTest extends DbTestCase
     public function testOrderRestoredOrdersCaseOnlyTwinsById(): void
     {
         $user = $this->user('label-restored-twins@example.com');
-        $this->label($user, 'b', 0);
-        $this->label($user, 'a', 1);
-        $this->label($user, 'A', 2);
+        $this->persistLabel($user, 'b', 0);
+        $this->persistLabel($user, 'a', 1);
+        $this->persistLabel($user, 'A', 2);
 
         $this->ordering()->orderRestored($user, []);
 
@@ -101,7 +103,7 @@ final class LabelOrderingTest extends DbTestCase
     public function testOrderRestoredCreatesAListedNameTheAccountLacks(): void
     {
         $user = $this->user('label-restored-new@example.com');
-        $this->label($user, 'Old', 0);
+        $this->persistLabel($user, 'Old', 0);
 
         $this->ordering()->orderRestored($user, ['New', 'Old']);
 
@@ -111,13 +113,24 @@ final class LabelOrderingTest extends DbTestCase
     public function testOrderRestoredResolvesARepeatedOrCaseShiftedNameToOneLabelAtItsFirstPlace(): void
     {
         $user = $this->user('label-restored-repeat@example.com');
-        $this->label($user, 'Work', 0);
-        $this->label($user, 'Home', 1);
+        $this->persistLabel($user, 'Work', 0);
+        $this->persistLabel($user, 'Home', 1);
 
         $this->ordering()->orderRestored($user, ['Home', 'work', 'HOME', 'Work']);
 
         self::assertSame(['Home', 'Work', 'Read later'], $this->reloadedNames($user));
         self::assertSame([0, 1, 2], $this->reloadedPositions($user));
+    }
+
+    public function testOrderRestoredSortsTheRestByTheirLowercasedNonAsciiNames(): void
+    {
+        $user = $this->user('label-restored-unicode@example.com');
+        $this->persistLabel($user, 'äb', 0);
+        $this->persistLabel($user, 'Äpfel', 1);
+
+        $this->ordering()->orderRestored($user, []);
+
+        self::assertSame(['Read later', 'äb', 'Äpfel'], $this->reloadedNames($user));
     }
 
     /** @return list<string> */
@@ -140,16 +153,6 @@ final class LabelOrderingTest extends DbTestCase
             static fn (Label $label): int => $label->getPosition(),
             $this->labels()->findForUser($user->requireId()),
         );
-    }
-
-    private function label(User $user, string $name, int $position): Label
-    {
-        $label = new Label($user, $name);
-        $label->setPosition($position);
-        $this->entityManager->persist($label);
-        $this->entityManager->flush();
-
-        return $label;
     }
 
     private function ordering(): LabelOrdering
