@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 final class PageHeadFetcherTest extends TestCase
 {
@@ -161,6 +162,26 @@ final class PageHeadFetcherTest extends TestCase
         }
 
         self::assertSame([8.0, 5.0, 2.0], $maxDurations);
+    }
+
+    public function testAHeadRedirectedToAReturnToInterstitialThrows(): void
+    {
+        $fetcher = $this->fetcher([
+            new MockResponse('', [
+                'http_code' => Response::HTTP_FOUND,
+                'response_headers' => [
+                    'location' => 'https://example.com/consent?from=https%3A%2F%2Fexample.com%2Farticle',
+                ],
+            ]),
+            new MockResponse(
+                '<html lang="en"><body><h1>Accept cookies</h1></body></html>',
+                ['http_code' => Response::HTTP_OK],
+            ),
+        ]);
+
+        $this->expectException(PageFetchException::class);
+        $this->expectExceptionMessage('return-to interstitial');
+        $fetcher->fetch('https://example.com/article');
     }
 
     public function testAHeadOfAPrivateAddressIsRefused(): void
