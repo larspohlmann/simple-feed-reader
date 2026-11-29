@@ -393,7 +393,7 @@ final class MastodonNotificationContextSourceTest extends TestCase
 
         self::assertSame(['GET ' . self::STATUSES . 'id[]=4000'], $http->requestLines());
         self::assertNotNull($subjects['1']->keys->answeredHash);
-        self::assertSame($subjects['1']->keys->answeredHash, $subjects['1']->keys->rootHash);
+        self::assertNull($subjects['1']->keys->rootHash);
     }
 
     public function testAnUnreachableHostStopsTheRemainingRootLookups(): void

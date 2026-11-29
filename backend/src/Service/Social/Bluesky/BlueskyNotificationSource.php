@@ -137,12 +137,11 @@ final readonly class BlueskyNotificationSource implements NotificationSourceInte
         }
         $profileUrl = BlueskyWeb::profileUrl($did);
         $references = BlueskyReplyReferences::fromRecord($entry->node('record'), $kind);
-        $keys = self::buildKeys(
-            $entry,
-            $kind,
-            $remoteId,
+        $likedPost = self::likedPost($entry, $kind);
+        $keys = $kind === SocialNotificationKind::Follow ? new NotificationPostKeys() : self::buildKeys(
+            $likedPost ?? $remoteId,
             $references,
-            $references->threadRootId ?? self::findLikedThreadRoot($entry, $kind, $likedPosts),
+            $references->threadRootId ?? self::findLikedThreadRoot($likedPost, $likedPosts),
         );
 
         return new FetchedNotificationModel(
@@ -157,18 +156,12 @@ final readonly class BlueskyNotificationSource implements NotificationSourceInte
     }
 
     private static function buildKeys(
-        JsonNodeModel $entry,
-        SocialNotificationKind $kind,
-        string $remoteId,
+        string $subjectUri,
         ContextReferenceModel $references,
         ?string $threadRootUri,
     ): NotificationPostKeys {
-        if ($kind === SocialNotificationKind::Follow) {
-            return new NotificationPostKeys();
-        }
-
         return new NotificationPostKeys(
-            BlueskyPostKey::parseKey(self::likedPost($entry, $kind) ?? $remoteId)?->keyHash(),
+            BlueskyPostKey::parseKey($subjectUri)?->keyHash(),
             BlueskyPostKey::parseKey($references->answeredId)?->keyHash(),
             BlueskyPostKey::parseKey($threadRootUri)?->keyHash(),
         );
@@ -227,17 +220,13 @@ final readonly class BlueskyNotificationSource implements NotificationSourceInte
     }
 
     /** @param array<string, JsonNodeModel> $likedPosts */
-    private static function findLikedThreadRoot(
-        JsonNodeModel $entry,
-        SocialNotificationKind $kind,
-        array $likedPosts,
-    ): ?string {
-        $postUri = self::likedPost($entry, $kind);
+    private static function findLikedThreadRoot(?string $postUri, array $likedPosts): ?string
+    {
+        if ($postUri === null || !isset($likedPosts[$postUri])) {
+            return null;
+        }
 
-        return $postUri === null
-            ? null
-            : ($likedPosts[$postUri] ?? JsonNodeModel::fromValue(null))
-                ->node('record')->node('reply')->node('root')->string('uri');
+        return $likedPosts[$postUri]->node('record')->node('reply')->node('root')->string('uri');
     }
 
     private static function likedPost(JsonNodeModel $entry, SocialNotificationKind $kind): ?string
