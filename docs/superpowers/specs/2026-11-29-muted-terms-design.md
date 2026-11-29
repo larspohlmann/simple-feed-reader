@@ -137,8 +137,9 @@ or carries one of the user's labels, plus a native SQL twin for the native queri
   unmuted copies. Without it a muted lowest-id copy takes the group's slot and the unmuted share vanishes with
   it;
 - in every count shown to the user, totals included, not just unread: `SubscriptionEntryCountRepository`,
-  `SubscribedEntryCountRepository`, saved-search `memberCountsBySavedSearch`, label counts and the trending
-  story tallies;
+  saved-search `memberCountsBySavedSearch`, label counts and the trending story tallies.
+  `SubscribedEntryCountRepository` stays unfiltered, because it is the restore's storage ceiling and not a
+  displayed count;
 - next to every `InclusionScopeDql::restrict` call that the scope predicates do not already cover:
   `UnreadCountRepository::allItems`, `YourStreamEntryRepository::applyMembership`,
   `RecommendationItemRepository`, `RecommendationCandidateRepository` (so For you never spends a slot on a

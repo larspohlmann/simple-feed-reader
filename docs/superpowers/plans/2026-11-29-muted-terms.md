@@ -113,6 +113,38 @@ Transloco (de/en/fr/es), PHPUnit 12, Jest, Playwright.
   No new line kind, footer count or reader change is needed.
 - **Re-match = delete then match.** `MutedEntryMatcher::rematch()` drops the rows of the rewritten entries and
   matches them again, so a rewrite that removes the matching text unmutes.
+- **`applyIds` carries no muted predicate.** The liked count shares it, and liked entries are exempt anyway. The
+  search read through ids is muted in the `rowsByIdsForUser` closure instead.
+- **`MutedEntryDql::buildNotMuted($entryAlias)` takes no state alias.** The exemptions join their own state rows
+  under `exempt…` aliases, so the caller's state join is never needed.
+- **The `unread` predicate stays untouched.** Unread is a per-entry state; the muted predicate sits beside it in
+  the scope, not inside it.
+
+## Decisions taken during execution
+
+- **Left unfiltered on purpose:**
+  - `SubscribedEntryCountRepository`, because it is the restore's storage ceiling and muted entries still take space.
+  - Activity statistics (`EntryStateRepository::readCountsByFeed`, `SubscriptionActivityRepository`), because
+    they report reading, not what a list shows.
+  - `TrendingEntryRepository`, because it is shared clustering input.
+- **Mark-read:**
+  - The feed, folder and All watermark may mark muted entries read, since a watermark means "everything up to here".
+  - Search mark-read and For you mark-all-read skip muted entries, because they act on what the list shows.
+- **The viewed history hides muted entries.**
+- **The muted page is a full-screen overlay at `?muted=1`**, in the Trending-story layer pattern. It is a plain
+  list with no planner, and the list beneath stays mounted. It reaches story-overlay parity through a narrow
+  patch (swipe-back, app-bar tap, open row), not a shared covering-layer rework (Lars).
+- **Row completion** (`POST /api/entries/complete`) reads through `findCompletionRowsForUser`, which neither hides
+  muted rows nor collapses copies, so muted favorites and muted-page rows complete.
+- **Backup:** terms ride on the account line through a new `AccountLineSource`, which keeps the exporter under
+  its parameter limit (Lars). A restore matches every term again; `muted_entry` is never backed up.
+- **Subscribing** walks each subscribed feed's own entries by keyset and matches all of the user's terms per
+  batch. A single `feed IN (…)` query sorted every remaining row of every feed on each batch. Bulk subscribe walks
+  only the feeds that already existed.
+- **Removing a term** reads only the matched fields of its former entries, and does no work when no term remains.
+- **The muted count** short-circuits on users with no `muted_entry` row and counts on a slim scope query.
+- **A text rewrite** (share link cards, Bluesky post enrichment) goes through `RewrittenEntries`, which indexes
+  and re-matches the entry in one call. Transcripts are not matched, because the spec leaves them out.
 
 ## Review Focus
 
