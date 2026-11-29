@@ -10,7 +10,6 @@ use App\Service\Content\Comments\CommentBodyRenderer;
 use App\Service\Content\Comments\Pass\LemmyThread;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
-use App\Service\Outbound\Fetch\Model\ApiResponseModel;
 use App\Service\Social\Lemmy\Model\LemmyPostAttemptModel;
 use App\Service\Social\Lemmy\Support\LemmyPostLimits;
 use App\Service\Social\Publishing\Exception\SocialPostCommunityMissingException;
@@ -27,6 +26,7 @@ use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialWriteOutcomeUnknownException;
 use App\Service\Social\Social\Model\PostDeletion;
+use App\Service\Social\Social\Model\SocialPostModel;
 use App\Service\Social\Social\PostDeleter\PostDeleterInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -52,7 +52,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
             throw new SocialPostRefusedException(self::NO_QUOTES);
         }
         if (null !== $publication->inReplyTo) {
-            return $this->publishComment($account, $publication);
+            return $this->publishComment($account, $publication, $publication->inReplyTo);
         }
 
         $payload = self::buildPostPayload($publication);
@@ -64,7 +64,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
             return $this->awaitLanded($account, $attempt) ?? throw $unknown;
         }
 
-        return self::requirePublishedPost($answer, 'post_view', 'post');
+        return self::requirePublishedPost(JsonNodeModel::fromValue($answer->json()), 'post_view', 'post');
     }
 
     private function awaitLanded(SocialAccount $account, LemmyPostAttemptModel $attempt): ?PublishedPostModel
@@ -88,18 +88,22 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
         throw new SocialPostRefusedException('Deleting a Lemmy comment is not supported here.');
     }
 
-    private function publishComment(SocialAccount $account, PublicationModel $publication): PublishedPostModel
-    {
+    private function publishComment(
+        SocialAccount $account,
+        PublicationModel $publication,
+        SocialPostModel $target,
+    ): PublishedPostModel {
         $draft = $publication->draft;
         self::guardLength($draft->text, LemmyPostLimits::MAX_CHARACTERS, 'A Lemmy comment holds %d characters.');
-        $answer = $this->lemmy->post($account, '/api/v3/comment', self::buildCommentPayload($publication));
-        $published = self::requirePublishedPost($answer, 'comment_view', 'comment');
+        $answer = $this->lemmy->post($account, '/api/v3/comment', self::buildCommentPayload($target, $draft));
+        $root = JsonNodeModel::fromValue($answer->json());
+        $published = self::requirePublishedPost($root, 'comment_view', 'comment');
         if (null === $publication->thread) {
             return $published;
         }
 
         $comment = new LemmyThread($publication->thread->authorUrl, $this->bodies, true)
-            ->comments([JsonNodeModel::fromValue($answer->json())->node('comment_view')])[0] ?? null;
+            ->comments([$root->node('comment_view')])[0] ?? null;
 
         return null === $comment ? $published : $published->withComment($comment);
     }
@@ -150,12 +154,12 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
     }
 
     private static function requirePublishedPost(
-        ApiResponseModel $answer,
+        JsonNodeModel $answer,
         string $view,
         string $object,
     ): PublishedPostModel {
         $address = AbsoluteHttpUrl::keepIfHttps(
-            JsonNodeModel::fromValue($answer->json())->node($view)->node($object)->string('ap_id'),
+            $answer->node($view)->node($object)->string('ap_id'),
         ) ?? throw new SocialNetworkUnreachableException(
             sprintf('Lemmy took the %s but named no address for it.', $object),
         );
@@ -164,10 +168,8 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
     }
 
     /** @return array<string, string|int> */
-    private static function buildCommentPayload(PublicationModel $publication): array
+    private static function buildCommentPayload(SocialPostModel $target, PostDraftModel $draft): array
     {
-        $target = $publication->inReplyTo ?? throw new \LogicException('A comment answers a post.');
-        $draft = $publication->draft;
         $comment = ['content' => $draft->text, 'post_id' => (int) $target->postId];
         if (null !== $target->commentId) {
             $comment['parent_id'] = (int) $target->commentId;
