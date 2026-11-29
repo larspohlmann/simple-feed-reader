@@ -14,6 +14,7 @@ use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\ImageRendition;
 use App\Entity\Label;
+use App\Entity\LabelStyle;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\PostCommunity;
@@ -1534,6 +1535,25 @@ final class EntryControllerTest extends ApiTestCase
         self::assertSame([], $oldest['labels']);
     }
 
+    public function testListRowLabelsCarryTheirStyle(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('e-list-label-style@example.com');
+        $entry = $this->entryWithGuid($this->seedFeedWithEntries($user, 1), 'g1');
+        $label = $this->labelNamed($user, 'Recipes');
+        $label->restyle(new LabelStyle('#ff8800', 'restaurant'));
+        $this->attachLabel($entry, $label);
+
+        $client->request('GET', '/api/entries', server: $headers);
+
+        [$row] = $this->entriesOf($client);
+        self::assertIsArray($row);
+        self::assertSame(
+            [['id' => $label->requireId(), 'name' => 'Recipes', 'color' => '#ff8800', 'icon' => 'restaurant']],
+            $row['labels'],
+        );
+    }
+
     public function testAnotherUsersLabelsNeverShow(): void
     {
         $client = self::createClient();
@@ -1563,7 +1583,10 @@ final class EntryControllerTest extends ApiTestCase
         $decoded = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertIsArray($decoded);
         self::assertIsArray($decoded['entry']);
-        self::assertSame([['id' => $label->requireId(), 'name' => 'Read later']], $decoded['entry']['labels']);
+        self::assertSame(
+            [['id' => $label->requireId(), 'name' => 'Read later', 'color' => null, 'icon' => null]],
+            $decoded['entry']['labels'],
+        );
     }
 
     private function attachLabel(Entry $entry, Label $label): void

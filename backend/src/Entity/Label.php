@@ -32,6 +32,12 @@ final class Label implements PositionedInterface
     #[ORM\Column(options: ['default' => 0])]
     private int $position = 0;
 
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $color = null;
+
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $icon = null;
+
     public function __construct(User $user, string $name)
     {
         $this->user = $user;
@@ -66,5 +72,16 @@ final class Label implements PositionedInterface
     public function rename(string $name): void
     {
         $this->name = $name;
+    }
+
+    public function getStyle(): LabelStyle
+    {
+        return new LabelStyle($this->color, $this->icon);
+    }
+
+    public function restyle(LabelStyle $style): void
+    {
+        $this->color = $style->color;
+        $this->icon = $style->icon;
     }
 }

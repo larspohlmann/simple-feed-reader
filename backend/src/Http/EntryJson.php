@@ -49,7 +49,7 @@ use App\Service\Foundation\Url\Support\YouTubeUrl;
  *   share: 'link'|'media'|'quote'|null,
  *   quote: QuoteRow|null,
  *   savedSearches: list<array{id: int, slug: string, term: string}>,
- *   labels: list<array{id: int, name: string}>, pending: bool,
+ *   labels: list<array{id: int, name: string, color: ?string, icon: ?string}>, pending: bool,
  *   social: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
  *   myVote: int|null, community: array{name: string, url: string}|null,
  *   duplicates: list<array<string, mixed>>,

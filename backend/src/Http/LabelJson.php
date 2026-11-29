@@ -10,15 +10,25 @@ use App\Service\Library\Label\Model\LabelTallyModel;
 
 final class LabelJson
 {
-    /** @return array{id: int, name: string} */
+    /** @return array{id: int, name: string, color: ?string, icon: ?string} */
     public static function one(Label $label): array
     {
-        return ['id' => $label->requireId(), 'name' => $label->getName()];
+        $style = $label->getStyle();
+
+        return [
+            'id' => $label->requireId(),
+            'name' => $label->getName(),
+            'color' => $style->color,
+            'icon' => $style->icon,
+        ];
     }
 
     /**
      * @return array{
-     *   labels: list<array{id: int, name: string, favoriteCount: int, keptCount: int, articleCount: int}>,
+     *   labels: list<array{
+     *     id: int, name: string, color: ?string, icon: ?string,
+     *     favoriteCount: int, keptCount: int, articleCount: int
+     *   }>,
      *   unlabeled: array{favoriteCount: int, keptCount: int}
      * }
      */
@@ -29,6 +39,8 @@ final class LabelJson
                 static fn (LabelTallyModel $tally): array => [
                     'id' => $tally->id,
                     'name' => $tally->name,
+                    'color' => $tally->style->color,
+                    'icon' => $tally->style->icon,
                     'favoriteCount' => $tally->favoriteCount,
                     'keptCount' => $tally->keptCount,
                     'articleCount' => $tally->articleCount,

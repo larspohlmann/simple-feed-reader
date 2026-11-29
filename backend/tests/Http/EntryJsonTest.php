@@ -627,7 +627,7 @@ final class EntryJsonTest extends TestCase
     {
         $card = new LinkCardContent('https://i.example/chart', 'Chart', null, null, 'i.example');
         $savedSearch = ['id' => 3, 'slug' => '3-climate', 'term' => 'climate'];
-        $label = ['id' => 7, 'name' => 'Read later'];
+        $label = ['id' => 7, 'name' => 'Read later', 'color' => '#ff8800', 'icon' => 'bookmark'];
         $row = new EntryListRow(
             $this->entryTitled('Enriched'),
             new EntryListRowSubscription(1, 'Source'),

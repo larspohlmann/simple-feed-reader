@@ -83,7 +83,10 @@ final class LabelControllerTest extends ApiTestCase
 
         $renamed = $this->send($client, 'PATCH', '/api/labels/' . $readLaterId, $headers, ['name' => 'READ LATER']);
         self::assertResponseIsSuccessful();
-        self::assertSame(['label' => ['id' => $readLaterId, 'name' => 'READ LATER']], $renamed);
+        self::assertSame(
+            ['label' => ['id' => $readLaterId, 'name' => 'READ LATER', 'color' => null, 'icon' => null]],
+            $renamed,
+        );
 
         $this->send($client, 'PATCH', '/api/labels/' . $workId, $headers, ['name' => str_repeat('a', 61)]);
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -91,6 +94,99 @@ final class LabelControllerTest extends ApiTestCase
         $conflict = $this->send($client, 'PATCH', '/api/labels/' . $workId, $headers, ['name' => 'read later']);
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('label_name_taken', $conflict['type']);
+    }
+
+    public function testUpdateStoresColourAndIcon(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-style@example.com'));
+        $labelId = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+        $style = ['name' => 'Recipes', 'color' => '#ff8800', 'icon' => 'restaurant'];
+
+        $updated = $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, $style);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['label' => ['id' => $labelId] + $style], $updated);
+        $listed = $this->send($client, 'GET', '/api/labels', $headers);
+        self::assertIsArray($listed['labels']);
+        self::assertSame($this->tally($labelId, 'Recipes', 0, 0, 0, '#ff8800', 'restaurant'), $listed['labels'][0]);
+    }
+
+    public function testUpdateWithoutStyleClearsIt(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-style-clear@example.com'));
+        $labelId = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+        $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, [
+            'name' => 'Recipes',
+            'color' => '#ff8800',
+            'icon' => 'restaurant',
+        ]);
+
+        $cleared = $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, ['name' => 'Recipes']);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['label' => ['id' => $labelId, 'name' => 'Recipes', 'color' => null, 'icon' => null]],
+            $cleared,
+        );
+    }
+
+    #[DataProvider('malformedStyles')]
+    public function testUpdateRejectsMalformedStyle(string $field, string $value): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-style-bad@example.com'));
+        $labelId = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+
+        $payload = ['name' => 'Recipes', $field => $value];
+        $problem = $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, $payload);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertIsArray($problem['errors']);
+        self::assertArrayHasKey($field, $problem['errors']);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function malformedStyles(): iterable
+    {
+        yield 'colour name' => ['color', 'orange'];
+        yield 'short hex' => ['color', '#ff88'];
+        yield 'capitalised icon' => ['icon', 'Restaurant'];
+        yield 'icon with a space' => ['icon', 'rest aurant'];
+    }
+
+    public function testTakenNameLeavesTheStyleUntouched(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-style-taken@example.com'));
+        $this->send($client, 'POST', '/api/labels', $headers, ['name' => 'Work']);
+        $labelId = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+
+        $conflict = $this->send($client, 'PATCH', '/api/labels/' . $labelId, $headers, [
+            'name' => 'work',
+            'color' => '#ff8800',
+            'icon' => 'restaurant',
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('label_name_taken', $conflict['type']);
+        $listed = $this->send($client, 'GET', '/api/labels', $headers);
+        self::assertIsArray($listed['labels']);
+        self::assertSame($this->tally($labelId, 'Read later', 0, 0, 0), $listed['labels'][0]);
+    }
+
+    public function testNewLabelHasNoStyle(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-style-new@example.com'));
+
+        $created = $this->send($client, 'POST', '/api/labels', $headers, ['name' => 'X']);
+
+        self::assertSame(
+            ['label' => ['id' => $this->createdLabelId($created), 'name' => 'X', 'color' => null, 'icon' => null]],
+            $created,
+        );
     }
 
     public function testForeignLabelIsNotFound(): void
@@ -312,12 +408,21 @@ final class LabelControllerTest extends ApiTestCase
         return (int) $count;
     }
 
-    /** @return array<string, int|string> */
-    private function tally(int $id, string $name, int $favorites, int $kept, int $articles): array
-    {
+    /** @return array<string, int|string|null> */
+    private function tally(
+        int $id,
+        string $name,
+        int $favorites,
+        int $kept,
+        int $articles,
+        ?string $color = null,
+        ?string $icon = null,
+    ): array {
         return [
             'id' => $id,
             'name' => $name,
+            'color' => $color,
+            'icon' => $icon,
             'favoriteCount' => $favorites,
             'keptCount' => $kept,
             'articleCount' => $articles,

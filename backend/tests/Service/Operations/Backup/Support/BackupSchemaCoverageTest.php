@@ -368,6 +368,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
         ],
         Label::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
+            'color' => self::LABEL_STYLE_BACKUP_NOT_YET_WIRED,
+            'icon' => self::LABEL_STYLE_BACKUP_NOT_YET_WIRED,
         ],
     ];
 
@@ -404,6 +406,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
      */
     private const string SECTION_INSTANCE_SCOPED = '### 6.1';
     private const string SECTION_WHOLLY_DROPPED = '### 6.2';
+    private const string LABEL_STYLE_BACKUP_NOT_YET_WIRED = 'The backup format does not carry a label\'s colour '
+        . 'and icon yet (#2646); a restored label starts unstyled.';
     private const string SECTION_DROPPED_FIELDS = '### 6.3';
     private const string SECTION_NEVER_WRITTEN = '## 7.';
 

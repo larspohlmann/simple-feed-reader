@@ -8,6 +8,7 @@ use App\Entity\Label;
 use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\Exception\LabelNameTakenException;
+use App\Service\Library\Label\Model\LabelChangeModel;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -38,14 +39,16 @@ final readonly class LabelEditor
         });
     }
 
-    public function rename(Label $label, string $name): void
+    public function edit(Label $label, LabelChangeModel $change): void
     {
-        $this->nameLock->hold($label->getUser(), function () use ($label, $name): void {
-            if ($this->labels->existsForUserAndName($label->getUser()->requireId(), $name, $label->requireId())) {
+        $this->nameLock->hold($label->getUser(), function () use ($label, $change): void {
+            $userId = $label->getUser()->requireId();
+            if ($this->labels->existsForUserAndName($userId, $change->name, $label->requireId())) {
                 throw new LabelNameTakenException();
             }
 
-            $label->rename($name);
+            $label->rename($change->name);
+            $label->restyle($change->style);
             $this->flushUnlessNameTaken();
         });
     }
