@@ -177,10 +177,17 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         $this->postReply($client, $this->persistLemmyPost($user), ['text' => 'Hello **there**']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $payload = $this->payload($client);
+        self::assertSame('https://lemmy.example/comment/9001', $payload['address']);
+        self::assertSame('https://lemmy.example/comment/9001', $payload['url']);
+        $comment = self::arrayAt($payload, 'comment');
+        self::assertSame('Ada', $comment['author']);
         self::assertSame(
-            ['address' => 'https://lemmy.example/comment/9001', 'url' => 'https://lemmy.example/comment/9001'],
-            $this->payload($client),
+            ['address' => 'https://lemmy.example/comment/9001', 'myVote' => 1, 'canReply' => true],
+            $comment['vote'],
         );
+        self::assertSame(1, $comment['score']);
+        self::assertNull($comment['post']);
         self::assertSame('{"content":"Hello **there**","post_id":42}', $this->http->requests[1]['body']);
     }
 
@@ -259,6 +266,17 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         self::assertNull($cache->find($key));
     }
 
+    /**
+     * @param array<array-key, mixed> $parent
+     * @return array<array-key, mixed>
+     */
+    private static function arrayAt(array $parent, string $key): array
+    {
+        self::assertIsArray($parent[$key]);
+
+        return $parent[$key];
+    }
+
     private static function lemmyFixture(string $name): MockResponse
     {
         return new MockResponse((string) file_get_contents(self::LEMMY_FIXTURES . $name));
@@ -270,7 +288,23 @@ final class EntrySocialPostControllerTest extends ApiTestCase
             self::SEARCH => self::statuses(['id' => '110']),
             self::INSTANCE => new MockResponse('{}'),
             self::STATUSES => new MockResponse(json_encode(
-                ['id' => '200', 'uri' => self::REPLY, 'url' => 'https://mastodon.example/@alice/200'],
+                [
+                    'id' => '200',
+                    'uri' => self::REPLY,
+                    'url' => 'https://mastodon.example/@alice/200',
+                    'created_at' => '2026-11-30T10:00:00.000Z',
+                    'content' => '<p>Thanks</p>',
+                    'visibility' => 'unlisted',
+                    'favourites_count' => 0,
+                    'reblogs_count' => 0,
+                    'replies_count' => 0,
+                    'account' => [
+                        'acct' => 'alice',
+                        'display_name' => 'Alice',
+                        'url' => 'https://mastodon.example/@alice',
+                        'avatar' => 'https://mastodon.example/a.png',
+                    ],
+                ],
                 \JSON_THROW_ON_ERROR,
             )),
         ]);
@@ -285,10 +319,21 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        self::assertSame(
-            ['address' => self::REPLY, 'url' => 'https://mastodon.example/@alice/200'],
-            $this->payload($client),
-        );
+        $payload = $this->payload($client);
+        self::assertSame(self::REPLY, $payload['address']);
+        self::assertSame('https://mastodon.example/@alice/200', $payload['url']);
+        $comment = self::arrayAt($payload, 'comment');
+        self::assertSame('Alice', $comment['author']);
+        self::assertSame('@alice@mastodon.example', $comment['authorHandle']);
+        self::assertSame('https://mastodon.example/@alice', $comment['authorUrl']);
+        self::assertSame('https://mastodon.example/a.png', $comment['authorAvatarUrl']);
+        self::assertFalse($comment['byEntryAuthor']);
+        self::assertSame(0, $comment['depth']);
+        $post = self::arrayAt($comment, 'post');
+        self::assertSame(self::REPLY, $post['address']);
+        self::assertTrue($post['isOwn']);
+        self::assertFalse($post['isLiked']);
+        self::assertSame(0, self::arrayAt($post, 'counts')['likes']);
         self::assertSame([self::SEARCH, self::INSTANCE, self::STATUSES], $this->routesAsked());
         self::assertSame([
             'status' => '@gargron@mastodon.social Thanks',
@@ -406,6 +451,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
             ['address' => self::QUOTE, 'url' => 'https://mastodon.example/@alice/201'],
             $this->payload($client),
         );
+        self::assertSame(['address', 'url'], array_keys($this->payload($client)));
         self::assertSame(
             ['status' => 'Worth reading', 'quoted_status_id' => '110'],
             json_decode($this->http->requests[2]['body'], true),

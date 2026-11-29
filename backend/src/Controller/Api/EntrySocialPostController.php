@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Http\ComposerContextJson;
 use App\Http\PostDeletionJson;
 use App\Http\PublishedPostJson;
+use App\Http\PublishedReplyJson;
 use App\Repository\EntryListRepository;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
 use App\Service\Social\Publishing\Model\ComposerKind;
@@ -31,6 +32,7 @@ final readonly class EntrySocialPostController
     public function __construct(
         private EntryListRepository $entryList,
         private SocialResponses $responses,
+        private PublishedReplyJson $publishedReplyJson,
         private OwnPostDeletion $ownPosts,
         private OwnReplyDeletion $ownReplies,
         private RateLimitGuard $rateLimitGuard,
@@ -85,7 +87,7 @@ final readonly class EntrySocialPostController
             $request->toPublication(),
         );
 
-        return new JsonResponse(PublishedPostJson::from($published), Response::HTTP_CREATED);
+        return new JsonResponse($this->publishedReplyJson->from($published), Response::HTTP_CREATED);
     }
 
     #[Route('/{id}/social/quotes', name: 'api_entries_social_quote', methods: ['POST'], requirements: ['id' => '\d+'])]
