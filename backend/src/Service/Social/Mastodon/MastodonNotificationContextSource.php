@@ -14,6 +14,7 @@ use App\Service\Social\Mastodon\Support\MastodonStatusKey;
 use App\Service\Social\Notification\Model\FetchedNotificationModel;
 use App\Service\Social\Notification\NotificationContextSource\NotificationContextSourceInterface;
 use App\Service\Social\Notification\Support\Excerpt;
+use App\Service\Social\Social\Exception\SocialNetworkThrottledException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostNotFoundException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
@@ -35,16 +36,83 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
         foreach (array_chunk(self::answeredIds($fresh), self::STATUSES_PER_CALL) as $ids) {
             $statuses += $this->findStatuses($account, $ids);
         }
+        $rootHashes = $this->findRootHashes($account, $fresh);
 
         $subjects = [];
         foreach ($fresh as $row) {
-            $subject = self::findAnsweredSubject($row, $statuses);
+            $subject = self::withRootKey(
+                self::findAnsweredSubject($row, $statuses),
+                $row,
+                self::findRootHash($rootHashes, $row),
+            );
             if ($subject !== null) {
                 $subjects[$row->remoteId] = $subject;
             }
         }
 
         return $subjects;
+    }
+
+    private static function withRootKey(
+        ?NotificationSubject $answered,
+        FetchedNotificationModel $row,
+        ?string $rootHash,
+    ): ?NotificationSubject {
+        if ($rootHash === null) {
+            return $answered;
+        }
+        $subject = $answered ?? $row->subject;
+
+        return $subject->withKeys($subject->keys->withRoot($rootHash));
+    }
+
+    /** @param array<string, string> $rootHashes */
+    private static function findRootHash(array $rootHashes, FetchedNotificationModel $row): ?string
+    {
+        $threadMemberId = $row->references->threadMemberId;
+
+        return $threadMemberId === null ? null : ($rootHashes[$threadMemberId] ?? null);
+    }
+
+    /**
+     * @param list<FetchedNotificationModel> $rows
+     * @return array<string, string> root key hash by thread member id
+     */
+    private function findRootHashes(SocialAccount $account, array $rows): array
+    {
+        $hashes = [];
+        foreach (self::threadMemberIds($rows) as $id) {
+            try {
+                $answer = $this->mastodon->askAboutPost($account, '/api/v1/statuses/' . rawurlencode($id) . '/context');
+            } catch (SocialNetworkThrottledException) {
+                break;
+            } catch (
+                SocialPostNotFoundException | SocialPostRefusedException | SocialTokenScopeMissingException
+                | SocialNetworkUnreachableException
+            ) {
+                continue;
+            }
+
+            $hash = MastodonStatusKey::parseStatusKey(JsonNodeModel::fromValue($answer->json())->first('ancestors'))
+                ?->keyHash();
+            if ($hash !== null) {
+                $hashes[$id] = $hash;
+            }
+        }
+
+        return $hashes;
+    }
+
+    /**
+     * @param list<FetchedNotificationModel> $rows
+     * @return list<string>
+     */
+    private static function threadMemberIds(array $rows): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map(static fn (FetchedNotificationModel $row): ?string => $row->references->threadMemberId, $rows),
+            static fn (?string $id): bool => $id !== null,
+        )));
     }
 
     /**

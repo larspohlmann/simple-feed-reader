@@ -9,6 +9,7 @@ final readonly class ContextReferenceModel
     public function __construct(
         public ?string $answeredId = null,
         public ?string $threadRootId = null,
+        public ?string $threadMemberId = null,
     ) {
     }
 }

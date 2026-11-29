@@ -188,6 +188,36 @@ final class MastodonNotificationSourceTest extends TestCase
         self::assertSame('quoting', $quote->subject->excerpt);
     }
 
+    public function testALikeOnYourCommentNamesItsStatusAsThreadMember(): void
+    {
+        $list = str_replace(
+            '"content": "<p>First post</p><p>second para</p>",',
+            '"content": "<p>First post</p><p>second para</p>", "in_reply_to_id": "100",',
+            $this->list(),
+            $patched,
+        );
+        self::assertSame(1, $patched);
+
+        $page = $this->source($this->http(listBody: $list))->fetch(SocialApiWiring::mastodonAccount());
+
+        self::assertSame('1100', $page->notifications[0]->references->threadMemberId);
+    }
+
+    public function testALikeOnYourTopLevelPostNamesNoThreadMember(): void
+    {
+        $page = $this->source($this->http())->fetch(SocialApiWiring::mastodonAccount());
+
+        self::assertNull($page->notifications[0]->references->threadMemberId);
+    }
+
+    public function testAReplyNamesItselfAsThreadMember(): void
+    {
+        $page = $this->source($this->http())->fetch(SocialApiWiring::mastodonAccount());
+
+        self::assertSame('4000', $page->notifications[2]->references->answeredId);
+        self::assertSame('5001', $page->notifications[2]->references->threadMemberId);
+    }
+
     /** @return iterable<string, array{string, int}> */
     public static function repliesOfYours(): iterable
     {
