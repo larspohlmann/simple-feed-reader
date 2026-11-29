@@ -410,6 +410,21 @@ describe('EntriesStore', () => {
       expect(store.mutedCount()).toBe(2);
     });
 
+    it('drops the count when the next list fails to load', () => {
+      store.load({ view: 'all', tag: 3 });
+      ctrl
+        .expectOne((request) => request.url === ENTRIES_URL)
+        .flush({ entries: [], nextCursor: null, mutedCount: 2 });
+
+      store.load({ view: 'all', tag: 4 });
+      expect(store.mutedCount()).toBe(2);
+      ctrl
+        .expectOne((request) => request.url === ENTRIES_URL)
+        .flush({ title: 'err' }, { status: 500, statusText: 'err' });
+
+      expect(store.mutedCount()).toBe(0);
+    });
+
     it('drops the count for a list that sends none', () => {
       store.load({ view: 'all', tag: 3 });
       ctrl
