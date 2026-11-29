@@ -208,6 +208,28 @@ describe('MutedTermsSectionComponent', () => {
       http.expectNone(URL);
     });
 
+    it('reloads the lists once when a poll shows matching has ended', () => {
+      mount([aTerm({ backfilling: true })]);
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush({ terms: [aTerm({ backfilling: true })] });
+      fixture.detectChanges();
+      expect(entries.reload).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush({ terms: [aTerm({ mutedCount: 9 })] });
+      fixture.detectChanges();
+      expect(entries.reload).toHaveBeenCalledTimes(1);
+      expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps polling after a failed poll while a term still backfills', () => {
+      mount([aTerm({ backfilling: true })]);
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush(null, { status: 502, statusText: 'Bad Gateway' });
+      fixture.detectChanges();
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush({ terms: [aTerm({ backfilling: true })] });
+    });
+
     it('stops polling once the component is destroyed', () => {
       mount([aTerm({ backfilling: true })]);
       fixture.destroy();

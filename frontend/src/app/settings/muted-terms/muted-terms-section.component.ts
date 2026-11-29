@@ -63,13 +63,15 @@ export class MutedTermsSectionComponent implements OnInit {
   protected readonly loadError = signal<string | null>(null);
   protected readonly addError = signal<string | null>(null);
   protected readonly adding = signal(false);
+  private readonly failedPolls = signal(0);
   protected readonly removingIds = signal<ReadonlySet<number>>(new Set());
   protected readonly canAdd = computed(() => this.text().trim() !== '' && !this.adding());
 
   constructor() {
     effect((onCleanup) => {
+      this.failedPolls();
       if (!this.terms().some((term) => term.backfilling)) return;
-      const timer = setTimeout(() => this.reloadTerms(), BACKFILL_POLL_MS);
+      const timer = setTimeout(() => this.pollTerms(), BACKFILL_POLL_MS);
       onCleanup(() => clearTimeout(timer));
     });
   }
@@ -134,6 +136,30 @@ export class MutedTermsSectionComponent implements OnInit {
         this.loadError.set(this.errorText(error));
       },
     });
+  }
+
+  private pollTerms(): void {
+    this.api.list().subscribe({
+      next: ({ terms }) => {
+        const finished = this.finishedBackfilling(terms);
+        this.terms.set(terms);
+        this.loadError.set(null);
+        if (finished) this.reloadLists();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.loadError.set(this.errorText(error));
+        this.failedPolls.update((count) => count + 1);
+      },
+    });
+  }
+
+  private finishedBackfilling(fresh: readonly MutedTermDto[]): boolean {
+    const backfillingIds = new Set(
+      this.terms()
+        .filter((term) => term.backfilling)
+        .map((term) => term.id),
+    );
+    return fresh.some((term) => !term.backfilling && backfillingIds.has(term.id));
   }
 
   protected isRemoving(term: MutedTermDto): boolean {
