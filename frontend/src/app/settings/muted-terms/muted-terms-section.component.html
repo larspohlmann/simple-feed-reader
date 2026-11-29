@@ -9,13 +9,13 @@
         [options]="kindChoices"
         [selected]="kind()"
         ariaLabelKey="settings.mutedTerms.title"
-        labelPrefix="settings.mutedTerms.kind"
+        labelPrefix="settings.mutedTerms.kind."
         (pick)="pickKind($event)"
       />
       <div class="add-line">
         <app-field
           class="add-field"
-          [label]="'settings.mutedTerms.kind' + kind() | transloco"
+          [label]="'settings.mutedTerms.kind.' + kind() | transloco"
           [error]="addError()"
         >
           <input
@@ -23,7 +23,7 @@
             data-testid="muted-term-input"
             autocomplete="off"
             autocapitalize="off"
-            [placeholder]="'settings.mutedTerms.placeholder' + kind() | transloco"
+            [placeholder]="'settings.mutedTerms.placeholder.' + kind() | transloco"
             [value]="text()"
             (input)="typeText($event)"
           />
@@ -59,12 +59,7 @@
             | transloco: { count: term.mutedCount }
         "
       >
-        <span class="kind-badge">{{
-          (term.kind === 'words'
-            ? 'settings.mutedTerms.kindWords'
-            : 'settings.mutedTerms.kindAccount'
-          ) | transloco
-        }}</span>
+        <span class="kind-badge">{{ 'settings.mutedTerms.kind.' + term.kind | transloco }}</span>
         <app-button
           variant="outline"
           size="sm"

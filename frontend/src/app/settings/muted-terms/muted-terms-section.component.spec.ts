@@ -272,6 +272,26 @@ describe('MutedTermsSectionComponent', () => {
         .flush({ terms: [aTerm({ backfilling: true }), aTerm({ id: 5, term: '(g+)' })] });
     });
 
+    it('lists a new term once when a poll already brought it', () => {
+      mount([aTerm({ backfilling: true })]);
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      const poll = http.expectOne(URL);
+      type('(g+)');
+      submit();
+      const added = aTerm({ id: 5, term: '(g+)', backfilling: true });
+      poll.flush({ terms: [aTerm({ backfilling: true }), added] });
+      http
+        .expectOne((request) => request.method === 'POST')
+        .flush({ term: added }, { status: 201, statusText: 'Created' });
+      fixture.detectChanges();
+      expect(rows().map((row) => row.textContent)).toEqual([
+        expect.stringContaining('crypto'),
+        expect.stringContaining('(g+)'),
+      ]);
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush({ terms: [aTerm(), aTerm({ id: 5, term: '(g+)' })] });
+    });
+
     it('lets a remove win over a poll still in flight', () => {
       mount([aTerm({ backfilling: true }), aTerm({ id: 7, term: 'ai' })]);
       jest.advanceTimersByTime(BACKFILL_POLL_MS);

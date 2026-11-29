@@ -210,18 +210,19 @@
     "mutedTerms": {
       "title": "Términos silenciados",
       "caption": "Las publicaciones que contienen una de estas palabras, o que vienen de una de estas cuentas, se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con etiqueta siempre se mantienen.",
-      "kindWords": "Palabras",
-      "kindAccount": "Cuenta",
-      "placeholderWords": "p. ej. (g+)",
-      "placeholderAccount": "p. ej. nombre@mastodon.social",
+      "kind": {
+        "words": "Palabras",
+        "account": "Cuenta"
+      },
+      "placeholder": {
+        "words": "p. ej. (g+)",
+        "account": "p. ej. nombre@mastodon.social"
+      },
       "add": "Silenciar",
       "remove": "Quitar",
       "hiddenCount": "Ocultos: {{count}}",
       "matching": "Buscando…",
-      "empty": "Aún no hay términos silenciados.",
-      "errorTaken": "Ese término ya está silenciado.",
-      "errorLimit": "Puedes silenciar hasta 100 términos.",
-      "errorHandle": "Eso no es un identificador de cuenta, como nombre@mastodon.social."
+      "empty": "Aún no hay términos silenciados."
     },
     "yourStream": {
       "title": "Tu flujo",
@@ -1175,6 +1176,9 @@
     }
   },
   "problem": {
+    "muted_term_taken": "Ese término ya está silenciado.",
+    "muted_term_limit_reached": "Puedes silenciar hasta 100 términos.",
+    "muted_term_not_a_handle": "Eso no es un identificador de cuenta, como nombre@mastodon.social.",
     "not_a_feed": "No se pudo leer ningún feed en esa dirección.",
     "feed_throttled": "Este sitio está limitando las solicitudes ahora mismo; espera un momento y vuelve a intentarlo.",
     "label_name_taken": "Ya tienes un rótulo con ese nombre."
@@ -2014,8 +2018,10 @@
     "muted": {
       "chip": "Silenciados: {{count}}",
       "title": "Silenciados en {{list}}",
-      "reasonWords": "Silenciado por «{{term}}»",
-      "reasonAccount": "Cuenta silenciada {{term}}",
+      "reason": {
+        "words": "Silenciado por «{{term}}»",
+        "account": "Cuenta silenciada {{term}}"
+      },
       "manage": "Gestionar términos silenciados",
       "empty": "Aquí ya no hay nada silenciado."
     }

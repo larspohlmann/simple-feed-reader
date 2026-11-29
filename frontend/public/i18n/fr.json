@@ -210,18 +210,19 @@
     "mutedTerms": {
       "title": "Termes masqués",
       "caption": "Les publications qui contiennent l'un de ces mots, ou qui viennent de l'un de ces comptes, sont masquées dans toutes les listes. Les favoris et les publications mises de côté, aimées, partagées ou avec un label restent toujours visibles.",
-      "kindWords": "Mots",
-      "kindAccount": "Compte",
-      "placeholderWords": "par ex. (g+)",
-      "placeholderAccount": "par ex. nom@mastodon.social",
+      "kind": {
+        "words": "Mots",
+        "account": "Compte"
+      },
+      "placeholder": {
+        "words": "par ex. (g+)",
+        "account": "par ex. nom@mastodon.social"
+      },
       "add": "Masquer",
       "remove": "Retirer",
       "hiddenCount": "Masqués : {{count}}",
       "matching": "Recherche en cours…",
-      "empty": "Aucun terme masqué pour l'instant.",
-      "errorTaken": "Ce terme est déjà masqué.",
-      "errorLimit": "Vous pouvez masquer jusqu'à 100 termes.",
-      "errorHandle": "Ce n'est pas un identifiant de compte, comme nom@mastodon.social."
+      "empty": "Aucun terme masqué pour l'instant."
     },
     "yourStream": {
       "title": "Votre fil",
@@ -1175,6 +1176,9 @@
     }
   },
   "problem": {
+    "muted_term_taken": "Ce terme est déjà masqué.",
+    "muted_term_limit_reached": "Vous pouvez masquer jusqu'à 100 termes.",
+    "muted_term_not_a_handle": "Ce n'est pas un identifiant de compte, comme nom@mastodon.social.",
     "not_a_feed": "Aucun flux n'a pu être lu à cette adresse.",
     "feed_throttled": "Ce site limite les requêtes en ce moment — patientez un instant et réessayez.",
     "label_name_taken": "Vous avez déjà un libellé portant ce nom."
@@ -2014,8 +2018,10 @@
     "muted": {
       "chip": "Masqués : {{count}}",
       "title": "Masqués dans {{list}}",
-      "reasonWords": "Masqué pour « {{term}} »",
-      "reasonAccount": "Compte masqué {{term}}",
+      "reason": {
+        "words": "Masqué pour « {{term}} »",
+        "account": "Compte masqué {{term}}"
+      },
       "manage": "Gérer les termes masqués",
       "empty": "Plus rien n'est masqué ici."
     }

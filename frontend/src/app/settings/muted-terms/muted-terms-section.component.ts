@@ -2,9 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
-  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -25,15 +25,7 @@ import { MutedTermDto, MutedTermsApi } from './muted-terms-api';
 
 export const BACKFILL_POLL_MS = 5000;
 
-type KindChoice = 'Words' | 'Account';
-
-const KIND_CHOICES: readonly KindChoice[] = ['Words', 'Account'];
-const KIND_OF_CHOICE: Record<KindChoice, MutedTermKind> = { Words: 'words', Account: 'account' };
-const ERROR_KEYS: Record<string, string> = {
-  muted_term_taken: 'settings.mutedTerms.errorTaken',
-  muted_term_limit_reached: 'settings.mutedTerms.errorLimit',
-  muted_term_not_a_handle: 'settings.mutedTerms.errorHandle',
-};
+const KIND_CHOICES: readonly MutedTermKind[] = ['words', 'account'];
 
 @Component({
   selector: 'app-muted-terms-section',
@@ -58,32 +50,37 @@ export class MutedTermsSectionComponent implements OnInit {
   private readonly i18n = inject(TranslocoService);
 
   protected readonly kindChoices = KIND_CHOICES;
-  protected readonly kind = signal<KindChoice>('Words');
+  protected readonly kind = signal<MutedTermKind>('words');
   protected readonly text = signal('');
   protected readonly terms = signal<MutedTermDto[]>([]);
   protected readonly loaded = signal(false);
   protected readonly loadError = signal<string | null>(null);
   protected readonly addError = signal<string | null>(null);
   protected readonly adding = signal(false);
-  private readonly failedPolls = signal(0);
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private poll: Subscription | null = null;
   protected readonly removingIds = signal<ReadonlySet<number>>(new Set());
   protected readonly canAdd = computed(() => this.text().trim() !== '' && !this.adding());
 
   constructor() {
-    effect((onCleanup) => {
-      this.failedPolls();
-      if (!this.terms().some((term) => term.backfilling)) return;
-      const timer = setTimeout(() => this.pollTerms(), BACKFILL_POLL_MS);
-      onCleanup(() => clearTimeout(timer));
-    });
+    inject(DestroyRef).onDestroy(() => this.cancelPoll());
   }
 
   ngOnInit(): void {
-    this.reloadTerms();
+    this.api.list().subscribe({
+      next: ({ terms }) => {
+        this.applyTerms(terms);
+        this.loaded.set(true);
+        this.schedulePoll();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.loaded.set(true);
+        this.loadError.set(this.errorText(error));
+      },
+    });
   }
 
-  protected pickKind(choice: KindChoice): void {
+  protected pickKind(choice: MutedTermKind): void {
     this.kind.set(choice);
     this.addError.set(null);
   }
@@ -97,12 +94,12 @@ export class MutedTermsSectionComponent implements OnInit {
     if (term === '' || this.adding()) return;
     this.adding.set(true);
     this.addError.set(null);
-    this.api.add(KIND_OF_CHOICE[this.kind()], term).subscribe({
+    this.api.add(this.kind(), term).subscribe({
       next: ({ term: added }) => {
-        this.cancelPoll();
         this.adding.set(false);
         this.text.set('');
-        this.terms.update((terms) => [...terms, added]);
+        this.terms.update((terms) => [...terms.filter(({ id }) => id !== added.id), added]);
+        this.schedulePoll();
         this.reloadLists();
       },
       error: (error: HttpErrorResponse) => {
@@ -117,9 +114,9 @@ export class MutedTermsSectionComponent implements OnInit {
     this.removingIds.update((ids) => new Set(ids).add(term.id));
     this.api.remove(term.id).subscribe({
       next: () => {
-        this.cancelPoll();
         this.finishRemoving(term.id);
         this.terms.update((terms) => terms.filter((candidate) => candidate.id !== term.id));
+        this.schedulePoll();
         this.reloadLists();
       },
       error: (error: HttpErrorResponse) => {
@@ -129,37 +126,37 @@ export class MutedTermsSectionComponent implements OnInit {
     });
   }
 
-  protected reloadTerms(): void {
-    this.api.list().subscribe({
-      next: ({ terms }) => {
-        this.terms.set(terms);
-        this.loaded.set(true);
-        this.loadError.set(null);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.loaded.set(true);
-        this.loadError.set(this.errorText(error));
-      },
-    });
+  private applyTerms(terms: MutedTermDto[]): void {
+    this.terms.set(terms);
+    this.loadError.set(null);
+  }
+
+  /** Restarts the wait: a poll still in flight when an add or a remove lands may have read the list before it. */
+  private schedulePoll(): void {
+    this.cancelPoll();
+    if (!this.terms().some((term) => term.backfilling)) return;
+    this.pollTimer = setTimeout(() => this.pollTerms(), BACKFILL_POLL_MS);
   }
 
   private pollTerms(): void {
+    this.pollTimer = null;
     this.poll = this.api.list().subscribe({
       next: ({ terms }) => {
         const finished = this.finishedBackfilling(terms);
-        this.terms.set(terms);
-        this.loadError.set(null);
+        this.applyTerms(terms);
         if (finished) this.reloadLists();
+        this.schedulePoll();
       },
       error: (error: HttpErrorResponse) => {
         this.loadError.set(this.errorText(error));
-        this.failedPolls.update((count) => count + 1);
+        this.schedulePoll();
       },
     });
   }
 
-  /** A poll still in flight when an add or a remove lands may have read the list before it, and would undo it. */
   private cancelPoll(): void {
+    if (this.pollTimer !== null) clearTimeout(this.pollTimer);
+    this.pollTimer = null;
     this.poll?.unsubscribe();
     this.poll = null;
   }
@@ -191,8 +188,6 @@ export class MutedTermsSectionComponent implements OnInit {
   }
 
   private errorText(error: HttpErrorResponse): string {
-    const problem = parseProblem(error);
-    const key = ERROR_KEYS[problem.type];
-    return key === undefined ? problemText(problem, this.i18n) : this.i18n.translate(key);
+    return problemText(parseProblem(error), this.i18n);
   }
 }

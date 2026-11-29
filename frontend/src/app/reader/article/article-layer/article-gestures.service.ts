@@ -36,6 +36,9 @@ function startsOnMediaControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(MEDIA_CONTROL_SELECTOR) !== null;
 }
 
+/** For a layer whose list's end loads more of it: no pull past the end takes it off as it does an article. */
+export const NO_PULL_BACK = signal<ScrollHost | undefined>(undefined).asReadonly();
+
 export interface ArticleGestureHost {
   readonly fullscreen: Signal<boolean>;
   readonly scroller: Signal<ScrollHost | undefined>;

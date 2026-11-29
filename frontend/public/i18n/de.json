@@ -210,18 +210,19 @@
     "mutedTerms": {
       "title": "Stummgeschaltete Begriffe",
       "caption": "Beiträge, die eines dieser Wörter enthalten oder von einem dieser Accounts stammen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar.",
-      "kindWords": "Wörter",
-      "kindAccount": "Account",
-      "placeholderWords": "z. B. (g+)",
-      "placeholderAccount": "z. B. name@mastodon.social",
+      "kind": {
+        "words": "Wörter",
+        "account": "Account"
+      },
+      "placeholder": {
+        "words": "z. B. (g+)",
+        "account": "z. B. name@mastodon.social"
+      },
       "add": "Stummschalten",
       "remove": "Entfernen",
       "hiddenCount": "Ausgeblendet: {{count}}",
       "matching": "Wird abgeglichen…",
-      "empty": "Noch keine stummgeschalteten Begriffe.",
-      "errorTaken": "Dieser Begriff ist schon stummgeschaltet.",
-      "errorLimit": "Du kannst bis zu 100 Begriffe stummschalten.",
-      "errorHandle": "Das ist kein Account-Handle wie name@mastodon.social."
+      "empty": "Noch keine stummgeschalteten Begriffe."
     },
     "yourStream": {
       "title": "Dein Stream",
@@ -1175,6 +1176,9 @@
     }
   },
   "problem": {
+    "muted_term_taken": "Dieser Begriff ist schon stummgeschaltet.",
+    "muted_term_limit_reached": "Du kannst bis zu 100 Begriffe stummschalten.",
+    "muted_term_not_a_handle": "Das ist kein Account-Handle wie name@mastodon.social.",
     "not_a_feed": "Unter dieser Adresse ließ sich kein Feed lesen.",
     "feed_throttled": "Diese Seite begrenzt gerade die Anfragen – warte einen Moment und versuche es erneut.",
     "label_name_taken": "Du hast schon ein Label mit diesem Namen."
@@ -2014,8 +2018,10 @@
     "muted": {
       "chip": "Stummgeschaltet: {{count}}",
       "title": "Stummgeschaltet in {{list}}",
-      "reasonWords": "Stummgeschaltet wegen „{{term}}“",
-      "reasonAccount": "Stummgeschalteter Account {{term}}",
+      "reason": {
+        "words": "Stummgeschaltet wegen „{{term}}“",
+        "account": "Stummgeschalteter Account {{term}}"
+      },
       "manage": "Stummgeschaltete Begriffe verwalten",
       "empty": "Hier ist nichts mehr stummgeschaltet."
     }

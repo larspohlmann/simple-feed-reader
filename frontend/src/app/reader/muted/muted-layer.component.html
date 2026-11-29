@@ -37,10 +37,7 @@
       />
       @if (entry.mutedBy; as reason) {
         <p class="muted-reason">
-          {{
-            (reason.kind === 'words' ? 'reader.muted.reasonWords' : 'reader.muted.reasonAccount')
-              | transloco: { term: reason.term }
-          }}
+          {{ 'reader.muted.reason.' + reason.kind | transloco: { term: reason.term } }}
         </p>
       }
     </li>

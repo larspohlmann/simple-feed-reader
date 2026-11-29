@@ -13,11 +13,10 @@ import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { IconButtonDirective } from '../../shared/icon-button/icon-button.directive';
 import { IconComponent } from '../../shared/icon/icon.component';
-import type { ScrollHost } from '../../shared/scroll-host/scroll-host';
 import { PageLayer } from '../../shared/scroll-host/page-layer';
 import { ScrollHosts } from '../../shared/scroll-host/scroll-hosts.service';
 import { prefersReducedMotion } from '../../core/reduced-motion';
-import { ArticleGestures } from '../article/article-layer/article-gestures.service';
+import { ArticleGestures, NO_PULL_BACK } from '../article/article-layer/article-gestures.service';
 import { EntryRowComponent } from '../list/entry-row/entry-row.component';
 import { SubscriptionTagDto } from '../models';
 import { ListCover } from '../shell/list-cover';
@@ -25,9 +24,6 @@ import { ListHeading } from '../shell/list-heading.service';
 import { MutedOverlay } from '../shell/muted-overlay.service';
 import { ListContext } from '../state/list-context';
 import { MutedListContext } from './muted-list-context';
-
-/** As on a story's list: no pull past the end takes the layer off. */
-const NO_PULL_BACK = signal<ScrollHost | undefined>(undefined);
 
 /** What a feed list's mutes hide, over that list (#2649): a plain column of rows, each naming its term. It covers the
  *  route's list, so an article opened from it reads its rows and Back returns here. */
