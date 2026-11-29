@@ -789,6 +789,15 @@ describe('SidebarCollectionComponent (#2581)', () => {
       expect(reorder).toHaveBeenCalledWith([play.id, home.id, work.id, keptOnly.id]);
     });
 
+    it('stores nothing when a label is dropped back where it was', () => {
+      const fixture = mount('favorites');
+      toggle(fixture);
+
+      drop(fixture, 1, 1);
+
+      expect(reorder).not.toHaveBeenCalled();
+    });
+
     it('takes only its own labels into its list', () => {
       const fixture = mount('favorites');
       toggle(fixture);

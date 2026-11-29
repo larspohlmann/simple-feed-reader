@@ -212,6 +212,12 @@ export class SidebarCollectionComponent {
       });
   }
 
+  protected moveLabel(move: LabelMove): void {
+    if (move.previousIndex === move.currentIndex) return;
+    const fullOrder = this.labels.labels().map((label) => label.id);
+    this.labels.reorder(placeLabel(fullOrder, this.visibleLabelIds(), move));
+  }
+
   protected openSheet(folder: CollectionFolder | null): void {
     const label = folder?.label ?? null;
     const index = label === null ? -1 : this.visibleLabelIds().indexOf(label.id);
@@ -250,11 +256,6 @@ export class SidebarCollectionComponent {
 
   private visibleLabelIds(): number[] {
     return this.labelFolders().map((folder) => folder.filter);
-  }
-
-  protected moveLabel(move: LabelMove): void {
-    const fullOrder = this.labels.labels().map((label) => label.id);
-    this.labels.reorder(placeLabel(fullOrder, this.visibleLabelIds(), move));
   }
 
   private moveActions(index: number): ActionSheetAction[] {
