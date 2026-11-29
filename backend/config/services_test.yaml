@@ -17,6 +17,10 @@ services:
     App\Tests\Support\StubChatClient:
         autowire: true
 
+    App\Service\Library\Mute\AuthorHandles:
+        autowire: true
+        public: true
+
     App\Service\Curation\YourStream\YourStreamSweep:
         autowire: true
         public: true
