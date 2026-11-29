@@ -6,9 +6,5 @@
     [attr.aria-checked]="checked()"
     (change)="toggled.emit()"
     (click)="$event.stopPropagation()"
-  />
-  @if (icon(); as glyph) {
-    <app-tag-glyph [name]="glyph" [color]="color()" size="sm" />
-  }
-  <span>{{ label() }}</span></label
+  /><ng-content /><span>{{ label() }}</span></label
 >

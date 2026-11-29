@@ -52,3 +52,7 @@ export interface LabelTalliesResponse {
   labels: LabelTally[];
   unlabeled: UnlabeledTally;
 }
+
+export function toLabelPill({ id, name, color, icon }: LabelPill): LabelPill {
+  return { id, name, color, icon };
+}

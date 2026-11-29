@@ -210,7 +210,7 @@ describe('LabelsStore (#2581)', () => {
     expect(rows.dropLabelLocally).toHaveBeenCalledWith(3);
   });
 
-  it('leaves the rows alone when a rename or delete fails', () => {
+  it('leaves the rows alone when an edit or delete fails', () => {
     store.edit(3, { name: 'Job', color: null, icon: null }).subscribe({ error: jest.fn() });
     ctrl.expectOne(`${LABELS_URL}/3`).flush(null, { status: 409, statusText: 'Conflict' });
     store.remove(3).subscribe({ error: jest.fn() });

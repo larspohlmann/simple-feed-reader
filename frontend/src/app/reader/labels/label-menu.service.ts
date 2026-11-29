@@ -20,7 +20,8 @@ import { LayoutService } from '../layout.service';
 import { EntryDto } from '../models';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { LabelMenuPanelComponent } from './label-menu-panel.component';
-import { LabelledRow, toLabelPill } from './labelled-row';
+import { LabelledRow } from './labelled-row';
+import { toLabelPill } from './labels.models';
 import { LabelsStore } from './labels.store';
 import { NewLabelDialogComponent } from './new-label-dialog.component';
 
@@ -106,7 +107,7 @@ export class LabelMenu {
       return {
         id: `label-${label.id}`,
         label: label.name,
-        glyph: { icon: label.icon ?? 'label', color: label.color },
+        glyph: { icon: label.icon, color: label.color },
         checked: computed(() => row.carries(label.id)),
         toggle: () => row.toggle(label),
       };

@@ -92,14 +92,14 @@
   @if (label === null) {
     <app-icon name="label_off" size="md" />
   } @else {
-    <app-tag-glyph [name]="label.icon ?? 'label'" [color]="label.color" size="md" />
+    <app-label-glyph [icon]="label.icon" [color]="label.color" size="md" />
   }
 </ng-template>
 
 <ng-template #row let-folder>
   @let label = folder.label;
   @if (label !== null && renamingId() === label.id) {
-    <app-tag-glyph [name]="label.icon ?? 'label'" [color]="label.color" size="md" />
+    <ng-container *ngTemplateOutlet="rowGlyph; context: { $implicit: label }" />
     <input
       #renameField
       class="name rename"

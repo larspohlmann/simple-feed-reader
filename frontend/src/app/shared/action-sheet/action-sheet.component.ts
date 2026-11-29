@@ -10,6 +10,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../icon/icon.component';
 import { IconButtonDirective } from '../icon-button/icon-button.directive';
+import { LabelGlyph, LabelGlyphComponent } from '../label-glyph/label-glyph.component';
 import { MaskedLogoComponent } from '../masked-logo/masked-logo.component';
 import { MenuCheckboxComponent } from '../menu-checkbox/menu-checkbox.component';
 import { stepMenuFocus } from '../menu-keys';
@@ -42,7 +43,7 @@ export interface ActionSheetNote {
 export interface ActionSheetCheck {
   readonly id: string;
   readonly label: string;
-  readonly glyph?: { icon: string; color: string | null };
+  readonly glyph?: LabelGlyph;
   readonly checked: Signal<boolean>;
   readonly toggle: () => void;
 }
@@ -63,6 +64,7 @@ export interface ActionSheetData {
     IconButtonDirective,
     MaskedLogoComponent,
     MenuCheckboxComponent,
+    LabelGlyphComponent,
   ],
   templateUrl: './action-sheet.component.html',
   styleUrl: './action-sheet.component.scss',

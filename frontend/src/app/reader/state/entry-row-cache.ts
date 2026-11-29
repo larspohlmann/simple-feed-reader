@@ -8,7 +8,7 @@ import { ReaderApi } from '../reader-api';
 import { SocialPostApi, VoteAnswer } from '../social-post-api';
 import { VoteValue } from '../vote-pill/vote';
 import { EntryDto, EntryStatePatch } from '../models';
-import { LabelPill } from '../labels/labels.models';
+import { LabelPill, toLabelPill } from '../labels/labels.models';
 import { CompletedEntryDto, withCompleted } from './completed-entry';
 import { InFlightPatches, RowPatch, valuesBefore } from './in-flight-patches';
 import { buildLikePatch, buildVotePatch, localStatePatch } from './optimistic-patches';
@@ -187,7 +187,7 @@ export class EntryRowCache {
   /** Shows a label edited on the server with its new name, colour and icon on every row; no request. */
   restyleLabelLocally(restyled: LabelPill): void {
     this.patchLabelled(restyled.id, (labels) =>
-      labels.map((label) => (label.id === restyled.id ? { ...restyled } : label)),
+      labels.map((label) => (label.id === restyled.id ? toLabelPill(restyled) : label)),
     );
   }
 

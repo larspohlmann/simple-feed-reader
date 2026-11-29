@@ -17,7 +17,7 @@
 @include row.row-link('.nav');
 @include row.row-states('.label-row', '.label-row.active');
 
-.label-row:not(.active) app-icon {
+.label-row:not(.active) app-label-glyph {
   color: var(--text-muted);
 }
 

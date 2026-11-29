@@ -254,6 +254,8 @@ describe('EntryPillsComponent', () => {
       const glyphs = labelPills(element).map((pill) => pill.querySelector<HTMLElement>('app-icon'));
       expect(glyphs.map((glyph) => glyph?.textContent?.trim())).toEqual(['label', 'restaurant']);
       expect(glyphs[1]?.style.color).toBe('rgb(255, 136, 0)');
+      expect(glyphs[0]?.style.color).toBe('');
+      expect(glyphs[0]?.classList.contains('user-colour')).toBe(false);
       expect(element.querySelector('.pill.label .dot')).toBeNull();
     });
 

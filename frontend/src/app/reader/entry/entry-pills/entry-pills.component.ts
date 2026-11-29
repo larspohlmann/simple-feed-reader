@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
+import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
 import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
 import { EntryActionHandler } from '../entry-actions/entry-action-handler';
 import { LabelsStore } from '../../labels/labels.store';
@@ -24,7 +25,14 @@ const LABELS_SHOWN = 3;
  */
 @Component({
   selector: 'app-entry-pills',
-  imports: [RouterLink, TranslocoPipe, IconComponent, TagGlyphComponent, NetworkLogoComponent],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    IconComponent,
+    LabelGlyphComponent,
+    TagGlyphComponent,
+    NetworkLogoComponent,
+  ],
   templateUrl: './entry-pills.component.html',
   styleUrl: './entry-pills.component.scss',
 })

@@ -47,7 +47,7 @@
     [attr.title]="'reader.labels.filterBy' | transloco: { name: label.name }"
     (click)="$event.stopPropagation()"
   >
-    <app-tag-glyph [name]="label.icon ?? 'label'" [color]="label.color" size="xs" />
+    <app-label-glyph [icon]="label.icon" [color]="label.color" size="xs" />
     <span class="name">{{ label.name }}</span>
   </a>
 }

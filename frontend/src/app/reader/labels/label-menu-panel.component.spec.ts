@@ -106,6 +106,8 @@ describe('LabelMenuPanelComponent', () => {
     );
     expect(glyphs.map((glyph) => glyph.textContent?.trim())).toEqual(['restaurant', 'label']);
     expect(glyphs[0].style.color).toBe('rgb(255, 136, 0)');
+    expect(glyphs[1].style.color).toBe('');
+    expect(fixture.nativeElement.querySelectorAll('.user-colour')).toHaveLength(1);
   });
 
   it('attaches an unchecked label once and stays open', () => {

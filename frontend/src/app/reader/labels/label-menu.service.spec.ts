@@ -140,7 +140,6 @@ describe('LabelMenu', () => {
     });
 
     it('gives each check its label glyph, the plain label icon when unstyled', () => {
-      coarse.set(true);
       TestBed.overrideProvider(LabelsStore, {
         useValue: {
           labels: signal([
@@ -153,7 +152,7 @@ describe('LabelMenu', () => {
 
       expect(checks().map((check) => check.glyph)).toEqual([
         { icon: 'restaurant', color: '#ff8800' },
-        { icon: 'label', color: null },
+        { icon: null, color: null },
       ]);
     });
 

@@ -183,6 +183,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     }));
     expect(glyphs.map((glyph) => glyph.icon)).toEqual(['restaurant', 'label', 'label_off']);
     expect(glyphs[0].color).toBe('rgb(255, 136, 0)');
+    expect(glyphs[1].color).toBe('');
     expect(glyphs[1].dot).toBe(false);
   });
 
@@ -279,6 +280,18 @@ describe('SidebarCollectionComponent (#2581)', () => {
       getItem.mockRestore();
       setItem.mockRestore();
     }
+  });
+
+  it('leaves an unstyled glyph uncoloured on the active row so it follows the accent, and mutes it otherwise', () => {
+    labels.set([tally(1, 'Home'), tally(2, 'Work')]);
+    const fixture = mount('favorites', { kind: 'favorites', label: 2 });
+
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('.label-row'));
+    expect(rows.map((row) => row.classList.contains('active'))).toEqual([false, true, false]);
+    expect(
+      rows.slice(0, 2).map((row) => row.querySelector<HTMLElement>('app-icon')?.style.color),
+    ).toEqual(['', '']);
+    expect(rows[0].querySelector('app-label-glyph')).not.toBeNull();
   });
 
   it('marks the row the selection is filtered by', () => {
@@ -456,6 +469,19 @@ describe('SidebarCollectionComponent (#2581)', () => {
       field.dispatchEvent(new KeyboardEvent('keydown', { key }));
       fixture.detectChanges();
     };
+
+    it('draws the label glyph beside the field, as its row does', () => {
+      labels.set([tally(1, 'Home', { icon: 'restaurant', color: '#ff8800' })]);
+      const fixture = mount('favorites');
+      toggle(fixture);
+      openMenu(fixture, 1);
+      menuItem(fixture, 'Rename').click();
+      fixture.detectChanges();
+
+      const icon = root(fixture).querySelector<HTMLElement>('.label-row app-icon');
+      expect(icon?.textContent?.trim()).toBe('restaurant');
+      expect(icon?.style.color).toBe('rgb(255, 136, 0)');
+    });
 
     it('edits the name in place', () => {
       const fixture = startRename();
