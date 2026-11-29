@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Repository\EntryBatchInserter;
 use App\Repository\EntryLabelRepository;
 use App\Repository\LabelRepository;
+use App\Repository\NextPosition;
 use App\Repository\SharedLinkRepository;
 use App\Repository\SharedLinkResolutionRepository;
 use App\Service\Content\LinkCard\SharedLinkWriter;
@@ -131,10 +132,10 @@ final class RestoreEntryLoaderTest extends TestCase
             new EntryLabeling(
                 new EntryLabelRepository($this->createStub(ManagerRegistry::class)),
                 new LabelEditor(
-                    new LabelRepository($this->createStub(ManagerRegistry::class)),
+                    new LabelRepository($this->createStub(ManagerRegistry::class), new NextPosition()),
                     new LabelNameLock(
                         $this->createStub(EntityManagerInterface::class),
-                        new LabelRepository($this->createStub(ManagerRegistry::class)),
+                        new LabelRepository($this->createStub(ManagerRegistry::class), new NextPosition()),
                     ),
                     $this->createStub(EntityManagerInterface::class),
                 ),

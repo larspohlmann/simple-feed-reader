@@ -59,6 +59,7 @@ final readonly class LabelEditor
     private function persistNew(User $user, string $name): Label
     {
         $label = new Label($user, $name);
+        $label->setPosition($this->labels->nextPositionForUser($user->requireId()));
         $this->entityManager->persist($label);
         $this->flushUnlessNameTaken();
 

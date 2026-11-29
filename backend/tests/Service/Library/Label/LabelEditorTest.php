@@ -9,6 +9,7 @@ use App\Service\Library\Label\Exception\LabelNameTakenException;
 use App\Service\Library\Label\LabelEditor;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SeedsUsers;
+use Doctrine\ORM\EntityManagerInterface;
 
 final class LabelEditorTest extends DbTestCase
 {
@@ -36,6 +37,26 @@ final class LabelEditorTest extends DbTestCase
         self::assertSame($ensured->requireId(), $found?->requireId());
     }
 
+    public function testCreateAppendsAfterTheLastLabel(): void
+    {
+        $user = $this->user('label-position-create@example.com');
+        $this->editor()->create($user, 'Fifth')->setPosition(5);
+        $this->flush();
+
+        self::assertSame(6, $this->editor()->create($user, 'Zeta')->getPosition());
+    }
+
+    public function testEnsureNamedAppendsNewAndKeepsExistingPosition(): void
+    {
+        $user = $this->user('label-position-ensure@example.com');
+        $existing = $this->editor()->create($user, 'Work');
+        $existing->setPosition(4);
+        $this->flush();
+
+        self::assertSame(4, $this->editor()->ensureNamed($user, 'WORK')->getPosition());
+        self::assertSame(5, $this->editor()->ensureNamed($user, 'Fresh')->getPosition());
+    }
+
     public function testCreateAndRenameWorkThroughTheNameLock(): void
     {
         $user = $this->user('label-lock-flow@example.com');
@@ -54,6 +75,13 @@ final class LabelEditorTest extends DbTestCase
         self::assertInstanceOf(LabelEditor::class, $editor);
 
         return $editor;
+    }
+
+    private function flush(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+        $entityManager->flush();
     }
 
     private function labels(): LabelRepository

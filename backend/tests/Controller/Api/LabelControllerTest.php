@@ -151,17 +151,54 @@ final class LabelControllerTest extends ApiTestCase
         self::assertSame(['favoriteCount' => 0, 'keptCount' => 0], $unsubscribed['unlabeled']);
     }
 
-    public function testListIsAlphabeticalIgnoringCase(): void
+    public function testListFollowsPositionNotName(): void
     {
         $client = self::createClient();
-        $headers = $this->jsonBearerFor($this->factory()->create('label-order@example.com'));
+        $entityManager = $this->entityManager();
+        $user = $this->factory()->create('label-order@example.com');
+        $headers = $this->jsonBearerFor($user);
+        $alpha = new Label($user, 'Alpha');
+        $alpha->setPosition(1);
+        $beta = new Label($user, 'Beta');
+        $beta->setPosition(0);
+        $entityManager->persist($alpha);
+        $entityManager->persist($beta);
+        $entityManager->flush();
+
+        $body = $this->send($client, 'GET', '/api/labels', $headers);
+
+        self::assertIsArray($body['labels']);
+        self::assertSame(['Read later', 'Beta', 'Alpha'], array_column($body['labels'], 'name'));
+    }
+
+    public function testListBreaksPositionTiesById(): void
+    {
+        $client = self::createClient();
+        $entityManager = $this->entityManager();
+        $user = $this->factory()->create('label-order-tie@example.com');
+        $headers = $this->jsonBearerFor($user);
+        $entityManager->persist(new Label($user, 'Zulu'));
+        $entityManager->flush();
+        $entityManager->persist(new Label($user, 'Alpha'));
+        $entityManager->flush();
+
+        $body = $this->send($client, 'GET', '/api/labels', $headers);
+
+        self::assertIsArray($body['labels']);
+        self::assertSame(['Read later', 'Zulu', 'Alpha'], array_column($body['labels'], 'name'));
+    }
+
+    public function testCreatedLabelsListInCreationOrder(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-order-created@example.com'));
         $this->send($client, 'POST', '/api/labels', $headers, ['name' => 'zebra']);
         $this->send($client, 'POST', '/api/labels', $headers, ['name' => 'Apple']);
 
         $body = $this->send($client, 'GET', '/api/labels', $headers);
 
         self::assertIsArray($body['labels']);
-        self::assertSame(['Apple', 'Read later', 'zebra'], array_column($body['labels'], 'name'));
+        self::assertSame(['Read later', 'zebra', 'Apple'], array_column($body['labels'], 'name'));
     }
 
     public function testDeleteRemovesItFromEveryEntry(): void

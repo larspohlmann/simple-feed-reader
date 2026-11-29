@@ -37,7 +37,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
     /**
      * @param list<int> $entryIds
      *
-     * @return array<int, list<array{id: int, name: string}>> the user's own labels per entry, alphabetical
+     * @return array<int, list<array{id: int, name: string}>> the user's own labels per entry, in the user's label order
      */
     public function findLabelsByEntryIds(int $userId, array $entryIds): array
     {
@@ -54,7 +54,7 @@ final class EntryLabelRepository extends ServiceEntityRepository
             ->andWhere('label.user = :user')
             ->setParameter('entryIds', $entryIds)
             ->setParameter('user', $userId)
-            ->orderBy('LOWER(label.name)')
+            ->orderBy('label.position')
             ->addOrderBy('label.id')
             ->getQuery()
             ->getScalarResult();

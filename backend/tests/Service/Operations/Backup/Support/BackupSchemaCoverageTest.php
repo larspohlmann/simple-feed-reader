@@ -368,6 +368,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
         ],
         Label::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,
+            'position' => 'A label travels by name on the marks that carry it; a restore creates the labels it '
+                . 'lacks at the end of the list, in the order the file meets them.',
         ],
     ];
 
