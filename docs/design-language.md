@@ -581,6 +581,24 @@ technology: the label beside it carries the meaning.
 **Not for:** a connected social network's mark, which is `<app-network-logo>`
 with its inline path and brand token.
 
+### `<app-label-glyph>`
+
+A label's glyph (#2646). Unstyled (no colour) it is a plain `<app-icon>` that inherits
+the colour of the row it sits in, never `<app-tag-glyph>`'s colour dot or muted
+default. With a colour it is `<app-tag-glyph>`.
+
+| Input | Type | Default |
+|---|---|---|
+| `icon` | `string \| null` | `null` (→ the `label` glyph) |
+| `color` | `string \| null` | `null` (→ inherits the row's colour) |
+| `size` | `IconSize` | `'md'` |
+
+```html
+<app-label-glyph [icon]="label.icon" [color]="label.color" />
+```
+
+**Not for:** a tag or catalog category — that is `<app-tag-glyph>`.
+
 ### `<app-tag-glyph>`
 
 The one way to render a tag or catalog category. With an icon it renders the
@@ -1476,7 +1494,8 @@ action may lead with a `symbol` (a Material symbol) or a `logo: { url, color? }`
 `actions` renders a separator between groups. A `{ note }` item renders a muted
 line of text in place among the actions — a hint no single action owns (the share
 sheet's quote hint, #1970). An `ActionSheetCheck` item (`{ id, label, checked, toggle }`,
-`checked` a `Signal<boolean>`) renders an `<app-menu-checkbox>`: it calls `toggle` and
+`checked` a `Signal<boolean>`, and an optional `glyph: { icon, color }` that leads the row as an
+`<app-label-glyph>`) renders an `<app-menu-checkbox>`: it calls `toggle` and
 leaves the sheet open, its box following the signal (a feed's or tag's surface
 switches, #2202). The head (grabber, title, the
 round close button) stays pinned while a long list scrolls. Dismissed by the
@@ -1494,7 +1513,8 @@ popover on desktop) or a form — fields to fill in and submit are a dialog in
 A checkable row of a `role="menu"`: a `role="menuitemcheckbox"` box and its label
 that toggles in place and leaves the menu open. The fine-pointer row popovers
 (sidebar, Organise) list it among their `role="menuitem"` buttons, and the action
-sheet renders it for an `ActionSheetCheck`, so both pointers show the same switch.
+sheet renders it for an `ActionSheetCheck`, so both pointers show the same switch. It
+projects leading content (the label menu's `<app-label-glyph>`) before its text.
 
 ```html
 <app-menu-checkbox [label]="labelText" [checked]="isIncluded()" (toggled)="flip()" />
@@ -1513,7 +1533,7 @@ checkbox outside a menu.
 
 `LabelMenu.open(entry, anchor, actions)` puts labels on an entry and takes them
 off. On a fine pointer it opens `app-label-menu-panel` as a popover at `anchor`
-(`TOOLBAR_MENU_POSITIONS`): an `<app-menu-checkbox>` per label, a filter field
+(`TOOLBAR_MENU_POSITIONS`): an `<app-menu-checkbox>` per label, led by the label's own glyph, a filter field
 above them from nine labels on, and a "New label…" item that turns into a name
 field (Enter creates and attaches; a taken name toasts and keeps the field). On
 a coarse pointer it opens the `<app-action-sheet>` with an `ActionSheetCheck` per
@@ -2043,7 +2063,7 @@ The sidebar is a column of cards on `--surface-0`: the search card (desktop) or 
 
 **The view groups** (#2593). Two `.card.views-group` cards in `sidebar.component.html`: All items (a folder over Recently read, Liked and Shared), Favorites, Kept; then Saved searches, Followed stories, For you, Your stream, Trending. A group with no view showing is `display: none`. Under the airy style each group is a section with the faint rule above it, except the first, which sits under the search band. A view head (`row.folder-head`: `.folder-head` with a `.section-link`, a bare `size="md"` icon, `.label`, `.section-count`, `.slot`, then `.chevzone` or `.trail`) is a view row in everything: height, inset, type size, weight 400 (600 when current, like an active row), muted lead, the same states, and its count in the plain rows' column. It draws no band when open.
 
-**Collection blocks** (#2581, #2585). Favorites and Kept (`app-sidebar-collection`) are view heads with the star or bookmark lead, the collection's total, and a chevron only while a label subfolder shows (open state in `localStorage`, collapsed by default). A subfolder is a sub-row with the `label` glyph and its count in that collection, in the reader's label order (#2640), "Unlabeled" last and fixed. The label rows are one `cdkDropList` that takes only its own block's labels: outside organise mode the whole row drags on a fine pointer (a coarse one cannot drag there); in organise mode, by its handle, and the label sheet also offers Move up and Move down, disabled at the ends. Unlabeled sits outside the list, with a `.handle-gap` there. Each label row and the Unlabeled row carry a ⋯, and so does each head: heads offer Export; labels Rename (in place), Delete and Export; Unlabeled Export. On a fine pointer they are row menus. On a coarse pointer the ⋯ exist only in organise mode, where Favorites and Kept get their own card (after the hint, before Tags), the heads in their normal-mode geometry and the label rows led by the handle column, the ⋯ in the chevron column, and open sheets on every pointer.
+**Collection blocks** (#2581, #2585). Favorites and Kept (`app-sidebar-collection`) are view heads with the star or bookmark lead, the collection's total, and a chevron only while a label subfolder shows (open state in `localStorage`, collapsed by default). A subfolder is a sub-row led by the label's own glyph (`app-label-glyph`) and its count in that collection, in the reader's label order (#2640), "Unlabeled" last and fixed. The label rows are one `cdkDropList` that takes only its own block's labels: outside organise mode the whole row drags on a fine pointer (a coarse one cannot drag there); in organise mode, by its handle, and the label sheet also offers Move up and Move down, disabled at the ends. Unlabeled sits outside the list, with a `.handle-gap` there. Each label row and the Unlabeled row carry a ⋯, and so does each head: heads offer Export; labels Edit label… (a dialog for name, colour and icon), Export and Delete; Unlabeled Export. On a fine pointer they are row menus. On a coarse pointer the ⋯ exist only in organise mode, where Favorites and Kept get their own card (after the hint, before Tags), the heads in their normal-mode geometry and the label rows led by the handle column, the ⋯ in the chevron column, and open sheets on every pointer.
 
 **Sublists** (#2581, #2593). A head's rows are one `.sublist`: sub-row height, `--fs-dense`, `--space-0` apart. A view head's (All items, Favorites, Kept, Saved searches, Followed stories) is `row.sublist`: it hangs `--space-5` in on the `rail` hairline under the head's lead in both styles. The rail reads `--rail-color`: `--border` boxed, `--airy-rule` where the airy sidebar sets it. A network's is `row.sublist($boxed: flush)`: flush in the boxed card, hung on the rail only under the airy style.
 
