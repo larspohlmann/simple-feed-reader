@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Social\Bluesky;
 
 use App\Entity\NotificationActor;
+use App\Entity\NotificationPostKeys;
 use App\Entity\NotificationSubject;
 use App\Entity\SocialAccount;
 use App\Entity\SocialNotification;
@@ -16,6 +17,7 @@ use App\Service\Social\Bluesky\BlueskyPostLookup;
 use App\Service\Social\Bluesky\Support\BlueskyPostKey;
 use App\Service\Social\Notification\Model\ContextReferenceModel;
 use App\Service\Social\Notification\Model\FetchedNotificationModel;
+use App\Service\Social\Notification\Model\NotificationPageModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Tests\Support\ReadsFixtures;
 use App\Tests\Support\RoutedHttpClient;
@@ -225,6 +227,52 @@ final class BlueskyNotificationSourceTest extends TestCase
         self::assertFalse($page->notifications[0]->subject->context->onComment);
     }
 
+    /** @return iterable<string, array{string, string}> */
+    public static function likeKinds(): iterable
+    {
+        yield 'like' => ['like', 'app.bsky.feed.like'];
+        yield 'repost' => ['repost', 'app.bsky.feed.repost'];
+    }
+
+    #[DataProvider('likeKinds')]
+    public function testALikeOrRepostOnAReplyCarriesTheThreadRoot(string $reason, string $type): void
+    {
+        $root = 'at://did:plc:other/app.bsky.feed.post/root';
+        $reply = self::asReplyInThread(self::post(self::POST_ONE, 'My reply'), $root);
+
+        $keys = $this->likeKeys($reason, $type, [$reply]);
+
+        self::assertSame(BlueskyPostKey::parseKey($root)?->keyHash(), $keys->rootHash);
+        self::assertSame(BlueskyPostKey::parseKey(self::POST_ONE)?->keyHash(), $keys->postHash);
+    }
+
+    public function testALikeOnATopLevelPostCarriesNoRoot(): void
+    {
+        $keys = $this->likeKeys('like', 'app.bsky.feed.like', [self::post(self::POST_ONE, 'Top level')]);
+
+        self::assertNull($keys->rootHash);
+    }
+
+    public function testALikeOnAPostTheLookupMissedCarriesNoRoot(): void
+    {
+        $keys = $this->likeKeys('like', 'app.bsky.feed.like', []);
+
+        self::assertNull($keys->rootHash);
+        self::assertSame(BlueskyPostKey::parseKey(self::POST_ONE)?->keyHash(), $keys->postHash);
+    }
+
+    public function testALikeOnAReplyAddsNoThreadReferences(): void
+    {
+        $reply = self::asReplyInThread(
+            self::post(self::POST_ONE, 'My reply'),
+            'at://did:plc:other/app.bsky.feed.post/root',
+        );
+
+        $page = $this->likePage('like', 'app.bsky.feed.like', [$reply]);
+
+        self::assertEquals(new ContextReferenceModel(), $page->notifications[0]->references);
+    }
+
     public function testAsksOnePostLookupWithRepeatedUrisKeys(): void
     {
         $http = $this->http();
@@ -384,6 +432,43 @@ final class BlueskyNotificationSourceTest extends TestCase
     private static function asReply(array $post): array
     {
         $post['record']['reply'] = ['parent' => ['uri' => 'at://did:plc:zoe/app.bsky.feed.post/3lz']];
+
+        return $post;
+    }
+
+    /** @param list<array<string, mixed>> $posts */
+    private function likeKeys(string $reason, string $type, array $posts): NotificationPostKeys
+    {
+        return $this->likePage($reason, $type, $posts)->notifications[0]->subject->keys;
+    }
+
+    /** @param list<array<string, mixed>> $posts */
+    private function likePage(string $reason, string $type, array $posts): NotificationPageModel
+    {
+        $list = (string) json_encode(['notifications' => [[
+            'uri' => 'at://did:plc:carol/' . $type . '/3l02',
+            'author' => ['did' => 'did:plc:carol', 'handle' => 'carol.test'],
+            'reason' => $reason,
+            'record' => ['$type' => $type, 'subject' => ['uri' => self::POST_ONE]],
+            'isRead' => false,
+            'indexedAt' => '2026-11-16T08:50:00.000Z',
+        ]]]);
+
+        return $this->source($this->http($list, (string) json_encode(['posts' => $posts]), [self::POST_ONE]))
+            ->fetch(SocialApiWiring::blueskyAccount());
+    }
+
+    /**
+     * @param array{uri: string, record: array<string, mixed>} $post
+     *
+     * @return array{uri: string, record: array<string, mixed>}
+     */
+    private static function asReplyInThread(array $post, string $rootUri): array
+    {
+        $post['record']['reply'] = [
+            'parent' => ['uri' => 'at://did:plc:zoe/app.bsky.feed.post/3lz'],
+            'root' => ['uri' => $rootUri],
+        ];
 
         return $post;
     }

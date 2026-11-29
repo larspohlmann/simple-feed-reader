@@ -137,13 +137,15 @@ final readonly class BlueskyNotificationSource implements NotificationSourceInte
         }
         $profileUrl = BlueskyWeb::profileUrl($did);
         $references = BlueskyReplyReferences::fromRecord($entry->node('record'), $kind);
+        $keys = self::buildKeys($entry, $kind, $remoteId, $references);
+        $likedRootHash = BlueskyPostKey::parseKey(self::likedThreadRoot($entry, $kind, $likedPosts))?->keyHash();
 
         return new FetchedNotificationModel(
             $remoteId,
             $kind,
             new NotificationActor($handle, $author->string('displayName'), $author->string('avatar'), $profileUrl),
             self::buildSubject($kind, $entry, $remoteId, $profileUrl, $account, $likedPosts)
-                ->withKeys(self::buildKeys($entry, $kind, $remoteId, $references)),
+                ->withKeys($keys->withRoot($keys->rootHash ?? $likedRootHash)),
             $createdAt,
             $entry->isTrue('isRead'),
             $references,
@@ -217,6 +219,20 @@ final readonly class BlueskyNotificationSource implements NotificationSourceInte
         }
 
         return $subject->withContext($subject->context->withOnComment());
+    }
+
+    /** @param array<string, JsonNodeModel> $likedPosts */
+    private static function likedThreadRoot(
+        JsonNodeModel $entry,
+        SocialNotificationKind $kind,
+        array $likedPosts,
+    ): ?string {
+        $postUri = self::likedPost($entry, $kind);
+
+        return $postUri === null
+            ? null
+            : ($likedPosts[$postUri] ?? JsonNodeModel::fromValue(null))
+                ->node('record')->node('reply')->node('root')->string('uri');
     }
 
     private static function likedPost(JsonNodeModel $entry, SocialNotificationKind $kind): ?string
