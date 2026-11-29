@@ -23,3 +23,7 @@
 .new-label {
   margin: var(--space-1) calc(var(--row-pad-x) - var(--space-1));
 }
+
+.menu .show-more {
+  color: var(--text-secondary);
+}

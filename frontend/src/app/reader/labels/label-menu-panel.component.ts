@@ -18,6 +18,7 @@ import { LabelGlyphComponent } from '../../shared/label-glyph/label-glyph.compon
 import { IconComponent } from '../../shared/icon/icon.component';
 import { MenuCheckboxComponent } from '../../shared/menu-checkbox/menu-checkbox.component';
 import { stepMenu } from '../../shared/menu-keys';
+import { limitRows } from '../../shared/row-limit';
 import { ToastService } from '../../shared/toast/toast.service';
 import { LabelsStore } from './labels.store';
 import { LABEL_NAME_MAX, LabelTally, toLabelPill } from './labels.models';
@@ -55,10 +56,23 @@ export class LabelMenuPanelComponent {
   );
   protected readonly filterable = computed(() => this.labels().length > MOST_LABELS_UNFILTERED);
   protected readonly query = signal('');
-  protected readonly listed = computed(() => {
-    const query = this.filterable() ? this.query().trim().toLocaleLowerCase() : '';
-    return this.labels().filter((label) => label.name.toLocaleLowerCase().includes(query));
+  private readonly filter = computed(() =>
+    this.filterable() ? this.query().trim().toLocaleLowerCase() : '',
+  );
+  private readonly matching = computed(() => {
+    const filter = this.filter();
+    return this.labels().filter((label) => label.name.toLocaleLowerCase().includes(filter));
   });
+  /** Whether "Show more" is open; a filter shows every match on its own. */
+  protected readonly expanded = signal(false);
+  /** The first six labels plus every one the entry carries, so each tick can be taken off. */
+  protected readonly listed = computed(() => {
+    const matching = this.matching();
+    if (this.expanded() || this.filter() !== '') return matching;
+    const checked = this.checkedIds();
+    return limitRows(matching, (label) => checked.has(label.id));
+  });
+  protected readonly hiddenCount = computed(() => this.matching().length - this.listed().length);
   protected readonly naming = signal(false);
   protected readonly saving = signal(false);
 

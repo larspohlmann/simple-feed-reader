@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { SavedSearchDto } from '../../models';
-import { limitSidebarRows } from './sidebar-row-limit';
+import { limitRows } from '../../../shared/row-limit';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
 
 /** Ids of a saved-search list, ranked unread-first (count desc) then newest
@@ -87,7 +87,7 @@ export class SidebarSavedSearchesComponent {
     const all = this.orderedSavedSearches();
     if (this.savedSearchListExpanded()) return all;
     const activeId = this.activeSavedSearchId();
-    return limitSidebarRows(all, (row) => row.id === activeId);
+    return limitRows(all, (row) => row.id === activeId);
   });
 
   /** How many ranked searches are not currently on screen. */

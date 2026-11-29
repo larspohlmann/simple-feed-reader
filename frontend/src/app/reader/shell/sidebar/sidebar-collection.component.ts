@@ -40,7 +40,7 @@ import { Selection, SelectionOf } from '../../query/query';
 import { SelectionParams, selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SidebarRowActions } from './sidebar-row-actions.service';
-import { limitSidebarRows } from './sidebar-row-limit';
+import { limitRows } from '../../../shared/row-limit';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
 
@@ -147,7 +147,7 @@ export class SidebarCollectionComponent {
     const all = this.labelFolders();
     if (this.organising() || this.listExpanded()) return all;
     const activeFilter = this.activeFilter();
-    return limitSidebarRows(all, (folder) => folder.filter === activeFilter);
+    return limitRows(all, (folder) => folder.filter === activeFilter);
   });
 
   protected readonly hiddenFolderCount = computed(

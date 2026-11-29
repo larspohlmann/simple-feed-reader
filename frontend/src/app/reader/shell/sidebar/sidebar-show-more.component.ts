@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 
-/** The "Show N more" / "Show less" link under a sidebar list capped by `limitSidebarRows`. */
+/** The "Show N more" / "Show less" link under a sidebar list capped by `limitRows`. */
 @Component({
   selector: 'app-sidebar-show-more',
   imports: [TranslocoPipe, IconComponent],

@@ -28,6 +28,16 @@
       </app-menu-checkbox>
     }
   </div>
+  @if (expanded() || hiddenCount() > 0) {
+    <button class="show-more" role="menuitem" type="button" (click)="expanded.set(!expanded())">
+      <app-icon [name]="expanded() ? 'expand_less' : 'expand_more'" size="sm" />
+      {{
+        expanded()
+          ? ('reader.showLess' | transloco)
+          : ('reader.showMoreCount' | transloco: { count: hiddenCount() })
+      }}
+    </button>
+  }
   @if (listed().length > 0) {
     <hr role="separator" />
   }
