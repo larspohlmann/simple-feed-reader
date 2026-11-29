@@ -116,17 +116,17 @@ final readonly class EntryDuplicateAttacher
      * @template TKey of array-key
      *
      * @param Query<null, mixed> $query
-     * @param \Closure(Entry): ?TKey $keyOf
+     * @param \Closure(Entry): ?TKey $groupKey
      *
      * @return array<TKey, list<EntryListRow>>
      */
-    private function groupCopies(Query $query, \Closure $keyOf): array
+    private function groupCopies(Query $query, \Closure $groupKey): array
     {
         /** @var list<array<array-key, mixed>> $rows */
         $rows = $query->getResult();
         $copies = [];
         foreach ($this->rowHydrator->hydrateRows($rows) as $copy) {
-            $key = $keyOf($copy->entry);
+            $key = $groupKey($copy->entry);
             if ($key !== null) {
                 $copies[$key][] = $copy;
             }

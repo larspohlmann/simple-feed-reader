@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Worker\Handler;
 
 use App\Service\Library\Mute\MutedTermBackfill;
+use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
 use App\Service\Operations\Worker\Message\BackfillMutedTerms;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -24,9 +25,9 @@ final readonly class BackfillMutedTermsHandler
 
     public function __invoke(BackfillMutedTerms $message): void
     {
-        $deadline = \DateTimeImmutable::createFromInterface($this->clock->now())
-            ->modify(sprintf('+%d seconds', self::BUDGET_SECONDS));
-        $report = $this->backfill->sweep($deadline);
+        $report = $this->backfill->sweep(
+            SweepBudgetModel::seconds(self::BUDGET_SECONDS)->deadlineFrom($this->clock->now()),
+        );
         $this->logger->info('Worker muted-term backfill finished.', ['report' => $report->toLogContext()]);
     }
 }

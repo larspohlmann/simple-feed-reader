@@ -12,12 +12,18 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class MutedTermRequest
 {
     public function __construct(
-        #[Assert\Choice(choices: ['words', 'account'])]
+        #[Assert\Choice(callback: 'kinds')]
         public string $kind = '',
         #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: MutedTerm::TERM_MAX_LENGTH, normalizer: 'trim')]
         public string $term = '',
     ) {
+    }
+
+    /** @return list<string> */
+    public static function kinds(): array
+    {
+        return array_map(static fn (MutedTermKind $kind): string => $kind->value, MutedTermKind::cases());
     }
 
     public function toDefinition(): MutedTermDefinitionModel

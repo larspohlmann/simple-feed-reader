@@ -6,6 +6,7 @@ namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
 use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
 use App\Service\Library\Mute\MutedTermBackfill;
+use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
@@ -22,10 +23,11 @@ final readonly class MutedTermsTickSweep implements MaintenanceSweepInterface
 
     public function run(\DateTimeImmutable $deadline): MutedTermBackfillReportModel
     {
-        $budgetEnd = \DateTimeImmutable::createFromInterface($this->clock->now())
-            ->modify(sprintf('+%d seconds', self::BUDGET_SECONDS));
+        $now = $this->clock->now();
 
-        return $this->backfill->sweep(min($deadline, $budgetEnd));
+        return $this->backfill->sweep(
+            SweepBudgetModel::remainingUntil($deadline, $now, self::BUDGET_SECONDS)->deadlineFrom($now),
+        );
     }
 
     public function idleReport(): MutedTermBackfillReportModel

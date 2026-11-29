@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\BulkInsert;
 use App\Entity\MutedEntry;
 use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
@@ -34,25 +35,19 @@ final class MutedEntryRepository extends ServiceEntityRepository
     public function insertMissing(array $rows, \DateTimeImmutable $mutedAt): int
     {
         $connection = $this->getEntityManager()->getConnection();
-        $insertIgnore = DatabasePlatform::insertIgnoreClause($connection);
+        $insert = BulkInsert::into(
+            \sprintf(
+                'INSERT %s INTO muted_entry (user_id, entry_id, muted_term_id, muted_at)',
+                DatabasePlatform::insertIgnoreClause($connection),
+            ),
+            self::INSERT_CHUNK_SIZE,
+        );
         $stamp = $mutedAt->format('Y-m-d H:i:s');
-        $written = 0;
-        foreach (array_chunk($rows, self::INSERT_CHUNK_SIZE) as $chunk) {
-            $parameters = [];
-            foreach ($chunk as $row) {
-                array_push($parameters, $row->userId, $row->entryId, $row->mutedTermId, $stamp);
-            }
-            $written += (int) $connection->executeStatement(
-                sprintf(
-                    'INSERT %s INTO muted_entry (user_id, entry_id, muted_term_id, muted_at) VALUES %s',
-                    $insertIgnore,
-                    implode(', ', array_fill(0, \count($chunk), '(?, ?, ?, ?)')),
-                ),
-                $parameters,
-            );
-        }
 
-        return $written;
+        return $insert->rows($connection, array_map(
+            static fn (MutedEntryRowModel $row): array => [$row->userId, $row->entryId, $row->mutedTermId, $stamp],
+            $rows,
+        ));
     }
 
     /** @param list<int> $entryIds */

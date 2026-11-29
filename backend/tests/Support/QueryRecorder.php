@@ -49,7 +49,7 @@ final class QueryRecorder implements Middleware
     }
 
     /**
-     * The statements whose outermost FROM names the table, so a subquery that only mentions it is not counted.
+     * The statements whose first FROM names the table, so a subquery that only mentions it is not counted.
      *
      * @return list<string>
      */

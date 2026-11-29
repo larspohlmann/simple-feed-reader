@@ -9,8 +9,6 @@ use App\Service\Social\Social\Model\SearchedPostModel;
 
 final class LemmySearchedPost
 {
-    private const string PROFILE_URL = '~^https://([a-z0-9.-]+)/u/([^/?#@]+)/?$~iD';
-
     public static function buildSearchedPost(string $title, ?string $contentHtml, ?string $authorUrl): SearchedPostModel
     {
         return new SearchedPostModel(
@@ -22,11 +20,9 @@ final class LemmySearchedPost
     /** @return list<string> */
     private static function parseAuthorNames(?string $authorUrl): array
     {
-        if (null === $authorUrl || 1 !== preg_match(self::PROFILE_URL, $authorUrl, $match)) {
-            return [];
-        }
+        $handle = null === $authorUrl ? null : LemmyProfileUrl::parseHandle($authorUrl);
 
-        return [$match[2] . '@' . mb_strtolower($match[1]), $match[2]];
+        return null === $handle ? [] : [$handle->full, $handle->name];
     }
 
     private function __construct()
