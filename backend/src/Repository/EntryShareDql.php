@@ -14,9 +14,10 @@ final class EntryShareDql
         return self::buildSharedCondition($aliases->entry);
     }
 
-    public static function buildSharedCondition(string $entryAlias): string
+    /** $aliasPrefix keeps the subquery alias apart from another use of this condition on the same entry alias. */
+    public static function buildSharedCondition(string $entryAlias, string $aliasPrefix = ''): string
     {
-        $share = 'share' . ucfirst($entryAlias);
+        $share = EntryAliases::buildPrefixed($aliasPrefix, 'share') . ucfirst($entryAlias);
 
         return \sprintf(
             'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.user = :user)',
