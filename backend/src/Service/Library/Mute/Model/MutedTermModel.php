@@ -11,7 +11,7 @@ use App\Service\Social\AuthorHandle\Model\AuthorHandleModel;
 
 final readonly class MutedTermModel
 {
-    private bool $needsWordBoundaries;
+    private string $wordsPattern;
 
     public function __construct(
         public int $id,
@@ -19,7 +19,7 @@ final readonly class MutedTermModel
         public MutedTermKind $kind,
         public string $needle,
     ) {
-        $this->needsWordBoundaries = MutedTermText::needsWordBoundaries($needle);
+        $this->wordsPattern = MutedTermText::buildWordsPattern($needle);
     }
 
     public static function fromTerm(MutedTerm $term): self
@@ -35,9 +35,7 @@ final readonly class MutedTermModel
     public function isMatchedBy(MutedEntryTextModel $text): bool
     {
         return match ($this->kind) {
-            MutedTermKind::Words => $this->needsWordBoundaries
-                ? MutedTermText::hasWholeWords($text->words, $this->needle)
-                : MutedTermText::hasText($text->words, $this->needle),
+            MutedTermKind::Words => $this->isWordsIn($text->words),
             MutedTermKind::Title => $this->needle === $text->title,
             MutedTermKind::Account => $this->isAccountOf($text->handle),
         };
@@ -49,6 +47,13 @@ final readonly class MutedTermModel
             MutedTermKind::Words, MutedTermKind::Title => MutedTermText::findPrefilterFragment($this->needle),
             MutedTermKind::Account => MutedTermText::findPrefilterFragment($this->accountName()),
         };
+    }
+
+    private function isWordsIn(string $entryWords): bool
+    {
+        return '' !== $this->needle
+            && str_contains($entryWords, $this->needle)
+            && 1 === preg_match($this->wordsPattern, $entryWords);
     }
 
     private function accountName(): string

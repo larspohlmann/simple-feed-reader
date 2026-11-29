@@ -44,6 +44,17 @@ final class MutedTermTextTest extends TestCase
         yield 'phrase tolerates a double space in the title' => ['New in Symfony', 'New  in Symfony', true];
         yield 'phrase skips a longer first word' => ['New in Symfony', 'Renew in Symfony', false];
         yield 'phrase needs spaces, not hyphens' => ['New in Symfony', 'New-in-Symfony', false];
+        yield 'a word start keeps its edge before trailing punctuation' => [
+            'Anzeige:',
+            'Nach PETA-Strafanzeige: Hamburger Feinkostkette zieht Konsequenzen',
+            false,
+        ];
+        yield 'a term with trailing punctuation matches as a word start' => ['Anzeige:', 'Anzeige: Neues Auto', true];
+        yield 'trailing punctuation leaves the end open' => ['Anzeige:', 'Anzeige:Neues Auto', true];
+        yield 'a word end keeps its edge after leading punctuation' => ['#php', 'Neu in #phpstorm', false];
+        yield 'leading punctuation leaves the start open' => ['#php', 'Neu in x#php', true];
+        yield 'a term starting with a letter needs that word edge' => ['C++', 'Abc++ kompiliert', false];
+        yield 'a term starting with a letter matches at a word edge' => ['C++', 'C++26 kommt', true];
     }
 
     public function testSummaryHtmlIsReadAsText(): void
