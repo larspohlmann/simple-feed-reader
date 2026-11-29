@@ -262,6 +262,6 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
             $member,
             $aliases->entry,
         ));
-        $qb->andWhere(MutedEntryDql::buildNotMuted($aliases->entry));
+        MutedEntryDql::restrict($qb, $aliases);
     }
 }

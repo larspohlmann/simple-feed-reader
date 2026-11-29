@@ -12,6 +12,7 @@ use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Ingestion\Ingest\ArrivedEntries;
+use App\Service\Ingestion\Ingest\RewrittenEntries;
 use App\Service\Library\Mute\AuthorHandles;
 use App\Service\Library\Mute\Factory\MutedEntryTextFactory;
 use App\Service\Library\Mute\MutedEntryMatcher;
@@ -24,7 +25,7 @@ use PHPUnit\Framework\Assert;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
-/** ArrivedEntries and its MutedEntryMatcher over the real repositories, for the tests that assemble a write path. */
+/** ArrivedEntries, RewrittenEntries and their MutedEntryMatcher over the real repositories, for the tests that assemble a write path. */
 final class ArrivedEntriesWiring
 {
     private function __construct()
@@ -41,6 +42,14 @@ final class ArrivedEntriesWiring
             CopyReadStatePropagators::build($entityManager, $clock),
             self::buildMatcher($entityManager, $clock),
         );
+    }
+
+    public static function buildRewritten(
+        EntityManagerInterface $entityManager,
+        ClockInterface $clock,
+        SearchIndexWriterInterface $indexWriter,
+    ): RewrittenEntries {
+        return new RewrittenEntries(EntryIndexers::with($indexWriter), self::buildMatcher($entityManager, $clock));
     }
 
     public static function buildMatcher(EntityManagerInterface $entityManager, ClockInterface $clock): MutedEntryMatcher

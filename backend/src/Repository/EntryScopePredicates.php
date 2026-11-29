@@ -61,7 +61,7 @@ final readonly class EntryScopePredicates
     /** Through the `:user` the caller binds, as every list-row and collapse query does. */
     public function applyNotMuted(QueryBuilder $qb, EntryAliases $aliases): void
     {
-        $qb->andWhere(MutedEntryDql::buildNotMuted($aliases->entry));
+        MutedEntryDql::restrict($qb, $aliases);
     }
 
     private function joinNetworkFeeds(QueryBuilder $qb, EntryAliases $aliases): void

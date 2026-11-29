@@ -54,8 +54,8 @@ final readonly class RecommendationCandidateRepository
     {
         $qb = $this->candidateQueryBuilder($userId)
             ->andWhere('e.id IN (:ids)')
-            ->andWhere(MutedEntryDql::buildNotMuted(EntryAliases::primary()->entry))
             ->setParameter('ids', $entryIds);
+        MutedEntryDql::restrict($qb, EntryAliases::primary());
         InclusionScopeDql::restrict($qb, EntryAliases::primary()->subscription, InclusionSurface::ForYou);
 
         return $this->titledEntries($qb);
@@ -75,8 +75,8 @@ final readonly class RecommendationCandidateRepository
                 'MAX(e.dates.effectiveDate) AS newest',
             )
             ->andWhere('e.id IN (:ids)')
-            ->andWhere(MutedEntryDql::buildNotMuted(EntryAliases::primary()->entry))
             ->setParameter('ids', $entryIds);
+        MutedEntryDql::restrict($qb, EntryAliases::primary());
         InclusionScopeDql::restrict($qb, EntryAliases::primary()->subscription, InclusionSurface::ForYou);
 
         /** @var array{total: int, oldest: ?string, newest: ?string} $row */
@@ -99,7 +99,7 @@ final readonly class RecommendationCandidateRepository
             EntryLikeDql::existsOnJoinedState($aliases),
         ));
         $inner->andWhere(\sprintf('%s.dates.effectiveDate >= :since', $aliases->entry));
-        $inner->andWhere(MutedEntryDql::buildNotMuted($aliases->entry));
+        MutedEntryDql::restrict($inner, $aliases);
     }
 
     private function candidateQueryBuilder(int $userId): QueryBuilder

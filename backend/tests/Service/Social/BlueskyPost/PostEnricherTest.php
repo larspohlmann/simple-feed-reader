@@ -38,7 +38,6 @@ use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\Bluesky;
-use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\FailingEmbedWriter;
 use App\Tests\Support\FakeAppView;
 use App\Tests\Support\FakeReplyThreadSource;
@@ -757,8 +756,7 @@ final class PostEnricherTest extends DbTestCase
             PostEnrichers::enrichments($this->entityManager),
             new AppViewClient($this->appView, $this->throttle),
             $embedWriter,
-            EntryIndexers::with($this->indexWriter),
-            ArrivedEntriesWiring::buildMatcher($this->entityManager, $this->clock),
+            ArrivedEntriesWiring::buildRewritten($this->entityManager, $this->clock, $this->indexWriter),
             $naiveUtcClock,
             $this->logger,
         );

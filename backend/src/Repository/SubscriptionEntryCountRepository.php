@@ -19,17 +19,16 @@ final readonly class SubscriptionEntryCountRepository
      */
     public function forUser(int $userId): array
     {
-        /** @var list<array{subscriptionId: int, entryCount: int}> $rows */
-        $rows = $this->entityManager->createQueryBuilder()
+        $qb = $this->entityManager->createQueryBuilder()
             ->select('s.id AS subscriptionId', 'COUNT(e.id) AS entryCount')
             ->from(Subscription::class, 's')
             ->join(Entry::class, 'e', 'ON', 'e.feed = s.feed')
             ->andWhere('s.user = :user')
-            ->andWhere(MutedEntryDql::buildNotMuted('e'))
             ->groupBy('s.id')
-            ->setParameter('user', $userId)
-            ->getQuery()
-            ->getScalarResult();
+            ->setParameter('user', $userId);
+        MutedEntryDql::restrict($qb, EntryAliases::primary());
+        /** @var list<array{subscriptionId: int, entryCount: int}> $rows */
+        $rows = $qb->getQuery()->getScalarResult();
 
         $counts = [];
         foreach ($rows as $row) {

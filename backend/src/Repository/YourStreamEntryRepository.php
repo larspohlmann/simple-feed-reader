@@ -101,6 +101,6 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
             $member,
         ));
         InclusionScopeDql::restrict($qb, $aliases->subscription, InclusionSurface::YourStream);
-        $qb->andWhere(MutedEntryDql::buildNotMuted($aliases->entry));
+        MutedEntryDql::restrict($qb, $aliases);
     }
 }

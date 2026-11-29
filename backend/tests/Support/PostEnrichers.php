@@ -63,8 +63,7 @@ final class PostEnrichers
             self::enrichments($entityManager),
             $appView,
             self::embedWriter($entityManager),
-            EntryIndexers::with($indexWriter),
-            ArrivedEntriesWiring::buildMatcher($entityManager, $clock),
+            ArrivedEntriesWiring::buildRewritten($entityManager, $clock, $indexWriter),
             $naiveUtcClock,
             $logger,
         );

@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\MutedEntry;
+use Doctrine\ORM\QueryBuilder;
 
 /**
  * The one DQL definition of "a muted term hides it": a muted_entry row of :user, unless the entry is starred, kept,
@@ -20,6 +21,12 @@ final class MutedEntryDql
 
     private function __construct()
     {
+    }
+
+    /** Through the `:user` the caller binds. */
+    public static function restrict(QueryBuilder $qb, EntryAliases $aliases): void
+    {
+        $qb->andWhere(self::buildNotMuted($aliases->entry));
     }
 
     public static function buildNotMuted(string $entryAlias): string

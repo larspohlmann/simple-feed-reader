@@ -139,9 +139,9 @@ final class RecommendationItemRepository extends ServiceEntityRepository
             ->andWhere('r.user = :user')
             ->andWhere('r.status = :completed')
             ->andWhere($this->notDedupedByNewerRunDql())
-            ->andWhere(MutedEntryDql::buildNotMuted(EntryAliases::primary()->entry))
             ->setParameter('user', $userId)
             ->setParameter('completed', RunStatus::Completed);
+        MutedEntryDql::restrict($qb, EntryAliases::primary());
         InclusionScopeDql::restrict($qb, EntryAliases::primary()->subscription, InclusionSurface::ForYou);
 
         return $qb;
