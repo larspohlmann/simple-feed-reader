@@ -76,7 +76,7 @@ final class EntryControllerMutedTest extends ApiTestCase
         $page = $this->fetchPage('');
 
         self::assertSame(2, $page['mutedCount']);
-        self::assertSame($this->idsOf([$this->plain, $this->starredMuted]), self::collectIds($page));
+        self::assertSame($this->collectEntryIds([$this->plain, $this->starredMuted]), self::collectIds($page));
     }
 
     public function testTheUnreadPageCountsOnlyUnreadMutes(): void
@@ -92,14 +92,14 @@ final class EntryControllerMutedTest extends ApiTestCase
         $later = $this->fetchPage('&limit=1&cursor=' . rawurlencode($first['nextCursor']));
 
         self::assertArrayNotHasKey('mutedCount', $later);
-        self::assertSame($this->idsOf([$this->starredMuted]), self::collectIds($later));
+        self::assertSame($this->collectEntryIds([$this->starredMuted]), self::collectIds($later));
     }
 
     public function testTheMutedListShowsWhatTheListHidesWithItsReason(): void
     {
         $page = $this->fetchPage('&muted=1');
 
-        self::assertSame($this->idsOf([$this->newestMuted, $this->readMuted]), self::collectIds($page));
+        self::assertSame($this->collectEntryIds([$this->newestMuted, $this->readMuted]), self::collectIds($page));
         self::assertIsArray($page['entries']);
         self::assertIsArray($page['entries'][0]);
         self::assertSame(['kind' => 'words', 'term' => '(g+)'], $page['entries'][0]['mutedBy']);
@@ -110,7 +110,7 @@ final class EntryControllerMutedTest extends ApiTestCase
     {
         $page = $this->fetchPage('&view=unread&muted=1');
 
-        self::assertSame($this->idsOf([$this->newestMuted]), self::collectIds($page));
+        self::assertSame($this->collectEntryIds([$this->newestMuted]), self::collectIds($page));
     }
 
     #[DataProvider('views')]
@@ -137,8 +137,8 @@ final class EntryControllerMutedTest extends ApiTestCase
 
         $second = $this->fetchPage('&muted=1&limit=1&cursor=' . rawurlencode($first['nextCursor']));
 
-        self::assertSame($this->idsOf([$this->newestMuted]), self::collectIds($first));
-        self::assertSame($this->idsOf([$this->readMuted]), self::collectIds($second));
+        self::assertSame($this->collectEntryIds([$this->newestMuted]), self::collectIds($first));
+        self::assertSame($this->collectEntryIds([$this->readMuted]), self::collectIds($second));
     }
 
     public function testTheMutedListSkipsCollapse(): void
@@ -155,7 +155,7 @@ final class EntryControllerMutedTest extends ApiTestCase
 
         $listed = self::collectIds($this->fetchPage('&muted=1'));
 
-        self::assertSame($this->idsOf($copies), \array_slice($listed, 0, 2));
+        self::assertSame($this->collectEntryIds($copies), \array_slice($listed, 0, 2));
     }
 
     public function testAnEmptyFeedGroupListsAndCountsNothing(): void
@@ -202,6 +202,20 @@ final class EntryControllerMutedTest extends ApiTestCase
         yield 'a label on the kept view' => ['&view=kept&label=unlabeled'];
     }
 
+    #[DataProvider('viewsThatHideNoMutes')]
+    public function testAViewThatHidesNoMutesCarriesNoMutedCount(string $view): void
+    {
+        self::assertArrayNotHasKey('mutedCount', $this->fetchPage('&view=' . $view));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function viewsThatHideNoMutes(): iterable
+    {
+        foreach (['favorites', 'kept', 'shared', 'liked'] as $view) {
+            yield $view => [$view];
+        }
+    }
+
     public function testADeepLinkOpensAMutedEntry(): void
     {
         $this->client->request('GET', '/api/entries/' . $this->newestMuted->requireId(), server: $this->headers);
@@ -219,7 +233,21 @@ final class EntryControllerMutedTest extends ApiTestCase
         );
 
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
-        self::assertSame($this->idsOf([$this->newestMuted]), self::collectIds($this->payload($this->client)));
+        self::assertSame($this->collectEntryIds([$this->newestMuted]), self::collectIds($this->payload($this->client)));
+    }
+
+    public function testAMutedFavoriteIsCompleted(): void
+    {
+        $this->client->request(
+            'POST',
+            '/api/entries/complete',
+            server: $this->jsonBearerFor($this->user),
+            content: json_encode(['ids' => [$this->starredMuted->requireId()]], \JSON_THROW_ON_ERROR),
+        );
+
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+        $completed = self::collectIds($this->payload($this->client));
+        self::assertSame($this->collectEntryIds([$this->starredMuted]), $completed);
     }
 
     /** @return array<mixed> */
@@ -273,7 +301,7 @@ final class EntryControllerMutedTest extends ApiTestCase
      *
      * @return list<int>
      */
-    private function idsOf(array $entries): array
+    private function collectEntryIds(array $entries): array
     {
         return array_map(static fn (Entry $entry): int => $entry->requireId(), $entries);
     }

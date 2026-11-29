@@ -31,6 +31,8 @@ final class MutedTermTextTest extends TestCase
         yield 'word term hits after a hyphen' => ['Bayern', 'FC-Bayern gewinnt', true];
         yield 'word term skips a longer word' => ['Bayern', 'Wetter in Oberbayern', false];
         yield 'case folds beyond ASCII' => ['über', 'Über alles', true];
+        yield 'a decomposed title meets a composed term' => ['über', "U\u{308}ber alles", true];
+        yield 'a composed title meets a decomposed term' => ["u\u{308}ber", 'Über alles', true];
         yield 'inner whitespace collapses' => ["Elon   Musk", 'Elon Musk sagt', true];
         yield 'digit edges are word edges' => ['5G', 'Netz 5G startet', true];
         yield 'empty term matches nothing' => ['', 'FC Bayern gewinnt', false];
@@ -113,6 +115,7 @@ final class MutedTermTextTest extends TestCase
         yield 'entity characters split runs' => ["it's fine", 'fine'];
         yield 'phrase keeps its longest word' => ['new in symfony', 'symfony'];
         yield 'longest run wins' => ['ab cdef gh', 'cdef'];
+        yield 'a tie keeps the first run' => ['ab cd', 'ab'];
     }
 
     public function testRequireNormalizedFoldsEachKindThroughItsOwnNormaliser(): void

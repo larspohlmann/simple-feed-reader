@@ -9,12 +9,12 @@ use App\Entity\MutedTerm;
 final class MutedTermJson
 {
     /**
-     * @return array{id: int|null, kind: string, term: string, mutedCount: int, backfilling: bool}
+     * @return array{id: int, kind: string, term: string, mutedCount: int, backfilling: bool}
      */
     public static function one(MutedTerm $term, int $mutedCount): array
     {
         return [
-            'id' => $term->getId(),
+            'id' => $term->requireId(),
             'kind' => $term->getKind()->value,
             'term' => $term->getTerm(),
             'mutedCount' => $mutedCount,
@@ -26,7 +26,7 @@ final class MutedTermJson
      * @param list<MutedTerm> $terms
      * @param array<int, int> $mutedCounts
      *
-     * @return array{terms: list<array{id: int|null, kind: string, term: string, mutedCount: int, backfilling: bool}>}
+     * @return array{terms: list<array{id: int, kind: string, term: string, mutedCount: int, backfilling: bool}>}
      */
     public static function list(array $terms, array $mutedCounts): array
     {

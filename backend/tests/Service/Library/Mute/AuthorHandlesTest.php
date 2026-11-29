@@ -46,6 +46,14 @@ final class AuthorHandlesTest extends KernelTestCase
             ['alice@mastodon.social', 'alice'],
         ];
         yield 'mastodon not a profile' => [SocialNetwork::Mastodon, 'https://mastodon.social/about', null];
+        yield 'mastodon status page' => [SocialNetwork::Mastodon, 'https://mastodon.social/@alice/1234', null];
+        yield 'mastodon over http' => [SocialNetwork::Mastodon, 'http://mastodon.social/@alice', null];
+        yield 'mastodon remote account form' => [
+            SocialNetwork::Mastodon,
+            'https://mastodon.social/@alice@b.social',
+            null,
+        ];
+        yield 'mastodon empty name' => [SocialNetwork::Mastodon, 'https://mastodon.social/@', null];
         yield 'bluesky handle' => [
             SocialNetwork::Bluesky,
             'https://bsky.app/profile/alice.bsky.social',
@@ -57,6 +65,11 @@ final class AuthorHandlesTest extends KernelTestCase
             ['alice.bsky.social', 'alice'],
         ];
         yield 'bluesky did' => [SocialNetwork::Bluesky, 'https://bsky.app/profile/did:plc:abc123', null];
+        yield 'bluesky handle without a dot' => [
+            SocialNetwork::Bluesky,
+            'https://bsky.app/profile/alice',
+            ['alice', 'alice'],
+        ];
         yield 'bluesky other host' => [SocialNetwork::Bluesky, 'https://example.org/profile/alice.bsky.social', null];
         yield 'lemmy user' => [SocialNetwork::Lemmy, 'https://lemmy.world/u/bob', ['bob@lemmy.world', 'bob']];
         yield 'lemmy mixed case' => [SocialNetwork::Lemmy, 'https://lemmy.world/u/Bob', ['bob@lemmy.world', 'bob']];

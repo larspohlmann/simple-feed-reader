@@ -8,7 +8,7 @@ final readonly class MutedTermSliceResultModel
 {
     public function __construct(
         public int $slices,
-        public int $entriesScanned,
+        public int $candidatesScanned,
         public int $entriesMuted,
     ) {
     }
@@ -23,7 +23,7 @@ final readonly class MutedTermSliceResultModel
     {
         return new self(
             $this->slices + $other->slices,
-            $this->entriesScanned + $other->entriesScanned,
+            $this->candidatesScanned + $other->candidatesScanned,
             $this->entriesMuted + $other->entriesMuted,
         );
     }

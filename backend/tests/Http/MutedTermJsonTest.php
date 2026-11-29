@@ -15,10 +15,11 @@ final class MutedTermJsonTest extends TestCase
     public function testOneShapesTheTermWithItsCountAndBackfillState(): void
     {
         $term = $this->term(MutedTermKind::Words, 'Bayern');
+        $this->giveId($term, 11);
         $term->startBackfillUpTo(5);
 
         self::assertSame(
-            ['id' => null, 'kind' => 'words', 'term' => 'Bayern', 'mutedCount' => 7, 'backfilling' => true],
+            ['id' => 11, 'kind' => 'words', 'term' => 'Bayern', 'mutedCount' => 7, 'backfilling' => true],
             MutedTermJson::one($term, 7),
         );
     }
@@ -26,6 +27,7 @@ final class MutedTermJsonTest extends TestCase
     public function testAMatchedTermIsNoLongerBackfilling(): void
     {
         $term = $this->term(MutedTermKind::Account, 'jane@mastodon.social');
+        $this->giveId($term, 12);
         $term->startBackfillUpTo(5);
         $term->advanceMatchedUpTo(5);
 

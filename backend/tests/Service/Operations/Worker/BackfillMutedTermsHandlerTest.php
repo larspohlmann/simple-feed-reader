@@ -37,7 +37,7 @@ final class BackfillMutedTermsHandlerTest extends DbTestCase
         self::assertSame('info', $logger->records[0]['level']);
         self::assertSame('Worker muted-term backfill finished.', $logger->records[0]['message']);
         self::assertSame(
-            ['termsSwept' => 0, 'entriesScanned' => 0, 'entriesMuted' => 0, 'caughtUp' => true],
+            ['termsSwept' => 0, 'candidatesScanned' => 0, 'entriesMuted' => 0, 'caughtUp' => true],
             $logger->records[0]['context']['report'],
         );
     }

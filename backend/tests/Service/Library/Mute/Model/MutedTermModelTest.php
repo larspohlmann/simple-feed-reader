@@ -37,6 +37,14 @@ final class MutedTermModelTest extends TestCase
         self::assertFalse($bluesky->isMatchedBy($this->entry(new AuthorHandleModel('alice.example.com', 'alice'))));
     }
 
+    public function testADottedAccountWithoutInstanceIsAFullHandle(): void
+    {
+        $term = $this->account('alice.bsky.social');
+
+        self::assertTrue($term->isMatchedBy($this->entry(new AuthorHandleModel('alice.bsky.social', 'alice'))));
+        self::assertFalse($term->isMatchedBy($this->entry(new AuthorHandleModel('alice.bsky.social@a.social', 'x'))));
+    }
+
     public function testAnAccountTermNeverMatchesAnEntryWithoutHandle(): void
     {
         self::assertFalse($this->account('alice')->isMatchedBy($this->entry(null)));

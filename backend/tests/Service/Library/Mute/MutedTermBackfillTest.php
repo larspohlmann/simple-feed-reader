@@ -65,7 +65,7 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertFalse($this->reloadTerm($term)->isBackfilling());
         self::assertTrue($report->caughtUp);
         self::assertSame(1, $report->termsSwept);
-        self::assertSame(1, $report->entriesScanned);
+        self::assertSame(1, $report->candidatesScanned);
         self::assertSame(1, $report->entriesMuted);
     }
 

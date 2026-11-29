@@ -8,7 +8,7 @@ use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
 
 final readonly class MutedTermBackfillJson implements SweepReportJsonInterface
 {
-    /** @return array{termsSwept: int, entriesScanned: int, entriesMuted: int, caughtUp: bool}|null */
+    /** @return array{termsSwept: int, candidatesScanned: int, entriesMuted: int, caughtUp: bool}|null */
     public function figures(object $report): ?array
     {
         if (!$report instanceof MutedTermBackfillReportModel) {
@@ -17,7 +17,7 @@ final readonly class MutedTermBackfillJson implements SweepReportJsonInterface
 
         return [
             'termsSwept' => $report->termsSwept,
-            'entriesScanned' => $report->entriesScanned,
+            'candidatesScanned' => $report->candidatesScanned,
             'entriesMuted' => $report->entriesMuted,
             'caughtUp' => $report->caughtUp,
         ];

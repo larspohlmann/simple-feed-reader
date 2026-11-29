@@ -20,6 +20,6 @@ final readonly class MastodonAuthorHandleRule implements AuthorHandleRuleInterfa
             return null;
         }
 
-        return new AuthorHandleModel($identity, strstr($identity, '@', true) ?: $identity);
+        return new AuthorHandleModel($identity, explode('@', $identity)[0]);
     }
 }

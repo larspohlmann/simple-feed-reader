@@ -70,7 +70,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     public function testAStoryCountsOnlyUnmutedSources(): void
     {
-        $story = $this->storyOfTheMembers();
+        $story = $this->persistStoryWithTheMembers();
         $this->muteEntry($this->reader, $this->members[2], $this->term);
 
         self::assertSame([[$story->requireId(), 2]], $this->ranked());
@@ -78,7 +78,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     public function testAStoryWhoseMembersAreAllMutedIsNotShown(): void
     {
-        $this->storyOfTheMembers();
+        $this->persistStoryWithTheMembers();
         foreach ($this->members as $member) {
             $this->muteEntry($this->reader, $member, $this->term);
         }
@@ -88,7 +88,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     public function testAStarredMutedMemberStillCounts(): void
     {
-        $story = $this->storyOfTheMembers();
+        $story = $this->persistStoryWithTheMembers();
         $this->muteEntry($this->reader, $this->members[2], $this->term);
         $this->persistState($this->members[2], StateMarks::markFavorite(...));
 
@@ -98,7 +98,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
     #[DataProvider('exemptions')]
     public function testEachExemptionKeepsAMutedMemberCounted(string $exemption): void
     {
-        $story = $this->storyOfTheMembers();
+        $story = $this->persistStoryWithTheMembers();
         $exempt = $this->members[2];
         $this->muteEntry($this->reader, $exempt, $this->term);
         match ($exemption) {
@@ -130,7 +130,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     public function testADownVoteDoesNotExempt(): void
     {
-        $story = $this->storyOfTheMembers();
+        $story = $this->persistStoryWithTheMembers();
         $this->muteEntry($this->reader, $this->members[2], $this->term);
         $this->vote($this->members[2], VoteScore::Down);
 
@@ -139,7 +139,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     public function testAnotherReadersLabelDoesNotExempt(): void
     {
-        $story = $this->storyOfTheMembers();
+        $story = $this->persistStoryWithTheMembers();
         $this->muteEntry($this->reader, $this->members[2], $this->term);
         $this->label($this->fixtures->reader('muted-trending-labeller@example.com'), $this->members[2]);
 
@@ -148,7 +148,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     public function testAnotherReadersMuteLeavesTheStoryWhole(): void
     {
-        $story = $this->storyOfTheMembers();
+        $story = $this->persistStoryWithTheMembers();
         $other = $this->fixtures->reader('muted-trending-other@example.com');
         $this->muteEntry($other, $this->members[2], $this->persistMutedTerm($other, MutedTermKind::Words, 'hamburg'));
 
@@ -158,7 +158,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     public function testTheStoryListAndTallyHideMutedMembers(): void
     {
-        $story = $this->storyOfTheMembers();
+        $story = $this->persistStoryWithTheMembers();
         $this->muteEntry($this->reader, $this->members[2], $this->term);
         $query = $this->queryFor($story);
 
@@ -176,7 +176,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     public function testTheStorysSourcesLeaveMutedMembersOut(): void
     {
-        $story = $this->storyOfTheMembers();
+        $story = $this->persistStoryWithTheMembers();
         $this->muteEntry($this->reader, $this->members[2], $this->term);
 
         self::assertSame(2, $this->entries()->countSourcesAndShares($this->queryFor($story))->outletCount);
@@ -184,7 +184,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
 
     public function testMarkingTheStoryReadLeavesAMutedMemberUnread(): void
     {
-        $story = $this->storyOfTheMembers();
+        $story = $this->persistStoryWithTheMembers();
         $this->muteEntry($this->reader, $this->members[2], $this->term);
 
         $unread = $this->entries()->unreadMemberIdsUpTo(
@@ -209,7 +209,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         $this->muteEntry($this->reader, $members[1], $this->term);
         $this->muteEntry($this->reader, $members[2], $this->term);
 
-        self::assertSame(['Zeta', 'Delta: older'], $this->headlinesOf($story));
+        self::assertSame(['Zeta', 'Delta: older'], $this->findHeadlines($story));
     }
 
     public function testCardHeadlinesLeaveAMutedPostsCardOut(): void
@@ -222,7 +222,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         ]);
         $this->muteEntry($this->reader, $muted, $this->term);
 
-        self::assertSame(['Port strike halts traffic'], $this->headlinesOf($story));
+        self::assertSame(['Port strike halts traffic'], $this->findHeadlines($story));
     }
 
     public function testAFollowedStorysNewCountLeavesMutedMembersOut(): void
@@ -261,7 +261,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         );
     }
 
-    private function storyOfTheMembers(): TrendingStory
+    private function persistStoryWithTheMembers(): TrendingStory
     {
         return $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', ...$this->members);
     }
@@ -292,7 +292,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
     }
 
     /** @return list<string> */
-    private function headlinesOf(TrendingStory $story): array
+    private function findHeadlines(TrendingStory $story): array
     {
         $this->fixtures->flush();
         $stories = $this->entityManager->getRepository(TrendingStory::class);

@@ -22,6 +22,6 @@ final readonly class BlueskyAuthorHandleRule implements AuthorHandleRuleInterfac
         }
         $handle = strtolower($match[1]);
 
-        return new AuthorHandleModel($handle, strstr($handle, '.', true) ?: $handle);
+        return new AuthorHandleModel($handle, explode('.', $handle)[0]);
     }
 }

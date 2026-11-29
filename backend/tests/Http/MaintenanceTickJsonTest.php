@@ -120,7 +120,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                     'matchesInserted' => 13,
                     'caughtUp' => true,
                 ],
-                'mutedTerms' => ['termsSwept' => 2, 'entriesScanned' => 3, 'entriesMuted' => 4, 'caughtUp' => true],
+                'mutedTerms' => ['termsSwept' => 2, 'candidatesScanned' => 3, 'entriesMuted' => 4, 'caughtUp' => true],
                 'yourStream' => [
                     'usersSwept' => 5,
                     'entriesScanned' => 6,

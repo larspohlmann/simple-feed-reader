@@ -423,6 +423,23 @@ final class AccountLineTest extends TestCase
         ], $line->mutedTerms);
     }
 
+    public function testAnAccountTermWithALeadingAtIsADuplicateOfTheBareOne(): void
+    {
+        $line = AccountLine::fromLine([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [
+                ['kind' => 'account', 'term' => '@Alice@mastodon.social'],
+                ['kind' => 'account', 'term' => 'alice@mastodon.social'],
+            ],
+        ]);
+
+        self::assertEquals(
+            [new MutedTermDefinitionModel(MutedTermKind::Account, '@Alice@mastodon.social')],
+            $line->mutedTerms,
+        );
+    }
+
     public function testOnlyTheFirstHundredMutedTermsAreKept(): void
     {
         $terms = array_map(

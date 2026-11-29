@@ -49,7 +49,7 @@ final readonly class MutedTermBackfill
 
         return new MutedTermBackfillReportModel(
             $termsSwept,
-            $total->entriesScanned,
+            $total->candidatesScanned,
             $total->entriesMuted,
             [] === $this->mutedTerms->findBackfilling(),
         );

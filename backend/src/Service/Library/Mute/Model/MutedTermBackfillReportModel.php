@@ -8,7 +8,7 @@ final readonly class MutedTermBackfillReportModel
 {
     public function __construct(
         public int $termsSwept,
-        public int $entriesScanned,
+        public int $candidatesScanned,
         public int $entriesMuted,
         public bool $caughtUp,
     ) {
@@ -20,13 +20,13 @@ final readonly class MutedTermBackfillReportModel
     }
 
     /**
-     * @return array{termsSwept: int, entriesScanned: int, entriesMuted: int, caughtUp: bool}
+     * @return array{termsSwept: int, candidatesScanned: int, entriesMuted: int, caughtUp: bool}
      */
     public function toLogContext(): array
     {
         return [
             'termsSwept' => $this->termsSwept,
-            'entriesScanned' => $this->entriesScanned,
+            'candidatesScanned' => $this->candidatesScanned,
             'entriesMuted' => $this->entriesMuted,
             'caughtUp' => $this->caughtUp,
         ];

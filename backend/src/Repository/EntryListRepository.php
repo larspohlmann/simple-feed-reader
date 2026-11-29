@@ -301,7 +301,7 @@ final class EntryListRepository extends ServiceEntityRepository
      *
      * @return list<EntryListRow>
      */
-    public function rowsByIdsIncludingMutedForUser(int $userId, array $entryIds): array
+    public function findCompletionRowsForUser(int $userId, array $entryIds): array
     {
         if ($entryIds === []) {
             return [];

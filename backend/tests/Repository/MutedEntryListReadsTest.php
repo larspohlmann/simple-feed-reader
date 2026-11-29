@@ -81,7 +81,7 @@ final class MutedEntryListReadsTest extends DbTestCase
         $this->entityManager->persist($tag);
         $this->subscription->addTag($tag);
         $this->entityManager->flush();
-        $expected = $this->idsOf([$this->labelled, $this->plain, $this->starred]);
+        $expected = $this->collectEntryIds([$this->labelled, $this->plain, $this->starred]);
         $userId = $this->user->requireId();
 
         self::assertSame($expected, $this->listedIds(new EntryQuery($userId)));
@@ -139,7 +139,7 @@ final class MutedEntryListReadsTest extends DbTestCase
     public function testTheFavoritesViewIsUntouched(): void
     {
         self::assertSame(
-            $this->idsOf([$this->starred]),
+            $this->collectEntryIds([$this->starred]),
             $this->listedIds(new EntryQuery($this->user->requireId(), view: EntryView::Favorites)),
         );
     }
@@ -147,7 +147,7 @@ final class MutedEntryListReadsTest extends DbTestCase
     public function testTheMutedOnlyListShowsExactlyWhatTheListHides(): void
     {
         self::assertSame(
-            $this->idsOf([$this->muted]),
+            $this->collectEntryIds([$this->muted]),
             $this->listedIds((new EntryQuery($this->user->requireId()))->withMutedOnly()),
         );
     }
@@ -158,17 +158,20 @@ final class MutedEntryListReadsTest extends DbTestCase
             new EntrySearchQuery($this->user->requireId(), SearchTermsModel::fromInput('election')),
         );
 
-        self::assertSame($this->idsOf([$this->labelled, $this->plain, $this->starred]), self::collectIds($rows));
+        self::assertSame(
+            $this->collectEntryIds([$this->labelled, $this->plain, $this->starred]),
+            self::collectIds($rows),
+        );
     }
 
     public function testRowsByIdsHidesMutedEntries(): void
     {
         $rows = $this->repository()->rowsByIdsForUser(
             $this->user->requireId(),
-            $this->idsOf([$this->muted, $this->starred, $this->plain]),
+            $this->collectEntryIds([$this->muted, $this->starred, $this->plain]),
         );
 
-        self::assertSame($this->idsOf([$this->plain, $this->starred]), self::collectIds($rows));
+        self::assertSame($this->collectEntryIds([$this->plain, $this->starred]), self::collectIds($rows));
     }
 
     public function testCollapseKeepsTheUnmutedCopyOfAMutedArticle(): void
@@ -245,7 +248,7 @@ final class MutedEntryListReadsTest extends DbTestCase
      *
      * @return list<int>
      */
-    private function idsOf(array $entries): array
+    private function collectEntryIds(array $entries): array
     {
         return array_map(static fn (Entry $entry): int => $entry->requireId(), $entries);
     }

@@ -43,7 +43,7 @@ final readonly class EntryDuplicateAttacher
             return $survivors;
         }
 
-        $survivorIds = array_map(static fn (EntryListRow $row): int => $row->entry->requireId(), $survivors);
+        $survivorIds = EntryListRow::collectEntryIds($survivors);
         $buildCopiesQuery = function (\Closure $applyScope) use ($userId, $survivorIds): QueryBuilder {
             $qb = $this->projection->rowQueryBuilder($userId);
             $applyScope($qb, EntryAliases::primary());

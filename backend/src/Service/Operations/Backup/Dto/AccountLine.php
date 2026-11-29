@@ -137,8 +137,6 @@ final readonly class AccountLine
     }
 
     /**
-     * Keeps what the app could have saved: the first of a normalised duplicate and the first TERMS_PER_USER.
-     *
      * @param array<string, mixed> $line
      *
      * @return list<MutedTermDefinitionModel>
