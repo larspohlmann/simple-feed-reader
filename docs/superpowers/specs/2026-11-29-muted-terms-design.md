@@ -50,8 +50,8 @@ account posts.
 ## Matching rules
 
 - **Words term.** Case-insensitive literal text, no operators: `(g+)` means those four characters.
-  When the term starts *and* ends with a letter or digit it matches whole words only (`Bayern` does not hit
-  `Oberbayern`); otherwise it matches anywhere (`(g+)`). Matched against the entry's title (`title`) and the
+  Each end of the term that is a letter or digit must meet a word edge (`Bayern` does not hit `Oberbayern`,
+  `Anzeige:` does not hit `Strafanzeige:`, #2669); an end that is punctuation matches anywhere (`(g+)`). Matched against the entry's title (`title`) and the
   feed-supplied summary (`summary`, HTML stripped to text). Not `content_html`.
 - **Account term.** Matched against the handle derived from the entry's `author_url`, for entries of network
   feeds only:
@@ -192,8 +192,8 @@ reached from Settings only, as a Settings page, overall or per term.
 
 Claude's calls (overrule in review): every count leaves muted entries out; the muted page lists every muted
 post, read or not and from every feed, so it agrees with the Settings count; Bluesky bare names match the
-handle's first label; title + summary only; Words terms match whole words when they start and end with a
-letter or digit; backup keeps terms and rebuilds matches.
+handle's first label; title + summary only; Words terms need a word edge at each end that is a letter or
+digit; backup keeps terms and rebuilds matches.
 
 ## Left to the builder
 

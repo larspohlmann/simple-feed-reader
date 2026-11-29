@@ -64,14 +64,17 @@ final class MutedTermModelTest extends TestCase
         self::assertFalse($term->isMatchedBy($this->entry(new AuthorHandleModel('alice@a.social', 'alice'))));
     }
 
-    public function testAWordsTermMatchesWholeWordsOnlyWhenItStartsAndEndsWithALetter(): void
+    public function testAWordsTermNeedsAWordEdgeAtEachEndThatIsALetter(): void
     {
         $word = new MutedTermModel(1, 1, MutedTermKind::Words, 'bayern');
         $punctuated = new MutedTermModel(1, 1, MutedTermKind::Words, '(g+)');
+        $wordStart = new MutedTermModel(1, 1, MutedTermKind::Words, 'anzeige:');
 
         self::assertFalse($word->isMatchedBy(new MutedEntryTextModel(1, 'wetter in oberbayern', null)));
         self::assertTrue($word->isMatchedBy(new MutedEntryTextModel(1, 'oberbayern und bayern', null)));
         self::assertTrue($punctuated->isMatchedBy(new MutedEntryTextModel(1, 'golem(g+)-artikel', null)));
+        self::assertFalse($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'peta-strafanzeige: hamburg', null)));
+        self::assertTrue($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'anzeige: neues auto', null)));
     }
 
     public function testFindPrefilterFragment(): void
