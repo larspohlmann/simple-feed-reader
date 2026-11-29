@@ -14,11 +14,17 @@ use App\Repository\SharingSettingsRepository;
 use App\Repository\SocialAccountRepository;
 use App\Service\Content\Comments\CommentsCache;
 use App\Service\Content\Comments\CommentsLoader;
+use App\Service\Content\Comments\Model\CommentAuthorModel;
+use App\Service\Content\Comments\Model\CommentCountsModel;
+use App\Service\Content\Comments\Model\CommentPostModel;
+use App\Service\Content\Comments\Model\CommentViewerModel;
+use App\Service\Content\Comments\Model\EntryCommentModel;
 use App\Service\Library\Reading\EntryShareRecorder;
 use App\Service\Library\Reading\EntryShares;
 use App\Service\Social\Publishing\ComposerContexts;
 use App\Service\Social\Publishing\Model\ComposerDefaultsModel;
 use App\Service\Social\Publishing\Model\ComposerKind;
+use App\Service\Social\Publishing\Model\EntryThreadModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
@@ -221,6 +227,67 @@ final class SocialResponsesTest extends DbTestCase
         self::assertSame(['resolve ' . self::REPLY_URI, 'reply 110 Hi'], $this->mastodon->calls);
     }
 
+    public function testAReplyTellsTheWriterWhichEntryThreadItJoins(): void
+    {
+        $entry = $this->post();
+        $this->responses()->respond($this->owner, new ResponseTargetModel($entry), ComposerKind::Reply, self::hi());
+
+        self::assertEquals(
+            new EntryThreadModel(self::STATUS_URL, $entry->getAuthorUrl()),
+            $this->mastodon->lastPublication?->thread,
+        );
+    }
+
+    public function testAReplyToAReplyStillJoinsTheEntrysThread(): void
+    {
+        $this->responses()->respond(
+            $this->owner,
+            new ResponseTargetModel($this->post(), self::REPLY_URI),
+            ComposerKind::Reply,
+            self::hi(),
+        );
+
+        self::assertSame(self::STATUS_URL, $this->mastodon->lastPublication?->thread?->postAddress);
+    }
+
+    public function testAQuoteJoinsNoThread(): void
+    {
+        $this->responses()->respond(
+            $this->owner,
+            new ResponseTargetModel($this->post()),
+            ComposerKind::Quote,
+            self::hi(),
+        );
+
+        self::assertNull($this->mastodon->lastPublication?->thread);
+    }
+
+    public function testTheReplysCommentIsMarkedAsTheViewersOwn(): void
+    {
+        $this->mastodon->answersWithComment(self::commentBy($this->account->getIdentity()));
+
+        $published = $this->responses()->respond(
+            $this->owner,
+            new ResponseTargetModel($this->post()),
+            ComposerKind::Reply,
+            self::hi(),
+        );
+
+        self::assertTrue($published->comment?->post?->viewer->isOwn);
+    }
+
+    public function testAReplyWithoutACommentAnswersNone(): void
+    {
+        $published = $this->responses()->respond(
+            $this->owner,
+            new ResponseTargetModel($this->post()),
+            ComposerKind::Reply,
+            self::hi(),
+        );
+
+        self::assertNull($published->comment);
+    }
+
     public function testAReplyOnAChosenAccountResolvesThePostThere(): void
     {
         $second = SocialFeeds::persistedAccount(
@@ -413,6 +480,28 @@ final class SocialResponsesTest extends DbTestCase
         yield 'text post' => [ComposerKind::Post];
     }
 
+    private static function hi(): PublicationModel
+    {
+        return new PublicationModel(new PostDraftModel('Hi'));
+    }
+
+    private static function commentBy(string $identity): EntryCommentModel
+    {
+        return new EntryCommentModel(
+            new CommentAuthorModel('Alice'),
+            null,
+            null,
+            '<p>Hi</p>',
+            false,
+            post: new CommentPostModel(
+                self::REPLY_URI,
+                new CommentCountsModel(0, 0, 0, null),
+                new CommentViewerModel(false, false, true),
+                $identity,
+            ),
+        );
+    }
+
     private function post(): Entry
     {
         $feed = new Feed(self::FEED_URL);
@@ -455,6 +544,7 @@ final class SocialResponsesTest extends DbTestCase
             $this->countsCache,
             $this->comments,
             $shareRecorder ?? $this->shareRecorder(),
+            SocialRuleWiring::postAddresses(),
         );
     }
 

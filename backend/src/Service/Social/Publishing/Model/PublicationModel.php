@@ -15,6 +15,7 @@ final readonly class PublicationModel
         public ?SocialPostModel $inReplyTo = null,
         public ?PostEmbedModelInterface $embed = null,
         public ?LemmyCommunityPostModel $lemmy = null,
+        public ?EntryThreadModel $thread = null,
     ) {
     }
 
@@ -34,5 +35,11 @@ final readonly class PublicationModel
     public function withLemmy(LemmyCommunityPostModel $lemmy): self
     {
         return clone($this, ['lemmy' => $lemmy]);
+    }
+
+    #[\NoDiscard]
+    public function withThread(EntryThreadModel $thread): self
+    {
+        return clone($this, ['thread' => $thread]);
     }
 }
