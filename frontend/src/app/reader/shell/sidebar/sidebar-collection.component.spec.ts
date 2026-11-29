@@ -155,6 +155,20 @@ describe('SidebarCollectionComponent (#2581)', () => {
     expect(rowNames(fixture)).toEqual(['Work', 'Unlabeled']);
   });
 
+  it('draws a label with the label icon and Unlabeled with the label-off icon', () => {
+    labels.set([tally(1, 'Work')]);
+    const browsing = mount('favorites');
+    toggle(browsing);
+    const organising = mount('favorites', { kind: 'all', unread: false }, true);
+
+    for (const fixture of [browsing, organising]) {
+      const icons = Array.from(root(fixture).querySelectorAll('.label-row .nav app-icon')).map(
+        (icon) => icon.textContent?.trim(),
+      );
+      expect(icons).toEqual(['label', 'label_off']);
+    }
+  });
+
   it('hangs its label rows on the shared sidebar sublist', () => {
     labels.set([tally(1, 'Work')]);
     const fixture = mount('favorites');
