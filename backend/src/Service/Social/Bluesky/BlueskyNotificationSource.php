@@ -137,13 +137,18 @@ final readonly class BlueskyNotificationSource implements NotificationSourceInte
         }
         $profileUrl = BlueskyWeb::profileUrl($did);
         $references = BlueskyReplyReferences::fromRecord($entry->node('record'), $kind);
+        $likedPost = self::likedPost($entry, $kind);
+        $keys = $kind === SocialNotificationKind::Follow ? new NotificationPostKeys() : self::buildKeys(
+            $likedPost ?? $remoteId,
+            $references,
+            $references->threadRootId ?? self::findLikedThreadRoot($likedPost, $likedPosts),
+        );
 
         return new FetchedNotificationModel(
             $remoteId,
             $kind,
             new NotificationActor($handle, $author->string('displayName'), $author->string('avatar'), $profileUrl),
-            self::buildSubject($kind, $entry, $remoteId, $profileUrl, $account, $likedPosts)
-                ->withKeys(self::buildKeys($entry, $kind, $remoteId, $references)),
+            self::buildSubject($kind, $entry, $remoteId, $profileUrl, $account, $likedPosts)->withKeys($keys),
             $createdAt,
             $entry->isTrue('isRead'),
             $references,
@@ -151,19 +156,14 @@ final readonly class BlueskyNotificationSource implements NotificationSourceInte
     }
 
     private static function buildKeys(
-        JsonNodeModel $entry,
-        SocialNotificationKind $kind,
-        string $remoteId,
+        string $subjectUri,
         ContextReferenceModel $references,
+        ?string $threadRootUri,
     ): NotificationPostKeys {
-        if ($kind === SocialNotificationKind::Follow) {
-            return new NotificationPostKeys();
-        }
-
         return new NotificationPostKeys(
-            BlueskyPostKey::parseKey(self::likedPost($entry, $kind) ?? $remoteId)?->keyHash(),
+            BlueskyPostKey::parseKey($subjectUri)?->keyHash(),
             BlueskyPostKey::parseKey($references->answeredId)?->keyHash(),
-            BlueskyPostKey::parseKey($references->threadRootId)?->keyHash(),
+            BlueskyPostKey::parseKey($threadRootUri)?->keyHash(),
         );
     }
 
@@ -217,6 +217,16 @@ final readonly class BlueskyNotificationSource implements NotificationSourceInte
         }
 
         return $subject->withContext($subject->context->withOnComment());
+    }
+
+    /** @param array<string, JsonNodeModel> $likedPosts */
+    private static function findLikedThreadRoot(?string $postUri, array $likedPosts): ?string
+    {
+        if ($postUri === null || !isset($likedPosts[$postUri])) {
+            return null;
+        }
+
+        return $likedPosts[$postUri]->node('record')->node('reply')->node('root')->string('uri');
     }
 
     private static function likedPost(JsonNodeModel $entry, SocialNotificationKind $kind): ?string

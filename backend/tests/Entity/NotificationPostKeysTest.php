@@ -39,4 +39,12 @@ final class NotificationPostKeysTest extends TestCase
             new NotificationPostKeys('p', null, 'r')->withAnswered('a'),
         );
     }
+
+    public function testWithRootKeepsPostAndAnswered(): void
+    {
+        self::assertEquals(
+            new NotificationPostKeys('p', 'a', 'r'),
+            new NotificationPostKeys('p', 'a')->withRoot('r'),
+        );
+    }
 }

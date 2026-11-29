@@ -35,10 +35,11 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
         foreach (array_chunk(self::answeredIds($fresh), self::STATUSES_PER_CALL) as $ids) {
             $statuses += $this->findStatuses($account, $ids);
         }
+        $rootHashes = $this->findRootHashes($account, self::unresolvedThreadMemberIds($fresh, $statuses));
 
         $subjects = [];
         foreach ($fresh as $row) {
-            $subject = self::findAnsweredSubject($row, $statuses);
+            $subject = self::addRootKey(self::findAnsweredSubject($row, $statuses), $row, $rootHashes);
             if ($subject !== null) {
                 $subjects[$row->remoteId] = $subject;
             }
@@ -47,16 +48,95 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
         return $subjects;
     }
 
+    /** @param array<string, string> $rootHashes root key hash by thread member id */
+    private static function addRootKey(
+        ?NotificationSubject $answered,
+        FetchedNotificationModel $row,
+        array $rootHashes,
+    ): ?NotificationSubject {
+        $threadMemberId = $row->references->threadMemberId;
+        $rootHash = $threadMemberId === null ? null : $rootHashes[$threadMemberId] ?? null;
+        if ($rootHash === null) {
+            return $answered;
+        }
+        $subject = $answered ?? $row->subject;
+
+        return $subject->withKeys($subject->keys->withRoot($rootHash));
+    }
+
+    /**
+     * @param list<string> $threadMemberIds
+     * @return array<string, string> root key hash by thread member id
+     */
+    private function findRootHashes(SocialAccount $account, array $threadMemberIds): array
+    {
+        $hashes = [];
+        foreach ($threadMemberIds as $id) {
+            try {
+                $answer = $this->mastodon->askAboutPost($account, '/api/v1/statuses/' . rawurlencode($id) . '/context');
+            } catch (SocialPostNotFoundException | SocialPostRefusedException) {
+                continue;
+            } catch (SocialNetworkUnreachableException | SocialTokenScopeMissingException) {
+                break;
+            }
+
+            $hash = MastodonStatusKey::parseStatusKey(JsonNodeModel::fromValue($answer->json())->first('ancestors'))
+                ?->keyHash();
+            if ($hash !== null) {
+                $hashes[$id] = $hash;
+            }
+        }
+
+        return $hashes;
+    }
+
+    /**
+     * @param list<FetchedNotificationModel> $rows
+     * @param array<string, JsonNodeModel> $statuses
+     * @return list<string>
+     */
+    private static function unresolvedThreadMemberIds(array $rows, array $statuses): array
+    {
+        return self::distinctIds(array_map(
+            static fn (FetchedNotificationModel $row): ?string => self::isAnsweringATopLevelPost($row, $statuses)
+                ? null
+                : $row->references->threadMemberId,
+            $rows,
+        ));
+    }
+
+    /** @param array<string, JsonNodeModel> $statuses */
+    private static function isAnsweringATopLevelPost(FetchedNotificationModel $row, array $statuses): bool
+    {
+        $answeredId = $row->references->answeredId;
+
+        return $answeredId !== null && isset($statuses[$answeredId]) && !self::isReply($statuses[$answeredId]);
+    }
+
+    private static function isReply(JsonNodeModel $status): bool
+    {
+        return $status->string('in_reply_to_id') !== null;
+    }
+
     /**
      * @param list<FetchedNotificationModel> $rows
      * @return list<string>
      */
     private static function answeredIds(array $rows): array
     {
-        return array_values(array_unique(array_filter(
-            array_map(static fn (FetchedNotificationModel $row): ?string => $row->references->answeredId, $rows),
-            static fn (?string $id): bool => $id !== null,
-        )));
+        return self::distinctIds(array_map(
+            static fn (FetchedNotificationModel $row): ?string => $row->references->answeredId,
+            $rows,
+        ));
+    }
+
+    /**
+     * @param list<?string> $ids
+     * @return list<string>
+     */
+    private static function distinctIds(array $ids): array
+    {
+        return array_values(array_unique(array_filter($ids, static fn (?string $id): bool => $id !== null)));
     }
 
     /**
@@ -95,7 +175,7 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
         }
         $answered = $statuses[$answeredId];
         $context = self::withAnsweredExcerpt($row->subject->context, $answered);
-        if ($answered->string('in_reply_to_id') !== null) {
+        if (self::isReply($answered)) {
             $context = $context->withOnComment();
         }
 
