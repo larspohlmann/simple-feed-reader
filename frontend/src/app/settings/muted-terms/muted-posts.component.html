@@ -1,6 +1,8 @@
-<a class="back" data-testid="muted-posts-back" routerLink="/settings/muted-terms">
-  <app-icon name="arrow_back" size="sm" /> {{ 'settings.mutedTerms.title' | transloco }}
-</a>
+<div class="back-band">
+  <a class="back" data-testid="muted-posts-back" routerLink="/settings/muted-terms">
+    <app-icon name="arrow_back" size="sm" /> {{ 'settings.mutedTerms.title' | transloco }}
+  </a>
+</div>
 
 <app-settings-stack>
   <app-settings-group icon="visibility_off" [title]="heading().key | transloco: heading().params">
