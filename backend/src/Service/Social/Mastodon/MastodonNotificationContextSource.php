@@ -23,18 +23,13 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 #[AsTaggedItem(index: SocialNetwork::Mastodon->value)]
 final readonly class MastodonNotificationContextSource implements NotificationContextSourceInterface
 {
-    private const int STATUSES_PER_CALL = 20;
-
-    public function __construct(private MastodonAccountApi $mastodon)
+    public function __construct(private MastodonAccountApi $mastodon, private MastodonStatusLookup $statusLookup)
     {
     }
 
     public function findSubjects(SocialAccount $account, array $fresh): array
     {
-        $statuses = [];
-        foreach (array_chunk(self::answeredIds($fresh), self::STATUSES_PER_CALL) as $ids) {
-            $statuses += $this->findStatuses($account, $ids);
-        }
+        $statuses = $this->statusLookup->findStatuses($account, self::answeredIds($fresh));
         $rootHashes = $this->findRootHashes($account, self::unresolvedThreadMemberIds($fresh, $statuses));
 
         $subjects = [];
@@ -137,33 +132,6 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
     private static function distinctIds(array $ids): array
     {
         return array_values(array_unique(array_filter($ids, static fn (?string $id): bool => $id !== null)));
-    }
-
-    /**
-     * @param list<string> $ids
-     * @return array<string, JsonNodeModel> status by id
-     */
-    private function findStatuses(SocialAccount $account, array $ids): array
-    {
-        $query = implode('&', array_map(static fn (string $id): string => 'id[]=' . rawurlencode($id), $ids));
-        try {
-            $answer = $this->mastodon->askAboutPost($account, '/api/v1/statuses?' . $query);
-        } catch (
-            SocialPostNotFoundException | SocialPostRefusedException | SocialTokenScopeMissingException
-            | SocialNetworkUnreachableException
-        ) {
-            return [];
-        }
-
-        $statuses = [];
-        foreach (JsonNodeModel::parseNodes($answer->json()) ?? [] as $status) {
-            $id = $status->string('id');
-            if ($id !== null) {
-                $statuses[$id] = $status;
-            }
-        }
-
-        return $statuses;
     }
 
     /** @param array<string, JsonNodeModel> $statuses */

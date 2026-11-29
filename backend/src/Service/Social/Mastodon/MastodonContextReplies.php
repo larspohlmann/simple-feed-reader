@@ -39,6 +39,15 @@ final readonly class MastodonContextReplies
         );
     }
 
+    /** The web address of the nearest ancestor in an envelope; null when the post answers none. */
+    public function parseParent(string $answer): ?string
+    {
+        $ancestors = JsonNodeModel::fromValue(json_decode($answer, true))->node('context')->nodes('ancestors');
+        $parent = end($ancestors);
+
+        return false === $parent ? null : MastodonStatusUrl::resolveUrl($parent);
+    }
+
     /**
      * @return list<ReplyNode>
      *

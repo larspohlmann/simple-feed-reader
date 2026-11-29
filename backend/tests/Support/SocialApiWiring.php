@@ -37,6 +37,7 @@ use App\Service\Social\Mastodon\MastodonPrivateFeedRule;
 use App\Service\Social\Mastodon\MastodonReplyParents;
 use App\Service\Social\Mastodon\MastodonSearchSource;
 use App\Service\Social\Mastodon\MastodonStatusLimit;
+use App\Service\Social\Mastodon\MastodonStatusLookup;
 use App\Service\Social\Mastodon\MastodonTimelineSource;
 use App\Service\Social\Social\SearchAnswers;
 use App\Service\Social\Social\StoredCredential;
@@ -254,6 +255,19 @@ final class SocialApiWiring
         );
     }
 
+    public static function mastodonTimelineSource(
+        HttpClientInterface $http,
+        ArrayAdapter $cache,
+    ): MastodonTimelineSource {
+        $mastodon = self::mastodonAccountApi($http);
+
+        return new MastodonTimelineSource(
+            $mastodon,
+            self::mastodonSearchSource($http, self::searchAnswers($http, $cache)),
+            new MastodonReplyParents(new MastodonStatusLookup($mastodon)),
+        );
+    }
+
     public static function timelineSources(HttpClientInterface $http, ArrayAdapter $cache): TimelineSources
     {
         return new TimelineSources(new ServiceLocator([
@@ -262,11 +276,7 @@ final class SocialApiWiring
                     self::blueskySessions($http, $cache),
                 ),
             TaggedItemOf::index(MastodonTimelineSource::class)
-                => static fn (): MastodonTimelineSource => new MastodonTimelineSource(
-                    self::mastodonAccountApi($http),
-                    self::mastodonSearchSource($http, self::searchAnswers($http, $cache)),
-                    new MastodonReplyParents(self::mastodonAccountApi($http)),
-                ),
+                => static fn (): MastodonTimelineSource => self::mastodonTimelineSource($http, $cache),
             TaggedItemOf::index(LemmyTimelineSource::class)
                 => static fn (): LemmyTimelineSource => new LemmyTimelineSource(
                     self::lemmyAccountApi($http),

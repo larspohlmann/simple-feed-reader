@@ -177,6 +177,10 @@ final readonly class PostEnricher
             $entry = $pending->getEntry();
             $post = $posts[$entry->getGuid()] ?? null;
             $outcome = $post === null ? FillOutcome::Unfilled : $this->filled($entry, $post);
+            $parent = $post === null ? null : BlueskyPostView::parseParentUrl($post);
+            if ($parent !== null) {
+                $entry->setDiscussion($entry->getDiscussion()->withReplyParent($parent));
+            }
             if ($outcome !== FillOutcome::Unfilled) {
                 $filled[] = $entry;
             }

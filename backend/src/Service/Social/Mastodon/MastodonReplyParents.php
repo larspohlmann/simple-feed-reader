@@ -8,55 +8,35 @@ use App\Entity\SocialAccount;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Social\Mastodon\Support\MastodonStatusUrl;
 use App\Service\Social\Social\Exception\SocialCredentialsRejectedException;
-use App\Service\Social\Social\Exception\SocialNetworkThrottledException;
-use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
-use App\Service\Social\Social\Exception\SocialPostNotFoundException;
-use App\Service\Social\Social\Exception\SocialPostRefusedException;
-use App\Service\Social\Social\Exception\SocialTokenScopeMissingException;
 use App\Service\Social\Social\Model\TimelinePageModel;
 
 /** Asks the account's server for each reply's parent the page lacks; one it cannot show keeps the server's id. */
 final readonly class MastodonReplyParents
 {
-    public function __construct(private MastodonAccountApi $mastodon)
+    public function __construct(private MastodonStatusLookup $statusLookup)
     {
     }
 
     public function resolve(SocialAccount $account, TimelinePageModel $page): TimelinePageModel
     {
-        $parentUrls = [];
-        foreach ($page->unresolvedReplyParents as $guid => $statusId) {
-            try {
-                $parentUrls[$guid] = $this->fetchParentUrl($account, $statusId);
-            } catch (SocialNetworkThrottledException) {
-                break;
-            } catch (
-                SocialPostNotFoundException
-                | SocialPostRefusedException
-                | SocialTokenScopeMissingException
-                | SocialCredentialsRejectedException
-                | SocialNetworkUnreachableException
-            ) {
-                continue;
-            }
+        $unresolved = $page->unresolvedReplyParents;
+        if ($unresolved === []) {
+            return $page;
+        }
+        try {
+            $parents = $this->statusLookup->findStatuses($account, array_values(array_unique($unresolved)));
+        } catch (SocialCredentialsRejectedException) {
+            return $page;
         }
 
-        return $page->withReplyParents($parentUrls);
+        return $page->withReplyParents(array_filter(array_map(
+            static fn (string $statusId): ?string => self::findParentUrl($parents[$statusId] ?? null),
+            $unresolved,
+        )));
     }
 
-    /**
-     * @throws SocialPostNotFoundException
-     * @throws SocialCredentialsRejectedException
-     * @throws SocialTokenScopeMissingException
-     * @throws SocialPostRefusedException
-     * @throws SocialNetworkThrottledException
-     * @throws SocialNetworkUnreachableException
-     */
-    private function fetchParentUrl(SocialAccount $account, string $statusId): string
+    private static function findParentUrl(?JsonNodeModel $parent): ?string
     {
-        $answer = $this->mastodon->askAboutPost($account, '/api/v1/statuses/' . rawurlencode($statusId));
-
-        return MastodonStatusUrl::resolveUrl(JsonNodeModel::fromValue($answer->json()))
-            ?? throw new SocialNetworkUnreachableException('The Mastodon instance named no web address for the post.');
+        return null === $parent ? null : MastodonStatusUrl::resolveUrl($parent);
     }
 }

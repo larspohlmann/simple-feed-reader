@@ -58,16 +58,31 @@ final class MastodonTimelinePage
             $selfReplies[] = $selfReply;
         }
 
-        $parentUrls = self::collectParentUrlsOnPage($entries, $byId);
-
         return TimelinePageModel::fromEntries(
             $entries,
             self::buildKnownShares($postsByGuid),
             self::pickNewestId($statuses),
         )
             ->withSelfReplies($selfReplies)
-            ->withReplyParents($parentUrls)
-            ->withUnresolvedReplyParents(self::collectParentsOffPage($entries, $parentUrls));
+            ->withUnresolvedReplyParents(self::collectReplyParentIds($entries))
+            ->withReplyParents(self::collectParentUrlsOnPage($entries, $byId));
+    }
+
+    /**
+     * @param list<ParsedEntryModel> $entries
+     *
+     * @return array<string, string> the server's id of each reply's parent, by entry guid
+     */
+    private static function collectReplyParentIds(array $entries): array
+    {
+        $parentIds = [];
+        foreach ($entries as $entry) {
+            if (null !== $entry->discussion->replyParent) {
+                $parentIds[$entry->guid] = $entry->discussion->replyParent;
+            }
+        }
+
+        return $parentIds;
     }
 
     /**
@@ -78,34 +93,11 @@ final class MastodonTimelinePage
      */
     private static function collectParentUrlsOnPage(array $entries, array $byId): array
     {
-        $parentUrls = [];
-        foreach ($entries as $entry) {
-            $parent = $byId[$entry->discussion->replyParent ?? ''] ?? null;
-            $parentUrl = null === $parent ? null : MastodonStatusUrl::resolveUrl($parent);
-            if (null !== $parentUrl) {
-                $parentUrls[$entry->guid] = $parentUrl;
-            }
-        }
-
-        return $parentUrls;
-    }
-
-    /**
-     * @param list<ParsedEntryModel> $entries
-     * @param array<string, string>  $parentUrls
-     *
-     * @return array<string, string>
-     */
-    private static function collectParentsOffPage(array $entries, array $parentUrls): array
-    {
-        $offPage = [];
-        foreach ($entries as $entry) {
-            if (null !== $entry->discussion->replyParent && !isset($parentUrls[$entry->guid])) {
-                $offPage[$entry->guid] = $entry->discussion->replyParent;
-            }
-        }
-
-        return $offPage;
+        return array_filter(array_map(
+            static fn (string $parentId): ?string
+                => isset($byId[$parentId]) ? MastodonStatusUrl::resolveUrl($byId[$parentId]) : null,
+            self::collectReplyParentIds($entries),
+        ));
     }
 
     /**

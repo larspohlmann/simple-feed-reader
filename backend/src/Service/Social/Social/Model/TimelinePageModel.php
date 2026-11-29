@@ -46,7 +46,7 @@ final readonly class TimelinePageModel
     }
 
     /**
-     * Each entry named keeps its parent's web address in place of the server's id; the page lacks no parent after.
+     * Each entry named keeps its parent's web address in place of the server's id, and is resolved.
      *
      * @param array<string, string> $replyParents by entry guid
      */
@@ -60,6 +60,9 @@ final readonly class TimelinePageModel
             $this->parsed->entries,
         );
 
-        return clone($this, ['parsed' => $this->parsed->withEntries($entries), 'unresolvedReplyParents' => []]);
+        return clone($this, [
+            'parsed' => $this->parsed->withEntries($entries),
+            'unresolvedReplyParents' => array_diff_key($this->unresolvedReplyParents, $replyParents),
+        ]);
     }
 }

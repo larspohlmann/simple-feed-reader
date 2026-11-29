@@ -31,7 +31,7 @@ final class MastodonStatusEntry
         $body = self::buildBody($post);
         $account = $post->node('account');
 
-        $entry = (new ParsedEntryModel(
+        return (new ParsedEntryModel(
             guid: $uri,
             url: $url,
             headline: EntryTitle::buildHeadline(null, $body),
@@ -45,9 +45,7 @@ final class MastodonStatusEntry
             statedLanguage: $post->string('language'),
         ))->withDiscussionCounts(
             DiscussionCounts::fromCommentsAndLikes($post->int('replies_count'), $post->int('favourites_count')),
-        );
-
-        return $entry->withReplyParent($post->string('in_reply_to_id'));
+        )->withReplyParent($post->string('in_reply_to_id'));
     }
 
     public static function resolveOriginal(JsonNodeModel $status): JsonNodeModel

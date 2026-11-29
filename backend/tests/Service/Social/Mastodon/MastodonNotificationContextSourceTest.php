@@ -8,6 +8,7 @@ use App\Entity\NotificationContext;
 use App\Entity\NotificationPostKeys;
 use App\Enum\SocialNotificationKind;
 use App\Service\Social\Mastodon\MastodonNotificationContextSource;
+use App\Service\Social\Mastodon\MastodonStatusLookup;
 use App\Service\Social\Mastodon\Support\MastodonStatusKey;
 use App\Service\Social\Notification\Model\ContextReferenceModel;
 use App\Service\Social\Notification\Model\FetchedNotificationModel;
@@ -511,6 +512,8 @@ final class MastodonNotificationContextSourceTest extends TestCase
 
     private function source(RoutedHttpClient $http): MastodonNotificationContextSource
     {
-        return new MastodonNotificationContextSource(SocialApiWiring::mastodonAccountApi($http->client()));
+        $mastodon = SocialApiWiring::mastodonAccountApi($http->client());
+
+        return new MastodonNotificationContextSource($mastodon, new MastodonStatusLookup($mastodon));
     }
 }

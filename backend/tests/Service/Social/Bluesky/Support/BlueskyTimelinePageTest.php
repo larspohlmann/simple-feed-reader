@@ -238,7 +238,9 @@ final class BlueskyTimelinePageTest extends TestCase
 
     public function testAPostThatAnswersNoneNamesNoParent(): void
     {
-        self::assertNull(BlueskyTimelinePage::fromItems([self::item()], self::ALICE)->parsed->entries[0]->discussion->replyParent);
+        $entry = BlueskyTimelinePage::fromItems([self::item()], self::ALICE)->parsed->entries[0];
+
+        self::assertNull($entry->discussion->replyParent);
     }
 
     public function testAnItemWithoutAPostUriIsSkipped(): void

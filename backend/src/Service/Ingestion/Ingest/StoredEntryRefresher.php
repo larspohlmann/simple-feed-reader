@@ -39,7 +39,11 @@ final readonly class StoredEntryRefresher
             $this->fillMissingImage($entry, $parsedEntry);
             $applied = $this->platformRules->apply($parsedEntry);
             $entry->selectDiscussionCounts()->recordCounts($applied->discussionCounts);
-            $entry->setDiscussion($entry->getDiscussion()->withHomeUrl($applied->discussion->homeUrl));
+            $entry->setDiscussion(
+                $entry->getDiscussion()
+                    ->withHomeUrl($applied->discussion->homeUrl)
+                    ->withReplyParent($applied->discussion->replyParent),
+            );
             $refreshed[] = [$entry, $applied];
         }
         $this->canonicalItemWriter->attach($refreshed);

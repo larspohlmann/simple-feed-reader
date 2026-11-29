@@ -119,12 +119,8 @@ final class IngestedEntryFactoryTest extends TestCase
 
     private function entryAt(string $url): Entry
     {
-        $parsed = new ParsedEntryModel('g-3', $url, Headline::fromFeed('Title'), null, null, '<p>Body</p>', null);
-
-        return $this->factory()->create(
-            new Feed('https://example.com/feed'),
-            new IncomingEntryModel($parsed, hash('sha256', 'g-3'), null),
-            self::context(),
+        return $this->createFrom(
+            new ParsedEntryModel('g-3', $url, Headline::fromFeed('Title'), null, null, '<p>Body</p>', null),
         );
     }
 

@@ -10,6 +10,7 @@ use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Parser\Support\DateParser;
 use App\Service\Ingestion\Parser\Support\EntryTitle;
 use App\Service\Social\BlueskyPost\Support\AtPostUri;
+use App\Service\Social\BlueskyPost\Support\BlueskyPostView;
 use App\Service\Social\BlueskyPost\Support\BlueskyRichText;
 use App\Service\Social\Completion\Model\KnownSharesModel;
 use App\Service\Social\Social\Model\TimelinePageModel;
@@ -121,7 +122,7 @@ final class BlueskyTimelinePage
         $author = $post->node('author');
         $text = BlueskyRichText::asHtml($record->text('text') ?? '', $record->nodes('facets'));
 
-        $entry = (new ParsedEntryModel(
+        return (new ParsedEntryModel(
             guid: $uri,
             url: $url,
             headline: EntryTitle::buildHeadline(null, $text),
@@ -134,11 +135,7 @@ final class BlueskyTimelinePage
             statedLanguage: $record->node('langs')->string('0'),
         ))->withDiscussionCounts(
             DiscussionCounts::fromCommentsAndLikes($post->int('replyCount'), $post->int('likeCount')),
-        );
-
-        $parentUri = $record->node('reply')->node('parent')->string('uri');
-
-        return $entry->withReplyParent(null === $parentUri ? null : AtPostUri::webUrl($parentUri) ?? $parentUri);
+        )->withReplyParent(BlueskyPostView::parseParentUrl($post));
     }
 
     /** A repost lands in the timeline when it was reposted, not when the original was written. */

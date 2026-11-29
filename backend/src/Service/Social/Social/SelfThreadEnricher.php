@@ -195,12 +195,14 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         }
 
         $entry = $row->getEntry();
-        $parent = null === $answer ? null : $thread->parseParent($answer);
-        if (null !== $parent) {
-            $entry->setDiscussion($entry->getDiscussion()->withReplyParent($parent));
+        if (null !== $answer) {
+            $entry->setDiscussion($entry->getDiscussion()->withReplyParent($thread->parseParent($answer)));
         }
         if (!$this->threadPosts->hasAnyFor($entry)) {
-            $this->folder->fold($entry, $this->buildChainOrEmpty($thread, $address, $answer));
+            $this->folder->fold(
+                $entry,
+                null === $answer ? SelfReplyChainModel::none() : $this->buildChainOrEmpty($thread, $address, $answer),
+            );
         }
         $this->handOnOrDrop($row);
 
@@ -257,11 +259,8 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
     private function buildChainOrEmpty(
         ReplyThreadSourceInterface $thread,
         SocialPostAddressModel $address,
-        ?string $answer,
+        string $answer,
     ): SelfReplyChainModel {
-        if (null === $answer) {
-            return SelfReplyChainModel::none();
-        }
         try {
             return $this->chain->buildChain($thread->parseReplies($address->address, $answer));
         } catch (CommentsUnavailableException $exception) {
