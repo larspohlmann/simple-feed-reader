@@ -169,13 +169,11 @@ final class RestoreLoadPass
     {
         $lines = $this->labelLines;
         usort($lines, static fn (LabelLine $left, LabelLine $right): int => $left->position <=> $right->position);
-        $this->labelOrdering->orderRestored(
-            $this->user,
-            array_map(
-                static fn (LabelLine $line): LabelChangeModel => new LabelChangeModel($line->name, $line->style),
-                $lines,
-            ),
-        );
+        $changes = [];
+        foreach ($lines as $line) {
+            $changes[] = new LabelChangeModel($line->name, $line->style);
+        }
+        $this->labelOrdering->orderRestored($this->user, $changes);
     }
 
     private function holdLabel(LabelLine $line): void
