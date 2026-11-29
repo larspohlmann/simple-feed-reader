@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Dto\Label\LabelNameRequest;
+use App\Dto\Label\ReorderLabelsRequest;
 use App\Entity\User;
 use App\Http\LabelJson;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\LabelEditor;
+use App\Service\Library\Label\LabelOrdering;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -21,6 +23,7 @@ final readonly class LabelController
     public function __construct(
         private LabelRepository $labels,
         private LabelEditor $editor,
+        private LabelOrdering $ordering,
     ) {
     }
 
@@ -37,6 +40,14 @@ final readonly class LabelController
             ['label' => LabelJson::one($this->editor->create($user, $request->toName()))],
             Response::HTTP_CREATED,
         );
+    }
+
+    #[Route('/reorder', name: 'api_labels_reorder', methods: ['PATCH'])]
+    public function reorder(#[CurrentUser] User $user, #[MapRequestPayload] ReorderLabelsRequest $request): JsonResponse
+    {
+        $this->ordering->reorder($user, $request->labelIds);
+
+        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
     #[Route('/{id}', name: 'api_labels_update', methods: ['PATCH'], requirements: ['id' => '\d+'])]

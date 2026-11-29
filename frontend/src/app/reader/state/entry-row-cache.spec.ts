@@ -484,12 +484,12 @@ describe('EntryRowCache', () => {
     const work = { id: 3, name: 'Work' };
     const home = { id: 4, name: 'Home' };
 
-    it('shows the new name on every held row, in name order', () => {
+    it('shows the new name on every held row, each row keeping its label order', () => {
       holdEntries(buildCopy(1, null, { labels: [home, work] }), buildCopy(2, null));
 
       cache.renameLabelLocally(3, 'Errands');
 
-      expect(readShownEntry(1).labels).toEqual([{ id: 3, name: 'Errands' }, home]);
+      expect(readShownEntry(1).labels).toEqual([home, { id: 3, name: 'Errands' }]);
       expect(readShownEntry(2).labels).toEqual([]);
     });
 

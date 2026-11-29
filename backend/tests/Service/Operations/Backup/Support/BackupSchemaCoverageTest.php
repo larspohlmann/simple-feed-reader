@@ -123,7 +123,7 @@ final class BackupSchemaCoverageTest extends DbTestCase
             'totals', 'totals.entries', 'totals.entryStates',
         ],
         BackupSchema::KIND_FOOTER => [
-            'counts', 'counts.tag', 'counts.savedSearch', 'counts.feed', 'counts.subscription',
+            'counts', 'counts.tag', 'counts.label', 'counts.savedSearch', 'counts.feed', 'counts.subscription',
             'counts.entry', 'counts.entryState', 'counts.entryShare',
         ],
     ];

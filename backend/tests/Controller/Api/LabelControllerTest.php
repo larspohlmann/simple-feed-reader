@@ -13,6 +13,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\StateMarks;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -151,17 +152,133 @@ final class LabelControllerTest extends ApiTestCase
         self::assertSame(['favoriteCount' => 0, 'keptCount' => 0], $unsubscribed['unlabeled']);
     }
 
-    public function testListIsAlphabeticalIgnoringCase(): void
+    public function testListFollowsPositionNotName(): void
     {
         $client = self::createClient();
-        $headers = $this->jsonBearerFor($this->factory()->create('label-order@example.com'));
+        $entityManager = $this->entityManager();
+        $user = $this->factory()->create('label-order@example.com');
+        $headers = $this->jsonBearerFor($user);
+        $alpha = new Label($user, 'Alpha');
+        $alpha->setPosition(1);
+        $beta = new Label($user, 'Beta');
+        $beta->setPosition(0);
+        $entityManager->persist($alpha);
+        $entityManager->persist($beta);
+        $entityManager->flush();
+
+        $body = $this->send($client, 'GET', '/api/labels', $headers);
+
+        self::assertIsArray($body['labels']);
+        self::assertSame(['Read later', 'Beta', 'Alpha'], array_column($body['labels'], 'name'));
+    }
+
+    public function testListBreaksPositionTiesById(): void
+    {
+        $client = self::createClient();
+        $entityManager = $this->entityManager();
+        $user = $this->factory()->create('label-order-tie@example.com');
+        $headers = $this->jsonBearerFor($user);
+        $entityManager->persist(new Label($user, 'Zulu'));
+        $entityManager->flush();
+        $entityManager->persist(new Label($user, 'Alpha'));
+        $entityManager->flush();
+
+        $body = $this->send($client, 'GET', '/api/labels', $headers);
+
+        self::assertIsArray($body['labels']);
+        self::assertSame(['Read later', 'Zulu', 'Alpha'], array_column($body['labels'], 'name'));
+    }
+
+    public function testCreatedLabelsListInCreationOrder(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-order-created@example.com'));
         $this->send($client, 'POST', '/api/labels', $headers, ['name' => 'zebra']);
         $this->send($client, 'POST', '/api/labels', $headers, ['name' => 'Apple']);
 
         $body = $this->send($client, 'GET', '/api/labels', $headers);
 
         self::assertIsArray($body['labels']);
-        self::assertSame(['Apple', 'Read later', 'zebra'], array_column($body['labels'], 'name'));
+        self::assertSame(['Read later', 'zebra', 'Apple'], array_column($body['labels'], 'name'));
+    }
+
+    public function testReorderPersistsTheOrder(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-reorder@example.com'));
+        $readLater = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+        $work = $this->createdLabelId($this->send($client, 'POST', '/api/labels', $headers, ['name' => 'Work']));
+        $home = $this->createdLabelId($this->send($client, 'POST', '/api/labels', $headers, ['name' => 'Home']));
+
+        $this->send($client, 'PATCH', '/api/labels/reorder', $headers, ['labelIds' => [$home, $readLater, $work]]);
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+
+        $body = $this->send($client, 'GET', '/api/labels', $headers);
+        self::assertIsArray($body['labels']);
+        self::assertSame(['Home', 'Read later', 'Work'], array_column($body['labels'], 'name'));
+    }
+
+    public function testReorderTakesTheOnlyLabelAlone(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-reorder-single@example.com'));
+        $readLater = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+
+        $this->send($client, 'PATCH', '/api/labels/reorder', $headers, ['labelIds' => [$readLater]]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+    }
+
+    public function testReorderOfAStaleSetIsAProblem(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-reorder-stale@example.com'));
+        $this->send($client, 'POST', '/api/labels', $headers, ['name' => 'Work']);
+        $readLater = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+
+        $this->send($client, 'PATCH', '/api/labels/reorder', $headers, ['labelIds' => [$readLater]]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
+    }
+
+    /** @param array<string, mixed> $payload */
+    #[DataProvider('malformedReorderBodies')]
+    public function testReorderOfAMalformedBodyIsAProblem(array $payload): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-reorder-bad@example.com'));
+
+        $this->send($client, 'PATCH', '/api/labels/reorder', $headers, $payload);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertResponseHeaderSame('Content-Type', 'application/problem+json');
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function malformedReorderBodies(): iterable
+    {
+        yield 'empty list' => [['labelIds' => []]];
+        yield 'missing key' => [[]];
+        yield 'non-integer id' => [['labelIds' => ['abc']]];
+        yield 'negative id' => [['labelIds' => [-1]]];
+    }
+
+    public function testReorderRefusesAnotherUsersLabelLikeAnyStaleSet(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-reorder-own@example.com'));
+        $stranger = new Label($this->factory()->create('label-reorder-other@example.com'), 'Theirs');
+        $this->entityManager()->persist($stranger);
+        $this->entityManager()->flush();
+        $readLater = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+
+        $body = $this->send($client, 'PATCH', '/api/labels/reorder', $headers, [
+            'labelIds' => [$readLater, $stranger->requireId()],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('labelIds must list exactly all of your labels.', $body['detail']);
     }
 
     public function testDeleteRemovesItFromEveryEntry(): void
@@ -243,7 +360,7 @@ final class LabelControllerTest extends ApiTestCase
 
     /**
      * @param array<string, string> $headers
-     * @param array<string, string>|null $payload
+     * @param array<string, mixed>|null $payload
      * @return array<mixed>
      */
     private function send(
@@ -267,6 +384,15 @@ final class LabelControllerTest extends ApiTestCase
         self::assertIsArray($body);
 
         return $body;
+    }
+
+    /** @param array<mixed> $body */
+    private function createdLabelId(array $body): int
+    {
+        self::assertIsArray($body['label']);
+        self::assertIsInt($body['label']['id']);
+
+        return $body['label']['id'];
     }
 
     /** @param array<mixed> $body */

@@ -1512,13 +1512,17 @@ final class EntryControllerTest extends ApiTestCase
         self::assertNull($decoded['entry']['canonicalItemId']);
     }
 
-    public function testListRowsCarryTheirLabelsAlphabetically(): void
+    public function testListRowsCarryTheirLabelsInTheUsersOrder(): void
     {
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('e-list-labels@example.com');
         $entry = $this->entryWithGuid($this->seedFeedWithEntries($user, 2), 'g2');
-        $this->attachLabel($entry, $this->labelNamed($user, 'work'));
-        $this->attachLabel($entry, $this->labelNamed($user, 'Read later'));
+        $readLater = $this->labelNamed($user, 'Read later');
+        $readLater->setPosition(1);
+        $work = $this->labelNamed($user, 'work');
+        $work->setPosition(0);
+        $this->attachLabel($entry, $readLater);
+        $this->attachLabel($entry, $work);
 
         $client->request('GET', '/api/entries', server: $headers);
 
@@ -1526,7 +1530,7 @@ final class EntryControllerTest extends ApiTestCase
         self::assertIsArray($newest);
         self::assertIsArray($oldest);
         self::assertIsArray($newest['labels']);
-        self::assertSame(['Read later', 'work'], array_column($newest['labels'], 'name'));
+        self::assertSame(['work', 'Read later'], array_column($newest['labels'], 'name'));
         self::assertSame([], $oldest['labels']);
     }
 

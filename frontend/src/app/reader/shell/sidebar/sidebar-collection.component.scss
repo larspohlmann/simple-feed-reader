@@ -4,6 +4,7 @@
 @include row.chevron('.chevzone');
 @include row.dots;
 @include row.sublist;
+@include row.drag-handle;
 
 :host {
   display: contents;
@@ -38,4 +39,40 @@
 .folder-head,
 .label-row {
   --row-inset: var(--icon-lead-space);
+}
+
+/* The drop list restates the sublist's column, so wrapping the label rows moves nothing. */
+.label-drop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+
+.sublist.organising .label-row {
+  --row-inset: 0px;
+}
+
+.label-row > .handle,
+.label-row > .handle-gap {
+  margin-inline-end: calc(var(--row-gap) * -1);
+}
+
+/* The preview leaves the sidebar for <body>, so it restates the sublist's row. */
+.label-row.cdk-drag-preview {
+  --row-h: var(--sidebar-sub-row-h);
+  --row-fs: var(--fs-dense);
+
+  @include row.drag-preview('app-sidebar-row-menu, .dots, .count', $handle: '.handle app-icon');
+}
+
+.label-row.cdk-drag-preview:has(> .handle) {
+  --row-inset: 0px;
+}
+
+.label-row.cdk-drag-placeholder {
+  @include row.drag-placeholder-line;
+}
+
+.label-row.cdk-drag-animating {
+  @include row.drag-settle;
 }

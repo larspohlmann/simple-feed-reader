@@ -263,10 +263,7 @@
 /* Drag visuals — the clone is appended to <body>, but Angular emulated
    styles still match it via its retained content attribute. */
 .cdk-drag-preview {
-  @include glass-rim.filled(var(--surface-1), var(--border));
-
-  border-radius: var(--radius);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 28%);
+  @include row.drag-preview('.rowmenu, .dots, .chevzone');
 }
 
 /* Out of its list, a feed's preview restates the list's row, so its lead keeps its space. */
@@ -279,33 +276,14 @@
   --row-h: var(--sidebar-leaf-row-h);
 }
 
-.cdk-drag-preview .handle {
-  color: var(--accent);
-}
-
-.cdk-drag-preview .rowmenu,
-.cdk-drag-preview .dots,
-.cdk-drag-preview .chevzone {
-  display: none;
-}
-
 /* Feed reorder insertion point: a straight signal-coloured line where the
    dragged feed will land (it takes the row's slot). Square edges — a
    rounded pill read as stray corners. */
 .feedrow.cdk-drag-placeholder {
-  height: var(--space-0);
-  min-height: var(--space-0);
-  box-sizing: border-box;
   margin: var(--space-0) 0;
-  padding: 0;
-  background: var(--accent);
-  border-radius: 0;
   opacity: 1;
-  overflow: hidden;
-}
 
-.feedrow.cdk-drag-placeholder > * {
-  display: none;
+  @include row.drag-placeholder-line;
 }
 
 .tag.cdk-drag-placeholder {
@@ -319,7 +297,7 @@
 }
 
 .cdk-drag-animating {
-  transition: transform 0.2s cubic-bezier(0, 0, 0.2, 1);
+  @include row.drag-settle;
 }
 
 .sidebar.organising {

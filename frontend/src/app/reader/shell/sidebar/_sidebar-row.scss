@@ -574,6 +574,39 @@
   }
 }
 
+@mixin drag-preview($hidden, $handle: '.handle') {
+  @include glass-rim.filled(var(--surface-1), var(--border));
+
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 28%);
+
+  #{$handle} {
+    color: var(--accent);
+  }
+
+  #{$hidden} {
+    display: none;
+  }
+}
+
+@mixin drag-placeholder-line {
+  height: var(--space-0);
+  min-height: var(--space-0);
+  box-sizing: border-box;
+  padding: 0;
+  background: var(--accent);
+  border-radius: 0;
+  overflow: hidden;
+
+  > * {
+    display: none;
+  }
+}
+
+@mixin drag-settle {
+  transition: transform 0.2s cubic-bezier(0, 0, 0.2, 1);
+}
+
 /* An open group — a tag, or a network's people — on the recessed surface; its rows step in with it. */
 @mixin group {
   .group.open {

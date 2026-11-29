@@ -153,8 +153,7 @@ final class BackupFieldDeclarations
             'entry' => ['feedUrl', 'guidHash'],
             'sharedAt' => 'sharedAt',
         ],
-        // A label rides by name on the marks of its articles, so a label on no marked article is not in the file.
-        Label::class => ['name' => 'labels'],
+        Label::class => ['name' => 'name', 'position' => 'position'],
         EntryLabel::class => ['label' => 'labels', 'entry' => ['feedUrl', 'guidHash']],
     ];
 
@@ -176,7 +175,7 @@ final class BackupFieldDeclarations
         SavedEntryOrigin::class => BackupSchema::KIND_ENTRY,
         EntryState::class => BackupSchema::KIND_ENTRY_STATE,
         EntryShare::class => BackupSchema::KIND_ENTRY_SHARE,
-        Label::class => BackupSchema::KIND_ENTRY_STATE,
+        Label::class => BackupSchema::KIND_LABEL,
         EntryLabel::class => BackupSchema::KIND_ENTRY_STATE,
     ];
 

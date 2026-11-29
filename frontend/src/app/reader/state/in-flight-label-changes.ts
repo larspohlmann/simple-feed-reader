@@ -1,4 +1,3 @@
-import { byLabelName } from '../labels/label-order';
 import { LabelPill } from '../labels/labels.models';
 import { EntryDto } from '../models';
 
@@ -39,7 +38,7 @@ export function withLabelChange(entry: EntryDto, change: LabelChange): EntryDto 
   const carries = entry.labels.some((label) => label.id === change.label.id);
   if (carries === change.attached) return entry;
   const labels = change.attached
-    ? [...entry.labels, change.label].sort(byLabelName)
+    ? [...entry.labels, change.label]
     : entry.labels.filter((label) => label.id !== change.label.id);
   return { ...entry, labels };
 }

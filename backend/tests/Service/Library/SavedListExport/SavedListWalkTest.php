@@ -177,7 +177,7 @@ final class SavedListWalkTest extends KernelTestCase
 
         $models = $this->entries($user, $this->keptScope());
 
-        self::assertSame(['Alpha', 'Beta'], $models[0]->labelNames);
+        self::assertSame(['Beta', 'Alpha'], $models[0]->labelNames);
         self::assertSame('<p>body</p>', $models[0]->contentHtml);
         self::assertSame('summary', $models[1]->contentHtml);
         self::assertSame([], $models[1]->labelNames);

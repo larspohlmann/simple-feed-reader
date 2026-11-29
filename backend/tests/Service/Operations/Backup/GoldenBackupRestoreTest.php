@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\Label;
 use App\Entity\User;
+use App\Repository\LabelRepository;
 use App\Service\Operations\Backup\AccountRestorer;
 use App\Service\Operations\Backup\EntryPartRestorer;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Tests\DbTestCase;
+use App\Tests\Support\PersistsLabels;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\UserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,6 +24,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  */
 final class GoldenBackupRestoreTest extends DbTestCase
 {
+    use PersistsLabels;
     use ReloadsEntities;
 
     private const string CONFIRMATION = 'REPLACE';
@@ -86,6 +90,47 @@ final class GoldenBackupRestoreTest extends DbTestCase
 
         self::assertSame(1, $entriesResult->entries);
         self::assertSame(1, $entriesResult->entryStates);
+    }
+
+    public function testTheCurrentContractRestoresTheLabelOrderOfTheFile(): void
+    {
+        $user = $this->makeUser('golden-label-order@example.com');
+
+        $this->restorer()->start($user, $this->gzipOfFixture('current', '000-foundation.ndjson'), self::CONFIRMATION);
+        $this->entryPartRestorer()->load(
+            $this->reload($user),
+            $this->gzipOfFixture('current', '001-entries.ndjson'),
+        );
+
+        self::assertSame(['Zeitung', 'Archiv', 'Später lesen'], $this->labelNames($user));
+    }
+
+    public function testTheOldestContractListsTheLabelsTheAccountAlreadyHadAlphabetically(): void
+    {
+        $user = $this->makeUser('golden-label-alphabetical@example.com');
+        $this->persistLabel($user, 'b', 0);
+        $this->persistLabel($user, 'A', 1);
+
+        $this->restorer()->start(
+            $user,
+            $this->gzipOfFixture('oldest-supported', '000-foundation.ndjson'),
+            self::CONFIRMATION,
+        );
+
+        self::assertSame(['A', 'b', 'Später lesen'], $this->labelNames($user));
+    }
+
+    /** @return list<string> */
+    private function labelNames(User $user): array
+    {
+        $labels = self::getContainer()->get(LabelRepository::class);
+        self::assertInstanceOf(LabelRepository::class, $labels);
+        $this->entityManager->clear();
+
+        return array_map(
+            static fn (Label $label): string => $label->getName(),
+            $labels->findForUser($user->requireId()),
+        );
     }
 
     public function testAVersionTwoHeaderIsRejected(): void

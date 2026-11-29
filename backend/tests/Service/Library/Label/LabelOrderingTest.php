@@ -1,0 +1,173 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Service\Library\Label;
+
+use App\Entity\Label;
+use App\Entity\User;
+use App\Exception\InvalidSelectionException;
+use App\Repository\LabelRepository;
+use App\Service\Library\Label\LabelOrdering;
+use App\Tests\DbTestCase;
+use App\Tests\Support\PersistsLabels;
+use App\Tests\Support\SeedsUsers;
+
+final class LabelOrderingTest extends DbTestCase
+{
+    use PersistsLabels;
+    use SeedsUsers;
+
+    private const string SET_MESSAGE = 'labelIds must list exactly all of your labels.';
+
+    public function testReorderSetsEachPositionToItsIndex(): void
+    {
+        $user = $this->user('label-orderer@example.com');
+        $seeded = $this->labels()->findForUser($user->requireId())[0];
+        $first = $this->persistLabel($user, 'A', 1);
+        $second = $this->persistLabel($user, 'B', 2);
+        $third = $this->persistLabel($user, 'C', 3);
+
+        $this->ordering()->reorder(
+            $user,
+            [$third->requireId(), $first->requireId(), $second->requireId(), $seeded->requireId()],
+        );
+
+        $this->entityManager->clear();
+        $reloaded = $this->labels()->findForUser($user->requireId());
+        self::assertSame(
+            ['C', 'A', 'B', 'Read later'],
+            array_map(static fn (Label $label): string => $label->getName(), $reloaded),
+        );
+        self::assertSame([0, 1, 2, 3], array_map(static fn (Label $label): int => $label->getPosition(), $reloaded));
+    }
+
+    public function testReorderRefusesAMissingLabel(): void
+    {
+        $user = $this->user('label-missing@example.com');
+        $first = $this->persistLabel($user, 'A', 0);
+        $this->persistLabel($user, 'B', 1);
+
+        $this->expectException(InvalidSelectionException::class);
+        $this->expectExceptionMessage(self::SET_MESSAGE);
+        $this->ordering()->reorder($user, [$first->requireId()]);
+    }
+
+    public function testReorderRefusesAnotherUsersLabel(): void
+    {
+        $user = $this->user('label-owner-orderer@example.com');
+        $own = $this->persistLabel($user, 'A', 0);
+        $stranger = $this->persistLabel($this->user('label-stranger-orderer@example.com'), 'B', 0);
+
+        $this->expectException(InvalidSelectionException::class);
+        $this->expectExceptionMessage(self::SET_MESSAGE);
+        $this->ordering()->reorder($user, [$own->requireId(), $stranger->requireId()]);
+    }
+
+    public function testReorderRefusesARepeatedId(): void
+    {
+        $user = $this->user('label-repeat@example.com');
+        $first = $this->persistLabel($user, 'A', 0);
+        $this->persistLabel($user, 'B', 1);
+
+        $this->expectException(InvalidSelectionException::class);
+        $this->expectExceptionMessage(self::SET_MESSAGE);
+        $this->ordering()->reorder($user, [$first->requireId(), $first->requireId()]);
+    }
+
+    public function testOrderRestoredPutsListedFirstThenTheRestAlphabetically(): void
+    {
+        $user = $this->user('label-restored-order@example.com');
+        $this->persistLabel($user, 'beta', 0);
+        $this->persistLabel($user, 'Alpha', 1);
+        $this->persistLabel($user, 'Zed', 2);
+
+        $this->ordering()->orderRestored($user, ['Zed']);
+
+        self::assertSame(['Zed', 'Alpha', 'beta', 'Read later'], $this->reloadedNames($user));
+        self::assertSame([0, 1, 2, 3], $this->reloadedPositions($user));
+    }
+
+    public function testOrderRestoredOrdersCaseOnlyTwinsById(): void
+    {
+        $user = $this->user('label-restored-twins@example.com');
+        $this->persistLabel($user, 'b', 0);
+        $this->persistLabel($user, 'a', 1);
+        $this->persistLabel($user, 'A', 2);
+
+        $this->ordering()->orderRestored($user, []);
+
+        self::assertSame(['a', 'A', 'b', 'Read later'], $this->reloadedNames($user));
+    }
+
+    public function testOrderRestoredCreatesAListedNameTheAccountLacks(): void
+    {
+        $user = $this->user('label-restored-new@example.com');
+        $this->persistLabel($user, 'Old', 0);
+
+        $this->ordering()->orderRestored($user, ['New', 'Old']);
+
+        self::assertSame(['New', 'Old', 'Read later'], $this->reloadedNames($user));
+    }
+
+    public function testOrderRestoredResolvesARepeatedOrCaseShiftedNameToOneLabelAtItsFirstPlace(): void
+    {
+        $user = $this->user('label-restored-repeat@example.com');
+        $this->persistLabel($user, 'Work', 0);
+        $this->persistLabel($user, 'Home', 1);
+
+        $this->ordering()->orderRestored($user, ['Home', 'work', 'HOME', 'Work']);
+
+        self::assertSame(['Home', 'Work', 'Read later'], $this->reloadedNames($user));
+        self::assertSame([0, 1, 2], $this->reloadedPositions($user));
+    }
+
+    public function testOrderRestoredSortsTheRestByTheirLowercasedNonAsciiNames(): void
+    {
+        $user = $this->user('label-restored-unicode@example.com');
+        $this->persistLabel($user, 'äb', 0);
+        $this->persistLabel($user, 'Äpfel', 1);
+
+        $this->ordering()->orderRestored($user, []);
+
+        self::assertSame(['Read later', 'äb', 'Äpfel'], $this->reloadedNames($user));
+    }
+
+    /** @return list<string> */
+    private function reloadedNames(User $user): array
+    {
+        $this->entityManager->clear();
+
+        return array_map(
+            static fn (Label $label): string => $label->getName(),
+            $this->labels()->findForUser($user->requireId()),
+        );
+    }
+
+    /** @return list<int> */
+    private function reloadedPositions(User $user): array
+    {
+        $this->entityManager->clear();
+
+        return array_map(
+            static fn (Label $label): int => $label->getPosition(),
+            $this->labels()->findForUser($user->requireId()),
+        );
+    }
+
+    private function ordering(): LabelOrdering
+    {
+        $ordering = self::getContainer()->get(LabelOrdering::class);
+        self::assertInstanceOf(LabelOrdering::class, $ordering);
+
+        return $ordering;
+    }
+
+    private function labels(): LabelRepository
+    {
+        $labels = self::getContainer()->get(LabelRepository::class);
+        self::assertInstanceOf(LabelRepository::class, $labels);
+
+        return $labels;
+    }
+}

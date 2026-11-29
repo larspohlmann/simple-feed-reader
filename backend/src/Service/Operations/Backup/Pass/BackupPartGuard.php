@@ -19,6 +19,7 @@ final class BackupPartGuard
     private const array FOUNDATION_KINDS = [
         BackupSchema::KIND_ACCOUNT,
         BackupSchema::KIND_TAG,
+        BackupSchema::KIND_LABEL,
         BackupSchema::KIND_SAVED_SEARCH,
         BackupSchema::KIND_FEED,
         BackupSchema::KIND_SUBSCRIPTION,

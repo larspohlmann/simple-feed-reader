@@ -948,7 +948,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
     actions.attachLabel(stale, work);
     actions.attachLabel(stale, home);
 
-    expect(cache.entry(9)?.labels).toEqual([home, work]);
+    expect(cache.entry(9)?.labels).toEqual([work, home]);
   });
 });
 

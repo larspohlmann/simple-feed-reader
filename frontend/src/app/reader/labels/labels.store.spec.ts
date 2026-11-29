@@ -51,12 +51,75 @@ describe('LabelsStore (#2581)', () => {
     expect(store.loaded()).toBe(true);
   });
 
-  it('orders the tallies by name, accents aside, not in the server’s binary order', () => {
-    const later: LabelTally = { ...work, id: 4, name: 'À lire plus tard' };
+  it('keeps the order the server serves, not an alphabetical one', () => {
+    const alpha: LabelTally = { ...work, id: 1, name: 'Alpha' };
+    const beta: LabelTally = { ...work, id: 2, name: 'Beta' };
     store.reload();
-    answerTallies([work, later]);
+    answerTallies([beta, alpha]);
 
-    expect(store.labels().map((label) => label.name)).toEqual(['À lire plus tard', 'Work']);
+    expect(store.labels().map((label) => label.name)).toEqual(['Beta', 'Alpha']);
+    expect(store.order().get(2)).toBe(0);
+    expect(store.order().get(1)).toBe(1);
+  });
+
+  it('shows a reorder at once, PATCHes the ids and reloads the tallies, after a 422 too', () => {
+    const alpha: LabelTally = { ...work, id: 1, name: 'Alpha' };
+    const beta: LabelTally = { ...work, id: 2, name: 'Beta' };
+    store.reload();
+    answerTallies([alpha, beta]);
+
+    store.reorder([2, 1]);
+
+    expect(store.labels().map((label) => label.id)).toEqual([2, 1]);
+    const patch = ctrl.expectOne({ method: 'PATCH', url: `${LABELS_URL}/reorder` });
+    expect(patch.request.body).toEqual({ labelIds: [2, 1] });
+    patch.flush(null, { status: 204, statusText: 'No Content' });
+    answerTallies([beta, alpha]);
+
+    store.reorder([1, 2]);
+    ctrl
+      .expectOne(`${LABELS_URL}/reorder`)
+      .flush(null, { status: 422, statusText: 'Unprocessable Entity' });
+    answerTallies([beta, alpha]);
+
+    expect(store.labels().map((label) => label.id)).toEqual([2, 1]);
+  });
+
+  it('does not let a poll tick GET the old order while the reorder is out', () => {
+    jest.useFakeTimers({ now: new Date('2026-11-27T12:00:00Z') });
+    try {
+      store.reload();
+      answerTallies([
+        { ...work, id: 1 },
+        { ...work, id: 2 },
+      ]);
+      jest.setSystemTime(Date.now() + SIDEBAR_RELOAD_INTERVAL_MS);
+
+      store.reorder([2, 1]);
+      store.reloadIfStale();
+
+      ctrl.expectNone(LABELS_URL);
+      ctrl.expectOne({ method: 'PATCH', url: `${LABELS_URL}/reorder` }).flush(null);
+      answerTallies([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('is not clobbered by a reload that was already out when the reorder happened', () => {
+    const alpha: LabelTally = { ...work, id: 1, name: 'Alpha' };
+    const beta: LabelTally = { ...work, id: 2, name: 'Beta' };
+    store.reload();
+    answerTallies([alpha, beta]);
+    store.reload();
+    const stale = ctrl.expectOne(LABELS_URL);
+
+    store.reorder([2, 1]);
+
+    expect(stale.cancelled).toBe(true);
+    expect(store.labels().map((label) => label.id)).toEqual([2, 1]);
+    ctrl.expectOne({ method: 'PATCH', url: `${LABELS_URL}/reorder` }).flush(null);
+    answerTallies([beta, alpha]);
   });
 
   it('reloads on a stale tick, not inside the freshness window nor while a load is out', () => {

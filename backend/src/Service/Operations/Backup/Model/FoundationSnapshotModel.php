@@ -14,6 +14,7 @@ final readonly class FoundationSnapshotModel
 {
     /**
      * @param list<string>          $tagLines
+     * @param list<string>          $labelLines
      * @param list<string>          $savedSearchLines
      * @param list<string>          $feedLines
      * @param list<string>          $subscriptionLines
@@ -22,6 +23,7 @@ final readonly class FoundationSnapshotModel
     public function __construct(
         private string $accountLine,
         private array $tagLines,
+        private array $labelLines,
         private array $savedSearchLines,
         private array $feedLines,
         private array $subscriptionLines,
@@ -36,6 +38,7 @@ final readonly class FoundationSnapshotModel
     {
         return [
             BackupSchema::KIND_TAG => \count($this->tagLines),
+            BackupSchema::KIND_LABEL => \count($this->labelLines),
             BackupSchema::KIND_SAVED_SEARCH => \count($this->savedSearchLines),
             BackupSchema::KIND_FEED => \count($this->feedLines),
             BackupSchema::KIND_SUBSCRIPTION => \count($this->subscriptionLines),
@@ -48,6 +51,7 @@ final readonly class FoundationSnapshotModel
             $header,
             $this->accountLine,
             ...$this->tagLines,
+            ...$this->labelLines,
             ...$this->savedSearchLines,
             ...$this->feedLines,
             ...$this->subscriptionLines,
