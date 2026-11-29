@@ -9,7 +9,10 @@ use App\Service\Library\Mute\MutedEntryMatcher;
 use App\Service\Library\Reading\CopyReadStatePropagator;
 use App\Service\Library\Search\EntryIndexer;
 
-/** What every entry that has just arrived needs once the flush gave it its id: the index, its copies' read, mutes. */
+/**
+ * What every entry that has just arrived needs once the flush gave it its id: mutes, the index, its copies' read. Mutes
+ * come first: the index call is slow, and a list read during it would show an entry that then vanishes.
+ */
 final readonly class ArrivedEntries
 {
     public function __construct(
@@ -28,8 +31,8 @@ final readonly class ArrivedEntries
      */
     public function settle(array $created): int
     {
-        $this->indexer->index($created);
         $mutedIds = array_flip($this->mutedEntryMatcher->matchArrived($created));
+        $this->indexer->index($created);
         $muted = [];
         $unmuted = [];
         foreach ($created as $entry) {

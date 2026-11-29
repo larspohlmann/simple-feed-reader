@@ -35,7 +35,8 @@ final readonly class MutedTermEditor
     }
 
     /**
-     * The entries the term matches are muted later, by the backfill up to the newest entry id of now.
+     * The entries the term matches are muted later, by the backfill up to the newest entry id once the term is stored:
+     * read before, an entry flushed in between would escape both its arrival match and the backfill.
      *
      * @throws MutedTermLimitReachedException
      * @throws InvalidMutedTermException
@@ -50,7 +51,7 @@ final readonly class MutedTermEditor
                 sprintf('A user mutes at most %d terms.', self::TERMS_PER_USER),
             );
         }
-        $term = $this->termFactory->create($user, $definition, $this->candidates->findNewestEntryId());
+        $term = $this->termFactory->create($user, $definition, 0);
         if ($this->mutedTerms->existsForUser($userId, $term->getKind(), $term->getNormalizedTerm())) {
             throw new MutedTermTakenException('This term is muted already.');
         }
@@ -60,6 +61,8 @@ final readonly class MutedTermEditor
         } catch (UniqueConstraintViolationException $exception) {
             throw new MutedTermTakenException('This term is muted already.', previous: $exception);
         }
+        $term->startBackfillUpTo($this->candidates->findNewestEntryId());
+        $this->entityManager->flush();
 
         return $term;
     }

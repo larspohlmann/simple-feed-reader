@@ -85,6 +85,27 @@ final class MutedTermEditorTest extends DbTestCase
         self::assertSame(0, $term->getMatchedUpToEntryId());
     }
 
+    public function testAddReadsTheCeilingOnceTheTermIsStored(): void
+    {
+        $this->persistEntry($this->feed, 'Newest');
+        $recorder = $this->queryRecorder();
+
+        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'Bayern'));
+
+        $statements = $recorder->queries();
+        $stored = array_key_first(array_filter($statements, static fn (string $sql): bool => str_starts_with(
+            $sql,
+            'INSERT INTO muted_term',
+        )));
+        $ceiling = array_key_first(array_filter($statements, static fn (string $sql): bool => str_contains(
+            $sql,
+            'MAX(e0_.id)',
+        )));
+        self::assertNotNull($stored);
+        self::assertNotNull($ceiling);
+        self::assertGreaterThan($stored, $ceiling);
+    }
+
     public function testAddRefusesADuplicateWhateverItsCase(): void
     {
         $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'Bayern'));

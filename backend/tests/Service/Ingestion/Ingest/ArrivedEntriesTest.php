@@ -12,12 +12,14 @@ use App\Enum\MutedTermKind;
 use App\Repository\EntryStateRepository;
 use App\Service\Ingestion\Ingest\ArrivedEntries;
 use App\Service\Library\Search\Index\Model\IndexedEntryModel;
+use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\LemmyPostCopies;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SeedsUsers;
+use Doctrine\DBAL\Connection;
 use Symfony\Component\Clock\MockClock;
 
 final class ArrivedEntriesTest extends DbTestCase
@@ -62,6 +64,43 @@ final class ArrivedEntriesTest extends DbTestCase
         );
         self::assertTrue($this->isReadByReader($this->copies->allCopy));
         self::assertSame([$muted->requireId()], $this->findMutedEntryIds());
+    }
+
+    public function testAnEntryIsMutedBeforeTheIndexSeesIt(): void
+    {
+        $this->persistMutedTerm($this->reader, MutedTermKind::Words, '(g+)');
+        $muted = $this->persistEntry($this->copies->all->getFeed(), '(g+) Neues');
+        $connection = $this->entityManager->getConnection();
+        $indexWriter = new class ($connection) implements SearchIndexWriterInterface {
+            public ?int $mutedRowsAtUpsert = null;
+
+            public function __construct(private readonly Connection $connection)
+            {
+            }
+
+            public function configure(): void
+            {
+            }
+
+            public function upsert(array $entries): void
+            {
+                $mutedEntryIds = $this->connection->fetchFirstColumn('SELECT entry_id FROM muted_entry');
+                $this->mutedRowsAtUpsert = \count($mutedEntryIds);
+            }
+
+            public function forget(array $entryIds): void
+            {
+            }
+
+            public function clear(): void
+            {
+            }
+        };
+        $clock = new MockClock('2026-11-29 12:00:00');
+
+        ArrivedEntriesWiring::build($this->entityManager, $clock, $indexWriter)->settle([$muted]);
+
+        self::assertSame(1, $indexWriter->mutedRowsAtUpsert);
     }
 
     public function testSettleCountsMutedEntriesAsNotUnread(): void
