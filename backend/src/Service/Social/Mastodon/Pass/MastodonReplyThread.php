@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Social\Mastodon\Pass;
 
 use App\Service\Foundation\Json\Model\JsonNodeModel;
+use App\Service\Social\Mastodon\Support\MastodonAuthor;
 
 final readonly class MastodonReplyThread
 {
@@ -55,8 +56,7 @@ final readonly class MastodonReplyThread
 
     public function isByPostAuthor(JsonNodeModel $account): bool
     {
-        return $this->postAuthor !== null
-            && \in_array($this->postAuthor, [$account->string('url'), $account->string('uri')], true);
+        return MastodonAuthor::isPostAuthor($account, $this->postAuthor);
     }
 
     private static function isShown(JsonNodeModel $status): bool

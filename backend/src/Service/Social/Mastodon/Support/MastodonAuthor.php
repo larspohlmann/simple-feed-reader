@@ -53,6 +53,12 @@ final class MastodonAuthor
         return mb_strtolower($match[2] . '@' . $match[1]);
     }
 
+    public static function isPostAuthor(JsonNodeModel $account, ?string $postAuthor): bool
+    {
+        return $postAuthor !== null
+            && \in_array($postAuthor, [$account->string('url'), $account->string('uri')], true);
+    }
+
     public static function avatar(JsonNodeModel $account): ?string
     {
         return AbsoluteHttpUrl::keepIfAbsolute($account->string('avatar_static'))
