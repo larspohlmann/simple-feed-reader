@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Foundation\Ordering\ExactSetGuard;
 use App\Service\Foundation\Ordering\PositionReorderer;
+use App\Service\Library\Label\Model\LabelChangeModel;
 
 final readonly class LabelOrdering
 {
@@ -32,16 +33,19 @@ final readonly class LabelOrdering
 
     /**
      * A restore's order: the listed names first, a name the account lacks created, then every other label
-     * alphabetically. A name listed twice, in any case, keeps its first place.
+     * alphabetically. A name listed twice, in any case, keeps its first place and its first style.
      *
-     * @param list<string> $namesInOrder
+     * @param list<LabelChangeModel> $restoredInOrder
      */
-    public function orderRestored(User $user, array $namesInOrder): void
+    public function orderRestored(User $user, array $restoredInOrder): void
     {
         $listed = [];
-        foreach ($namesInOrder as $name) {
-            $label = $this->editor->ensureNamed($user, $name);
-            $listed[$label->requireId()] ??= $label;
+        foreach ($restoredInOrder as $restored) {
+            $label = $this->editor->ensureNamed($user, $restored->name);
+            if (!isset($listed[$label->requireId()])) {
+                $label->restyle($restored->style);
+                $listed[$label->requireId()] = $label;
+            }
         }
 
         $byId = $listed + self::sortAlphabetically($this->collectOwnedLabelsById($user));

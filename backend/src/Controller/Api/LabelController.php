@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Dto\Label\LabelChangeRequest;
 use App\Dto\Label\LabelNameRequest;
 use App\Dto\Label\ReorderLabelsRequest;
 use App\Entity\User;
+use App\Http\FullReplacePayload;
 use App\Http\LabelJson;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\LabelEditor;
@@ -54,11 +56,11 @@ final readonly class LabelController
     public function update(
         int $id,
         #[CurrentUser] User $user,
-        #[MapRequestPayload] LabelNameRequest $request,
+        #[MapRequestPayload(serializationContext: FullReplacePayload::CONTEXT)] LabelChangeRequest $request,
     ): JsonResponse {
         $label = $this->labels->requireOneForUser($user->requireId(), $id);
 
-        $this->editor->rename($label, $request->toName());
+        $this->editor->edit($label, $request->toChange());
 
         return new JsonResponse(['label' => LabelJson::one($label)]);
     }

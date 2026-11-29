@@ -1,0 +1,37 @@
+<form [formGroup]="form" (ngSubmit)="save()" cdkTrapFocus>
+  <app-overlay-panel [heading]="'reader.labels.editDialog.title' | transloco">
+    <div class="fields">
+      <app-field [label]="'reader.labels.editDialog.name' | transloco">
+        <input id="edit-label-name" formControlName="name" [maxLength]="nameMax" cdkFocusInitial />
+      </app-field>
+
+      <p class="lbl">{{ 'reader.labels.editDialog.colour' | transloco }}</p>
+      <app-color-field
+        [value]="form.controls.color.value"
+        (valueChange)="form.controls.color.setValue($event)"
+      >
+        {{ 'reader.labels.editDialog.none' | transloco }}
+      </app-color-field>
+
+      <p class="lbl">{{ 'reader.labels.editDialog.icon' | transloco }}</p>
+      <app-icon-picker
+        inline
+        [value]="form.controls.icon.value ?? ''"
+        (valueChange)="form.controls.icon.setValue($event || null)"
+      />
+
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+    </div>
+
+    <app-button footer (click)="ref.close()">
+      {{ 'dialog.cancel' | transloco }}
+    </app-button>
+    <app-button footer type="submit" variant="primary" [disabled]="form.invalid || saving()">
+      {{
+        (saving() ? 'reader.labels.editDialog.saving' : 'reader.labels.editDialog.save') | transloco
+      }}
+    </app-button>
+  </app-overlay-panel>
+</form>

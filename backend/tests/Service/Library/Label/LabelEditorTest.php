@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Label;
 
+use App\Entity\LabelStyle;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\Exception\LabelNameTakenException;
 use App\Service\Library\Label\LabelEditor;
+use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SeedsUsers;
 use Doctrine\ORM\EntityManagerInterface;
@@ -57,12 +59,12 @@ final class LabelEditorTest extends DbTestCase
         self::assertSame(5, $this->editor()->ensureNamed($user, 'Fresh')->getPosition());
     }
 
-    public function testCreateAndRenameWorkThroughTheNameLock(): void
+    public function testCreateAndEditWorkThroughTheNameLock(): void
     {
         $user = $this->user('label-lock-flow@example.com');
         $created = $this->editor()->create($user, 'Work');
 
-        $this->editor()->rename($created, 'Office');
+        $this->editor()->edit($created, new LabelChangeModel('Office', new LabelStyle()));
 
         self::assertSame('Office', $created->getName());
         $this->expectException(LabelNameTakenException::class);

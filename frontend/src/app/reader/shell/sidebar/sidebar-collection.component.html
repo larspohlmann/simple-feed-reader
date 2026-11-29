@@ -65,7 +65,7 @@
           [class.active]="!organising() && folder.filter === activeFilter()"
           cdkDrag
           [cdkDragData]="folder.label"
-          [cdkDragDisabled]="dragLocked() || renamingId() === folder.filter"
+          [cdkDragDisabled]="dragLocked()"
           [cdkDragStartDelay]="dragDelay()"
         >
           @if (organising()) {
@@ -88,29 +88,24 @@
   </div>
 }
 
+<ng-template #rowGlyph let-label>
+  @if (label === null) {
+    <app-icon name="label_off" size="md" />
+  } @else {
+    <app-label-glyph [icon]="label.icon" [color]="label.color" size="md" />
+  }
+</ng-template>
+
 <ng-template #row let-folder>
   @let label = folder.label;
-  @if (label !== null && renamingId() === label.id) {
-    <app-icon name="label" size="md" />
-    <input
-      #renameField
-      class="name rename"
-      type="text"
-      [maxLength]="labelNameMax"
-      [value]="label.name"
-      [attr.aria-label]="'reader.labels.nameField' | transloco"
-      (keydown.enter)="saveRename(label, renameField.value)"
-      (keydown.escape)="cancelRename()"
-      (blur)="cancelRename()"
-    />
-  } @else if (organising()) {
+  @if (organising()) {
     <span class="nav">
-      <app-icon [name]="label === null ? 'label_off' : 'label'" size="md" />
+      <ng-container *ngTemplateOutlet="rowGlyph; context: { $implicit: label }" />
       <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
     </span>
   } @else {
     <a class="nav" [routerLink]="['/']" [queryParams]="folder.params" queryParamsHandling="merge">
-      <app-icon [name]="label === null ? 'label_off' : 'label'" size="md" />
+      <ng-container *ngTemplateOutlet="rowGlyph; context: { $implicit: label }" />
       <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
       @if (folder.count > 0) {
         <span class="count">{{ folder.count }}</span>
@@ -134,8 +129,8 @@
     >
       <ng-template>
         @if (label !== null) {
-          <button role="menuitem" (click)="startRename(label)">
-            {{ 'reader.labels.rename' | transloco }}
+          <button role="menuitem" (click)="openEditDialog(label)">
+            {{ 'reader.labels.edit' | transloco }}
           </button>
         }
         <button role="menuitem" (click)="openExportDialog(folder.filter, exportTitle(folder))">

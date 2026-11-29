@@ -215,11 +215,17 @@ describe('EntryActionsComponent', () => {
           .componentInstance.fill();
 
       expect(fill(anEntry({ isFavorite: true, labels: [] }))).toBe(false);
-      expect(fill(anEntry({ isFavorite: true, labels: [{ id: 1, name: 'Work' }] }))).toBe(true);
+      expect(
+        fill(
+          anEntry({ isFavorite: true, labels: [{ id: 1, name: 'Work', color: null, icon: null }] }),
+        ),
+      ).toBe(true);
     });
 
     it('is a menu button that says whether its menu is open, never a pressed toggle', () => {
-      const fixture = mount(anEntry({ isFavorite: true, labels: [{ id: 1, name: 'Work' }] }));
+      const fixture = mount(
+        anEntry({ isFavorite: true, labels: [{ id: 1, name: 'Work', color: null, icon: null }] }),
+      );
       const [button] = buttons(fixture);
       expect(button.getAttribute('aria-haspopup')).toBe('menu');
       expect(button.getAttribute('aria-expanded')).toBe('false');

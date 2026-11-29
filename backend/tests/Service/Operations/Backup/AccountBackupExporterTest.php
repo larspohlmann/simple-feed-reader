@@ -472,8 +472,8 @@ final class AccountBackupExporterTest extends DbTestCase
         $labelLines = array_values(array_filter($parts[0], static fn (array $line): bool => 'label' === $line['kind']));
         self::assertSame(
             [
-                ['kind' => 'label', 'name' => 'Beta', 'position' => 0],
-                ['kind' => 'label', 'name' => 'Alpha', 'position' => 1],
+                ['kind' => 'label', 'name' => 'Beta', 'position' => 0, 'color' => null, 'icon' => null],
+                ['kind' => 'label', 'name' => 'Alpha', 'position' => 1, 'color' => null, 'icon' => null],
             ],
             $labelLines,
         );

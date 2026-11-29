@@ -1961,7 +1961,16 @@
     },
     "labels": {
       "unlabeled": "Sans libellé",
-      "rename": "Renommer",
+      "edit": "Modifier le libellé…",
+      "editDialog": {
+        "title": "Modifier le libellé",
+        "name": "Nom",
+        "colour": "Couleur",
+        "icon": "Icône",
+        "none": "Aucune",
+        "save": "Enregistrer",
+        "saving": "Enregistrement…"
+      },
       "delete": "Supprimer",
       "deleteTitle": "Supprimer le libellé",
       "deleteConfirmOne": "Supprimer « {{name}} » ? Il figure sur 1 article.",

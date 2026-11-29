@@ -414,8 +414,8 @@ describe('EntryRowCache', () => {
   });
 
   describe('label changes (#2581)', () => {
-    const work = { id: 3, name: 'Work' };
-    const home = { id: 4, name: 'Home' };
+    const work = { id: 3, name: 'Work', color: null, icon: null };
+    const home = { id: 4, name: 'Home', color: null, icon: null };
     const failWith500 = (request: Subject<never>) =>
       request.error(new HttpErrorResponse({ status: 500 }));
 
@@ -480,16 +480,17 @@ describe('EntryRowCache', () => {
     });
   });
 
-  describe('a label renamed or deleted elsewhere (#2581)', () => {
-    const work = { id: 3, name: 'Work' };
-    const home = { id: 4, name: 'Home' };
+  describe('a label edited (name, colour or icon) or deleted elsewhere (#2581)', () => {
+    const work = { id: 3, name: 'Work', color: null, icon: null };
+    const home = { id: 4, name: 'Home', color: null, icon: null };
 
-    it('shows the new name on every held row, each row keeping its label order', () => {
+    it('shows the new name, colour and icon on every held row, each row keeping its label order', () => {
       holdEntries(buildCopy(1, null, { labels: [home, work] }), buildCopy(2, null));
+      const errands = { id: 3, name: 'Errands', color: '#ff8800', icon: 'restaurant' };
 
-      cache.renameLabelLocally(3, 'Errands');
+      cache.restyleLabelLocally(errands);
 
-      expect(readShownEntry(1).labels).toEqual([home, { id: 3, name: 'Errands' }]);
+      expect(readShownEntry(1).labels).toEqual([home, errands]);
       expect(readShownEntry(2).labels).toEqual([]);
     });
 

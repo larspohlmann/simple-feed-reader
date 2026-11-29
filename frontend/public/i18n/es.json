@@ -1961,7 +1961,16 @@
     },
     "labels": {
       "unlabeled": "Sin rótulo",
-      "rename": "Renombrar",
+      "edit": "Editar rótulo…",
+      "editDialog": {
+        "title": "Editar rótulo",
+        "name": "Nombre",
+        "colour": "Color",
+        "icon": "Icono",
+        "none": "Ninguno",
+        "save": "Guardar",
+        "saving": "Guardando…"
+      },
       "delete": "Eliminar",
       "deleteTitle": "Eliminar rótulo",
       "deleteConfirmOne": "¿Eliminar “{{name}}”? Está en 1 artículo.",

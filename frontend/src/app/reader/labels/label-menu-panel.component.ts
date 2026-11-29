@@ -14,13 +14,14 @@ import {
 import { A11yModule } from '@angular/cdk/a11y';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Problem } from '../../core/problem';
+import { LabelGlyphComponent } from '../../shared/label-glyph/label-glyph.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { MenuCheckboxComponent } from '../../shared/menu-checkbox/menu-checkbox.component';
 import { stepMenu } from '../../shared/menu-keys';
 import { ToastService } from '../../shared/toast/toast.service';
 import { LabelsStore } from './labels.store';
-import { LABEL_NAME_MAX, LabelTally } from './labels.models';
-import { LabelledRow, toLabelPill } from './labelled-row';
+import { LABEL_NAME_MAX, LabelTally, toLabelPill } from './labels.models';
+import { LabelledRow } from './labelled-row';
 
 const MOST_LABELS_UNFILTERED = 8;
 
@@ -28,7 +29,7 @@ const MOST_LABELS_UNFILTERED = 8;
  *  toggles in place, and a "New label…" item that turns into the field naming one. */
 @Component({
   selector: 'app-label-menu-panel',
-  imports: [A11yModule, IconComponent, MenuCheckboxComponent, TranslocoPipe],
+  imports: [A11yModule, IconComponent, LabelGlyphComponent, MenuCheckboxComponent, TranslocoPipe],
   templateUrl: './label-menu-panel.component.html',
   styleUrl: './label-menu-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

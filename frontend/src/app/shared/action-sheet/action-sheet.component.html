@@ -5,11 +5,11 @@
     } @else if (isNote(item)) {
       <p class="note" role="presentation">{{ item.note }}</p>
     } @else if (isCheck(item)) {
-      <app-menu-checkbox
-        [label]="item.label"
-        [checked]="item.checked()"
-        (toggled)="item.toggle()"
-      />
+      <app-menu-checkbox [label]="item.label" [checked]="item.checked()" (toggled)="item.toggle()">
+        @if (item.glyph; as glyph) {
+          <app-label-glyph [icon]="glyph.icon" [color]="glyph.color" size="sm" />
+        }
+      </app-menu-checkbox>
     } @else {
       <button
         role="menuitem"

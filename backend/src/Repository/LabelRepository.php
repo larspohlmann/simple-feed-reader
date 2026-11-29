@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\EntryLabel;
 use App\Entity\EntryState;
 use App\Entity\Label;
+use App\Entity\LabelStyle;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\Exception\RecordNotFoundException;
@@ -119,9 +120,9 @@ final class LabelRepository extends ServiceEntityRepository
     /** @return list<LabelTallyModel> */
     private function tallyLabels(int $userId): array
     {
-        /** @var list<array{id: int|string, name: string, favorites: int|string|null, kept: int|string|null, articles: int|string|null}> $rows */
+        /** @var list<array{id: int|string, name: string, color: ?string, icon: ?string, favorites: int|string|null, kept: int|string|null, articles: int|string|null}> $rows */
         $rows = $this->createQueryBuilder('l')
-            ->select('l.id AS id', 'l.name AS name')
+            ->select('l.id AS id', 'l.name AS name', 'l.color AS color', 'l.icon AS icon')
             ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.isFavorite = :true THEN 1 ELSE 0 END) AS favorites')
             ->addSelect('SUM(CASE WHEN s.id IS NOT NULL AND es.isKept = :true THEN 1 ELSE 0 END) AS kept')
             ->addSelect(
@@ -135,7 +136,7 @@ final class LabelRepository extends ServiceEntityRepository
             ->andWhere('IDENTITY(l.user) = :user')
             ->setParameter('user', $userId)
             ->setParameter('true', true, Types::BOOLEAN)
-            ->groupBy('l.id', 'l.name', 'l.position')
+            ->groupBy('l.id', 'l.name', 'l.color', 'l.icon', 'l.position')
             ->orderBy('l.position', 'ASC')
             ->addOrderBy('l.id', 'ASC')
             ->getQuery()
@@ -145,6 +146,7 @@ final class LabelRepository extends ServiceEntityRepository
             static fn (array $row): LabelTallyModel => new LabelTallyModel(
                 (int) $row['id'],
                 $row['name'],
+                new LabelStyle($row['color'], $row['icon']),
                 (int) $row['favorites'],
                 (int) $row['kept'],
                 (int) $row['articles'],

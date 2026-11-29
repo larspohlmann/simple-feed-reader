@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
-import { LabelPill, LabelTalliesResponse } from './labels.models';
+import { LabelChange, LabelPill, LabelTalliesResponse } from './labels.models';
 
 /** The reader's labels and which entries carry them. */
 @Injectable({ providedIn: 'root' })
@@ -20,9 +20,9 @@ export class LabelsApi {
       .pipe(map((response) => response.label));
   }
 
-  rename(id: number, name: string): Observable<LabelPill> {
+  update(id: number, change: LabelChange): Observable<LabelPill> {
     return this.http
-      .patch<{ label: LabelPill }>(`${this.base}/api/labels/${id}`, { name })
+      .patch<{ label: LabelPill }>(`${this.base}/api/labels/${id}`, change)
       .pipe(map((response) => response.label));
   }
 

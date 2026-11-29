@@ -42,7 +42,3 @@ export class LabelledRow {
     return this.actions.createLabel(this.shown(), name);
   }
 }
-
-export function toLabelPill({ id, name }: LabelPill): LabelPill {
-  return { id, name };
-}

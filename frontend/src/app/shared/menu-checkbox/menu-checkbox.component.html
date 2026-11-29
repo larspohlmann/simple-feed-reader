@@ -6,5 +6,5 @@
     [attr.aria-checked]="checked()"
     (change)="toggled.emit()"
     (click)="$event.stopPropagation()"
-  /><span>{{ label() }}</span></label
+  /><ng-content /><span>{{ label() }}</span></label
 >

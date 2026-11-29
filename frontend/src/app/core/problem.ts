@@ -31,6 +31,11 @@ export function problemMessage(problem: Problem): string {
   return Object.values(problem.errors ?? {})[0]?.[0] ?? problem.detail ?? problem.title;
 }
 
+/** The message a problem carries for one request field, else its detail, else its title. */
+export function fieldProblemMessage(problem: Problem, field: string): string {
+  return problem.errors?.[field]?.[0] ?? problem.detail ?? problem.title;
+}
+
 /** The problem in the reader's language when `problem.<type>` is translated, else its most specific message. */
 export function problemText(problem: Problem, i18n: TranslocoService): string {
   return translationOf(i18n, `problem.${problem.type}`) ?? problemMessage(problem);

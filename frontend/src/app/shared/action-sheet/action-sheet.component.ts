@@ -10,6 +10,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../icon/icon.component';
 import { IconButtonDirective } from '../icon-button/icon-button.directive';
+import { LabelGlyphComponent } from '../label-glyph/label-glyph.component';
 import { MaskedLogoComponent } from '../masked-logo/masked-logo.component';
 import { MenuCheckboxComponent } from '../menu-checkbox/menu-checkbox.component';
 import { stepMenuFocus } from '../menu-keys';
@@ -38,10 +39,16 @@ export type ActionSheetDivider = typeof ACTION_SHEET_DIVIDER;
 export interface ActionSheetNote {
   readonly note: string;
 }
+export interface ActionSheetGlyph {
+  icon: string | null;
+  color: string | null;
+}
+
 /** A switch that flips in place and leaves the sheet open; `label` arrives already translated. */
 export interface ActionSheetCheck {
   readonly id: string;
   readonly label: string;
+  readonly glyph?: ActionSheetGlyph;
   readonly checked: Signal<boolean>;
   readonly toggle: () => void;
 }
@@ -62,6 +69,7 @@ export interface ActionSheetData {
     IconButtonDirective,
     MaskedLogoComponent,
     MenuCheckboxComponent,
+    LabelGlyphComponent,
   ],
   templateUrl: './action-sheet.component.html',
   styleUrl: './action-sheet.component.scss',

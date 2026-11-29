@@ -5,6 +5,7 @@ import { provideTranslocoTesting } from '../../testing/transloco-testing';
 import {
   Problem,
   REQUEST_TOO_LARGE,
+  fieldProblemMessage,
   parseProblem,
   parseProblemAsync,
   problemMessage,
@@ -215,6 +216,33 @@ describe('problemMessage', () => {
 
   it('falls back to the title without detail or fields', () => {
     expect(problemMessage(base)).toBe('Title');
+  });
+});
+
+describe('fieldProblemMessage', () => {
+  const base: Problem = { type: 'about:blank', title: 'Title', status: 422 };
+
+  it('takes the first message of the named field, ignoring the others', () => {
+    const problem = {
+      ...base,
+      detail: 'Detail',
+      errors: { name: ['Taken', 'Other'], url: ['Bad'] },
+    };
+
+    expect(fieldProblemMessage(problem, 'name')).toBe('Taken');
+  });
+
+  it('falls back to the detail when the field has no message', () => {
+    expect(
+      fieldProblemMessage({ ...base, detail: 'Detail', errors: { url: ['Bad'] } }, 'name'),
+    ).toBe('Detail');
+    expect(fieldProblemMessage({ ...base, detail: 'Detail', errors: { name: [] } }, 'name')).toBe(
+      'Detail',
+    );
+  });
+
+  it('falls back to the title without detail or field messages', () => {
+    expect(fieldProblemMessage(base, 'name')).toBe('Title');
   });
 });
 

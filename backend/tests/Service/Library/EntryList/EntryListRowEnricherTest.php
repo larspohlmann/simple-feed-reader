@@ -173,7 +173,7 @@ final class EntryListRowEnricherTest extends DbTestCase
 
         self::assertSame([], $rows[0]->enrichment->groupings->labels);
         self::assertSame(
-            [['id' => $label->requireId(), 'name' => 'Archive']],
+            [['id' => $label->requireId(), 'name' => 'Archive', 'color' => null, 'icon' => null]],
             $rows[0]->duplicates[0]->enrichment->groupings->labels,
         );
     }

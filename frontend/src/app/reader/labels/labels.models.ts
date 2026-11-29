@@ -5,7 +5,12 @@ export const LABEL_NAME_MAX = 60;
 export interface LabelPill {
   id: number;
   name: string;
+  color: string | null;
+  icon: string | null;
 }
+
+/** What an edit sets on a label; it replaces all three. */
+export type LabelChange = Omit<LabelPill, 'id'>;
 
 /** A label with how many of the reader's favorites, kept posts and saved articles carry it. */
 export interface LabelTally extends LabelPill {
@@ -42,4 +47,8 @@ export const COLLECTIONS: Record<
 export interface LabelTalliesResponse {
   labels: LabelTally[];
   unlabeled: UnlabeledTally;
+}
+
+export function toLabelPill({ id, name, color, icon }: LabelPill): LabelPill {
+  return { id, name, color, icon };
 }

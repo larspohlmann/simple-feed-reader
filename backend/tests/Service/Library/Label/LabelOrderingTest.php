@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\Label;
 
 use App\Entity\Label;
+use App\Entity\LabelStyle;
 use App\Entity\User;
 use App\Exception\InvalidSelectionException;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\LabelOrdering;
+use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\PersistsLabels;
 use App\Tests\Support\SeedsUsers;
@@ -82,7 +84,7 @@ final class LabelOrderingTest extends DbTestCase
         $this->persistLabel($user, 'Alpha', 1);
         $this->persistLabel($user, 'Zed', 2);
 
-        $this->ordering()->orderRestored($user, ['Zed']);
+        $this->ordering()->orderRestored($user, $this->restored('Zed'));
 
         self::assertSame(['Zed', 'Alpha', 'beta', 'Read later'], $this->reloadedNames($user));
         self::assertSame([0, 1, 2, 3], $this->reloadedPositions($user));
@@ -100,12 +102,30 @@ final class LabelOrderingTest extends DbTestCase
         self::assertSame(['a', 'A', 'b', 'Read later'], $this->reloadedNames($user));
     }
 
+    public function testOrderRestoredGivesACaseVariantDuplicateTheFirstListedStyle(): void
+    {
+        $user = $this->user('label-restored-style@example.com');
+        $this->persistLabel($user, 'Work', 0);
+        $this->persistLabel($user, 'Other', 1);
+
+        $this->ordering()->orderRestored($user, [
+            new LabelChangeModel('work', new LabelStyle('#ff8800', 'restaurant')),
+            new LabelChangeModel('WORK', new LabelStyle('#0000ff', 'star')),
+        ]);
+
+        $this->entityManager->clear();
+        $work = $this->labels()->findForUserByName($user->requireId(), 'Work');
+        $other = $this->labels()->findForUserByName($user->requireId(), 'Other');
+        self::assertEquals(new LabelStyle('#ff8800', 'restaurant'), $work?->getStyle());
+        self::assertEquals(new LabelStyle(), $other?->getStyle());
+    }
+
     public function testOrderRestoredCreatesAListedNameTheAccountLacks(): void
     {
         $user = $this->user('label-restored-new@example.com');
         $this->persistLabel($user, 'Old', 0);
 
-        $this->ordering()->orderRestored($user, ['New', 'Old']);
+        $this->ordering()->orderRestored($user, $this->restored('New', 'Old'));
 
         self::assertSame(['New', 'Old', 'Read later'], $this->reloadedNames($user));
     }
@@ -116,7 +136,7 @@ final class LabelOrderingTest extends DbTestCase
         $this->persistLabel($user, 'Work', 0);
         $this->persistLabel($user, 'Home', 1);
 
-        $this->ordering()->orderRestored($user, ['Home', 'work', 'HOME', 'Work']);
+        $this->ordering()->orderRestored($user, $this->restored('Home', 'work', 'HOME', 'Work'));
 
         self::assertSame(['Home', 'Work', 'Read later'], $this->reloadedNames($user));
         self::assertSame([0, 1, 2], $this->reloadedPositions($user));
@@ -131,6 +151,15 @@ final class LabelOrderingTest extends DbTestCase
         $this->ordering()->orderRestored($user, []);
 
         self::assertSame(['Read later', 'äb', 'Äpfel'], $this->reloadedNames($user));
+    }
+
+    /** @return list<LabelChangeModel> */
+    private function restored(string ...$names): array
+    {
+        return array_map(
+            static fn (string $name): LabelChangeModel => new LabelChangeModel($name, new LabelStyle()),
+            array_values($names),
+        );
     }
 
     /** @return list<string> */

@@ -111,6 +111,10 @@ final class BackupSchemaCoverageTest extends DbTestCase
      */
     private const array NULL_ON_SOME_LINES = [
         BackupSchema::KIND_TAG => ['parent' => 'A root tag has no parent; the child tag proves the key.'],
+        BackupSchema::KIND_LABEL => [
+            'color' => 'An unstyled label has no colour; the styled label proves the key.',
+            'icon' => 'An unstyled label has no icon; the styled label proves the key.',
+        ],
     ];
 
     /**

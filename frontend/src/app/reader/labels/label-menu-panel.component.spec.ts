@@ -18,6 +18,8 @@ import { LabelledRow } from './labelled-row';
 const tally = (id: number, name: string): LabelTally => ({
   id,
   name,
+  color: null,
+  icon: null,
   favoriteCount: 0,
   keptCount: 0,
   articleCount: 0,
@@ -69,7 +71,9 @@ describe('LabelMenuPanelComponent', () => {
     Array.from(fixture.nativeElement.querySelectorAll('[role="menuitemcheckbox"]'));
 
   const boxNames = (fixture: ComponentFixture<LabelMenuPanelComponent>): string[] =>
-    boxes(fixture).map((box) => box.closest('label')!.textContent!.trim());
+    boxes(fixture).map((box) =>
+      box.closest('label')!.querySelector(':scope > span')!.textContent!.trim(),
+    );
 
   const newLabelItem = (fixture: ComponentFixture<LabelMenuPanelComponent>): HTMLButtonElement =>
     fixture.nativeElement.querySelector('[role="menuitem"]');
@@ -87,10 +91,23 @@ describe('LabelMenuPanelComponent', () => {
   }
 
   it('lists every label, checked where the entry carries it', () => {
-    const fixture = mount(anEntry({ labels: [{ id: 2, name: 'Work' }] }));
+    const fixture = mount(anEntry({ labels: [{ id: 2, name: 'Work', color: null, icon: null }] }));
 
     expect(boxNames(fixture)).toEqual(['Home', 'Work']);
     expect(boxes(fixture).map((box) => box.checked)).toEqual([false, true]);
+  });
+
+  it('draws each label with its own glyph, the plain label icon when unstyled', () => {
+    labels.set([{ ...HOME, icon: 'restaurant', color: '#ff8800' }, WORK]);
+    const fixture = mount(anEntry());
+
+    const glyphs = Array.from<HTMLElement>(
+      fixture.nativeElement.querySelectorAll('app-menu-checkbox app-icon'),
+    );
+    expect(glyphs.map((glyph) => glyph.textContent?.trim())).toEqual(['restaurant', 'label']);
+    expect(glyphs[0].style.color).toBe('rgb(255, 136, 0)');
+    expect(glyphs[1].style.color).toBe('');
+    expect(fixture.nativeElement.querySelectorAll('.user-colour')).toHaveLength(1);
   });
 
   it('attaches an unchecked label once and stays open', () => {
@@ -100,18 +117,28 @@ describe('LabelMenuPanelComponent', () => {
     boxes(fixture)[0].dispatchEvent(new Event('change'));
 
     expect(actions.attachLabel).toHaveBeenCalledTimes(1);
-    expect(actions.attachLabel).toHaveBeenCalledWith(entry, { id: 1, name: 'Home' });
+    expect(actions.attachLabel).toHaveBeenCalledWith(entry, {
+      id: 1,
+      name: 'Home',
+      color: null,
+      icon: null,
+    });
     expect(actions.detachLabel).not.toHaveBeenCalled();
   });
 
   it('detaches a checked label once', () => {
-    const entry = anEntry({ labels: [{ id: 2, name: 'Work' }] });
+    const entry = anEntry({ labels: [{ id: 2, name: 'Work', color: null, icon: null }] });
     const fixture = mount(entry);
 
     boxes(fixture)[1].dispatchEvent(new Event('change'));
 
     expect(actions.detachLabel).toHaveBeenCalledTimes(1);
-    expect(actions.detachLabel).toHaveBeenCalledWith(entry, { id: 2, name: 'Work' });
+    expect(actions.detachLabel).toHaveBeenCalledWith(entry, {
+      id: 2,
+      name: 'Work',
+      color: null,
+      icon: null,
+    });
     expect(actions.attachLabel).not.toHaveBeenCalled();
   });
 
@@ -193,7 +220,7 @@ describe('LabelMenuPanelComponent', () => {
   describe('on a row that leaves its label’s list while the menu is up (#2581)', () => {
     it('keeps the last row seen, so the untick stays and a re-tick attaches again', () => {
       const rows = TestBed.inject(EntryRowCache);
-      const row = anEntry({ id: 52, labels: [{ id: 1, name: 'Home' }] });
+      const row = anEntry({ id: 52, labels: [{ id: 1, name: 'Home', color: null, icon: null }] });
       rows.cached([row]);
       rows.hold(rows, new Set([row.id]));
       actions.detachLabel.mockImplementation((entry: EntryDto, label: LabelPill) =>
@@ -212,7 +239,7 @@ describe('LabelMenuPanelComponent', () => {
 
       expect(actions.attachLabel).toHaveBeenCalledWith(
         expect.objectContaining({ id: 52, labels: [] }),
-        { id: 1, name: 'Home' },
+        { id: 1, name: 'Home', color: null, icon: null },
       );
       expect(boxes(fixture)[0].checked).toBe(true);
     });
@@ -236,8 +263,8 @@ describe('LabelMenuPanelComponent', () => {
 
       expect(boxes(fixture).map((box) => box.checked)).toEqual([true, true]);
       expect(actions.attachLabel).toHaveBeenLastCalledWith(
-        expect.objectContaining({ labels: [{ id: 1, name: 'Home' }] }),
-        { id: 2, name: 'Work' },
+        expect.objectContaining({ labels: [{ id: 1, name: 'Home', color: null, icon: null }] }),
+        { id: 2, name: 'Work', color: null, icon: null },
       );
     });
   });

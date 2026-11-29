@@ -6,18 +6,15 @@ import {
   DragStartDelay,
 } from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
+import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
-  effect,
   inject,
   input,
-  signal,
-  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -30,16 +27,12 @@ import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
 import { TOUCH_DRAG_START_DELAY } from '../../../shared/touch-drag-delay';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { ExportDialogService } from '../../export/export-dialog.service';
 import { LayoutService } from '../../layout.service';
-import {
-  COLLECTIONS,
-  LABEL_NAME_MAX,
-  LabelCollection,
-  LabelFilter,
-  LabelTally,
-} from '../../labels/labels.models';
+import { COLLECTIONS, LabelCollection, LabelFilter, LabelTally } from '../../labels/labels.models';
+import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.component';
 import { LabelMove, placeLabel } from '../../labels/label-order';
 import { LabelsStore } from '../../labels/labels.store';
 import { Selection, SelectionOf, SelectionParams, selectionQueryParams } from '../../query/query';
@@ -80,6 +73,7 @@ const isCollectionSelection = (selection: Selection): selection is CollectionSel
     RouterLink,
     TranslocoPipe,
     IconComponent,
+    LabelGlyphComponent,
     SidebarRowMenuComponent,
   ],
   templateUrl: './sidebar-collection.component.html',
@@ -99,13 +93,13 @@ export class SidebarCollectionComponent {
   private readonly toast = inject(ToastService);
   private readonly sheet = inject(ActionSheet);
   private readonly exportDialog = inject(ExportDialogService);
+  private readonly dialog = inject(Dialog);
   private readonly transloco = inject(TranslocoService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly rows = inject(SidebarRowActions);
   protected readonly screen = inject(LayoutService);
   protected readonly selectionQueryParams = selectionQueryParams;
-  protected readonly labelNameMax = LABEL_NAME_MAX;
 
   protected readonly icon = computed(() => COLLECTIONS[this.collection()].icon);
   protected readonly toggleLabel = computed(() => COLLECTIONS[this.collection()].toggleKey);
@@ -149,15 +143,6 @@ export class SidebarCollectionComponent {
     () => this.selection().kind === this.collection() && this.activeFilter() === null,
   );
 
-  protected readonly renamingId = signal<number | null>(null);
-  private readonly renameField = viewChild<ElementRef<HTMLInputElement>>('renameField');
-
-  private readonly focusRenameField = effect(() => {
-    const field = this.renameField()?.nativeElement;
-    field?.focus();
-    field?.select();
-  });
-
   protected listName(): string {
     return this.transloco.translate(`reader.${this.collection()}`);
   }
@@ -179,25 +164,9 @@ export class SidebarCollectionComponent {
     this.exportDialog.open({ collection: this.collection(), label, title });
   }
 
-  protected startRename(label: LabelTally): void {
+  protected openEditDialog(label: LabelTally): void {
     this.rows.closeMenu();
-    this.renamingId.set(label.id);
-  }
-
-  protected cancelRename(): void {
-    this.renamingId.set(null);
-  }
-
-  protected saveRename(label: LabelTally, typed: string): void {
-    const name = typed.trim();
-    if (name === '' || name === label.name) {
-      this.cancelRename();
-      return;
-    }
-    this.labels.rename(label.id, name).subscribe({
-      next: () => this.cancelRename(),
-      error: (error: HttpErrorResponse) => this.showFailure(error),
-    });
+    this.dialog.open(EditLabelDialogComponent, { panelClass: 'app-dialog', data: { label } });
   }
 
   protected confirmDelete(label: LabelTally): void {
@@ -229,12 +198,7 @@ export class SidebarCollectionComponent {
     const actions =
       label === null
         ? [this.exportAction()]
-        : [
-            this.renameAction(),
-            ...this.moveActions(index),
-            this.exportAction(),
-            this.deleteAction(),
-          ];
+        : [this.editAction(), ...this.moveActions(index), this.exportAction(), this.deleteAction()];
     const title = folder === null ? this.listName() : this.folderName(folder);
     this.sheet
       .open({ title, actions })
@@ -243,7 +207,7 @@ export class SidebarCollectionComponent {
         if (choice === 'export')
           this.openExportDialog(folder?.filter ?? null, this.exportTitle(folder));
         if (label === null) return;
-        if (choice === 'rename') this.startRename(label);
+        if (choice === 'edit') this.openEditDialog(label);
         if (choice === 'delete') this.confirmDelete(label);
         const step = choice === undefined ? undefined : MOVE_STEPS[choice];
         if (step !== undefined)
@@ -288,10 +252,10 @@ export class SidebarCollectionComponent {
     };
   }
 
-  private renameAction(): ActionSheetAction {
+  private editAction(): ActionSheetAction {
     return {
-      id: 'rename',
-      label: this.transloco.translate('reader.labels.rename'),
+      id: 'edit',
+      label: this.transloco.translate('reader.labels.edit'),
       symbol: 'edit',
     };
   }

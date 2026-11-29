@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Backup\Dto;
 
 use App\Entity\Label;
+use App\Entity\LabelStyle;
 use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Tests\Support\BackupLineRecords;
@@ -19,7 +20,7 @@ final class LabelLineTest extends TestCase
         $label->setPosition(2);
 
         self::assertSame(
-            '{"kind":"label","name":"Work","position":2}',
+            '{"kind":"label","name":"Work","position":2,"color":null,"icon":null}',
             LabelLine::fromLabel($label)->toBackupLine(),
         );
     }
@@ -56,5 +57,25 @@ final class LabelLineTest extends TestCase
         $line = LabelLine::fromLine(['kind' => 'label', 'name' => ' Work ', 'position' => 0]);
 
         self::assertSame('Work', $line->name);
+    }
+
+    public function testRoundTripsStyle(): void
+    {
+        $label = new Label(BackupLineRecords::user(), 'Rezepte');
+        $label->restyle(new LabelStyle('#ff8800', 'restaurant'));
+
+        /** @var array<string, mixed> $decoded */
+        $decoded = json_decode(LabelLine::fromLabel($label)->toBackupLine(), true, flags: \JSON_THROW_ON_ERROR);
+        $line = LabelLine::fromLine($decoded);
+
+        self::assertSame('#ff8800', $line->style->color);
+        self::assertSame('restaurant', $line->style->icon);
+    }
+
+    public function testOldLineWithoutStyleReadsUnstyled(): void
+    {
+        $line = LabelLine::fromLine(['kind' => 'label', 'name' => 'Work', 'position' => 0]);
+
+        self::assertEquals(new LabelStyle(null, null), $line->style);
     }
 }

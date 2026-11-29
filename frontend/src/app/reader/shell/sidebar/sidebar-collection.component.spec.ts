@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { signal } from '@angular/core';
 import { CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { By } from '@angular/platform-browser';
@@ -16,12 +17,15 @@ import { LabelsStore } from '../../labels/labels.store';
 import { Selection } from '../../query/query';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { ExportDialogService } from '../../export/export-dialog.service';
+import { EditLabelDialogComponent } from '../../labels/edit-label-dialog.component';
 import { SidebarCollectionComponent } from './sidebar-collection.component';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 
 const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelTally => ({
   id,
   name,
+  color: null,
+  icon: null,
   favoriteCount: 1,
   keptCount: 1,
   articleCount: 2,
@@ -31,7 +35,7 @@ const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelT
 describe('SidebarCollectionComponent (#2581)', () => {
   const labels = signal<LabelTally[]>([]);
   const unlabeled = signal<UnlabeledTally>({ favoriteCount: 1, keptCount: 1 });
-  const rename = jest.fn();
+  const edit = jest.fn();
   const remove = jest.fn();
   const reorder = jest.fn();
   const ask = jest.fn();
@@ -40,6 +44,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
   const menuFor = signal<string | null>(null);
   const coarse = signal(false);
   const openExport = jest.fn();
+  const openDialog = jest.fn();
 
   function mount(
     collection: LabelCollection,
@@ -51,7 +56,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       imports: [SidebarCollectionComponent, provideTranslocoTesting()],
       providers: [
         provideRouter([{ path: '**', children: [] }]),
-        { provide: LabelsStore, useValue: { labels, unlabeled, rename, remove, reorder } },
+        { provide: LabelsStore, useValue: { labels, unlabeled, edit, remove, reorder } },
         {
           provide: SubscriptionsStore,
           useValue: { favoritesCount: signal(7), keptCount: signal(0) },
@@ -60,6 +65,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
         { provide: ToastService, useValue: { showProblem } },
         { provide: ActionSheet, useValue: { open: openSheet } },
         { provide: ExportDialogService, useValue: { open: openExport } },
+        { provide: Dialog, useValue: { open: openDialog } },
         { provide: LayoutService, useValue: { isCoarse: coarse } },
         {
           provide: SidebarRowActions,
@@ -169,6 +175,22 @@ describe('SidebarCollectionComponent (#2581)', () => {
     }
   });
 
+  it('draws a styled label with its own glyph and colour and the Unlabeled row with label_off', () => {
+    labels.set([tally(1, 'Work', { icon: 'restaurant', color: '#ff8800' }), tally(2, 'Home')]);
+    const fixture = mount('favorites');
+    toggle(fixture);
+
+    const glyphs = Array.from(root(fixture).querySelectorAll('.label-row .nav')).map((nav) => ({
+      icon: nav.querySelector('app-icon')?.textContent?.trim(),
+      color: nav.querySelector<HTMLElement>('app-icon')?.style.color,
+      dot: nav.querySelector('.dot') !== null,
+    }));
+    expect(glyphs.map((glyph) => glyph.icon)).toEqual(['restaurant', 'label', 'label_off']);
+    expect(glyphs[0].color).toBe('rgb(255, 136, 0)');
+    expect(glyphs[1].color).toBe('');
+    expect(glyphs[1].dot).toBe(false);
+  });
+
   it('hangs its label rows on the shared sidebar sublist', () => {
     labels.set([tally(1, 'Work')]);
     const fixture = mount('favorites');
@@ -264,6 +286,18 @@ describe('SidebarCollectionComponent (#2581)', () => {
     }
   });
 
+  it('leaves an unstyled glyph without an inline colour, so the row colours it', () => {
+    labels.set([tally(1, 'Home'), tally(2, 'Work')]);
+    const fixture = mount('favorites', { kind: 'favorites', label: 2 });
+
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('.label-row'));
+    expect(rows.map((row) => row.classList.contains('active'))).toEqual([false, true, false]);
+    expect(
+      rows.slice(0, 2).map((row) => row.querySelector<HTMLElement>('app-icon')?.style.color),
+    ).toEqual(['', '']);
+    expect(rows[0].querySelector('app-label-glyph')).not.toBeNull();
+  });
+
   it('marks the row the selection is filtered by', () => {
     labels.set([tally(1, 'Home'), tally(2, 'Work')]);
     const fixture = mount('favorites', { kind: 'favorites', label: 2 });
@@ -327,7 +361,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     expect(rowNames(fixture)).toEqual(['Home', 'Work', 'Unlabeled']);
   });
 
-  it('offers Rename, Export and Delete on a label row, Delete last', () => {
+  it('offers Edit label, Export and Delete on a label row, Delete last', () => {
     labels.set([tally(1, 'Home')]);
     const fixture = mount('favorites');
     toggle(fixture);
@@ -337,7 +371,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     const items = Array.from(root(fixture).querySelectorAll('[role="menuitem"]')).map((item) =>
       item.textContent?.trim(),
     );
-    expect(items).toEqual(['Rename', 'Export', 'Delete']);
+    expect(items).toEqual(['Edit label…', 'Export', 'Delete']);
   });
 
   describe('export', () => {
@@ -421,81 +455,32 @@ describe('SidebarCollectionComponent (#2581)', () => {
     });
   });
 
-  describe('rename', () => {
-    function startRename(): ComponentFixture<SidebarCollectionComponent> {
+  describe('edit', () => {
+    it('opens the edit dialog for the label and closes the row menu', () => {
+      labels.set([tally(1, 'Home', { icon: 'restaurant', color: '#ff8800' })]);
+      const fixture = mount('favorites');
+      toggle(fixture);
+      openMenu(fixture, 1);
+
+      menuItem(fixture, 'Edit label…').click();
+
+      expect(openDialog).toHaveBeenCalledWith(EditLabelDialogComponent, {
+        panelClass: 'app-dialog',
+        data: { label: expect.objectContaining({ id: 1, name: 'Home', icon: 'restaurant' }) },
+      });
+      expect(menuFor()).toBeNull();
+    });
+
+    it('leaves the row as a link and offers no inline field', () => {
       labels.set([tally(1, 'Home')]);
       const fixture = mount('favorites');
       toggle(fixture);
       openMenu(fixture, 1);
-      menuItem(fixture, 'Rename').click();
-      fixture.detectChanges();
-      return fixture;
-    }
-    const input = (fixture: ComponentFixture<unknown>): HTMLInputElement | null =>
-      root(fixture).querySelector<HTMLInputElement>('.label-row .rename');
-    const press = (fixture: ComponentFixture<unknown>, key: string, value?: string): void => {
-      const field = input(fixture)!;
-      if (value !== undefined) field.value = value;
-      field.dispatchEvent(new KeyboardEvent('keydown', { key }));
-      fixture.detectChanges();
-    };
-
-    it('edits the name in place', () => {
-      const fixture = startRename();
-
-      expect(input(fixture)?.value).toBe('Home');
-      expect(root(fixture).querySelector('.label-row')?.querySelector('.nav')).toBeNull();
-      expect(document.activeElement).toBe(input(fixture));
-    });
-
-    it('saves on Enter', () => {
-      rename.mockReturnValue(of(undefined));
-      const fixture = startRename();
-
-      press(fixture, 'Enter', '  House ');
-
-      expect(rename).toHaveBeenCalledWith(1, 'House');
-      expect(input(fixture)).toBeNull();
-    });
-
-    it('cancels on Escape', () => {
-      const fixture = startRename();
-
-      press(fixture, 'Escape', 'House');
-
-      expect(rename).not.toHaveBeenCalled();
-      expect(input(fixture)).toBeNull();
-    });
-
-    it('cancels when the field loses focus', () => {
-      const fixture = startRename();
-
-      input(fixture)!.value = 'House';
-      input(fixture)!.dispatchEvent(new FocusEvent('blur'));
+      menuItem(fixture, 'Edit label…').click();
       fixture.detectChanges();
 
-      expect(rename).not.toHaveBeenCalled();
-      expect(input(fixture)).toBeNull();
-    });
-
-    it('shows a taken name as a toast and keeps editing', () => {
-      rename.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 409,
-              error: { type: 'label_name_taken', title: 'Taken', status: 409 },
-            }),
-        ),
-      );
-      const fixture = startRename();
-
-      press(fixture, 'Enter', 'Work');
-
-      expect(showProblem).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'label_name_taken' }),
-      );
-      expect(input(fixture)).not.toBeNull();
+      expect(root(fixture).querySelector('.label-row input')).toBeNull();
+      expect(root(fixture).querySelector('.label-row .nav')).not.toBeNull();
     });
   });
 
@@ -623,7 +608,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
     });
 
     it('opens the label actions as a sheet while organising', () => {
-      openSheet.mockReturnValue(of('rename'));
+      openSheet.mockReturnValue(of('edit'));
       labels.set([tally(1, 'Home')]);
       const fixture = organise('favorites');
 
@@ -635,7 +620,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
         expect.objectContaining({
           title: 'Home',
           actions: [
-            expect.objectContaining({ id: 'rename', label: 'Rename' }),
+            expect.objectContaining({ id: 'edit', label: 'Edit label…' }),
             expect.objectContaining({ id: 'moveUp', label: 'Move up', disabled: true }),
             expect.objectContaining({ id: 'moveDown', label: 'Move down', disabled: true }),
             expect.objectContaining({ id: 'export', label: 'Export' }),
@@ -643,8 +628,9 @@ describe('SidebarCollectionComponent (#2581)', () => {
           ],
         }),
       );
-      expect(root(fixture).querySelector<HTMLInputElement>('.label-row .rename')?.value).toBe(
-        'Home',
+      expect(openDialog).toHaveBeenCalledWith(
+        EditLabelDialogComponent,
+        expect.objectContaining({ data: { label: expect.objectContaining({ id: 1 }) } }),
       );
     });
 

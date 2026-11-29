@@ -1961,7 +1961,16 @@
     },
     "labels": {
       "unlabeled": "Ohne Label",
-      "rename": "Umbenennen",
+      "edit": "Label bearbeiten…",
+      "editDialog": {
+        "title": "Label bearbeiten",
+        "name": "Name",
+        "colour": "Farbe",
+        "icon": "Symbol",
+        "none": "Keine",
+        "save": "Speichern",
+        "saving": "Wird gespeichert…"
+      },
       "delete": "Löschen",
       "deleteTitle": "Label löschen",
       "deleteConfirmOne": "„{{name}}“ löschen? Es ist 1 Artikel zugeordnet.",

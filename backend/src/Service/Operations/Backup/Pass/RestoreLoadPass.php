@@ -13,6 +13,7 @@ use App\Entity\User;
 use App\Enum\InclusionSurface;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
 use App\Service\Library\Label\LabelOrdering;
+use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
@@ -168,10 +169,11 @@ final class RestoreLoadPass
     {
         $lines = $this->labelLines;
         usort($lines, static fn (LabelLine $left, LabelLine $right): int => $left->position <=> $right->position);
-        $this->labelOrdering->orderRestored(
-            $this->user,
-            array_map(static fn (LabelLine $line): string => $line->name, $lines),
-        );
+        $changes = [];
+        foreach ($lines as $line) {
+            $changes[] = new LabelChangeModel($line->name, $line->style);
+        }
+        $this->labelOrdering->orderRestored($this->user, $changes);
     }
 
     private function holdLabel(LabelLine $line): void

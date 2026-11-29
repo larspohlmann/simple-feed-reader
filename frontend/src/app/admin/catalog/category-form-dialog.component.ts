@@ -4,7 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { A11yModule } from '@angular/cdk/a11y';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { parseProblem } from '../../core/problem';
+import { fieldProblemMessage, parseProblem } from '../../core/problem';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ColorFieldComponent } from '../../shared/color-field/color-field.component';
 import { FieldComponent } from '../../shared/field/field.component';
@@ -75,7 +75,7 @@ export class CategoryFormDialogComponent {
       error: (failure: HttpErrorResponse) => {
         this.loading.set(false);
         const problem = parseProblem(failure);
-        this.error.set(problem.errors?.['name']?.[0] ?? problem.detail ?? problem.title);
+        this.error.set(fieldProblemMessage(problem, 'name'));
       },
     });
   }

@@ -7,16 +7,24 @@ import { LabelTally } from './labels.models';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 
-const work: LabelTally = { id: 3, name: 'Work', favoriteCount: 2, keptCount: 1, articleCount: 3 };
+const work: LabelTally = {
+  id: 3,
+  name: 'Work',
+  favoriteCount: 2,
+  keptCount: 1,
+  articleCount: 3,
+  color: null,
+  icon: null,
+};
 const LABELS_URL = 'https://api.test/api/labels';
 
 describe('LabelsStore (#2581)', () => {
   let store: LabelsStore;
   let ctrl: HttpTestingController;
-  let rows: { renameLabelLocally: jest.Mock; dropLabelLocally: jest.Mock };
+  let rows: { restyleLabelLocally: jest.Mock; dropLabelLocally: jest.Mock };
 
   beforeEach(() => {
-    rows = { renameLabelLocally: jest.fn(), dropLabelLocally: jest.fn() };
+    rows = { restyleLabelLocally: jest.fn(), dropLabelLocally: jest.fn() };
     TestBed.configureTestingModule({
       providers: [
         { provide: EntryRowCache, useValue: rows },
@@ -160,25 +168,37 @@ describe('LabelsStore (#2581)', () => {
     store.create('Work').subscribe((label) => (created = label));
     const request = ctrl.expectOne({ method: 'POST', url: LABELS_URL });
     expect(request.request.body).toEqual({ name: 'Work' });
-    request.flush({ label: { id: 3, name: 'Work' } }, { status: 201, statusText: 'Created' });
+    request.flush(
+      { label: { id: 3, name: 'Work', color: null, icon: null } },
+      { status: 201, statusText: 'Created' },
+    );
 
     ctrl.expectNone(LABELS_URL);
-    expect(created).toEqual({ id: 3, name: 'Work' });
+    expect(created).toEqual({ id: 3, name: 'Work', color: null, icon: null });
     expect(store.labels()).toEqual([
       home,
-      { id: 3, name: 'Work', favoriteCount: 0, keptCount: 0, articleCount: 0 },
+      {
+        id: 3,
+        name: 'Work',
+        color: null,
+        icon: null,
+        favoriteCount: 0,
+        keptCount: 0,
+        articleCount: 0,
+      },
     ]);
   });
 
-  it('renames a label and reloads the tallies', () => {
-    store.rename(3, 'Job').subscribe();
+  it('edits a label and reloads the tallies', () => {
+    const change = { name: 'Job', color: '#ff8800', icon: 'restaurant' };
+    store.edit(3, change).subscribe();
     const request = ctrl.expectOne({ method: 'PATCH', url: `${LABELS_URL}/3` });
-    expect(request.request.body).toEqual({ name: 'Job' });
-    request.flush({ label: { id: 3, name: 'Job' } });
-    answerTallies([{ ...work, name: 'Job' }]);
+    expect(request.request.body).toEqual(change);
+    request.flush({ label: { id: 3, ...change } });
+    answerTallies([{ ...work, ...change }]);
 
     expect(store.labels()[0].name).toBe('Job');
-    expect(rows.renameLabelLocally).toHaveBeenCalledWith(3, 'Job');
+    expect(rows.restyleLabelLocally).toHaveBeenCalledWith({ id: 3, ...change });
   });
 
   it('removes a label and reloads the tallies', () => {
@@ -190,13 +210,13 @@ describe('LabelsStore (#2581)', () => {
     expect(rows.dropLabelLocally).toHaveBeenCalledWith(3);
   });
 
-  it('leaves the rows alone when a rename or delete fails', () => {
-    store.rename(3, 'Job').subscribe({ error: jest.fn() });
+  it('leaves the rows alone when an edit or delete fails', () => {
+    store.edit(3, { name: 'Job', color: null, icon: null }).subscribe({ error: jest.fn() });
     ctrl.expectOne(`${LABELS_URL}/3`).flush(null, { status: 409, statusText: 'Conflict' });
     store.remove(3).subscribe({ error: jest.fn() });
     ctrl.expectOne(`${LABELS_URL}/3`).flush(null, { status: 500, statusText: 'Server Error' });
 
-    expect(rows.renameLabelLocally).not.toHaveBeenCalled();
+    expect(rows.restyleLabelLocally).not.toHaveBeenCalled();
     expect(rows.dropLabelLocally).not.toHaveBeenCalled();
   });
 

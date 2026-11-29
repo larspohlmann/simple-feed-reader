@@ -1,0 +1,5 @@
+@if (color(); as tint) {
+  <app-tag-glyph [name]="icon() ?? 'label'" [color]="tint" [size]="size()" />
+} @else {
+  <app-icon [name]="icon() ?? 'label'" [size]="size()" />
+}

@@ -23,6 +23,8 @@ import { LabelledRow } from './labelled-row';
 const tally = (id: number, name: string): LabelTally => ({
   id,
   name,
+  color: null,
+  icon: null,
   favoriteCount: 0,
   keptCount: 0,
   articleCount: 0,
@@ -125,7 +127,7 @@ describe('LabelMenu', () => {
 
     it('opens the action sheet with a check per label, instead of the popover', () => {
       TestBed.inject(LabelMenu).open(
-        anEntry({ labels: [{ id: 2, name: 'Work' }] }),
+        anEntry({ labels: [{ id: 2, name: 'Work', color: null, icon: null }] }),
         anchor,
         handler(),
       );
@@ -137,6 +139,25 @@ describe('LabelMenu', () => {
       ]);
     });
 
+    it('gives each check its label glyph, the plain label icon when unstyled', () => {
+      TestBed.overrideProvider(LabelsStore, {
+        useValue: {
+          labels: signal([
+            { ...tally(1, 'Home'), icon: 'restaurant', color: '#ff8800' },
+            tally(2, 'Work'),
+          ]),
+        },
+      });
+      TestBed.inject(LabelMenu).open(anEntry(), anchor, handler());
+
+      expect(
+        checks().map((check) => ({ icon: check.glyph?.icon, color: check.glyph?.color })),
+      ).toEqual([
+        { icon: 'restaurant', color: '#ff8800' },
+        { icon: null, color: null },
+      ]);
+    });
+
     it('opens the action sheet from a corner trigger too', () => {
       TestBed.inject(LabelMenu).openBeside(anEntry(), anchor, handler());
 
@@ -145,22 +166,27 @@ describe('LabelMenu', () => {
     });
 
     it('attaches or detaches through the handler on a toggle', () => {
-      const entry = anEntry({ labels: [{ id: 2, name: 'Work' }] });
+      const entry = anEntry({ labels: [{ id: 2, name: 'Work', color: null, icon: null }] });
       TestBed.inject(LabelMenu).open(entry, anchor, handler());
 
       checks()[0].toggle();
       checks()[1].toggle();
 
-      expect(actions.attachLabel).toHaveBeenCalledWith(entry, { id: 1, name: 'Home' });
+      expect(actions.attachLabel).toHaveBeenCalledWith(entry, {
+        id: 1,
+        name: 'Home',
+        color: null,
+        icon: null,
+      });
       expect(actions.detachLabel).toHaveBeenCalledWith(
         expect.objectContaining({
           id: entry.id,
           labels: [
-            { id: 2, name: 'Work' },
-            { id: 1, name: 'Home' },
+            { id: 2, name: 'Work', color: null, icon: null },
+            { id: 1, name: 'Home', color: null, icon: null },
           ],
         }),
-        { id: 2, name: 'Work' },
+        { id: 2, name: 'Work', color: null, icon: null },
       );
       expect(checks().map((check) => check.checked())).toEqual([true, false]);
     });

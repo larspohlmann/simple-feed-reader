@@ -20,7 +20,17 @@ const SUBSCRIPTIONS: SubscriptionDto[] = [
 ];
 
 const LABELS: LabelTalliesResponse = {
-  labels: [{ id: 1, name: 'Read later', favoriteCount: 1, keptCount: 0, articleCount: 1 }],
+  labels: [
+    {
+      id: 1,
+      name: 'Read later',
+      favoriteCount: 1,
+      keptCount: 0,
+      articleCount: 1,
+      color: null,
+      icon: null,
+    },
+  ],
   unlabeled: { favoriteCount: 52, keptCount: 33 },
 };
 

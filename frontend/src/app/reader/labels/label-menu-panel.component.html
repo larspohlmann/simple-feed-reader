@@ -23,7 +23,9 @@
         [label]="label.name"
         [checked]="checkedIds().has(label.id)"
         (toggled)="toggle(label)"
-      />
+      >
+        <app-label-glyph [icon]="label.icon" [color]="label.color" size="sm" />
+      </app-menu-checkbox>
     }
   </div>
   @if (listed().length > 0) {

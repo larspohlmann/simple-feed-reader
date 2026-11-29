@@ -4,7 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { A11yModule } from '@angular/cdk/a11y';
 import { DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { parseProblem } from '../../../core/problem';
+import { fieldProblemMessage, parseProblem } from '../../../core/problem';
 import { ColorFieldComponent } from '../../../shared/color-field/color-field.component';
 import { IconPickerComponent } from '../../../shared/icon-picker/icon-picker.component';
 import { FieldComponent } from '../../../shared/field/field.component';
@@ -103,7 +103,7 @@ export class TagFormDialogComponent {
           this.parentError.set(parentMessage);
           return;
         }
-        this.error.set(problem.errors?.['name']?.[0] ?? problem.detail ?? problem.title);
+        this.error.set(fieldProblemMessage(problem, 'name'));
       },
     });
   }

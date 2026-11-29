@@ -37,7 +37,8 @@ final class EntryLabelRepository extends ServiceEntityRepository
     /**
      * @param list<int> $entryIds
      *
-     * @return array<int, list<array{id: int, name: string}>> the user's own labels per entry, in the user's label order
+     * @return array<int, list<array{id: int, name: string, color: ?string, icon: ?string}>>
+     *     the user's own labels per entry, in the user's label order
      */
     public function findLabelsByEntryIds(int $userId, array $entryIds): array
     {
@@ -45,11 +46,18 @@ final class EntryLabelRepository extends ServiceEntityRepository
             return [];
         }
 
-        /** @var list<array{entryId: int|string, id: int|string, name: string}> $rows */
+        /** @var list<array{entryId: int, id: int, name: string, color: ?string, icon: ?string}> $rows */
         $rows = $this->getEntityManager()->createQueryBuilder()
-            ->select('IDENTITY(entryLabel.entry) AS entryId', 'label.id AS id', 'label.name AS name')
+            ->select(
+                'entry.id AS entryId',
+                'label.id AS id',
+                'label.name AS name',
+                'label.color AS color',
+                'label.icon AS icon',
+            )
             ->from(EntryLabel::class, 'entryLabel')
             ->join('entryLabel.label', 'label')
+            ->join('entryLabel.entry', 'entry')
             ->where('entryLabel.entry IN (:entryIds)')
             ->andWhere('label.user = :user')
             ->setParameter('entryIds', $entryIds)
@@ -57,11 +65,16 @@ final class EntryLabelRepository extends ServiceEntityRepository
             ->orderBy('label.position')
             ->addOrderBy('label.id')
             ->getQuery()
-            ->getScalarResult();
+            ->getArrayResult();
 
         $byEntry = [];
         foreach ($rows as $row) {
-            $byEntry[(int) $row['entryId']][] = ['id' => (int) $row['id'], 'name' => $row['name']];
+            $byEntry[$row['entryId']][] = [
+                'id' => $row['id'],
+                'name' => $row['name'],
+                'color' => $row['color'],
+                'icon' => $row['icon'],
+            ];
         }
 
         return $byEntry;

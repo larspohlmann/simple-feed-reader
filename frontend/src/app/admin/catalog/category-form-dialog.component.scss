@@ -1,37 +1,9 @@
-// The frame is app-overlay-panel's; only the width is this dialog's to choose.
-// `display: contents` on host and form removes the two boxes that would sit
-// between the CDK's dialog container and the panel, which CDK can't centre/stretch.
-:host {
-  display: contents;
-
-  --panel-w: 460px;
-}
-
-form {
-  display: contents;
-}
-
-.fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.lbl {
-  margin: var(--space-2) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
+@use '../../theme/form-dialog';
+@include form-dialog.frame($error-margin: var(--space-2) 0 0);
 
 .check {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--fs-sm);
-}
-
-.error {
-  margin: var(--space-2) 0 0;
-  color: var(--danger);
   font-size: var(--fs-sm);
 }

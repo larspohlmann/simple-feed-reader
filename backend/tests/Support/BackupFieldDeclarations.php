@@ -153,7 +153,7 @@ final class BackupFieldDeclarations
             'entry' => ['feedUrl', 'guidHash'],
             'sharedAt' => 'sharedAt',
         ],
-        Label::class => ['name' => 'name', 'position' => 'position'],
+        Label::class => ['name' => 'name', 'position' => 'position', 'color' => 'color', 'icon' => 'icon'],
         EntryLabel::class => ['label' => 'labels', 'entry' => ['feedUrl', 'guidHash']],
     ];
 

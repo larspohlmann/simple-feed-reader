@@ -7,6 +7,7 @@ namespace App\Tests\Service\Operations\Backup\Pass;
 use App\Entity\Feed;
 use App\Entity\InclusionSwitches;
 use App\Entity\Label;
+use App\Entity\LabelStyle;
 use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
@@ -109,8 +110,8 @@ final class RestoreLoadPassTest extends DbTestCase
         );
 
         $pass->run($user, (function () {
-            yield new LabelLine('Archiv', 1);
-            yield new LabelLine('Zeitung', 0);
+            yield new LabelLine('Archiv', 1, new LabelStyle());
+            yield new LabelLine('Zeitung', 0, new LabelStyle());
         })());
 
         $labels = self::getContainer()->get(LabelRepository::class);
@@ -120,6 +121,56 @@ final class RestoreLoadPassTest extends DbTestCase
             ['Zeitung', 'Archiv', 'Read later'],
             array_map(static fn (Label $label): string => $label->getName(), $labels->findForUser($user->requireId())),
         );
+    }
+
+    public function testARestoredLabelGetsTheColourAndIconTheFileCarries(): void
+    {
+        $user = $this->user('label-style-restore@example.com');
+        $pass = new RestoreLoadPass(
+            $this->createStub(EntityManagerInterface::class),
+            $this->createStub(RestoreFeedsInterface::class),
+            $this->savedSearchSlug(),
+            self::rows(),
+            UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
+        );
+
+        $pass->run($user, (function () {
+            yield new LabelLine('Rezepte', 0, new LabelStyle('#ff8800', 'restaurant'));
+            yield new LabelLine('Plain', 1, new LabelStyle());
+        })());
+
+        $labels = self::getContainer()->get(LabelRepository::class);
+        self::assertInstanceOf(LabelRepository::class, $labels);
+        $this->entityManager->clear();
+        $styled = $labels->findForUserByName($user->requireId(), 'Rezepte');
+        $plain = $labels->findForUserByName($user->requireId(), 'Plain');
+        self::assertEquals(new LabelStyle('#ff8800', 'restaurant'), $styled?->getStyle());
+        self::assertEquals(new LabelStyle(), $plain?->getStyle());
+    }
+
+    public function testALabelListedTwiceTakesItsStyleFromTheFirstLine(): void
+    {
+        $user = $this->user('label-style-twice@example.com');
+        $pass = new RestoreLoadPass(
+            $this->createStub(EntityManagerInterface::class),
+            $this->createStub(RestoreFeedsInterface::class),
+            $this->savedSearchSlug(),
+            self::rows(),
+            UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
+        );
+
+        $pass->run($user, (function () {
+            yield new LabelLine('Rezepte', 0, new LabelStyle('#ff8800', 'restaurant'));
+            yield new LabelLine('rezepte', 1, new LabelStyle('#0000ff', 'star'));
+        })());
+
+        $labels = self::getContainer()->get(LabelRepository::class);
+        self::assertInstanceOf(LabelRepository::class, $labels);
+        $this->entityManager->clear();
+        $restored = $labels->findForUserByName($user->requireId(), 'Rezepte');
+        self::assertEquals(new LabelStyle('#ff8800', 'restaurant'), $restored?->getStyle());
     }
 
     private function feedLine(string $url): FeedLine
