@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Sourcing\Discovery\ShareLinkFeed;
 
+use App\Service\Foundation\Url\Support\UrlQuery;
 use App\Service\Foundation\Url\Support\YouTubeUrl;
 
 /**
@@ -24,7 +25,7 @@ final readonly class YouTubePlaylistFeed implements ShareLinkFeedInterface
             return null;
         }
 
-        parse_str((string) parse_url($enteredUrl, PHP_URL_QUERY), $query);
+        $query = UrlQuery::parseParameters($enteredUrl);
         $listId = $query['list'] ?? null;
 
         return \is_string($listId) && 1 === preg_match(self::LIST_ID, $listId)

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Content\Reader\Pass;
 
 use App\Service\Foundation\Html\Support\DeclaredPageAddress;
+use App\Service\Foundation\Url\Support\UrlQuery;
 use App\Service\Outbound\Fetch\Support\HostKey;
 use Dom\Element;
 use Dom\HTMLDocument;
@@ -66,7 +67,7 @@ final readonly class ShareLinkMatcher
 
     private static function carriesAShareAction(string $href): bool
     {
-        parse_str((string) parse_url($href, PHP_URL_QUERY), $parameters);
+        $parameters = UrlQuery::parseParameters($href);
 
         return isset($parameters['share']) || ($parameters['action'] ?? null) === 'share';
     }
