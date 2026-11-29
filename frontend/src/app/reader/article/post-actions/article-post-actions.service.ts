@@ -40,7 +40,7 @@ export class ArticlePostActions {
     this.composer
       .open({ kind: 'reply', entryId: item.id, network, address })
       .subscribe(([sent]) => {
-        this.comments.insertReply(item, address, sentComment(sent, new Date()));
+        this.comments.insertReply(item, address, sent.comment ?? sentComment(sent, new Date()));
         if (address === null) this.counts.stepReplies(item, true);
       });
   }

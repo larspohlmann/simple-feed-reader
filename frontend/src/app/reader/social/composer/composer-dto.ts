@@ -1,3 +1,4 @@
+import { EntryCommentDto } from '../../entry-comment';
 import { LinkCardDto } from '../../link-card/link-card';
 import { ComposerKind } from './compose-request';
 
@@ -63,8 +64,10 @@ export interface PostDraftDto {
   communityId?: number;
 }
 
-/** A post the network took: its address in the thread and where a browser shows it. */
+/** A post the network took: its address in the thread and where a browser shows it; a reply's answer adds its comment. */
 export interface PublishedPostDto {
   address: string;
   url: string | null;
+  /** A reply's answer only: the reply as the comments panel shows it; null until the network shows it. */
+  comment?: EntryCommentDto | null;
 }

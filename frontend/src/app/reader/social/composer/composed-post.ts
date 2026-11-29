@@ -1,4 +1,5 @@
 import { SocialNetworkName } from '../../../core/social-network';
+import { EntryCommentDto } from '../../entry-comment';
 import { ComposerKind } from './compose-request';
 import { ComposerSubjectDto, PublishedPostDto } from './composer-dto';
 
@@ -9,4 +10,5 @@ export interface SentPost extends PublishedPostDto {
   text: string;
   authorHandle: string | null;
   subject: ComposerSubjectDto | null;
+  comment: EntryCommentDto | null;
 }
