@@ -55,8 +55,11 @@ final readonly class LabelOrdering
      */
     private static function sortAlphabetically(array $byId): array
     {
-        uksort($byId, static fn (int $leftId, int $rightId): int => [mb_strtolower($byId[$leftId]->getName()), $leftId]
-            <=> [mb_strtolower($byId[$rightId]->getName()), $rightId]);
+        uasort(
+            $byId,
+            static fn (Label $left, Label $right): int => [mb_strtolower($left->getName()), $left->requireId()]
+                <=> [mb_strtolower($right->getName()), $right->requireId()],
+        );
 
         return $byId;
     }

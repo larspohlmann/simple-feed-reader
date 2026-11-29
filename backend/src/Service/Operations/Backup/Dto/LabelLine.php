@@ -10,9 +10,6 @@ use App\Service\Operations\Backup\Support\BackupLineFormat;
 use App\Service\Operations\Backup\Support\BackupSchema;
 use App\Service\Operations\Backup\Support\LineField;
 
-/**
- * One of the account's labels, with its place in the reader's own order.
- */
 final readonly class LabelLine
 {
     public function __construct(
