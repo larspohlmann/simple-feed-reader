@@ -6,12 +6,11 @@ namespace App\Service\Library\Subscription;
 
 use App\Entity\Feed;
 use App\Service\Ingestion\Feed\FeedScheduler;
+use App\Service\Ingestion\Ingest\ArrivedEntries;
 use App\Service\Ingestion\Ingest\EntryIngestor;
 use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Parser\Model\ParsedFeedModel;
-use App\Service\Library\Reading\CopyReadStatePropagator;
-use App\Service\Library\Search\EntryIndexer;
 use App\Service\Social\Completion\ShareEnrichmentQueue;
 use App\Service\Sourcing\Discovery\Model\DiscoveredFeedModel;
 use Doctrine\ORM\EntityManagerInterface;
@@ -35,16 +34,15 @@ final readonly class FirstFetchRecorder
         private FeedScheduler $scheduler,
         private EntityManagerInterface $entityManager,
         private ClockInterface $clock,
-        private EntryIndexer $indexer,
         private ShareEnrichmentQueue $enrichmentQueue,
-        private CopyReadStatePropagator $copyReadStates,
+        private ArrivedEntries $arrived,
     ) {
     }
 
     /**
-     * The number of entries stored minus those a copy already read made read: the new feed's unread count, so the
-     * subscribe need not count it. A feed somebody already fetched is left alone: its schedule and history are its
-     * own.
+     * The number of entries stored minus those muted or made read by a copy already read: the new feed's unread
+     * count, so the subscribe need not count it. A feed somebody already fetched is left alone: its schedule and
+     * history are its own.
      *
      * @throws \DateMalformedStringException
      */
@@ -63,10 +61,8 @@ final readonly class FirstFetchRecorder
         $this->scheduler->recordSuccess($feed, \count($createdEntries));
         $this->enrichmentQueue->queue($createdEntries);
         $this->entityManager->flush();
-        // Index and inherit after the flush: an entry has no id before it.
-        $this->indexer->index($createdEntries);
 
-        return \count($createdEntries) - $this->copyReadStates->inheritRead($createdEntries);
+        return \count($createdEntries) - $this->arrived->settle($createdEntries);
     }
 
     /**

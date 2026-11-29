@@ -31,9 +31,8 @@ use App\Service\Operations\Backup\Factory\RestoreEntryLoaderFactory;
 use App\Service\Operations\Backup\RestoredEntryFinisher;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
+use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\CanonicalItems;
-use App\Tests\Support\CopyReadStatePropagators;
-use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\SharedLinks;
@@ -621,8 +620,11 @@ final class EntryPartRestorerTest extends DbTestCase
                 $this->entityManager,
                 $entries,
                 CanonicalItems::buildLinker($this->entityManager, new MockClock('2026-08-20 00:00:00', 'UTC')),
-                EntryIndexers::with($this->indexWriter),
-                CopyReadStatePropagators::build($this->entityManager, new MockClock('2026-08-20 00:00:00', 'UTC')),
+                ArrivedEntriesWiring::build(
+                    $this->entityManager,
+                    new MockClock('2026-08-20 00:00:00', 'UTC'),
+                    $this->indexWriter,
+                ),
             ),
         );
     }

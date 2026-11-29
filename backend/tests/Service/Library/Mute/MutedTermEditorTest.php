@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Service\Library\Mute;
+
+use App\Entity\Entry;
+use App\Entity\Feed;
+use App\Entity\MutedEntry;
+use App\Entity\MutedTerm;
+use App\Entity\Subscription;
+use App\Entity\User;
+use App\Enum\MutedTermKind;
+use App\Repository\EntryRepository;
+use App\Repository\MutedEntryRepository;
+use App\Repository\MutedTermCandidateRepository;
+use App\Repository\MutedTermRepository;
+use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Library\Mute\Exception\InvalidMutedTermException;
+use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
+use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
+use App\Service\Library\Mute\Exception\MutedTermTakenException;
+use App\Service\Library\Mute\Factory\MutedTermFactory;
+use App\Service\Library\Mute\Model\MutedReasonModel;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Mute\MutedEntryMatcher;
+use App\Service\Library\Mute\MutedTermEditor;
+use App\Tests\DbTestCase;
+use App\Tests\Support\ArrivedEntriesWiring;
+use App\Tests\Support\MutesEntries;
+use App\Tests\Support\SeedsUsers;
+use Symfony\Component\Clock\MockClock;
+
+final class MutedTermEditorTest extends DbTestCase
+{
+    use MutesEntries;
+    use SeedsUsers;
+
+    private MutedTermEditor $editor;
+    private MutedEntryMatcher $matcher;
+    private MutedEntryRepository $mutedEntries;
+    private User $user;
+    private Feed $feed;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $clock = new MockClock('2026-11-29 12:00:00');
+        $this->matcher = ArrivedEntriesWiring::buildMatcher($this->entityManager, $clock);
+        $mutedTerms = $this->entityManager->getRepository(MutedTerm::class);
+        $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
+        $entries = $this->entityManager->getRepository(Entry::class);
+        self::assertInstanceOf(MutedTermRepository::class, $mutedTerms);
+        self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
+        self::assertInstanceOf(EntryRepository::class, $entries);
+        $this->mutedEntries = $mutedEntries;
+        $this->editor = new MutedTermEditor(
+            $mutedTerms,
+            $mutedEntries,
+            new MutedTermCandidateRepository($this->entityManager),
+            $entries,
+            new MutedTermFactory(new NaiveUtcClock($clock)),
+            $this->matcher,
+            $this->entityManager,
+        );
+        $this->user = $this->user('muter@example.com');
+        $this->feed = new Feed('https://example.com/feed.xml');
+        $this->entityManager->persist($this->feed);
+        $this->entityManager->persist(new Subscription($this->user, $this->feed, new \DateTimeImmutable('2026-11-01')));
+        $this->entityManager->flush();
+    }
+
+    public function testAddStoresTheNormalizedTermAndAWaitingBackfill(): void
+    {
+        $this->persistEntry('Older');
+        $newest = $this->persistEntry('Newest');
+
+        $term = $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, '  FC   Bayern '));
+
+        self::assertNotNull($term->getId());
+        self::assertSame('FC   Bayern', $term->getTerm());
+        self::assertSame('fc bayern', $term->getNormalizedTerm());
+        self::assertTrue($term->isBackfilling());
+        self::assertSame($newest->requireId(), $term->getBackfillCeilingEntryId());
+        self::assertSame(0, $term->getMatchedUpToEntryId());
+    }
+
+    public function testAddRefusesADuplicateWhateverItsCase(): void
+    {
+        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'Bayern'));
+
+        $this->expectException(MutedTermTakenException::class);
+
+        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'bayern'));
+    }
+
+    public function testTheSameTextIsNoDuplicateUnderTheOtherKind(): void
+    {
+        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'troll'));
+
+        $term = $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Account, 'troll'));
+
+        self::assertSame(MutedTermKind::Account, $term->getKind());
+    }
+
+    public function testAddRefusesTheHundredAndFirstTerm(): void
+    {
+        for ($index = 1; $index < MutedTermEditor::TERMS_PER_USER; $index++) {
+            $this->persistMutedTerm($this->user, MutedTermKind::Words, 'term ' . $index);
+        }
+        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'the hundredth'));
+
+        $this->expectException(MutedTermLimitReachedException::class);
+
+        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'one too many'));
+    }
+
+    public function testAddRefusesAnAccountTermThatIsNoHandle(): void
+    {
+        $this->expectException(MutedTermNotAHandleException::class);
+
+        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Account, 'did:plc:x'));
+    }
+
+    public function testAddRefusesABlankTerm(): void
+    {
+        $this->expectException(InvalidMutedTermException::class);
+
+        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, '   '));
+    }
+
+    public function testAddAcceptsATermAtTheLengthLimit(): void
+    {
+        $text = str_repeat('ü', MutedTerm::TERM_MAX_LENGTH);
+
+        $term = $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, $text));
+
+        self::assertSame($text, $term->getTerm());
+    }
+
+    public function testAddRefusesATermOverTheLengthLimit(): void
+    {
+        $this->expectException(InvalidMutedTermException::class);
+
+        $this->editor->add(
+            $this->user,
+            new MutedTermDefinitionModel(MutedTermKind::Words, str_repeat('ü', MutedTerm::TERM_MAX_LENGTH + 1)),
+        );
+    }
+
+    public function testRemovingOneOfTwoMatchingTermsKeepsTheEntryMutedByTheOther(): void
+    {
+        $first = $this->persistMutedTerm($this->user, MutedTermKind::Words, '(g+)');
+        $this->persistMutedTerm($this->user, MutedTermKind::Words, 'tablet');
+        $entry = $this->persistEntry('(g+) tablet');
+        $this->matcher->matchArrived([$entry]);
+
+        $this->editor->remove($first);
+
+        $reasons = $this->mutedEntries->findReasonsForUser($this->user->requireId(), [$entry->requireId()]);
+        self::assertSame(
+            ['tablet'],
+            array_map(static fn (MutedReasonModel $reason): string => $reason->term, array_values($reasons)),
+        );
+    }
+
+    public function testRemovingTheOnlyTermUnmutes(): void
+    {
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, '(g+)');
+        $termId = $term->requireId();
+        $entry = $this->persistEntry('(g+) tablet');
+        $this->matcher->matchArrived([$entry]);
+
+        $this->editor->remove($term);
+
+        self::assertSame([], $this->mutedEntries->findReasonsForUser($this->user->requireId(), [$entry->requireId()]));
+        self::assertNull($this->entityManager->getRepository(MutedTerm::class)->find($termId));
+    }
+
+    private function persistEntry(string $title): Entry
+    {
+        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
+        $entry = new Entry($this->feed, uniqid('guid-', true), null, $title, $published, $published);
+        $this->entityManager->persist($entry);
+        $this->entityManager->flush();
+
+        return $entry;
+    }
+}

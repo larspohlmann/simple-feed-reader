@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Library\Mute;
+
+use App\Entity\MutedTerm;
+use App\Entity\User;
+use App\Repository\EntryRepository;
+use App\Repository\MutedEntryRepository;
+use App\Repository\MutedTermCandidateRepository;
+use App\Repository\MutedTermRepository;
+use App\Service\Library\Mute\Exception\InvalidMutedTermException;
+use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
+use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
+use App\Service\Library\Mute\Exception\MutedTermTakenException;
+use App\Service\Library\Mute\Factory\MutedTermFactory;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use Doctrine\ORM\EntityManagerInterface;
+
+final readonly class MutedTermEditor
+{
+    public const int TERMS_PER_USER = 100;
+
+    private const int REMATCH_CHUNK_SIZE = 500;
+
+    public function __construct(
+        private MutedTermRepository $mutedTerms,
+        private MutedEntryRepository $mutedEntries,
+        private MutedTermCandidateRepository $candidates,
+        private EntryRepository $entries,
+        private MutedTermFactory $termFactory,
+        private MutedEntryMatcher $matcher,
+        private EntityManagerInterface $entityManager,
+    ) {
+    }
+
+    /**
+     * The entries the term matches are muted later, by the backfill up to the newest entry id of now.
+     *
+     * @throws MutedTermLimitReachedException
+     * @throws InvalidMutedTermException
+     * @throws MutedTermNotAHandleException
+     * @throws MutedTermTakenException
+     */
+    public function add(User $user, MutedTermDefinitionModel $definition): MutedTerm
+    {
+        $userId = $user->requireId();
+        if ($this->mutedTerms->countForUser($userId) >= self::TERMS_PER_USER) {
+            throw new MutedTermLimitReachedException(
+                sprintf('A user mutes at most %d terms.', self::TERMS_PER_USER),
+            );
+        }
+        $term = $this->termFactory->create($user, $definition, $this->candidates->findNewestEntryId());
+        if ($this->mutedTerms->existsForUser($userId, $term->getKind(), $term->getNormalizedTerm())) {
+            throw new MutedTermTakenException('This term is muted already.');
+        }
+        $this->entityManager->persist($term);
+        $this->entityManager->flush();
+
+        return $term;
+    }
+
+    /** Its rows go with it; the entries they held are matched again against the user's other terms. */
+    public function remove(MutedTerm $term): void
+    {
+        $entryIds = $this->mutedEntries->findEntryIdsForTerm($term->requireId());
+        $userId = $term->getUser()->requireId();
+        $this->entityManager->remove($term);
+        $this->entityManager->flush();
+        foreach (array_chunk($entryIds, self::REMATCH_CHUNK_SIZE) as $chunk) {
+            $this->matcher->matchForUser($userId, $this->entries->findAllByIds($chunk));
+        }
+    }
+}
