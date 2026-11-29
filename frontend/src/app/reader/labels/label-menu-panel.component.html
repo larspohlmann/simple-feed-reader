@@ -18,7 +18,7 @@
     />
   }
   <div class="labels">
-    @for (label of listed(); track label.id) {
+    @for (label of listed.visible(); track label.id) {
       <app-menu-checkbox
         [label]="label.name"
         [checked]="checkedIds().has(label.id)"
@@ -28,7 +28,23 @@
       </app-menu-checkbox>
     }
   </div>
-  @if (listed().length > 0) {
+  @if (listed.expanded() || listed.hiddenCount() > 0) {
+    <button
+      class="show-more"
+      role="menuitem"
+      type="button"
+      [attr.aria-expanded]="listed.expanded()"
+      (click)="listed.toggle()"
+    >
+      <app-icon [name]="listed.expanded() ? 'expand_less' : 'expand_more'" size="sm" />
+      {{
+        listed.expanded()
+          ? ('reader.showLess' | transloco)
+          : ('reader.showMoreCount' | transloco: { count: listed.hiddenCount() })
+      }}
+    </button>
+  }
+  @if (listed.visible().length > 0) {
     <hr role="separator" />
   }
   @if (naming()) {

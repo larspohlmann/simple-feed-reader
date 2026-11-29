@@ -58,27 +58,3 @@
 .digest-toggle .muted {
   opacity: 0.35;
 }
-
-.savedsearch-more {
-  --row-h: var(--sidebar-leaf-row-h);
-
-  width: 100%;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  @include row.row-geometry(var(--text-secondary));
-}
-
-.savedsearch-more app-icon {
-  color: var(--text-muted);
-}
-
-@media (hover: hover) {
-  .savedsearch-more:hover {
-    background: var(--surface-0);
-    color: var(--text-primary);
-  }
-}

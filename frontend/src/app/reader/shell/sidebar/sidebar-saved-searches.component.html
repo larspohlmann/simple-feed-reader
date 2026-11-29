@@ -21,7 +21,7 @@
   </div>
   @if (savedSearchesExpanded()) {
     <div class="sublist">
-      @for (saved of visibleSavedSearches(); track saved.id) {
+      @for (saved of savedSearchList.visible(); track saved.id) {
         <a
           class="nav savedsearch-item"
           [class.active]="saved.id === activeSavedSearchId()"
@@ -70,24 +70,11 @@
           <span class="trail" aria-hidden="true"></span>
         </a>
       }
-      @if (savedSearchListExpanded() || hiddenSavedSearchCount() > 0) {
-        <button
-          class="savedsearch-more"
-          type="button"
-          [attr.aria-expanded]="savedSearchListExpanded()"
-          (click)="toggleSavedSearchList()"
-        >
-          <app-icon
-            [name]="savedSearchListExpanded() ? 'expand_less' : 'expand_more'"
-            size="dense"
-          />
-          <span class="name">{{
-            savedSearchListExpanded()
-              ? ('reader.showLess' | transloco)
-              : ('reader.showMoreSavedSearches' | transloco: { count: hiddenSavedSearchCount() })
-          }}</span>
-        </button>
-      }
+      <app-sidebar-show-more
+        [expanded]="savedSearchList.expanded()"
+        [hiddenCount]="savedSearchList.hiddenCount()"
+        (toggled)="savedSearchList.toggle()"
+      />
     </div>
   }
 }

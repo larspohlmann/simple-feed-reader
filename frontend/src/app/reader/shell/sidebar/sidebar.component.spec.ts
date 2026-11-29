@@ -2148,7 +2148,7 @@ describe('SidebarComponent', () => {
       const fixture = mount({ savedSearches: many });
       openSaved(fixture);
       expect(fixture.nativeElement.querySelectorAll('.savedsearch-item').length).toBe(6);
-      const more = fixture.nativeElement.querySelector('.savedsearch-more') as HTMLButtonElement;
+      const more = fixture.nativeElement.querySelector('.show-more') as HTMLButtonElement;
       expect(more).not.toBeNull();
       expect(more.textContent).toContain('Show 2 more');
     });
@@ -2156,13 +2156,13 @@ describe('SidebarComponent', () => {
     it('reveals the full list on "Show more" and collapses again on "Show less"', () => {
       const fixture = mount({ savedSearches: many });
       openSaved(fixture);
-      (fixture.nativeElement.querySelector('.savedsearch-more') as HTMLButtonElement).click();
+      (fixture.nativeElement.querySelector('.show-more') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelectorAll('.savedsearch-item').length).toBe(8);
       expect(
-        (fixture.nativeElement.querySelector('.savedsearch-more') as HTMLElement).textContent,
+        (fixture.nativeElement.querySelector('.show-more') as HTMLElement).textContent,
       ).toContain('Show less');
-      (fixture.nativeElement.querySelector('.savedsearch-more') as HTMLButtonElement).click();
+      (fixture.nativeElement.querySelector('.show-more') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelectorAll('.savedsearch-item').length).toBe(6);
     });
@@ -2171,13 +2171,13 @@ describe('SidebarComponent', () => {
       const fixture = mount({ savedSearches: many.slice(0, 6) });
       openSaved(fixture);
       expect(fixture.nativeElement.querySelectorAll('.savedsearch-item').length).toBe(6);
-      expect(fixture.nativeElement.querySelector('.savedsearch-more')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.show-more')).toBeNull();
     });
 
     it('resets to the top six when the section is re-opened after expanding', () => {
       const fixture = mount({ savedSearches: many });
       openSaved(fixture);
-      (fixture.nativeElement.querySelector('.savedsearch-more') as HTMLButtonElement).click();
+      (fixture.nativeElement.querySelector('.show-more') as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelectorAll('.savedsearch-item').length).toBe(8);
       openSaved(fixture); // close
@@ -2204,7 +2204,7 @@ describe('SidebarComponent', () => {
     it('shows no duplicate pinned row once the list is expanded', () => {
       const fixture = mount({ savedSearches: many, selection: savedSearch(8) });
       openSaved(fixture);
-      (fixture.nativeElement.querySelector('.savedsearch-more') as HTMLButtonElement).click();
+      (fixture.nativeElement.querySelector('.show-more') as HTMLButtonElement).click();
       fixture.detectChanges();
       const rows = Array.from(
         fixture.nativeElement.querySelectorAll('.savedsearch-item .saved-term'),
@@ -2218,21 +2218,21 @@ describe('SidebarComponent', () => {
       openSaved(fixture);
       // 8 total, 6 in the top + 1 pinned active on screen -> 1 hidden.
       expect(
-        (fixture.nativeElement.querySelector('.savedsearch-more') as HTMLElement).textContent,
+        (fixture.nativeElement.querySelector('.show-more') as HTMLElement).textContent,
       ).toContain('Show 1 more');
     });
 
     it('shows a downward chevron on the "Show more" link and an upward one on "Show less"', () => {
       const fixture = mount({ savedSearches: many });
       openSaved(fixture);
-      const moreButton = fixture.nativeElement.querySelector('.savedsearch-more') as HTMLElement;
+      const moreButton = fixture.nativeElement.querySelector('.show-more') as HTMLElement;
       const moreIcon = moreButton.querySelector('app-icon') as HTMLElement;
       expect(moreIcon).not.toBeNull();
       expect(moreIcon.textContent).toContain('expand_more');
 
       moreButton.click();
       fixture.detectChanges();
-      const lessButton = fixture.nativeElement.querySelector('.savedsearch-more') as HTMLElement;
+      const lessButton = fixture.nativeElement.querySelector('.show-more') as HTMLElement;
       const lessIcon = lessButton.querySelector('app-icon') as HTMLElement;
       expect(lessIcon).not.toBeNull();
       expect(lessIcon.textContent).toContain('expand_less');

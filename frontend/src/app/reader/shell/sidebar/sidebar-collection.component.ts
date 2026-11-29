@@ -26,6 +26,7 @@ import { ActionSheetAction } from '../../../shared/action-sheet/action-sheet.com
 import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
 import { TOUCH_DRAG_START_DELAY } from '../../../shared/touch-drag-delay';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
+import { cappedRows } from '../../../shared/row-limit';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
 import { ToastService } from '../../../shared/toast/toast.service';
@@ -40,6 +41,7 @@ import { SelectionParams, selectionQueryParams } from '../../query/selection-par
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SidebarRowActions } from './sidebar-row-actions.service';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
+import { SidebarShowMoreComponent } from './sidebar-show-more.component';
 
 /** A subfolder of the block: a label, or the posts that carry none (`label` null). */
 interface CollectionFolder {
@@ -76,6 +78,7 @@ const isCollectionSelection = (selection: Selection): selection is CollectionSel
     IconComponent,
     LabelGlyphComponent,
     SidebarRowMenuComponent,
+    SidebarShowMoreComponent,
   ],
   templateUrl: './sidebar-collection.component.html',
   styleUrl: './sidebar-collection.component.scss',
@@ -135,6 +138,13 @@ export class SidebarCollectionComponent {
     return selection.label ?? null;
   });
 
+  /** Organising lifts the cap, so every label can be dragged. */
+  protected readonly labelList = cappedRows({
+    rows: this.labelFolders,
+    isPinned: (folder) => folder.filter === this.activeFilter(),
+    showAll: this.organising,
+  });
+
   protected readonly folder = folderToggle(
     () => `sfr.sidebar.${this.collection()}.collapsed`,
     this.activeFilter,
@@ -143,6 +153,11 @@ export class SidebarCollectionComponent {
   protected readonly headCurrent = computed(
     () => this.selection().kind === this.collection() && this.activeFilter() === null,
   );
+
+  protected toggleFolder(): void {
+    this.folder.toggle();
+    this.labelList.collapse();
+  }
 
   protected listName(): string {
     return this.transloco.translate(`reader.${this.collection()}`);

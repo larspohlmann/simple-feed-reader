@@ -48,7 +48,7 @@
       type="button"
       [attr.aria-expanded]="shown"
       [attr.aria-label]="toggleLabel() | transloco"
-      (click)="folder.toggle()"
+      (click)="toggleFolder()"
     >
       <app-icon [name]="shown ? 'expand_more' : 'chevron_right'" size="dense" />
     </button>
@@ -59,7 +59,7 @@
 @if (shown) {
   <div class="sublist" [class.organising]="organising()">
     <div class="label-drop" cdkDropList (cdkDropListDropped)="moveLabel($event)">
-      @for (folder of labelFolders(); track folder.filter) {
+      @for (folder of labelList.visible(); track folder.filter) {
         <div
           class="label-row"
           [class.active]="!organising() && folder.filter === activeFilter()"
@@ -84,6 +84,13 @@
         }
         <ng-container *ngTemplateOutlet="row; context: { $implicit: folder }" />
       </div>
+    }
+    @if (!organising()) {
+      <app-sidebar-show-more
+        [expanded]="labelList.expanded()"
+        [hiddenCount]="labelList.hiddenCount()"
+        (toggled)="labelList.toggle()"
+      />
     }
   </div>
 }
