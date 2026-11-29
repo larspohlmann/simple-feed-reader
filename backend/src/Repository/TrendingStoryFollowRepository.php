@@ -145,7 +145,8 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
             . ' JOIN entry new_entry ON new_entry.id = new_member.entry_id'
             . ' JOIN feed new_feed ON new_feed.id = new_member.feed_id'
             . self::subscribedTo('new_member')
-            . ' WHERE new_member.story_id = follow.story_id AND new_member.joined_at > follow.last_opened_at)';
+            . ' WHERE new_member.story_id = follow.story_id AND new_member.joined_at > follow.last_opened_at'
+            . ' AND ' . MutedEntrySql::buildNotMuted('new_entry', 'follow.user_id') . ')';
     }
 
     /** Inclusion rules apply at build time only; like the story's entries listing, this asks only for a subscription. */

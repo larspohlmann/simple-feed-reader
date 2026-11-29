@@ -19,8 +19,10 @@ use App\Enum\TrendingWindow;
 use App\Enum\VoteScore;
 use App\Repository\EntryListRow;
 use App\Repository\TrendingStoryEntryListRepository;
+use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryListQuery;
 use App\Repository\TrendingStoryRepository;
+use App\Service\Curation\Trending\Model\FollowedStoryRowModel;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\StoryHeadlineModel;
@@ -221,6 +223,42 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         $this->muteEntry($this->reader, $muted, $this->term);
 
         self::assertSame(['Port strike halts traffic'], $this->headlinesOf($story));
+    }
+
+    public function testAFollowedStorysNewCountLeavesMutedMembersOut(): void
+    {
+        $this->followAStoryTheOtherMembersJoin();
+        $this->muteEntry($this->reader, $this->members[2], $this->term);
+
+        self::assertSame([1], $this->followedNewCounts());
+    }
+
+    public function testAFollowedStorysNewCountKeepsAStarredMutedMember(): void
+    {
+        $this->followAStoryTheOtherMembersJoin();
+        $this->muteEntry($this->reader, $this->members[2], $this->term);
+        $this->persistState($this->members[2], StateMarks::markFavorite(...));
+
+        self::assertSame([2], $this->followedNewCounts());
+    }
+
+    private function followAStoryTheOtherMembersJoin(): void
+    {
+        $story = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $this->members[0]);
+        $this->fixtures->follow($this->reader, $story, '2031-05-14 10:00:00');
+        $this->fixtures->join($story, '2031-05-14 11:00:00', $this->members[1], $this->members[2]);
+    }
+
+    /** @return list<int> */
+    private function followedNewCounts(): array
+    {
+        $follows = self::getContainer()->get(TrendingStoryFollowRepository::class);
+        self::assertInstanceOf(TrendingStoryFollowRepository::class, $follows);
+
+        return array_map(
+            static fn (FollowedStoryRowModel $row): int => $row->newCount,
+            $follows->followedBy($this->reader->requireId()),
+        );
     }
 
     private function storyOfTheMembers(): TrendingStory
