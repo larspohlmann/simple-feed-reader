@@ -717,16 +717,16 @@ describe('SidebarCollectionComponent (#2581)', () => {
     const showMore = (fixture: ComponentFixture<unknown>): HTMLButtonElement | null =>
       root(fixture).querySelector<HTMLButtonElement>('.show-more');
 
-    it('shows the first six labels, a "Show more" link naming the rest, and Unlabeled last', () => {
+    it('shows the first six labels, then Unlabeled, then a "Show more" link naming the rest', () => {
       labels.set(eight);
       const fixture = mount('favorites');
       toggle(fixture);
 
       expect(rowNames(fixture)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'Unlabeled']);
       expect(showMore(fixture)?.textContent).toContain('Show 2 more');
-      expect(root(fixture).querySelector('.sublist > :last-child .name')?.textContent).toContain(
-        'Unlabeled',
-      );
+      const sublist = Array.from(root(fixture).querySelector('.sublist')!.children);
+      expect(sublist.at(-2)?.querySelector('.name')?.textContent).toContain('Unlabeled');
+      expect(sublist.at(-1)?.tagName).toBe('APP-SIDEBAR-SHOW-MORE');
     });
 
     it('reveals every row on "Show more" and caps them again on "Show less"', () => {

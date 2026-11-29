@@ -77,13 +77,6 @@
         </div>
       }
     </div>
-    @if (!organising()) {
-      <app-sidebar-show-more
-        [expanded]="listExpanded()"
-        [hiddenCount]="hiddenFolderCount()"
-        (toggled)="toggleList()"
-      />
-    }
     @if (unlabeledFolder(); as folder) {
       <div class="label-row" [class.active]="!organising() && folder.filter === activeFilter()">
         @if (organising()) {
@@ -91,6 +84,13 @@
         }
         <ng-container *ngTemplateOutlet="row; context: { $implicit: folder }" />
       </div>
+    }
+    @if (!organising()) {
+      <app-sidebar-show-more
+        [expanded]="listExpanded()"
+        [hiddenCount]="hiddenFolderCount()"
+        (toggled)="toggleList()"
+      />
     }
   </div>
 }
