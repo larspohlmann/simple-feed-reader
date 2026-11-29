@@ -22,7 +22,7 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
  * Lands a page request over RedirectFollower's guarded chain and judges what answered: a failed status, a challenge
- * interstitial, and a charset only the Content-Type header declares.
+ * or return-to interstitial, and a charset only the Content-Type header declares.
  */
 final readonly class PageLanding
 {
@@ -52,6 +52,7 @@ final readonly class PageLanding
             throw new PageFetchException($exception->getMessage(), previous: $exception);
         }
         $this->assertSuccess($landed);
+        $this->assertNotReturnTo($url, $landed);
 
         return $landed;
     }
@@ -96,6 +97,16 @@ final readonly class PageLanding
         $status = $this->describeStatus($landed->status);
 
         throw new PageFetchException($snippet === null ? $status : $status . ' — ' . $snippet);
+    }
+
+    private function assertNotReturnTo(string $url, LandedResponse $landed): void
+    {
+        if (!$this->challenge->isReturnToInterstitial($url, $landed->url)) {
+            return;
+        }
+        $landed->response->cancel();
+
+        throw new PageFetchException(sprintf('%s: return-to interstitial at %s', $url, $landed->url));
     }
 
     /** @return array<string, string> */

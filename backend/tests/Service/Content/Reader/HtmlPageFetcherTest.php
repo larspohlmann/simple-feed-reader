@@ -16,22 +16,25 @@ use App\Tests\Support\FetchWiring;
 use App\Tests\Support\GzipBomb;
 use App\Tests\Support\NoEgressProxy;
 use App\Tests\Support\PinnedRequestOptions;
+use App\Tests\Support\ResponseCapturingHttpClient;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class HtmlPageFetcherTest extends TestCase
 {
     use NoEgressProxy;
 
     /**
-     * @param callable|iterable<MockResponse> $responses
+     * @param callable|iterable<MockResponse>|HttpClientInterface $responses
      * @param array<string, list<string>>     $dnsMap
      */
     private function fetcher(
-        callable|iterable $responses,
+        callable|iterable|HttpClientInterface $responses,
         array $dnsMap = ['example.com' => ['93.184.216.34']],
     ): HtmlPageFetcher {
         $resolver = new class ($dnsMap) implements DnsResolverInterface {
@@ -48,7 +51,7 @@ final class HtmlPageFetcherTest extends TestCase
 
         return new HtmlPageFetcher(
             FetchWiring::pageLanding(FetchWiring::redirectFollower(
-                new MockHttpClient($responses),
+                $responses instanceof HttpClientInterface ? $responses : new MockHttpClient($responses),
                 $this->noEgressProxy(),
                 new UrlGuard($resolver, new IpValidator()),
             )),
@@ -394,6 +397,32 @@ final class HtmlPageFetcherTest extends TestCase
         $this->expectException(PageFetchException::class);
         $this->expectExceptionMessage('more than 5 redirects');
         $fetcher->fetch('https://example.com/start');
+    }
+
+    public function testARedirectToAPageCarryingTheRequestedUrlFailsAsAnInterstitial(): void
+    {
+        $client = new ResponseCapturingHttpClient([
+            new MockResponse('', [
+                'http_code' => Response::HTTP_FOUND,
+                'response_headers' => [
+                    'location' => 'https://example.com/consent?from=https%3A%2F%2Fexample.com%2Farticle',
+                ],
+            ]),
+            new MockResponse(
+                '<html lang="en"><body><h1>Accept cookies</h1></body></html>',
+                ['http_code' => Response::HTTP_OK],
+            ),
+        ]);
+        $fetcher = $this->fetcher($client);
+
+        try {
+            $fetcher->fetch('https://example.com/article');
+            self::fail('Expected a PageFetchException');
+        } catch (PageFetchException $exception) {
+            self::assertStringContainsString('return-to interstitial', $exception->getMessage());
+        }
+
+        self::assertTrue($client->lastResponse?->getInfo('canceled'));
     }
 
     public function testRejectsA200ChallengeBody(): void

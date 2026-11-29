@@ -44,4 +44,55 @@ final class LandingChallengeTest extends TestCase
     {
         self::assertFalse((new LandingChallenge())->matches(''));
     }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function returnToLandings(): iterable
+    {
+        yield 'consent page carrying the article' => [
+            'https://news.example/article-2611-215791.html',
+            'https://news.example/consent/choice.html?from=https%3A%2F%2Fnews.example%2Farticle-2611-215791.html',
+        ];
+        yield 'login gate on another host, among other params' => [
+            'https://news.example/a/7',
+            'https://login.example/?lang=de&next=https%3A%2F%2Fnews.example%2Fa%2F7',
+        ];
+    }
+
+    #[DataProvider('returnToLandings')]
+    public function testRecognisesAReturnToInterstitial(string $requested, string $landed): void
+    {
+        self::assertTrue((new LandingChallenge())->isReturnToInterstitial($requested, $landed));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function ordinaryLandings(): iterable
+    {
+        yield 'no redirect' => [
+            'https://news.example/a?self=https%3A%2F%2Fnews.example%2Fa',
+            'https://news.example/a?self=https%3A%2F%2Fnews.example%2Fa',
+        ];
+        yield 'canonical redirect without query' => ['http://news.example/a/7', 'https://news.example/a/7'];
+        yield 'query carries a different url' => [
+            'https://news.example/a/7',
+            'https://news.example/a/8?ref=https%3A%2F%2Fnews.example%2Fa%2F77',
+        ];
+        yield 'requested url only a prefix of the value' => [
+            'https://news.example/a',
+            'https://news.example/b?from=https%3A%2F%2Fnews.example%2Fa-other',
+        ];
+        yield 'array-valued parameter' => [
+            'https://news.example/a/7',
+            'https://news.example/b?from%5B%5D=https%3A%2F%2Fnews.example%2Fa%2F7',
+        ];
+    }
+
+    #[DataProvider('ordinaryLandings')]
+    public function testLetsAnOrdinaryLandingPass(string $requested, string $landed): void
+    {
+        self::assertFalse((new LandingChallenge())->isReturnToInterstitial($requested, $landed));
+    }
 }

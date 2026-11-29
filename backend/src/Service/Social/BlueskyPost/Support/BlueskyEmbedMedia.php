@@ -6,6 +6,7 @@ namespace App\Service\Social\BlueskyPost\Support;
 
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Foundation\Url\Support\HttpsImageUrl;
+use App\Service\Foundation\Url\Support\UrlQuery;
 use App\Service\Ingestion\Parser\Model\ParsedMediumModel;
 use App\Service\Ingestion\Parser\Model\VisualMediaKind;
 use App\Service\Ingestion\Parser\Support\DeclaredImages;
@@ -69,7 +70,7 @@ final class BlueskyEmbedMedia
         if ($url === null || !self::isGifPath($url)) {
             return null;
         }
-        parse_str((string) parse_url($url, \PHP_URL_QUERY), $query);
+        $query = UrlQuery::parseParameters($url);
         $width = self::parseDimension($query['ww'] ?? null);
         $height = self::parseDimension($query['hh'] ?? null);
         if ($width === null || $height === null) {
