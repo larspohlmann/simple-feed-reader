@@ -24,21 +24,18 @@ final readonly class MutedTermFactory
      * @throws InvalidMutedTermException blank, over TERM_MAX_LENGTH or holding a control character
      * @throws MutedTermNotAHandleException
      */
-    public function create(User $user, MutedTermDefinitionModel $definition, int $backfillCeilingEntryId): MutedTerm
+    public function create(User $user, MutedTermDefinitionModel $definition): MutedTerm
     {
-        $term = trim($definition->term);
-        if (mb_strlen($term) > MutedTerm::TERM_MAX_LENGTH) {
+        if (mb_strlen($definition->term) > MutedTerm::TERM_MAX_LENGTH) {
             throw new InvalidMutedTermException(
                 sprintf('A muted term is at most %d characters long.', MutedTerm::TERM_MAX_LENGTH),
             );
         }
-        $normalized = MutedTermText::requireNormalized($definition->kind, $term);
+        $normalized = MutedTermText::requireNormalized($definition->kind, $definition->term);
         if (MutedTermKind::Account === $definition->kind && !MutedTermText::isHandle($normalized)) {
             throw new MutedTermNotAHandleException('An account term is a handle, such as name@instance.');
         }
-        $mutedTerm = new MutedTerm($user, $definition->kind, $term, $normalized, $this->clock->now());
-        $mutedTerm->startBackfillUpTo($backfillCeilingEntryId);
 
-        return $mutedTerm;
+        return new MutedTerm($user, $definition->kind, $definition->term, $normalized, $this->clock->now());
     }
 }

@@ -121,7 +121,7 @@ final class MutedEntryMatcherTest extends DbTestCase
         self::assertSame([], $this->findMutedRows());
     }
 
-    public function testMatchForUserLeavesOtherSubscribersAlone(): void
+    public function testMatchTermsLeavesOtherSubscribersAlone(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
@@ -130,12 +130,15 @@ final class MutedEntryMatcherTest extends DbTestCase
         $bobsTerm = $this->persistMutedTerm($bob, MutedTermKind::Words, '(g+)');
         $entry = $this->persistEntry($feed, '(g+) Neues');
 
-        self::assertSame(1, $this->matcher->matchForUser($bob->requireId(), [MatchableEntryModel::fromEntry($entry)]));
+        self::assertSame(1, $this->matcher->matchTerms(
+            [MutedTermModel::fromTerm($bobsTerm)],
+            [MatchableEntryModel::fromEntry($entry)],
+        ));
 
         self::assertSame([[$bob->requireId(), $entry->requireId(), $bobsTerm->requireId()]], $this->findMutedRows());
     }
 
-    public function testMatchTermWritesOnlyTheEntriesThatTermMatches(): void
+    public function testMatchTermsWritesOnlyTheEntriesTheTermsMatch(): void
     {
         $feed = $this->persistFeed();
         $alice = $this->subscribedUser('alice@example.com', $feed);
@@ -143,8 +146,8 @@ final class MutedEntryMatcherTest extends DbTestCase
         $matching = $this->persistEntry($feed, 'A tablet');
         $other = $this->persistEntry($feed, 'A phone');
 
-        self::assertSame(1, $this->matcher->matchTerm(
-            MutedTermModel::fromTerm($term),
+        self::assertSame(1, $this->matcher->matchTerms(
+            [MutedTermModel::fromTerm($term)],
             [MatchableEntryModel::fromEntry($matching), MatchableEntryModel::fromEntry($other)],
         ));
 

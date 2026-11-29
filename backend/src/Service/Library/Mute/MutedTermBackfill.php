@@ -36,9 +36,13 @@ final readonly class MutedTermBackfill
      */
     public function sweep(\DateTimeImmutable $deadline): MutedTermBackfillReportModel
     {
+        $termIds = $this->mutedTerms->findBackfillingTermIds();
+        if ([] === $termIds) {
+            return new MutedTermBackfillReportModel(0, 0, 0, true);
+        }
         $termsSwept = 0;
         $total = MutedTermSliceResultModel::none();
-        foreach ($this->findBackfillingTermIds() as $termId) {
+        foreach ($termIds as $termId) {
             $walked = $this->walkTerm($termId, $deadline);
             $total = $total->plus($walked);
             $termsSwept += min(1, $walked->slices);
@@ -51,7 +55,7 @@ final readonly class MutedTermBackfill
             $termsSwept,
             $total->candidatesScanned,
             $total->entriesMuted,
-            [] === $this->mutedTerms->findBackfilling(),
+            !$this->mutedTerms->hasBackfilling(),
         );
     }
 
@@ -65,7 +69,7 @@ final readonly class MutedTermBackfill
      */
     public function matchFeedsForUser(int $userId, array $feedIds): int
     {
-        $terms = array_map(MutedTermModel::fromTerm(...), $this->mutedTerms->findForUser($userId));
+        $terms = $this->mutedTerms->findModelsForUsers([$userId]);
         if ([] === $terms) {
             return 0;
         }
@@ -96,7 +100,7 @@ final readonly class MutedTermBackfill
             MutedTermSliceModel::forTerm($term, $afterEntryId, $upToEntryId),
         );
 
-        return new MutedTermSliceResultModel(1, \count($entries), $this->matcher->matchTerm($term, $entries));
+        return new MutedTermSliceResultModel(1, \count($entries), $this->matcher->matchTerms([$term], $entries));
     }
 
     private function walkTerm(int $termId, \DateTimeImmutable $deadline): MutedTermSliceResultModel
@@ -127,11 +131,5 @@ final readonly class MutedTermBackfill
         $this->entityManager->clear();
 
         return $result;
-    }
-
-    /** @return list<int> */
-    private function findBackfillingTermIds(): array
-    {
-        return array_map(static fn (MutedTerm $term): int => $term->requireId(), $this->mutedTerms->findBackfilling());
     }
 }

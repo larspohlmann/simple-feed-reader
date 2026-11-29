@@ -51,7 +51,7 @@ final readonly class MutedTermEditor
                 sprintf('A user mutes at most %d terms.', self::TERMS_PER_USER),
             );
         }
-        $term = $this->termFactory->create($user, $definition, 0);
+        $term = $this->termFactory->create($user, $definition);
         if ($this->mutedTerms->existsForUser($userId, $term->getKind(), $term->getNormalizedTerm())) {
             throw new MutedTermTakenException('This term is muted already.');
         }
@@ -74,11 +74,12 @@ final readonly class MutedTermEditor
         $userId = $term->getUser()->requireId();
         $this->entityManager->remove($term);
         $this->entityManager->flush();
-        if (0 === $this->mutedTerms->countForUser($userId)) {
+        $remaining = $this->mutedTerms->findModelsForUsers([$userId]);
+        if ([] === $remaining) {
             return;
         }
         foreach (array_chunk($entryIds, self::REMATCH_CHUNK_SIZE) as $chunk) {
-            $this->matcher->matchForUser($userId, $this->candidates->findMatchableEntries($chunk));
+            $this->matcher->matchTerms($remaining, $this->candidates->findMatchableEntries($chunk));
         }
     }
 }

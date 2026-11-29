@@ -10,12 +10,15 @@ use App\Service\Library\Mute\Support\MutedTermText;
 
 final readonly class MutedTermModel
 {
+    private bool $needsWordBoundaries;
+
     public function __construct(
         public int $id,
         public int $userId,
         public MutedTermKind $kind,
         public string $needle,
     ) {
+        $this->needsWordBoundaries = MutedTermText::needsWordBoundaries($needle);
     }
 
     public static function fromTerm(MutedTerm $term): self
@@ -31,7 +34,9 @@ final readonly class MutedTermModel
     public function isMatchedBy(MutedEntryTextModel $text): bool
     {
         return match ($this->kind) {
-            MutedTermKind::Words => MutedTermText::hasWords($text->words, $this->needle),
+            MutedTermKind::Words => $this->needsWordBoundaries
+                ? MutedTermText::hasWholeWords($text->words, $this->needle)
+                : MutedTermText::hasText($text->words, $this->needle),
             MutedTermKind::Account => $this->isAccountOf($text->handle),
         };
     }

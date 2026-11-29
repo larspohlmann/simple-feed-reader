@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Mute\Factory;
 
+use App\Enum\MutedTermKind;
 use App\Service\Library\Mute\AuthorHandles;
 use App\Service\Library\Mute\Model\MatchableEntryModel;
 use App\Service\Library\Mute\Model\MutedEntryTextModel;
+use App\Service\Library\Mute\Model\MutedTermModel;
 use App\Service\Library\Mute\Support\MutedTermText;
 
 final readonly class MutedEntryTextFactory
@@ -16,13 +18,31 @@ final readonly class MutedEntryTextFactory
     ) {
     }
 
-    public function fromMatchableEntry(MatchableEntryModel $entry): MutedEntryTextModel
+    /**
+     * Builds only what the terms read: the words for a Words term, the handle for an Account term.
+     *
+     * @param list<MutedTermModel> $terms
+     */
+    public function buildForTerms(MatchableEntryModel $entry, array $terms): MutedEntryTextModel
     {
         return new MutedEntryTextModel(
             $entry->entryId,
-            $entry->feedId,
-            MutedTermText::buildEntryWords($entry->title, $entry->summary),
-            $this->authorHandles->findHandle($entry),
+            self::hasKind($terms, MutedTermKind::Words)
+                ? MutedTermText::buildEntryWords($entry->title, $entry->summary)
+                : '',
+            self::hasKind($terms, MutedTermKind::Account) ? $this->authorHandles->findHandle($entry) : null,
         );
+    }
+
+    /** @param list<MutedTermModel> $terms */
+    private static function hasKind(array $terms, MutedTermKind $kind): bool
+    {
+        foreach ($terms as $term) {
+            if ($kind === $term->kind) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

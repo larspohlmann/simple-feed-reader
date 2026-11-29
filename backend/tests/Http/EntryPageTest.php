@@ -15,7 +15,7 @@ use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSubscription;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
-use App\Service\Library\Mute\Model\MutedReasonModel;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\JsonMappers;
 use PHPUnit\Framework\TestCase;
@@ -113,7 +113,7 @@ final class EntryPageTest extends TestCase
     {
         $muted = $this->rowForEntry(9, new \DateTimeImmutable('2026-07-12T00:00:00Z'));
         $unexplained = $this->rowForEntry(4, new \DateTimeImmutable('2026-07-10T00:00:00Z'));
-        $reasons = [9 => new MutedReasonModel(MutedTermKind::Words, '(g+)')];
+        $reasons = [9 => new MutedTermDefinitionModel(MutedTermKind::Words, '(g+)')];
 
         $page = JsonMappers::entryPage()->fromMuted([$muted, $unexplained], $reasons, 2, EntryListSort::PublishedDate);
 

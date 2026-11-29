@@ -8,7 +8,6 @@ final readonly class MutedEntryTextModel
 {
     public function __construct(
         public int $entryId,
-        public int $feedId,
         public string $words,
         public ?AuthorHandleModel $handle,
     ) {

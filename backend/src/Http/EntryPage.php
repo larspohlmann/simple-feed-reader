@@ -8,7 +8,7 @@ use App\Pagination\EntryCursor;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
-use App\Service\Library\Mute\Model\MutedReasonModel;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 
 /** The `{entries, nextCursor}` shape of every keyset-paginated entry list; the one place the cursor is decided. */
 final readonly class EntryPage
@@ -51,7 +51,7 @@ final readonly class EntryPage
      * As from(), each entry naming the term that hides it; null when its mute went between the two reads.
      *
      * @param list<EntryListRow>             $rows
-     * @param array<int, MutedReasonModel>   $reasons keyed by entry id
+     * @param array<int, MutedTermDefinitionModel>   $reasons keyed by entry id
      *
      * @return array{entries: list<array<string, mixed>>, nextCursor: string|null}
      */
@@ -95,7 +95,7 @@ final readonly class EntryPage
     }
 
     /** @return array{kind: string, term: string}|null */
-    private static function toMutedBy(?MutedReasonModel $reason): ?array
+    private static function toMutedBy(?MutedTermDefinitionModel $reason): ?array
     {
         if ($reason === null) {
             return null;

@@ -12,7 +12,7 @@ use App\Entity\User;
 use App\Enum\MutedTermKind;
 use App\Repository\MutedEntryRepository;
 use App\Service\Library\Mute\Model\MutedEntryRowModel;
-use App\Service\Library\Mute\Model\MutedReasonModel;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 
@@ -56,7 +56,7 @@ final class MutedEntryRepositoryTest extends DbTestCase
         self::assertSame(
             [$entry->requireId() => 'first'],
             array_map(
-                static fn (MutedReasonModel $reason): string => $reason->term,
+                static fn (MutedTermDefinitionModel $reason): string => $reason->term,
                 $this->mutedEntries()->findReasonsForUser($this->user->requireId(), [$entry->requireId()]),
             ),
         );
@@ -147,7 +147,10 @@ final class MutedEntryRepositoryTest extends DbTestCase
 
         $reasons = $this->mutedEntries()->findReasonsForUser($this->user->requireId(), [$entry->requireId()]);
 
-        self::assertEquals([$entry->requireId() => new MutedReasonModel(MutedTermKind::Account, '@mine')], $reasons);
+        self::assertEquals(
+            [$entry->requireId() => new MutedTermDefinitionModel(MutedTermKind::Account, '@mine')],
+            $reasons,
+        );
         self::assertSame([], $this->mutedEntries()->findReasonsForUser($this->user->requireId(), []));
     }
 

@@ -12,7 +12,6 @@ final readonly class MatchableEntryModel
 {
     public function __construct(
         public int $entryId,
-        public int $feedId,
         public string $title,
         public ?string $summary,
         public ?SocialNetwork $network,
@@ -22,14 +21,11 @@ final readonly class MatchableEntryModel
 
     public static function fromEntry(Entry $entry): self
     {
-        $feed = $entry->getFeed();
-
         return new self(
             $entry->requireId(),
-            $feed->requireId(),
             $entry->getTitle(),
             $entry->getText()->getSummary(),
-            $feed->getNetwork(),
+            $entry->getFeed()->getNetwork(),
             $entry->getAuthorUrl(),
         );
     }

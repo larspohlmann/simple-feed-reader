@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Enum\MutedTermKind;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Repository\MutedTermRepository;
+use App\Service\Library\Mute\Model\MutedTermModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -47,14 +48,20 @@ final class MutedTermRepositoryTest extends DbTestCase
         );
     }
 
-    public function testFindForUsersSpansTheListedUsersAndCountForUserCountsOne(): void
+    public function testFindModelsForUsersSpansTheListedUsersAndCountForUserCountsOne(): void
     {
-        $this->persistMutedTerm($this->user, MutedTermKind::Words, 'Bayern');
-        $this->persistMutedTerm($this->other, MutedTermKind::Words, 'Hamburg');
+        $bayern = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'Bayern');
+        $hamburg = $this->persistMutedTerm($this->other, MutedTermKind::Account, '@Hamburg');
         $userIds = [$this->user->requireId(), $this->other->requireId()];
 
-        self::assertCount(2, $this->terms()->findForUsers($userIds));
-        self::assertSame([], $this->terms()->findForUsers([]));
+        self::assertEquals(
+            [
+                new MutedTermModel($bayern->requireId(), $this->user->requireId(), MutedTermKind::Words, 'bayern'),
+                new MutedTermModel($hamburg->requireId(), $this->other->requireId(), MutedTermKind::Account, 'hamburg'),
+            ],
+            $this->terms()->findModelsForUsers($userIds),
+        );
+        self::assertSame([], $this->terms()->findModelsForUsers([]));
         self::assertSame(1, $this->terms()->countForUser($this->user->requireId()));
     }
 
@@ -82,7 +89,7 @@ final class MutedTermRepositoryTest extends DbTestCase
         $this->terms()->requireOneForUser($this->other->requireId(), $term->requireId());
     }
 
-    public function testFindBackfillingListsOnlyTermsBelowTheirCeiling(): void
+    public function testFindBackfillingTermIdsListsOnlyTermsBelowTheirCeiling(): void
     {
         $caughtUp = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'done');
         $caughtUp->startBackfillUpTo(10);
@@ -94,13 +101,20 @@ final class MutedTermRepositoryTest extends DbTestCase
         $this->entityManager->flush();
         $this->entityManager->clear();
 
-        $backfilling = $this->terms()->findBackfilling();
+        self::assertSame([$running->requireId()], $this->terms()->findBackfillingTermIds());
+        self::assertTrue($this->terms()->hasBackfilling());
+    }
 
-        self::assertSame(
-            ['running'],
-            array_map(static fn (MutedTerm $term): string => $term->getTerm(), $backfilling),
-        );
-        self::assertTrue($backfilling[0]->isBackfilling());
+    public function testHasBackfillingIsFalseOnceEveryTermCaughtUp(): void
+    {
+        $caughtUp = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'done');
+        $caughtUp->startBackfillUpTo(10);
+        $caughtUp->advanceMatchedUpTo(10);
+        $this->persistMutedTerm($this->user, MutedTermKind::Words, 'fresh');
+        $this->entityManager->flush();
+
+        self::assertSame([], $this->terms()->findBackfillingTermIds());
+        self::assertFalse($this->terms()->hasBackfilling());
     }
 
     public function testTheSameNormalizedTermTwiceForOneUserAndKindIsRefusedByTheDatabase(): void

@@ -136,10 +136,11 @@ final class RestoreLoadPass
     {
         foreach ($definitions as $definition) {
             try {
-                $term = $this->mutedTermFactory->create($this->user, $definition, $this->mutedTermCeilingEntryId);
+                $term = $this->mutedTermFactory->create($this->user, $definition);
             } catch (MutedTermNotAHandleException) {
                 continue;
             }
+            $term->startBackfillUpTo($this->mutedTermCeilingEntryId);
             $this->entityManager->persist($term);
         }
     }

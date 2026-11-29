@@ -44,17 +44,11 @@ final readonly class MutedEntryMatcher
         $termsByUser = $this->findTermsByUser(array_values(array_unique(array_merge(...array_values($subscriberIds)))));
         $rows = [];
         foreach ($entries as $entry) {
-            $userIds = $subscriberIds[$entry->getFeed()->requireId()] ?? [];
-            if ($userIds === []) {
-                continue;
-            }
-            $text = $this->textFactory->fromMatchableEntry(MatchableEntryModel::fromEntry($entry));
-            foreach ($userIds as $userId) {
-                $row = self::findRow($termsByUser[$userId] ?? [], $text);
-                if (null !== $row) {
-                    $rows[] = $row;
-                }
-            }
+            $terms = array_merge(...array_map(
+                static fn (int $userId): array => $termsByUser[$userId] ?? [],
+                $subscriberIds[$entry->getFeed()->requireId()] ?? [],
+            ));
+            array_push($rows, ...$this->findRows($terms, MatchableEntryModel::fromEntry($entry)));
         }
         $this->insert($rows);
 
@@ -70,26 +64,6 @@ final readonly class MutedEntryMatcher
     }
 
     /**
-     * @param list<MatchableEntryModel> $entries
-     *
-     * @return int the rows written
-     */
-    public function matchForUser(int $userId, array $entries): int
-    {
-        return $this->matchTerms($this->findTermsByUser([$userId])[$userId] ?? [], $entries);
-    }
-
-    /**
-     * @param list<MatchableEntryModel> $entries
-     *
-     * @return int the rows written
-     */
-    public function matchTerm(MutedTermModel $term, array $entries): int
-    {
-        return $this->matchTerms([$term], $entries);
-    }
-
-    /**
      * @param list<MutedTermModel> $terms one user's, lowest id first
      * @param list<MatchableEntryModel> $entries
      *
@@ -102,10 +76,7 @@ final readonly class MutedEntryMatcher
         }
         $rows = [];
         foreach ($entries as $entry) {
-            $row = self::findRow($terms, $this->textFactory->fromMatchableEntry($entry));
-            if (null !== $row) {
-                $rows[] = $row;
-            }
+            array_push($rows, ...$this->findRows($terms, $entry));
         }
 
         return $this->insert($rows);
@@ -119,9 +90,8 @@ final readonly class MutedEntryMatcher
     private function findTermsByUser(array $userIds): array
     {
         $termsByUser = [];
-        foreach ($this->mutedTerms->findForUsers($userIds) as $term) {
-            $model = MutedTermModel::fromTerm($term);
-            $termsByUser[$model->userId][] = $model;
+        foreach ($this->mutedTerms->findModelsForUsers($userIds) as $term) {
+            $termsByUser[$term->userId][] = $term;
         }
 
         return $termsByUser;
@@ -133,16 +103,35 @@ final readonly class MutedEntryMatcher
         return $this->mutedEntries->insertMissing($rows, $this->clock->now());
     }
 
-    /** @param list<MutedTermModel> $terms */
-    private static function findRow(array $terms, MutedEntryTextModel $text): ?MutedEntryRowModel
+    /**
+     * @param list<MutedTermModel> $terms each user's lowest id first
+     *
+     * @return list<MutedEntryRowModel> one per user with a matching term, naming the first of them
+     */
+    private function findRows(array $terms, MatchableEntryModel $entry): array
     {
+        if ($terms === []) {
+            return [];
+        }
+
+        return self::collectFirstMatches($terms, $this->textFactory->buildForTerms($entry, $terms));
+    }
+
+    /**
+     * @param list<MutedTermModel> $terms
+     *
+     * @return list<MutedEntryRowModel>
+     */
+    private static function collectFirstMatches(array $terms, MutedEntryTextModel $text): array
+    {
+        $rows = [];
         foreach ($terms as $term) {
-            if ($term->isMatchedBy($text)) {
-                return new MutedEntryRowModel($term->userId, $text->entryId, $term->id);
+            if (!isset($rows[$term->userId]) && $term->isMatchedBy($text)) {
+                $rows[$term->userId] = new MutedEntryRowModel($term->userId, $text->entryId, $term->id);
             }
         }
 
-        return null;
+        return array_values($rows);
     }
 
     /**

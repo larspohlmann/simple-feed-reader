@@ -22,7 +22,7 @@ final class AuthorHandlesTest extends KernelTestCase
         $authorHandles = self::getContainer()->get(AuthorHandles::class);
         self::assertInstanceOf(AuthorHandles::class, $authorHandles);
 
-        $handle = $authorHandles->findHandle(new MatchableEntryModel(1, 1, 'Title', null, $network, $authorUrl));
+        $handle = $authorHandles->findHandle(new MatchableEntryModel(1, 'Title', null, $network, $authorUrl));
 
         self::assertSame($expected, null === $handle ? null : [$handle->full, $handle->name]);
     }

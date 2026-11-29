@@ -22,6 +22,6 @@ final readonly class MutedTermRequest
 
     public function toDefinition(): MutedTermDefinitionModel
     {
-        return new MutedTermDefinitionModel(MutedTermKind::from($this->kind), trim($this->term));
+        return new MutedTermDefinitionModel(MutedTermKind::from($this->kind), $this->term);
     }
 }

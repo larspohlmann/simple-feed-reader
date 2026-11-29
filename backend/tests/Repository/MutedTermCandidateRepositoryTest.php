@@ -85,7 +85,6 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
         self::assertEquals(
             [new MatchableEntryModel(
                 $post->requireId(),
-                $feed->requireId(),
                 'A post',
                 'The summary',
                 SocialNetwork::Mastodon,

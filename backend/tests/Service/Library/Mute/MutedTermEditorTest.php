@@ -19,7 +19,6 @@ use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
-use App\Service\Library\Mute\Model\MutedReasonModel;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Mute\MutedEntryMatcher;
 use App\Service\Library\Mute\MutedTermEditor;
@@ -214,7 +213,7 @@ final class MutedTermEditorTest extends DbTestCase
         $reasons = $this->mutedEntries->findReasonsForUser($this->user->requireId(), [$entry->requireId()]);
         self::assertSame(
             ['tablet'],
-            array_map(static fn (MutedReasonModel $reason): string => $reason->term, array_values($reasons)),
+            array_map(static fn (MutedTermDefinitionModel $reason): string => $reason->term, array_values($reasons)),
         );
     }
 

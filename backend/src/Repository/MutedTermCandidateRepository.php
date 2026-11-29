@@ -122,7 +122,6 @@ final readonly class MutedTermCandidateRepository
         return $this->entityManager->createQueryBuilder()
             ->select(
                 'entry.id AS entryId',
-                'feed.id AS feedId',
                 'entry.headline.title AS title',
                 'entry.text.summary AS summary',
                 'feed.network AS network',
@@ -137,7 +136,7 @@ final readonly class MutedTermCandidateRepository
     {
         /**
          * @var list<array{
-         *     entryId: int|string, feedId: int|string, title: string, summary: ?string,
+         *     entryId: int|string, title: string, summary: ?string,
          *     network: ?SocialNetwork, authorUrl: ?string,
          * }> $rows
          */
@@ -146,7 +145,6 @@ final readonly class MutedTermCandidateRepository
         return array_map(
             static fn (array $row): MatchableEntryModel => new MatchableEntryModel(
                 (int) $row['entryId'],
-                (int) $row['feedId'],
                 $row['title'],
                 $row['summary'],
                 $row['network'],

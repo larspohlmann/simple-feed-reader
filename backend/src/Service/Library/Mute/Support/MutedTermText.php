@@ -61,19 +61,32 @@ final class MutedTermText
 
     public static function hasWords(string $entryWords, string $needle): bool
     {
-        if ('' === $needle) {
+        return self::needsWordBoundaries($needle)
+            ? self::hasWholeWords($entryWords, $needle)
+            : self::hasText($entryWords, $needle);
+    }
+
+    /** A needle that starts and ends with a letter or digit matches whole words only. */
+    public static function needsWordBoundaries(string $needle): bool
+    {
+        return 1 === preg_match('/^' . self::WORD_CHARACTER . '/u', $needle)
+            && 1 === preg_match('/' . self::WORD_CHARACTER . '$/u', $needle);
+    }
+
+    public static function hasWholeWords(string $entryWords, string $needle): bool
+    {
+        if (!str_contains($entryWords, $needle)) {
             return false;
-        }
-        if (
-            1 !== preg_match('/^' . self::WORD_CHARACTER . '/u', $needle)
-            || 1 !== preg_match('/' . self::WORD_CHARACTER . '$/u', $needle)
-        ) {
-            return str_contains($entryWords, $needle);
         }
         $word = self::WORD_CHARACTER;
         $pattern = '/(?<!' . $word . ')' . preg_quote($needle, '/') . '(?!' . $word . ')/u';
 
         return 1 === preg_match($pattern, $entryWords);
+    }
+
+    public static function hasText(string $entryWords, string $needle): bool
+    {
+        return '' !== $needle && str_contains($entryWords, $needle);
     }
 
     public static function findPrefilterFragment(string $needle): ?string

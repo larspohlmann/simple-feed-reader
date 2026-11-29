@@ -165,17 +165,18 @@ final readonly class AccountLine
             return null;
         }
         $kind = MutedTermKind::tryFrom($item['kind']);
-        if (null === $kind || mb_strlen(trim($item['term'])) > MutedTerm::TERM_MAX_LENGTH) {
+        if (null === $kind) {
             return null;
         }
+        $definition = new MutedTermDefinitionModel($kind, $item['term']);
 
-        return new MutedTermDefinitionModel($kind, $item['term']);
+        return mb_strlen($definition->term) > MutedTerm::TERM_MAX_LENGTH ? null : $definition;
     }
 
     private static function parseNormalizedTerm(MutedTermDefinitionModel $definition): ?string
     {
         try {
-            return MutedTermText::requireNormalized($definition->kind, trim($definition->term));
+            return MutedTermText::requireNormalized($definition->kind, $definition->term);
         } catch (InvalidMutedTermException) {
             return null;
         }

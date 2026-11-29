@@ -8,7 +8,7 @@ use App\Entity\MutedEntry;
 use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
 use App\Service\Library\Mute\Model\MutedEntryRowModel;
-use App\Service\Library\Mute\Model\MutedReasonModel;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -87,7 +87,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
     /**
      * @param list<int> $entryIds
      *
-     * @return array<int, MutedReasonModel> keyed by entry id
+     * @return array<int, MutedTermDefinitionModel> keyed by entry id
      */
     public function findReasonsForUser(int $userId, array $entryIds): array
     {
@@ -108,7 +108,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
 
         $reasons = [];
         foreach ($rows as $row) {
-            $reasons[(int) $row['entryId']] = new MutedReasonModel($row['kind'], $row['reasonTerm']);
+            $reasons[(int) $row['entryId']] = new MutedTermDefinitionModel($row['kind'], $row['reasonTerm']);
         }
 
         return $reasons;
@@ -129,10 +129,22 @@ final class MutedEntryRepository extends ServiceEntityRepository
             ->getQuery()
             ->getScalarResult();
 
-        return array_column(
-            array_map(static fn (array $row): array => [(int) $row['termId'], (int) $row['hiddenCount']], $rows),
-            1,
-            0,
-        );
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row['termId']] = (int) $row['hiddenCount'];
+        }
+
+        return $counts;
+    }
+
+    public function hasAnyForUser(int $userId): bool
+    {
+        return [] !== $this->createQueryBuilder('mutedEntry')
+            ->select('1')
+            ->where('IDENTITY(mutedEntry.user) = :user')
+            ->setParameter('user', $userId)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getScalarResult();
     }
 }

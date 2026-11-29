@@ -30,6 +30,8 @@ final class MutedTermTextTest extends TestCase
         yield 'word term matches the word' => ['Bayern', 'FC Bayern gewinnt', true];
         yield 'word term hits after a hyphen' => ['Bayern', 'FC-Bayern gewinnt', true];
         yield 'word term skips a longer word' => ['Bayern', 'Wetter in Oberbayern', false];
+        yield 'word term skips a missing word' => ['Bayern', 'Wetter in Hamburg', false];
+        yield 'word term finds the word after a longer one' => ['Bayern', 'Oberbayern und Bayern', true];
         yield 'case folds beyond ASCII' => ['über', 'Über alles', true];
         yield 'a decomposed title meets a composed term' => ['über', "U\u{308}ber alles", true];
         yield 'a composed title meets a decomposed term' => ["u\u{308}ber", 'Über alles', true];

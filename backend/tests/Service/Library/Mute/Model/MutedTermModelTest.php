@@ -64,6 +64,16 @@ final class MutedTermModelTest extends TestCase
         self::assertFalse($term->isMatchedBy($this->entry(new AuthorHandleModel('alice@a.social', 'alice'))));
     }
 
+    public function testAWordsTermMatchesWholeWordsOnlyWhenItStartsAndEndsWithALetter(): void
+    {
+        $word = new MutedTermModel(1, 1, MutedTermKind::Words, 'bayern');
+        $punctuated = new MutedTermModel(1, 1, MutedTermKind::Words, '(g+)');
+
+        self::assertFalse($word->isMatchedBy(new MutedEntryTextModel(1, 'wetter in oberbayern', null)));
+        self::assertTrue($word->isMatchedBy(new MutedEntryTextModel(1, 'oberbayern und bayern', null)));
+        self::assertTrue($punctuated->isMatchedBy(new MutedEntryTextModel(1, 'golem(g+)-artikel', null)));
+    }
+
     public function testFindPrefilterFragment(): void
     {
         $words = new MutedTermModel(1, 1, MutedTermKind::Words, 'überwachung');
@@ -80,7 +90,7 @@ final class MutedTermModelTest extends TestCase
 
     private function entry(?AuthorHandleModel $handle): MutedEntryTextModel
     {
-        return new MutedEntryTextModel(1, 1, 'some title', $handle);
+        return new MutedEntryTextModel(1, 'some title', $handle);
     }
 
     public function testFromTermCarriesTheNormalisedNeedleAndTheOwner(): void
