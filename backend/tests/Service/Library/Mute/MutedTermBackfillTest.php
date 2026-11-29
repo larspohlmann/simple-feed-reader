@@ -105,6 +105,33 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertSame([$entry->requireId()], $this->findMutedEntryIds());
     }
 
+    public function testBackfillMatchesLikeWildcardsInATermLiterally(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistEntry($feed, '1000 off');
+        $this->persistEntry($feed, '100xxoff');
+        $literal = $this->persistEntry($feed, 'Today 100%_off! only');
+        $this->startBackfill($alice, MutedTermKind::Words, '100%_off!');
+
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$literal->requireId()], $this->findMutedEntryIds());
+    }
+
+    public function testBackfillStillMutesATermWithoutAPrefilterFragment(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $entry = $this->persistEntry($feed, 'Is a b here');
+        $this->persistEntry($feed, 'Is ab here');
+        $this->startBackfill($alice, MutedTermKind::Words, 'a b');
+
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$entry->requireId()], $this->findMutedEntryIds());
+    }
+
     /** The prefilter reads the raw summary, so a word split by inline markup escapes it; arrival still mutes it. */
     public function testBackfillMissesAWordSplitByInlineMarkupThatArrivalMutes(): void
     {
