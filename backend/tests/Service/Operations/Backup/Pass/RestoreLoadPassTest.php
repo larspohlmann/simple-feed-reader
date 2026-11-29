@@ -154,6 +154,31 @@ final class RestoreLoadPassTest extends DbTestCase
         self::assertEquals(new LabelStyle(), $plain?->getStyle());
     }
 
+    public function testALabelListedTwiceTakesItsStyleFromTheFirstLine(): void
+    {
+        $user = $this->user('label-style-twice@example.com');
+        $pass = new RestoreLoadPass(
+            $this->createStub(EntityManagerInterface::class),
+            $this->createStub(RestoreFeedsInterface::class),
+            $this->savedSearchSlug(),
+            self::rows(),
+            UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
+            $this->labelEditor(),
+        );
+
+        $pass->run($user, (function () {
+            yield new LabelLine('Rezepte', 0, new LabelStyle('#ff8800', 'restaurant'));
+            yield new LabelLine('rezepte', 1, new LabelStyle('#0000ff', 'star'));
+        })());
+
+        $labels = self::getContainer()->get(LabelRepository::class);
+        self::assertInstanceOf(LabelRepository::class, $labels);
+        $this->entityManager->clear();
+        $restored = $labels->findForUserByName($user->requireId(), 'Rezepte');
+        self::assertEquals(new LabelStyle('#ff8800', 'restaurant'), $restored?->getStyle());
+    }
+
     private function feedLine(string $url): FeedLine
     {
         return new FeedLine(

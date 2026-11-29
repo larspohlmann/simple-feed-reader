@@ -174,7 +174,13 @@ final class RestoreLoadPass
             $this->user,
             array_map(static fn (LabelLine $line): string => $line->name, $lines),
         );
+        $restyled = [];
         foreach ($lines as $line) {
+            $key = mb_strtolower($line->name);
+            if (isset($restyled[$key])) {
+                continue;
+            }
+            $restyled[$key] = true;
             $this->labelEditor->restyleNamed($this->user, $line->name, $line->style);
         }
     }
