@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Mute\Model;
 
+use App\Entity\MutedTerm;
+use App\Entity\User;
 use App\Enum\MutedTermKind;
 use App\Service\Library\Mute\Model\AuthorHandleModel;
 use App\Service\Library\Mute\Model\MutedEntryTextModel;
@@ -71,5 +73,18 @@ final class MutedTermModelTest extends TestCase
     private function entry(?AuthorHandleModel $handle): MutedEntryTextModel
     {
         return new MutedEntryTextModel(1, 1, 'some title', $handle);
+    }
+
+    public function testFromTermCarriesTheNormalisedNeedleAndTheOwner(): void
+    {
+        $at = new \DateTimeImmutable('2026-11-29 10:00:00');
+        $user = new User('model@example.com', $at);
+        $term = new MutedTerm($user, MutedTermKind::Words, 'FC Bayern', 'fc bayern', $at);
+        (new \ReflectionProperty($term, 'id'))->setValue($term, 7);
+        (new \ReflectionProperty($user, 'id'))->setValue($user, 3);
+
+        $model = MutedTermModel::fromTerm($term);
+
+        self::assertEquals(new MutedTermModel(7, 3, MutedTermKind::Words, 'fc bayern'), $model);
     }
 }

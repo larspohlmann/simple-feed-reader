@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Mute\Support;
 
+use App\Enum\MutedTermKind;
+use App\Service\Library\Mute\Exception\InvalidMutedTermException;
 use App\Service\Library\Mute\Support\MutedTermText;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -111,5 +113,34 @@ final class MutedTermTextTest extends TestCase
         yield 'entity characters split runs' => ["it's fine", 'fine'];
         yield 'phrase keeps its longest word' => ['new in symfony', 'symfony'];
         yield 'longest run wins' => ['ab cdef gh', 'cdef'];
+    }
+
+    public function testRequireNormalizedFoldsEachKindThroughItsOwnNormaliser(): void
+    {
+        self::assertSame('fc bayern', MutedTermText::requireNormalized(MutedTermKind::Words, "  FC   Bayern "));
+        self::assertSame(
+            'alice@a.social',
+            MutedTermText::requireNormalized(MutedTermKind::Account, ' @Alice@A.Social '),
+        );
+    }
+
+    #[DataProvider('invalidTerms')]
+    public function testRequireNormalizedRejectsABlankTermAndAControlCharacter(MutedTermKind $kind, string $term): void
+    {
+        $this->expectException(InvalidMutedTermException::class);
+
+        MutedTermText::requireNormalized($kind, $term);
+    }
+
+    /** @return iterable<string, array{MutedTermKind, string}> */
+    public static function invalidTerms(): iterable
+    {
+        yield 'empty words' => [MutedTermKind::Words, ''];
+        yield 'whitespace-only words' => [MutedTermKind::Words, " \u{A0} "];
+        yield 'lone at sign' => [MutedTermKind::Account, ' @ '];
+        yield 'unit separator' => [MutedTermKind::Words, "a\u{1F}b"];
+        yield 'nul' => [MutedTermKind::Words, "a\u{0}b"];
+        yield 'tab' => [MutedTermKind::Words, "a\tb"];
+        yield 'delete' => [MutedTermKind::Account, "al\u{7F}ice"];
     }
 }

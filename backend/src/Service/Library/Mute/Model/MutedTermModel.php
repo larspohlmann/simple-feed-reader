@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Mute\Model;
 
+use App\Entity\MutedTerm;
 use App\Enum\MutedTermKind;
 use App\Service\Library\Mute\Support\MutedTermText;
 
@@ -15,6 +16,16 @@ final readonly class MutedTermModel
         public MutedTermKind $kind,
         public string $needle,
     ) {
+    }
+
+    public static function fromTerm(MutedTerm $term): self
+    {
+        return new self(
+            $term->requireId(),
+            $term->getUser()->requireId(),
+            $term->getKind(),
+            $term->getNormalizedTerm(),
+        );
     }
 
     public function isMatchedBy(MutedEntryTextModel $text): bool

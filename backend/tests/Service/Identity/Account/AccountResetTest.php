@@ -8,6 +8,8 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\KnownSocialCollection;
+use App\Entity\MutedEntry;
+use App\Entity\MutedTerm;
 use App\Entity\PrivateFeedSyncChange;
 use App\Entity\ProfileRun;
 use App\Entity\RecommendationItem;
@@ -36,6 +38,7 @@ use App\Entity\YourStreamTuning;
 use App\Entity\YourStreamWord;
 use App\Enum\CallPhase;
 use App\Enum\FeedLanguage;
+use App\Enum\MutedTermKind;
 use App\Enum\PrivateFeedSyncReason;
 use App\Enum\ProfileRunTrigger;
 use App\Enum\RecommendationBatchSize;
@@ -45,6 +48,7 @@ use App\Enum\TrendingWindow;
 use App\Enum\YourStreamPrecision;
 use App\Service\Identity\Account\AccountReset;
 use App\Tests\DbTestCase;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\StoredUserSettings;
@@ -52,6 +56,7 @@ use App\Tests\Support\TrendingFixtures;
 
 final class AccountResetTest extends DbTestCase
 {
+    use MutesEntries;
     use SeedsUsers;
 
     private const string LAST_CHECKED_AT = '2026-10-17 11:00:00';
@@ -405,6 +410,25 @@ final class AccountResetTest extends DbTestCase
                 ->getRepository(RecommendationRunLog::class)
                 ->findBy(['profileRun' => $bystanderProfileRunId]),
         );
+    }
+
+    public function testAResetForgetsTheMutedTermsAndTheEntriesTheyMutedButNotAnotherUsers(): void
+    {
+        [$user, , $entry] = $this->seedAccount('reset-muted@example.com');
+        [$bystander, , $bystanderEntry] = $this->seedAccount('reset-muted-bystander@example.com');
+        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'mine'));
+        $bystandersTerm = $this->persistMutedTerm($bystander, MutedTermKind::Words, 'mine');
+        $this->muteEntry($bystander, $bystanderEntry, $bystandersTerm);
+        $userId = $user->requireId();
+        $bystanderId = $bystander->requireId();
+
+        $this->reset()->reset($user);
+
+        $this->entityManager->clear();
+        self::assertSame([], $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $userId]));
+        self::assertSame([], $this->entityManager->getRepository(MutedEntry::class)->findBy(['user' => $userId]));
+        self::assertCount(1, $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $bystanderId]));
+        self::assertCount(1, $this->entityManager->getRepository(MutedEntry::class)->findBy(['user' => $bystanderId]));
     }
 
     public function testASecondResetIsANoOp(): void
