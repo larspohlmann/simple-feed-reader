@@ -1,9 +1,11 @@
+@use '../../../theme/glass-rim';
 @use 'sidebar-row' as row;
 @include row.row-parts;
 @include row.folder-head;
 @include row.chevron('.chevzone');
 @include row.dots;
 @include row.sublist;
+@include row.drag-handle;
 
 :host {
   display: contents;
@@ -38,4 +40,65 @@
 .folder-head,
 .label-row {
   --row-inset: var(--icon-lead-space);
+}
+
+/* The drop list restates the sublist's column, so wrapping the label rows moves nothing. */
+.label-drop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+
+/* Organise mode leads a row with its handle column, as it does a feed row. */
+.sublist.organising .label-row {
+  --row-inset: 0px;
+}
+
+.label-row > .handle,
+.label-row > .handle-gap {
+  margin-inline-end: calc(var(--row-gap) * -1);
+}
+
+/* The preview leaves the sidebar for <body>, so it restates the sublist's row. */
+.label-row.cdk-drag-preview {
+  @include glass-rim.filled(var(--surface-1), var(--border));
+
+  --row-h: var(--sidebar-sub-row-h);
+  --row-fs: var(--fs-dense);
+
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 28%);
+}
+
+.label-row.cdk-drag-preview:has(> .handle) {
+  --row-inset: 0px;
+}
+
+.label-row.cdk-drag-preview .handle app-icon {
+  color: var(--accent);
+}
+
+.label-row.cdk-drag-preview app-sidebar-row-menu,
+.label-row.cdk-drag-preview .dots,
+.label-row.cdk-drag-preview .count {
+  display: none;
+}
+
+/* Where the label lands: the feed rows' signal-coloured line. */
+.label-row.cdk-drag-placeholder {
+  height: var(--space-0);
+  min-height: var(--space-0);
+  box-sizing: border-box;
+  padding: 0;
+  background: var(--accent);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.label-row.cdk-drag-placeholder > * {
+  display: none;
+}
+
+.label-row.cdk-drag-animating {
+  transition: transform 0.2s cubic-bezier(0, 0, 0.2, 1);
 }

@@ -43,8 +43,16 @@
           collection="favorites"
           [selection]="selection()"
           [organising]="true"
+          [dragLocked]="dragLocked()"
+          [dragDelay]="dragDelay()"
         />
-        <app-sidebar-collection collection="kept" [selection]="selection()" [organising]="true" />
+        <app-sidebar-collection
+          collection="kept"
+          [selection]="selection()"
+          [organising]="true"
+          [dragLocked]="dragLocked()"
+          [dragDelay]="dragDelay()"
+        />
       </div>
     } @else {
       @if (screen.isNarrow()) {
@@ -71,8 +79,18 @@
           [likedCount]="likedCount()"
           [viewedCount]="viewedCount()"
         />
-        <app-sidebar-collection collection="favorites" [selection]="selection()" />
-        <app-sidebar-collection collection="kept" [selection]="selection()" />
+        <app-sidebar-collection
+          collection="favorites"
+          [selection]="selection()"
+          [dragLocked]="dragLocked()"
+          [dragDelay]="dragDelay()"
+        />
+        <app-sidebar-collection
+          collection="kept"
+          [selection]="selection()"
+          [dragLocked]="dragLocked()"
+          [dragDelay]="dragDelay()"
+        />
       </div>
       <div class="card views-group">
         <app-sidebar-saved-searches

@@ -1,4 +1,4 @@
-@let hasFolders = folders().length > 0;
+@let hasFolders = labelFolders().length > 0;
 @let shown = hasFolders && (organising() || folder.expanded());
 <div class="folder-head collection-head" [class.current]="!organising() && headCurrent()">
   @if (organising()) {
@@ -57,79 +57,102 @@
   }
 </div>
 @if (shown) {
-  <div class="sublist">
-    @for (folder of folders(); track folder.filter) {
-      @let label = folder.label;
+  <div class="sublist" [class.organising]="organising()">
+    <div
+      class="label-drop"
+      cdkDropList
+      [cdkDropListEnterPredicate]="acceptsOwnLabels"
+      (cdkDropListDropped)="moveLabel($event)"
+    >
+      @for (folder of labelFolders(); track folder.filter) {
+        <div
+          class="label-row"
+          [class.active]="!organising() && folder.filter === activeFilter()"
+          cdkDrag
+          [cdkDragData]="folder.label"
+          [cdkDragDisabled]="dragLocked() || renamingId() === folder.filter"
+          [cdkDragStartDelay]="dragDelay()"
+        >
+          @if (organising()) {
+            <span class="handle" cdkDragHandle aria-hidden="true">
+              <app-icon name="drag_indicator" size="md" />
+            </span>
+          }
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: folder }" />
+        </div>
+      }
+    </div>
+    @if (unlabeledFolder(); as folder) {
       <div class="label-row" [class.active]="!organising() && folder.filter === activeFilter()">
-        @if (label !== null && renamingId() === label.id) {
-          <app-icon name="label" size="md" />
-          <input
-            #renameField
-            class="name rename"
-            type="text"
-            [maxLength]="labelNameMax"
-            [value]="label.name"
-            [attr.aria-label]="'reader.labels.nameField' | transloco"
-            (keydown.enter)="saveRename(label, renameField.value)"
-            (keydown.escape)="cancelRename()"
-            (blur)="cancelRename()"
-          />
-        } @else if (organising()) {
-          <span class="nav">
-            <app-icon name="label" size="md" />
-            <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
-          </span>
-        } @else {
-          <a
-            class="nav"
-            [routerLink]="['/']"
-            [queryParams]="folder.params"
-            queryParamsHandling="merge"
-          >
-            <app-icon name="label" size="md" />
-            <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
-            @if (folder.count > 0) {
-              <span class="count">{{ folder.count }}</span>
-            }
-          </a>
-        }
         @if (organising()) {
-          <button
-            class="dots"
-            type="button"
-            aria-haspopup="dialog"
-            [attr.aria-label]="'reader.manage' | transloco: { name: folderName(folder) }"
-            (click)="openSheet(folder)"
-          >
-            <app-icon name="more_horiz" size="md" />
-          </button>
-        } @else if (!screen.isCoarse()) {
-          <app-sidebar-row-menu
-            [menuKey]="menuKey(folder)"
-            [label]="'reader.manage' | transloco: { name: folderName(folder) }"
-          >
-            <ng-template>
-              @if (label !== null) {
-                <button role="menuitem" (click)="startRename(label)">
-                  {{ 'reader.labels.rename' | transloco }}
-                </button>
-              }
-              <button
-                role="menuitem"
-                (click)="openExportDialog(folder.filter, exportTitle(folder))"
-              >
-                {{ 'reader.export.action' | transloco }}
-              </button>
-              @if (label !== null) {
-                <button role="menuitem" class="danger" (click)="confirmDelete(label)">
-                  {{ 'reader.labels.delete' | transloco }}
-                </button>
-              }
-            </ng-template>
-          </app-sidebar-row-menu>
+          <span class="handle-gap" aria-hidden="true"></span>
         }
-        <span class="trail" aria-hidden="true"></span>
+        <ng-container *ngTemplateOutlet="row; context: { $implicit: folder }" />
       </div>
     }
   </div>
 }
+
+<ng-template #row let-folder>
+  @let label = folder.label;
+  @if (label !== null && renamingId() === label.id) {
+    <app-icon name="label" size="md" />
+    <input
+      #renameField
+      class="name rename"
+      type="text"
+      [maxLength]="labelNameMax"
+      [value]="label.name"
+      [attr.aria-label]="'reader.labels.nameField' | transloco"
+      (keydown.enter)="saveRename(label, renameField.value)"
+      (keydown.escape)="cancelRename()"
+      (blur)="cancelRename()"
+    />
+  } @else if (organising()) {
+    <span class="nav">
+      <app-icon name="label" size="md" />
+      <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
+    </span>
+  } @else {
+    <a class="nav" [routerLink]="['/']" [queryParams]="folder.params" queryParamsHandling="merge">
+      <app-icon name="label" size="md" />
+      <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
+      @if (folder.count > 0) {
+        <span class="count">{{ folder.count }}</span>
+      }
+    </a>
+  }
+  @if (organising()) {
+    <button
+      class="dots"
+      type="button"
+      aria-haspopup="dialog"
+      [attr.aria-label]="'reader.manage' | transloco: { name: folderName(folder) }"
+      (click)="openSheet(folder)"
+    >
+      <app-icon name="more_horiz" size="md" />
+    </button>
+  } @else if (!screen.isCoarse()) {
+    <app-sidebar-row-menu
+      [menuKey]="menuKey(folder)"
+      [label]="'reader.manage' | transloco: { name: folderName(folder) }"
+    >
+      <ng-template>
+        @if (label !== null) {
+          <button role="menuitem" (click)="startRename(label)">
+            {{ 'reader.labels.rename' | transloco }}
+          </button>
+        }
+        <button role="menuitem" (click)="openExportDialog(folder.filter, exportTitle(folder))">
+          {{ 'reader.export.action' | transloco }}
+        </button>
+        @if (label !== null) {
+          <button role="menuitem" class="danger" (click)="confirmDelete(label)">
+            {{ 'reader.labels.delete' | transloco }}
+          </button>
+        }
+      </ng-template>
+    </app-sidebar-row-menu>
+  }
+  <span class="trail" aria-hidden="true"></span>
+</ng-template>
