@@ -29,7 +29,6 @@ final class Label implements PositionedInterface
     #[ORM\Column(length: self::NAME_MAX_LENGTH, options: ['collation' => 'utf8mb4_0900_bin'])]
     private string $name;
 
-    /** Order of the label in the user's list (ascending). */
     #[ORM\Column(options: ['default' => 0])]
     private int $position = 0;
 

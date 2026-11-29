@@ -91,7 +91,7 @@ final class RestoreLoadPass
         match (true) {
             $line instanceof AccountLine => $this->loadAccount($line),
             $line instanceof TagLine => $this->loadTag($line),
-            $line instanceof LabelLine => $this->labelLines[] = $line,
+            $line instanceof LabelLine => $this->holdLabel($line),
             $line instanceof SavedSearchLine => $this->loadSavedSearch($line),
             $line instanceof FeedLine => $this->holdFeed($line),
             $line instanceof SubscriptionLine => $this->loadSubscription($line),
@@ -172,6 +172,11 @@ final class RestoreLoadPass
             $this->user,
             array_map(static fn (LabelLine $line): string => $line->name, $lines),
         );
+    }
+
+    private function holdLabel(LabelLine $line): void
+    {
+        $this->labelLines[] = $line;
     }
 
     private function holdFeed(FeedLine $line): void
