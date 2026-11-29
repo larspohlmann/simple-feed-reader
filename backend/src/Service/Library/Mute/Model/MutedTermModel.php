@@ -42,7 +42,7 @@ final readonly class MutedTermModel
 
     private function isAccountOf(?AuthorHandleModel $handle): bool
     {
-        if (null === $handle) {
+        if (null === $handle || '' === $this->needle) {
             return false;
         }
         if (str_contains($this->needle, '@') || str_contains($this->needle, '.')) {

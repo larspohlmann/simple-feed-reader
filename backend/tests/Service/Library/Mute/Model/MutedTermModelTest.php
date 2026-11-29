@@ -40,6 +40,13 @@ final class MutedTermModelTest extends TestCase
         self::assertFalse($this->account('alice')->isMatchedBy($this->entry(null)));
     }
 
+    public function testABlankAccountTermMatchesNothing(): void
+    {
+        $handle = new AuthorHandleModel('alice@a.social', 'alice');
+
+        self::assertFalse($this->account('')->isMatchedBy($this->entry($handle)));
+    }
+
     public function testAWordsTermIgnoresTheHandle(): void
     {
         $term = new MutedTermModel(1, 1, MutedTermKind::Words, 'alice');

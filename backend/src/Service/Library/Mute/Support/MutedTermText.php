@@ -43,6 +43,9 @@ final class MutedTermText
 
     public static function hasWords(string $entryWords, string $needle): bool
     {
+        if ('' === $needle) {
+            return false;
+        }
         if (
             1 !== preg_match('/^' . self::WORD_CHARACTER . '/u', $needle)
             || 1 !== preg_match('/' . self::WORD_CHARACTER . '$/u', $needle)

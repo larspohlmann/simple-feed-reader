@@ -31,6 +31,8 @@ final class MutedTermTextTest extends TestCase
         yield 'case folds beyond ASCII' => ['über', 'Über alles', true];
         yield 'inner whitespace collapses' => ["Elon   Musk", 'Elon Musk sagt', true];
         yield 'digit edges are word edges' => ['5G', 'Netz 5G startet', true];
+        yield 'empty term matches nothing' => ['', 'FC Bayern gewinnt', false];
+        yield 'blank term matches nothing' => ['   ', 'FC Bayern gewinnt', false];
         yield 'phrase matches' => ['New in Symfony', 'New in Symfony 8.1: Better Enums', true];
         yield 'phrase is case-folded' => ['New in Symfony', 'new in symfony 8.1', true];
         yield 'phrase tolerates a double space in the title' => ['New in Symfony', 'New  in Symfony', true];
