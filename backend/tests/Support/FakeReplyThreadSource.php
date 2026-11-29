@@ -34,6 +34,8 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
 
     private ?\Throwable $repliesFailure = null;
 
+    private ?string $parent = null;
+
     /** @var \Closure(): void */
     private \Closure $duringPublicAsk;
 
@@ -92,6 +94,11 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
         $this->replies = $replies;
     }
 
+    public function readsParent(string $parent): void
+    {
+        $this->parent = $parent;
+    }
+
     public function asAccount(SocialAccount $account, string $address): CommentsAnswerModel
     {
         $this->calls[] = 'asAccount ' . $account->getHandle() . ' ' . $address;
@@ -126,6 +133,11 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
         }
 
         return $this->replies;
+    }
+
+    public function parseParent(string $answer): ?string
+    {
+        return $this->parent;
     }
 
     public function buildSelfReply(JsonNodeModel $post): EntryCommentModel

@@ -174,6 +174,28 @@ final class MastodonReplyThreadSourceTest extends TestCase
         $this->source(new RoutedHttpClient([]))->parseReplies(self::STATUS_URL, '{}');
     }
 
+    public function testTheParentIsTheNearestAncestor(): void
+    {
+        $context = json_encode(['ancestors' => [
+            ['id' => '100', 'url' => 'https://hachyderm.io/@ann/100'],
+            ['id' => '105', 'url' => 'https://hachyderm.io/@ann/105'],
+        ], 'descendants' => []], \JSON_THROW_ON_ERROR);
+
+        self::assertSame(
+            'https://hachyderm.io/@ann/105',
+            $this->source(new RoutedHttpClient([]))->parseParent(
+                MastodonContextReplies::buildEnvelope('110', $context),
+            ),
+        );
+    }
+
+    public function testAThreadWithoutAncestorsHasNoParent(): void
+    {
+        self::assertNull($this->source(new RoutedHttpClient([]))->parseParent(
+            MastodonContextReplies::buildEnvelope('110', '{"ancestors":[],"descendants":[]}'),
+        ));
+    }
+
     private function answeringTheAccount(MockResponse $context): RoutedHttpClient
     {
         return new RoutedHttpClient([

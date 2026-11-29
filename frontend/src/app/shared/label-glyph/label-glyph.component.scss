@@ -1,0 +1,9 @@
+/* A box round the glyph alone, as app-icon and app-tag-glyph are: left inline, the icon sat on a text line
+   and missed the cap middle of every lead slot it filled (#2655). */
+:host {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}

@@ -34,6 +34,7 @@ final class YourStreamStateRepository extends ServiceEntityRepository
             ->andWhere('s.matchedUpToEntryId < :ceiling')
             ->setParameter('ceiling', $ceiling);
         ActiveAccountDql::restrict($qb, 'owner', $now);
+        YourStreamSettingsDql::restrictToEnabled($qb, 'owner');
 
         /** @var list<array{userId: int|string, mark: int}> $rows */
         $rows = $qb->getQuery()->getArrayResult();

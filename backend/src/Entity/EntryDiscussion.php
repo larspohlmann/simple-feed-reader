@@ -29,6 +29,9 @@ final class EntryDiscussion implements DiscussionCountStoreInterface
     #[ORM\Column(name: 'self_reply_count', type: Types::SMALLINT, options: ['default' => 0])]
     private int $selfReplyCount = 0;
 
+    #[ORM\Column(name: 'reply_parent', type: Types::TEXT, nullable: true)]
+    private ?string $replyParent = null;
+
     public function store(Discussion $discussion): void
     {
         $bounded = Discussion::fromPageAndFeed(
@@ -40,6 +43,7 @@ final class EntryDiscussion implements DiscussionCountStoreInterface
         $this->commentsFeedUrl = $bounded->commentsFeedUrl;
         $this->commentsLoad = $bounded->commentsLoad;
         $this->homeUrl = self::bounded($discussion->homeUrl) ?? $this->homeUrl;
+        $this->replyParent = $discussion->replyParent ?? $this->replyParent;
     }
 
     public function read(): Discussion
@@ -48,7 +52,7 @@ final class EntryDiscussion implements DiscussionCountStoreInterface
             $this->url,
             $this->commentsFeedUrl,
             $this->commentsLoad ?? CommentsLoad::Manual,
-        )->withHomeUrl($this->homeUrl);
+        )->withHomeUrl($this->homeUrl)->withReplyParent($this->replyParent);
     }
 
     public function recordCounts(DiscussionCounts $counts): void

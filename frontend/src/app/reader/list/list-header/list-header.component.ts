@@ -13,9 +13,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
+import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
+import { LabelGlyph } from '../../labels/labels.models';
 import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { ListOrder, TagDto } from '../../models';
+import { SocialNetworkName } from '../../../core/social-network';
 import {
   Selection,
   SelectionKind,
@@ -55,6 +58,14 @@ const LIST_ICON: Record<SelectionKind, string | null> = {
   search: 'search',
 };
 
+/** The one glyph the heading leads with, in the order the kinds win. */
+type HeadingLead =
+  | { kind: 'tag'; tag: TagDto }
+  | { kind: 'favicon' }
+  | { kind: 'network'; network: SocialNetworkName }
+  | { kind: 'label'; glyph: LabelGlyph }
+  | { kind: 'icon'; name: string };
+
 /** How much the list holds, and what that number counts — travel together since
  *  the pill needs the value and the heading's accessible name needs what it
  *  counts. The shell resolves both once, for tab title and heading (#709). */
@@ -74,6 +85,7 @@ export interface TitleCount {
     ListActionDirective,
     FaviconComponent,
     TagGlyphComponent,
+    LabelGlyphComponent,
     NetworkLogoComponent,
   ],
   templateUrl: './list-header.component.html',
@@ -92,6 +104,7 @@ export class ListHeaderComponent {
   readonly searchCountLabel = input<string | null>(null);
   readonly titleCount = input<TitleCount>({ value: 0, counts: 'items' });
   readonly titleTag = input<TagDto | null>(null);
+  readonly titleLabel = input<LabelGlyph | null>(null);
   readonly titleFaviconUrl = input<string | null>(null);
   readonly titleLanguage = input<FeedLanguage | null>(null);
   readonly titleAvatarUrl = input<string | null>(null);
@@ -121,11 +134,6 @@ export class ListHeaderComponent {
   readonly hasUnreadFilter = computed(() => hasUnreadFilter(this.selection()));
 
   protected readonly unreadOnly = computed(() => isUnreadOnly(this.selection()));
-
-  protected readonly titleNetwork = computed(() => {
-    const selection = this.selection();
-    return selection.kind === 'network' ? selection.network : notificationsNetworkOf(selection);
-  });
 
   protected readonly hasListOrder = computed(() => hasListOrder(this.selection()));
   protected readonly oldestFirst = computed(() => listOrderOf(this.selection()) === 'oldest');
@@ -159,8 +167,19 @@ export class ListHeaderComponent {
     return selection.kind === 'search' && isPhraseTerm(selection.term);
   });
 
-  /** The leading icon; null means the heading leads with its own glyph, favicon or logo. */
-  protected readonly titleIcon = computed(() => LIST_ICON[this.selection().kind]);
+  protected readonly lead = computed((): HeadingLead | null => {
+    const selection = this.selection();
+    const tag = this.titleTag();
+    if (tag !== null) return { kind: 'tag', tag };
+    if (selection.kind === 'subscription') return { kind: 'favicon' };
+    const network =
+      selection.kind === 'network' ? selection.network : notificationsNetworkOf(selection);
+    if (network !== null) return { kind: 'network', network };
+    const glyph = this.titleLabel();
+    if (glyph !== null) return { kind: 'label', glyph };
+    const name = LIST_ICON[selection.kind];
+    return name === null ? null : { kind: 'icon', name };
+  });
 
   /** A localised "last refreshed 5 min ago" label for a single-feed selection
    *  or the for-you list, or null when it doesn't apply (neither, or never

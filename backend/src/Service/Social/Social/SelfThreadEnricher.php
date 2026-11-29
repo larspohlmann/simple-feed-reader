@@ -186,7 +186,7 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
             return false;
         }
         try {
-            $chain = $this->fetchChainOrEmpty($thread, $address);
+            $answer = $this->fetchThreadOrNone($thread, $address);
         } catch (SocialNetworkThrottledException) {
             return false;
         }
@@ -195,8 +195,14 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         }
 
         $entry = $row->getEntry();
+        if (null !== $answer) {
+            $entry->setDiscussion($entry->getDiscussion()->withReplyParent($thread->parseParent($answer)));
+        }
         if (!$this->threadPosts->hasAnyFor($entry)) {
-            $this->folder->fold($entry, $chain);
+            $this->folder->fold(
+                $entry,
+                null === $answer ? SelfReplyChainModel::none() : $this->buildChainOrEmpty($thread, $address, $answer),
+            );
         }
         $this->handOnOrDrop($row);
 
@@ -232,32 +238,44 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
     }
 
     /**
-     * A thread that is gone or cannot be read folds as an empty chain: the entry keeps its text.
+     * Null for a thread that is gone or unreachable.
      *
      * @throws SocialNetworkThrottledException
      */
-    private function fetchChainOrEmpty(
-        ReplyThreadSourceInterface $thread,
-        SocialPostAddressModel $address,
-    ): SelfReplyChainModel {
+    private function fetchThreadOrNone(ReplyThreadSourceInterface $thread, SocialPostAddressModel $address): ?string
+    {
         try {
-            $answer = $thread->inPublic($address->address);
-
-            return $this->chain->buildChain($thread->parseReplies($address->address, $answer->body));
+            return $thread->inPublic($address->address)->body;
         } catch (SocialNetworkThrottledException $exception) {
             throw $exception;
-        } catch (
-            SocialPostNotFoundException
-            | SocialNetworkUnreachableException
-            | CommentsUnavailableException $exception
-        ) {
-            $this->logger->warning(
-                'Self-reply thread of {address} could not be read',
-                ['address' => $address->address, 'exception' => $exception],
-            );
+        } catch (SocialPostNotFoundException | SocialNetworkUnreachableException $exception) {
+            $this->warnUnreadable($address, $exception);
+
+            return null;
+        }
+    }
+
+    /** A thread that is gone or cannot be read folds as an empty chain: the entry keeps its text. */
+    private function buildChainOrEmpty(
+        ReplyThreadSourceInterface $thread,
+        SocialPostAddressModel $address,
+        string $answer,
+    ): SelfReplyChainModel {
+        try {
+            return $this->chain->buildChain($thread->parseReplies($address->address, $answer));
+        } catch (CommentsUnavailableException $exception) {
+            $this->warnUnreadable($address, $exception);
 
             return SelfReplyChainModel::none();
         }
+    }
+
+    private function warnUnreadable(SocialPostAddressModel $address, \Exception $exception): void
+    {
+        $this->logger->warning(
+            'Self-reply thread of {address} could not be read',
+            ['address' => $address->address, 'exception' => $exception],
+        );
     }
 
     private function threadOn(SocialPostAddressModel $address): ReplyThreadSourceInterface

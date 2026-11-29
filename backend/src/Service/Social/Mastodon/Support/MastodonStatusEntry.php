@@ -45,7 +45,7 @@ final class MastodonStatusEntry
             statedLanguage: $post->string('language'),
         ))->withDiscussionCounts(
             DiscussionCounts::fromCommentsAndLikes($post->int('replies_count'), $post->int('favourites_count')),
-        );
+        )->withReplyParent($post->string('in_reply_to_id'));
     }
 
     public static function resolveOriginal(JsonNodeModel $status): JsonNodeModel

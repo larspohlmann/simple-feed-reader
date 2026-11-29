@@ -16,6 +16,8 @@ final readonly class TimelinePageModel
         public ?string $newestId,
         /** @var list<TimelineSelfReplyModel> */
         public array $selfReplies = [],
+        /** @var array<string, string> the answering server's id of each reply's parent the page lacks, by entry guid */
+        public array $unresolvedReplyParents = [],
     ) {
     }
 
@@ -34,5 +36,33 @@ final readonly class TimelinePageModel
     public function withSelfReplies(array $selfReplies): self
     {
         return clone($this, ['selfReplies' => $selfReplies]);
+    }
+
+    /** @param array<string, string> $unresolvedReplyParents */
+    #[\NoDiscard]
+    public function withUnresolvedReplyParents(array $unresolvedReplyParents): self
+    {
+        return clone($this, ['unresolvedReplyParents' => $unresolvedReplyParents]);
+    }
+
+    /**
+     * Each entry named keeps its parent's web address in place of the server's id, and is resolved.
+     *
+     * @param array<string, string> $replyParents by entry guid
+     */
+    #[\NoDiscard]
+    public function withReplyParents(array $replyParents): self
+    {
+        $entries = array_map(
+            static fn (ParsedEntryModel $entry): ParsedEntryModel => isset($replyParents[$entry->guid])
+                ? $entry->withReplyParent($replyParents[$entry->guid])
+                : $entry,
+            $this->parsed->entries,
+        );
+
+        return clone($this, [
+            'parsed' => $this->parsed->withEntries($entries),
+            'unresolvedReplyParents' => array_diff_key($this->unresolvedReplyParents, $replyParents),
+        ]);
     }
 }

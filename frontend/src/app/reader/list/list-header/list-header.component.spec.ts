@@ -28,6 +28,30 @@ describe('ListHeaderComponent', () => {
     expect(element.querySelector('.title-count')).toBeNull();
   });
 
+  describe('a label folder inside Kept or Favorites (#2652)', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it("leads with the label's glyph instead of the collection icon", () => {
+      TestBed.configureTestingModule({ imports: [ListHeaderComponent, provideTranslocoTesting()] });
+      const fixture = TestBed.createComponent(ListHeaderComponent);
+      fixture.componentRef.setInput('selection', { kind: 'kept', label: 3 });
+      fixture.componentRef.setInput('title', 'Work');
+      fixture.componentRef.setInput('titleLabel', { icon: 'rocket', color: null });
+      fixture.detectChanges();
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('h2');
+
+      expect(heading?.querySelector('app-label-glyph')?.textContent).toContain('rocket');
+      expect(heading?.textContent).not.toContain('bookmark');
+    });
+
+    it('keeps the collection icon for the whole collection', () => {
+      const heading = mount({ kind: 'kept' }, 'Kept').querySelector('h2');
+
+      expect(heading?.querySelector('app-label-glyph')).toBeNull();
+      expect(heading?.textContent).toContain('bookmark');
+    });
+  });
+
   describe("a story's whole title in the collapsed phone bar (#2353)", () => {
     afterEach(() => TestBed.resetTestingModule());
 

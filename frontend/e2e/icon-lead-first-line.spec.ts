@@ -1,5 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { aCommentPost, aStory, anEntryComment } from '../src/testing/entry-testing';
+import type { LabelTally } from '../src/app/reader/labels/labels.models';
 import { boxOf, centreY } from './support/geometry';
 import { stubImageHost } from './support/images';
 import {
@@ -786,6 +787,27 @@ interface HeaderCase extends LeadCase {
 
 const WRAPPING_LABEL = 'A label long enough to wrap onto a second line in the article';
 
+const READ_LATER: LabelTally = {
+  id: 5,
+  name: 'Read later',
+  favoriteCount: 0,
+  keptCount: 1,
+  articleCount: 1,
+  color: null,
+  icon: 'menu_book',
+};
+
+async function stubLabelledKept(page: Page): Promise<void> {
+  await stubMagazine(page, ONE_ENTRY);
+  await page.route(
+    (url) => url.pathname === '/api/labels',
+    (route) =>
+      route.fulfill({
+        json: { labels: [READ_LATER], unlabeled: { favoriteCount: 0, keptCount: 0 } },
+      }),
+  );
+}
+
 async function openEpisode(page: Page): Promise<void> {
   await page.locator('app-entry-list').getByText(POST.title, { exact: true }).click();
 }
@@ -818,7 +840,7 @@ const HEADER_CASES: HeaderCase[] = [
     path: '/?subscription=1',
     row: async (page) => page.locator('.list-header h2'),
     icon: 'app-favicon',
-    text: ':scope > span:not(.sr-only)',
+    text: ':scope > .title-text',
   },
   {
     name: 'the list-header lead of a tag title',
@@ -827,7 +849,25 @@ const HEADER_CASES: HeaderCase[] = [
     path: `/?tag=${TAGS[0].id}`,
     row: async (page) => page.locator('.list-header h2'),
     icon: 'app-tag-glyph',
-    text: ':scope > span:not(.sr-only)',
+    text: ':scope > .title-text',
+  },
+  {
+    name: 'the list-header lead of a Kept label folder',
+    viewport: PHONE,
+    stub: stubLabelledKept,
+    path: `/?view=kept&label=${READ_LATER.id}`,
+    row: async (page) => page.locator('.list-header h2'),
+    icon: 'app-label-glyph .material-symbols-outlined',
+    text: ':scope > .title-text',
+  },
+  {
+    name: 'the list-header lead of a Kept label folder on a desktop',
+    viewport: DESKTOP,
+    stub: stubLabelledKept,
+    path: `/?view=kept&label=${READ_LATER.id}`,
+    row: async (page) => page.locator('.list-header h2'),
+    icon: 'app-label-glyph .material-symbols-outlined',
+    text: ':scope > .title-text',
   },
   {
     name: 'the list-header lead of a search title',
@@ -842,7 +882,7 @@ const HEADER_CASES: HeaderCase[] = [
     path: `/?q=${encodeURIComponent(LONG_SEARCH)}`,
     row: async (page) => page.locator('.list-header h2'),
     icon: 'app-icon',
-    text: ':scope > span:not(.sr-only)',
+    text: ':scope > .title-text',
     wraps: true,
   },
   {

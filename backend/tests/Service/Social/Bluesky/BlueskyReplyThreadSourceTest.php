@@ -169,6 +169,24 @@ final class BlueskyReplyThreadSourceTest extends TestCase
         $this->source(new RoutedHttpClient([]))->parseReplies(self::POST_URI, '{}');
     }
 
+    public function testTheParentIsWhatThePostsRecordAnswers(): void
+    {
+        $thread = json_encode(['thread' => ['post' => ['uri' => self::POST_URI, 'record' => ['reply' => [
+            'root' => ['uri' => 'at://did:plc:bob/app.bsky.feed.post/root'],
+            'parent' => ['uri' => 'at://did:plc:bob/app.bsky.feed.post/parent'],
+        ]]]]], \JSON_THROW_ON_ERROR);
+
+        self::assertSame(
+            'https://bsky.app/profile/did:plc:bob/post/parent',
+            $this->source(new RoutedHttpClient([]))->parseParent($thread),
+        );
+    }
+
+    public function testAPostThatAnswersNoneHasNoParent(): void
+    {
+        self::assertNull($this->source(new RoutedHttpClient([]))->parseParent(self::THREAD));
+    }
+
     private function answeringTheAccount(MockResponse $thread): RoutedHttpClient
     {
         return new RoutedHttpClient([

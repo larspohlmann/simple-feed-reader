@@ -20,6 +20,7 @@ use App\Service\Social\Bluesky\Support\BlueskyPostCounts;
 use App\Service\Social\BlueskyPost\Model\RenderedEmbedModel;
 use App\Service\Social\BlueskyPost\PostEmbedRenderer;
 use App\Service\Social\BlueskyPost\Support\AtPostUri;
+use App\Service\Social\BlueskyPost\Support\BlueskyPostView;
 use App\Service\Social\BlueskyPost\Support\BlueskyRichText;
 use App\Service\Social\Social\Pass\ReplyNode;
 
@@ -44,6 +45,13 @@ final readonly class BlueskyThreadReplies
         }
 
         return $this->buildNodes($thread->nodes('replies'), AtPostUri::parseAuthority($postAddress));
+    }
+
+    public function parseParent(string $answer): ?string
+    {
+        return BlueskyPostView::parseParentUrl(
+            JsonNodeModel::fromValue(json_decode($answer, true))->node('thread')->node('post'),
+        );
     }
 
     /**

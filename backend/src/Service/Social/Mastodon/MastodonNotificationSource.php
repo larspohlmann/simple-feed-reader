@@ -193,7 +193,17 @@ final readonly class MastodonNotificationSource implements NotificationSourceInt
     {
         return new ContextReferenceModel(
             answeredId: $kind === SocialNotificationKind::Reply ? $status->string('in_reply_to_id') : null,
+            threadMemberId: self::findThreadMemberId($kind, $status),
         );
+    }
+
+    private static function findThreadMemberId(SocialNotificationKind $kind, JsonNodeModel $status): ?string
+    {
+        if ($kind === SocialNotificationKind::Quote) {
+            return null;
+        }
+
+        return $status->string('in_reply_to_id') === null ? null : $status->string('id');
     }
 
     private static function buildContext(SocialNotificationKind $kind, JsonNodeModel $status): NotificationContext

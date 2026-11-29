@@ -45,4 +45,10 @@ final readonly class NotificationPostKeys
     {
         return clone($this, ['answeredHash' => $answeredHash]);
     }
+
+    #[\NoDiscard]
+    public function withRoot(?string $rootHash): self
+    {
+        return clone($this, ['rootHash' => $rootHash]);
+    }
 }

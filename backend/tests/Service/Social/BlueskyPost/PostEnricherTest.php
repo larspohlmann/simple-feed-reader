@@ -149,6 +149,37 @@ final class PostEnricherTest extends DbTestCase
         self::assertSame([], $this->rowsOf([$entry]));
     }
 
+    public function testAReplyKeepsTheWebAddressOfThePostItAnswers(): void
+    {
+        $post = self::postView('self-thread', 0);
+        \assert(\is_array($post['record']));
+        $post['record']['reply'] = [
+            'root' => ['uri' => 'at://did:plc:bob/app.bsky.feed.post/root'],
+            'parent' => ['uri' => 'at://did:plc:bob/app.bsky.feed.post/parent'],
+        ];
+        $this->appView->knowsPost($post);
+        $entry = $this->queuedEntry(self::TECHPRESSO, '<p>Apple has updated.</p>');
+        $this->entityManager->flush();
+
+        $this->enricher()->enrich($this->feed);
+
+        self::assertSame(
+            'https://bsky.app/profile/did:plc:bob/post/parent',
+            $this->reload($entry)->getDiscussion()->replyParent,
+        );
+    }
+
+    public function testAPostThatAnswersNoneKeepsNoParent(): void
+    {
+        $this->appView->knowsPost(self::postView('self-thread', 0));
+        $entry = $this->queuedEntry(self::TECHPRESSO, '<p>Apple has updated.</p>');
+        $this->entityManager->flush();
+
+        $this->enricher()->enrich($this->feed);
+
+        self::assertNull($this->reload($entry)->getDiscussion()->replyParent);
+    }
+
     public function testACardedPostWithRepliesStillGetsItsCardFirst(): void
     {
         $post = self::postView('external', 2);

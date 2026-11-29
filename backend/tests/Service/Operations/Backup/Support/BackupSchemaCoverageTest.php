@@ -360,6 +360,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
                 . 'while its feed still lists the post; a restored one would be stale before the reader saw it.',
             'discussion.homeUrl' => 'A Lemmy post\'s address on the instance of the account that fetched it (#2496); '
                 . 'the next timeline refresh writes it again.',
+            'discussion.replyParent' => 'The post a social post answers (#2657), which keeps it out of For you; '
+                . 'a timeline refresh writes it again, and For you reads only recent entries.',
             'discussion.selfReplyCount' => 'The length of the thread whose replies, ThreadPost rows, stay out of '
                 . 'the file (#2269); a restored article shows its root post alone.',
             'canonicalItem' => 'The shared row of a social post\'s copies (#2404), which the file does not carry; '

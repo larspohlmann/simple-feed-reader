@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\YourStream\Pass;
 
-use App\Entity\YourStreamTuning;
 use App\Repository\YourStreamStateRepository;
 use App\Repository\YourStreamWordRepository;
 use App\Service\Curation\YourStream\Model\YourStreamMatchModel;
@@ -34,11 +33,7 @@ final readonly class YourStreamMarkGroupWalk implements MarkGroupWalkInterface
 
     public function joinGroup(array $group): void
     {
-        $tunings = $this->states->findStreamTunings($group);
-        $streaming = array_keys(
-            array_filter($tunings, static fn (YourStreamTuning $tuning): bool => $tuning->isEnabled()),
-        );
-        $this->pass->join($this->words->findStrengthsForUsers($streaming), $tunings);
+        $this->pass->join($this->words->findStrengthsForUsers($group), $this->states->findStreamTunings($group));
     }
 
     public function matchChunk(array $chunk): array
