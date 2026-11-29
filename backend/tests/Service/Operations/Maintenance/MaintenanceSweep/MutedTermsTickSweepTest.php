@@ -14,9 +14,9 @@ use App\Service\Library\Mute\MutedTermBackfill;
 use App\Service\Operations\Maintenance\MaintenanceSweep\MutedTermsTickSweep;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
-use App\Tests\Support\ElevenSecondsPerReadClock;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\TickingClock;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Clock\MockClock;
 
@@ -59,7 +59,7 @@ final class MutedTermsTickSweepTest extends DbTestCase
     {
         $term = $this->seedTermWithCeiling(5000);
 
-        $this->sweep(new ElevenSecondsPerReadClock($this->clock))->run($this->clock->now()->modify('+1 minute'));
+        $this->sweep(new TickingClock($this->clock->now(), 11))->run($this->clock->now()->modify('+1 minute'));
 
         self::assertSame(MutedTermBackfill::ID_SPAN, $this->reloadMark($term));
     }
