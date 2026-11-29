@@ -78,6 +78,32 @@ final class IngestedEntryFactoryTest extends TestCase
         self::assertSame('2026-09-21 12:00:00', $entry->getEffectiveDate()->format('Y-m-d H:i:s'));
     }
 
+    public function testAReplyKeepsItsParent(): void
+    {
+        $parsed = self::item()->withReplyParent('https://mastodon.example/@bob/100');
+
+        self::assertSame('https://mastodon.example/@bob/100', $this->createFrom($parsed)->getDiscussion()->replyParent);
+    }
+
+    public function testAnItemThatAnswersNoneKeepsNoParent(): void
+    {
+        self::assertNull($this->createFrom(self::item())->getDiscussion()->replyParent);
+    }
+
+    private static function item(): ParsedEntryModel
+    {
+        return new ParsedEntryModel('g-3', null, Headline::fromFeed('Title'), null, null, '<p>Agreed</p>', null);
+    }
+
+    private function createFrom(ParsedEntryModel $parsed): Entry
+    {
+        return $this->factory()->create(
+            new Feed('https://example.com/feed'),
+            new IncomingEntryModel($parsed, hash('sha256', 'g-3'), null),
+            self::context(),
+        );
+    }
+
     public function testStoresTheUrlWithoutTrackingParameters(): void
     {
         self::assertSame(
@@ -93,12 +119,8 @@ final class IngestedEntryFactoryTest extends TestCase
 
     private function entryAt(string $url): Entry
     {
-        $parsed = new ParsedEntryModel('g-3', $url, Headline::fromFeed('Title'), null, null, '<p>Body</p>', null);
-
-        return $this->factory()->create(
-            new Feed('https://example.com/feed'),
-            new IncomingEntryModel($parsed, hash('sha256', 'g-3'), null),
-            self::context(),
+        return $this->createFrom(
+            new ParsedEntryModel('g-3', $url, Headline::fromFeed('Title'), null, null, '<p>Body</p>', null),
         );
     }
 

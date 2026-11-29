@@ -220,6 +220,18 @@ final class RefreshStoredEntriesTest extends DbTestCase
         self::assertSame(self::HOME_POST, $entry->getDiscussion()->homeUrl);
     }
 
+    public function testRefreshFillsTheReplyParentOfAStoredEntry(): void
+    {
+        $feed = $this->feed();
+        $entry = $this->storedAccountPost($feed);
+        $reply = self::accountPostAt(null)->entries[0]->withReplyParent('https://mastodon.example/@bob/100');
+
+        $this->refresher()->refreshStoredEntries($feed, new ParsedFeedModel('T', null, null, null, [$reply]));
+        $this->entityManager->flush();
+
+        self::assertSame('https://mastodon.example/@bob/100', $entry->getDiscussion()->replyParent);
+    }
+
     private function storedAccountPost(Feed $feed): Entry
     {
         $this->ingestor()->ingest($feed, self::accountPostAt(null), self::context());

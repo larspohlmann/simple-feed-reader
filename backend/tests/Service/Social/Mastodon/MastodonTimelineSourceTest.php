@@ -24,11 +24,13 @@ use App\Tests\Support\SocialApiWiring;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 final class MastodonTimelineSourceTest extends TestCase
 {
     private const string HOME = 'GET https://mastodon.example/api/v1/timelines/home?limit=40';
+    private const string STATUSES = 'GET https://mastodon.example/api/v1/statuses?';
 
     /** @return iterable<string, array{string}> */
     public static function foreignListIds(): iterable
@@ -303,9 +305,123 @@ final class MastodonTimelineSourceTest extends TestCase
         $this->pageOf(self::answered($body));
     }
 
+    public function testRepliesWhoseParentsAreOffThePageAreAskedForTheirParentsInOneRequest(): void
+    {
+        $http = new RoutedHttpClient([self::STATUSES . 'id[]=99&id[]=98' => self::json([
+            ['id' => '99', 'url' => 'https://other.example/@carol/9'],
+            ['id' => '98', 'url' => 'https://other.example/@carol/8'],
+        ])]);
+
+        $page = $this->homePageOf($http, [self::selfReplyStatus('101', '99'), self::selfReplyStatus('102', '98')]);
+
+        self::assertSame(['https://other.example/@carol/9', 'https://other.example/@carol/8'], self::parentsOf($page));
+        self::assertSame([], $page->unresolvedReplyParents);
+        self::assertCount(1, $http->requests);
+    }
+
+    public function testRepliesToOneParentAskForItOnce(): void
+    {
+        $http = new RoutedHttpClient([self::STATUSES . 'id[]=99' => self::json([
+            ['id' => '99', 'url' => 'https://other.example/@carol/9'],
+        ])]);
+
+        $page = $this->homePageOf($http, [self::selfReplyStatus('101', '99'), self::selfReplyStatus('102', '99')]);
+
+        self::assertSame(['https://other.example/@carol/9', 'https://other.example/@carol/9'], self::parentsOf($page));
+    }
+
+    public function testAPageWithoutRepliesAsksForNoParent(): void
+    {
+        $http = new RoutedHttpClient([]);
+
+        $this->homePageOf($http, [['in_reply_to_id' => null] + self::selfReplyStatus('101', '99')]);
+
+        self::assertSame([], $http->requests);
+    }
+
+    public function testAParentTheServerLeavesOutKeepsItsId(): void
+    {
+        $http = new RoutedHttpClient([self::STATUSES . 'id[]=99&id[]=98' => self::json([
+            ['id' => '98', 'url' => 'https://other.example/@carol/8'],
+        ])]);
+
+        $page = $this->homePageOf($http, [self::selfReplyStatus('101', '99'), self::selfReplyStatus('102', '98')]);
+
+        self::assertSame(['99', 'https://other.example/@carol/8'], self::parentsOf($page));
+        self::assertSame(['https://mastodon.example/users/bob/statuses/101' => '99'], $page->unresolvedReplyParents);
+    }
+
+    public function testAThrottledLookupKeepsEveryId(): void
+    {
+        $http = new RoutedHttpClient([
+            self::STATUSES . 'id[]=99' => new MockResponse('{}', ['http_code' => Response::HTTP_TOO_MANY_REQUESTS]),
+        ]);
+
+        $page = $this->homePageOf($http, [self::selfReplyStatus('101', '99')]);
+
+        self::assertSame(['99'], self::parentsOf($page));
+    }
+
+    public function testAParentOnThePageIsNotAskedFor(): void
+    {
+        $http = new RoutedHttpClient([self::STATUSES . 'id[]=50' => self::json([])]);
+
+        $page = $this->homePageOf($http, [self::selfReplyStatus('101', '100'), self::selfReplyStatus('100', '50')]);
+
+        self::assertSame('https://mastodon.example/@bob/100', $page->parsed->entries[0]->discussion->replyParent);
+        self::assertSame(['https://mastodon.example/api/v1/statuses?id[]=50'], $http->requestedUrls());
+    }
+
+    /** @return list<?string> */
+    private static function parentsOf(TimelinePageModel $page): array
+    {
+        return array_map(
+            static fn (ParsedEntryModel $entry): ?string => $entry->discussion->replyParent,
+            $page->parsed->entries,
+        );
+    }
+
+    /** @param list<array<string, mixed>> $statuses */
+    private function homePageOf(RoutedHttpClient $http, array $statuses): TimelinePageModel
+    {
+        $source = $this->source($http);
+        $home = self::socialFeed(SocialFeedKind::Home, '');
+        $outcome = self::answered(json_encode($statuses, \JSON_THROW_ON_ERROR));
+
+        return $source->buildPage($home, [$source->accepted($home, $outcome)]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function selfReplyStatus(string $id, string $parentId): array
+    {
+        return [
+            'id' => $id,
+            'uri' => 'https://mastodon.example/users/bob/statuses/' . $id,
+            'url' => 'https://mastodon.example/@bob/' . $id,
+            'created_at' => '2026-10-12T10:00:00Z',
+            'content' => '<p>And another thing</p>',
+            'in_reply_to_id' => $parentId,
+            'in_reply_to_account_id' => '7',
+            'account' => [
+                'id' => '7',
+                'acct' => 'bob',
+                'display_name' => 'Bob',
+                'url' => 'https://mastodon.example/@bob',
+            ],
+        ];
+    }
+
+    /** @param list<array<string, mixed>> $statuses */
+    private static function json(array $statuses): MockResponse
+    {
+        return new MockResponse(json_encode($statuses, \JSON_THROW_ON_ERROR));
+    }
+
     private function pageOf(FetchOutcomeModel $outcome): TimelinePageModel
     {
-        $source = $this->source(new RoutedHttpClient([]));
+        $source = $this->source(RoutedHttpClient::answering(
+            static fn (): MockResponse => new MockResponse('{}', ['http_code' => Response::HTTP_NOT_FOUND]),
+        ));
         $home = self::socialFeed(SocialFeedKind::Home, '');
 
         return $source->buildPage($home, [$source->accepted($home, $outcome)]);
@@ -324,10 +440,7 @@ final class MastodonTimelineSourceTest extends TestCase
     {
         $client = $http->client();
 
-        return new MastodonTimelineSource(
-            SocialApiWiring::mastodonAccountApi($client),
-            SocialApiWiring::mastodonSearchSource($client, SocialApiWiring::searchAnswers($client, new ArrayAdapter())),
-        );
+        return SocialApiWiring::mastodonTimelineSource($http->client(), new ArrayAdapter());
     }
 
     private static function socialFeed(SocialFeedKind $kind, string $remoteId): SocialFeed

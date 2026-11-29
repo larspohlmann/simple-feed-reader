@@ -63,7 +63,41 @@ final class MastodonTimelinePage
             self::buildKnownShares($postsByGuid),
             self::pickNewestId($statuses),
         )
-            ->withSelfReplies($selfReplies);
+            ->withSelfReplies($selfReplies)
+            ->withUnresolvedReplyParents(self::collectReplyParentIds($entries))
+            ->withReplyParents(self::collectParentUrlsOnPage($entries, $byId));
+    }
+
+    /**
+     * @param list<ParsedEntryModel> $entries
+     *
+     * @return array<string, string> the server's id of each reply's parent, by entry guid
+     */
+    private static function collectReplyParentIds(array $entries): array
+    {
+        $parentIds = [];
+        foreach ($entries as $entry) {
+            if (null !== $entry->discussion->replyParent) {
+                $parentIds[$entry->guid] = $entry->discussion->replyParent;
+            }
+        }
+
+        return $parentIds;
+    }
+
+    /**
+     * @param list<ParsedEntryModel>       $entries
+     * @param array<string, JsonNodeModel> $byId
+     *
+     * @return array<string, string> each reply's parent web address, by entry guid, where the page holds the parent
+     */
+    private static function collectParentUrlsOnPage(array $entries, array $byId): array
+    {
+        return array_filter(array_map(
+            static fn (string $parentId): ?string
+                => isset($byId[$parentId]) ? MastodonStatusUrl::resolveUrl($byId[$parentId]) : null,
+            self::collectReplyParentIds($entries),
+        ));
     }
 
     /**

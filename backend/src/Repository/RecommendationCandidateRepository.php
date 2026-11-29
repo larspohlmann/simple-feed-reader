@@ -97,6 +97,7 @@ final readonly class RecommendationCandidateRepository
             EntryLikeDql::existsOnJoinedState($aliases),
         ));
         $inner->andWhere(\sprintf('%s.dates.effectiveDate >= :since', $aliases->entry));
+        $inner->andWhere(\sprintf('%s.discussion.replyParent IS NULL', $aliases->entry));
     }
 
     private function candidateQueryBuilder(int $userId): QueryBuilder

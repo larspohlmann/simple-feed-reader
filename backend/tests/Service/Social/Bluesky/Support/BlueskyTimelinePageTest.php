@@ -221,6 +221,28 @@ final class BlueskyTimelinePageTest extends TestCase
         self::assertCount(1, BlueskyTimelinePage::fromItems([$item], self::ALICE)->parsed->entries);
     }
 
+    public function testAReplyNamesItsParentsWebAddress(): void
+    {
+        $account = ['did' => self::ALICE, 'viewer' => []];
+        $item = self::item(['reply' => self::replyBetween($account, $account)], ['record' => [
+            'text' => 'Agreed',
+            'createdAt' => '2026-10-12T10:00:00+02:00',
+            'reply' => ['root' => ['uri' => self::ROOT_URI], 'parent' => ['uri' => self::PARENT_URI]],
+        ]]);
+
+        self::assertSame(
+            'https://bsky.app/profile/did:plc:bob/post/3parent',
+            BlueskyTimelinePage::fromItems([$item], self::ALICE)->parsed->entries[0]->discussion->replyParent,
+        );
+    }
+
+    public function testAPostThatAnswersNoneNamesNoParent(): void
+    {
+        $entry = BlueskyTimelinePage::fromItems([self::item()], self::ALICE)->parsed->entries[0];
+
+        self::assertNull($entry->discussion->replyParent);
+    }
+
     public function testAnItemWithoutAPostUriIsSkipped(): void
     {
         $item = JsonNodeModel::fromValue(['post' => ['record' => ['text' => 'orphan']]]);

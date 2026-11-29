@@ -62,6 +62,11 @@ final readonly class BlueskyReplyThreadSource implements ReplyThreadSourceInterf
         return $this->replies->parseReplies($address, $answer);
     }
 
+    public function parseParent(string $answer): ?string
+    {
+        return $this->replies->parseParent($answer);
+    }
+
     public function buildSelfReply(JsonNodeModel $post): EntryCommentModel
     {
         return $this->replies->buildSelfReply($post);

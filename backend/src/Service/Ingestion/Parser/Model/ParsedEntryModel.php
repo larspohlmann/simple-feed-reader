@@ -65,6 +65,12 @@ final readonly class ParsedEntryModel
     }
 
     #[\NoDiscard]
+    public function withReplyParent(?string $replyParent): self
+    {
+        return clone($this, ['discussion' => $this->discussion->withReplyParent($replyParent)]);
+    }
+
+    #[\NoDiscard]
     public function withLinkedUrl(?string $linkedUrl): self
     {
         return clone($this, ['linkedUrl' => $linkedUrl]);
