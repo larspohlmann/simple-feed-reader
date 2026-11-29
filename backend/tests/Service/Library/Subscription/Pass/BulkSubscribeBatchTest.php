@@ -53,6 +53,19 @@ final class BulkSubscribeBatchTest extends TestCase
         self::assertSame(1, $batch->result()->imported);
     }
 
+    public function testOnlyTheStoredFeedsAreListedOnceEach(): void
+    {
+        $batch = $this->batch(5);
+        $stored = new Feed('https://stored.example.com/rss.xml');
+        (new \ReflectionProperty($stored, 'id'))->setValue($stored, 7);
+
+        $batch->rememberStoredFeed($stored);
+        $batch->rememberStoredFeed($stored);
+
+        self::assertSame([7], $batch->storedFeedIds());
+        self::assertSame([], $this->batch(5)->storedFeedIds());
+    }
+
     public function testATagCreatedHereIsReportedWithTheResult(): void
     {
         $batch = $this->batch(5);

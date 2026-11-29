@@ -78,7 +78,7 @@ final readonly class BulkSubscriber
         }
 
         $this->entityManager->flush();
-        $this->mutedTermBackfill->matchFeedsForUser($batch->user->requireId(), $batch->subscribedFeedIds());
+        $this->mutedTermBackfill->matchFeedsForUser($batch->user->requireId(), $batch->storedFeedIds());
 
         return $batch->result();
     }
@@ -130,6 +130,9 @@ final readonly class BulkSubscriber
         $subscription = $this->persistSubscription($batch, $feed ?? $this->persistNewFeed($item));
         $batch->tag($subscription, $item);
         $batch->recordSubscribed($url, $subscription);
+        if (null !== $feed) {
+            $batch->rememberStoredFeed($feed);
+        }
     }
 
     private function isSubscribedTo(User $user, ?Feed $feed): bool

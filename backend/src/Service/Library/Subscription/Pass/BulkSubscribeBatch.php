@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Subscription\Pass;
 
+use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
@@ -17,6 +18,9 @@ final class BulkSubscribeBatch
 
     /** @var array<string, Subscription> keyed by the item's feed URL: a URL listed twice subscribes once */
     private array $subscriptionsByUrl = [];
+
+    /** @var array<int, true> keyed by id: the feeds of the batch stored before it, which may hold entries already */
+    private array $storedFeedIds = [];
 
     /** @var array<string, Tag> keyed by lowercased name: items naming one tag share one unflushed row */
     private array $tagsByName = [];
@@ -79,15 +83,15 @@ final class BulkSubscribeBatch
         };
     }
 
-    /** @return list<int> each feed of the batch once; call it after the flush, when a new feed has its id */
-    public function subscribedFeedIds(): array
+    /** @return list<int> */
+    public function storedFeedIds(): array
     {
-        $feedIds = [];
-        foreach ($this->subscriptionsByUrl as $subscription) {
-            $feedIds[$subscription->getFeed()->requireId()] = true;
-        }
+        return array_keys($this->storedFeedIds);
+    }
 
-        return array_keys($feedIds);
+    public function rememberStoredFeed(Feed $feed): void
+    {
+        $this->storedFeedIds[$feed->requireId()] = true;
     }
 
     public function recordSubscribed(string $url, Subscription $subscription): void

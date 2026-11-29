@@ -734,6 +734,23 @@ final class BulkSubscriberTest extends DbTestCase
         self::assertSame($matching->requireId(), $rows[0]->getEntry()->requireId());
     }
 
+    public function testBulkSubscribeWalksNoEntriesOfAFeedItCreated(): void
+    {
+        $this->persistFeed('https://shared.example.com/rss.xml');
+        $alice = $this->user('alice@example.com');
+        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->subscriber()->subscribeAll($alice, [
+            new BulkSubscribeItemModel('https://shared.example.com/rss.xml', 'Shared'),
+            new BulkSubscribeItemModel('https://fresh.example.com/rss.xml', 'Fresh'),
+        ]);
+
+        self::assertCount(1, $recorder->queriesMatching('WHERE e0_.feed_id = ? AND e0_.id > ?'));
+    }
+
     public function testBulkSubscribeReadsTheTermsOnceAndWalksEachFeedsOwnEntries(): void
     {
         $alice = $this->user('alice@example.com');
