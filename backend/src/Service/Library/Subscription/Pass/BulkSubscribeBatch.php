@@ -7,6 +7,7 @@ namespace App\Service\Library\Subscription\Pass;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
+use App\Service\Library\Subscription\Model\BulkSkipReason;
 use App\Service\Library\Subscription\Model\BulkSubscribeItemModel;
 use App\Service\Library\Subscription\Model\BulkSubscribeResultModel;
 
@@ -69,19 +70,13 @@ final class BulkSubscribeBatch
         $this->result = $this->result->with(tagsCreated: [$tag]);
     }
 
-    public function countInvalid(): void
+    public function countSkipped(BulkSkipReason $reason): void
     {
-        $this->result = $this->result->with(invalid: 1);
-    }
-
-    public function countAlreadySubscribed(): void
-    {
-        $this->result = $this->result->with(alreadySubscribed: 1);
-    }
-
-    public function countOverLimit(): void
-    {
-        $this->result = $this->result->with(skippedOverLimit: 1);
+        $this->result = match ($reason) {
+            BulkSkipReason::Invalid => $this->result->with(invalid: 1),
+            BulkSkipReason::AlreadySubscribed => $this->result->with(alreadySubscribed: 1),
+            BulkSkipReason::OverLimit => $this->result->with(skippedOverLimit: 1),
+        };
     }
 
     public function recordSubscribed(string $url, Subscription $subscription): void

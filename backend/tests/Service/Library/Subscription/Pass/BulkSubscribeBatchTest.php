@@ -8,6 +8,7 @@ use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\Tag;
 use App\Entity\User;
+use App\Service\Library\Subscription\Model\BulkSkipReason;
 use App\Service\Library\Subscription\Pass\BulkSubscribeBatch;
 use App\Service\Library\Subscription\Pass\BulkSubscribePositions;
 use App\Service\Library\Subscription\Pass\BulkSubscribeTagTree;
@@ -27,10 +28,10 @@ final class BulkSubscribeBatchTest extends TestCase
     {
         $batch = $this->batch(5);
 
-        $batch->countInvalid();
-        $batch->countAlreadySubscribed();
-        $batch->countAlreadySubscribed();
-        $batch->countOverLimit();
+        $batch->countSkipped(BulkSkipReason::Invalid);
+        $batch->countSkipped(BulkSkipReason::AlreadySubscribed);
+        $batch->countSkipped(BulkSkipReason::AlreadySubscribed);
+        $batch->countSkipped(BulkSkipReason::OverLimit);
 
         self::assertSame(1, $batch->result()->invalid);
         self::assertSame(2, $batch->result()->alreadySubscribed);
