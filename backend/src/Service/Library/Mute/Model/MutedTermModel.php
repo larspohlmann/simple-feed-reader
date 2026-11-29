@@ -7,6 +7,7 @@ namespace App\Service\Library\Mute\Model;
 use App\Entity\MutedTerm;
 use App\Enum\MutedTermKind;
 use App\Service\Library\Mute\Support\MutedTermText;
+use App\Service\Social\AuthorHandle\Model\AuthorHandleModel;
 
 final readonly class MutedTermModel
 {

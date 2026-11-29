@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Lemmy\Support;
 
-use App\Service\Library\Mute\Model\AuthorHandleModel;
+use App\Service\Social\AuthorHandle\Model\AuthorHandleModel;
 
 final class LemmyProfileUrl
 {

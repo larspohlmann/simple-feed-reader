@@ -259,7 +259,7 @@ may run either way (`Ingest → Reader` and `LinkCard → Ingest` both cross `In
 | `Ingestion` (feed to entries) | Feed, Parser, Category, Scraper, Ingest, Refresh, Retention |
 | `Content` (what an entry shows) | Reader, ReaderAudit, LinkCard, Comments, Transcript, Chapter |
 | `Library` (the user's own state) | Subscription, SubscriptionHistory, Tag, Reading, SavedPosts, Search, Opml, EntryList |
-| `Social` | Social, Publishing, Notification, Completion, Share, BlueskyPost, Bluesky, Mastodon, Lemmy |
+| `Social` | Social, Publishing, Notification, Completion, Share, BlueskyPost, AuthorHandle, Bluesky, Mastodon, Lemmy |
 | `Curation` | Recommendation, Ai, StoryAi, Trending, YourStream |
 | `Identity` | Account, Auth, OAuth, Passkey |
 | `Operations` | Admin, Backup, Maintenance, SelfUpdate, Version, Grafana, Logging, ClientError, Settings, Worker, Queue |
@@ -297,6 +297,9 @@ So `Service/Curation/Recommendation/Llm` holds the LLM engine, which depends on 
   a post says and how it goes out (a reply, a quote, a shared link or a post of text alone, all through one
   `publish()`), on top of `Social/Social`, which never names it: deleting a post stays in
   `Social/Social` (`PostDeleterInterface`).
+- **A network user's handle is its own leaf** (#2667). `Social/AuthorHandle` reads `name@instance` from a profile
+  URL through each network's keyed `AuthorHandleRuleInterface` and names no other module, so muting, the network
+  modules and `src/Http` all point down at it.
 
 Enforced by `ServiceModuleCycleRule` and `ServiceModuleBoundaryRule`, both in `backend/tests/PhpStan/` and run by
 `composer stan`. A collector records every `App\Service` name a module's code mentions (imports, class names and

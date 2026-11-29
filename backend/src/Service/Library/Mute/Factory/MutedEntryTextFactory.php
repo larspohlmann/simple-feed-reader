@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Service\Library\Mute\Factory;
 
 use App\Enum\MutedTermKind;
-use App\Service\Library\Mute\AuthorHandles;
 use App\Service\Library\Mute\Model\MatchableEntryModel;
 use App\Service\Library\Mute\Model\MutedEntryTextModel;
 use App\Service\Library\Mute\Model\MutedTermModel;
 use App\Service\Library\Mute\Support\MutedTermText;
+use App\Service\Social\AuthorHandle\AuthorHandles;
 
 final readonly class MutedEntryTextFactory
 {

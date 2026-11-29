@@ -17,7 +17,7 @@ use App\Service\Foundation\Text\Support\EntryExcerpt;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Foundation\Url\Support\FeedWebsite;
 use App\Service\Foundation\Url\Support\YouTubeUrl;
-use App\Service\Library\Mute\AuthorHandles;
+use App\Service\Social\AuthorHandle\AuthorHandles;
 
 /**
  * Three shapes off one row: listRow() drops contentHtml for a plain-text

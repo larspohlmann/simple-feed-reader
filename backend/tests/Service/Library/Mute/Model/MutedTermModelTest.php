@@ -7,9 +7,9 @@ namespace App\Tests\Service\Library\Mute\Model;
 use App\Entity\MutedTerm;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
-use App\Service\Library\Mute\Model\AuthorHandleModel;
 use App\Service\Library\Mute\Model\MutedEntryTextModel;
 use App\Service\Library\Mute\Model\MutedTermModel;
+use App\Service\Social\AuthorHandle\Model\AuthorHandleModel;
 use PHPUnit\Framework\TestCase;
 
 final class MutedTermModelTest extends TestCase
