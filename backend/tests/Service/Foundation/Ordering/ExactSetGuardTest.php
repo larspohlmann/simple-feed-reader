@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Library\Tag;
+namespace App\Tests\Service\Foundation\Ordering;
 
 use App\Exception\InvalidSelectionException;
-use App\Service\Library\Tag\ExactSetGuard;
+use App\Service\Foundation\Ordering\ExactSetGuard;
 use PHPUnit\Framework\TestCase;
 
 final class ExactSetGuardTest extends TestCase
