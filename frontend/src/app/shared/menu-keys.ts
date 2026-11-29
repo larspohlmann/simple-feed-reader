@@ -6,6 +6,12 @@ export const TOOLBAR_MENU_POSITIONS: ConnectedPosition[] = [
   { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 },
 ];
 
+/** A popover menu beside its corner disc, bottoms aligned so it grows upward, on whichever side has room. */
+export const CORNER_MENU_POSITIONS: ConnectedPosition[] = [
+  { originX: 'end', originY: 'bottom', overlayX: 'start', overlayY: 'bottom', offsetX: 6 },
+  { originX: 'start', originY: 'bottom', overlayX: 'end', overlayY: 'bottom', offsetX: -6 },
+];
+
 export const MENU_VIEWPORT_MARGIN = 8;
 
 /** Steps focus through the role=menu the key was pressed in. */

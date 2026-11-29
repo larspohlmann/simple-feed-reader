@@ -70,6 +70,16 @@ describe('LabelMenu', () => {
     expect(sheet.open).not.toHaveBeenCalled();
   });
 
+  it('opens the panel beside a corner trigger too, as a popover on a fine pointer', () => {
+    const menu = TestBed.inject(LabelMenu);
+
+    menu.openBeside(anEntry(), anchor, handler());
+
+    expect(panel()).not.toBeNull();
+    expect(menu.isOpenAt(anchor)).toBe(true);
+    expect(sheet.open).not.toHaveBeenCalled();
+  });
+
   it('closes the popover on Escape and gives focus back to the trigger', () => {
     TestBed.inject(LabelMenu).open(anEntry(), anchor, handler());
 
@@ -125,6 +135,13 @@ describe('LabelMenu', () => {
         ['Home', false],
         ['Work', true],
       ]);
+    });
+
+    it('opens the action sheet from a corner trigger too', () => {
+      TestBed.inject(LabelMenu).openBeside(anEntry(), anchor, handler());
+
+      expect(panel()).toBeNull();
+      expect(sheet.open).toHaveBeenCalledTimes(1);
     });
 
     it('attaches or detaches through the handler on a toggle', () => {

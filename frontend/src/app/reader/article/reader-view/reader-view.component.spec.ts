@@ -29,6 +29,7 @@ import { ImageProxyService, ProxyOutcome } from '../../../shared/proxied-image/i
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { EntryStateActions } from '../../shell/entry-state-actions.service';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
+import { LabelMenu } from '../../labels/label-menu.service';
 import { PreviewProgress } from '../../link-card/preview-progress';
 import { aThreadPost } from '../../../../testing/thread-testing';
 import { aLinkCard, aQuotedPost, anEntry, anEntryComment } from '../../../../testing/entry-testing';
@@ -1235,6 +1236,45 @@ describe('ReaderViewComponent', () => {
 
       expect(entryActions.keep).toHaveBeenCalledTimes(1);
       expect(entryActions.favorite).toHaveBeenCalledTimes(1);
+    });
+
+    describe('the label disc (#2643)', () => {
+      const labelDisc = (element: HTMLElement) =>
+        element.querySelector<HTMLButtonElement>('.corner-actions .corner-label');
+
+      it('shows no label disc while the entry is neither kept nor a favourite', () => {
+        expect(labelDisc(mount(entry()).nativeElement as HTMLElement)).toBeNull();
+      });
+
+      it('follows the favourite disc once the entry is kept, off while it carries no label', () => {
+        const element = mount(entry({ isKept: true })).nativeElement as HTMLElement;
+
+        const buttons = [...element.querySelectorAll<HTMLButtonElement>('.corner-actions button')];
+        const disc = labelDisc(element)!;
+        expect(buttons.indexOf(disc)).toBe(buttons.length - 1);
+        expect(buttons[buttons.length - 2].getAttribute('aria-label')).toBe('Favorite');
+        expect(disc.getAttribute('aria-haspopup')).toBe('menu');
+        expect(disc.classList).not.toContain('on');
+      });
+
+      it('fills once the entry carries a label', () => {
+        const element = mount(entry({ isFavorite: true, labels: [{ id: 1, name: 'Home' }] }))
+          .nativeElement as HTMLElement;
+
+        expect(labelDisc(element)!.classList).toContain('on');
+        expect(labelDisc(element)!.querySelector('app-icon')!.classList).toContain('filled');
+      });
+
+      it('opens the label menu beside itself', () => {
+        const labelMenu = TestBed.inject(LabelMenu);
+        const openBeside = jest.spyOn(labelMenu, 'openBeside').mockImplementation(() => undefined);
+        const kept = entry({ isKept: true });
+        const disc = labelDisc(mount(kept).nativeElement as HTMLElement)!;
+
+        disc.click();
+
+        expect(openBeside).toHaveBeenCalledWith(kept, disc, expect.anything());
+      });
     });
   });
 
