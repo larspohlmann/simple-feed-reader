@@ -257,14 +257,14 @@ final class EntryListRowEnricherTest extends DbTestCase
             'entry_label',
             'saved_search_entry',
             'link_card',
-            'FROM thread_post',
+            'thread_post',
             'share_enrichment',
             'saved_entry_origin',
-            'FROM social_account',
+            'social_account',
             'lemmy_post',
         ];
         foreach ($tables as $table) {
-            self::assertCount(1, $recorder->queriesMatching($table), $table . ":\n" . $queries);
+            self::assertCount(1, $recorder->queriesSelectingFrom($table), $table . ":\n" . $queries);
         }
     }
 
@@ -409,7 +409,7 @@ final class EntryListRowEnricherTest extends DbTestCase
 
         self::assertSame(8, $singleCount);
         self::assertCount($singleCount, $recorder->queries(), implode("\n", $recorder->queries()));
-        self::assertCount(1, $recorder->queriesMatching('social_like'));
+        self::assertCount(1, $recorder->queriesSelectingFrom('social_like'));
     }
 
     public function testAPageOfPlainArticlesLooksUpNoSocialAccounts(): void
@@ -418,8 +418,8 @@ final class EntryListRowEnricherTest extends DbTestCase
 
         $this->enrich([$this->row($this->entry('plain-one')), $this->row($this->entry('plain-two'))]);
 
-        self::assertSame([], $recorder->queriesMatching('social_account'));
-        self::assertSame([], $recorder->queriesMatching('social_like'));
+        self::assertSame([], $recorder->queriesSelectingFrom('social_account'));
+        self::assertSame([], $recorder->queriesSelectingFrom('social_like'));
     }
 
     public function testAPageWithAPostLooksUpTheSocialAccountsOnce(): void
@@ -429,8 +429,8 @@ final class EntryListRowEnricherTest extends DbTestCase
 
         $this->enrich([$this->row($post), $this->row($this->entry('plain-three'))]);
 
-        self::assertCount(1, $recorder->queriesMatching('social_account'));
-        self::assertSame([], $recorder->queriesMatching('social_like'));
+        self::assertCount(1, $recorder->queriesSelectingFrom('social_account'));
+        self::assertSame([], $recorder->queriesSelectingFrom('social_like'));
     }
 
     public function testALemmyPostCarriesTheReadersStoredVote(): void
@@ -501,8 +501,8 @@ final class EntryListRowEnricherTest extends DbTestCase
 
         $this->enrich($rows);
 
-        self::assertCount(1, $recorder->queriesMatching('discussion_vote'));
-        self::assertCount(1, $recorder->queriesMatching('social_account'));
+        self::assertCount(1, $recorder->queriesSelectingFrom('discussion_vote'));
+        self::assertCount(1, $recorder->queriesSelectingFrom('social_account'));
     }
 
     public function testAPageWithoutLemmyPostsAsksForNoVotes(): void
@@ -512,7 +512,7 @@ final class EntryListRowEnricherTest extends DbTestCase
 
         $rows = $this->enrich([$this->row($this->entry('no-lemmy-here'))]);
 
-        self::assertSame([], $recorder->queriesMatching('discussion_vote'));
+        self::assertSame([], $recorder->queriesSelectingFrom('discussion_vote'));
         self::assertNull($rows[0]->enrichment->lemmy?->myVote);
     }
 
