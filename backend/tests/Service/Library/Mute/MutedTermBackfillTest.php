@@ -257,34 +257,70 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertSame($first->requireId(), $row?->getMutedTerm()->requireId());
     }
 
-    public function testMatchFeedsForUserWalksOnlyTheIdRangeOfTheGivenFeeds(): void
+    public function testMatchFeedsForUserReadsOnlyTheFeedsOwnEntriesOnceForAllTerms(): void
     {
+        $fresh = $this->persistFeed();
         $crowded = $this->persistFeed('https://example.com/crowded.xml');
-        $alice = $this->subscribedUser('alice@example.com', $crowded);
+        $alice = $this->subscribedUser('alice@example.com', $fresh);
+        $this->subscribe($alice, $crowded);
         $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
         $this->persistMutedTerm($alice, MutedTermKind::Words, 'tablet');
+        $oldest = $this->persistEntry($fresh, '(g+) oldest');
         for ($count = 0; $count < 3; ++$count) {
-            $this->persistEntry($crowded, 'Filler');
+            $this->persistEntry($crowded, '(g+) tablet elsewhere');
         }
-        $fresh = $this->persistFeed();
-        $this->subscribe($alice, $fresh);
-        $entry = $this->persistEntryAtId($fresh, '(g+) far above', MutedTermBackfill::ID_SPAN * 50 + 1);
+        $newest = $this->persistEntryAtId($fresh, 'tablet far above', MutedTermBackfill::ID_SPAN * 50 + 1);
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         self::assertInstanceOf(QueryRecorder::class, $recorder);
         $recorder->reset();
 
         $muted = $this->backfill->matchFeedsForUser($alice->requireId(), [$fresh->requireId()]);
 
-        self::assertSame(1, $muted);
-        self::assertCount(2, $recorder->queriesMatching('order by e0_.id'), 'one slice for each of the two terms');
-        self::assertSame([$entry->requireId()], $this->findMutedEntryIds());
+        self::assertSame(2, $muted);
+        self::assertCount(1, $recorder->queriesMatching('order by e0_.id'), 'one batch reads both terms\' entries');
+        self::assertSame([$oldest->requireId(), $newest->requireId()], $this->findMutedEntryIds());
+    }
+
+    public function testMatchFeedsForUserWalksAFeedPastAFullBatch(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        for ($count = 0; $count < MutedTermBackfill::FEED_BATCH_SIZE; ++$count) {
+            $this->entityManager->persist(new Entry(
+                $feed,
+                'filler-' . $count,
+                null,
+                'Filler',
+                new \DateTimeImmutable('2026-11-29 09:00:00'),
+                new \DateTimeImmutable('2026-11-29 09:00:00'),
+            ));
+        }
+        $last = $this->persistEntry($feed, '(g+) past the batch');
+
+        self::assertSame(1, $this->backfill->matchFeedsForUser($alice->requireId(), [$feed->requireId()]));
+        self::assertSame([$last->requireId()], $this->findMutedEntryIds());
+    }
+
+    public function testMatchFeedsForUserWithoutTermsReadsNoEntry(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistEntry($feed, '(g+) unmuted');
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        self::assertSame(0, $this->backfill->matchFeedsForUser($alice->requireId(), [$feed->requireId()]));
+        self::assertSame([], $recorder->queriesMatching('FROM entry '));
     }
 
     private function persistEntryAtId(Feed $feed, string $title, int $id): Entry
     {
         $entry = $this->persistEntry($feed, $title);
         $this->entityManager->getConnection()->executeStatement(
-            'UPDATE entry SET id = ' . $id . ' WHERE id = ' . $entry->requireId(),
+            'UPDATE entry SET id = :moved WHERE id = :persisted',
+            ['moved' => $id, 'persisted' => $entry->requireId()],
         );
         $this->entityManager->clear();
         $moved = $this->entityManager->find(Entry::class, $id);

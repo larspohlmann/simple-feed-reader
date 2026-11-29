@@ -10,6 +10,7 @@ use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Mute\Factory\MutedEntryTextFactory;
+use App\Service\Library\Mute\Model\MatchableEntryModel;
 use App\Service\Library\Mute\Model\MutedEntryRowModel;
 use App\Service\Library\Mute\Model\MutedEntryTextModel;
 use App\Service\Library\Mute\Model\MutedTermModel;
@@ -43,8 +44,12 @@ final readonly class MutedEntryMatcher
         $termsByUser = $this->findTermsByUser(array_values(array_unique(array_merge(...array_values($subscriberIds)))));
         $rows = [];
         foreach ($entries as $entry) {
-            $text = $this->textFactory->fromEntry($entry);
-            foreach ($subscriberIds[$text->feedId] ?? [] as $userId) {
+            $userIds = $subscriberIds[$entry->getFeed()->requireId()] ?? [];
+            if ($userIds === []) {
+                continue;
+            }
+            $text = $this->textFactory->fromMatchableEntry(MatchableEntryModel::fromEntry($entry));
+            foreach ($userIds as $userId) {
                 $row = self::findRow($termsByUser[$userId] ?? [], $text);
                 if (null !== $row) {
                     $rows[] = $row;
@@ -65,7 +70,7 @@ final readonly class MutedEntryMatcher
     }
 
     /**
-     * @param list<Entry> $entries
+     * @param list<MatchableEntryModel> $entries
      *
      * @return int the rows written
      */
@@ -75,7 +80,7 @@ final readonly class MutedEntryMatcher
     }
 
     /**
-     * @param list<Entry> $entries
+     * @param list<MatchableEntryModel> $entries
      *
      * @return int the rows written
      */
@@ -86,16 +91,18 @@ final readonly class MutedEntryMatcher
 
     /**
      * @param list<MutedTermModel> $terms one user's, lowest id first
-     * @param list<Entry> $entries
+     * @param list<MatchableEntryModel> $entries
+     *
+     * @return int the rows written
      */
-    private function matchTerms(array $terms, array $entries): int
+    public function matchTerms(array $terms, array $entries): int
     {
         if ($terms === []) {
             return 0;
         }
         $rows = [];
         foreach ($entries as $entry) {
-            $row = self::findRow($terms, $this->textFactory->fromEntry($entry));
+            $row = self::findRow($terms, $this->textFactory->fromMatchableEntry($entry));
             if (null !== $row) {
                 $rows[] = $row;
             }

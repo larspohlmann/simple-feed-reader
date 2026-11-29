@@ -10,6 +10,7 @@ use App\Entity\MutedEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
+use App\Service\Library\Mute\Model\MatchableEntryModel;
 use App\Service\Library\Mute\Model\MutedTermModel;
 use App\Service\Library\Mute\MutedEntryMatcher;
 use App\Tests\DbTestCase;
@@ -48,6 +49,19 @@ final class MutedEntryMatcherTest extends DbTestCase
             [[$alice->requireId(), $entry->requireId(), $term->requireId()]],
             $this->findMutedRows(),
         );
+    }
+
+    public function testArrivalPassesOverAFeedNobodyMutesAndMatchesTheNextEntry(): void
+    {
+        $quiet = $this->persistFeed('https://example.com/quiet.xml');
+        $feed = $this->persistFeed();
+        $this->subscribedUser('bob@example.com', $quiet);
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
+        $passedOver = $this->persistEntry($quiet, '(g+) unmuted');
+        $entry = $this->persistEntry($feed, '(g+) Neues');
+
+        self::assertSame([$entry->requireId()], $this->matcher->matchArrived([$passedOver, $entry]));
     }
 
     public function testArrivalTakesTheLowestIdMatchingTermAsTheReason(): void
@@ -116,7 +130,7 @@ final class MutedEntryMatcherTest extends DbTestCase
         $bobsTerm = $this->persistMutedTerm($bob, MutedTermKind::Words, '(g+)');
         $entry = $this->persistEntry($feed, '(g+) Neues');
 
-        self::assertSame(1, $this->matcher->matchForUser($bob->requireId(), [$entry]));
+        self::assertSame(1, $this->matcher->matchForUser($bob->requireId(), [MatchableEntryModel::fromEntry($entry)]));
 
         self::assertSame([[$bob->requireId(), $entry->requireId(), $bobsTerm->requireId()]], $this->findMutedRows());
     }
@@ -131,7 +145,7 @@ final class MutedEntryMatcherTest extends DbTestCase
 
         self::assertSame(1, $this->matcher->matchTerm(
             MutedTermModel::fromTerm($term),
-            [$matching, $other],
+            [MatchableEntryModel::fromEntry($matching), MatchableEntryModel::fromEntry($other)],
         ));
 
         self::assertSame([[$alice->requireId(), $matching->requireId(), $term->requireId()]], $this->findMutedRows());

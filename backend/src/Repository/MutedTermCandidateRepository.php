@@ -8,7 +8,8 @@ use App\Entity\Entry;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
-use App\Service\Library\Mute\Model\EntryIdRangeModel;
+use App\Enum\SocialNetwork;
+use App\Service\Library\Mute\Model\MatchableEntryModel;
 use App\Service\Library\Mute\Model\MutedTermSliceModel;
 use App\Service\Library\Search\Support\LikePattern;
 use Doctrine\ORM\EntityManagerInterface;
@@ -28,23 +29,37 @@ final readonly class MutedTermCandidateRepository
     }
 
     /**
-     * @param list<int> $feedIds
+     * The feed's entries after the given id, lowest id first: a keyset walk over the feed's own entries.
      *
-     * @return EntryIdRangeModel|null null when none of the feeds holds an entry
+     * @return list<MatchableEntryModel>
      */
-    public function findEntryIdRange(array $feedIds): ?EntryIdRangeModel
+    public function findFeedEntriesAfter(int $feedId, int $afterEntryId, int $limit): array
     {
-        /** @var array{oldest: int|string|null, newest: int|string|null} $row */
-        $row = $this->entityManager->createQuery(sprintf(
-            'SELECT MIN(entry.id) AS oldest, MAX(entry.id) AS newest FROM %s entry WHERE entry.feed IN (:feedIds)',
-            Entry::class,
-        ))
-            ->setParameter('feedIds', $feedIds)
-            ->getSingleResult();
+        return $this->readMatchable(
+            $this->buildMatchableQuery()
+                ->where('entry.feed = :feed')
+                ->andWhere('entry.id > :after')
+                ->orderBy('entry.id')
+                ->setMaxResults($limit)
+                ->setParameter('feed', $feedId)
+                ->setParameter('after', $afterEntryId),
+        );
+    }
 
-        return null === $row['oldest'] || null === $row['newest']
-            ? null
-            : new EntryIdRangeModel((int) $row['oldest'], (int) $row['newest']);
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return list<MatchableEntryModel>
+     */
+    public function findMatchableEntries(array $entryIds): array
+    {
+        if ([] === $entryIds) {
+            return [];
+        }
+
+        return $this->readMatchable(
+            $this->buildMatchableQuery()->where('entry.id IN (:entryIds)')->setParameter('entryIds', $entryIds),
+        );
     }
 
     /**
@@ -81,14 +96,11 @@ final readonly class MutedTermCandidateRepository
      * The entries of the user's subscribed feeds with an id in the slice, narrowed by the term's prefilter. The
      * prefilter only drops entries that cannot match; the matcher decides the rest.
      *
-     * @return list<Entry> each with its feed loaded
+     * @return list<MatchableEntryModel>
      */
     public function findCandidates(MutedTermSliceModel $slice): array
     {
-        $queryBuilder = $this->entityManager->createQueryBuilder()
-            ->select('entry', 'feed')
-            ->from(Entry::class, 'entry')
-            ->join('entry.feed', 'feed')
+        $queryBuilder = $this->buildMatchableQuery()
             ->where('entry.id > :after')
             ->andWhere('entry.id <= :upTo')
             ->andWhere(sprintf(
@@ -100,15 +112,48 @@ final readonly class MutedTermCandidateRepository
             ->setParameter('after', $slice->afterEntryId)
             ->setParameter('upTo', $slice->upToEntryId)
             ->setParameter('user', $slice->userId);
-        if (null !== $slice->feedIds) {
-            $queryBuilder->andWhere('feed.id IN (:feedIds)')->setParameter('feedIds', $slice->feedIds);
-        }
         $this->applyTermPrefilter($queryBuilder, $slice);
 
-        /** @var list<Entry> $entries */
-        $entries = $queryBuilder->getQuery()->getResult();
+        return $this->readMatchable($queryBuilder);
+    }
 
-        return $entries;
+    private function buildMatchableQuery(): QueryBuilder
+    {
+        return $this->entityManager->createQueryBuilder()
+            ->select(
+                'entry.id AS entryId',
+                'feed.id AS feedId',
+                'entry.headline.title AS title',
+                'entry.text.summary AS summary',
+                'feed.network AS network',
+                'entry.author.profileUrl AS authorUrl',
+            )
+            ->from(Entry::class, 'entry')
+            ->join('entry.feed', 'feed');
+    }
+
+    /** @return list<MatchableEntryModel> */
+    private function readMatchable(QueryBuilder $queryBuilder): array
+    {
+        /**
+         * @var list<array{
+         *     entryId: int|string, feedId: int|string, title: string, summary: ?string,
+         *     network: ?SocialNetwork, authorUrl: ?string,
+         * }> $rows
+         */
+        $rows = $queryBuilder->getQuery()->getArrayResult();
+
+        return array_map(
+            static fn (array $row): MatchableEntryModel => new MatchableEntryModel(
+                (int) $row['entryId'],
+                (int) $row['feedId'],
+                $row['title'],
+                $row['summary'],
+                $row['network'],
+                $row['authorUrl'],
+            ),
+            $rows,
+        );
     }
 
     private function applyTermPrefilter(QueryBuilder $queryBuilder, MutedTermSliceModel $slice): void

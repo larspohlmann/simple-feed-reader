@@ -8,9 +8,12 @@ use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
+use App\Enum\SocialNetwork;
 use App\Repository\MutedTermCandidateRepository;
+use App\Service\Library\Mute\Model\MatchableEntryModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\SeedsUsers;
 
 final class MutedTermCandidateRepositoryTest extends DbTestCase
@@ -68,6 +71,51 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
     public function testNoFeedAsksNothing(): void
     {
         self::assertSame([], $this->candidates->findMutingSubscriberIdsByFeedIds([]));
+    }
+
+    public function testMatchableEntriesCarryWhatTheMatcherReads(): void
+    {
+        $feed = $this->persistFeed(NetworkFeedSubscriptions::MASTODON_PROFILE);
+        $post = $this->persistEntry($feed, 'A post', 'https://mastodon.social/@Gargron');
+        $post->recordText($post->getText()->withSummary('The summary'));
+        $this->entityManager->flush();
+
+        $matchable = $this->candidates->findMatchableEntries([$post->requireId()]);
+
+        self::assertEquals(
+            [new MatchableEntryModel(
+                $post->requireId(),
+                $feed->requireId(),
+                'A post',
+                'The summary',
+                SocialNetwork::Mastodon,
+                'https://mastodon.social/@Gargron',
+            )],
+            $matchable,
+        );
+    }
+
+    public function testNoEntryIdAsksNothing(): void
+    {
+        self::assertSame([], $this->candidates->findMatchableEntries([]));
+    }
+
+    public function testFeedEntriesAfterAreTheFeedsOwnPastTheKeyLowestFirst(): void
+    {
+        $feed = $this->persistFeed();
+        $other = $this->persistFeed('https://example.com/other.xml');
+        $skipped = $this->persistEntry($feed, 'Skipped');
+        $this->persistEntry($other, 'Elsewhere');
+        $first = $this->persistEntry($feed, 'First');
+        $second = $this->persistEntry($feed, 'Second');
+        $this->persistEntry($feed, 'Past the limit');
+
+        $entries = $this->candidates->findFeedEntriesAfter($feed->requireId(), $skipped->requireId(), 2);
+
+        self::assertSame(
+            [$first->requireId(), $second->requireId()],
+            array_map(static fn (MatchableEntryModel $entry): int => $entry->entryId, $entries),
+        );
     }
 
     private function subscribe(User $user, Feed ...$feeds): User

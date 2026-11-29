@@ -19,6 +19,8 @@ final readonly class MutedTermBackfill
 {
     public const int ID_SPAN = 2000;
 
+    public const int FEED_BATCH_SIZE = 500;
+
     public function __construct(
         private MutedTermRepository $mutedTerms,
         private MutedTermCandidateRepository $candidates,
@@ -55,8 +57,7 @@ final readonly class MutedTermBackfill
 
     /**
      * Matches every term of the user against the entries of the given feeds, which the user has just subscribed to,
-     * walking only the id range those feeds' entries span.
-     * It leaves the unit of work alone: the caller is a request that still holds its own entities.
+     * walking each feed's own entries in batches. It reads no entity, so the caller's unit of work stays as it was.
      *
      * @param list<int> $feedIds
      *
@@ -64,32 +65,35 @@ final readonly class MutedTermBackfill
      */
     public function matchFeedsForUser(int $userId, array $feedIds): int
     {
-        $terms = $this->mutedTerms->findForUser($userId);
-        $range = [] === $terms || [] === $feedIds ? null : $this->candidates->findEntryIdRange($feedIds);
-        if (null === $range) {
+        $terms = array_map(MutedTermModel::fromTerm(...), $this->mutedTerms->findForUser($userId));
+        if ([] === $terms) {
             return 0;
         }
+
+        return array_sum(array_map(fn (int $feedId): int => $this->matchFeed($terms, $feedId), $feedIds));
+    }
+
+    /** @param list<MutedTermModel> $terms one user's, lowest id first */
+    private function matchFeed(array $terms, int $feedId): int
+    {
         $muted = 0;
-        foreach ($terms as $term) {
-            $model = MutedTermModel::fromTerm($term);
-            for ($after = $range->oldestEntryId - 1; $after < $range->newestEntryId; $after += self::ID_SPAN) {
-                $upTo = min($after + self::ID_SPAN, $range->newestEntryId);
-                $muted += $this->matchSlice($model, $after, $upTo, $feedIds)->entriesMuted;
+        $afterEntryId = 0;
+        do {
+            $entries = $this->candidates->findFeedEntriesAfter($feedId, $afterEntryId, self::FEED_BATCH_SIZE);
+            if ([] === $entries) {
+                break;
             }
-        }
+            $muted += $this->matcher->matchTerms($terms, $entries);
+            $afterEntryId = $entries[array_key_last($entries)]->entryId;
+        } while (self::FEED_BATCH_SIZE === \count($entries));
 
         return $muted;
     }
 
-    /** @param list<int>|null $feedIds */
-    private function matchSlice(
-        MutedTermModel $term,
-        int $afterEntryId,
-        int $upToEntryId,
-        ?array $feedIds,
-    ): MutedTermSliceResultModel {
+    private function matchSlice(MutedTermModel $term, int $afterEntryId, int $upToEntryId): MutedTermSliceResultModel
+    {
         $entries = $this->candidates->findCandidates(
-            MutedTermSliceModel::forTerm($term, $afterEntryId, $upToEntryId, $feedIds),
+            MutedTermSliceModel::forTerm($term, $afterEntryId, $upToEntryId),
         );
 
         return new MutedTermSliceResultModel(1, \count($entries), $this->matcher->matchTerm($term, $entries));
@@ -117,7 +121,7 @@ final readonly class MutedTermBackfill
             return null;
         }
         $upTo = min($term->getMatchedUpToEntryId() + self::ID_SPAN, $term->getBackfillCeilingEntryId());
-        $result = $this->matchSlice(MutedTermModel::fromTerm($term), $term->getMatchedUpToEntryId(), $upTo, null);
+        $result = $this->matchSlice(MutedTermModel::fromTerm($term), $term->getMatchedUpToEntryId(), $upTo);
         $term->advanceMatchedUpTo($upTo);
         $this->entityManager->flush();
         $this->entityManager->clear();

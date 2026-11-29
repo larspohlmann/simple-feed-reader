@@ -734,7 +734,7 @@ final class BulkSubscriberTest extends DbTestCase
         self::assertSame($matching->requireId(), $rows[0]->getEntry()->requireId());
     }
 
-    public function testBulkSubscribeMatchesTheTermsInOneSliceQueryPerTermNotPerFeed(): void
+    public function testBulkSubscribeReadsTheTermsOnceAndWalksEachFeedsOwnEntries(): void
     {
         $alice = $this->user('alice@example.com');
         $this->persistMutedTerm($alice, MutedTermKind::Words, '(g+)');
@@ -751,7 +751,7 @@ final class BulkSubscriberTest extends DbTestCase
         $this->subscriber()->subscribeAll($alice, $items);
 
         self::assertCount(1, $recorder->queriesMatching('from muted_term'));
-        self::assertCount(1, $recorder->queriesMatching('min(e0_.id)'));
+        self::assertCount(5, $recorder->queriesMatching('WHERE e0_.feed_id = ? AND e0_.id > ?'));
         self::assertCount(5, $this->entityManager->getRepository(MutedEntry::class)->findAll());
     }
 }

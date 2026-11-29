@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Mute;
 
-use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
-use App\Repository\EntryRepository;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
@@ -28,6 +26,7 @@ use App\Service\Library\Mute\MutedTermEditor;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\Event\PrePersistEventArgs;
@@ -53,16 +52,13 @@ final class MutedTermEditorTest extends DbTestCase
         $this->matcher = ArrivedEntriesWiring::buildMatcher($this->entityManager, $clock);
         $mutedTerms = $this->entityManager->getRepository(MutedTerm::class);
         $mutedEntries = $this->entityManager->getRepository(MutedEntry::class);
-        $entries = $this->entityManager->getRepository(Entry::class);
         self::assertInstanceOf(MutedTermRepository::class, $mutedTerms);
         self::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
-        self::assertInstanceOf(EntryRepository::class, $entries);
         $this->mutedEntries = $mutedEntries;
         $this->editor = new MutedTermEditor(
             $mutedTerms,
             $mutedEntries,
             new MutedTermCandidateRepository($this->entityManager),
-            $entries,
             new MutedTermFactory(new NaiveUtcClock($clock)),
             $this->matcher,
             $this->entityManager,
@@ -201,6 +197,17 @@ final class MutedTermEditorTest extends DbTestCase
         );
     }
 
+    public function testRemovingTheLastTermReadsNoEntryToMatchAgain(): void
+    {
+        $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, '(g+)');
+        $this->matcher->matchArrived([$this->persistEntry($this->feed, '(g+) tablet')]);
+        $recorder = $this->queryRecorder();
+
+        $this->editor->remove($term);
+
+        self::assertSame([], $recorder->queriesMatching('FROM entry '));
+    }
+
     public function testRemovingTheOnlyTermUnmutes(): void
     {
         $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, '(g+)');
@@ -212,5 +219,14 @@ final class MutedTermEditorTest extends DbTestCase
 
         self::assertSame([], $this->mutedEntries->findReasonsForUser($this->user->requireId(), [$entry->requireId()]));
         self::assertNull($this->entityManager->getRepository(MutedTerm::class)->find($termId));
+    }
+
+    private function queryRecorder(): QueryRecorder
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        return $recorder;
     }
 }

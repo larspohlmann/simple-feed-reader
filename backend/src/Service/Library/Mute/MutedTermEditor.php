@@ -6,7 +6,6 @@ namespace App\Service\Library\Mute;
 
 use App\Entity\MutedTerm;
 use App\Entity\User;
-use App\Repository\EntryRepository;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
@@ -29,7 +28,6 @@ final readonly class MutedTermEditor
         private MutedTermRepository $mutedTerms,
         private MutedEntryRepository $mutedEntries,
         private MutedTermCandidateRepository $candidates,
-        private EntryRepository $entries,
         private MutedTermFactory $termFactory,
         private MutedEntryMatcher $matcher,
         private EntityManagerInterface $entityManager,
@@ -73,8 +71,11 @@ final readonly class MutedTermEditor
         $userId = $term->getUser()->requireId();
         $this->entityManager->remove($term);
         $this->entityManager->flush();
+        if (0 === $this->mutedTerms->countForUser($userId)) {
+            return;
+        }
         foreach (array_chunk($entryIds, self::REMATCH_CHUNK_SIZE) as $chunk) {
-            $this->matcher->matchForUser($userId, $this->entries->findAllByIds($chunk));
+            $this->matcher->matchForUser($userId, $this->candidates->findMatchableEntries($chunk));
         }
     }
 }

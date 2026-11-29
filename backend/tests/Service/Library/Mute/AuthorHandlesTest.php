@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Mute;
 
-use App\Entity\Entry;
-use App\Entity\EntryAuthor;
-use App\Entity\Feed;
 use App\Enum\SocialNetwork;
 use App\Service\Library\Mute\AuthorHandles;
+use App\Service\Library\Mute\Model\MatchableEntryModel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -24,7 +22,7 @@ final class AuthorHandlesTest extends KernelTestCase
         $authorHandles = self::getContainer()->get(AuthorHandles::class);
         self::assertInstanceOf(AuthorHandles::class, $authorHandles);
 
-        $handle = $authorHandles->findHandle(self::buildEntry($network, $authorUrl));
+        $handle = $authorHandles->findHandle(new MatchableEntryModel(1, 1, 'Title', null, $network, $authorUrl));
 
         self::assertSame($expected, null === $handle ? null : [$handle->full, $handle->name]);
     }
@@ -65,16 +63,5 @@ final class AuthorHandlesTest extends KernelTestCase
         yield 'lemmy community' => [SocialNetwork::Lemmy, 'https://lemmy.world/c/somecommunity', null];
         yield 'network without author url' => [SocialNetwork::Mastodon, null, null];
         yield 'no network' => [null, 'https://mastodon.social/@alice', null];
-    }
-
-    private static function buildEntry(?SocialNetwork $network, ?string $authorUrl): Entry
-    {
-        $feed = new Feed('https://example.org/feed');
-        $feed->classifyAs($network);
-        $now = new \DateTimeImmutable('2026-11-29 10:00:00');
-        $entry = new Entry($feed, 'guid', null, 'Title', $now, $now);
-        $entry->setAuthor(new EntryAuthor(null, $authorUrl));
-
-        return $entry;
     }
 }
