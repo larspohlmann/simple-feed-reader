@@ -7,6 +7,7 @@ namespace App\Tests\Http;
 use App\Entity\Entry;
 use App\Entity\Exception\UnpersistedEntityException;
 use App\Entity\Feed;
+use App\Enum\MutedTermKind;
 use App\Http\EntryPage;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListRow;
@@ -14,6 +15,7 @@ use App\Repository\EntryListRowMarks;
 use App\Repository\EntryListRowSubscription;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
+use App\Service\Library\Mute\Model\MutedReasonModel;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\JsonMappers;
 use PHPUnit\Framework\TestCase;
@@ -85,6 +87,39 @@ final class EntryPageTest extends TestCase
             $page['nextCursor'],
             'A page filled to MAX_LIMIT is full; passing the unclamped 150 here would read it as short.',
         );
+    }
+
+    public function testAListingWithAMutedCountCarriesIt(): void
+    {
+        $row = $this->rowForEntry(9, new \DateTimeImmutable('2026-07-12T00:00:00Z'));
+
+        $page = JsonMappers::entryPage()->fromListing([$row], 1, EntryListSort::PublishedDate, 3);
+
+        self::assertSame(3, $page['mutedCount'] ?? null);
+        self::assertSame(
+            JsonMappers::entryPage()->from([$row], 1, EntryListSort::PublishedDate),
+            array_diff_key($page, ['mutedCount' => true]),
+        );
+    }
+
+    public function testAListingWithoutAMutedCountLeavesTheKeyOut(): void
+    {
+        $page = JsonMappers::entryPage()->fromListing([], 1, EntryListSort::PublishedDate, null);
+
+        self::assertArrayNotHasKey('mutedCount', $page);
+    }
+
+    public function testAMutedPageNamesEachEntrysReason(): void
+    {
+        $muted = $this->rowForEntry(9, new \DateTimeImmutable('2026-07-12T00:00:00Z'));
+        $unexplained = $this->rowForEntry(4, new \DateTimeImmutable('2026-07-10T00:00:00Z'));
+        $reasons = [9 => new MutedReasonModel(MutedTermKind::Words, '(g+)')];
+
+        $page = JsonMappers::entryPage()->fromMuted([$muted, $unexplained], $reasons, 2, EntryListSort::PublishedDate);
+
+        self::assertSame(['kind' => 'words', 'term' => '(g+)'], $page['entries'][0]['mutedBy']);
+        self::assertNull($page['entries'][1]['mutedBy']);
+        self::assertNotNull($page['nextCursor']);
     }
 
     public function testAnEntryWithNoIdRaisesALogicException(): void

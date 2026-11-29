@@ -8,6 +8,7 @@ use App\Pagination\EntryCursor;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
+use App\Service\Library\Mute\Model\MutedReasonModel;
 
 /** The `{entries, nextCursor}` shape of every keyset-paginated entry list; the one place the cursor is decided. */
 final readonly class EntryPage
@@ -27,6 +28,45 @@ final readonly class EntryPage
     public function from(array $rows, int $limit, EntryListSort $sort): array
     {
         return $this->withMatchCount($rows, $limit, \count($rows), $sort);
+    }
+
+    /**
+     * As from(), plus how many entries the list's mutes hide when that count was taken.
+     *
+     * @param list<EntryListRow> $rows
+     *
+     * @return array{entries: list<array<string, mixed>>, nextCursor: string|null, mutedCount?: int}
+     */
+    public function fromListing(array $rows, int $limit, EntryListSort $sort, ?int $mutedCount): array
+    {
+        $page = $this->from($rows, $limit, $sort);
+        if ($mutedCount === null) {
+            return $page;
+        }
+
+        return $page + ['mutedCount' => $mutedCount];
+    }
+
+    /**
+     * As from(), each entry naming the term that hides it; null when its mute went between the two reads.
+     *
+     * @param list<EntryListRow>             $rows
+     * @param array<int, MutedReasonModel>   $reasons keyed by entry id
+     *
+     * @return array{entries: list<array<string, mixed>>, nextCursor: string|null}
+     */
+    public function fromMuted(array $rows, array $reasons, int $limit, EntryListSort $sort): array
+    {
+        $page = $this->from($rows, $limit, $sort);
+        $page['entries'] = array_map(
+            static fn (array $entry, EntryListRow $row): array => $entry + [
+                'mutedBy' => self::toMutedBy($reasons[$row->entry->requireId()] ?? null),
+            ],
+            $page['entries'],
+            $rows,
+        );
+
+        return $page;
     }
 
     /**
@@ -52,6 +92,16 @@ final readonly class EntryPage
             'entries' => array_map(fn ($row) => $this->entryJson->listRow($row), $rows),
             'nextCursor' => $nextCursor,
         ];
+    }
+
+    /** @return array{kind: string, term: string}|null */
+    private static function toMutedBy(?MutedReasonModel $reason): ?array
+    {
+        if ($reason === null) {
+            return null;
+        }
+
+        return ['kind' => $reason->kind->value, 'term' => $reason->term];
     }
 
     private static function cursorFromRow(?EntryListRow $row, EntryListSort $sort): ?string

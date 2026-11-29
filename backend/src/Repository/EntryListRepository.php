@@ -87,6 +87,46 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
+     * What listForUser() hides from the same scope, keyset-paged in the query's order with no copy collapse: each
+     * muted copy is its own row.
+     *
+     * @return list<EntryListRow>
+     */
+    public function listMutedForUser(EntryQuery $query): array
+    {
+        $listScope = $this->resolveListScope($query);
+        if ($listScope === null) {
+            return [];
+        }
+
+        $mutedQuery = $query->withMutedOnly();
+        $ordering = $mutedQuery->ordering();
+        $qb = $this->projection->orderedBy($this->projection->rowQueryBuilder($query->userId), $ordering)
+            ->setMaxResults($query->limit);
+        $listScope->buildFor($mutedQuery)($qb, EntryAliases::primary());
+        $this->projection->applyCursor($qb, $query->cursor, $ordering);
+
+        /** @var list<array<array-key, mixed>> $rows */
+        $rows = $qb->getQuery()->getResult();
+
+        return $this->rowHydrator->hydrateRows($rows);
+    }
+
+    /** Every row listMutedForUser() pages through for the query, its cursor aside. */
+    public function countMutedForUser(EntryQuery $query): int
+    {
+        $listScope = $this->resolveListScope($query);
+        if ($listScope === null) {
+            return 0;
+        }
+
+        $qb = $this->projection->rowQueryBuilder($query->userId)->select('COUNT(e.id)');
+        $listScope->buildFor($query->withMutedOnly())($qb, EntryAliases::primary());
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /**
      * What the liked view lists, through the same scope and copy collapse so the badge matches the list. The poll asks
      * this every tick, so it starts from the reader's like rows, never from every subscribed entry.
      */
@@ -229,9 +269,31 @@ final class EntryListRepository extends ServiceEntityRepository
 
         /** @var list<array<array-key, mixed>> $rows */
         $rows = $rowQuery->getQuery()->getResult();
-        $survivors = $this->rowHydrator->hydrateRows($rows);
 
-        return $this->duplicates->attachDuplicates($survivors, $collapseScope, $userId);
+        return $this->duplicates->attachDuplicates($this->rowHydrator->hydrateRows($rows), $collapseScope, $userId);
+    }
+
+    /**
+     * The given ids as list rows, muted ones included and none collapsed, for a caller that completes the rows a page
+     * already shows, the muted page among them. The subscription join stays the access gate.
+     *
+     * @param list<int> $entryIds
+     *
+     * @return list<EntryListRow>
+     */
+    public function rowsByIdsIncludingMutedForUser(int $userId, array $entryIds): array
+    {
+        if ($entryIds === []) {
+            return [];
+        }
+
+        $rowQuery = $this->projection->newestFirst($this->projection->rowQueryBuilder($userId));
+        $this->scope->applyIds($rowQuery, EntryAliases::primary(), $entryIds);
+
+        /** @var list<array<array-key, mixed>> $rows */
+        $rows = $rowQuery->getQuery()->getResult();
+
+        return $this->rowHydrator->hydrateRows($rows);
     }
 
     /**

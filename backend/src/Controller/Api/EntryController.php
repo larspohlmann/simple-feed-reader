@@ -14,10 +14,12 @@ use App\Http\EntryPage;
 use App\Http\EntryStateJson;
 use App\Http\RecommendationFeedJson;
 use App\Repository\EntryListRepository;
+use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
 use App\Repository\ForYouFeedQuery;
 use App\Repository\LabelScope;
+use App\Repository\MutedEntryRepository;
 use App\Repository\NetworkScope;
 use App\Service\Curation\Recommendation\Feed\ForYouFeed;
 use App\Service\Library\EntryList\EntryListRowEnricher;
@@ -40,6 +42,7 @@ final readonly class EntryController
         private ForYouFeed $forYouFeed,
         private EntryPage $entryPage,
         private RecommendationFeedJson $recommendationFeedJson,
+        private MutedEntryRepository $mutedEntries,
     ) {
     }
 
@@ -53,12 +56,16 @@ final readonly class EntryController
         #[MapQueryParameter] ?string $feedKind = null,
         #[MapQueryParameter] ?string $group = null,
         #[MapQueryParameter] ?string $label = null,
+        #[MapQueryParameter] bool $muted = false,
         #[MapQueryString(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)]
         EntryPageParameters $page = new EntryPageParameters(),
     ): JsonResponse {
         // Parsed here, not by a MapQueryParameter filter, so a bad view is the same
         // `validation_error` as every other invalid field, which the client switches on.
         $entryView = EntryView::fromRequestValue($view);
+        if ($muted) {
+            $entryView->requireMutedListing();
+        }
         $listOrder = ListOrder::fromRequestValue($page->order);
         $networkScope = NetworkScope::fromRequestValues($network, $feedKind);
         $labelScope = LabelScope::fromRequestValue($label, $entryView);
@@ -70,9 +77,10 @@ final readonly class EntryController
             )));
         }
 
+        $userId = $user->requireId();
         $listPage = $page->toListPage();
         $query = new EntryQuery(
-            userId: $user->requireId(),
+            userId: $userId,
             view: $entryView,
             subscriptionId: $subscription,
             tagId: $tag,
@@ -86,9 +94,20 @@ final readonly class EntryController
             $query = $query->withLabelScope($labelScope);
         }
 
-        $rows = $this->enricher->enrich($this->entryList->listForUser($query), $user->requireId());
+        $sort = EntryListSort::forView($entryView);
+        if ($muted) {
+            $rows = $this->enricher->enrich($this->entryList->listMutedForUser($query), $userId);
+            $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));
 
-        return new JsonResponse($this->entryPage->from($rows, $query->limit, EntryListSort::forView($entryView)));
+            return new JsonResponse($this->entryPage->fromMuted($rows, $reasons, $query->limit, $sort));
+        }
+
+        $rows = $this->enricher->enrich($this->entryList->listForUser($query), $userId);
+        $mutedCount = $query->cursor === null && $entryView->hidesMutedEntries()
+            ? $this->entryList->countMutedForUser($query)
+            : null;
+
+        return new JsonResponse($this->entryPage->fromListing($rows, $query->limit, $sort, $mutedCount));
     }
 
     #[Route('/{id}/state', name: 'api_entries_state', methods: ['PATCH'], requirements: ['id' => '\d+'])]
