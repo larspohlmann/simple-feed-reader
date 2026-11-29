@@ -218,6 +218,17 @@ final class LabelControllerTest extends ApiTestCase
         self::assertSame(['Home', 'Read later', 'Work'], array_column($body['labels'], 'name'));
     }
 
+    public function testReorderTakesTheOnlyLabelAlone(): void
+    {
+        $client = self::createClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('label-reorder-single@example.com'));
+        $readLater = $this->firstLabelId($this->send($client, 'GET', '/api/labels', $headers));
+
+        $this->send($client, 'PATCH', '/api/labels/reorder', $headers, ['labelIds' => [$readLater]]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+    }
+
     public function testReorderOfAStaleSetIsAProblem(): void
     {
         $client = self::createClient();

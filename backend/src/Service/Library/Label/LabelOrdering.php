@@ -44,7 +44,7 @@ final readonly class LabelOrdering
             $listed[$label->requireId()] ??= $label;
         }
 
-        $byId = $listed + self::sortAlphabetically(array_diff_key($this->collectOwnedLabelsById($user), $listed));
+        $byId = $listed + self::sortAlphabetically($this->collectOwnedLabelsById($user));
         $this->reorderer->reorder(array_keys($byId), $byId);
     }
 
@@ -55,11 +55,8 @@ final readonly class LabelOrdering
      */
     private static function sortAlphabetically(array $byId): array
     {
-        uasort(
-            $byId,
-            static fn (Label $left, Label $right): int => [mb_strtolower($left->getName()), $left->requireId()]
-                <=> [mb_strtolower($right->getName()), $right->requireId()],
-        );
+        $sortKey = static fn (Label $label): array => [mb_strtolower($label->getName()), $label->requireId()];
+        uasort($byId, static fn (Label $left, Label $right): int => $sortKey($left) <=> $sortKey($right));
 
         return $byId;
     }
