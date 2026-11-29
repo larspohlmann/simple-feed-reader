@@ -21,9 +21,23 @@
     <app-favicon class="icon" [url]="icon" [size]="24" />
   }
   <div class="body">
-    @if (title(); as name) {
-      <p class="title">{{ name }}</p>
-    }
+    <div class="title-line">
+      @if (title(); as name) {
+        <p class="title">{{ name }}</p>
+      }
+      @if (mutedCount() > 0) {
+        <!-- The parentheses sit outside the link, so its accessible name stays "2 muted". -->
+        <span class="muted-note"
+          >(<a
+            class="muted-link"
+            routerLink="/"
+            [queryParams]="{ muted: 1 }"
+            queryParamsHandling="merge"
+            >{{ 'reader.muted.chip' | transloco: { count: mutedCount() } }}</a
+          >)</span
+        >
+      }
+    </div>
     <!-- Blurb, toggle and link are inline siblings in one flow, so the link
          trails the last line of a wrapped description instead of claiming a row
          of its own, and still shows on its own for a feed that carries no blurb. -->

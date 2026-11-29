@@ -2423,10 +2423,20 @@ describe('ReaderShellComponent', () => {
 
     afterEach(() => qp.next(convertToParamMap({})));
 
-    it("counts the list's mutes in its header", () => {
-      const element: HTMLElement = bootOnTag().nativeElement;
+    it("counts a feed's mutes under the feed intro's name, not in the header", () => {
+      const fixture = bootWith([{ ...SUBSCRIPTION_FIXTURE, siteUrl: 'https://example.com/' }]);
+      fixture.componentInstance.layout.set('magazine');
+      const id = String(SUBSCRIPTION_FIXTURE.id);
+      qp.next(convertToParamMap({ subscription: id }));
+      fixture.detectChanges();
+      ctrl.expectOne(isPlainList).flush({ entries: [entry], nextCursor: null, mutedCount: 2 });
+      fixture.detectChanges();
+      const element: HTMLElement = fixture.nativeElement;
 
-      expect(element.querySelector('.muted-chip')?.textContent?.trim()).toBe('2 muted');
+      expect(element.querySelector('app-feed-intro .muted-link')?.textContent?.trim()).toBe(
+        '2 muted',
+      );
+      expect(element.querySelector('app-list-header .muted-link')).toBeNull();
     });
 
     it('opens over the list without reloading it, and an article opened from it reads its row', () => {

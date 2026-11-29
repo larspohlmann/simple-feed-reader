@@ -1,5 +1,6 @@
 import { provideSocialAccounts } from '../../../../testing/social-accounts-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
 import { neverRecoveringImageProxy } from '../../../../testing/image-proxy-testing';
@@ -17,7 +18,11 @@ describe('FeedIntroComponent', () => {
     imageProxy = neverRecoveringImageProxy();
     await TestBed.configureTestingModule({
       imports: [FeedIntroComponent, provideTranslocoTesting()],
-      providers: [provideSocialAccounts(), { provide: ImageProxyService, useValue: imageProxy }],
+      providers: [
+        provideRouter([]),
+        provideSocialAccounts(),
+        { provide: ImageProxyService, useValue: imageProxy },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(FeedIntroComponent);
   });
@@ -28,12 +33,14 @@ describe('FeedIntroComponent', () => {
     imageUrl?: string;
     faviconUrl?: string;
     siteUrl?: string;
+    mutedCount?: number;
   }): HTMLElement {
     fixture.componentRef.setInput('title', values.title ?? null);
     fixture.componentRef.setInput('description', values.description ?? null);
     fixture.componentRef.setInput('imageUrl', values.imageUrl ?? null);
     fixture.componentRef.setInput('faviconUrl', values.faviconUrl ?? null);
     fixture.componentRef.setInput('siteUrl', values.siteUrl ?? null);
+    fixture.componentRef.setInput('mutedCount', values.mutedCount ?? 0);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -215,6 +222,26 @@ describe('FeedIntroComponent', () => {
       MockResizeObserver.instances.at(-1)?.fire();
       fixture.detectChanges();
       expect(host.querySelector('button.toggle')).toBeNull();
+    });
+  });
+
+  describe('the muted link (#2649)', () => {
+    it("trails the feed's name, in parentheses outside the link", () => {
+      const element = render({ title: 'Symfony Blog', mutedCount: 3 });
+
+      const link = element.querySelector<HTMLAnchorElement>(
+        '.title-line > .muted-note > .muted-link',
+      );
+      expect(element.querySelector('.title-line > .title')?.textContent?.trim()).toBe(
+        'Symfony Blog',
+      );
+      expect(link?.textContent?.trim()).toBe('3 muted');
+      expect(link?.parentElement?.textContent?.trim()).toBe('(3 muted)');
+      expect(link?.getAttribute('href')).toContain('muted=1');
+    });
+
+    it('shows nothing when the mutes hide no post', () => {
+      expect(render({ title: 'Symfony Blog' }).querySelector('.muted-note')).toBeNull();
     });
   });
 });

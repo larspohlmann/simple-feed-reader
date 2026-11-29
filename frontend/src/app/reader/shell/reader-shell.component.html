@@ -207,7 +207,6 @@
           [error]="routeList.entries.error()"
           [hasMore]="heading.hasMore()"
           [canMarkAllRead]="markRead.canMarkAllRead()"
-          [mutedCount]="routeList.entries.mutedCount()"
           [selection]="current"
           [openEntryId]="entryId()"
           [leavingIds]="routeList.leavingIds()"
@@ -335,6 +334,7 @@
       [imageUrl]="sub.imageUrl"
       [faviconUrl]="sub.faviconUrl"
       [siteUrl]="sub.siteUrl"
+      [mutedCount]="routeList.entries.mutedCount()"
     />
   }
 </ng-template>

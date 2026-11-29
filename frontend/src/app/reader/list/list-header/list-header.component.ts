@@ -9,7 +9,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
@@ -26,7 +25,6 @@ import {
   isUnreadOnly,
   listOrderOf,
   notificationsNetworkOf,
-  isFeedList,
   offersRefresh,
 } from '../../query/query';
 import { isPhraseTerm, isWholeWordTerm } from '../../query/search-term';
@@ -71,7 +69,6 @@ export interface TitleCount {
   selector: 'app-list-header',
   imports: [
     NgTemplateOutlet,
-    RouterLink,
     TranslocoPipe,
     IconComponent,
     ListActionDirective,
@@ -106,7 +103,6 @@ export class ListHeaderComponent {
   readonly collapsed = input(false);
   readonly refreshing = input(false);
   readonly canMarkAllRead = input(false);
-  readonly mutedCount = input(0);
 
   readonly refresh = output<void>();
   readonly orderChange = output<ListOrder>();
@@ -130,10 +126,6 @@ export class ListHeaderComponent {
     const selection = this.selection();
     return selection.kind === 'network' ? selection.network : notificationsNetworkOf(selection);
   });
-
-  protected readonly showMutedChip = computed(
-    () => isFeedList(this.selection()) && this.mutedCount() > 0,
-  );
 
   protected readonly hasListOrder = computed(() => hasListOrder(this.selection()));
   protected readonly oldestFirst = computed(() => listOrderOf(this.selection()) === 'oldest');
