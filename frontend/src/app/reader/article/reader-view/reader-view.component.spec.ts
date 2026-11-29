@@ -460,7 +460,8 @@ describe('ReaderViewComponent', () => {
     });
 
     it("shows the author's handle, whole on one selection, for copying into muted terms", () => {
-      const element = mount(entry({ authorHandle: 'ada@lemmy.world' })).nativeElement as HTMLElement;
+      const element = mount(entry({ authorHandle: 'ada@lemmy.world' }))
+        .nativeElement as HTMLElement;
       const handle = element.querySelector<HTMLElement>('.meta .author-handle')!;
 
       expect(handle.textContent).toBe('@ada@lemmy.world');
