@@ -216,7 +216,7 @@
       "placeholderAccount": "par ex. nom@mastodon.social",
       "add": "Masquer",
       "remove": "Retirer",
-      "hiddenCount": "Masqués : {{count}}",
+      "hiddenCount": "Masqués : {{count}}",
       "matching": "Recherche en cours…",
       "empty": "Aucun terme masqué pour l'instant.",
       "errorTaken": "Ce terme est déjà masqué.",
@@ -2012,9 +2012,9 @@
       "submit": "Exporter"
     },
     "muted": {
-      "chip": "Masqués : {{count}}",
+      "chip": "Masqués : {{count}}",
       "title": "Masqués dans {{list}}",
-      "reasonWords": "Masqué pour « {{term}} »",
+      "reasonWords": "Masqué pour « {{term}} »",
       "reasonAccount": "Compte masqué {{term}}",
       "manage": "Gérer les termes masqués",
       "empty": "Plus rien n'est masqué ici."
