@@ -2,8 +2,8 @@ import { Component, computed, effect, input, output, signal, untracked } from '@
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { cappedRows } from '../../../shared/row-limit';
 import { SavedSearchDto } from '../../models';
-import { limitRows } from '../../../shared/row-limit';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
 
 /** Ids of a saved-search list, ranked unread-first (count desc) then newest
@@ -78,26 +78,11 @@ export class SidebarSavedSearchesComponent {
     this.savedSearches().reduce((sum, saved) => sum + saved.unreadCount, 0),
   );
 
-  /** Whether the "Show more" expansion is open. In memory only, reset when the
-   *  section re-opens (#876) — the section chevron and this are separate states. */
-  readonly savedSearchListExpanded = signal(false);
-
-  /** The rows to render: the whole list when expanded, otherwise the capped list. */
-  protected readonly visibleSavedSearches = computed(() => {
-    const all = this.orderedSavedSearches();
-    if (this.savedSearchListExpanded()) return all;
-    const activeId = this.activeSavedSearchId();
-    return limitRows(all, (row) => row.id === activeId);
+  /** "Show more" is in memory only and closes when the section re-opens (#876). */
+  protected readonly savedSearchList = cappedRows({
+    rows: this.orderedSavedSearches,
+    isPinned: (row) => row.id === this.activeSavedSearchId(),
   });
-
-  /** How many ranked searches are not currently on screen. */
-  protected readonly hiddenSavedSearchCount = computed(
-    () => this.orderedSavedSearches().length - this.visibleSavedSearches().length,
-  );
-
-  toggleSavedSearchList(): void {
-    this.savedSearchListExpanded.update((open) => !open);
-  }
 
   toggleSavedSearches(): void {
     const opening = !this.savedSearchesExpanded();
@@ -105,7 +90,7 @@ export class SidebarSavedSearchesComponent {
     if (opening) {
       // Opening the section is a fresh view: re-rank with the current counts.
       this.refreezeSavedSearchOrder();
-      this.savedSearchListExpanded.set(false);
+      this.savedSearchList.collapse();
     }
   }
 }

@@ -15,7 +15,6 @@ import {
   computed,
   inject,
   input,
-  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -27,6 +26,7 @@ import { ActionSheetAction } from '../../../shared/action-sheet/action-sheet.com
 import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
 import { TOUCH_DRAG_START_DELAY } from '../../../shared/touch-drag-delay';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
+import { cappedRows } from '../../../shared/row-limit';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { LabelGlyphComponent } from '../../../shared/label-glyph/label-glyph.component';
 import { ToastService } from '../../../shared/toast/toast.service';
@@ -40,7 +40,6 @@ import { Selection, SelectionOf } from '../../query/query';
 import { SelectionParams, selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SidebarRowActions } from './sidebar-row-actions.service';
-import { limitRows } from '../../../shared/row-limit';
 import { SidebarRowMenuComponent } from './sidebar-row-menu.component';
 import { SidebarShowMoreComponent } from './sidebar-show-more.component';
 
@@ -139,20 +138,12 @@ export class SidebarCollectionComponent {
     return selection.label ?? null;
   });
 
-  /** Whether "Show more" is open. In memory only, reset when the block re-opens. */
-  protected readonly listExpanded = signal(false);
-
-  /** Organising shows every label, so each can be dragged; otherwise the list is capped. */
-  protected readonly visibleLabelFolders = computed((): LabelFolder[] => {
-    const all = this.labelFolders();
-    if (this.organising() || this.listExpanded()) return all;
-    const activeFilter = this.activeFilter();
-    return limitRows(all, (folder) => folder.filter === activeFilter);
+  /** Organising lifts the cap, so every label can be dragged. */
+  protected readonly labelList = cappedRows({
+    rows: this.labelFolders,
+    isPinned: (folder) => folder.filter === this.activeFilter(),
+    showAll: this.organising,
   });
-
-  protected readonly hiddenFolderCount = computed(
-    () => this.labelFolders().length - this.visibleLabelFolders().length,
-  );
 
   protected readonly folder = folderToggle(
     () => `sfr.sidebar.${this.collection()}.collapsed`,
@@ -165,11 +156,7 @@ export class SidebarCollectionComponent {
 
   protected toggleFolder(): void {
     this.folder.toggle();
-    this.listExpanded.set(false);
-  }
-
-  protected toggleList(): void {
-    this.listExpanded.update((open) => !open);
+    this.labelList.collapse();
   }
 
   protected listName(): string {

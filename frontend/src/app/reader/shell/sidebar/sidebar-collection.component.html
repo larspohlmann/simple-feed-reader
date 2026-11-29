@@ -59,7 +59,7 @@
 @if (shown) {
   <div class="sublist" [class.organising]="organising()">
     <div class="label-drop" cdkDropList (cdkDropListDropped)="moveLabel($event)">
-      @for (folder of visibleLabelFolders(); track folder.filter) {
+      @for (folder of labelList.visible(); track folder.filter) {
         <div
           class="label-row"
           [class.active]="!organising() && folder.filter === activeFilter()"
@@ -87,9 +87,9 @@
     }
     @if (!organising()) {
       <app-sidebar-show-more
-        [expanded]="listExpanded()"
-        [hiddenCount]="hiddenFolderCount()"
-        (toggled)="toggleList()"
+        [expanded]="labelList.expanded()"
+        [hiddenCount]="labelList.hiddenCount()"
+        (toggled)="labelList.toggle()"
       />
     }
   </div>

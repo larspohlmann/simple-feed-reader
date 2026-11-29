@@ -18,7 +18,7 @@ import { LabelGlyphComponent } from '../../shared/label-glyph/label-glyph.compon
 import { IconComponent } from '../../shared/icon/icon.component';
 import { MenuCheckboxComponent } from '../../shared/menu-checkbox/menu-checkbox.component';
 import { stepMenu } from '../../shared/menu-keys';
-import { limitRows } from '../../shared/row-limit';
+import { cappedRows } from '../../shared/row-limit';
 import { ToastService } from '../../shared/toast/toast.service';
 import { LabelsStore } from './labels.store';
 import { LABEL_NAME_MAX, LabelTally, toLabelPill } from './labels.models';
@@ -63,16 +63,12 @@ export class LabelMenuPanelComponent {
     const filter = this.filter();
     return this.labels().filter((label) => label.name.toLocaleLowerCase().includes(filter));
   });
-  /** Whether "Show more" is open; a filter shows every match on its own. */
-  protected readonly expanded = signal(false);
-  /** The first six labels plus every one the entry carries, so each tick can be taken off. */
-  protected readonly listed = computed(() => {
-    const matching = this.matching();
-    if (this.expanded() || this.filter() !== '') return matching;
-    const checked = this.checkedIds();
-    return limitRows(matching, (label) => checked.has(label.id));
+  /** Every label the entry carries stays listed, so each tick can be taken off. */
+  protected readonly listed = cappedRows({
+    rows: this.matching,
+    isPinned: (label) => this.checkedIds().has(label.id),
+    showAll: () => this.filter() !== '',
   });
-  protected readonly hiddenCount = computed(() => this.matching().length - this.listed().length);
   protected readonly naming = signal(false);
   protected readonly saving = signal(false);
 
