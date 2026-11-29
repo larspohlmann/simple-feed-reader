@@ -15,6 +15,7 @@ use App\Service\Content\Comments\Model\CommentsAnswerModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\RoutesSocialApis;
+use App\Tests\Support\SocialApiWiring;
 use App\Tests\Support\StoredUserSettings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Cache\CacheItemPoolInterface;
@@ -46,6 +47,17 @@ final class EntrySocialPostControllerTest extends ApiTestCase
     private const string OWN_PROFILE = 'https://mastodon.example/@alice.rss';
     private const string OWN_STATUS = 'https://mastodon.example/@alice/120';
     private const string DELETE_OWN = 'DELETE https://mastodon.example/api/v1/statuses/120';
+    private const array BLUESKY_HOSTS = ['pds.example.test', 'public.api.bsky.app'];
+    private const string BLUESKY_POST = 'at://did:plc:bob/app.bsky.feed.post/3abc';
+    private const string BLUESKY_SESSION = 'POST https://pds.example.test/xrpc/com.atproto.server.createSession';
+    private const string BLUESKY_CREATE_RECORD = 'POST https://pds.example.test/xrpc/com.atproto.repo.createRecord';
+    private const string BLUESKY_REPLY = 'at://did:plc:alice/app.bsky.feed.post/3rep';
+    private const string BLUESKY_PARENT_POSTS = 'GET https://pds.example.test/xrpc/app.bsky.feed.getPosts?uris='
+        . 'at%3A%2F%2Fdid%3Aplc%3Abob%2Fapp.bsky.feed.post%2F3abc';
+    private const string BLUESKY_REPLY_POSTS = 'GET https://pds.example.test/xrpc/app.bsky.feed.getPosts?uris='
+        . 'at%3A%2F%2Fdid%3Aplc%3Aalice%2Fapp.bsky.feed.post%2F3rep';
+    private const string BLUESKY_PROFILES = 'GET https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles'
+        . '?actors=did%3Aplc%3Aalice';
     private const string IDEMPOTENCY_KEY = '9b2f6c1e-4a7d-4c1b-8f3e-2d5a6b7c8d9e';
 
     /** Must match framework.rate_limiter.social_writes.limit in rate_limiter.yaml. */
@@ -189,6 +201,40 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         self::assertSame(1, $comment['score']);
         self::assertNull($comment['post']);
         self::assertSame('{"content":"Hello **there**","post_id":42}', $this->http->requests[1]['body']);
+    }
+
+    public function testRepliesToABlueskyPostBeforeTheAppViewHasIndexedTheReply(): void
+    {
+        $client = $this->clientRouting(self::BLUESKY_HOSTS, [
+            self::BLUESKY_SESSION => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            self::BLUESKY_PARENT_POSTS => new MockResponse(
+                '{"posts":[{"uri":"' . self::BLUESKY_POST . '","cid":"bafy-bob"}]}',
+            ),
+            self::BLUESKY_CREATE_RECORD => new MockResponse(
+                '{"uri":"' . self::BLUESKY_REPLY . '","cid":"bafy-rep"}',
+            ),
+            self::BLUESKY_REPLY_POSTS => new MockResponse('{"posts":[]}'),
+            self::BLUESKY_PROFILES => new MockResponse(
+                '{"profiles":[{"did":"did:plc:alice","handle":"alice.bsky.social","displayName":"Alice",'
+                . '"avatar":"https://cdn.example/a.jpg"}]}',
+            ),
+        ]);
+        $user = $this->signIn($client, 'reply-bluesky-post@example.test');
+        $this->blueskyAccountOf($user);
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+        $profile = $fixtures->subscribe($user, NetworkFeedSubscriptions::BLUESKY_PROFILE);
+        $entryId = $fixtures->persistPost($profile, self::BLUESKY_POST, '2026-10-12T10:00:00Z')->requireId();
+
+        $this->postReply($client, $entryId, ['text' => 'Hello']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $comment = self::arrayAt($this->payload($client), 'comment');
+        self::assertSame('Alice', $comment['author']);
+        self::assertSame('@alice.bsky.social', $comment['authorHandle']);
+        self::assertSame('https://cdn.example/a.jpg', $comment['authorAvatarUrl']);
+        $post = self::arrayAt($comment, 'post');
+        self::assertSame(self::BLUESKY_REPLY, $post['address']);
+        self::assertTrue($post['isOwn']);
     }
 
     public function testRepliesToALemmyComment(): void
