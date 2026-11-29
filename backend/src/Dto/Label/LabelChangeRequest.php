@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Dto\Label;
 
+use App\Dto\Constraint\HexColor;
+use App\Dto\Constraint\MaterialSymbolName;
 use App\Entity\Label;
 use App\Entity\LabelStyle;
 use App\Service\Library\Label\Model\LabelChangeModel;
@@ -16,11 +18,9 @@ final readonly class LabelChangeRequest
         #[Assert\NotBlank(normalizer: 'trim')]
         #[Assert\Length(max: Label::NAME_MAX_LENGTH, normalizer: 'trim')]
         public string $name,
-        #[Assert\Length(max: 20)]
-        #[Assert\Regex(pattern: '/^#[0-9a-fA-F]{6}$/', message: 'Color must be a hex value like #ff8800.')]
+        #[HexColor]
         public ?string $color,
-        #[Assert\Length(max: 64)]
-        #[Assert\Regex(pattern: '/^[a-z0-9_]+$/', message: 'Icon must be a Material Symbol name.')]
+        #[MaterialSymbolName]
         public ?string $icon,
     ) {
     }
