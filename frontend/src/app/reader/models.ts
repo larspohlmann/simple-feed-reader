@@ -299,8 +299,10 @@ export interface EntryDto {
   /** Only on a followed story's row (#2272): when it, or the latest copy of it the reader sees, joined the story. */
   joinedAt?: string;
   /** Only on a muted list's row (#2649): the term that hides it; null when its mute went between two reads. */
-  mutedBy?: { kind: 'words' | 'account'; term: string } | null;
+  mutedBy?: { kind: MutedTermKind; term: string } | null;
 }
+
+export type MutedTermKind = 'words' | 'account';
 
 /** The `/api/entries/{id}` detail shape: every list field plus the full body,
  *  which the list endpoints omit to keep pages small (#1100), its chapters (#1808) and transcript (#1809). */
