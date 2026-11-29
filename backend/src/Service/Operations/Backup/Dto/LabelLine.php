@@ -27,7 +27,7 @@ final readonly class LabelLine
     public static function fromLine(array $line): self
     {
         return new self(
-            name: self::parseName($line),
+            name: self::requireName($line),
             position: LineField::int($line, 'position'),
         );
     }
@@ -49,9 +49,9 @@ final readonly class LabelLine
     /**
      * @param array<string, mixed> $line
      */
-    private static function parseName(array $line): string
+    private static function requireName(array $line): string
     {
-        $name = LineField::string($line, 'name');
+        $name = trim(LineField::string($line, 'name'));
         if ('' === $name || mb_strlen($name) > Label::NAME_MAX_LENGTH) {
             throw new InvalidBackupException(sprintf(
                 'Field "name" of a label must hold 1 to %d characters.',

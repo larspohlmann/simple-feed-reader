@@ -38,6 +38,7 @@ final class LabelLineTest extends TestCase
     public static function namesNoLabelHolds(): iterable
     {
         yield 'an empty name' => [''];
+        yield 'a name of only whitespace' => ["  \t "];
         yield 'a name one character too long' => [str_repeat('a', Label::NAME_MAX_LENGTH + 1)];
     }
 
@@ -48,5 +49,12 @@ final class LabelLineTest extends TestCase
         $this->expectExceptionMessage('Field "name" of a label must hold 1 to 60 characters.');
 
         LabelLine::fromLine(['kind' => 'label', 'name' => $name, 'position' => 0]);
+    }
+
+    public function testItTrimsTheNameItReads(): void
+    {
+        $line = LabelLine::fromLine(['kind' => 'label', 'name' => ' Work ', 'position' => 0]);
+
+        self::assertSame('Work', $line->name);
     }
 }

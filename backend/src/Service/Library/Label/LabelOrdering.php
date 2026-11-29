@@ -25,7 +25,7 @@ final readonly class LabelOrdering
     /** @param list<int> $orderedLabelIds */
     public function reorder(User $user, array $orderedLabelIds): void
     {
-        $byId = $this->ownedLabelsById($user);
+        $byId = $this->collectOwnedLabelsById($user);
         $this->exactSet->assertPermutation($orderedLabelIds, array_keys($byId), self::ALL_LABELS_MESSAGE);
         $this->reorderer->reorder($orderedLabelIds, $byId);
     }
@@ -44,7 +44,7 @@ final readonly class LabelOrdering
             $listed[$label->requireId()] ??= $label;
         }
 
-        $byId = $listed + self::alphabetically(array_diff_key($this->ownedLabelsById($user), $listed));
+        $byId = $listed + self::sortAlphabetically(array_diff_key($this->collectOwnedLabelsById($user), $listed));
         $this->reorderer->reorder(array_keys($byId), $byId);
     }
 
@@ -53,7 +53,7 @@ final readonly class LabelOrdering
      *
      * @return array<int, Label>
      */
-    private static function alphabetically(array $byId): array
+    private static function sortAlphabetically(array $byId): array
     {
         uksort($byId, static fn (int $leftId, int $rightId): int => [mb_strtolower($byId[$leftId]->getName()), $leftId]
             <=> [mb_strtolower($byId[$rightId]->getName()), $rightId]);
@@ -62,7 +62,7 @@ final readonly class LabelOrdering
     }
 
     /** @return array<int, Label> */
-    private function ownedLabelsById(User $user): array
+    private function collectOwnedLabelsById(User $user): array
     {
         $byId = [];
         foreach ($this->labels->findForUser($user->requireId()) as $label) {
