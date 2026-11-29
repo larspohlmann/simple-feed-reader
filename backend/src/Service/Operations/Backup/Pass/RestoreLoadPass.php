@@ -12,8 +12,8 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
-use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
+use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
@@ -62,7 +62,6 @@ final class RestoreLoadPass
         private readonly RestoredFoundationFactory $foundationFactory,
         private readonly AccountSettingsModel $accountSettings,
         private readonly LabelOrdering $labelOrdering,
-        private readonly LabelEditor $labelEditor,
     ) {
     }
 
@@ -172,17 +171,11 @@ final class RestoreLoadPass
         usort($lines, static fn (LabelLine $left, LabelLine $right): int => $left->position <=> $right->position);
         $this->labelOrdering->orderRestored(
             $this->user,
-            array_map(static fn (LabelLine $line): string => $line->name, $lines),
+            array_map(
+                static fn (LabelLine $line): LabelChangeModel => new LabelChangeModel($line->name, $line->style),
+                $lines,
+            ),
         );
-        $restyled = [];
-        foreach ($lines as $line) {
-            $key = mb_strtolower($line->name);
-            if (isset($restyled[$key])) {
-                continue;
-            }
-            $restyled[$key] = true;
-            $this->labelEditor->restyleNamed($this->user, $line->name, $line->style);
-        }
     }
 
     private function holdLabel(LabelLine $line): void

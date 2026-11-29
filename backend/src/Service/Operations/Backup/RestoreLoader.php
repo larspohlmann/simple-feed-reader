@@ -7,7 +7,6 @@ namespace App\Service\Operations\Backup;
 use App\Entity\User;
 use App\Repository\FeedRepository;
 use App\Service\Identity\Account\AccountSettings;
-use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Factory\RestoredFoundationFactory;
@@ -29,7 +28,6 @@ final readonly class RestoreLoader
         private RestoredFoundationFactory $foundationFactory,
         private AccountSettings $accountSettings,
         private LabelOrdering $labelOrdering,
-        private LabelEditor $labelEditor,
     ) {
     }
 
@@ -42,7 +40,6 @@ final readonly class RestoreLoader
             $this->foundationFactory,
             $this->accountSettings->loadSettings($user),
             $this->labelOrdering,
-            $this->labelEditor,
         );
 
         return $pass->run($user, $this->reader->read($gzipBytes, $user->requireId()));

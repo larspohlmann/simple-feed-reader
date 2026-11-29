@@ -16,7 +16,7 @@ final readonly class LabelLine
     public function __construct(
         public string $name,
         public int $position,
-        public LabelStyle $style = new LabelStyle(),
+        public LabelStyle $style,
     ) {
     }
 
