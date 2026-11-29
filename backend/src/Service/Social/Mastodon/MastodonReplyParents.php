@@ -20,9 +20,6 @@ final readonly class MastodonReplyParents
     public function resolve(SocialAccount $account, TimelinePageModel $page): TimelinePageModel
     {
         $unresolved = $page->unresolvedReplyParents;
-        if ($unresolved === []) {
-            return $page;
-        }
         try {
             $parents = $this->statusLookup->findStatuses($account, array_values(array_unique($unresolved)));
         } catch (SocialCredentialsRejectedException) {

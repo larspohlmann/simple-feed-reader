@@ -319,6 +319,26 @@ final class MastodonTimelineSourceTest extends TestCase
         self::assertCount(1, $http->requests);
     }
 
+    public function testRepliesToOneParentAskForItOnce(): void
+    {
+        $http = new RoutedHttpClient([self::STATUSES . 'id[]=99' => self::json([
+            ['id' => '99', 'url' => 'https://other.example/@carol/9'],
+        ])]);
+
+        $page = $this->homePageOf($http, [self::selfReplyStatus('101', '99'), self::selfReplyStatus('102', '99')]);
+
+        self::assertSame(['https://other.example/@carol/9', 'https://other.example/@carol/9'], self::parentsOf($page));
+    }
+
+    public function testAPageWithoutRepliesAsksForNoParent(): void
+    {
+        $http = new RoutedHttpClient([]);
+
+        $this->homePageOf($http, [['in_reply_to_id' => null] + self::selfReplyStatus('101', '99')]);
+
+        self::assertSame([], $http->requests);
+    }
+
     public function testAParentTheServerLeavesOutKeepsItsId(): void
     {
         $http = new RoutedHttpClient([self::STATUSES . 'id[]=99&id[]=98' => self::json([
