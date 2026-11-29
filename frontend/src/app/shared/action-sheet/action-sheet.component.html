@@ -7,6 +7,8 @@
     } @else if (isCheck(item)) {
       <app-menu-checkbox
         [label]="item.label"
+        [icon]="item.glyph?.icon ?? null"
+        [color]="item.glyph?.color ?? null"
         [checked]="item.checked()"
         (toggled)="item.toggle()"
       />

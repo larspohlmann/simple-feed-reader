@@ -186,7 +186,10 @@ describe('EntryMetaComponent', () => {
   });
 
   describe('label pills (#2581)', () => {
-    const favorite = anEntry({ isFavorite: true, labels: [{ id: 3, name: 'Work' }] });
+    const favorite = anEntry({
+      isFavorite: true,
+      labels: [{ id: 3, name: 'Work', color: null, icon: null }],
+    });
 
     it('shows the labels of a favorite', () => {
       const element = mount([], favorite).nativeElement as HTMLElement;

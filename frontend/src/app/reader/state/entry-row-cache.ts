@@ -184,10 +184,10 @@ export class EntryRowCache {
     this.patch([id], (entry) => (entry.isShared ? entry : { ...entry, isShared: true }));
   }
 
-  /** Shows a label renamed on the server under its new name on every row; no request. */
-  renameLabelLocally(labelId: number, name: string): void {
-    this.patchLabelled(labelId, (labels) =>
-      labels.map((label) => (label.id === labelId ? { ...label, name } : label)),
+  /** Shows a label edited on the server with its new name, colour and icon on every row; no request. */
+  restyleLabelLocally(restyled: LabelPill): void {
+    this.patchLabelled(restyled.id, (labels) =>
+      labels.map((label) => (label.id === restyled.id ? { ...restyled } : label)),
     );
   }
 

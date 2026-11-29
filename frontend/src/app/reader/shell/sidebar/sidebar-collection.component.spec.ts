@@ -22,6 +22,8 @@ import { SidebarRowActions } from './sidebar-row-actions.service';
 const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelTally => ({
   id,
   name,
+  color: null,
+  icon: null,
   favoriteCount: 1,
   keptCount: 1,
   articleCount: 2,
@@ -31,7 +33,7 @@ const tally = (id: number, name: string, over: Partial<LabelTally> = {}): LabelT
 describe('SidebarCollectionComponent (#2581)', () => {
   const labels = signal<LabelTally[]>([]);
   const unlabeled = signal<UnlabeledTally>({ favoriteCount: 1, keptCount: 1 });
-  const rename = jest.fn();
+  const edit = jest.fn();
   const remove = jest.fn();
   const reorder = jest.fn();
   const ask = jest.fn();
@@ -51,7 +53,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
       imports: [SidebarCollectionComponent, provideTranslocoTesting()],
       providers: [
         provideRouter([{ path: '**', children: [] }]),
-        { provide: LabelsStore, useValue: { labels, unlabeled, rename, remove, reorder } },
+        { provide: LabelsStore, useValue: { labels, unlabeled, edit, remove, reorder } },
         {
           provide: SubscriptionsStore,
           useValue: { favoritesCount: signal(7), keptCount: signal(0) },
@@ -167,6 +169,21 @@ describe('SidebarCollectionComponent (#2581)', () => {
       );
       expect(icons).toEqual(['label', 'label_off']);
     }
+  });
+
+  it('draws a styled label with its own glyph and colour and the Unlabeled row with label_off', () => {
+    labels.set([tally(1, 'Work', { icon: 'restaurant', color: '#ff8800' }), tally(2, 'Home')]);
+    const fixture = mount('favorites');
+    toggle(fixture);
+
+    const glyphs = Array.from(root(fixture).querySelectorAll('.label-row .nav')).map((nav) => ({
+      icon: nav.querySelector('app-icon')?.textContent?.trim(),
+      color: nav.querySelector<HTMLElement>('app-icon')?.style.color,
+      dot: nav.querySelector('.dot') !== null,
+    }));
+    expect(glyphs.map((glyph) => glyph.icon)).toEqual(['restaurant', 'label', 'label_off']);
+    expect(glyphs[0].color).toBe('rgb(255, 136, 0)');
+    expect(glyphs[1].dot).toBe(false);
   });
 
   it('hangs its label rows on the shared sidebar sublist', () => {
@@ -449,12 +466,12 @@ describe('SidebarCollectionComponent (#2581)', () => {
     });
 
     it('saves on Enter', () => {
-      rename.mockReturnValue(of(undefined));
+      edit.mockReturnValue(of(undefined));
       const fixture = startRename();
 
       press(fixture, 'Enter', '  House ');
 
-      expect(rename).toHaveBeenCalledWith(1, 'House');
+      expect(edit).toHaveBeenCalledWith(1, { name: 'House', color: null, icon: null });
       expect(input(fixture)).toBeNull();
     });
 
@@ -463,7 +480,7 @@ describe('SidebarCollectionComponent (#2581)', () => {
 
       press(fixture, 'Escape', 'House');
 
-      expect(rename).not.toHaveBeenCalled();
+      expect(edit).not.toHaveBeenCalled();
       expect(input(fixture)).toBeNull();
     });
 
@@ -474,12 +491,12 @@ describe('SidebarCollectionComponent (#2581)', () => {
       input(fixture)!.dispatchEvent(new FocusEvent('blur'));
       fixture.detectChanges();
 
-      expect(rename).not.toHaveBeenCalled();
+      expect(edit).not.toHaveBeenCalled();
       expect(input(fixture)).toBeNull();
     });
 
     it('shows a taken name as a toast and keeps editing', () => {
-      rename.mockReturnValue(
+      edit.mockReturnValue(
         throwError(
           () =>
             new HttpErrorResponse({

@@ -440,7 +440,15 @@ describe('ListHeading for the Shared list (#2007)', () => {
 });
 
 describe('ListHeading for a Favorites or Kept label (#2581)', () => {
-  const work: LabelTally = { id: 3, name: 'Work', favoriteCount: 3, keptCount: 1, articleCount: 4 };
+  const work: LabelTally = {
+    id: 3,
+    name: 'Work',
+    favoriteCount: 3,
+    keptCount: 1,
+    articleCount: 4,
+    color: null,
+    icon: null,
+  };
   const collectionCounts = { favoritesCount: signal(42), keptCount: signal(7) };
 
   function labelledHeading(selection: Selection, loaded = true): ListHeading {

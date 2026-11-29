@@ -106,6 +106,7 @@ export class LabelMenu {
       return {
         id: `label-${label.id}`,
         label: label.name,
+        glyph: { icon: label.icon ?? 'label', color: label.color },
         checked: computed(() => row.carries(label.id)),
         toggle: () => row.toggle(label),
       };

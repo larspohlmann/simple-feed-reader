@@ -748,8 +748,8 @@ describe("EntryStateActions with a story's list over the reader's (#2329)", () =
 });
 
 describe('EntryStateActions labelling a row (#2581)', () => {
-  const work: LabelPill = { id: 3, name: 'Work' };
-  const home: LabelPill = { id: 4, name: 'Home' };
+  const work: LabelPill = { id: 3, name: 'Work', color: null, icon: null };
+  const home: LabelPill = { id: 4, name: 'Home', color: null, icon: null };
   let saved = new Subject<unknown>();
   const shownRow = jest.fn((): EntryDto | null => null);
   const attachLabel = jest.fn(() => saved.asObservable());
@@ -907,8 +907,8 @@ describe('EntryStateActions labelling a row (#2581)', () => {
 });
 
 describe('EntryStateActions toggling several labels on one row (#2581)', () => {
-  const work: LabelPill = { id: 3, name: 'Work' };
-  const home: LabelPill = { id: 4, name: 'Home' };
+  const work: LabelPill = { id: 3, name: 'Work', color: null, icon: null };
+  const home: LabelPill = { id: 4, name: 'Home', color: null, icon: null };
   let cache: EntryRowCache;
   let actions: EntryStateActions;
 

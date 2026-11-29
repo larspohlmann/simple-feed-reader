@@ -5,7 +5,7 @@ import { reloadAfter } from '../feeds/manage/reload-after';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { StaleGatedLoad } from '../state/stale-gated-load';
 import { LabelsApi } from './labels.api';
-import { LabelPill, LabelTally, UnlabeledTally } from './labels.models';
+import { LabelChange, LabelPill, LabelTally, UnlabeledTally } from './labels.models';
 
 const NO_UNLABELED: UnlabeledTally = { favoriteCount: 0, keptCount: 0 };
 
@@ -69,9 +69,9 @@ export class LabelsStore {
     reloadAfter(this.api.reorder(labelIds), () => this.reload());
   }
 
-  rename(id: number, name: string): Observable<void> {
+  edit(id: number, change: LabelChange): Observable<void> {
     return this.thenReload(
-      this.api.rename(id, name).pipe(tap((label) => this.rows.renameLabelLocally(id, label.name))),
+      this.api.update(id, change).pipe(tap((label) => this.rows.restyleLabelLocally(label))),
     );
   }
 
@@ -87,8 +87,8 @@ export class LabelsStore {
     return this.api.detach(entryId, labelId);
   }
 
-  private listUncounted({ id, name }: LabelPill): void {
-    const label: LabelTally = { id, name, favoriteCount: 0, keptCount: 0, articleCount: 0 };
+  private listUncounted(pill: LabelPill): void {
+    const label: LabelTally = { ...pill, favoriteCount: 0, keptCount: 0, articleCount: 0 };
     this.storedLabels.update((labels) => [...labels, label]);
   }
 

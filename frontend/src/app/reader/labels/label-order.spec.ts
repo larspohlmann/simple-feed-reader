@@ -34,7 +34,7 @@ describe('placeLabel (#2640)', () => {
 });
 
 describe('byLabelOrder (#2640)', () => {
-  const pill = (id: number) => ({ id, name: `L${id}` });
+  const pill = (id: number) => ({ id, name: `L${id}`, color: null, icon: null });
 
   it('sorts by the order map, unknown ids last and by id among themselves', () => {
     const order = new Map([

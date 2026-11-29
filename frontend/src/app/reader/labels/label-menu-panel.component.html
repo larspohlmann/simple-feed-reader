@@ -21,6 +21,8 @@
     @for (label of listed(); track label.id) {
       <app-menu-checkbox
         [label]="label.name"
+        [icon]="label.icon ?? 'label'"
+        [color]="label.color"
         [checked]="checkedIds().has(label.id)"
         (toggled)="toggle(label)"
       />

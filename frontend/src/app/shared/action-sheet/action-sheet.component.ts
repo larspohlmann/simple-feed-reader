@@ -42,6 +42,7 @@ export interface ActionSheetNote {
 export interface ActionSheetCheck {
   readonly id: string;
   readonly label: string;
+  readonly glyph?: { icon: string; color: string | null };
   readonly checked: Signal<boolean>;
   readonly toggle: () => void;
 }

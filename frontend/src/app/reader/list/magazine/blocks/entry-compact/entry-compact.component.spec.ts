@@ -82,7 +82,11 @@ describe('EntryCompactComponent', () => {
   });
 
   it('carries no label pills, even on a labelled favorite (#2581)', () => {
-    const labelled = { ...entry, isFavorite: true, labels: [{ id: 3, name: 'Work' }] };
+    const labelled = {
+      ...entry,
+      isFavorite: true,
+      labels: [{ id: 3, name: 'Work', color: null, icon: null }],
+    };
     const element = mount(labelled).nativeElement as HTMLElement;
 
     expect(element.querySelector('app-entry-meta')).not.toBeNull();

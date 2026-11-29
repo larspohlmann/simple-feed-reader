@@ -88,10 +88,18 @@
   </div>
 }
 
+<ng-template #rowGlyph let-label>
+  @if (label === null) {
+    <app-icon name="label_off" size="md" />
+  } @else {
+    <app-tag-glyph [name]="label.icon ?? 'label'" [color]="label.color" size="md" />
+  }
+</ng-template>
+
 <ng-template #row let-folder>
   @let label = folder.label;
   @if (label !== null && renamingId() === label.id) {
-    <app-icon name="label" size="md" />
+    <app-tag-glyph [name]="label.icon ?? 'label'" [color]="label.color" size="md" />
     <input
       #renameField
       class="name rename"
@@ -105,12 +113,12 @@
     />
   } @else if (organising()) {
     <span class="nav">
-      <app-icon [name]="label === null ? 'label_off' : 'label'" size="md" />
+      <ng-container *ngTemplateOutlet="rowGlyph; context: { $implicit: label }" />
       <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
     </span>
   } @else {
     <a class="nav" [routerLink]="['/']" [queryParams]="folder.params" queryParamsHandling="merge">
-      <app-icon [name]="label === null ? 'label_off' : 'label'" size="md" />
+      <ng-container *ngTemplateOutlet="rowGlyph; context: { $implicit: label }" />
       <span class="name">{{ label?.name ?? ('reader.labels.unlabeled' | transloco) }}</span>
       @if (folder.count > 0) {
         <span class="count">{{ folder.count }}</span>

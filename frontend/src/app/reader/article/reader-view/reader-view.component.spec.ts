@@ -1258,8 +1258,9 @@ describe('ReaderViewComponent', () => {
       });
 
       it('fills once the entry carries a label', () => {
-        const element = mount(entry({ isFavorite: true, labels: [{ id: 1, name: 'Home' }] }))
-          .nativeElement as HTMLElement;
+        const element = mount(
+          entry({ isFavorite: true, labels: [{ id: 1, name: 'Home', color: null, icon: null }] }),
+        ).nativeElement as HTMLElement;
 
         expect(labelDisc(element)!.classList).toContain('on');
         expect(labelDisc(element)!.querySelector('app-icon')!.classList).toContain('filled');

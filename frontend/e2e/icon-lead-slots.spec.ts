@@ -51,7 +51,7 @@ const ALL_PILLS_ENTRY = entryWire({
   title: 'One',
   source: 'Heise',
   isFavorite: true,
-  labels: [{ id: 1, name: 'Read later' }],
+  labels: [{ id: 1, name: 'Read later', color: null, icon: null }],
   savedSearches: [{ id: 1, slug: 'psylocybin', term: 'psylocybin' }],
 });
 

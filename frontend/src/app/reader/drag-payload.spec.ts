@@ -3,7 +3,15 @@ import { isSubscriptionDrag } from './drag-payload';
 import { LabelTally } from './labels/labels.models';
 import { TagDto } from './models';
 
-const label: LabelTally = { id: 1, name: 'Work', favoriteCount: 2, keptCount: 0, articleCount: 2 };
+const label: LabelTally = {
+  id: 1,
+  name: 'Work',
+  favoriteCount: 2,
+  keptCount: 0,
+  articleCount: 2,
+  color: null,
+  icon: null,
+};
 const tag: TagDto = {
   id: 2,
   name: 'News',

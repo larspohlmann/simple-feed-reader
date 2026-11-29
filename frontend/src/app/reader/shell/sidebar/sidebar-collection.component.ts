@@ -30,6 +30,7 @@ import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
 import { TOUCH_DRAG_START_DELAY } from '../../../shared/touch-drag-delay';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { IconComponent } from '../../../shared/icon/icon.component';
+import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { ExportDialogService } from '../../export/export-dialog.service';
 import { LayoutService } from '../../layout.service';
@@ -80,6 +81,7 @@ const isCollectionSelection = (selection: Selection): selection is CollectionSel
     RouterLink,
     TranslocoPipe,
     IconComponent,
+    TagGlyphComponent,
     SidebarRowMenuComponent,
   ],
   templateUrl: './sidebar-collection.component.html',
@@ -194,7 +196,7 @@ export class SidebarCollectionComponent {
       this.cancelRename();
       return;
     }
-    this.labels.rename(label.id, name).subscribe({
+    this.labels.edit(label.id, { name, color: label.color, icon: label.icon }).subscribe({
       next: () => this.cancelRename(),
       error: (error: HttpErrorResponse) => this.showFailure(error),
     });

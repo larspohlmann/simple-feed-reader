@@ -43,6 +43,6 @@ export class LabelledRow {
   }
 }
 
-export function toLabelPill({ id, name }: LabelPill): LabelPill {
-  return { id, name };
+export function toLabelPill({ id, name, color, icon }: LabelPill): LabelPill {
+  return { id, name, color, icon };
 }
