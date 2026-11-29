@@ -6,12 +6,19 @@
       </app-field>
 
       <p class="lbl">{{ 'reader.labels.editDialog.colour' | transloco }}</p>
-      <app-color-field [value]="color()" (valueChange)="color.set($event)">
+      <app-color-field
+        [value]="form.controls.color.value"
+        (valueChange)="form.controls.color.setValue($event)"
+      >
         {{ 'reader.labels.editDialog.none' | transloco }}
       </app-color-field>
 
       <p class="lbl">{{ 'reader.labels.editDialog.icon' | transloco }}</p>
-      <app-icon-picker inline [value]="icon() ?? ''" (valueChange)="icon.set($event || null)" />
+      <app-icon-picker
+        inline
+        [value]="form.controls.icon.value ?? ''"
+        (valueChange)="form.controls.icon.setValue($event || null)"
+      />
 
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>

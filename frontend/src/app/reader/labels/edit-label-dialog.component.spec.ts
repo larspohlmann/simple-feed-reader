@@ -79,7 +79,7 @@ describe('EditLabelDialogComponent (#2646)', () => {
     edit.mockReturnValue(of(undefined));
     const fixture = mount();
 
-    fixture.componentInstance.color.set('#112233');
+    fixture.componentInstance.form.controls.color.setValue('#112233');
     save(fixture);
 
     expect(edit).toHaveBeenCalledWith(7, { name: 'Home', color: '#112233', icon: 'restaurant' });
