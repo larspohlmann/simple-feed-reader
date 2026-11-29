@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Social\Bluesky\Support;
 
 use App\Service\Foundation\Json\Model\JsonNodeModel;
-use App\Service\Social\Bluesky\Support\BlueskyRecordUri;
 
 /** Stands in for the AppView's app.bsky.feed.defs#postView of a post it has not indexed yet. */
 final class UnindexedPostView

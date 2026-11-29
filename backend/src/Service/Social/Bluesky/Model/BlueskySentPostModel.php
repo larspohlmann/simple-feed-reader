@@ -6,7 +6,7 @@ namespace App\Service\Social\Bluesky\Model;
 
 use App\Entity\SocialAccount;
 
-/** A post the account's PDS took: its AT URI and the record as sent, createdAt included. */
+/** The record carries the createdAt the PDS stored. */
 final readonly class BlueskySentPostModel
 {
     /**

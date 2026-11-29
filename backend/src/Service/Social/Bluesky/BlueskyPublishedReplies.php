@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Bluesky;
 
+use App\Entity\SocialAccount;
 use App\Service\Content\Comments\Model\EntryCommentModel;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Outbound\Fetch\Exception\FetchException;
@@ -30,17 +31,15 @@ final readonly class BlueskyPublishedReplies
 
     public function findComment(BlueskySentPostModel $sent, ?string $entryPostAddress): ?EntryCommentModel
     {
-        $did = $sent->account->getIdentity();
-        $uri = AtPostUri::withAuthority($sent->uri, $did);
-        $post = $this->findIndexedPost($sent, $uri) ?? $this->findUnindexedPost($sent, $uri, $did);
+        $post = $this->findIndexedPost($sent->account, self::buildDidUri($sent)) ?? $this->findUnindexedPost($sent);
 
         return null === $post ? null : $this->replies->buildPublishedReply($post, $entryPostAddress);
     }
 
-    private function findIndexedPost(BlueskySentPostModel $sent, string $uri): ?JsonNodeModel
+    private function findIndexedPost(SocialAccount $account, string $uri): ?JsonNodeModel
     {
         try {
-            return $this->lookup->byUri($sent->account, [$uri])[$uri] ?? null;
+            return $this->lookup->byUri($account, [$uri])[$uri] ?? null;
         } catch (
             SocialCredentialsRejectedException | SocialNetworkThrottledException | SocialNetworkUnreachableException
         ) {
@@ -48,11 +47,16 @@ final readonly class BlueskyPublishedReplies
         }
     }
 
-    private function findUnindexedPost(BlueskySentPostModel $sent, string $uri, string $did): ?JsonNodeModel
+    private function findUnindexedPost(BlueskySentPostModel $sent): ?JsonNodeModel
     {
-        $profile = $this->findProfile($did);
+        $profile = $this->findProfile($sent->account->getIdentity());
 
-        return null === $profile ? null : UnindexedPostView::build($uri, $sent->record, $profile);
+        return null === $profile ? null : UnindexedPostView::build(self::buildDidUri($sent), $sent->record, $profile);
+    }
+
+    private static function buildDidUri(BlueskySentPostModel $sent): string
+    {
+        return AtPostUri::withAuthority($sent->uri, $sent->account->getIdentity());
     }
 
     private function findProfile(string $did): ?JsonNodeModel

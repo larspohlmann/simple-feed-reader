@@ -6,7 +6,6 @@ namespace App\Service\Social\Bluesky;
 
 use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
-use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Social\Bluesky\BlueskyExternalEmbeds;
 use App\Service\Social\Bluesky\BlueskyFacets;
 use App\Service\Social\Bluesky\BlueskyPostKeys;
@@ -43,7 +42,6 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
         private BlueskyExternalEmbeds $externalEmbeds,
         private BlueskyPostKeys $postKeys,
         private BlueskyPublishedReplies $publishedReplies,
-        private NaiveUtcClock $clock,
     ) {
     }
 
@@ -52,19 +50,25 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
         $draft = $publication->draft;
         self::guardLength($draft);
 
-        $fields = $this->deferFields($account, $publication);
-        $uri = null === $draft->idempotencyKey
+        // Built only when a post is created, so a resend that finds its post uploads no thumbnail.
+        $fields = fn (): array => [
+            'text' => $draft->text,
+            ...self::buildReplyField($publication->inReplyTo),
+            ...$this->buildEmbedField($account, $publication->embed),
+            ...$this->buildFacetsField($draft->text),
+            ...(null === $draft->language ? [] : ['langs' => [$draft->language]]),
+        ];
+        $sent = null === $draft->idempotencyKey
             ? $this->records->createPost($account, $fields(), null)
             : $this->publishedOnce(
                 $account,
                 $fields,
                 $this->postKeys->ensureRecordKey($account, $draft->idempotencyKey),
             );
-        $published = new PublishedPostModel($uri, AtPostUri::webUrl($uri));
+        $published = new PublishedPostModel($sent->uri, AtPostUri::webUrl($sent->uri));
         if (null === $publication->thread) {
             return $published;
         }
-        $sent = new BlueskySentPostModel($account, $uri, [...$fields(), 'createdAt' => $this->formatNow()]);
         $comment = $this->publishedReplies->findComment($sent, $publication->thread->postAddress);
 
         return null === $comment ? $published : $published->withComment($comment);
@@ -81,8 +85,11 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
      *
      * @param \Closure(): array<string, mixed> $fields
      */
-    private function publishedOnce(SocialAccount $account, \Closure $fields, BlueskyPostKeyModel $postKey): string
-    {
+    private function publishedOnce(
+        SocialAccount $account,
+        \Closure $fields,
+        BlueskyPostKeyModel $postKey,
+    ): BlueskySentPostModel {
         $existing = $postKey->seenBefore ? $this->records->findPost($account, $postKey->recordKey) : null;
         if (null !== $existing) {
             return $existing;
@@ -99,27 +106,6 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
 
             return $existing ?? throw $exception;
         }
-    }
-
-    /** @return \Closure(): array<string, mixed> */
-    private function deferFields(SocialAccount $account, PublicationModel $publication): \Closure
-    {
-        $fields = null;
-
-        return function () use ($account, $publication, &$fields): array {
-            return $fields ??= [
-                'text' => $publication->draft->text,
-                ...self::buildReplyField($publication->inReplyTo),
-                ...$this->buildEmbedField($account, $publication->embed),
-                ...$this->buildFacetsField($publication->draft->text),
-                ...(null === $publication->draft->language ? [] : ['langs' => [$publication->draft->language]]),
-            ];
-        };
-    }
-
-    private function formatNow(): string
-    {
-        return $this->clock->now()->format(BlueskyRecords::DATETIME_FORMAT);
     }
 
     /** @throws SocialPostTooLongException */

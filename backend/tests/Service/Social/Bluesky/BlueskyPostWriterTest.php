@@ -7,7 +7,6 @@ namespace App\Tests\Service\Social\Bluesky;
 use App\Entity\LinkCardContent;
 use App\Service\Content\LinkCard\Model\PageCardModel;
 use App\Service\Content\LinkCard\PageCardReader\PageCardReaderInterface;
-use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Outbound\Image\ImageResizer\ImageResizerInterface;
 use App\Service\Social\Bluesky\BlueskyExternalEmbeds;
 use App\Service\Social\Bluesky\BlueskyFacets;
@@ -35,7 +34,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -53,7 +51,6 @@ final class BlueskyPostWriterTest extends TestCase
     private const string GET_POSTS = 'GET https://pds.example.test/xrpc/app.bsky.feed.getPosts';
     private const string GET_PROFILES
         = 'https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?actors=did%3Aplc%3Aalice';
-    private const string NOW = '2026-11-30 10:00:00';
     private const string RESOLVE_ANN
         = 'GET https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=ann.bsky.social';
 
@@ -296,7 +293,7 @@ final class BlueskyPostWriterTest extends TestCase
         self::assertNotNull($comment);
         self::assertSame('Alice', $comment->author->name);
         self::assertStringContainsString('#news', $comment->html);
-        self::assertSame('2026-11-30T10:00:00+00:00', $comment->publishedAt?->format(\DATE_ATOM));
+        self::assertSame('2026-10-13T06:30:00+00:00', $comment->publishedAt?->format(\DATE_ATOM));
         self::assertFalse($comment->byEntryAuthor);
         self::assertStringContainsString('href="https://bsky.app/profile/did:plc:ann"', $comment->html);
         self::assertSame([self::GET_PROFILES], $this->appView->fetchedUrls);
@@ -339,8 +336,12 @@ final class BlueskyPostWriterTest extends TestCase
             self::replying(self::post(), self::keyedDraft())->withThread(new EntryThreadModel(self::POST_URI, null)),
         );
 
+        $comment = $published->comment;
         self::assertSame(self::ownPostUri($recordKey), $published->address);
-        self::assertSame(self::ownPostUri($recordKey), $published->comment?->post?->address);
+        self::assertNotNull($comment);
+        self::assertSame(self::ownPostUri($recordKey), $comment->post?->address);
+        self::assertSame('Hi', strip_tags($comment->html));
+        self::assertSame('2026-10-12T09:00:00+00:00', $comment->publishedAt?->format(\DATE_ATOM));
         self::assertNotContains(self::CREATE_RECORD, $http->requestLines());
     }
 
@@ -627,7 +628,11 @@ final class BlueskyPostWriterTest extends TestCase
     private static function recordFound(string $recordKey): MockResponse
     {
         return new MockResponse(json_encode(
-            ['uri' => self::ownPostUri($recordKey), 'cid' => 'bafy-own', 'value' => ['text' => 'Hi']],
+            ['uri' => self::ownPostUri($recordKey), 'cid' => 'bafy-own', 'value' => [
+                '$type' => 'app.bsky.feed.post',
+                'text' => 'Hi',
+                'createdAt' => '2026-10-12T09:00:00.000Z',
+            ]],
             \JSON_THROW_ON_ERROR,
         ));
     }
@@ -726,7 +731,6 @@ final class BlueskyPostWriterTest extends TestCase
             ),
             SocialApiWiring::blueskyPostKeys($this->postKeyCache),
             SocialApiWiring::blueskyPublishedReplies($http->client(), $this->appView),
-            new NaiveUtcClock(new MockClock(self::NOW, 'UTC')),
         );
     }
 

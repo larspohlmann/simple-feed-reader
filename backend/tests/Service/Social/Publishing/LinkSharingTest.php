@@ -10,7 +10,6 @@ use App\Entity\User;
 use App\Enum\SocialNetwork;
 use App\Repository\SocialAccountRepository;
 use App\Service\Content\LinkCard\PageCardReader\PageCardReaderInterface;
-use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Outbound\Image\ImageResizer\ImageResizerInterface;
 use App\Service\Social\Bluesky\BlueskyExternalEmbeds;
@@ -57,7 +56,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -489,7 +487,6 @@ final class LinkSharingTest extends DbTestCase
             ),
             SocialApiWiring::blueskyPostKeys(new ArrayAdapter()),
             SocialApiWiring::blueskyPublishedReplies($client, new StubFeedFetcher()),
-            new NaiveUtcClock(new MockClock()),
         );
 
         return $this->linkSharingOver(
