@@ -1,6 +1,6 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { ConnectedPosition, Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { TranslocoService } from '@jsverse/transloco';
 import { Observable, filter, finalize, merge, take, takeUntil } from 'rxjs';
@@ -10,7 +10,11 @@ import {
   ActionSheetItem,
 } from '../../shared/action-sheet/action-sheet.component';
 import { ActionSheet } from '../../shared/action-sheet/action-sheet.service';
-import { MENU_VIEWPORT_MARGIN, TOOLBAR_MENU_POSITIONS } from '../../shared/menu-keys';
+import {
+  CORNER_MENU_POSITIONS,
+  MENU_VIEWPORT_MARGIN,
+  TOOLBAR_MENU_POSITIONS,
+} from '../../shared/menu-keys';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
 import { LayoutService } from '../layout.service';
 import { EntryDto } from '../models';
@@ -38,11 +42,12 @@ export class LabelMenu {
   private popover: OverlayRef | null = null;
 
   open(entry: EntryDto, anchor: HTMLElement, actions: EntryActionHandler): void {
-    this.popover?.dispose();
-    const row = new LabelledRow(this.rows, entry, actions);
-    this.openAnchor.set(anchor);
-    if (this.layout.isCoarse()) this.openSheet(row);
-    else this.openPopover(row, anchor);
+    this.openRow(new LabelledRow(this.rows, entry, actions), anchor, TOOLBAR_MENU_POSITIONS);
+  }
+
+  /** As `open`, with the popover beside the trigger rather than under it: for a corner disc at the pane's foot. */
+  openBeside(entry: EntryDto, anchor: HTMLElement, actions: EntryActionHandler): void {
+    this.openRow(new LabelledRow(this.rows, entry, actions), anchor, CORNER_MENU_POSITIONS);
   }
 
   isOpenAt(anchor: HTMLElement): boolean {
@@ -56,12 +61,19 @@ export class LabelMenu {
     if (anchor !== null && host.contains(anchor)) this.popover?.dispose();
   }
 
-  private openPopover(row: LabelledRow, anchor: HTMLElement): void {
+  private openRow(row: LabelledRow, anchor: HTMLElement, positions: ConnectedPosition[]): void {
+    this.popover?.dispose();
+    this.openAnchor.set(anchor);
+    if (this.layout.isCoarse()) this.openSheet(row);
+    else this.openPopover(row, anchor, positions);
+  }
+
+  private openPopover(row: LabelledRow, anchor: HTMLElement, positions: ConnectedPosition[]): void {
     const popover = this.overlay.create({
       positionStrategy: this.overlay
         .position()
         .flexibleConnectedTo(anchor)
-        .withPositions(TOOLBAR_MENU_POSITIONS)
+        .withPositions(positions)
         .withPush(true)
         .withViewportMargin(MENU_VIEWPORT_MARGIN),
       scrollStrategy: this.overlay.scrollStrategies.reposition(),

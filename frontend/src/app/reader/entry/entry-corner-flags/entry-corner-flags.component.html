@@ -18,3 +18,18 @@
 >
   <app-icon name="star" size="dense" [fill]="entry().isFavorite" />
 </button>
+@if (labelsShown()) {
+  <button
+    #labelTrigger
+    type="button"
+    class="corner-label flag-toggle"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="labelPicker.isOpenAt(labelTrigger)"
+    [attr.aria-label]="'reader.labels.menu' | transloco"
+    [attr.title]="'reader.labels.menu' | transloco"
+    [class.on]="entry().labels.length > 0"
+    (click)="labelPicker.openBeside(entry(), labelTrigger, actions)"
+  >
+    <app-icon name="label" size="dense" [fill]="entry().labels.length > 0" />
+  </button>
+}

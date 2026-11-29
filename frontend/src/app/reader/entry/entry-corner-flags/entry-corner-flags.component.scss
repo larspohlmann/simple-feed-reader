@@ -4,6 +4,7 @@
   display: contents;
 }
 
-.corner-flag {
+.corner-flag,
+.corner-label {
   @include circle.corner-circle-toggle;
 }
