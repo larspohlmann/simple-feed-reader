@@ -19,13 +19,12 @@ final class YourStreamStateRepositoryTest extends DbTestCase
     private const int CEILING = 10;
     private const string NOW = '2026-11-27 10:00:00';
 
-    public function testFindBelowMarkHoldsEveryActiveAccountBelowTheCeilingWhateverItsSwitch(): void
+    public function testFindBelowMarkHoldsEveryActiveAccountBelowTheCeilingWithTheStreamOn(): void
     {
         $unset = $this->accountAtMark('unset@example.com', 3);
         $enabled = $this->accountAtMark('enabled@example.com', 5);
         $this->storeTuning($enabled, true);
-        $disabled = $this->accountAtMark('disabled@example.com', 2);
-        $this->storeTuning($disabled, false);
+        $this->storeTuning($this->accountAtMark('disabled@example.com', 2), false);
         $suspended = $this->accountAtMark('suspended@example.com', 1);
         $suspended->suspend();
         $this->accountAtMark('caught-up@example.com', self::CEILING);
@@ -34,7 +33,7 @@ final class YourStreamStateRepositoryTest extends DbTestCase
         $marks = $this->sets()->findBelowMark(self::CEILING, new \DateTimeImmutable(self::NOW));
         ksort($marks);
 
-        self::assertSame([$unset->requireId() => 3, $enabled->requireId() => 5, $disabled->requireId() => 2], $marks);
+        self::assertSame([$unset->requireId() => 3, $enabled->requireId() => 5], $marks);
     }
 
     public function testFindStreamTuningsHoldsEachAskedOwnerAndTheDefaultsWithoutASettingsRow(): void
