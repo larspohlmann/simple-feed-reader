@@ -209,14 +209,16 @@
     },
     "mutedTerms": {
       "title": "Muted terms",
-      "caption": "Posts that mention one of these words, or come from one of these accounts, are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay.",
+      "caption": "Posts that mention one of these words, come from one of these accounts, or carry exactly one of these titles are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay.",
       "kind": {
         "words": "Words",
-        "account": "Account"
+        "account": "Account",
+        "title": "Title"
       },
       "placeholder": {
         "words": "e.g. (g+)",
-        "account": "e.g. name@mastodon.social"
+        "account": "e.g. name@mastodon.social",
+        "title": "e.g. Weekly roundup"
       },
       "add": "Mute",
       "remove": "Remove",
@@ -228,7 +230,8 @@
       "hiddenEmpty": "Nothing is muted any more.",
       "reason": {
         "words": "Muted for “{{term}}”",
-        "account": "Muted account {{term}}"
+        "account": "Muted account {{term}}",
+        "title": "Muted title “{{term}}”"
       }
     },
     "yourStream": {

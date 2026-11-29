@@ -11,6 +11,7 @@ final readonly class MutedEntryTextModel
     public function __construct(
         public int $entryId,
         public string $words,
+        public string $title,
         public ?AuthorHandleModel $handle,
     ) {
     }

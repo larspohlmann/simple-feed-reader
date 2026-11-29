@@ -12,8 +12,8 @@ account posts.
 
 ## Goals
 
-- Per-user muted terms of two kinds: **Words** (match the entry's text) and **Account** (match a network
-  post's author handle).
+- Per-user muted terms of three kinds: **Words** (match the entry's text), **Account** (match a network
+  post's author handle) and **Title** (match the entry's whole title, #2671).
 - A matching entry disappears from every browsing surface and from every count: entry lists of every scope,
   unread counts, the magazine, For you, Your Stream, trending, search (both engines), saved searches and their
   mail digests, reading history.
@@ -53,6 +53,8 @@ account posts.
   Each end of the term that is a letter or digit must meet a word edge (`Bayern` does not hit `Oberbayern`,
   `Anzeige:` does not hit `Strafanzeige:`, #2669); an end that is punctuation matches anywhere (`(g+)`). Matched against the entry's title (`title`) and the
   feed-supplied summary (`summary`, HTML stripped to text). Not `content_html`.
+- **Title term.** The entry's whole title, normalised as a Words term is (case, whitespace, NFC), equals the
+  term. The summary is not read; a title that only contains the term does not match.
 - **Account term.** Matched against the handle derived from the entry's `author_url`, for entries of network
   feeds only:
   - Mastodon `https://host/@name` → `name@host`
@@ -84,7 +86,7 @@ Lars chose A.
 
 ## Data
 
-- `muted_term` — `id`, `user_id` (FK, cascade), `kind` (`words` | `account`), `term` (as typed, ≤ 100
+- `muted_term` — `id`, `user_id` (FK, cascade), `kind` (`words` | `account` | `title`), `term` (as typed, ≤ 100
   chars), `created_at`, a backfill high-water mark (`matched_up_to_entry_id`, like `SavedSearch`). Unique on
   (user, kind, normalised term). Limit per user: 100 terms (builder may tune; say so in the PR).
 - `muted_entry` — (`user_id`, `entry_id`) primary key, `muted_term_id` (FK, cascade), `muted_at`. Cascades

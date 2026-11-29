@@ -92,16 +92,21 @@ describe('MutedPostsComponent (#2649)', () => {
     flush([
       aPost(),
       aPost({ id: 2, title: 'Toot', mutedBy: { kind: 'account', term: 'alice@example.social' } }),
+      aPost({ id: 3, title: 'Weekly roundup', mutedBy: { kind: 'title', term: 'Weekly roundup' } }),
     ]);
 
     expect(root().textContent).toContain('Muted posts');
-    expect(rows()).toHaveLength(2);
+    expect(rows()).toHaveLength(3);
     expect(rows()[0].textContent).toContain('Bitcoin rallies');
     expect(rows()[0].textContent).toContain('Coin Desk');
     const reasons = [...root().querySelectorAll('[data-testid="muted-post-reason"]')].map(
       (reason) => reason.textContent?.trim(),
     );
-    expect(reasons).toEqual(['Muted for “crypto”', 'Muted account alice@example.social']);
+    expect(reasons).toEqual([
+      'Muted for “crypto”',
+      'Muted account alice@example.social',
+      'Muted title “Weekly roundup”',
+    ]);
   });
 
   it("names a feed's article by the feed, behind its favicon", () => {

@@ -468,11 +468,16 @@ final class AccountLineTest extends TestCase
         $encoded = AccountLine::fromLine([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
-            'mutedTerms' => [['kind' => 'words', 'term' => '(g+)'], ['kind' => 'account', 'term' => '@name@host']],
+            'mutedTerms' => [
+                ['kind' => 'words', 'term' => '(g+)'],
+                ['kind' => 'account', 'term' => '@name@host'],
+                ['kind' => 'title', 'term' => '(g+)'],
+            ],
         ])->toBackupLine();
 
         self::assertStringEndsWith(
-            ',"mutedTerms":[{"kind":"words","term":"(g+)"},{"kind":"account","term":"@name@host"}]}',
+            ',"mutedTerms":[{"kind":"words","term":"(g+)"},{"kind":"account","term":"@name@host"},'
+            . '{"kind":"title","term":"(g+)"}]}',
             $encoded,
         );
     }

@@ -166,6 +166,7 @@ final readonly class MutedTermCandidateRepository
         $queryBuilder->setParameter('fragment', LikePattern::containing($fragment));
         $queryBuilder->andWhere(match ($slice->kind) {
             MutedTermKind::Words => self::likeAny('entry.headline.title', 'entry.text.summary'),
+            MutedTermKind::Title => self::likeAny('entry.headline.title'),
             MutedTermKind::Account => self::likeAny('entry.author.profileUrl'),
         });
     }

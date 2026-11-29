@@ -22,7 +22,7 @@ final class MutedTermText
             throw new InvalidMutedTermException('A muted term holds no control character.');
         }
         $normalized = match ($kind) {
-            MutedTermKind::Words => self::normalizeWords($term),
+            MutedTermKind::Words, MutedTermKind::Title => self::normalizeWords($term),
             MutedTermKind::Account => self::normalizeAccount($term),
         };
         if ('' === $normalized) {
@@ -47,9 +47,14 @@ final class MutedTermText
         return mb_strtolower(str_starts_with($trimmed, '@') ? substr($trimmed, 1) : $trimmed);
     }
 
+    public static function buildEntryTitle(string $title): string
+    {
+        return self::normalizeWords(PlainText::from($title) ?? '');
+    }
+
     public static function buildEntryWords(string $title, ?string $summary): string
     {
-        return self::normalizeWords(PlainText::from($title) ?? '')
+        return self::buildEntryTitle($title)
             . self::FIELD_SEPARATOR
             . self::normalizeWords(PlainText::fromHtmlBlocks($summary) ?? '');
     }

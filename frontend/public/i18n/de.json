@@ -209,14 +209,16 @@
     },
     "mutedTerms": {
       "title": "Stummgeschaltete Begriffe",
-      "caption": "Beiträge, die eines dieser Wörter enthalten oder von einem dieser Accounts stammen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar.",
+      "caption": "Beiträge, die eines dieser Wörter enthalten, von einem dieser Accounts stammen oder genau einen dieser Titel tragen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar.",
       "kind": {
         "words": "Wörter",
-        "account": "Account"
+        "account": "Account",
+        "title": "Titel"
       },
       "placeholder": {
         "words": "z. B. (g+)",
-        "account": "z. B. name@mastodon.social"
+        "account": "z. B. name@mastodon.social",
+        "title": "z. B. Wochenrückblick"
       },
       "add": "Stummschalten",
       "remove": "Entfernen",
@@ -228,7 +230,8 @@
       "hiddenEmpty": "Es ist nichts mehr stummgeschaltet.",
       "reason": {
         "words": "Stummgeschaltet wegen „{{term}}“",
-        "account": "Stummgeschalteter Account {{term}}"
+        "account": "Stummgeschalteter Account {{term}}",
+        "title": "Stummgeschalteter Titel „{{term}}“"
       }
     },
     "yourStream": {

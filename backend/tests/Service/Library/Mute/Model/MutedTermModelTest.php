@@ -70,11 +70,40 @@ final class MutedTermModelTest extends TestCase
         $punctuated = new MutedTermModel(1, 1, MutedTermKind::Words, '(g+)');
         $wordStart = new MutedTermModel(1, 1, MutedTermKind::Words, 'anzeige:');
 
-        self::assertFalse($word->isMatchedBy(new MutedEntryTextModel(1, 'wetter in oberbayern', null)));
-        self::assertTrue($word->isMatchedBy(new MutedEntryTextModel(1, 'oberbayern und bayern', null)));
-        self::assertTrue($punctuated->isMatchedBy(new MutedEntryTextModel(1, 'golem(g+)-artikel', null)));
-        self::assertFalse($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'peta-strafanzeige: hamburg', null)));
-        self::assertTrue($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'anzeige: neues auto', null)));
+        self::assertFalse($word->isMatchedBy(new MutedEntryTextModel(1, 'wetter in oberbayern', '', null)));
+        self::assertTrue($word->isMatchedBy(new MutedEntryTextModel(1, 'oberbayern und bayern', '', null)));
+        self::assertTrue($punctuated->isMatchedBy(new MutedEntryTextModel(1, 'golem(g+)-artikel', '', null)));
+        self::assertFalse($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'peta-strafanzeige: hamburg', '', null)));
+        self::assertTrue($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'anzeige: neues auto', '', null)));
+    }
+
+    public function testATitleTermMatchesAnEntryWhoseWholeTitleIsTheTerm(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'weekly roundup');
+
+        self::assertTrue($term->isMatchedBy($this->titled('weekly roundup', 'something else')));
+    }
+
+    public function testATitleTermPassesOverATitleThatOnlyContainsIt(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'weekly roundup');
+
+        self::assertFalse($term->isMatchedBy($this->titled('the weekly roundup', 'x')));
+        self::assertFalse($term->isMatchedBy($this->titled('weekly roundup #12', 'x')));
+    }
+
+    public function testATitleTermIgnoresASummaryThatEqualsIt(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'weekly roundup');
+
+        self::assertFalse($term->isMatchedBy($this->titled('monday', 'weekly roundup')));
+    }
+
+    public function testATitleTermIgnoresTheHandle(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'alice');
+
+        self::assertFalse($term->isMatchedBy($this->entry(new AuthorHandleModel('alice@a.social', 'alice'))));
     }
 
     public function testFindPrefilterFragment(): void
@@ -84,6 +113,8 @@ final class MutedTermModelTest extends TestCase
         self::assertSame('berwachung', $words->findPrefilterFragment());
         self::assertSame('alice', $this->account('alice@a.social')->findPrefilterFragment());
         self::assertSame('alice', $this->account('alice')->findPrefilterFragment());
+        self::assertSame('roundup', (new MutedTermModel(1, 1, MutedTermKind::Title, 'weekly roundup'))
+            ->findPrefilterFragment());
     }
 
     private function account(string $needle): MutedTermModel
@@ -93,7 +124,12 @@ final class MutedTermModelTest extends TestCase
 
     private function entry(?AuthorHandleModel $handle): MutedEntryTextModel
     {
-        return new MutedEntryTextModel(1, 'some title', $handle);
+        return new MutedEntryTextModel(1, 'some title', 'some title', $handle);
+    }
+
+    private function titled(string $title, string $summary): MutedEntryTextModel
+    {
+        return new MutedEntryTextModel(1, $title . "\u{1F}" . $summary, $title, null);
     }
 
     public function testFromTermCarriesTheNormalisedNeedleAndTheOwner(): void

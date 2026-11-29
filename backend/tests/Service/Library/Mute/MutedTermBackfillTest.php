@@ -106,6 +106,22 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertSame([$entry->requireId()], $this->findMutedEntryIds());
     }
 
+    public function testBackfillMutesOnlyTheEntriesWhoseWholeTitleIsATitleTerm(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $exact = $this->persistEntry($feed, 'Weekly  ROUNDUP');
+        $this->persistEntry($feed, 'The Weekly Roundup is back');
+        $summarised = $this->persistEntry($feed, 'Monday');
+        $summarised->recordText($summarised->getText()->withSummary('Weekly Roundup'));
+        $this->entityManager->flush();
+        $this->startBackfill($alice, MutedTermKind::Title, 'weekly roundup');
+
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$exact->requireId()], $this->findMutedEntryIds());
+    }
+
     public function testBackfillMatchesLikeWildcardsInATermLiterally(): void
     {
         $feed = $this->persistFeed();

@@ -107,6 +107,29 @@ final class MutedTermControllerTest extends ApiTestCase
         self::assertSame('jane@mastodon.social', $stored->getNormalizedTerm());
     }
 
+    public function testATitleTermIsStoredAsTypedAndNormalisedLikeWords(): void
+    {
+        $client = $this->bootClient();
+        $headers = $this->jsonBearerFor($this->factory()->create('muted-title@example.com'));
+
+        $created = $this->send(
+            $client,
+            'POST',
+            self::LIST,
+            $headers,
+            ['kind' => 'title', 'term' => ' Weekly  Roundup '],
+        );
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        self::assertIsArray($created['term']);
+        self::assertSame('title', $created['term']['kind']);
+        self::assertSame('Weekly  Roundup', $created['term']['term']);
+        $stored = $this->entityManager->getRepository(MutedTerm::class)
+            ->findOneBy(['kind' => MutedTermKind::Title]);
+        self::assertInstanceOf(MutedTerm::class, $stored);
+        self::assertSame('weekly roundup', $stored->getNormalizedTerm());
+    }
+
     /** @param array<string, mixed> $payload */
     #[DataProvider('invalidTerms')]
     public function testInvalidTermsAreUnprocessable(array $payload, string $type): void

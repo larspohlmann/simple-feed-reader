@@ -36,6 +36,7 @@ final readonly class MutedTermModel
     {
         return match ($this->kind) {
             MutedTermKind::Words => $this->isWordsIn($text->words),
+            MutedTermKind::Title => $this->needle === $text->title,
             MutedTermKind::Account => $this->isAccountOf($text->handle),
         };
     }
@@ -43,7 +44,7 @@ final readonly class MutedTermModel
     public function findPrefilterFragment(): ?string
     {
         return match ($this->kind) {
-            MutedTermKind::Words => MutedTermText::findPrefilterFragment($this->needle),
+            MutedTermKind::Words, MutedTermKind::Title => MutedTermText::findPrefilterFragment($this->needle),
             MutedTermKind::Account => MutedTermText::findPrefilterFragment($this->accountName()),
         };
     }

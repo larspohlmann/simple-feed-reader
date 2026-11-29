@@ -113,6 +113,32 @@ describe('MutedTermsSectionComponent', () => {
     expect(input().placeholder).toBe('e.g. name@mastodon.social');
   });
 
+  it('offers a title kind that posts kind "title" and badges its row', () => {
+    mount([]);
+    const choices = root().querySelectorAll<HTMLElement>('app-segmented-choice button');
+    expect([...choices].map((choice) => choice.textContent?.trim())).toEqual([
+      'Words',
+      'Account',
+      'Title',
+    ]);
+    choices[2].click();
+    fixture.detectChanges();
+    expect(input().placeholder).toBe('e.g. Weekly roundup');
+    type('Weekly roundup');
+    submit();
+    const request = http.expectOne(URL);
+    expect(request.request.body).toEqual({ kind: 'title', term: 'Weekly roundup' });
+    request.flush(
+      { term: aTerm({ id: 6, kind: 'title', term: 'Weekly roundup', mutedCount: 2 }) },
+      { status: 201, statusText: 'Created' },
+    );
+    fixture.detectChanges();
+    expect(rows()[0].querySelector('.kind-badge')?.textContent?.trim()).toBe('Title');
+    expect(rows()[0].querySelector('[data-testid="muted-term-hidden"]')?.textContent).toBe(
+      '2 hidden',
+    );
+  });
+
   it('adds a term, clears the input and reloads the lists', () => {
     mount([]);
     type('  (g+) ');
