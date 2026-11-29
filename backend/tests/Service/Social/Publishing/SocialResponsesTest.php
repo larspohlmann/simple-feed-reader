@@ -259,7 +259,8 @@ final class SocialResponsesTest extends DbTestCase
             self::hi(),
         );
 
-        self::assertNull($this->mastodon->lastPublication?->thread);
+        self::assertNotNull($this->mastodon->lastPublication);
+        self::assertNull($this->mastodon->lastPublication->thread);
     }
 
     public function testTheReplysCommentIsMarkedAsTheViewersOwn(): void
@@ -274,6 +275,21 @@ final class SocialResponsesTest extends DbTestCase
         );
 
         self::assertTrue($published->comment?->post?->viewer->isOwn);
+    }
+
+    public function testAStrangersCommentIsNotMarkedAsTheViewersOwn(): void
+    {
+        $this->mastodon->answersWithComment(self::commentBy('did:plc:someone-else'));
+
+        $published = $this->responses()->respond(
+            $this->owner,
+            new ResponseTargetModel($this->post()),
+            ComposerKind::Reply,
+            self::hi(),
+        );
+
+        self::assertNotNull($published->comment);
+        self::assertFalse($published->comment->post?->viewer->isOwn);
     }
 
     public function testAReplyWithoutACommentAnswersNone(): void
