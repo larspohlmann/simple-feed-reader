@@ -28,6 +28,20 @@ final class LabelEditorTest extends DbTestCase
         self::assertCount(2, $this->labels()->countTalliesForUser($user->requireId())->labels);
     }
 
+    public function testRestyleNamedRestylesTheExistingLabelOfACaseVariant(): void
+    {
+        $user = $this->user('label-restyle-named@example.com');
+        $existing = $this->editor()->create($user, 'Work');
+        $existing->restyle(new LabelStyle('#111111', 'work'));
+        $this->flush();
+
+        $this->editor()->restyleNamed($user, 'WORK', new LabelStyle('#ff8800', 'restaurant'));
+
+        $this->entityManager->clear();
+        $found = $this->labels()->findForUserByName($user->requireId(), 'Work');
+        self::assertEquals(new LabelStyle('#ff8800', 'restaurant'), $found?->getStyle());
+    }
+
     public function testEnsureNamedCreatesWhenAbsent(): void
     {
         $user = $this->user('label-ensure-new@example.com');

@@ -18,6 +18,7 @@ use App\Entity\Headline;
 use App\Entity\ImageRendition;
 use App\Entity\InclusionChange;
 use App\Entity\Label;
+use App\Entity\LabelStyle;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\NetworkExclusion;
@@ -100,6 +101,7 @@ final readonly class FullyPopulatedAccount
         $this->entityManager->persist($entry);
         $this->entityManager->persist($this->stateFor($user, $entry));
         $work = new Label($user, 'Work');
+        $work->restyle(new LabelStyle('#ff8800', 'work'));
         $this->entityManager->persist($work);
         $this->entityManager->persist(new EntryLabel($work, $entry));
         $this->entityManager->persist(new EntryShare($user, $entry, new \DateTimeImmutable('2026-08-06T10:00:00Z')));

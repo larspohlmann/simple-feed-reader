@@ -7,9 +7,11 @@ namespace App\Tests\Service\Operations\Backup\Pass;
 use App\Entity\Feed;
 use App\Entity\InclusionSwitches;
 use App\Entity\Label;
+use App\Entity\LabelStyle;
 use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
+use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Library\Tag\Factory\TagFactory;
@@ -53,6 +55,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
+            $this->labelEditor(),
         );
 
         $result = $pass->run($user, (function () {
@@ -82,6 +85,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
+            $this->labelEditor(),
         );
 
         // No subscription line ever runs, so loadSubscription() never gets a
@@ -106,6 +110,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
+            $this->labelEditor(),
         );
 
         $pass->run($user, (function () {
@@ -120,6 +125,33 @@ final class RestoreLoadPassTest extends DbTestCase
             ['Zeitung', 'Archiv', 'Read later'],
             array_map(static fn (Label $label): string => $label->getName(), $labels->findForUser($user->requireId())),
         );
+    }
+
+    public function testARestoredLabelGetsTheColourAndIconTheFileCarries(): void
+    {
+        $user = $this->user('label-style-restore@example.com');
+        $pass = new RestoreLoadPass(
+            $this->createStub(EntityManagerInterface::class),
+            $this->createStub(RestoreFeedsInterface::class),
+            $this->savedSearchSlug(),
+            self::rows(),
+            UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
+            $this->labelEditor(),
+        );
+
+        $pass->run($user, (function () {
+            yield new LabelLine('Rezepte', 0, new LabelStyle('#ff8800', 'restaurant'));
+            yield new LabelLine('Plain', 1);
+        })());
+
+        $labels = self::getContainer()->get(LabelRepository::class);
+        self::assertInstanceOf(LabelRepository::class, $labels);
+        $this->entityManager->clear();
+        $styled = $labels->findForUserByName($user->requireId(), 'Rezepte');
+        $plain = $labels->findForUserByName($user->requireId(), 'Plain');
+        self::assertEquals(new LabelStyle('#ff8800', 'restaurant'), $styled?->getStyle());
+        self::assertEquals(new LabelStyle(), $plain?->getStyle());
     }
 
     private function feedLine(string $url): FeedLine
@@ -159,6 +191,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
             $this->labelOrdering(),
+            $this->labelEditor(),
         );
 
         $this->expectException(BackupLoadFailedException::class);
@@ -176,6 +209,7 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
             $this->labelOrdering(),
+            $this->labelEditor(),
         );
 
         try {
@@ -189,6 +223,14 @@ final class RestoreLoadPassTest extends DbTestCase
                 $exception->getPrevious()?->getMessage(),
             );
         }
+    }
+
+    private function labelEditor(): LabelEditor
+    {
+        $editor = self::getContainer()->get(LabelEditor::class);
+        self::assertInstanceOf(LabelEditor::class, $editor);
+
+        return $editor;
     }
 
     private function labelOrdering(): LabelOrdering

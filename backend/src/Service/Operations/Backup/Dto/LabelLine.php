@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Dto;
 
 use App\Entity\Label;
+use App\Entity\LabelStyle;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Support\BackupLineFormat;
 use App\Service\Operations\Backup\Support\BackupSchema;
@@ -15,6 +16,7 @@ final readonly class LabelLine
     public function __construct(
         public string $name,
         public int $position,
+        public LabelStyle $style = new LabelStyle(),
     ) {
     }
 
@@ -26,12 +28,16 @@ final readonly class LabelLine
         return new self(
             name: self::requireName($line),
             position: LineField::int($line, 'position'),
+            style: new LabelStyle(
+                color: LineField::stringOrNull($line, 'color'),
+                icon: LineField::stringOrNull($line, 'icon'),
+            ),
         );
     }
 
     public static function fromLabel(Label $label): self
     {
-        return new self(name: $label->getName(), position: $label->getPosition());
+        return new self(name: $label->getName(), position: $label->getPosition(), style: $label->getStyle());
     }
 
     public function toBackupLine(): string
@@ -40,6 +46,8 @@ final readonly class LabelLine
             'kind' => BackupSchema::KIND_LABEL,
             'name' => $this->name,
             'position' => $this->position,
+            'color' => $this->style->color,
+            'icon' => $this->style->icon,
         ]);
     }
 

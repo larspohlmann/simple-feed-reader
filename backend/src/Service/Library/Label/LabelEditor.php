@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Library\Label;
 
 use App\Entity\Label;
+use App\Entity\LabelStyle;
 use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\Exception\LabelNameTakenException;
@@ -51,6 +52,12 @@ final readonly class LabelEditor
             $label->restyle($change->style);
             $this->flushUnlessNameTaken();
         });
+    }
+
+    public function restyleNamed(User $user, string $name, LabelStyle $style): void
+    {
+        $this->ensureNamed($user, $name)->restyle($style);
+        $this->flushUnlessNameTaken();
     }
 
     public function delete(Label $label): void

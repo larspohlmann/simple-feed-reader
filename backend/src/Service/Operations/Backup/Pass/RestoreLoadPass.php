@@ -12,6 +12,7 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
+use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Dto\AccountLine;
@@ -61,6 +62,7 @@ final class RestoreLoadPass
         private readonly RestoredFoundationFactory $foundationFactory,
         private readonly AccountSettingsModel $accountSettings,
         private readonly LabelOrdering $labelOrdering,
+        private readonly LabelEditor $labelEditor,
     ) {
     }
 
@@ -172,6 +174,9 @@ final class RestoreLoadPass
             $this->user,
             array_map(static fn (LabelLine $line): string => $line->name, $lines),
         );
+        foreach ($lines as $line) {
+            $this->labelEditor->restyleNamed($this->user, $line->name, $line->style);
+        }
     }
 
     private function holdLabel(LabelLine $line): void
