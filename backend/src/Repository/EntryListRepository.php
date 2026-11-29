@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
 use App\Entity\EntryState;
+use App\Entity\MutedEntry;
 use App\Entity\SocialLike;
 use App\Entity\Subscription;
 use App\Enum\EntryView;
@@ -115,15 +116,34 @@ final class EntryListRepository extends ServiceEntityRepository
     /** Every row listMutedForUser() pages through for the query, its cursor aside. */
     public function countMutedForUser(EntryQuery $query): int
     {
+        if (!$this->hasMutedEntries($query->userId)) {
+            return 0;
+        }
         $listScope = $this->resolveListScope($query);
         if ($listScope === null) {
             return 0;
         }
 
-        $qb = $this->projection->rowQueryBuilder($query->userId)->select('COUNT(e.id)');
+        $qb = $this->projection->subscribedEntriesQueryBuilder($query->userId)
+            ->select('COUNT(e.id)')
+            ->leftJoin(EntryState::class, 'es', Join::ON, 'es.entry = e AND es.user = :user');
         $listScope->buildFor($query->withMutedOnly())($qb, EntryAliases::primary());
 
         return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    private function hasMutedEntries(int $userId): bool
+    {
+        $mutedEntryIds = $this->getEntityManager()->createQueryBuilder()
+            ->select('IDENTITY(mutedEntry.entry) AS entryId')
+            ->from(MutedEntry::class, 'mutedEntry')
+            ->andWhere('mutedEntry.user = :user')
+            ->setParameter('user', $userId)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getScalarResult();
+
+        return $mutedEntryIds !== [];
     }
 
     /**
