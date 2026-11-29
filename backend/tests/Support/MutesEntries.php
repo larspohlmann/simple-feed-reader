@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Entity\Entry;
+use App\Entity\EntryAuthor;
+use App\Entity\Feed;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\User;
@@ -13,6 +15,27 @@ use App\Service\Library\Mute\Support\MutedTermText;
 
 trait MutesEntries
 {
+    /** FeedNetworkListener classifies a feed by its address as it is persisted. */
+    private function persistFeed(string $url = NetworkFeedSubscriptions::PLAIN): Feed
+    {
+        $feed = new Feed($url);
+        $this->entityManager->persist($feed);
+        $this->entityManager->flush();
+
+        return $feed;
+    }
+
+    private function persistEntry(Feed $feed, string $title, ?string $authorUrl = null): Entry
+    {
+        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
+        $entry = new Entry($feed, uniqid('guid-', true), null, $title, $published, $published);
+        $entry->setAuthor(new EntryAuthor(null, $authorUrl));
+        $this->entityManager->persist($entry);
+        $this->entityManager->flush();
+
+        return $entry;
+    }
+
     private function persistMutedTerm(User $user, MutedTermKind $kind, string $term): MutedTerm
     {
         $mutedTerm = new MutedTerm(

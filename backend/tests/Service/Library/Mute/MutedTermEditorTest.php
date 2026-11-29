@@ -73,8 +73,8 @@ final class MutedTermEditorTest extends DbTestCase
 
     public function testAddStoresTheNormalizedTermAndAWaitingBackfill(): void
     {
-        $this->persistEntry('Older');
-        $newest = $this->persistEntry('Newest');
+        $this->persistEntry($this->feed, 'Older');
+        $newest = $this->persistEntry($this->feed, 'Newest');
 
         $term = $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, '  FC   Bayern '));
 
@@ -153,7 +153,7 @@ final class MutedTermEditorTest extends DbTestCase
     {
         $first = $this->persistMutedTerm($this->user, MutedTermKind::Words, '(g+)');
         $this->persistMutedTerm($this->user, MutedTermKind::Words, 'tablet');
-        $entry = $this->persistEntry('(g+) tablet');
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
         $this->matcher->matchArrived([$entry]);
 
         $this->editor->remove($first);
@@ -169,22 +169,12 @@ final class MutedTermEditorTest extends DbTestCase
     {
         $term = $this->persistMutedTerm($this->user, MutedTermKind::Words, '(g+)');
         $termId = $term->requireId();
-        $entry = $this->persistEntry('(g+) tablet');
+        $entry = $this->persistEntry($this->feed, '(g+) tablet');
         $this->matcher->matchArrived([$entry]);
 
         $this->editor->remove($term);
 
         self::assertSame([], $this->mutedEntries->findReasonsForUser($this->user->requireId(), [$entry->requireId()]));
         self::assertNull($this->entityManager->getRepository(MutedTerm::class)->find($termId));
-    }
-
-    private function persistEntry(string $title): Entry
-    {
-        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
-        $entry = new Entry($this->feed, uniqid('guid-', true), null, $title, $published, $published);
-        $this->entityManager->persist($entry);
-        $this->entityManager->flush();
-
-        return $entry;
     }
 }

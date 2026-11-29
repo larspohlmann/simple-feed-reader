@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Repository;
 
-use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -71,15 +70,6 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
         self::assertSame([], $this->candidates->findMutingSubscriberIdsByFeedIds([]));
     }
 
-    private function persistFeed(string $url): Feed
-    {
-        $feed = new Feed($url);
-        $this->entityManager->persist($feed);
-        $this->entityManager->flush();
-
-        return $feed;
-    }
-
     private function subscribe(User $user, Feed ...$feeds): User
     {
         foreach ($feeds as $feed) {
@@ -88,15 +78,5 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
         $this->entityManager->flush();
 
         return $user;
-    }
-
-    private function persistEntry(Feed $feed, string $guid): Entry
-    {
-        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
-        $entry = new Entry($feed, $guid, null, $guid, $published, $published);
-        $this->entityManager->persist($entry);
-        $this->entityManager->flush();
-
-        return $entry;
     }
 }

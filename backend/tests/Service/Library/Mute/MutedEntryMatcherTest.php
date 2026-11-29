@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Mute;
 
-use App\Entity\Entry;
-use App\Entity\EntryAuthor;
 use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\MutedEntry;
@@ -139,16 +137,6 @@ final class MutedEntryMatcherTest extends DbTestCase
         self::assertSame([[$alice->requireId(), $matching->requireId(), $term->requireId()]], $this->findMutedRows());
     }
 
-    /** FeedNetworkListener classifies a feed by its address as it is persisted. */
-    private function persistFeed(string $url = NetworkFeedSubscriptions::PLAIN): Feed
-    {
-        $feed = new Feed($url);
-        $this->entityManager->persist($feed);
-        $this->entityManager->flush();
-
-        return $feed;
-    }
-
     private function subscribedUser(string $email, Feed $feed): User
     {
         $user = $this->user($email);
@@ -156,17 +144,6 @@ final class MutedEntryMatcherTest extends DbTestCase
         $this->entityManager->flush();
 
         return $user;
-    }
-
-    private function persistEntry(Feed $feed, string $title, ?string $authorUrl = null): Entry
-    {
-        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
-        $entry = new Entry($feed, uniqid('guid-', true), null, $title, $published, $published);
-        $entry->setAuthor(new EntryAuthor(null, $authorUrl));
-        $this->entityManager->persist($entry);
-        $this->entityManager->flush();
-
-        return $entry;
     }
 
     /** @return list<array{int, int, int}> user, entry and term of every muted_entry row */

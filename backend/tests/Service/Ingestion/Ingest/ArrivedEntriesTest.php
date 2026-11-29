@@ -51,7 +51,7 @@ final class ArrivedEntriesTest extends DbTestCase
     public function testSettleIndexesInheritsAndMutes(): void
     {
         $this->persistMutedTerm($this->reader, MutedTermKind::Words, '(g+)');
-        $muted = $this->persistEntry('(g+) Neues');
+        $muted = $this->persistEntry($this->copies->all->getFeed(), '(g+) Neues');
 
         $settled = $this->arrived->settle([$this->copies->allCopy, $muted]);
 
@@ -68,7 +68,12 @@ final class ArrivedEntriesTest extends DbTestCase
     {
         $this->persistMutedTerm($this->reader, MutedTermKind::Words, '(g+)');
 
-        self::assertSame(1, $this->arrived->settle([$this->persistEntry('(g+) x'), $this->persistEntry('Other')]));
+        $feed = $this->copies->all->getFeed();
+
+        self::assertSame(
+            1,
+            $this->arrived->settle([$this->persistEntry($feed, '(g+) x'), $this->persistEntry($feed, 'Other')]),
+        );
     }
 
     public function testAMutedCopyStillInheritsTheReadAndCountsOnce(): void
@@ -78,16 +83,6 @@ final class ArrivedEntriesTest extends DbTestCase
         self::assertSame(1, $this->arrived->settle([$this->copies->allCopy]));
         self::assertTrue($this->isReadByReader($this->copies->allCopy));
         self::assertSame([$this->copies->allCopy->requireId()], $this->findMutedEntryIds());
-    }
-
-    private function persistEntry(string $title): Entry
-    {
-        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
-        $entry = new Entry($this->copies->all->getFeed(), uniqid('guid-', true), null, $title, $published, $published);
-        $this->entityManager->persist($entry);
-        $this->entityManager->flush();
-
-        return $entry;
     }
 
     private function isReadByReader(Entry $entry): bool
