@@ -36,11 +36,7 @@ final class MastodonContextRepliesTest extends TestCase
 
     public function testASelfReplyRendersLikeItsThreadComment(): void
     {
-        $descendants = JsonNodeModel::fromValue(json_decode($this->fixture(self::CONTEXT), true))->nodes('descendants');
-        $status = array_values(array_filter(
-            $descendants,
-            static fn (JsonNodeModel $candidate): bool => $candidate->string('id') === '201',
-        ))[0];
+        $status = $this->contextStatus('201');
         $reader = new MastodonContextReplies(SocialApiWiring::commentBodyRenderer());
         $node = $this->replies()[0]->replies[0];
 
@@ -74,16 +70,6 @@ final class MastodonContextRepliesTest extends TestCase
         $reader = new MastodonContextReplies(SocialApiWiring::commentBodyRenderer());
 
         self::assertFalse($reader->buildPublishedReply($this->contextStatus('201'), null)->byEntryAuthor);
-    }
-
-    private function contextStatus(string $id): JsonNodeModel
-    {
-        $descendants = JsonNodeModel::fromValue(json_decode($this->fixture(self::CONTEXT), true))->nodes('descendants');
-
-        return array_values(array_filter(
-            $descendants,
-            static fn (JsonNodeModel $candidate): bool => $candidate->string('id') === $id,
-        ))[0];
     }
 
     public function testAReplyIsThePostALikeGoesTo(): void
@@ -307,6 +293,16 @@ final class MastodonContextRepliesTest extends TestCase
         $this->expectException(CommentsUnavailableException::class);
 
         $this->replies('{"descendants":[]},"postId":"999"');
+    }
+
+    private function contextStatus(string $id): JsonNodeModel
+    {
+        $descendants = JsonNodeModel::fromValue(json_decode($this->fixture(self::CONTEXT), true))->nodes('descendants');
+
+        return array_values(array_filter(
+            $descendants,
+            static fn (JsonNodeModel $candidate): bool => $candidate->string('id') === $id,
+        ))[0];
     }
 
     /** @return list<ReplyNode> */

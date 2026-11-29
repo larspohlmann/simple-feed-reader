@@ -493,11 +493,9 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
-        self::assertSame(
-            ['address' => self::QUOTE, 'url' => 'https://mastodon.example/@alice/201'],
-            $this->payload($client),
-        );
-        self::assertSame(['address', 'url'], array_keys($this->payload($client)));
+        $payload = $this->payload($client);
+        self::assertSame(['address' => self::QUOTE, 'url' => 'https://mastodon.example/@alice/201'], $payload);
+        self::assertSame(['address', 'url'], array_keys($payload));
         self::assertSame(
             ['status' => 'Worth reading', 'quoted_status_id' => '110'],
             json_decode($this->http->requests[2]['body'], true),

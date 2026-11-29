@@ -52,7 +52,7 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
         $draft = $publication->draft;
         self::guardLength($draft);
 
-        $fields = $this->buildFields($account, $publication);
+        $fields = $this->deferFields($account, $publication);
         $uri = null === $draft->idempotencyKey
             ? $this->records->createPost($account, $fields(), null)
             : $this->publishedOnce(
@@ -102,7 +102,7 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
     }
 
     /** @return \Closure(): array<string, mixed> */
-    private function buildFields(SocialAccount $account, PublicationModel $publication): \Closure
+    private function deferFields(SocialAccount $account, PublicationModel $publication): \Closure
     {
         $fields = null;
 
