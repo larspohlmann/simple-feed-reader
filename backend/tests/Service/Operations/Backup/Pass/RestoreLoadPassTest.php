@@ -6,12 +6,15 @@ namespace App\Tests\Service\Operations\Backup\Pass;
 
 use App\Entity\Feed;
 use App\Entity\InclusionSwitches;
+use App\Entity\Label;
 use App\Entity\User;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
+use App\Repository\LabelRepository;
 use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Library\Tag\Factory\TagFactory;
 use App\Service\Operations\Backup\Dto\FeedLine;
+use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
 use App\Service\Operations\Backup\Exception\BackupLoadFailedException;
@@ -91,6 +94,32 @@ final class RestoreLoadPassTest extends DbTestCase
 
         self::assertSame(2, $result->feeds);
         self::assertSame(0, $result->subscriptions);
+    }
+
+    public function testLabelLinesAreOrderedByTheirPositionNotByTheirPlaceInTheFile(): void
+    {
+        $user = $this->user('label-positions@example.com');
+        $pass = new RestoreLoadPass(
+            $this->createStub(EntityManagerInterface::class),
+            $this->createStub(RestoreFeedsInterface::class),
+            $this->savedSearchSlug(),
+            self::rows(),
+            UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
+        );
+
+        $pass->run($user, (function () {
+            yield new LabelLine('Archiv', 1);
+            yield new LabelLine('Zeitung', 0);
+        })());
+
+        $labels = self::getContainer()->get(LabelRepository::class);
+        self::assertInstanceOf(LabelRepository::class, $labels);
+        $this->entityManager->clear();
+        self::assertSame(
+            ['Zeitung', 'Archiv', 'Read later'],
+            array_map(static fn (Label $label): string => $label->getName(), $labels->findForUser($user->requireId())),
+        );
     }
 
     private function feedLine(string $url): FeedLine
