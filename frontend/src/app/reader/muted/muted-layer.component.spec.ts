@@ -1,5 +1,5 @@
 import { Component, input, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
@@ -13,7 +13,16 @@ import { Selection } from '../query/query';
 import { ListCover } from '../shell/list-cover';
 import { ListHeading } from '../shell/list-heading.service';
 import { MutedOverlay } from '../shell/muted-overlay.service';
+import { ArticleGestures } from '../article/article-layer/article-gestures.service';
 import { MutedLayerComponent } from './muted-layer.component';
+
+const touch = (x: number, y: number) =>
+  ({
+    touches: [{ clientX: x, clientY: y }],
+    preventDefault() {
+      /* test stub */
+    },
+  }) as unknown as TouchEvent;
 
 @Component({ selector: 'app-entry-row', template: '{{ entry().title }}' })
 class EntryRowStubComponent {
@@ -130,5 +139,48 @@ describe('MutedLayerComponent (#2649)', () => {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.muted-back')!.click();
 
     expect(close).toHaveBeenCalled();
+  });
+
+  it('marks the row whose article is open', () => {
+    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    flushMuted([anEntry({ id: 1 }), anEntry({ id: 2 })]);
+    fixture.componentRef.setInput('openEntryId', 2);
+    fixture.detectChanges();
+
+    const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('app-entry-row');
+    expect([...rows].map((row) => row.classList.contains('open'))).toEqual([false, true]);
+  });
+
+  it('is swiped off full screen, back onto the list beneath', fakeAsync(() => {
+    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    flushMuted([]);
+    fixture.componentRef.setInput('fullscreen', true);
+    fixture.detectChanges();
+    const gestures = fixture.debugElement.injector.get(ArticleGestures);
+
+    gestures.onTouchStart(touch(0, 0));
+    gestures.onTouchMove(touch(40, 4));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).style.transform).toBe(
+      'translate3d(40px, 0px, 0)',
+    );
+    gestures.onTouchMove(touch(130, 6));
+    gestures.onTouchEnd();
+    fixture.detectChanges();
+    tick(220);
+
+    expect(close).toHaveBeenCalledTimes(1);
+  }));
+
+  it('takes the app bar: a tap scrolls the layer back to its top', () => {
+    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    flushMuted([]);
+    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+
+    fixture.componentInstance.scrollToTop();
+
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    expect(fixture.componentInstance.collapsed()).toBe(false);
+    scrollTo.mockRestore();
   });
 });

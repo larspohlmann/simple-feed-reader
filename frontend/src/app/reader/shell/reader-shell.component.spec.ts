@@ -45,6 +45,7 @@ import { EntriesStore } from '../state/entries.store';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { ListContext } from '../state/list-context';
 import { StoryLayerComponent } from './story-layer/story-layer.component';
+import { MutedLayerComponent } from '../muted/muted-layer.component';
 import { storyRootState } from '../trending/story';
 import { SidebarComponent } from './sidebar/sidebar.component';
 import { ReaderApi } from '../reader-api';
@@ -2454,6 +2455,25 @@ describe('ReaderShellComponent', () => {
       qp.next(convertToParamMap({ tag: '3' }));
       fixture.detectChanges();
       ctrl.expectNone((request) => request.url === LIST_URL);
+    });
+
+    it("hands the app bar's tap to the layer, not the list hidden beneath it", () => {
+      const fixture = bootOnTag();
+      qp.next(convertToParamMap({ tag: '3', muted: '1' }));
+      fixture.detectChanges();
+      ctrl.expectOne(isMutedList).flush({ entries: [], nextCursor: null });
+      fixture.detectChanges();
+      const layer = fixture.debugElement.query(By.directive(MutedLayerComponent))
+        .componentInstance as MutedLayerComponent;
+      const list = fixture.debugElement.query(By.directive(EntryListComponent))
+        .componentInstance as EntryListComponent;
+      const layerTop = jest.spyOn(layer, 'scrollToTop').mockImplementation(() => undefined);
+      const listTop = jest.spyOn(list, 'scrollToTop').mockImplementation(() => undefined);
+
+      fixture.componentInstance.onScrollListTop();
+
+      expect(layerTop).toHaveBeenCalled();
+      expect(listTop).not.toHaveBeenCalled();
     });
 
     it('is left by a search, so clearing the search returns to the list, not the layer', () => {

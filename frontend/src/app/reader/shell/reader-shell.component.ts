@@ -232,8 +232,11 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Only one of the two template branches renders a list at a time. */
   private readonly list = viewChild(EntryListComponent);
   private readonly storyLayer = viewChild(StoryLayerComponent);
-  /** The list the shell's chrome acts on: a story's over the route's while it is open (#2329). */
-  protected readonly visibleList = computed(() => this.storyLayer()?.list() ?? this.list());
+  private readonly mutedLayer = viewChild(MutedLayerComponent);
+  /** The list the shell's chrome acts on: the muted page or a story's over the route's while open (#2329). */
+  protected readonly visibleList = computed(
+    () => this.mutedLayer() ?? this.storyLayer()?.list() ?? this.list(),
+  );
   private readonly header = viewChild(ReaderHeaderComponent);
   /** Whether the mobile header's own search bar covers it — read from the
    *  child rather than owned here, since the bar's open/closed state (trigger,

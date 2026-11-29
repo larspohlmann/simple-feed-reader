@@ -30,7 +30,11 @@
 <ul class="muted-rows">
   @for (entry of entries.entries(); track entry.id) {
     <li>
-      <app-entry-row [entry]="entry" [tags]="feedTags().get(entry.subscriptionId) ?? []" />
+      <app-entry-row
+        [entry]="entry"
+        [tags]="feedTags().get(entry.subscriptionId) ?? []"
+        [class.open]="openEntryId() === entry.id"
+      />
       @if (entry.mutedBy; as reason) {
         <p class="muted-reason">
           {{
