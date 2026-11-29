@@ -14,7 +14,6 @@ use App\Service\Social\Mastodon\Support\MastodonStatusKey;
 use App\Service\Social\Notification\Model\FetchedNotificationModel;
 use App\Service\Social\Notification\NotificationContextSource\NotificationContextSourceInterface;
 use App\Service\Social\Notification\Support\Excerpt;
-use App\Service\Social\Social\Exception\SocialNetworkThrottledException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostNotFoundException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
@@ -77,9 +76,7 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
                 $answer = $this->mastodon->askAboutPost($account, '/api/v1/statuses/' . rawurlencode($id) . '/context');
             } catch (SocialPostNotFoundException | SocialPostRefusedException) {
                 continue;
-            } catch (
-                SocialNetworkThrottledException | SocialNetworkUnreachableException | SocialTokenScopeMissingException
-            ) {
+            } catch (SocialNetworkUnreachableException | SocialTokenScopeMissingException) {
                 break;
             }
 

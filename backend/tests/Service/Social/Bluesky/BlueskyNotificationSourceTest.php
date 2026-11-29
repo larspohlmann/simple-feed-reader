@@ -97,6 +97,24 @@ final class BlueskyNotificationSourceTest extends TestCase
         self::assertNull($notifications[0]->subject->keys->answeredHash);
     }
 
+    public function testAMentionWithoutAnAtUriCarriesNoPostKey(): void
+    {
+        $list = (string) json_encode(['notifications' => [[
+            'uri' => 'https://bsky.app/profile/carol.test/post/3l03',
+            'author' => ['did' => 'did:plc:carol', 'handle' => 'carol.test'],
+            'reason' => 'mention',
+            'record' => ['$type' => 'app.bsky.feed.post', 'text' => 'hi'],
+            'isRead' => false,
+            'indexedAt' => '2026-11-16T08:50:00.000Z',
+        ]]]);
+
+        $notifications = $this->source($this->http($list, null, []))
+            ->fetch(SocialApiWiring::blueskyAccount())->notifications;
+
+        self::assertCount(1, $notifications);
+        self::assertNull($notifications[0]->subject->keys->postHash);
+    }
+
     public function testAReplyCarriesParentAndRoot(): void
     {
         $keys = $this->source($this->http())->fetch(SocialApiWiring::blueskyAccount())->notifications[4]
