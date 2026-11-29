@@ -29,6 +29,9 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SeedsUsers;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\Event\PrePersistEventArgs;
+use Doctrine\ORM\Events;
 use Symfony\Component\Clock\MockClock;
 
 final class MutedTermEditorTest extends DbTestCase
@@ -93,6 +96,39 @@ final class MutedTermEditorTest extends DbTestCase
         $this->expectException(MutedTermTakenException::class);
 
         $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'bayern'));
+    }
+
+    public function testARacingDuplicateThatReachesTheUniqueKeyIsTaken(): void
+    {
+        $connection = $this->entityManager->getConnection();
+        $userId = $this->user->requireId();
+        $this->entityManager->getEventManager()->addEventListener(
+            Events::prePersist,
+            new class ($connection, $userId) {
+                public function __construct(
+                    private readonly Connection $connection,
+                    private readonly int $userId,
+                ) {
+                }
+
+                public function prePersist(PrePersistEventArgs $event): void
+                {
+                    if (!$event->getObject() instanceof MutedTerm) {
+                        return;
+                    }
+                    $this->connection->executeStatement(
+                        'INSERT INTO muted_term (user_id, kind, term, normalized_term, created_at,'
+                        . ' matched_up_to_entry_id, backfill_ceiling_entry_id)'
+                        . " VALUES (:user, 'words', 'Racer', 'racer', '2026-11-29 12:00:00', 0, 0)",
+                        ['user' => $this->userId],
+                    );
+                }
+            },
+        );
+
+        $this->expectException(MutedTermTakenException::class);
+
+        $this->editor->add($this->user, new MutedTermDefinitionModel(MutedTermKind::Words, 'Racer'));
     }
 
     public function testTheSameTextIsNoDuplicateUnderTheOtherKind(): void

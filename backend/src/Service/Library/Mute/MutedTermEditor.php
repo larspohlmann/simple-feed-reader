@@ -16,6 +16,7 @@ use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class MutedTermEditor
@@ -56,7 +57,11 @@ final readonly class MutedTermEditor
             throw new MutedTermTakenException('This term is muted already.');
         }
         $this->entityManager->persist($term);
-        $this->entityManager->flush();
+        try {
+            $this->entityManager->flush();
+        } catch (UniqueConstraintViolationException $exception) {
+            throw new MutedTermTakenException('This term is muted already.', previous: $exception);
+        }
 
         return $term;
     }
