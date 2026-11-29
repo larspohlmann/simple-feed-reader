@@ -53,8 +53,8 @@
     @if (e.author && e.author !== (e.poster?.name ?? e.source)) {
       · {{ e.author }}
     }
-    @if (e.authorHandle; as handle) {
-      · <span class="author-handle">&#64;{{ handle }}</span>
+    @if (e.authorHandle) {
+      · <span class="author-handle">&#64;{{ e.authorHandle }}</span>
     }
     · {{ when(e) }}
   </ng-container>
