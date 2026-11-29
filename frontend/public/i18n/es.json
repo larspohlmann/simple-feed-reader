@@ -209,14 +209,16 @@
     },
     "mutedTerms": {
       "title": "Términos silenciados",
-      "caption": "Las publicaciones que contienen una de estas palabras, o que vienen de una de estas cuentas, se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con etiqueta siempre se mantienen.",
+      "caption": "Las publicaciones que contienen una de estas palabras, que vienen de una de estas cuentas o que llevan exactamente uno de estos títulos se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con etiqueta siempre se mantienen.",
       "kind": {
         "words": "Palabras",
-        "account": "Cuenta"
+        "account": "Cuenta",
+        "title": "Título"
       },
       "placeholder": {
         "words": "p. ej. (g+)",
-        "account": "p. ej. nombre@mastodon.social"
+        "account": "p. ej. nombre@mastodon.social",
+        "title": "p. ej. Resumen semanal"
       },
       "add": "Silenciar",
       "remove": "Quitar",
@@ -228,7 +230,8 @@
       "hiddenEmpty": "Ya no hay nada silenciado.",
       "reason": {
         "words": "Silenciado por «{{term}}»",
-        "account": "Cuenta silenciada {{term}}"
+        "account": "Cuenta silenciada {{term}}",
+        "title": "Título silenciado «{{term}}»"
       }
     },
     "yourStream": {
