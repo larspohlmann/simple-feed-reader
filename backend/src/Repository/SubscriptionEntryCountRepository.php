@@ -15,7 +15,7 @@ final readonly class SubscriptionEntryCountRepository
     }
 
     /**
-     * @return array<int, int> subscription id => entries in its feed, read or not
+     * @return array<int, int> subscription id => entries in its feed that no muted term hides, read or not
      */
     public function forUser(int $userId): array
     {
@@ -25,6 +25,7 @@ final readonly class SubscriptionEntryCountRepository
             ->from(Subscription::class, 's')
             ->join(Entry::class, 'e', 'ON', 'e.feed = s.feed')
             ->andWhere('s.user = :user')
+            ->andWhere(MutedEntryDql::buildNotMuted('e'))
             ->groupBy('s.id')
             ->setParameter('user', $userId)
             ->getQuery()

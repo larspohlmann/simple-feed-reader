@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\MutedEntry;
+use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
 use App\Service\Library\Mute\Model\MutedEntryRowModel;
 use App\Service\Library\Mute\Model\MutedReasonModel;
@@ -111,5 +112,27 @@ final class MutedEntryRepository extends ServiceEntityRepository
         }
 
         return $reasons;
+    }
+
+    /** @return array<int, int> term id => the entries it hides in feeds the user follows, exempt ones left out */
+    public function countHiddenByTermForUser(int $userId): array
+    {
+        /** @var list<array{termId: int|string, hiddenCount: int|string}> $rows */
+        $rows = $this->createQueryBuilder('mutedEntry')
+            ->select('IDENTITY(mutedEntry.mutedTerm) AS termId', 'COUNT(DISTINCT e.id) AS hiddenCount')
+            ->join('mutedEntry.entry', 'e')
+            ->join(Subscription::class, 's', 'WITH', 's.feed = e.feed AND s.user = mutedEntry.user')
+            ->where('IDENTITY(mutedEntry.user) = :user')
+            ->andWhere(MutedEntryDql::buildMutedOnly('e'))
+            ->groupBy('mutedEntry.mutedTerm')
+            ->setParameter('user', $userId)
+            ->getQuery()
+            ->getScalarResult();
+
+        return array_column(
+            array_map(static fn (array $row): array => [(int) $row['termId'], (int) $row['hiddenCount']], $rows),
+            1,
+            0,
+        );
     }
 }
