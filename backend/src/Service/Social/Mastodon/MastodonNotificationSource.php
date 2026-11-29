@@ -199,7 +199,7 @@ final readonly class MastodonNotificationSource implements NotificationSourceInt
 
     private static function findThreadMemberId(SocialNotificationKind $kind, JsonNodeModel $status): ?string
     {
-        if ($kind === SocialNotificationKind::Follow || $kind === SocialNotificationKind::Quote) {
+        if ($kind === SocialNotificationKind::Quote) {
             return null;
         }
 

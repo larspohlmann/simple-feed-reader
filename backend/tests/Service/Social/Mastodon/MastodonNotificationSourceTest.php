@@ -242,6 +242,18 @@ final class MastodonNotificationSourceTest extends TestCase
         ));
     }
 
+    public function testAQuoteOfYourReplyNamesNoThreadMember(): void
+    {
+        $content = '"content": "<p>The post they quoted</p>",';
+        $list = str_replace($content, $content . ' "in_reply_to_id": "777",', $this->list(), $patched);
+        self::assertSame(1, $patched);
+
+        $page = $this->source($this->http(listBody: $list))->fetch(SocialApiWiring::mastodonAccount());
+
+        self::assertSame(SocialNotificationKind::Quote, $page->notifications[6]->kind);
+        self::assertNull($page->notifications[6]->references->threadMemberId);
+    }
+
     public function testNotificationsAboutTopLevelPostsAreAboutYourPost(): void
     {
         $page = $this->source($this->http())->fetch(SocialApiWiring::mastodonAccount());
