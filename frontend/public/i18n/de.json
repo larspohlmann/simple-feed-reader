@@ -223,7 +223,7 @@
       "add": "Stummschalten",
       "remove": "Entfernen",
       "hiddenCount": "Ausgeblendet: {{count}}",
-      "matching": "Wird abgeglichen…",
+      "matching": "Wird abgeglichen",
       "empty": "Noch keine stummgeschalteten Begriffe.",
       "showAll": "Alle stummgeschalteten Beiträge anzeigen",
       "hiddenTitle": "Stummgeschaltete Beiträge",

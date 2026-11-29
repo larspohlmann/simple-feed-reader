@@ -62,3 +62,9 @@
     text-decoration-color: currentcolor;
   }
 }
+
+/* The row's own text colour, not the dots' accent. */
+.matching-dots {
+  color: inherit;
+  vertical-align: middle;
+}

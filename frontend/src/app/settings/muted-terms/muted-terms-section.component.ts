@@ -18,6 +18,7 @@ import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { FieldComponent } from '../../shared/field/field.component';
+import { PendingDotsComponent } from '../../shared/pending-dots/pending-dots.component';
 import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmented-choice.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
@@ -34,6 +35,7 @@ const KIND_CHOICES: readonly MutedTermKind[] = ['words', 'account', 'title'];
     ButtonComponent,
     ErrorBannerComponent,
     FieldComponent,
+    PendingDotsComponent,
     RouterLink,
     SegmentedChoiceComponent,
     SettingsGroupComponent,

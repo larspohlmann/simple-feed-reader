@@ -223,7 +223,7 @@
       "add": "Mute",
       "remove": "Remove",
       "hiddenCount": "{{count}} hidden",
-      "matching": "Matching…",
+      "matching": "Matching",
       "empty": "No muted terms yet.",
       "showAll": "Show all muted posts",
       "hiddenTitle": "Muted posts",
