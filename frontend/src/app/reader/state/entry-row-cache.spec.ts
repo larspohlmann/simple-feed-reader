@@ -480,7 +480,7 @@ describe('EntryRowCache', () => {
     });
   });
 
-  describe('a label renamed or deleted elsewhere (#2581)', () => {
+  describe('a label edited (name, colour or icon) or deleted elsewhere (#2581)', () => {
     const work = { id: 3, name: 'Work', color: null, icon: null };
     const home = { id: 4, name: 'Home', color: null, icon: null };
 
