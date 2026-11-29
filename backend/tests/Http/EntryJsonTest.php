@@ -656,7 +656,7 @@ final class EntryJsonTest extends TestCase
                 'imageRenditions', 'media', 'linkCards', 'thread', 'threadLength', 'share', 'quote',
                 'canonicalItemId', 'title', 'url', 'discussionUrl', 'discussionHomeUrl',
                 'comments', 'score', 'commentCount', 'likeCount',
-                'author', 'imageAspectRatio', 'attachments', 'categories', 'publishedAt', 'createdAt',
+                'author', 'authorHandle', 'imageAspectRatio', 'attachments', 'categories', 'publishedAt', 'createdAt',
                 'subscriptionId', 'source', 'poster',
                 'faviconUrl', 'isHidden', 'isFavorite', 'isKept', 'isLiked', 'isShared', 'isViewed',
                 'shortPlayerUrl', 'titleDerived', 'savedSearches', 'labels', 'social', 'myVote', 'community',
@@ -922,6 +922,22 @@ final class EntryJsonTest extends TestCase
             ['name' => 'ada', 'url' => 'https://feddit.example/u/ada', 'imageUrl' => null],
             JsonMappers::entryJson()->listRow($this->row($entry))['poster'],
         );
+    }
+
+    public function testARowCarriesTheHandleAnAccountMuteMatches(): void
+    {
+        $entry = $this->communityFeedEntry(SocialNetwork::Lemmy);
+        $entry->setAuthor(new EntryAuthor('Ada Lovelace', 'https://feddit.example/u/Ada'));
+
+        self::assertSame('ada@feddit.example', JsonMappers::entryJson()->listRow($this->row($entry))['authorHandle']);
+    }
+
+    public function testAnEntryOutsideASocialNetworkHasNoHandle(): void
+    {
+        $entry = $this->entryTitled('Article');
+        $entry->setAuthor(new EntryAuthor('A. Writer', 'https://feddit.example/u/ada'));
+
+        self::assertNull(JsonMappers::entryJson()->listRow($this->row($entry))['authorHandle']);
     }
 
     public function testAMastodonProfileFeedStillShowsTheSubscriptionTitle(): void

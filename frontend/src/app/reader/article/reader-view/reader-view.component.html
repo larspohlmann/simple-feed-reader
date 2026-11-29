@@ -53,6 +53,9 @@
     @if (e.author && e.author !== (e.poster?.name ?? e.source)) {
       · {{ e.author }}
     }
+    @if (e.authorHandle; as handle) {
+      · <span class="author-handle">&#64;{{ handle }}</span>
+    }
     · {{ when(e) }}
   </ng-container>
   <app-entry-discussion-link pageMetaTail [entry]="e" (jump)="scrollToComments()" />

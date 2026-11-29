@@ -46,7 +46,12 @@ final class JsonMappers
 
     public static function entryJson(): EntryJson
     {
-        return new EntryJson(self::linkCardJson(), self::threadPostJson(), self::quotedPostJson());
+        return new EntryJson(
+            self::linkCardJson(),
+            self::threadPostJson(),
+            self::quotedPostJson(),
+            AuthorHandlesWiring::build(),
+        );
     }
 
     public static function entryPage(): EntryPage

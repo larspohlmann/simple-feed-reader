@@ -30,7 +30,9 @@ final readonly class MutedEntryTextFactory
             self::hasKind($terms, MutedTermKind::Words)
                 ? MutedTermText::buildEntryWords($entry->title, $entry->summary)
                 : '',
-            self::hasKind($terms, MutedTermKind::Account) ? $this->authorHandles->findHandle($entry) : null,
+            self::hasKind($terms, MutedTermKind::Account)
+                ? $this->authorHandles->findHandle($entry->network, $entry->authorUrl)
+                : null,
         );
     }
 
