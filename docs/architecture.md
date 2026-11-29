@@ -253,12 +253,12 @@ may run either way (`Ingest → Reader` and `LinkCard → Ingest` both cross `In
 
 | Group | Modules |
 |---|---|
-| `Foundation` | Clock, Crypto, Html, Json, Text, Stemming, Url, Sanitize, Ordering, RateLimit, Process, Persistence |
+| `Foundation` | Clock, Crypto, Html, Json, Text, Stemming, Url, Sanitize, Ordering, RateLimit, Process, Persistence, CanonicalItem |
 | `Outbound` | Fetch, Proxy, Image, Mail |
 | `Sourcing` (finding feeds) | Discovery, Preview, Catalog, FeedDirectory |
-| `Ingestion` (feed to entries) | Feed, Parser, Category, Scraper, Ingest, Refresh, Retention |
-| `Content` (what an entry shows) | Reader, ReaderAudit, LinkCard, Comments, Transcript, Chapter |
-| `Library` (the user's own state) | Subscription, SubscriptionHistory, Tag, Reading, SavedPosts, Search, Opml, EntryList |
+| `Ingestion` (feed to entries) | Feed, Parser, Category, Language, Scraper, Ingest, Refresh, Retention |
+| `Content` (what an entry shows) | Reader, ReaderAudit, LinkCard, LinkResolution, Comments, Transcript, Chapter |
+| `Library` (the user's own state) | Subscription, SubscriptionHistory, Tag, Label, Mute, Reading, SavedPosts, SavedListExport, Search, Opml, EntryList |
 | `Social` | Social, Publishing, Notification, Completion, Share, BlueskyPost, AuthorHandle, Bluesky, Mastodon, Lemmy |
 | `Curation` | Recommendation, Ai, StoryAi, Trending, YourStream |
 | `Identity` | Account, Auth, OAuth, Passkey |
