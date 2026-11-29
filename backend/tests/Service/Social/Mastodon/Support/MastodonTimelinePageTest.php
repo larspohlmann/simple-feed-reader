@@ -477,6 +477,53 @@ final class MastodonTimelinePageTest extends TestCase
         self::assertSame([], $page->selfReplies);
     }
 
+    public function testAReplyWhoseParentIsOnThePageNamesTheParentsWebAddress(): void
+    {
+        $root = self::timelineStatus(['id' => '100', 'url' => 'https://mastodon.example/@bob/100']);
+        $reply = self::timelineStatus([
+            'id' => '101',
+            'uri' => 'https://mastodon.example/users/bob/statuses/101',
+            'in_reply_to_id' => '100',
+            'in_reply_to_account_id' => '8',
+        ]);
+
+        $page = MastodonTimelinePage::fromStatuses([$reply, $root]);
+
+        self::assertSame('https://mastodon.example/@bob/100', $page->parsed->entries[0]->discussion->replyParent);
+        self::assertSame([], $page->unresolvedReplyParents);
+    }
+
+    public function testAReplyWhoseParentIsOffThePageKeepsTheServersIdAndIsLeftToResolve(): void
+    {
+        $page = MastodonTimelinePage::fromStatuses([self::selfReply('101', '99')]);
+
+        self::assertSame('99', $page->parsed->entries[0]->discussion->replyParent);
+        self::assertSame(['https://mastodon.example/users/bob/statuses/101' => '99'], $page->unresolvedReplyParents);
+    }
+
+    public function testAStatusThatAnswersNoneNamesNoParent(): void
+    {
+        $page = MastodonTimelinePage::fromStatuses([self::timelineStatus()]);
+
+        self::assertNull($page->parsed->entries[0]->discussion->replyParent);
+        self::assertSame([], $page->unresolvedReplyParents);
+    }
+
+    public function testABoostOfAReplyNamesTheOriginalsParent(): void
+    {
+        $boost = self::timelineStatus([
+            'id' => '103',
+            'uri' => 'https://mastodon.example/users/carol/statuses/103',
+            'url' => 'https://mastodon.example/@carol/103',
+            'account' => ['id' => '9', 'acct' => 'carol', 'url' => 'https://mastodon.example/@carol'],
+            'reblog' => self::selfReplyFields('101', '99'),
+        ]);
+
+        $entry = MastodonTimelinePage::fromStatuses([$boost])->parsed->entries[0];
+
+        self::assertSame('99', $entry->discussion->replyParent);
+    }
+
     public function testABoostedSelfReplyStaysAnEntry(): void
     {
         $boost = self::timelineStatus([

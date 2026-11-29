@@ -13,6 +13,7 @@ final readonly class Discussion
         public ?string $commentsFeedUrl,
         public ?CommentsLoad $commentsLoad,
         public ?string $homeUrl = null,
+        public ?string $replyParent = null,
     ) {
     }
 
@@ -42,5 +43,12 @@ final readonly class Discussion
     public function withHomeUrl(?string $homeUrl): self
     {
         return clone($this, ['homeUrl' => $homeUrl]);
+    }
+
+    /** The web address of the post this one answers, or the answering server's own id for it when unresolved. */
+    #[\NoDiscard]
+    public function withReplyParent(?string $replyParent): self
+    {
+        return clone($this, ['replyParent' => $replyParent]);
     }
 }

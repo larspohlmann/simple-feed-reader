@@ -34,6 +34,7 @@ use App\Service\Social\Lemmy\LemmyTimelineSource;
 use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonApiClient;
 use App\Service\Social\Mastodon\MastodonPrivateFeedRule;
+use App\Service\Social\Mastodon\MastodonReplyParents;
 use App\Service\Social\Mastodon\MastodonSearchSource;
 use App\Service\Social\Mastodon\MastodonStatusLimit;
 use App\Service\Social\Mastodon\MastodonTimelineSource;
@@ -264,6 +265,7 @@ final class SocialApiWiring
                 => static fn (): MastodonTimelineSource => new MastodonTimelineSource(
                     self::mastodonAccountApi($http),
                     self::mastodonSearchSource($http, self::searchAnswers($http, $cache)),
+                    new MastodonReplyParents(self::mastodonAccountApi($http)),
                 ),
             TaggedItemOf::index(LemmyTimelineSource::class)
                 => static fn (): LemmyTimelineSource => new LemmyTimelineSource(

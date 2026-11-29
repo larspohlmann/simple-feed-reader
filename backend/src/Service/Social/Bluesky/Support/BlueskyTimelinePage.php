@@ -121,7 +121,7 @@ final class BlueskyTimelinePage
         $author = $post->node('author');
         $text = BlueskyRichText::asHtml($record->text('text') ?? '', $record->nodes('facets'));
 
-        return (new ParsedEntryModel(
+        $entry = (new ParsedEntryModel(
             guid: $uri,
             url: $url,
             headline: EntryTitle::buildHeadline(null, $text),
@@ -135,6 +135,10 @@ final class BlueskyTimelinePage
         ))->withDiscussionCounts(
             DiscussionCounts::fromCommentsAndLikes($post->int('replyCount'), $post->int('likeCount')),
         );
+
+        $parentUri = $record->node('reply')->node('parent')->string('uri');
+
+        return $entry->withReplyParent(null === $parentUri ? null : AtPostUri::webUrl($parentUri) ?? $parentUri);
     }
 
     /** A repost lands in the timeline when it was reposted, not when the original was written. */

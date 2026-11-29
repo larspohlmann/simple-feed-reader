@@ -78,6 +78,40 @@ final class SelfThreadEnricherTest extends DbTestCase
         self::assertContains('inPublic ' . self::POST, $this->thread->calls);
     }
 
+    public function testAPostThatAnswersAnotherKeepsItsParent(): void
+    {
+        $entryId = $this->queuedEntry()->requireId();
+        $this->thread->readsParent('https://mastodon.example/@bob/100');
+
+        $this->enricher()->enrich($this->feed);
+
+        $this->entityManager->clear();
+        self::assertSame(
+            'https://mastodon.example/@bob/100',
+            $this->entityManager->find(Entry::class, $entryId)?->getDiscussion()->replyParent,
+        );
+    }
+
+    public function testAPostThatAnswersNoneKeepsNoParent(): void
+    {
+        $entry = $this->queuedEntry();
+
+        $this->enricher()->enrich($this->feed);
+
+        self::assertNull($entry->getDiscussion()->replyParent);
+    }
+
+    public function testAnUnreadableThreadStillKeepsTheParent(): void
+    {
+        $entry = $this->queuedEntry();
+        $this->thread->readsParent('https://mastodon.example/@bob/100');
+        $this->thread->failRepliesWith(new CommentsUnavailableException('no descendants'));
+
+        $this->enricher()->enrich($this->feed);
+
+        self::assertSame('https://mastodon.example/@bob/100', $entry->getDiscussion()->replyParent);
+    }
+
     public function testARootThatSharesALinkMovesOnToLinkCards(): void
     {
         $entry = $this->queuedEntry();

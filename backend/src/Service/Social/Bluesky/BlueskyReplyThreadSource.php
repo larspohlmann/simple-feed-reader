@@ -14,6 +14,7 @@ use App\Service\Social\Bluesky\BlueskySessions;
 use App\Service\Social\Bluesky\BlueskyThreadReplies;
 use App\Service\Social\Bluesky\Support\AppViewAnswer;
 use App\Service\Social\BlueskyPost\AppViewClient;
+use App\Service\Social\BlueskyPost\Support\AtPostUri;
 use App\Service\Social\Social\Exception\SocialPostNotFoundException;
 use App\Service\Social\Social\ReplyThreadSource\ReplyThreadSourceInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -60,6 +61,14 @@ final readonly class BlueskyReplyThreadSource implements ReplyThreadSourceInterf
     public function parseReplies(string $address, string $answer): array
     {
         return $this->replies->parseReplies($address, $answer);
+    }
+
+    public function parseParent(string $answer): ?string
+    {
+        $parentUri = JsonNodeModel::fromValue(json_decode($answer, true))
+            ->node('thread')->node('post')->node('record')->node('reply')->node('parent')->string('uri');
+
+        return null === $parentUri ? null : AtPostUri::webUrl($parentUri) ?? $parentUri;
     }
 
     public function buildSelfReply(JsonNodeModel $post): EntryCommentModel

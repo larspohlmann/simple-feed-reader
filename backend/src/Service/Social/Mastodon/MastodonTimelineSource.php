@@ -26,6 +26,7 @@ final readonly class MastodonTimelineSource implements TimelineSourceInterface
     public function __construct(
         private MastodonAccountApi $mastodon,
         private MastodonSearchSource $search,
+        private MastodonReplyParents $replyParents,
     ) {
     }
 
@@ -53,7 +54,9 @@ final readonly class MastodonTimelineSource implements TimelineSourceInterface
 
         $answer = $accepted[0] ?? throw new \LogicException('A Mastodon timeline is read with one request.');
 
-        return self::pageFrom($answer, $socialFeed->getSocialAccount()->getIdentity());
+        $account = $socialFeed->getSocialAccount();
+
+        return $this->replyParents->resolve($account, self::pageFrom($answer, $account->getIdentity()));
     }
 
     public function dropSession(SocialAccount $account): void

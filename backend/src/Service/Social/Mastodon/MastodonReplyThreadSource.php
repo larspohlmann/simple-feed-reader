@@ -15,6 +15,7 @@ use App\Service\Social\Mastodon\MastodonApiClient;
 use App\Service\Social\Mastodon\MastodonContextReplies;
 use App\Service\Social\Mastodon\MastodonPostResolver;
 use App\Service\Social\Mastodon\Support\MastodonStatusAddress;
+use App\Service\Social\Mastodon\Support\MastodonStatusUrl;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\ReplyThreadSource\ReplyThreadSourceInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -62,6 +63,14 @@ final readonly class MastodonReplyThreadSource implements ReplyThreadSourceInter
     public function parseReplies(string $address, string $answer): array
     {
         return $this->replies->parseReplies($address, $answer);
+    }
+
+    public function parseParent(string $answer): ?string
+    {
+        $ancestors = JsonNodeModel::fromValue(json_decode($answer, true))->node('context')->nodes('ancestors');
+        $parent = end($ancestors);
+
+        return false === $parent ? null : MastodonStatusUrl::resolveUrl($parent);
     }
 
     public function buildSelfReply(JsonNodeModel $post): EntryCommentModel
