@@ -29,8 +29,9 @@ document. Each line of a part is one JSON object. Each object has a `kind`
 field that tells you what the line is: `header`, `account`, `tag`, `label`,
 `savedSearch`, `feed`, `subscription`, `entry`, `entryState`, `entryShare` or
 `footer`. One part carries the account, the tags, the labels, the saved
-searches, the feeds and the subscriptions. The other parts carry the articles, the read marks and
-the shares, split across as many parts as the account needs.
+searches, the feeds and the subscriptions. The other parts carry the articles,
+the read marks and the shares, split across as many parts as the account
+needs.
 
 A backup holds no database identifiers. A restore makes new identifiers.
 Therefore you can restore a backup into a different account, and into a
@@ -82,7 +83,8 @@ request per part. The browser does these steps, in this order:
    restore. The server deletes the account's tags, saved searches,
    subscriptions, read marks, "For you" runs and "For you" settings, sets the
    scrape fallback preference back to off, and loads the foundation part.
-   Your labels stay, but come off every article; the file puts back the labels it holds, in its order.
+   Your labels stay, but come off every article; the file puts back the labels
+   it holds, in its order.
 5. The browser sends each entry part in turn, one request at a time, and adds
    up what each request loaded. Section 4 tells you what happens when one of
    these requests fails.

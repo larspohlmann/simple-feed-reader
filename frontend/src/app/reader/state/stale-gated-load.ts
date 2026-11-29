@@ -14,8 +14,7 @@ export class StaleGatedLoad {
     failed: (error: unknown) => void = () => undefined,
   ): void {
     this.lastLoadedAt = Date.now();
-    this.inFlight?.unsubscribe();
-    this.inFlight = null;
+    this.cancelInFlight();
     const subscription = request.subscribe({
       next: (response) => {
         this.inFlight = null;
@@ -37,14 +36,17 @@ export class StaleGatedLoad {
 
   /** Drops the load out and counts the data as just loaded, so the poll leaves it be while a write is out. */
   supersede(): void {
-    this.inFlight?.unsubscribe();
-    this.inFlight = null;
+    this.cancelInFlight();
     this.lastLoadedAt = Date.now();
   }
 
   forget(): void {
+    this.cancelInFlight();
+    this.lastLoadedAt = 0;
+  }
+
+  private cancelInFlight(): void {
     this.inFlight?.unsubscribe();
     this.inFlight = null;
-    this.lastLoadedAt = 0;
   }
 }
