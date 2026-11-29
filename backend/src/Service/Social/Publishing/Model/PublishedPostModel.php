@@ -9,7 +9,6 @@ use App\Service\Content\Comments\Model\EntryCommentModel;
 /** A post the network took: its address, where a browser shows it, and for a reply the comment the network shows. */
 final readonly class PublishedPostModel
 {
-    /** @noinspection AutowireWrongClass Built with new, never autowired */
     public function __construct(public string $address, public ?string $url, public ?EntryCommentModel $comment = null)
     {
     }
