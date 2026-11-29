@@ -4,7 +4,7 @@ import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 import { EntryDto } from '../../models';
 import { entryLinkNetwork } from '../../own-instance/entry-link-facts';
 import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.directive';
-import { selectionQueryParams } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 import { isSavedFeed } from '../../state/social-sections';
 import { SubscriptionRows } from '../../state/subscription-rows';
 import { formatCommunityLabel, sourceNameOf } from './source-name';

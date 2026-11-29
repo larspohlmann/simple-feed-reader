@@ -5,7 +5,8 @@ import { CDK_DRAG_PARENT, CdkDragHandle } from '@angular/cdk/drag-drop';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
-import { Selection, selectionQueryParams } from '../../query/query';
+import { Selection } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 import { SubscriptionDto } from '../../models';
 import {
   SURFACE_DESCRIPTOR,

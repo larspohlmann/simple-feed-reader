@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { readerMatcher, selectionFromRoute } from './reader-matcher';
-import { selectionQueryParams } from './query';
+import { selectionQueryParams } from './selection-params';
 
 @Component({ template: '' })
 class ReaderStubComponent {}

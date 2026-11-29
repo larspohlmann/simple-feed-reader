@@ -1,6 +1,7 @@
 import { convertToParamMap } from '@angular/router';
 import { ListScrollMemory, scrollKey } from './list-scroll-memory';
-import { Selection, selectionFromParams, withListOrder } from '../query/query';
+import { Selection, withListOrder } from '../query/query';
+import { selectionFromParams } from '../query/selection-params';
 
 const ALL_UNREAD: Selection = { kind: 'all', unread: true };
 const tag = (id: number): Selection => ({ kind: 'tag', id, unread: true });

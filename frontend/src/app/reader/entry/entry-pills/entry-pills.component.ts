@@ -12,7 +12,7 @@ import { LabelMenu } from '../../labels/label-menu.service';
 import { isLabellable } from '../../labels/labellable';
 import { LabelPill } from '../../labels/labels.models';
 import { EntryDto, SavedSearchMembershipDto, SubscriptionTagDto } from '../../models';
-import { selectionQueryParams } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 import { networkOf } from '../../state/social-sections';
 import { injectSelectionOnScreen } from '../../shell/list-cover';
 import { SubscriptionRows } from '../../state/subscription-rows';

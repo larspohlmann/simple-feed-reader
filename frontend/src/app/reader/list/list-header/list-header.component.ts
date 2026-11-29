@@ -26,7 +26,7 @@ import {
   isUnreadOnly,
   listOrderOf,
   notificationsNetworkOf,
-  offersMutedChip,
+  isFeedList,
   offersRefresh,
 } from '../../query/query';
 import { isPhraseTerm, isWholeWordTerm } from '../../query/search-term';
@@ -132,7 +132,7 @@ export class ListHeaderComponent {
   });
 
   protected readonly showMutedChip = computed(
-    () => offersMutedChip(this.selection()) && this.mutedCount() > 0,
+    () => isFeedList(this.selection()) && this.mutedCount() > 0,
   );
 
   protected readonly hasListOrder = computed(() => hasListOrder(this.selection()));

@@ -1,7 +1,7 @@
 import { DefaultUrlSerializer, PRIMARY_OUTLET, convertToParamMap } from '@angular/router';
 import { EntryQuery } from '../models';
 import { readerMatcher, selectionFromRoute } from './reader-matcher';
-import { ViewContext } from './query';
+import { ViewContext } from './selection-params';
 import { queryFromSelection } from './entry-query';
 
 const ON: ViewContext = { trending: true, trendingWindow: 'day' };

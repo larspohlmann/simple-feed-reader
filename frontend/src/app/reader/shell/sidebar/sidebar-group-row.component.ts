@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { RouterLink } from '@angular/router';
 import { ICON_SIZE_TOKEN, IconComponent, IconSize } from '../../../shared/icon/icon.component';
 import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
-import { SelectionParams } from '../../query/query';
+import { SelectionParams } from '../../query/selection-params';
 import { TagInclusion } from '../../models';
 import { ownExcludedSurfaces } from '../../feed-exclusions';
 import { FeedExclusionMarkerComponent } from './feed-exclusion-marker.component';

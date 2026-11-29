@@ -1,5 +1,5 @@
 import { ParamMap, UrlMatchResult, UrlSegment } from '@angular/router';
-import { ParsedRoute, ViewContext, selectionFromParams } from './query';
+import { ParsedRoute, ViewContext, selectionFromParams } from './selection-params';
 import { entryIdFromParam } from './slug';
 
 /**

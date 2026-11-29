@@ -5,7 +5,7 @@ import { pluralKey } from '../../../core/i18n/plural-key';
 import { SocialNetworkName } from '../../../core/social-network';
 import { badgeCount } from '../../../shared/badge-count';
 import { IconComponent } from '../../../shared/icon/icon.component';
-import { selectionQueryParams } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 
 @Component({
   selector: 'app-sidebar-notifications-bell',

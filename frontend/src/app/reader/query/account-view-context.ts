@@ -1,7 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { TrendingWindowService } from '../trending/trending-window.service';
-import { ViewContext } from './query';
+import { ViewContext } from './selection-params';
 
 /** This account's side of reading a reader URL, shared by everything that parses one. */
 @Injectable({ providedIn: 'root' })

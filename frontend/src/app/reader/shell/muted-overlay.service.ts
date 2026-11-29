@@ -1,6 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { offersMutedChip } from '../query/query';
+import { isFeedList } from '../query/query';
 import { ReaderRouteState } from './reader-route-state.service';
 
 /** What a feed list's mutes hide, open over that list (#2649). The list beneath keeps its rows and its place;
@@ -16,7 +16,7 @@ export class MutedOverlay {
     () =>
       this.routeState.mutedOpen() &&
       this.routeState.storyId() === null &&
-      offersMutedChip(this.selection()),
+      isFeedList(this.selection()),
   );
 
   close(): void {

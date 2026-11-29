@@ -51,8 +51,8 @@ import {
   selectedGroupOf,
   selectedSavedSearchIdOf,
   selectedTagIdOf,
-  selectionQueryParams,
 } from '../../query/query';
+import { selectionQueryParams } from '../../query/selection-params';
 import { FeedGroupName } from '../../../core/feed-group';
 import { MoveFeedToTag, SavedSearchDto, SubscriptionDto, TagDto } from '../../models';
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../../sidebar-totals';

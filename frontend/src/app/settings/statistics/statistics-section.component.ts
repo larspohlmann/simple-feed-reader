@@ -21,7 +21,7 @@ import { TagsStore } from '../../reader/state/tags.store';
 import { isVisibleIn } from '../../reader/state/visibility';
 import { VisibilitySwitchesStore } from '../../reader/state/visibility-switches.store';
 import { ReadingActivity, ReadingDay } from '../settings.models';
-import { selectionQueryParams } from '../../reader/query/query';
+import { selectionQueryParams } from '../../reader/query/selection-params';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { SpinnerComponent } from '../../shared/spinner/spinner.component';
