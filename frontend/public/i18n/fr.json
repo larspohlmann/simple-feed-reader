@@ -2010,6 +2010,14 @@
       "googleReaderName": "JSON Google Reader",
       "googleReaderDescription": "Pour les lecteurs de flux comme FreshRSS. Conserve le texte des articles et vos libellés. FreshRSS s’abonne au flux de chaque article lors de l’import.",
       "submit": "Exporter"
+    },
+    "muted": {
+      "chip": "Masqués : {{count}}",
+      "title": "Masqués dans {{list}}",
+      "reasonWords": "Masqué pour « {{term}} »",
+      "reasonAccount": "Compte masqué {{term}}",
+      "manage": "Gérer les termes masqués",
+      "empty": "Plus rien n'est masqué ici."
     }
   },
   "social": {

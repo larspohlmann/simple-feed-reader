@@ -2404,6 +2404,59 @@ describe('ReaderShellComponent', () => {
     });
   });
 
+  describe('the muted layer (#2649)', () => {
+    const LIST_URL = 'https://api.test/api/entries';
+    const isMutedList = (request: HttpRequest<unknown>) =>
+      request.url === LIST_URL && request.params.get('muted') === '1';
+    const isPlainList = (request: HttpRequest<unknown>) =>
+      request.url === LIST_URL && request.params.get('muted') === null;
+
+    function bootOnTag(): ComponentFixture<ReaderShellComponent> {
+      const fixture = boot();
+      qp.next(convertToParamMap({ tag: '3' }));
+      fixture.detectChanges();
+      ctrl.expectOne(isPlainList).flush({ entries: [entry], nextCursor: null, mutedCount: 2 });
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    afterEach(() => qp.next(convertToParamMap({})));
+
+    it("counts the list's mutes in its header", () => {
+      const element: HTMLElement = bootOnTag().nativeElement;
+
+      expect(element.querySelector('.muted-chip')?.textContent?.trim()).toBe('2 muted');
+    });
+
+    it('opens over the list without reloading it, and an article opened from it reads its row', () => {
+      const fixture = bootOnTag();
+      const element: HTMLElement = fixture.nativeElement;
+
+      qp.next(convertToParamMap({ tag: '3', muted: '1' }));
+      fixture.detectChanges();
+      ctrl.expectNone(isPlainList);
+      ctrl.expectOne(isMutedList).flush({
+        entries: [anEntry({ id: 77, mutedBy: { kind: 'words', term: 'crypto' } })],
+        nextCursor: null,
+      });
+      fixture.detectChanges();
+      expect(element.querySelector('app-muted-layer .muted-reason')?.textContent?.trim()).toBe(
+        'Muted for “crypto”',
+      );
+
+      qp.next(convertToParamMap({ tag: '3', muted: '1', entry: '77' }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.openEntry()?.id).toBe(77);
+      ctrl.expectNone((request) => request.url === LIST_URL);
+      ctrl.expectNone(`${LIST_URL}/77`);
+      ctrl.match(() => true);
+
+      qp.next(convertToParamMap({ tag: '3' }));
+      fixture.detectChanges();
+      ctrl.expectNone((request) => request.url === LIST_URL);
+    });
+  });
+
   describe('selection query params (#408 follow-up)', () => {
     // Opening/closing an article must NOT go through selectionQueryParams: it
     // does not change which list is shown, so `q` (and any other selection
@@ -2455,6 +2508,7 @@ describe('ReaderShellComponent', () => {
             subscription: 9,
             entry: null,
             link: null,
+            muted: null,
             q: null,
             window: null,
             label: null,

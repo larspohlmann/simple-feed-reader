@@ -130,6 +130,11 @@ h2.search-title > span:not(.sr-only) {
   flex: none;
 }
 
+.muted-chip {
+  flex: none;
+  text-decoration: none;
+}
+
 /* Shows whole-word/phrase search mode so an accidental trailing space doesn't
    read as a silently different search (#408). Beside the title, not under it:
    a second row would raise the bar height the scroller reserves (#419). */
@@ -197,6 +202,7 @@ h2.search-title > span:not(.sr-only) {
   }
 
   :host(.collapsed) .meta,
+  :host(.collapsed) .muted-chip,
   :host(.collapsed) .whole-word-badge,
   :host(.collapsed) .phrase-badge {
     display: none;

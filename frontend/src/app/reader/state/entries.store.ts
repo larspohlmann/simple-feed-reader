@@ -42,6 +42,7 @@ export class EntriesStore {
   readonly loadingMore = accountSignal(false);
   readonly error = this.failure.problem;
   readonly loadedAt = accountSignal<string>('');
+  readonly mutedCount = accountSignal<number>(0);
   private readonly searchMatches = new MatchedWords();
   readonly matchedWords = this.searchMatches.words;
   private readonly landedLists = new Subject<LandedList>();
@@ -80,6 +81,7 @@ export class EntriesStore {
       next: (page) => {
         this.keep(this.rows.cached(page.items), this.unlisted());
         this.nextCursor.set(page.nextCursor);
+        this.mutedCount.set(page.mutedCount ?? 0);
         this.searchMatches.replaceWith(page);
         this.loading.set(false);
         this.landedLists.next({ query, page });

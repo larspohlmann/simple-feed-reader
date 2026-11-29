@@ -81,6 +81,15 @@
            because the h2 above already carries the count in words. -->
       <span class="title-count count-pill" aria-hidden="true">{{ count }}</span>
     }
+    @if (showMutedChip()) {
+      <a
+        class="muted-chip count-pill"
+        routerLink="/"
+        [queryParams]="{ muted: 1 }"
+        queryParamsHandling="merge"
+        >{{ 'reader.muted.chip' | transloco: { count: mutedCount() } }}</a
+      >
+    }
     @if (showWholeWordBadge()) {
       <span
         class="whole-word-badge"

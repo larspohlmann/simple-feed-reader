@@ -1,0 +1,134 @@
+import { Component, input, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { API_BASE_URL } from '../../core/api';
+import { TokenStore } from '../../core/auth/token.store';
+import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+import { anEntry } from '../../../testing/entry-testing';
+import { EntryRowComponent } from '../list/entry-row/entry-row.component';
+import { EntryDto } from '../models';
+import { Selection } from '../query/query';
+import { ListCover } from '../shell/list-cover';
+import { ListHeading } from '../shell/list-heading.service';
+import { MutedOverlay } from '../shell/muted-overlay.service';
+import { MutedLayerComponent } from './muted-layer.component';
+
+@Component({ selector: 'app-entry-row', template: '{{ entry().title }}' })
+class EntryRowStubComponent {
+  readonly entry = input.required<EntryDto>();
+  readonly tags = input<unknown>();
+}
+
+describe('MutedLayerComponent (#2649)', () => {
+  const ENTRIES_URL = 'https://api.test/api/entries';
+  let ctrl: HttpTestingController;
+  let close: jest.Mock;
+
+  function mount(selection: Selection): ComponentFixture<MutedLayerComponent> {
+    close = jest.fn();
+    TestBed.configureTestingModule({
+      imports: [MutedLayerComponent, provideTranslocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: API_BASE_URL, useValue: 'https://api.test' },
+        ListCover,
+        {
+          provide: MutedOverlay,
+          useValue: { open: signal(true), selection: signal(selection), close },
+        },
+      ],
+    });
+    TestBed.overrideComponent(MutedLayerComponent, {
+      remove: { imports: [EntryRowComponent] },
+      add: { imports: [EntryRowStubComponent] },
+    });
+    TestBed.overrideProvider(ListHeading, { useValue: { title: signal('Tech') } });
+    TestBed.inject(TokenStore).set('account-a.jwt');
+    ctrl = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(MutedLayerComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function flushMuted(entries: EntryDto[]): void {
+    ctrl.expectOne((request) => request.url === ENTRIES_URL).flush({ entries, nextCursor: null });
+  }
+
+  afterEach(() => {
+    ctrl.verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('requests what the list hides, in its read filter', () => {
+    mount({ kind: 'tag', id: 3, unread: true });
+
+    const request = ctrl.expectOne((pending) => pending.url === ENTRIES_URL);
+    expect(request.request.params.get('tag')).toBe('3');
+    expect(request.request.params.get('muted')).toBe('1');
+    expect(request.request.params.get('view')).toBe('unread');
+    request.flush({ entries: [], nextCursor: null });
+  });
+
+  it('asks for the newest first whatever order the list beneath keeps', () => {
+    mount({ kind: 'tag', id: 3, unread: false, order: 'oldest' });
+
+    const request = ctrl.expectOne((pending) => pending.url === ENTRIES_URL);
+    expect(request.request.params.get('order')).toBeNull();
+    request.flush({ entries: [], nextCursor: null });
+  });
+
+  it('renders one plain row per entry, each with the term that hides it', () => {
+    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    flushMuted([
+      anEntry({ id: 1, title: 'Bitcoin', mutedBy: { kind: 'words', term: 'crypto' } }),
+      anEntry({ id: 2, title: 'Toot', mutedBy: { kind: 'account', term: 'alice@example.social' } }),
+    ]);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelectorAll('app-entry-row')).toHaveLength(2);
+    const reasons = [...element.querySelectorAll('.muted-reason')].map((reason) =>
+      reason.textContent?.trim(),
+    );
+    expect(reasons).toEqual(['Muted for “crypto”', 'Muted account alice@example.social']);
+    expect(element.querySelector('app-magazine')).toBeNull();
+  });
+
+  it("is headed by the list's own title", () => {
+    const fixture = mount({ kind: 'tag', id: 3, unread: false });
+    flushMuted([]);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('h2')?.textContent?.trim()).toBe(
+      'Muted in Tech',
+    );
+  });
+
+  it('says so when nothing is muted any more, and links to the muted terms', () => {
+    const fixture = mount({ kind: 'all', unread: false });
+    flushMuted([]);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.muted-empty')?.textContent?.trim()).toBe(
+      'Nothing is muted here any more.',
+    );
+    expect(element.querySelector('a.muted-manage')?.getAttribute('href')).toBe(
+      '/settings/muted-terms',
+    );
+  });
+
+  it('goes back to the list beneath', () => {
+    const fixture = mount({ kind: 'all', unread: false });
+    flushMuted([]);
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.muted-back')!.click();
+
+    expect(close).toHaveBeenCalled();
+  });
+});

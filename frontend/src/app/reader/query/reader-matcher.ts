@@ -35,6 +35,7 @@ export function selectionFromRoute(
   // The entry overlay composes on top of a saved-search path, so a merged
   // `?entry=` must still open the article rather than being dropped here.
   const entryId = entryIdFromParam(queryParams.get('entry'));
+  const muted = queryParams.get('muted') === '1';
   const id = entryIdFromParam(savedSearch);
   // A slug with no leading id (hand-edited URL) has no single search to open,
   // so fall back to the combined view rather than fetching the plain list.
@@ -43,6 +44,7 @@ export function selectionFromRoute(
       selection: { kind: 'saved-searches', unread: false },
       entryId,
       storyId: null,
+      muted,
       urlCorrection: null,
     };
   }
@@ -50,6 +52,7 @@ export function selectionFromRoute(
     selection: { kind: 'saved-search', id, unread: false },
     entryId,
     storyId: null,
+    muted,
     urlCorrection: null,
   };
 }

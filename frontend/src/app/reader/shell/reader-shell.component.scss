@@ -141,7 +141,8 @@ app-reader-header.hidden {
   }
 
   /* Full screen as an article is, over the app bar: its list reserves none of the bar's height (#2329). */
-  .story-overlay {
+  .story-overlay,
+  .muted-overlay {
     --app-bar-h: env(safe-area-inset-top, 0px);
     --app-bar-shift: 0px;
   }
@@ -194,23 +195,27 @@ app-reader-header.hidden {
 
 /* In the split layout a story's list takes the list column, the list beneath pinned in it (#2329).
    The column stays put and clips, and the list slides inside it, so it never crosses the reader pane. */
-.main.split > .story-overlay {
+.main.split > .story-overlay,
+.main.split > .muted-overlay {
   flex: 0 0 var(--list-width, 42%);
   min-width: 17.5rem;
   overflow-x: clip;
   animation: none;
 }
 
-.main.split > .story-overlay > app-story-layer {
+.main.split > .story-overlay > app-story-layer,
+.main.split > .muted-overlay > app-muted-layer {
   animation: article-enter $layer-slide ease-out;
 }
 
 /* The column's own leave animation does nothing but last as long as the slide, which the leave waits on. */
-.main.split > .story-overlay.article-leave {
+.main.split > .story-overlay.article-leave,
+.main.split > .muted-overlay.article-leave {
   animation: story-column-hold $layer-slide linear;
 }
 
-.main.split > .story-overlay.article-leave > app-story-layer {
+.main.split > .story-overlay.article-leave > app-story-layer,
+.main.split > .muted-overlay.article-leave > app-muted-layer {
   animation: article-leave $layer-slide ease-in forwards;
 }
 
@@ -226,8 +231,11 @@ app-reader-header.hidden {
 
 @media (prefers-reduced-motion: reduce) {
   .main.split > .story-overlay > app-story-layer,
+  .main.split > .muted-overlay > app-muted-layer,
   .main.split > .story-overlay.article-leave,
-  .main.split > .story-overlay.article-leave > app-story-layer {
+  .main.split > .muted-overlay.article-leave,
+  .main.split > .story-overlay.article-leave > app-story-layer,
+  .main.split > .muted-overlay.article-leave > app-muted-layer {
     animation: none;
   }
 }

@@ -23,6 +23,8 @@ import { ReaderOnboarding } from './reader-onboarding.service';
 import { PasskeyFirstBootOffer } from './passkey-first-boot-offer.service';
 import { SavedSearchToggle } from './saved-search-toggle.service';
 import { StoryOverlay } from './story-overlay.service';
+import { MutedOverlay } from './muted-overlay.service';
+import { MutedLayerComponent } from '../muted/muted-layer.component';
 import { injectListOnScreen } from './list-cover';
 import { provideRouteList } from './route-list-context';
 import { ListContext } from '../state/list-context';
@@ -94,6 +96,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     ReaderViewComponent,
     LinkReaderComponent,
     StoryLayerComponent,
+    MutedLayerComponent,
     AudioPlayerBarComponent,
     UrlDropZoneComponent,
     DrawerSwipeDirective,
@@ -129,6 +132,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     PasskeyFirstBootOffer,
     SavedSearchToggle,
     StoryOverlay,
+    MutedOverlay,
     RefreshActions,
     ListReload,
     LinkArticleSource,
@@ -186,6 +190,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly markRead = inject(MarkReadActions);
   readonly savedSearch = inject(SavedSearchToggle);
   readonly storyOverlay = inject(StoryOverlay);
+  protected readonly mutedOverlay = inject(MutedOverlay);
   /** What the sidebar marks: a story's list over the route's while it is open (#2329). */
   protected readonly listOnScreen = injectListOnScreen();
   readonly refresh = inject(RefreshActions);

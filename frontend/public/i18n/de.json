@@ -2010,6 +2010,14 @@
       "googleReaderName": "Google-Reader-JSON",
       "googleReaderDescription": "Für Feedreader wie FreshRSS. Behält den Artikeltext und deine Labels. FreshRSS abonniert beim Import den Feed jedes Artikels.",
       "submit": "Exportieren"
+    },
+    "muted": {
+      "chip": "Stummgeschaltet: {{count}}",
+      "title": "Stummgeschaltet in {{list}}",
+      "reasonWords": "Stummgeschaltet wegen „{{term}}“",
+      "reasonAccount": "Stummgeschalteter Account {{term}}",
+      "manage": "Stummgeschaltete Begriffe verwalten",
+      "empty": "Hier ist nichts mehr stummgeschaltet."
     }
   },
   "social": {

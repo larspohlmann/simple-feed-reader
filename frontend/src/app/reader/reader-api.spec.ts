@@ -189,6 +189,32 @@ describe('ReaderApi', () => {
     expect(page).toMatchObject({ items: [], lastOpenedAt: '2026-11-18T08:00:00Z' });
   });
 
+  it('keeps the count of muted entries a list page carries (#2649)', () => {
+    let page: unknown;
+    api.entries({ view: 'all', tag: 3 }).subscribe((result) => (page = result));
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ entries: [], nextCursor: null, mutedCount: 4 });
+
+    expect(page).toEqual({ items: [], nextCursor: null, mutedCount: 4 });
+  });
+
+  it('GETs what a list hides by its mutes, with its scope, read filter and cursor (#2649)', () => {
+    const entries = [anEntry({ id: 1, mutedBy: { kind: 'words', term: 'crypto' } })];
+    let page: unknown;
+    api
+      .entries({ view: 'unread', tag: 3, muted: true }, 'CUR')
+      .subscribe((result) => (page = result));
+    const testRequest = ctrl.expectOne((request) => request.url === 'https://api.test/api/entries');
+    expect(testRequest.request.params.get('muted')).toBe('1');
+    expect(testRequest.request.params.get('tag')).toBe('3');
+    expect(testRequest.request.params.get('view')).toBe('unread');
+    expect(testRequest.request.params.get('cursor')).toBe('CUR');
+    testRequest.flush({ entries, nextCursor: null });
+
+    expect(page).toEqual({ items: entries, nextCursor: null });
+  });
+
   it("GETs a network's profile feeds with the feed kind", () => {
     api.entries({ view: 'all', network: 'mastodon', feedKind: 'profile' }).subscribe();
     const testRequest = ctrl.expectOne((request) => request.url === 'https://api.test/api/entries');

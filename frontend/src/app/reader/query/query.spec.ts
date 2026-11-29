@@ -11,6 +11,7 @@ import {
   isSingleStreamView,
   notificationsNetworkOf,
   offersMarkAboveRead,
+  offersMutedChip,
   offersRefresh,
   sameSelection,
   selectionFromParams,
@@ -227,6 +228,64 @@ describe('listSelectionFrom (#579)', () => {
   });
 });
 
+describe('the muted layer over a list (#2649)', () => {
+  it('reads muted=1 beside an unchanged selection, and asks for no URL change', () => {
+    const parsed = selectionFromParams(pm({ tag: '3', muted: '1' }), ON);
+
+    expect(parsed.muted).toBe(true);
+    expect(parsed.selection).toEqual(selectionFromParams(pm({ tag: '3' }), ON).selection);
+    expect(parsed.urlCorrection).toBeNull();
+  });
+
+  it('reads no muted layer without muted=1', () => {
+    expect(selectionFromParams(pm({ tag: '3' }), ON).muted).toBe(false);
+    expect(selectionFromParams(pm({ tag: '3', muted: '0' }), ON).muted).toBe(false);
+  });
+
+  it('keeps muted=1 through a Trending window correction, which names the window alone', () => {
+    const parsed = selectionFromParams(pm({ view: 'trending', muted: '1' }), ON);
+
+    expect(parsed.urlCorrection).toEqual({ window: 'day' });
+  });
+
+  it('reads muted=1 under a saved-search path too', () => {
+    const parsed = selectionFromRoute(
+      convertToParamMap({ savedSearch: '42-climate' }),
+      convertToParamMap({ muted: '1' }),
+      ON,
+    );
+
+    expect(parsed.muted).toBe(true);
+  });
+
+  it('is offered on the feed lists only', () => {
+    const offered: Selection[] = [
+      { kind: 'all', unread: false },
+      { kind: 'tag', id: 3, unread: false },
+      { kind: 'subscription', id: 7, unread: true },
+      { kind: 'network', unread: false, network: 'mastodon' },
+      { kind: 'group', unread: false, group: 'tags' },
+    ];
+    const withheld: Selection[] = [
+      { kind: 'favorites' },
+      { kind: 'kept' },
+      { kind: 'liked' },
+      { kind: 'viewed' },
+      { kind: 'for-you', unread: false },
+      { kind: 'search', unread: false, term: 'crypto' },
+      { kind: 'saved-search', id: 4, unread: false },
+      { kind: 'trending', window: 'day' },
+    ];
+
+    expect(offered.map(offersMutedChip)).toEqual(offered.map(() => true));
+    expect(withheld.map(offersMutedChip)).toEqual(withheld.map(() => false));
+  });
+
+  it('is cleared by every navigation that picks a list', () => {
+    expect(selectionQueryParams({ tag: 3 }).muted).toBeNull();
+  });
+});
+
 describe('selectionQueryParams', () => {
   it('pins the selection vocabulary — this must not shrink silently', () => {
     expect(Object.keys(selectionQueryParams({})).sort()).toEqual(
@@ -236,6 +295,7 @@ describe('selectionQueryParams', () => {
         'group',
         'label',
         'link',
+        'muted',
         'network',
         'q',
         'subscription',
@@ -255,6 +315,7 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
+      muted: null,
       q: null,
       window: null,
       label: null,
@@ -270,6 +331,7 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
+      muted: null,
       q: null,
       window: null,
       label: null,
@@ -283,6 +345,7 @@ describe('selectionQueryParams', () => {
       subscription: 7,
       entry: null,
       link: null,
+      muted: null,
       q: null,
       window: null,
       label: null,
@@ -296,6 +359,7 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
+      muted: null,
       q: null,
       window: null,
       label: null,
@@ -311,6 +375,7 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
+      muted: null,
       q: null,
       window: null,
       label: null,
@@ -352,6 +417,7 @@ describe('selectionQueryParams', () => {
         subscription: null,
         entry: null,
         link: null,
+        muted: null,
         q: null,
         window: null,
         label: null,
@@ -369,6 +435,7 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
+      muted: null,
       q: 'angular',
       window: null,
       label: null,
@@ -837,6 +904,7 @@ describe('the Trending view (#2017)', () => {
       selection: { ...trending, window: 'week' },
       entryId: null,
       storyId: null,
+      muted: false,
       urlCorrection: null,
     });
   });
@@ -846,6 +914,7 @@ describe('the Trending view (#2017)', () => {
       selection: { ...trending, window: 'week' },
       entryId: null,
       storyId: null,
+      muted: false,
       urlCorrection: { window: 'week' },
     });
   });
@@ -869,6 +938,7 @@ describe('the Trending view (#2017)', () => {
       selection: { kind: 'kept' },
       entryId: null,
       storyId: null,
+      muted: false,
       urlCorrection: null,
     });
   });

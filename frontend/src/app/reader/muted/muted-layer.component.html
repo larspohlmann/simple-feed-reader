@@ -1,0 +1,58 @@
+@let entries = context.entries;
+<header class="muted-head">
+  <button
+    appIconButton
+    class="muted-back"
+    type="button"
+    [attr.aria-label]="'reader.backToList' | transloco"
+    [attr.title]="'reader.backToList' | transloco"
+    (click)="overlay.close()"
+  >
+    <app-icon name="arrow_back" size="md" />
+  </button>
+  <h2>{{ 'reader.muted.title' | transloco: { list: heading.title() } }}</h2>
+</header>
+
+@if (entries.error(); as problem) {
+  <app-error-banner
+    [message]="
+      problem.status === 0
+        ? ('reader.errorOffline' | transloco)
+        : ('reader.errorServer' | transloco: { status: problem.status })
+    "
+    [actionLabel]="'reader.retry' | transloco"
+    [dismissLabel]="'reader.dismiss' | transloco"
+    (action)="entries.retry()"
+    (dismiss)="entries.dismissError()"
+  />
+}
+
+<ul class="muted-rows">
+  @for (entry of entries.entries(); track entry.id) {
+    <li>
+      <app-entry-row [entry]="entry" [tags]="feedTags().get(entry.subscriptionId) ?? []" />
+      @if (entry.mutedBy; as reason) {
+        <p class="muted-reason">
+          {{
+            (reason.kind === 'words' ? 'reader.muted.reasonWords' : 'reader.muted.reasonAccount')
+              | transloco: { term: reason.term }
+          }}
+        </p>
+      }
+    </li>
+  } @empty {
+    @if (!entries.loading() && !entries.error()) {
+      <li class="muted-empty">{{ 'reader.muted.empty' | transloco }}</li>
+    }
+  }
+</ul>
+
+@if (entries.nextCursor()) {
+  <app-button class="muted-more" [loading]="entries.loadingMore()" (click)="entries.loadMore()">
+    {{ 'reader.loadMore' | transloco }}
+  </app-button>
+}
+
+<a class="muted-manage" routerLink="/settings/muted-terms">{{
+  'reader.muted.manage' | transloco
+}}</a>

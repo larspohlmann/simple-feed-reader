@@ -2010,6 +2010,14 @@
       "googleReaderName": "JSON de Google Reader",
       "googleReaderDescription": "Para lectores de feeds como FreshRSS. Conserva el texto de los artículos y tus rótulos. FreshRSS se suscribe al feed de cada artículo al importar.",
       "submit": "Exportar"
+    },
+    "muted": {
+      "chip": "Silenciados: {{count}}",
+      "title": "Silenciados en {{list}}",
+      "reasonWords": "Silenciado por «{{term}}»",
+      "reasonAccount": "Cuenta silenciada {{term}}",
+      "manage": "Gestionar términos silenciados",
+      "empty": "Aquí ya no hay nada silenciado."
     }
   },
   "social": {

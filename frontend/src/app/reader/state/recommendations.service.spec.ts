@@ -137,6 +137,7 @@ describe('RecommendationsService', () => {
         subscription: null,
         entry: null,
         link: null,
+        muted: null,
         q: null,
         window: null,
         label: null,

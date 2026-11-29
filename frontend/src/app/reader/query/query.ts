@@ -219,6 +219,13 @@ export function canScopedRefresh(selection: Selection): boolean {
   );
 }
 
+const MUTED_CHIP_KINDS = new Set<SelectionKind>(['all', 'tag', 'subscription', 'network', 'group']);
+
+/** The feed lists, whose mutes the header counts and the muted layer lists (#2649). */
+export function offersMutedChip(selection: Selection): boolean {
+  return MUTED_CHIP_KINDS.has(selection.kind);
+}
+
 /** Whether the list header offers a refresh: the feed lists refresh their feeds, notifications reload themselves. */
 export function offersRefresh(selection: Selection): boolean {
   return canScopedRefresh(selection) || selection.kind === 'notifications';
@@ -247,6 +254,7 @@ const SELECTION_PARAM_NAMES = [
   'subscription',
   'entry',
   'link',
+  'muted',
   'q',
   'window',
   'label',
@@ -307,14 +315,17 @@ export interface ParsedRoute {
   entryId: number | null;
   /** A Trending story whose list lies over `selection` (#2329). */
   storyId: number | null;
+  /** What the list's mutes hide, open over it (#2649); the list beneath keeps its selection. */
+  muted: boolean;
   urlCorrection: Params | null;
 }
 
-type ParsedView = Omit<ParsedRoute, 'entryId' | 'storyId'>;
+type ParsedView = Omit<ParsedRoute, 'entryId' | 'storyId' | 'muted'>;
 
 export function selectionFromParams(paramMap: ParamMap, context: ViewContext): ParsedRoute {
   // The entry param is an id or an id-prefixed slug ("514-some-title").
   const entryId = entryIdFromParam(selectionParam(paramMap, 'entry'));
+  const muted = selectionParam(paramMap, 'muted') === '1';
 
   // Not a plain trim(): a trailing space is the whole-word-match signal (#408
   // follow-up) and must survive into `Selection.term`, so only MEANINGLESS
@@ -324,10 +335,10 @@ export function selectionFromParams(paramMap: ParamMap, context: ViewContext): P
     // A `?q=` search is its own view over every subscription, so a tag or feed
     // parameter left in the URL by hand is ignored rather than combined.
     const selection: Selection = { kind: 'search', unread: false, term };
-    return { selection, entryId, storyId: null, urlCorrection: null };
+    return { selection, entryId, storyId: null, muted, urlCorrection: null };
   }
 
-  return { ...viewFromParams(paramMap, context), entryId, storyId: null };
+  return { ...viewFromParams(paramMap, context), entryId, storyId: null, muted };
 }
 
 /** The views of entry states: no feed, no unread switch. */

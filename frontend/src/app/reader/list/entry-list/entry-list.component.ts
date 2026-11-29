@@ -134,6 +134,7 @@ export class EntryListComponent {
   readonly error = input.required<Problem | null>();
   readonly hasMore = input.required<boolean>();
   readonly canMarkAllRead = input.required<boolean>();
+  readonly mutedCount = input(0);
   readonly selection = input.required<Selection>();
   readonly openEntryId = input.required<number | null>();
   readonly layout = input<ReadingLayout>('list');

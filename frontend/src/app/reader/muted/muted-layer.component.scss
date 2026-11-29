@@ -1,0 +1,53 @@
+/* Opaque, as the story's layer is, over the pinned list beneath. */
+:host {
+  display: block;
+  min-height: 100vh;
+  background: var(--surface-0);
+  padding-top: calc(var(--page-lead, 0rem) + var(--app-bar-h, var(--bar-h)));
+}
+
+.muted-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--row-pad-comfy-y) var(--row-pad-comfy-x);
+}
+
+h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--fs-lg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muted-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.muted-reason {
+  margin: 0;
+  padding: 0 var(--row-pad-comfy-x) var(--row-pad-comfy-y);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.muted-empty {
+  padding: var(--row-pad-comfy-y) var(--row-pad-comfy-x);
+  color: var(--text-muted);
+}
+
+.muted-more,
+.muted-manage {
+  display: block;
+  margin: var(--space-3) var(--row-pad-comfy-x);
+}
+
+.muted-manage {
+  width: fit-content;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+}

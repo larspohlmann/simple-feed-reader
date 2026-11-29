@@ -26,6 +26,7 @@ function heldRow(row: EntryDto, record: EntryRecord): HeldItem<EntryDto> {
     recommendationScore,
     runId,
     runGeneratedAt,
+    mutedBy,
     ...own
   } = row;
   const listFields = definedOnly({
@@ -34,6 +35,7 @@ function heldRow(row: EntryDto, record: EntryRecord): HeldItem<EntryDto> {
     recommendationScore,
     runId,
     runGeneratedAt,
+    mutedBy,
   });
   const entry = record(own);
   const copies = duplicates?.map((copy) => heldRow(copy, record));
