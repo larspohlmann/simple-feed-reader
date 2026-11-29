@@ -31,7 +31,6 @@ use App\Repository\EntryProjection;
 use App\Repository\EntryQuery;
 use App\Repository\EntryScopePredicates;
 use App\Repository\Exception\RecordNotFoundException;
-use App\Repository\MutedEntryRepository;
 use App\Repository\NetworkScope;
 use App\Repository\SearchTermsPredicateBuilder;
 use App\Repository\SubscriptionScopeRepository;
@@ -146,8 +145,6 @@ final class EntryListTest extends DbTestCase
         $subscriptionScopes = $container->get(SubscriptionScopeRepository::class);
         /** @var EntryDuplicateAttacher $duplicates */
         $duplicates = $container->get(EntryDuplicateAttacher::class);
-        /** @var MutedEntryRepository $mutedEntries */
-        $mutedEntries = $container->get(MutedEntryRepository::class);
 
         return new EntryListRepository(
             $registry,
@@ -159,7 +156,6 @@ final class EntryListTest extends DbTestCase
             $projection,
             $subscriptionScopes,
             $duplicates,
-            $mutedEntries,
         );
     }
 
