@@ -75,6 +75,7 @@ final readonly class RecommendationCandidateRepository
                 'MAX(e.dates.effectiveDate) AS newest',
             )
             ->andWhere('e.id IN (:ids)')
+            ->andWhere(MutedEntryDql::buildNotMuted(EntryAliases::primary()->entry))
             ->setParameter('ids', $entryIds);
         InclusionScopeDql::restrict($qb, EntryAliases::primary()->subscription, InclusionSurface::ForYou);
 

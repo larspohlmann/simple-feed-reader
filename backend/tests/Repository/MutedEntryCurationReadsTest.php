@@ -95,7 +95,7 @@ final class MutedEntryCurationReadsTest extends DbTestCase
         self::assertSame($this->sorted([$this->starred, $this->plain]), $ids);
     }
 
-    public function testThePoolLeavesMutedEntriesOutAlongsideItsLikeAndShareTests(): void
+    public function testThePoolLeavesAMutedEntryOutAndKeepsAMutedLabelledOne(): void
     {
         $labelled = $this->persistEntry($this->feed, 'Election D');
         $this->muteEntry($this->user, $labelled, $this->term);
@@ -124,6 +124,16 @@ final class MutedEntryCurationReadsTest extends DbTestCase
         $resumed = $this->candidates()->forIds($this->user->requireId(), $all);
 
         self::assertSame($this->sorted([$this->starred, $this->plain]), $this->sortedIds($resumed));
+    }
+
+    public function testAResumedRunsSpanCountsWhatItKeeps(): void
+    {
+        $this->star($this->starred);
+        $all = [$this->muted->requireId(), $this->starred->requireId(), $this->plain->requireId()];
+
+        $span = $this->candidates()->span($this->user->requireId(), $all);
+
+        self::assertSame(2, (int) $span['total']);
     }
 
     public function testViewedHistoryLeavesMutedEntriesOut(): void
