@@ -439,25 +439,26 @@ final class YourStreamSweepTest extends DbTestCase
 
         $report = $this->sweep()->sweep(SweepBudgetModel::seconds(10));
 
-        self::assertSame(2, $report->usersSwept);
+        self::assertSame(1, $report->usersSwept);
         self::assertSame([$kept->requireId()], $this->readEntryIds($disabled));
         self::assertSame(1, $this->countWords($disabled));
-        self::assertSame($fresh->requireId(), $this->readMark($disabled));
+        self::assertSame($kept->requireId(), $this->readMark($disabled));
         self::assertSame([$kept->requireId(), $fresh->requireId()], $this->readEntryIds($enabled));
         self::assertSame($fresh->requireId(), $this->readMark($enabled));
     }
 
-    public function testADisabledAccountsMarkMovesToTheCeilingUnmatched(): void
+    public function testADisabledAccountIsNotSweptAndSwitchingOnSkipsWhatArrivedMeanwhile(): void
     {
         $user = $this->subscriber('paused@example.com');
         $this->storeYourStreamTuning($user, new YourStreamTuning(false, YourStreamPrecision::DEFAULT));
         $this->term($user, 'solar', 2.0);
-        $entries = [$this->entry('Solar panels', effectiveAt: self::SETTLED), $this->entry('Solar roofs')];
+        $this->entry('Solar panels', effectiveAt: self::SETTLED);
+        $this->entry('Solar roofs');
 
         $report = $this->sweep()->sweep(SweepBudgetModel::seconds(10));
 
-        self::assertSame(1, $report->usersSwept);
-        self::assertSame($entries[1]->requireId(), $this->readMark($user));
+        self::assertSame(0, $report->usersSwept);
+        self::assertSame(0, $this->readMark($user));
         self::assertSame([], $this->readRows($user));
 
         $this->storeYourStreamTuning($user, new YourStreamTuning(true, YourStreamPrecision::DEFAULT));

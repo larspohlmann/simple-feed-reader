@@ -47,6 +47,11 @@ final class YourStreamState
         return $this->matchedUpToEntryId;
     }
 
+    public function skipMatchingTo(int $entryId): void
+    {
+        $this->matchedUpToEntryId = $entryId;
+    }
+
     public function isBuiltFrom(string $fingerprint, \DateTimeImmutable $builtAfter): bool
     {
         return $this->interestFingerprint === $fingerprint
