@@ -222,7 +222,8 @@
       "remove": "Quitar",
       "hiddenCount": "Ocultos: {{count}}",
       "matching": "Buscando…",
-      "empty": "Aún no hay términos silenciados."
+      "empty": "Aún no hay términos silenciados.",
+      "showAll": "Ver todas las publicaciones silenciadas"
     },
     "yourStream": {
       "title": "Tu flujo",
@@ -2016,7 +2017,6 @@
       "submit": "Exportar"
     },
     "muted": {
-      "chip": "Silenciados: {{count}}",
       "title": "Silenciados en {{list}}",
       "reason": {
         "words": "Silenciado por «{{term}}»",

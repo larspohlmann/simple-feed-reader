@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  computed,
   inject,
   input,
   signal,
@@ -25,7 +26,7 @@ import { MutedOverlay } from '../shell/muted-overlay.service';
 import { ListContext } from '../state/list-context';
 import { MutedListContext } from './muted-list-context';
 
-/** What a feed list's mutes hide, over that list (#2649): a plain column of rows, each naming its term. It covers the
+/** What the mutes hide, over All items (#2649): a plain column of rows, each naming its term. It covers the
  *  route's list, so an article opened from it reads its rows and Back returns here. */
 @Component({
   selector: 'app-muted-layer',
@@ -63,6 +64,10 @@ export class MutedLayerComponent {
   protected readonly overlay = inject(MutedOverlay);
   protected readonly context = inject(MutedListContext);
   protected readonly heading = inject(ListHeading);
+  /** Narrowed to one term, the layer is headed by that term rather than repeating it on every row. */
+  protected readonly termReason = computed(() =>
+    this.context.term() === null ? null : (this.context.entries.entries()[0]?.mutedBy ?? null),
+  );
   protected readonly gestures = inject(ArticleGestures);
   private readonly scrollHosts = inject(ScrollHosts);
   private readonly pageLayer = inject(PageLayer, { optional: true });

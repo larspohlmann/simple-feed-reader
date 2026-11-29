@@ -2412,38 +2412,13 @@ describe('ReaderShellComponent', () => {
     const isPlainList = (request: HttpRequest<unknown>) =>
       request.url === LIST_URL && request.params.get('muted') === null;
 
-    function bootOnTag(): ComponentFixture<ReaderShellComponent> {
-      const fixture = boot();
-      qp.next(convertToParamMap({ tag: '3' }));
-      fixture.detectChanges();
-      ctrl.expectOne(isPlainList).flush({ entries: [entry], nextCursor: null, mutedCount: 2 });
-      fixture.detectChanges();
-      return fixture;
-    }
-
     afterEach(() => qp.next(convertToParamMap({})));
 
-    it("counts a feed's mutes under the feed intro's name, not in the header", () => {
-      const fixture = bootWith([{ ...SUBSCRIPTION_FIXTURE, siteUrl: 'https://example.com/' }]);
-      fixture.componentInstance.layout.set('magazine');
-      const id = String(SUBSCRIPTION_FIXTURE.id);
-      qp.next(convertToParamMap({ subscription: id }));
-      fixture.detectChanges();
-      ctrl.expectOne(isPlainList).flush({ entries: [entry], nextCursor: null, mutedCount: 2 });
-      fixture.detectChanges();
-      const element: HTMLElement = fixture.nativeElement;
-
-      expect(element.querySelector('app-feed-intro .muted-link')?.textContent?.trim()).toBe(
-        '2 muted',
-      );
-      expect(element.querySelector('app-list-header .muted-link')).toBeNull();
-    });
-
     it('opens over the list without reloading it, and an article opened from it reads its row', () => {
-      const fixture = bootOnTag();
+      const fixture = boot();
       const element: HTMLElement = fixture.nativeElement;
 
-      qp.next(convertToParamMap({ tag: '3', muted: '1' }));
+      qp.next(convertToParamMap({ view: 'all', muted: '1' }));
       fixture.detectChanges();
       ctrl.expectNone(isPlainList);
       ctrl.expectOne(isMutedList).flush({
@@ -2455,21 +2430,35 @@ describe('ReaderShellComponent', () => {
         'Muted for “crypto”',
       );
 
-      qp.next(convertToParamMap({ tag: '3', muted: '1', entry: '77' }));
+      qp.next(convertToParamMap({ view: 'all', muted: '1', entry: '77' }));
       fixture.detectChanges();
       expect(fixture.componentInstance.openEntry()?.id).toBe(77);
       ctrl.expectNone((request) => request.url === LIST_URL);
       ctrl.expectNone(`${LIST_URL}/77`);
       ctrl.match(() => true);
 
-      qp.next(convertToParamMap({ tag: '3' }));
+      qp.next(convertToParamMap({ view: 'all' }));
       fixture.detectChanges();
       ctrl.expectNone((request) => request.url === LIST_URL);
     });
 
+    it.each([{ tag: '3' }, { subscription: '3' }])(
+      'never opens over another list: %p',
+      (params) => {
+        const fixture = boot();
+        qp.next(convertToParamMap({ ...params, muted: '1' }));
+        fixture.detectChanges();
+        ctrl.expectNone(isMutedList);
+        ctrl.expectOne(isPlainList).flush({ entries: [entry], nextCursor: null });
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('app-muted-layer')).toBeNull();
+      },
+    );
+
     it("hands the app bar's tap to the layer, not the list hidden beneath it", () => {
-      const fixture = bootOnTag();
-      qp.next(convertToParamMap({ tag: '3', muted: '1' }));
+      const fixture = boot();
+      qp.next(convertToParamMap({ view: 'all', muted: '1' }));
       fixture.detectChanges();
       ctrl.expectOne(isMutedList).flush({ entries: [], nextCursor: null });
       fixture.detectChanges();
@@ -2488,13 +2477,15 @@ describe('ReaderShellComponent', () => {
 
     it('is left by a search, so clearing the search returns to the list, not the layer', () => {
       const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const fixture = bootOnTag();
+      const fixture = boot();
 
       fixture.componentInstance.onSearch('crypto');
 
       expect(nav).toHaveBeenCalledWith(
         ['/'],
-        expect.objectContaining({ queryParams: expect.objectContaining({ muted: null }) }),
+        expect.objectContaining({
+          queryParams: expect.objectContaining({ muted: null, mutedTerm: null }),
+        }),
       );
     });
   });
@@ -2551,6 +2542,7 @@ describe('ReaderShellComponent', () => {
             entry: null,
             link: null,
             muted: null,
+            mutedTerm: null,
             q: null,
             window: null,
             label: null,
@@ -2578,7 +2570,7 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: 'angular', muted: null, entry: null, link: null },
+          queryParams: { q: 'angular', muted: null, mutedTerm: null, entry: null, link: null },
           queryParamsHandling: 'merge',
         }),
       );
@@ -2593,7 +2585,7 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: null, muted: null, entry: null, link: null },
+          queryParams: { q: null, muted: null, mutedTerm: null, entry: null, link: null },
           queryParamsHandling: 'merge',
         }),
       );

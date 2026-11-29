@@ -392,54 +392,6 @@ describe('EntriesStore', () => {
     expect(store.loadingMore()).toBe(false);
   });
 
-  describe('the count of muted entries (#2649)', () => {
-    const ENTRIES_URL = 'https://api.test/api/entries';
-
-    it("takes the first page's count and keeps it while more pages load", () => {
-      store.load({ view: 'all', tag: 3 });
-      ctrl
-        .expectOne((request) => request.url === ENTRIES_URL)
-        .flush({ entries: [entry(1)], nextCursor: 'C1', mutedCount: 2 });
-      expect(store.mutedCount()).toBe(2);
-
-      store.loadMore();
-      ctrl
-        .expectOne((request) => request.params.get('cursor') === 'C1')
-        .flush({ entries: [entry(2)], nextCursor: null });
-
-      expect(store.mutedCount()).toBe(2);
-    });
-
-    it('drops the count when the next list fails to load', () => {
-      store.load({ view: 'all', tag: 3 });
-      ctrl
-        .expectOne((request) => request.url === ENTRIES_URL)
-        .flush({ entries: [], nextCursor: null, mutedCount: 2 });
-
-      store.load({ view: 'all', tag: 4 });
-      expect(store.mutedCount()).toBe(2);
-      ctrl
-        .expectOne((request) => request.url === ENTRIES_URL)
-        .flush({ title: 'err' }, { status: 500, statusText: 'err' });
-
-      expect(store.mutedCount()).toBe(0);
-    });
-
-    it('drops the count for a list that sends none', () => {
-      store.load({ view: 'all', tag: 3 });
-      ctrl
-        .expectOne((request) => request.url === ENTRIES_URL)
-        .flush({ entries: [], nextCursor: null, mutedCount: 2 });
-
-      store.load({ view: 'favorites' });
-      ctrl
-        .expectOne((request) => request.url === ENTRIES_URL)
-        .flush({ entries: [], nextCursor: null });
-
-      expect(store.mutedCount()).toBe(0);
-    });
-  });
-
   it('sends the changed query and replaces the list with its response', () => {
     store.load({ view: 'unread' });
     ctrl

@@ -11,6 +11,7 @@
     @if (description()) {
       <div class="row-desc">{{ description() }}</div>
     }
+    <ng-content select="[rowDescription]" />
   </div>
   <div class="row-control">
     <ng-content />

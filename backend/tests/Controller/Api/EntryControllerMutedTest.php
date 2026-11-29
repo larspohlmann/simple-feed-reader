@@ -7,6 +7,7 @@ namespace App\Tests\Controller\Api;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
+use App\Entity\InclusionChange;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\Tag;
@@ -37,6 +38,8 @@ final class EntryControllerMutedTest extends ApiTestCase
 
     private Tag $tag;
 
+    private Subscription $subscription;
+
     private MutedTerm $term;
 
     private Entry $newestMuted;
@@ -54,7 +57,9 @@ final class EntryControllerMutedTest extends ApiTestCase
         $this->user = $this->factory()->create('muted-listing@example.com');
         $this->headers = $this->bearerFor($this->user);
         $this->feed = $this->persistFeed('https://muted-listing.example/feed.xml');
-        $this->tag = $this->subscribeTagged($this->feed);
+        $this->tag = new Tag($this->user, 'muted news');
+        $this->entityManager->persist($this->tag);
+        $this->subscription = $this->subscribeTagged($this->feed);
         $this->term = $this->persistMutedTerm($this->user, MutedTermKind::Words, '(g+)');
 
         $this->newestMuted = $this->persistDatedEntry($this->feed, 'A', '2026-11-29 04:00:00');
@@ -71,71 +76,29 @@ final class EntryControllerMutedTest extends ApiTestCase
         $this->entityManager->flush();
     }
 
-    public function testTheFirstPageCarriesMutedCount(): void
+    public function testTheMutedListShowsWhatAllItemsHidesWithItsReason(): void
     {
-        $page = $this->fetchPage('');
-
-        self::assertSame(2, $page['mutedCount']);
-        self::assertSame($this->collectEntryIds([$this->plain, $this->starredMuted]), self::collectIds($page));
-    }
-
-    public function testTheUnreadPageCountsOnlyUnreadMutes(): void
-    {
-        self::assertSame(1, $this->fetchPage('&view=unread')['mutedCount']);
-    }
-
-    public function testALaterPageCarriesNoMutedCount(): void
-    {
-        $first = $this->fetchPage('&limit=1');
-        self::assertIsString($first['nextCursor']);
-
-        $later = $this->fetchPage('&limit=1&cursor=' . rawurlencode($first['nextCursor']));
-
-        self::assertArrayNotHasKey('mutedCount', $later);
-        self::assertSame($this->collectEntryIds([$this->starredMuted]), self::collectIds($later));
-    }
-
-    public function testTheMutedListShowsWhatTheListHidesWithItsReason(): void
-    {
-        $page = $this->fetchPage('&muted=1');
+        $page = $this->fetchList('muted=1');
 
         self::assertSame($this->collectEntryIds([$this->newestMuted, $this->readMuted]), self::collectIds($page));
         self::assertIsArray($page['entries']);
         self::assertIsArray($page['entries'][0]);
         self::assertSame(['kind' => 'words', 'term' => '(g+)'], $page['entries'][0]['mutedBy']);
-        self::assertArrayNotHasKey('mutedCount', $page);
     }
 
     public function testTheMutedListFollowsTheReadFilter(): void
     {
-        $page = $this->fetchPage('&view=unread&muted=1');
+        $page = $this->fetchList('view=unread&muted=1');
 
         self::assertSame($this->collectEntryIds([$this->newestMuted]), self::collectIds($page));
     }
 
-    #[DataProvider('views')]
-    public function testTheMutedCountMatchesTheMutedList(string $view): void
-    {
-        $mutedCount = $this->fetchPage('&view=' . $view)['mutedCount'];
-
-        self::assertCount(\is_int($mutedCount) ? $mutedCount : -1, self::collectIds($this->fetchPage(
-            '&view=' . $view . '&muted=1',
-        )));
-    }
-
-    /** @return iterable<string, array{string}> */
-    public static function views(): iterable
-    {
-        yield 'all' => ['all'];
-        yield 'unread' => ['unread'];
-    }
-
     public function testTheMutedListPagesWithACursor(): void
     {
-        $first = $this->fetchPage('&muted=1&limit=1');
+        $first = $this->fetchList('muted=1&limit=1');
         self::assertIsString($first['nextCursor']);
 
-        $second = $this->fetchPage('&muted=1&limit=1&cursor=' . rawurlencode($first['nextCursor']));
+        $second = $this->fetchList('muted=1&limit=1&cursor=' . rawurlencode($first['nextCursor']));
 
         self::assertSame($this->collectEntryIds([$this->newestMuted]), self::collectIds($first));
         self::assertSame($this->collectEntryIds([$this->readMuted]), self::collectIds($second));
@@ -144,7 +107,7 @@ final class EntryControllerMutedTest extends ApiTestCase
     public function testTheMutedListSkipsCollapse(): void
     {
         $otherFeed = $this->persistFeed('https://muted-listing-copies.example/feed.xml');
-        $this->subscribeTagged($otherFeed, $this->tag);
+        $this->subscribeTagged($otherFeed);
         $copies = [
             $this->persistCopy($this->feed, '2026-11-29 07:00:00'),
             $this->persistCopy($otherFeed, '2026-11-29 06:00:00'),
@@ -153,59 +116,115 @@ final class EntryControllerMutedTest extends ApiTestCase
             $this->muteEntry($this->user, $copy, $this->term);
         }
 
-        $listed = self::collectIds($this->fetchPage('&muted=1'));
+        $listed = self::collectIds($this->fetchList('muted=1'));
 
         self::assertSame($this->collectEntryIds($copies), \array_slice($listed, 0, 2));
     }
 
-    public function testAnEmptyFeedGroupListsAndCountsNothing(): void
+    public function testATermNarrowsTheMutedListToWhatItHides(): void
     {
-        $this->client->request('GET', '/api/entries?group=feeds', server: $this->headers);
-        $listed = $this->payload($this->client);
-        $this->client->request('GET', '/api/entries?group=feeds&muted=1', server: $this->headers);
-        $muted = $this->payload($this->client);
+        $otherTerm = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'other');
+        $this->muteEntry($this->user, $this->plain, $otherTerm);
 
-        self::assertSame(['entries' => [], 'nextCursor' => null, 'mutedCount' => 0], $listed);
-        self::assertSame(['entries' => [], 'nextCursor' => null], $muted);
+        $page = $this->fetchList('muted=1&mutedTerm=' . $this->term->requireId());
+
+        self::assertSame($this->collectEntryIds([$this->newestMuted, $this->readMuted]), self::collectIds($page));
+        self::assertSame(
+            $this->collectEntryIds([$this->plain]),
+            self::collectIds($this->fetchList('muted=1&mutedTerm=' . $otherTerm->requireId())),
+        );
     }
 
-    #[DataProvider('exemptSurfaces')]
-    public function testMutedIsRefusedOnExemptViews(string $parameters): void
+    public function testTheMutedListKeepsWhatAFeedOutOfAllItemsHides(): void
     {
-        $this->client->request('GET', '/api/entries?muted=1' . $parameters, server: $this->headers);
+        $this->subscription->changeInclusions(new InclusionChange(allItems: false));
+        $this->entityManager->flush();
+
+        self::assertSame([], self::collectIds($this->fetchList('view=all')));
+        self::assertSame(
+            $this->collectEntryIds([$this->newestMuted, $this->readMuted]),
+            self::collectIds($this->fetchList('muted=1&mutedTerm=' . $this->term->requireId())),
+        );
+    }
+
+    public function testATermListsAsManyEntriesAsSettingsSaysItHides(): void
+    {
+        $this->client->request('GET', '/api/me/muted-terms', server: $this->headers);
+        $terms = $this->payload($this->client)['terms'];
+        self::assertIsArray($terms);
+        self::assertIsArray($terms[0]);
+
+        $listed = self::collectIds($this->fetchList('muted=1&mutedTerm=' . $this->term->requireId()));
+
+        self::assertCount(\is_int($terms[0]['mutedCount']) ? $terms[0]['mutedCount'] : -1, $listed);
+    }
+
+    public function testAnotherUsersTermIsNotFound(): void
+    {
+        $stranger = $this->factory()->create('muted-stranger@example.com');
+        $strangersTerm = $this->persistMutedTerm($stranger, MutedTermKind::Words, '(g+)');
+
+        $this->client->request(
+            'GET',
+            '/api/entries?muted=1&mutedTerm=' . $strangersTerm->requireId(),
+            server: $this->headers,
+        );
+
+        $this->assertRejected($this->client, Response::HTTP_NOT_FOUND);
+    }
+
+    public function testATermWithoutTheMutedListIsRefused(): void
+    {
+        $this->client->request('GET', '/api/entries?mutedTerm=' . $this->term->requireId(), server: $this->headers);
+
+        $this->assertRejected($this->client, Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('validation_error', $this->payload($this->client)['type']);
+    }
+
+    #[DataProvider('scopedLists')]
+    public function testAListHidesItsMutesAndCountsNone(string $scope): void
+    {
+        $page = $this->fetchList($this->resolveScope($scope));
+
+        self::assertArrayNotHasKey('mutedCount', $page);
+        self::assertSame($this->collectEntryIds([$this->plain, $this->starredMuted]), self::collectIds($page));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function scopedLists(): iterable
+    {
+        yield 'all items' => ['view=all'];
+        yield 'a tag' => ['tag={tag}'];
+        yield 'a subscription' => ['subscription={subscription}'];
+    }
+
+    #[DataProvider('listsWithNoMutedList')]
+    public function testMutedIsRefusedOffAllItems(string $scope): void
+    {
+        $this->client->request('GET', '/api/entries?muted=1&' . $this->resolveScope($scope), server: $this->headers);
 
         $this->assertRejected($this->client, Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame('validation_error', $this->payload($this->client)['type']);
     }
 
     /** @return iterable<string, array{string}> */
-    public static function exemptSurfaces(): iterable
+    public static function listsWithNoMutedList(): iterable
     {
-        yield 'favorites' => ['&view=favorites'];
-        yield 'liked' => ['&view=liked'];
-        yield 'for you' => ['&view=for-you'];
-    }
-
-    #[DataProvider('labelScopes')]
-    public function testMutedIsRefusedOnALabelScope(string $parameters): void
-    {
-        $this->client->request('GET', '/api/entries?muted=1' . $parameters, server: $this->headers);
-
-        $this->assertRejected($this->client, Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSame('validation_error', $this->payload($this->client)['type']);
-    }
-
-    /** @return iterable<string, array{string}> */
-    public static function labelScopes(): iterable
-    {
-        yield 'a label on the all view' => ['&label=3'];
-        yield 'a label on the kept view' => ['&view=kept&label=unlabeled'];
+        yield 'a tag' => ['tag={tag}'];
+        yield 'a subscription' => ['subscription={subscription}'];
+        yield 'a feed group' => ['group=feeds'];
+        yield 'a network' => ['network=bluesky'];
+        yield 'a label on the all view' => ['label=3'];
+        yield 'a label on the kept view' => ['view=kept&label=unlabeled'];
+        yield 'favorites' => ['view=favorites'];
+        yield 'liked' => ['view=liked'];
+        yield 'for you' => ['view=for-you'];
     }
 
     #[DataProvider('viewsThatHideNoMutes')]
     public function testAViewThatHidesNoMutesCarriesNoMutedCount(string $view): void
     {
-        self::assertArrayNotHasKey('mutedCount', $this->fetchPage('&view=' . $view));
+        self::assertArrayNotHasKey('mutedCount', $this->fetchList('view=' . $view));
     }
 
     /** @return iterable<string, array{string}> */
@@ -250,29 +269,31 @@ final class EntryControllerMutedTest extends ApiTestCase
         self::assertSame($this->collectEntryIds([$this->starredMuted]), $completed);
     }
 
-    /** @return array<mixed> */
-    private function fetchPage(string $parameters): array
+    private function resolveScope(string $scope): string
     {
-        $this->client->request(
-            'GET',
-            '/api/entries?tag=' . $this->tag->requireId() . $parameters,
-            server: $this->headers,
-        );
+        return strtr($scope, [
+            '{tag}' => (string) $this->tag->requireId(),
+            '{subscription}' => (string) $this->subscription->requireId(),
+        ]);
+    }
+
+    /** @return array<mixed> */
+    private function fetchList(string $query): array
+    {
+        $this->client->request('GET', '/api/entries?' . $query, server: $this->headers);
         self::assertResponseStatusCodeSame(Response::HTTP_OK);
 
         return $this->payload($this->client);
     }
 
-    private function subscribeTagged(Feed $feed, ?Tag $tag = null): Tag
+    private function subscribeTagged(Feed $feed): Subscription
     {
-        $tag ??= new Tag($this->user, 'muted news');
-        $this->entityManager->persist($tag);
         $subscription = new Subscription($this->user, $feed, new \DateTimeImmutable('2026-11-01 00:00:00'));
-        $subscription->addTag($tag);
+        $subscription->addTag($this->tag);
         $this->entityManager->persist($subscription);
         $this->entityManager->flush();
 
-        return $tag;
+        return $subscription;
     }
 
     private function persistDatedEntry(Feed $feed, string $title, string $publishedAt): Entry

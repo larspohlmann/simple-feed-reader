@@ -131,8 +131,11 @@ Transloco (de/en/fr/es), PHPUnit 12, Jest, Playwright.
   - The feed, folder and All watermark may mark muted entries read, since a watermark means "everything up to here".
   - Search mark-read and For you mark-all-read skip muted entries, because they act on what the list shows.
 - **The viewed history hides muted entries.**
-- **The muted page is a full-screen overlay at `?muted=1`**, in the Trending-story layer pattern. It is a plain
-  list with no planner, and the list beneath stays mounted. It reaches story-overlay parity through a narrow
+- **The muted page is a full-screen overlay at `?view=all&muted=1`**, in the Trending-story layer pattern. It is
+  a plain list with no planner, and the list beneath stays mounted. The reader shows no count: Settings is the
+  only way in, through "Show all muted posts" and each term's hidden count, which adds `mutedTerm=<id>` (Lars).
+  Browser Back returns to Settings; the page's back button closes onto All items. It lists read posts and posts
+  of feeds switched out of All items too, so a term's page holds as many rows as its Settings count. It reaches story-overlay parity through a narrow
   patch (swipe-back, app-bar tap, open row), not a shared covering-layer rework (Lars).
 - **Row completion** (`POST /api/entries/complete`) reads through `findCompletionRowsForUser`, which neither hides
   muted rows nor collapses copies, so muted favorites and muted-page rows complete.
@@ -142,7 +145,6 @@ Transloco (de/en/fr/es), PHPUnit 12, Jest, Playwright.
   batch. A single `feed IN (…)` query sorted every remaining row of every feed on each batch. Bulk subscribe walks
   only the feeds that already existed.
 - **Removing a term** reads only the matched fields of its former entries, and does no work when no term remains.
-- **The muted count** short-circuits on users with no `muted_entry` row and counts on a slim scope query.
 - **A text rewrite** (share link cards, Bluesky post enrichment) goes through `RewrittenEntries`, which indexes
   and re-matches the entry in one call. Transcripts are not matched, because the spec leaves them out.
 

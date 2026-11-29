@@ -10,7 +10,13 @@
   >
     <app-icon name="arrow_back" size="md" />
   </button>
-  <h2>{{ 'reader.muted.title' | transloco: { list: heading.title() } }}</h2>
+  <h2>
+    @if (termReason(); as reason) {
+      {{ 'reader.muted.reason.' + reason.kind | transloco: { term: reason.term } }}
+    } @else {
+      {{ 'reader.muted.title' | transloco: { list: heading.title() } }}
+    }
+  </h2>
 </header>
 
 @if (entries.error(); as problem) {
@@ -35,7 +41,7 @@
         [tags]="feedTags().get(entry.subscriptionId) ?? []"
         [class.open]="openEntryId() === entry.id"
       />
-      @if (entry.mutedBy; as reason) {
+      @if (context.term() === null && entry.mutedBy; as reason) {
         <p class="muted-reason">
           {{ 'reader.muted.reason.' + reason.kind | transloco: { term: reason.term } }}
         </p>

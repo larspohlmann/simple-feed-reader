@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { EntriesStore } from '../../reader/state/entries.store';
@@ -26,6 +27,7 @@ describe('MutedTermsSectionComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: API_BASE_URL, useValue: '' },
         { provide: EntriesStore, useValue: entries },
         { provide: SubscriptionsStore, useValue: subscriptions },
@@ -73,9 +75,34 @@ describe('MutedTermsSectionComponent', () => {
     expect(rows()[1].textContent).not.toContain('hidden');
   });
 
-  it('says so when there are no terms', () => {
+  it('says so when there are no terms, with no link to muted posts', () => {
     mount([]);
     expect(root().querySelector('[data-testid="muted-terms-empty"]')).not.toBeNull();
+    expect(root().querySelector('[data-testid="muted-terms-show-all"]')).toBeNull();
+  });
+
+  it('links under the list to every muted post, over All items', () => {
+    mount([aTerm()]);
+    const link = root().querySelector('[data-testid="muted-terms-show-all"]');
+
+    expect(link?.textContent?.trim()).toBe('Show all muted posts');
+    expect(link?.getAttribute('href')).toBe('/?view=all&muted=1');
+  });
+
+  it("links each term's hidden count to what that term hides", () => {
+    mount([aTerm({ id: 4, mutedCount: 3 })]);
+    const link = rows()[0].querySelector('[data-testid="muted-term-hidden"]');
+
+    expect(link?.textContent?.trim()).toBe('3 hidden');
+    expect(link?.getAttribute('href')).toBe('/?view=all&muted=1&mutedTerm=4');
+  });
+
+  it('links no count while the term still matches, nor one at zero', () => {
+    mount([aTerm({ id: 1, backfilling: true }), aTerm({ id: 2, term: 'ai', mutedCount: 0 })]);
+
+    expect(rows()[0].querySelector('a')).toBeNull();
+    expect(rows()[1].querySelector('a')).toBeNull();
+    expect(rows()[1].textContent).toContain('0 hidden');
   });
 
   it('follows the chosen kind in the placeholder', () => {

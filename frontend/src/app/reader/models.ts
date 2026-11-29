@@ -320,8 +320,6 @@ export interface EntriesPage {
    *  unreachable). The typo-tolerant engine can match rows the literal term never
    *  appears in, so highlighting must prefer this over splitting the typed term. */
   matchedWords?: string[];
-  /** How many entries the list's mutes hide; only on the first page of a list that hides them (#2649). */
-  mutedCount?: number;
 }
 
 export interface EntryStateDto {
@@ -404,8 +402,10 @@ export interface EntryQuery {
   order?: ListOrder;
   /** Only the Trending list carries one. */
   window?: TrendingWindow;
-  /** Set only for the muted layer: what the feed list's mutes hide (#2649). */
+  /** Set only for the muted layer: what the mutes hide (#2649). */
   muted?: boolean;
+  /** With `muted`: only what this one term hides. */
+  mutedTerm?: number;
 }
 
 /** The scopes `POST /api/entries/mark-read` accepts. A search is deliberately NOT one of them: it has its own

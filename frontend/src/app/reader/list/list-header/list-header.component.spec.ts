@@ -44,7 +44,7 @@ describe('ListHeaderComponent', () => {
     });
   });
 
-  it('leaves the muted link to the feed intro (#2649)', () => {
+  it('carries no muted count: Settings is the way to muted posts (#2649)', () => {
     const element = mount({ kind: 'tag', id: 3, unread: false }, 'Tech');
 
     expect(element.querySelector('.muted-link, .muted-chip')).toBeNull();

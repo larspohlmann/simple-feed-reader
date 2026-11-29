@@ -222,7 +222,8 @@
       "remove": "Retirer",
       "hiddenCount": "Masqués : {{count}}",
       "matching": "Recherche en cours…",
-      "empty": "Aucun terme masqué pour l'instant."
+      "empty": "Aucun terme masqué pour l'instant.",
+      "showAll": "Voir toutes les publications masquées"
     },
     "yourStream": {
       "title": "Votre fil",
@@ -2016,7 +2017,6 @@
       "submit": "Exporter"
     },
     "muted": {
-      "chip": "Masqués : {{count}}",
       "title": "Masqués dans {{list}}",
       "reason": {
         "words": "Masqué pour « {{term}} »",

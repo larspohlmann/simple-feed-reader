@@ -89,26 +89,6 @@ final class EntryPageTest extends TestCase
         );
     }
 
-    public function testAListingWithAMutedCountCarriesIt(): void
-    {
-        $row = $this->rowForEntry(9, new \DateTimeImmutable('2026-07-12T00:00:00Z'));
-
-        $page = JsonMappers::entryPage()->fromListing([$row], 1, EntryListSort::PublishedDate, 3);
-
-        self::assertSame(3, $page['mutedCount'] ?? null);
-        self::assertSame(
-            JsonMappers::entryPage()->from([$row], 1, EntryListSort::PublishedDate),
-            array_diff_key($page, ['mutedCount' => true]),
-        );
-    }
-
-    public function testAListingWithoutAMutedCountLeavesTheKeyOut(): void
-    {
-        $page = JsonMappers::entryPage()->fromListing([], 1, EntryListSort::PublishedDate, null);
-
-        self::assertArrayNotHasKey('mutedCount', $page);
-    }
-
     public function testAMutedPageNamesEachEntrysReason(): void
     {
         $muted = $this->rowForEntry(9, new \DateTimeImmutable('2026-07-12T00:00:00Z'));

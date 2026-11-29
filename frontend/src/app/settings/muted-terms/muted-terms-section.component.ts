@@ -8,6 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Subscription } from 'rxjs';
 import { parseProblem, problemText } from '../../core/problem';
@@ -33,6 +34,7 @@ const KIND_CHOICES: readonly MutedTermKind[] = ['words', 'account'];
     ButtonComponent,
     ErrorBannerComponent,
     FieldComponent,
+    RouterLink,
     SegmentedChoiceComponent,
     SettingsGroupComponent,
     SettingsRowComponent,

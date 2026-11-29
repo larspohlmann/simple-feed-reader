@@ -51,14 +51,22 @@
     }
 
     @for (term of terms(); track term.id) {
-      <app-settings-row
-        data-testid="muted-term-row"
-        [title]="term.term"
-        [description]="
-          (term.backfilling ? 'settings.mutedTerms.matching' : 'settings.mutedTerms.hiddenCount')
-            | transloco: { count: term.mutedCount }
-        "
-      >
+      <app-settings-row data-testid="muted-term-row" [title]="term.term">
+        <div rowDescription class="hidden-count">
+          @if (term.backfilling) {
+            {{ 'settings.mutedTerms.matching' | transloco }}
+          } @else if (term.mutedCount > 0) {
+            <a
+              class="quiet-link"
+              data-testid="muted-term-hidden"
+              routerLink="/"
+              [queryParams]="{ view: 'all', muted: 1, mutedTerm: term.id }"
+              >{{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}</a
+            >
+          } @else {
+            {{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}
+          }
+        </div>
         <span class="kind-badge">{{ 'settings.mutedTerms.kind.' + term.kind | transloco }}</span>
         <app-button
           variant="outline"
@@ -70,6 +78,16 @@
           {{ 'settings.mutedTerms.remove' | transloco }}
         </app-button>
       </app-settings-row>
+    }
+
+    @if (terms().length > 0) {
+      <a
+        class="show-all quiet-link"
+        data-testid="muted-terms-show-all"
+        routerLink="/"
+        [queryParams]="{ view: 'all', muted: 1 }"
+        >{{ 'settings.mutedTerms.showAll' | transloco }}</a
+      >
     }
   </app-settings-group>
 </app-settings-stack>

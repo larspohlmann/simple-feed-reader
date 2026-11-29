@@ -222,7 +222,8 @@
       "remove": "Remove",
       "hiddenCount": "{{count}} hidden",
       "matching": "Matching…",
-      "empty": "No muted terms yet."
+      "empty": "No muted terms yet.",
+      "showAll": "Show all muted posts"
     },
     "yourStream": {
       "title": "Your stream",
@@ -2016,7 +2017,6 @@
       "submit": "Export"
     },
     "muted": {
-      "chip": "{{count}} muted",
       "title": "Muted in {{list}}",
       "reason": {
         "words": "Muted for “{{term}}”",

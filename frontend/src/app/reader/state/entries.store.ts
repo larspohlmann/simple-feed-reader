@@ -42,7 +42,6 @@ export class EntriesStore {
   readonly loadingMore = accountSignal(false);
   readonly error = this.failure.problem;
   readonly loadedAt = accountSignal<string>('');
-  readonly mutedCount = accountSignal<number>(0);
   private readonly searchMatches = new MatchedWords();
   readonly matchedWords = this.searchMatches.words;
   private readonly landedLists = new Subject<LandedList>();
@@ -81,7 +80,6 @@ export class EntriesStore {
       next: (page) => {
         this.keep(this.rows.cached(page.items), this.unlisted());
         this.nextCursor.set(page.nextCursor);
-        this.mutedCount.set(page.mutedCount ?? 0);
         this.searchMatches.replaceWith(page);
         this.loading.set(false);
         this.landedLists.next({ query, page });
@@ -90,7 +88,6 @@ export class EntriesStore {
         // Drop the retained rows: loading ends here, so they would un-dim and
         // turn interactive again while belonging to a view the user has left.
         this.keep([], this.unlisted());
-        this.mutedCount.set(0);
         this.searchMatches.clear();
         this.failure.report(error, () => this.load(query));
         this.loading.set(false);

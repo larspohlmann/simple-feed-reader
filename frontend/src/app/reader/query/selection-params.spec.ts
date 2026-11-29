@@ -229,8 +229,17 @@ describe('the muted layer over a list (#2649)', () => {
     expect(parsed.muted).toBe(true);
   });
 
+  it('reads the one term a Settings row narrows the layer to', () => {
+    expect(selectionFromParams(pm({ view: 'all', muted: '1', mutedTerm: '7' }), ON).mutedTerm).toBe(
+      7,
+    );
+    expect(selectionFromParams(pm({ view: 'all', muted: '1' }), ON).mutedTerm).toBeNull();
+    expect(selectionFromParams(pm({ view: 'all', mutedTerm: 'x' }), ON).mutedTerm).toBeNull();
+  });
+
   it('is cleared by every navigation that picks a list', () => {
     expect(selectionQueryParams({ tag: 3 }).muted).toBeNull();
+    expect(selectionQueryParams({ tag: 3 }).mutedTerm).toBeNull();
   });
 });
 
@@ -244,6 +253,7 @@ describe('selectionQueryParams', () => {
         'label',
         'link',
         'muted',
+        'mutedTerm',
         'network',
         'q',
         'subscription',
@@ -264,6 +274,7 @@ describe('selectionQueryParams', () => {
       entry: null,
       link: null,
       muted: null,
+      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -280,6 +291,7 @@ describe('selectionQueryParams', () => {
       entry: null,
       link: null,
       muted: null,
+      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -294,6 +306,7 @@ describe('selectionQueryParams', () => {
       entry: null,
       link: null,
       muted: null,
+      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -308,6 +321,7 @@ describe('selectionQueryParams', () => {
       entry: null,
       link: null,
       muted: null,
+      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -324,6 +338,7 @@ describe('selectionQueryParams', () => {
       entry: null,
       link: null,
       muted: null,
+      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -366,6 +381,7 @@ describe('selectionQueryParams', () => {
         entry: null,
         link: null,
         muted: null,
+        mutedTerm: null,
         q: null,
         window: null,
         label: null,
@@ -384,6 +400,7 @@ describe('selectionQueryParams', () => {
       entry: null,
       link: null,
       muted: null,
+      mutedTerm: null,
       q: 'angular',
       window: null,
       label: null,

@@ -22,11 +22,10 @@ account posts.
   (`EntryLabel`) is never hidden by a mute.
 - A mute belongs to the entry whose text matched, not to its copies: a Mastodon share of a muted Golem
   article stays visible when its own text does not match.
-- On the entry-list scopes (feed, tag, folder, network, All; label views only hold exempt entries), a "N muted" chip in the list header,
-  only when the current list has something muted, opens its own page "Muted in <list>": a plain list of
-  that scope's muted entries, newest first, each tagged with the term that hid it. Back returns to the
-  untouched list. An entry opened from it reads normally. Saved searches, Your Stream, trending, search and
-  For you hide muted entries too, but get no chip or muted page in this version.
+- The reader shows no count of what the mutes hide. Settings opens the muted page over All items: "Show all
+  muted posts" under the term list, and each term's "N hidden" for what that term hides. The page is a plain
+  list, newest first, each row tagged with the term that hid it (a page narrowed to one term is headed by it
+  instead). An entry opened from it reads normally.
 - A Settings section to add and remove terms, showing how many entries each one hides.
 - Reads stay cheap however many terms a user has: matching happens once per entry, not per page load.
 
@@ -160,36 +159,35 @@ A test per surface proves the predicate is applied: a muted entry is absent, a s
 - `POST /api/me/muted-terms` `{kind, term}` → 201 with the term; 409 problem on a duplicate, 422 on an empty,
   overlong or over-limit term, 422 on an account term that is no handle.
 - `DELETE /api/me/muted-terms/{id}` → 204.
-- `GET /api/entries` (`EntryController::list`) gains a `muted=1` flag, valid on the entry-list scopes only
-  and combinable with the current read filter: `?tag=…&view=unread&muted=1` returns exactly the muted rows
-  that the same request without the flag hides, newest first, each with `mutedBy: {kind, term}`, and skips
-  duplicate collapse. Any other surface with `muted=1` → 422 problem.
-- The entry-page response of those scopes gains a top-level `mutedCount`: how many rows the same request
-  without the flag hides. Computed on the first page only; the chip needs no extra call.
+- `GET /api/entries` (`EntryController::list`) gains a `muted=1` flag, valid on All items only (views all
+  and unread): `?view=all&muted=1` returns every muted row of every subscription, feeds switched out of All
+  items included, newest first, each with `mutedBy: {kind, term}`, and skips duplicate collapse. `mutedTerm=<id>`
+  narrows it to the rows that term hides, the same attribution as the term's `mutedCount`; another user's
+  term → 404, `mutedTerm` without `muted=1` → 422. Any other scope with `muted=1` → 422 problem.
+- No entry page carries a muted count.
 
 ## Frontend
 
-- **Chip.** `reader/list/list-header/list-header.component` gains a "N muted" chip beside the unread count,
-  fed from the entry page's `mutedCount`, rendered only when N > 0 and only on the entry-list scopes. It links
-  to the same scope and read filter with `muted=1`.
-- **Muted page.** "Muted in <list title>", a plain row list (no magazine planner, no layout switch), newest
+- **Muted page.** An overlay over All items at `?view=all&muted=1`, headed "Muted in All items", or by the
+  term's reason line with `&mutedTerm=<id>`. A plain row list (no magazine planner, no layout switch), newest
   first, each row tagged with the term, opening the entry normally. Ends with "Manage muted terms" → Settings.
-  Back is browser history.
+  Browser Back returns to Settings; the page's own back button closes it onto All items.
 - **Settings.** A "Muted terms" section (`settings/settings-sections.ts`, `settings/settings.routes.ts`),
   modelled on the network-exclusions section: an input with a Words / Account switch, the list of terms with
-  their kind, muted count and a "matching…" state while backfilling, and a remove button. Strings in de, en,
-  fr, es.
+  their kind, a "matching…" state while backfilling, else the hidden count under the term, linked to that
+  term's muted page when above 0, a remove button, and "Show all muted posts" under the list while any term
+  exists. Strings in de, en, fr, es.
 - After adding or removing a term the open list and counts reload.
-- Follow `docs/design-language.md` for tokens, the chip and the row component; no new hex or px values.
+- Follow `docs/design-language.md` for tokens and the row component; no new hex or px values.
 
 ## Decisions
 
 Lars: approach A; the muted page is its own page with a plain list; a mute belongs to the matching copy only;
-liked, shared and labelled entries are exempt like starred and kept; chip and muted page on the entry-list
-scopes only.
+liked, shared and labelled entries are exempt like starred and kept; no count in the reader, the muted page
+reached from Settings only, over All items, overall or per term.
 
-Claude's calls (overrule in review): `mutedCount` travels on the entry page; every count leaves muted
-entries out; the chip and the muted page follow the current read filter; Bluesky bare names match the
+Claude's calls (overrule in review): every count leaves muted entries out; the muted page lists every muted
+post, read or not and from every feed, so it agrees with the Settings count; Bluesky bare names match the
 handle's first label; title + summary only; Words terms match whole words when they start and end with a
 letter or digit; backup keeps terms and rebuilds matches.
 

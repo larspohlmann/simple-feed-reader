@@ -13,7 +13,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -31,7 +30,7 @@ const CLAMPED_LINES = 2;
  */
 @Component({
   selector: 'app-feed-intro',
-  imports: [OwnInstanceHrefDirective, RouterLink, FaviconComponent, IconComponent, TranslocoPipe],
+  imports: [OwnInstanceHrefDirective, FaviconComponent, IconComponent, TranslocoPipe],
   templateUrl: './feed-intro.component.html',
   styleUrl: './feed-intro.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,8 +50,6 @@ export class FeedIntroComponent {
    *  the block would sit next to empty space for nearly all of them. */
   readonly faviconUrl = input<string | null>(null);
   readonly siteUrl = input<string | null>(null);
-  /** What the feed's mutes hide (#2649), counted under this title because it scrolls away. */
-  readonly mutedCount = input(0);
 
   /** A dead logo URL must leave no broken-image box, so the <img> is dropped
    *  rather than left to render its own failure. Mirrors app-favicon. */

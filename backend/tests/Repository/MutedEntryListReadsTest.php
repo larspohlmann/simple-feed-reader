@@ -27,7 +27,6 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\LikedPostFixtures;
 use App\Tests\Support\MutesEntries;
-use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\StateMarks;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -197,26 +196,11 @@ final class MutedEntryListReadsTest extends DbTestCase
         self::assertContains($this->plain->requireId(), $this->listedIds(new EntryQuery($this->user->requireId())));
     }
 
-    public function testTheMutedCountIsWhatTheMutedListPagesThrough(): void
+    public function testTheUnreadMutedListLeavesOutWhatIsRead(): void
     {
         $query = new EntryQuery($this->user->requireId(), EntryView::Unread);
 
-        self::assertSame(1, $this->repository()->countMutedForUser($query));
         self::assertCount(1, $this->repository()->listMutedForUser($query));
-    }
-
-    public function testAReaderWithNoMutedEntryCountsNoneFromOneProbe(): void
-    {
-        $this->subscribe($this->other, $this->feed);
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
-
-        $mutedCount = $this->repository()->countMutedForUser(new EntryQuery($this->other->requireId()));
-
-        self::assertSame(0, $mutedCount);
-        self::assertCount(1, $recorder->queriesMatching('FROM muted_entry'));
-        self::assertSame([], $recorder->queriesMatching('COUNT('));
     }
 
     private function repository(): EntryListRepository

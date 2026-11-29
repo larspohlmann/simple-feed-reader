@@ -189,16 +189,6 @@ describe('ReaderApi', () => {
     expect(page).toMatchObject({ items: [], lastOpenedAt: '2026-11-18T08:00:00Z' });
   });
 
-  it('keeps the count of muted entries a list page carries (#2649)', () => {
-    let page: unknown;
-    api.entries({ view: 'all', tag: 3 }).subscribe((result) => (page = result));
-    ctrl
-      .expectOne((request) => request.url === 'https://api.test/api/entries')
-      .flush({ entries: [], nextCursor: null, mutedCount: 4 });
-
-    expect(page).toEqual({ items: [], nextCursor: null, mutedCount: 4 });
-  });
-
   it('GETs what a list hides by its mutes, with its scope, read filter and cursor (#2649)', () => {
     const entries = [anEntry({ id: 1, mutedBy: { kind: 'words', term: 'crypto' } })];
     let page: unknown;

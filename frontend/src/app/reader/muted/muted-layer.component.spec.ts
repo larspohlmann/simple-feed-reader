@@ -35,7 +35,10 @@ describe('MutedLayerComponent (#2649)', () => {
   let ctrl: HttpTestingController;
   let close: jest.Mock;
 
-  function mount(selection: Selection): ComponentFixture<MutedLayerComponent> {
+  function mount(
+    selection: Selection,
+    term: number | null = null,
+  ): ComponentFixture<MutedLayerComponent> {
     close = jest.fn();
     TestBed.configureTestingModule({
       imports: [MutedLayerComponent, provideTranslocoTesting()],
@@ -47,7 +50,7 @@ describe('MutedLayerComponent (#2649)', () => {
         ListCover,
         {
           provide: MutedOverlay,
-          useValue: { open: signal(true), selection: signal(selection), close },
+          useValue: { open: signal(true), selection: signal(selection), term: signal(term), close },
         },
       ],
     });
@@ -72,13 +75,12 @@ describe('MutedLayerComponent (#2649)', () => {
     TestBed.resetTestingModule();
   });
 
-  it('requests what the list hides, in its read filter', () => {
-    mount({ kind: 'tag', id: 3, unread: true });
+  it('requests every muted post, read or not, as Settings counts them', () => {
+    mount({ kind: 'all', unread: true });
 
     const request = ctrl.expectOne((pending) => pending.url === ENTRIES_URL);
-    expect(request.request.params.get('tag')).toBe('3');
     expect(request.request.params.get('muted')).toBe('1');
-    expect(request.request.params.get('view')).toBe('unread');
+    expect(request.request.params.get('view')).toBe('all');
     request.flush({ entries: [], nextCursor: null });
   });
 
@@ -105,6 +107,30 @@ describe('MutedLayerComponent (#2649)', () => {
     );
     expect(reasons).toEqual(['Muted for “crypto”', 'Muted account alice@example.social']);
     expect(element.querySelector('app-magazine')).toBeNull();
+  });
+
+  it('narrows to one term, headed by that term instead of every row repeating it', () => {
+    const fixture = mount({ kind: 'all', unread: false }, 7);
+    const request = ctrl.expectOne((pending) => pending.url === ENTRIES_URL);
+    expect(request.request.params.get('mutedTerm')).toBe('7');
+    expect(request.request.params.get('muted')).toBe('1');
+    request.flush({
+      entries: [anEntry({ id: 1, mutedBy: { kind: 'words', term: 'crypto' } })],
+      nextCursor: null,
+    });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Muted for “crypto”');
+    expect(element.querySelector('.muted-reason')).toBeNull();
+  });
+
+  it('sends no term when the layer lists every term', () => {
+    mount({ kind: 'all', unread: false });
+
+    const request = ctrl.expectOne((pending) => pending.url === ENTRIES_URL);
+    expect(request.request.params.has('mutedTerm')).toBe(false);
+    request.flush({ entries: [], nextCursor: null });
   });
 
   it("is headed by the list's own title", () => {

@@ -222,7 +222,8 @@
       "remove": "Entfernen",
       "hiddenCount": "Ausgeblendet: {{count}}",
       "matching": "Wird abgeglichen…",
-      "empty": "Noch keine stummgeschalteten Begriffe."
+      "empty": "Noch keine stummgeschalteten Begriffe.",
+      "showAll": "Alle stummgeschalteten Beiträge anzeigen"
     },
     "yourStream": {
       "title": "Dein Stream",
@@ -2016,7 +2017,6 @@
       "submit": "Exportieren"
     },
     "muted": {
-      "chip": "Stummgeschaltet: {{count}}",
       "title": "Stummgeschaltet in {{list}}",
       "reason": {
         "words": "Stummgeschaltet wegen „{{term}}“",

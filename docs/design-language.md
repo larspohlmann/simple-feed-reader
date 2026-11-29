@@ -1427,7 +1427,10 @@ The control projects through the default `<ng-content>`. A named
 `<ng-content select="[rowTitleTip]">` slot places an inline adornment
 immediately after the title text inside `.row-title` — an `<app-info-tip>`, or a
 small badge such as the preferences page's "Experimental" chip. The slot is
-positional, not typed. The inset hairline divider between rows is
+positional, not typed. A second slot, `<ng-content select="[rowDescription]">`, sits
+under the title in place of `description` when the description is more than
+text, such as the muted terms' hidden count, which links to what it hides; the
+projecting component styles it like `.row-desc`. The inset hairline divider between rows is
 automatic — `:host(:not(:last-child))` draws it, so the parent group supplies
 only the box. When `stackable`, on a narrow viewport (`bp.$bp-sm`) a select or
 number control fills the row width while a toggle keeps its natural size.

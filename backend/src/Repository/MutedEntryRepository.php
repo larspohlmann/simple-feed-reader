@@ -131,15 +131,4 @@ final class MutedEntryRepository extends ServiceEntityRepository
 
         return $counts;
     }
-
-    public function hasAnyForUser(int $userId): bool
-    {
-        return [] !== $this->createQueryBuilder('mutedEntry')
-            ->select('1')
-            ->where('IDENTITY(mutedEntry.user) = :user')
-            ->setParameter('user', $userId)
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getScalarResult();
-    }
 }

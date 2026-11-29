@@ -47,6 +47,20 @@ final class MutedEntryDql
         );
     }
 
+    /** Through the `:user` and `:mutedTermId` the caller binds: the term countHiddenByTermForUser() counts it under. */
+    public static function buildMutedByTerm(string $entryAlias): string
+    {
+        $termRow = 'mutedTermRow' . ucfirst($entryAlias);
+
+        return \sprintf(
+            'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.user = :user AND %2$s.entry = %3$s'
+            . ' AND IDENTITY(%2$s.mutedTerm) = :mutedTermId)',
+            MutedEntry::class,
+            $termRow,
+            $entryAlias,
+        );
+    }
+
     private static function buildMutedRowQuery(string $entryAlias): string
     {
         $mutedRow = 'mutedRow' . ucfirst($entryAlias);

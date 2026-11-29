@@ -34,7 +34,6 @@ final class EntryListRepository extends ServiceEntityRepository
         private readonly EntryProjection $projection,
         private readonly SubscriptionScopeRepository $subscriptionScopes,
         private readonly EntryDuplicateAttacher $duplicates,
-        private readonly MutedEntryRepository $mutedEntries,
     ) {
         parent::__construct($registry, Entry::class);
     }
@@ -111,25 +110,6 @@ final class EntryListRepository extends ServiceEntityRepository
         $rows = $qb->getQuery()->getResult();
 
         return $this->rowHydrator->hydrateRows($rows);
-    }
-
-    /** Every row listMutedForUser() pages through for the query, its cursor aside. */
-    public function countMutedForUser(EntryQuery $query): int
-    {
-        if (!$this->mutedEntries->hasAnyForUser($query->userId)) {
-            return 0;
-        }
-        $listScope = $this->resolveListScope($query);
-        if ($listScope === null) {
-            return 0;
-        }
-
-        $qb = $this->projection->subscribedEntriesQueryBuilder($query->userId)
-            ->select('COUNT(e.id)')
-            ->leftJoin(EntryState::class, 'es', Join::ON, 'es.entry = e AND es.user = :user');
-        $listScope->buildFor($query->withMutedOnly())($qb, EntryAliases::primary());
-
-        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
     /**

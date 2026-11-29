@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Enum\EntryView;
 use App\Enum\FeedGroup;
 use App\Enum\ListOrder;
+use App\Exception\ValidationException;
 use App\Pagination\EntryCursor;
 
 final readonly class EntryQuery
@@ -30,6 +31,9 @@ final readonly class EntryQuery
 
     public bool $mutedOnly;
 
+    /** The one term whose muted entries a muted list narrows to (#2649); null lists every term's. */
+    public ?int $mutedTermId;
+
     public function __construct(
         public int $userId,
         public EntryView $view = EntryView::All,
@@ -47,6 +51,7 @@ final readonly class EntryQuery
         $this->limit = self::clampLimit($limit);
         $this->labelScope = null;
         $this->mutedOnly = false;
+        $this->mutedTermId = null;
     }
 
     public function ordering(): EntryListOrdering
@@ -96,9 +101,35 @@ final readonly class EntryQuery
     }
 
     #[\NoDiscard]
+    public function withMutedTerm(int $termId): self
+    {
+        return clone($this, ['mutedTermId' => $termId]);
+    }
+
+    #[\NoDiscard]
     public function withoutReadFilter(): self
     {
         return $this->view === EntryView::Unread ? $this->inAllView() : $this;
+    }
+
+    /** Only all items lists what the mutes hide: Settings opens it on every mute (#2649). */
+    public function allowsMutedListing(): bool
+    {
+        return $this->view->hidesMutedEntries()
+            && $this->subscriptionId === null
+            && !$this->isNarrowed();
+    }
+
+    /**
+     * @throws ValidationException when the list is not all items
+     */
+    public function requireMutedListing(): self
+    {
+        if (!$this->allowsMutedListing()) {
+            throw new ValidationException(['muted' => ['muted=1 needs all items.']]);
+        }
+
+        return $this;
     }
 
     public function isNarrowed(): bool

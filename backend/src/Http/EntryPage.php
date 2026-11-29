@@ -31,23 +31,6 @@ final readonly class EntryPage
     }
 
     /**
-     * As from(), plus how many entries the list's mutes hide when that count was taken.
-     *
-     * @param list<EntryListRow> $rows
-     *
-     * @return array{entries: list<array<string, mixed>>, nextCursor: string|null, mutedCount?: int}
-     */
-    public function fromListing(array $rows, int $limit, EntryListSort $sort, ?int $mutedCount): array
-    {
-        $page = $this->from($rows, $limit, $sort);
-        if ($mutedCount === null) {
-            return $page;
-        }
-
-        return $page + ['mutedCount' => $mutedCount];
-    }
-
-    /**
      * As from(), each entry naming the term that hides it; null when its mute went between the two reads.
      *
      * @param list<EntryListRow>             $rows

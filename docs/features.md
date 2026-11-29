@@ -40,10 +40,10 @@ screenshots; the [gallery](screenshots.md) has more.
   through two feeds or a shared post is recognised as one.
 - Muted terms: hide posts that mention a word or come from an account (a
   Mastodon, Bluesky or Lemmy handle), in every list. Favorites, kept, liked,
-  shared and labelled posts always stay. Feed, folder, tag, network and All
-  lists that hide something show an "N muted" chip that opens a plain list of
-  what they hide, and why; For you, Your stream, Trending, search and saved
-  searches hide muted posts too, without the chip.
+  shared and labelled posts always stay. The reader shows no count of what is
+  hidden: the Settings section lists each term with how many posts it hides,
+  and that count, like "Show all muted posts" under the list, opens a plain
+  list over All items of what the mutes hide, and why.
 
 ## Listening
 
