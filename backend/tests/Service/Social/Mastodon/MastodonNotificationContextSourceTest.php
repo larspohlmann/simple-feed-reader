@@ -286,7 +286,7 @@ final class MastodonNotificationContextSourceTest extends TestCase
     public function testAReplyGainsBothTheAnsweredAndTheRootKey(): void
     {
         $http = new RoutedHttpClient([
-            'GET ' . self::STATUSES . 'id[]=4000' => $this->statuses(),
+            'GET ' . self::STATUSES . 'id[]=4000' => self::answeredReplyStatuses(),
             self::contextRoute('200') => self::context(['1']),
         ]);
         $row = NotificationRows::fetched(
@@ -335,7 +335,6 @@ final class MastodonNotificationContextSourceTest extends TestCase
     {
         yield 'not found' => [Response::HTTP_NOT_FOUND];
         yield 'forbidden' => [Response::HTTP_FORBIDDEN];
-        yield 'server error' => [Response::HTTP_INTERNAL_SERVER_ERROR];
     }
 
     #[DataProvider('failedLookups')]
@@ -379,6 +378,57 @@ final class MastodonNotificationContextSourceTest extends TestCase
         );
         self::assertSame([3], array_keys($subjects));
         self::assertSame('My own post', $subjects['3']->context->answeredExcerpt);
+    }
+
+    public function testAReplyToATopLevelPostMakesNoContextCall(): void
+    {
+        $http = new RoutedHttpClient(['GET ' . self::STATUSES . 'id[]=4000' => $this->statuses()]);
+        $row = NotificationRows::fetched(
+            '1',
+            SocialNotificationKind::Reply,
+            new ContextReferenceModel(answeredId: '4000', threadMemberId: '200'),
+        );
+
+        $subjects = $this->source($http)->findSubjects(SocialApiWiring::mastodonAccount(), [$row]);
+
+        self::assertSame(['GET ' . self::STATUSES . 'id[]=4000'], $http->requestLines());
+        self::assertNotNull($subjects['1']->keys->answeredHash);
+        self::assertSame($subjects['1']->keys->answeredHash, $subjects['1']->keys->rootHash);
+    }
+
+    public function testAnUnreachableHostStopsTheRemainingRootLookups(): void
+    {
+        $http = new RoutedHttpClient([
+            self::contextRoute('200') => new MockResponse('{}', ['http_code' => Response::HTTP_SERVICE_UNAVAILABLE]),
+            self::contextRoute('300') => self::context(['1']),
+        ]);
+
+        $subjects = $this->source($http)->findSubjects(
+            SocialApiWiring::mastodonAccount(),
+            [self::commentRow('1', '200'), self::commentRow('2', '300')],
+        );
+
+        self::assertSame([self::contextUrl('200')], array_values(array_unique($http->requestedUrls())));
+        self::assertSame([], $subjects);
+    }
+
+    public function testAMissingScopeStopsTheRemainingRootLookups(): void
+    {
+        $http = new RoutedHttpClient([
+            self::contextRoute('200') => new MockResponse(
+                '{"error":"This action is outside the authorized scopes"}',
+                ['http_code' => Response::HTTP_FORBIDDEN],
+            ),
+            self::contextRoute('300') => self::context(['1']),
+        ]);
+
+        $subjects = $this->source($http)->findSubjects(
+            SocialApiWiring::mastodonAccount(),
+            [self::commentRow('1', '200'), self::commentRow('2', '300')],
+        );
+
+        self::assertSame([self::contextUrl('200')], $http->requestedUrls());
+        self::assertSame([], $subjects);
     }
 
     public function testARowWithoutThreadMemberMakesNoContextCall(): void
@@ -432,6 +482,15 @@ final class MastodonNotificationContextSourceTest extends TestCase
             SocialNotificationKind::Like,
             new ContextReferenceModel(threadMemberId: $threadMemberId),
         );
+    }
+
+    private static function answeredReplyStatuses(): MockResponse
+    {
+        return new MockResponse((string) json_encode([[
+            'id' => '4000',
+            'uri' => 'https://mastodon.example/users/alice/statuses/4000',
+            'in_reply_to_id' => '3999',
+        ]]));
     }
 
     private function statuses(): MockResponse

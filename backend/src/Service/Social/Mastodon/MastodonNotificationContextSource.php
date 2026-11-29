@@ -36,11 +36,11 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
         foreach (array_chunk(self::answeredIds($fresh), self::STATUSES_PER_CALL) as $ids) {
             $statuses += $this->findStatuses($account, $ids);
         }
-        $rootHashes = $this->findRootHashes($account, $fresh);
+        $rootHashes = $this->findRootHashes($account, self::unresolvedThreadMemberIds($fresh, $statuses));
 
         $subjects = [];
         foreach ($fresh as $row) {
-            $subject = self::withRootKey(
+            $subject = self::addRootKey(
                 self::findAnsweredSubject($row, $statuses),
                 $row,
                 self::findRootHash($rootHashes, $row),
@@ -53,7 +53,7 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
         return $subjects;
     }
 
-    private static function withRootKey(
+    private static function addRootKey(
         ?NotificationSubject $answered,
         FetchedNotificationModel $row,
         ?string $rootHash,
@@ -75,22 +75,21 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
     }
 
     /**
-     * @param list<FetchedNotificationModel> $rows
+     * @param list<string> $threadMemberIds
      * @return array<string, string> root key hash by thread member id
      */
-    private function findRootHashes(SocialAccount $account, array $rows): array
+    private function findRootHashes(SocialAccount $account, array $threadMemberIds): array
     {
         $hashes = [];
-        foreach (self::threadMemberIds($rows) as $id) {
+        foreach ($threadMemberIds as $id) {
             try {
                 $answer = $this->mastodon->askAboutPost($account, '/api/v1/statuses/' . rawurlencode($id) . '/context');
-            } catch (SocialNetworkThrottledException) {
-                break;
-            } catch (
-                SocialPostNotFoundException | SocialPostRefusedException | SocialTokenScopeMissingException
-                | SocialNetworkUnreachableException
-            ) {
+            } catch (SocialPostNotFoundException | SocialPostRefusedException) {
                 continue;
+            } catch (
+                SocialNetworkThrottledException | SocialNetworkUnreachableException | SocialTokenScopeMissingException
+            ) {
+                break;
             }
 
             $hash = MastodonStatusKey::parseStatusKey(JsonNodeModel::fromValue($answer->json())->first('ancestors'))
@@ -105,14 +104,33 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
 
     /**
      * @param list<FetchedNotificationModel> $rows
+     * @param array<string, JsonNodeModel> $statuses
      * @return list<string>
      */
-    private static function threadMemberIds(array $rows): array
+    private static function unresolvedThreadMemberIds(array $rows, array $statuses): array
     {
+        $unresolved = array_filter(
+            $rows,
+            static fn (FetchedNotificationModel $row): bool => !self::isAnsweringATopLevelPost($row, $statuses),
+        );
+
         return array_values(array_unique(array_filter(
-            array_map(static fn (FetchedNotificationModel $row): ?string => $row->references->threadMemberId, $rows),
+            array_map(
+                static fn (FetchedNotificationModel $row): ?string => $row->references->threadMemberId,
+                $unresolved,
+            ),
             static fn (?string $id): bool => $id !== null,
         )));
+    }
+
+    /** @param array<string, JsonNodeModel> $statuses */
+    private static function isAnsweringATopLevelPost(FetchedNotificationModel $row, array $statuses): bool
+    {
+        $answeredId = $row->references->answeredId;
+
+        return $answeredId !== null
+            && isset($statuses[$answeredId])
+            && $statuses[$answeredId]->string('in_reply_to_id') === null;
     }
 
     /**
@@ -167,7 +185,11 @@ final readonly class MastodonNotificationContextSource implements NotificationCo
             $context = $context->withOnComment();
         }
 
-        $keys = $row->subject->keys->withAnswered(MastodonStatusKey::parseStatusKey($answered)?->keyHash());
+        $answeredHash = MastodonStatusKey::parseStatusKey($answered)?->keyHash();
+        $keys = $row->subject->keys->withAnswered($answeredHash);
+        if ($answered->string('in_reply_to_id') === null) {
+            $keys = $keys->withRoot($answeredHash);
+        }
 
         return $row->subject->withContext($context)->withKeys($keys);
     }
