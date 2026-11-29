@@ -26,6 +26,10 @@ export class LabelsApi {
       .pipe(map((response) => response.label));
   }
 
+  reorder(labelIds: number[]): Observable<void> {
+    return this.http.patch<void>(`${this.base}/api/labels/reorder`, { labelIds });
+  }
+
   remove(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/api/labels/${id}`);
   }

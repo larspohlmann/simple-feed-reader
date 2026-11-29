@@ -5,7 +5,8 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { TagGlyphComponent } from '../../../shared/tag-glyph/tag-glyph.component';
 import { EntryActionHandler } from '../entry-actions/entry-action-handler';
-import { byLabelName } from '../../labels/label-order';
+import { LabelsStore } from '../../labels/labels.store';
+import { byLabelOrder } from '../../labels/label-order';
 import { LabelMenu } from '../../labels/label-menu.service';
 import { isLabellable } from '../../labels/labellable';
 import { LabelPill } from '../../labels/labels.models';
@@ -42,6 +43,7 @@ export class EntryPillsComponent {
   private readonly selection = injectSelectionOnScreen();
 
   private readonly rows = inject(SubscriptionRows);
+  private readonly labels = inject(LabelsStore);
   private readonly feed = computed(() => {
     const subscriptionId = this.subscriptionId();
     return subscriptionId === null ? null : this.rows.find(subscriptionId);
@@ -57,7 +59,9 @@ export class EntryPillsComponent {
     return entry !== null && isLabellable(entry) ? entry : null;
   });
   protected readonly labelPills = computed<LabelPill[]>(() =>
-    [...(this.labelledEntry()?.labels ?? [])].sort(byLabelName).slice(0, LABELS_SHOWN),
+    [...(this.labelledEntry()?.labels ?? [])]
+      .sort(byLabelOrder(this.labels.order()))
+      .slice(0, LABELS_SHOWN),
   );
   protected readonly hiddenLabelCount = computed(() =>
     Math.max(0, (this.labelledEntry()?.labels.length ?? 0) - LABELS_SHOWN),

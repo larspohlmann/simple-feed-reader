@@ -1,5 +1,6 @@
-import { Provider } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { LabelMenu } from '../app/reader/labels/label-menu.service';
+import { LabelsStore } from '../app/reader/labels/labels.store';
 
 /** A label menu for `app-entry-actions` that opens nothing. */
 export function provideEntryActionsContext(): Provider[] {
@@ -8,5 +9,6 @@ export function provideEntryActionsContext(): Provider[] {
       provide: LabelMenu,
       useValue: { open: () => undefined, isOpenAt: () => false, closeWithin: () => undefined },
     },
+    { provide: LabelsStore, useValue: { order: signal(new Map<number, number>()) } },
   ];
 }

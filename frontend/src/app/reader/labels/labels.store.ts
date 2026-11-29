@@ -1,15 +1,15 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 import { onIdentityChange } from '../../core/auth/session-identity';
+import { reloadAfter } from '../feeds/manage/reload-after';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { StaleGatedLoad } from '../state/stale-gated-load';
-import { byLabelName } from './label-order';
 import { LabelsApi } from './labels.api';
 import { LabelPill, LabelTally, UnlabeledTally } from './labels.models';
 
 const NO_UNLABELED: UnlabeledTally = { favoriteCount: 0, keptCount: 0 };
 
-/** The reader's labels, alphabetical, with how many favorites and kept posts each sorts, and how many carry none.
+/** The reader's labels, in the reader's order, with how many favorites and kept posts each sorts, and how many carry none.
  *  Every change to a label reloads the tallies (a new one through the attach that follows it) and reaches the rows
  *  on screen; a row's own labels change through `EntryActionHandler`. */
 @Injectable({ providedIn: 'root' })
@@ -25,6 +25,9 @@ export class LabelsStore {
   readonly loaded = this.hasLoaded.asReadonly();
   readonly labels = this.storedLabels.asReadonly();
   readonly unlabeled = this.storedUnlabeled.asReadonly();
+  readonly order = computed<ReadonlyMap<number, number>>(
+    () => new Map(this.storedLabels().map((label, index) => [label.id, index])),
+  );
 
   constructor() {
     onIdentityChange(() => {
@@ -37,7 +40,7 @@ export class LabelsStore {
 
   reload(): void {
     this.loads.run(this.api.tallies(), (response) => {
-      this.storedLabels.set([...response.labels].sort(byLabelName));
+      this.storedLabels.set([...response.labels]);
       this.storedUnlabeled.set(response.unlabeled);
       this.hasLoaded.set(true);
     });
@@ -51,6 +54,19 @@ export class LabelsStore {
   /** Lists the new label at once with no posts counted; the attach that follows reloads the tallies. */
   create(name: string): Observable<LabelPill> {
     return this.api.create(name).pipe(tap((label) => this.listUncounted(label)));
+  }
+
+  /** Shows the new order at once; the reload after the PATCH, failed or not, restores what the server kept. */
+  reorder(labelIds: number[]): void {
+    this.loads.forget();
+    const byId = new Map(this.storedLabels().map((label) => [label.id, label]));
+    this.storedLabels.set(
+      labelIds.flatMap((id) => {
+        const label = byId.get(id);
+        return label === undefined ? [] : [label];
+      }),
+    );
+    reloadAfter(this.api.reorder(labelIds), () => this.reload());
   }
 
   rename(id: number, name: string): Observable<void> {
@@ -73,7 +89,7 @@ export class LabelsStore {
 
   private listUncounted({ id, name }: LabelPill): void {
     const label: LabelTally = { id, name, favoriteCount: 0, keptCount: 0, articleCount: 0 };
-    this.storedLabels.update((labels) => [...labels, label].sort(byLabelName));
+    this.storedLabels.update((labels) => [...labels, label]);
   }
 
   private reloadAfter(write: Observable<unknown>): Observable<void> {
