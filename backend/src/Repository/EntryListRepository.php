@@ -242,6 +242,7 @@ final class EntryListRepository extends ServiceEntityRepository
 
         $applyScope = function (QueryBuilder $qb, EntryAliases $aliases) use ($entryIds): void {
             $this->scope->applyIds($qb, $aliases, $entryIds);
+            $this->scope->applyNotMuted($qb, $aliases);
         };
         $rowQuery = $this->projection->newestFirst($this->projection->rowQueryBuilder($userId));
         $applyScope($rowQuery, EntryAliases::primary());

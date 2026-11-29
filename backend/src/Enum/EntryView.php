@@ -35,4 +35,21 @@ enum EntryView: string
     {
         return $this === self::All || $this === self::Unread;
     }
+
+    public function hidesMutedEntries(): bool
+    {
+        return $this === self::All || $this === self::Unread || $this === self::Viewed;
+    }
+
+    /**
+     * @throws ValidationException when the view lists only entries a mute never hides
+     */
+    public function requireMutedListing(): self
+    {
+        if (!$this->hidesMutedEntries()) {
+            throw new ValidationException(['muted' => ['muted=1 needs view=all, unread or viewed.']]);
+        }
+
+        return $this;
+    }
 }

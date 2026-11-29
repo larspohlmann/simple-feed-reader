@@ -28,6 +28,8 @@ final readonly class EntryQuery
 
     public ?LabelScope $labelScope;
 
+    public bool $mutedOnly;
+
     public function __construct(
         public int $userId,
         public EntryView $view = EntryView::All,
@@ -44,6 +46,7 @@ final readonly class EntryQuery
         }
         $this->limit = self::clampLimit($limit);
         $this->labelScope = null;
+        $this->mutedOnly = false;
     }
 
     public function ordering(): EntryListOrdering
@@ -84,6 +87,12 @@ final readonly class EntryQuery
     public function withLabelScope(LabelScope $scope): self
     {
         return clone($this, ['labelScope' => $scope]);
+    }
+
+    #[\NoDiscard]
+    public function withMutedOnly(): self
+    {
+        return clone($this, ['mutedOnly' => true]);
     }
 
     #[\NoDiscard]
