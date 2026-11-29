@@ -10,14 +10,10 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\SubscriptionSet;
 use App\Repository\LabelRepository;
-use App\Repository\NetworkExclusionRepository;
-use App\Repository\SavedSearchNetworkInclusionRepository;
 use App\Repository\SavedSearchRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\TagRepository;
-use App\Service\Identity\Account\AccountSettings;
 use App\Service\Library\Tag\Pass\TagTree;
-use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupHeader;
 use App\Service\Operations\Backup\Dto\FeedLine;
 use App\Service\Operations\Backup\Dto\FooterLine;
@@ -26,7 +22,6 @@ use App\Service\Operations\Backup\Dto\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
 use App\Service\Operations\Backup\Factory\BackupPartWalkFactory;
-use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
 use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Model\FoundationSnapshotModel;
@@ -42,12 +37,10 @@ use Psr\Clock\ClockInterface;
 final readonly class AccountBackupExporter
 {
     public function __construct(
-        private AccountSettings $accountSettings,
+        private AccountLineSource $accountLineSource,
         private TagRepository $tags,
         private LabelRepository $labels,
         private SavedSearchRepository $savedSearches,
-        private SavedSearchNetworkInclusionRepository $includedNetworks,
-        private NetworkExclusionRepository $excludedNetworks,
         private SubscriptionRepository $subscriptions,
         private BackupPartWalkFactory $walkFactory,
         private ClockInterface $clock,
@@ -88,11 +81,7 @@ final readonly class AccountBackupExporter
         $feedsById = self::feedsById($subscriptions);
 
         return new FoundationSnapshotModel(
-            AccountLine::fromAccount(
-                $user,
-                $this->accountSettings->loadSettings($user),
-                $this->loadNetworkSwitches($userId),
-            )->toBackupLine(),
+            $this->accountLineSource->buildAccountLine($user),
             array_map(
                 static fn (Tag $tag): string => TagLine::fromTag($tag)->toBackupLine(),
                 self::parentsFirst($this->tags->findForUser($userId)),
@@ -117,14 +106,6 @@ final readonly class AccountBackupExporter
                 $subscriptions,
             ),
             array_map(static fn (ExportedSubscriptionModel $exported): string => $exported->feedUrl, $feedsById),
-        );
-    }
-
-    private function loadNetworkSwitches(int $userId): AccountNetworkSwitchesModel
-    {
-        return new AccountNetworkSwitchesModel(
-            $this->includedNetworks->findIncludedNetworks($userId),
-            $this->excludedNetworks->excludedNetworksBySurface($userId),
         );
     }
 

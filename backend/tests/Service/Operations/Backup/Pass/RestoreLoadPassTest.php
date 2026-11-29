@@ -8,12 +8,15 @@ use App\Entity\Feed;
 use App\Entity\InclusionSwitches;
 use App\Entity\Label;
 use App\Entity\LabelStyle;
+use App\Entity\MutedTerm;
 use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
 use App\Service\Library\Label\LabelOrdering;
+use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Library\Tag\Factory\TagFactory;
+use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
 use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
@@ -54,6 +57,8 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
+            $this->mutedTermFactory(),
+            0,
         );
 
         $result = $pass->run($user, (function () {
@@ -83,6 +88,8 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
+            $this->mutedTermFactory(),
+            0,
         );
 
         // No subscription line ever runs, so loadSubscription() never gets a
@@ -107,6 +114,8 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
+            $this->mutedTermFactory(),
+            0,
         );
 
         $pass->run($user, (function () {
@@ -133,6 +142,8 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
+            $this->mutedTermFactory(),
+            0,
         );
 
         $pass->run($user, (function () {
@@ -159,6 +170,8 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of($user),
             $this->labelOrdering(),
+            $this->mutedTermFactory(),
+            0,
         );
 
         $pass->run($user, (function () {
@@ -199,6 +212,38 @@ final class RestoreLoadPassTest extends DbTestCase
         );
     }
 
+    public function testAnAccountTermThatIsNotAHandleIsSkippedAndTheRestAreLoaded(): void
+    {
+        $user = $this->user('not-a-handle@example.com');
+        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager->expects($this->once())
+            ->method('persist')
+            ->with($this->callback(static fn (object $term): bool => $term instanceof MutedTerm
+                && '(g+)' === $term->getTerm()
+                && 42 === $term->getBackfillCeilingEntryId()));
+        $pass = new RestoreLoadPass(
+            $entityManager,
+            $this->createStub(RestoreFeedsInterface::class),
+            $this->savedSearchSlug(),
+            self::rows(),
+            UnsavedUserSettings::of($user),
+            $this->labelOrdering(),
+            $this->mutedTermFactory(),
+            42,
+        );
+
+        $pass->run($user, (function () {
+            yield AccountLine::fromLine([
+                'locale' => 'de',
+                'scrapeFallbackEnabled' => true,
+                'mutedTerms' => [
+                    ['kind' => 'account', 'term' => 'not a handle!'],
+                    ['kind' => 'words', 'term' => '(g+)'],
+                ],
+            ]);
+        })());
+    }
+
     public function testADatabaseFailureDuringTheAccountShapeFlushIsAWrappedBackupError(): void
     {
         $entityManager = $this->createStub(EntityManagerInterface::class);
@@ -210,6 +255,8 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
             $this->labelOrdering(),
+            $this->mutedTermFactory(),
+            0,
         );
 
         $this->expectException(BackupLoadFailedException::class);
@@ -227,6 +274,8 @@ final class RestoreLoadPassTest extends DbTestCase
             self::rows(),
             UnsavedUserSettings::of(new User('settings@example.com', new \DateTimeImmutable('2026-08-01'))),
             $this->labelOrdering(),
+            $this->mutedTermFactory(),
+            0,
         );
 
         try {
@@ -248,6 +297,14 @@ final class RestoreLoadPassTest extends DbTestCase
         self::assertInstanceOf(LabelOrdering::class, $ordering);
 
         return $ordering;
+    }
+
+    private function mutedTermFactory(): MutedTermFactory
+    {
+        $factory = self::getContainer()->get(MutedTermFactory::class);
+        self::assertInstanceOf(MutedTermFactory::class, $factory);
+
+        return $factory;
     }
 
     private function dbalException(): DbalException

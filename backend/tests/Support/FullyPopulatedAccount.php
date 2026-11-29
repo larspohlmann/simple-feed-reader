@@ -21,6 +21,7 @@ use App\Entity\Label;
 use App\Entity\LabelStyle;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
+use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
 use App\Entity\QuotedPostContent;
 use App\Entity\QuotedPostReference;
@@ -35,12 +36,14 @@ use App\Enum\FeedLanguage;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
+use App\Enum\MutedTermKind;
 use App\Enum\ReadingWidth;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
 use App\Enum\Theme;
 use App\Service\Foundation\Url\UrlNormalizer;
+use App\Service\Library\Mute\Support\MutedTermText;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -92,6 +95,8 @@ final readonly class FullyPopulatedAccount
         $this->entityManager->persist(
             new NetworkExclusion($user, SocialNetwork::Lemmy, InclusionSurface::YourStream),
         );
+        $this->entityManager->persist($this->mutedTermFor($user, MutedTermKind::Words, '(g+)'));
+        $this->entityManager->persist($this->mutedTermFor($user, MutedTermKind::Account, '@name@mastodon.example'));
 
         $feed = $this->feedFor($email);
         $this->entityManager->persist($feed);
@@ -119,6 +124,13 @@ final readonly class FullyPopulatedAccount
         $this->entityManager->flush();
 
         return $user;
+    }
+
+    private function mutedTermFor(User $user, MutedTermKind $kind, string $term): MutedTerm
+    {
+        $normalized = MutedTermText::requireNormalized($kind, $term);
+
+        return new MutedTerm($user, $kind, $term, $normalized, new \DateTimeImmutable('2026-11-29 12:00:00'));
     }
 
     private function savedSearchFor(User $user): SavedSearch

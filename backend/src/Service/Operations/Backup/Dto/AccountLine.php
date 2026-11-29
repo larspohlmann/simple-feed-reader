@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup\Dto;
 
-use App\Entity\User;
+use App\Entity\MutedTerm;
 use App\Enum\InclusionSurface;
+use App\Enum\MutedTermKind;
 use App\Enum\SocialNetwork;
-use App\Service\Identity\Account\Model\AccountSettingsModel;
+use App\Service\Library\Mute\Exception\InvalidMutedTermException;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Mute\MutedTermEditor;
+use App\Service\Library\Mute\Support\MutedTermText;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
 use App\Service\Operations\Backup\Support\BackupLineFormat;
@@ -30,6 +34,7 @@ final readonly class AccountLine
 
     /**
      * @param list<string> $hiddenShareTargets
+     * @param list<MutedTermDefinitionModel> $mutedTerms
      */
     public function __construct(
         public string $locale,
@@ -39,6 +44,7 @@ final readonly class AccountLine
         public bool $rememberShares,
         public FeedDirectoryScopeModel $feedDirectoryScope,
         public AccountNetworkSwitchesModel $networks,
+        public array $mutedTerms,
     ) {
     }
 
@@ -58,25 +64,7 @@ final readonly class AccountLine
                 self::networks($line, 'savedSearchIncludedNetworks'),
                 self::excludedNetworks($line),
             ),
-        );
-    }
-
-    public static function fromAccount(
-        User $user,
-        AccountSettingsModel $settings,
-        AccountNetworkSwitchesModel $networks,
-    ): self {
-        return new self(
-            locale: $user->getLocale(),
-            reading: ReadingSettingsLineModel::fromSettings($settings->reading),
-            sharingEnabled: $settings->sharing->isEnabled(),
-            hiddenShareTargets: $settings->sharing->getHiddenTargets(),
-            rememberShares: $settings->sharing->isRememberingShares(),
-            feedDirectoryScope: new FeedDirectoryScopeModel(
-                $settings->feedDirectoryScope->getCountries(),
-                $settings->feedDirectoryScope->getLanguages(),
-            ),
-            networks: $networks,
+            mutedTerms: self::parseMutedTerms($line),
         );
     }
 
@@ -103,6 +91,9 @@ final readonly class AccountLine
         ], ...array_map(
             fn (InclusionSurface $surface): array => SocialNetwork::toValues($this->networks->excludedFrom($surface)),
             self::EXCLUDED_NETWORKS_KEYS,
+        ), 'mutedTerms' => array_map(
+            static fn (MutedTermDefinitionModel $term): array => ['kind' => $term->kind->value, 'term' => $term->term],
+            $this->mutedTerms,
         )]);
     }
 
@@ -143,5 +134,52 @@ final readonly class AccountLine
         return array_values(array_filter(
             array_map(SocialNetwork::tryFrom(...), array_unique(LineFieldWithDefault::stringList($line, $key))),
         ));
+    }
+
+    /**
+     * Keeps what the app could have saved: the first of a normalised duplicate and the first TERMS_PER_USER.
+     *
+     * @param array<string, mixed> $line
+     *
+     * @return list<MutedTermDefinitionModel>
+     */
+    private static function parseMutedTerms(array $line): array
+    {
+        $items = $line['mutedTerms'] ?? [];
+        $terms = [];
+        foreach (\is_array($items) ? $items : [] as $item) {
+            $definition = self::parseMutedTerm($item);
+            if (null === $definition) {
+                continue;
+            }
+            $normalized = self::parseNormalizedTerm($definition);
+            if (null !== $normalized) {
+                $terms[$definition->kind->value . ' ' . $normalized] ??= $definition;
+            }
+        }
+
+        return \array_slice(array_values($terms), 0, MutedTermEditor::TERMS_PER_USER);
+    }
+
+    private static function parseMutedTerm(mixed $item): ?MutedTermDefinitionModel
+    {
+        if (!\is_array($item) || !\is_string($item['kind'] ?? null) || !\is_string($item['term'] ?? null)) {
+            return null;
+        }
+        $kind = MutedTermKind::tryFrom($item['kind']);
+        if (null === $kind || mb_strlen(trim($item['term'])) > MutedTerm::TERM_MAX_LENGTH) {
+            return null;
+        }
+
+        return new MutedTermDefinitionModel($kind, $item['term']);
+    }
+
+    private static function parseNormalizedTerm(MutedTermDefinitionModel $definition): ?string
+    {
+        try {
+            return MutedTermText::requireNormalized($definition->kind, trim($definition->term));
+        } catch (InvalidMutedTermException) {
+            return null;
+        }
     }
 }

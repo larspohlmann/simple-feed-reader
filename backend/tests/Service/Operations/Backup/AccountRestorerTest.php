@@ -12,6 +12,7 @@ use App\Entity\Feed;
 use App\Entity\FeedDirectoryScope;
 use App\Entity\Label;
 use App\Entity\LinkCardContent;
+use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
 use App\Entity\ReadingSettings;
 use App\Entity\SavedSearch;
@@ -22,6 +23,7 @@ use App\Entity\SubscriptionTag;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
+use App\Enum\MutedTermKind;
 use App\Enum\SocialNetwork;
 use App\Enum\SubscriptionSet;
 use App\Exception\ValidationException;
@@ -41,6 +43,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\BackupFieldDeclarations;
 use App\Tests\Support\ExportedFoundation;
 use App\Tests\Support\FullyPopulatedAccount;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\StoredUserSettings;
@@ -53,6 +56,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  */
 final class AccountRestorerTest extends DbTestCase
 {
+    use MutesEntries;
     use ReloadsEntities;
 
     private const string ONE_URL = 'https://one.example/feed.xml';
@@ -713,6 +717,35 @@ final class AccountRestorerTest extends DbTestCase
             [$sourceRows['feed']->getUrl(), $sourceRows['entry']->getGuidHash()],
             [$restoredEntry->getFeed()->getUrl(), $restoredEntry->getGuidHash()],
         );
+    }
+
+    public function testMutedTermsRoundTripAndRematch(): void
+    {
+        $user = $this->userFactory->create('muted-round-trip@example.com');
+        $feed = $this->persistFeed();
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $entry = $this->persistEntry($feed, 'Golem (g+) on the front page');
+        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, '(g+)'));
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+        $this->persistEntry($this->persistFeed('https://elsewhere.example/feed.xml'), 'An article already here');
+
+        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
+        foreach ($entryParts as $entryPart) {
+            $this->entryPartRestorer()->load($this->reload($user), $entryPart);
+        }
+
+        $this->entityManager->clear();
+        $terms = $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $user->requireId()]);
+        self::assertCount(1, $terms);
+        self::assertSame([MutedTermKind::Words, '(g+)'], [$terms[0]->getKind(), $terms[0]->getTerm()]);
+        self::assertTrue($terms[0]->isBackfilling());
+        self::assertSame(1, $this->scalarInt(
+            'SELECT COUNT(*) FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id '
+            . 'WHERE muted.user_id = ? AND entry.title = ?',
+            [$user->requireId(), 'Golem (g+) on the front page'],
+        ));
     }
 
     public function testAFavoritesLabelsSurviveTheRestoreWithoutDuplicatingTheDefaultLabel(): void

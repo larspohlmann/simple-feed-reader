@@ -14,6 +14,9 @@ use App\Enum\InclusionSurface;
 use App\Service\Identity\Account\Model\AccountSettingsModel;
 use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Label\Model\LabelChangeModel;
+use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
+use App\Service\Library\Mute\Factory\MutedTermFactory;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
@@ -62,6 +65,8 @@ final class RestoreLoadPass
         private readonly RestoredFoundationFactory $foundationFactory,
         private readonly AccountSettingsModel $accountSettings,
         private readonly LabelOrdering $labelOrdering,
+        private readonly MutedTermFactory $mutedTermFactory,
+        private readonly int $mutedTermCeilingEntryId,
     ) {
     }
 
@@ -119,6 +124,24 @@ final class RestoreLoadPass
             $line->feedDirectoryScope->languages,
         );
         $this->loadNetworkSwitches($line->networks);
+        $this->loadMutedTerms($line->mutedTerms);
+    }
+
+    /**
+     * The restored entries are matched as they settle; the ones already on the shared feeds by the backfill.
+     *
+     * @param list<MutedTermDefinitionModel> $definitions
+     */
+    private function loadMutedTerms(array $definitions): void
+    {
+        foreach ($definitions as $definition) {
+            try {
+                $term = $this->mutedTermFactory->create($this->user, $definition, $this->mutedTermCeilingEntryId);
+            } catch (MutedTermNotAHandleException) {
+                continue;
+            }
+            $this->entityManager->persist($term);
+        }
     }
 
     private function loadNetworkSwitches(AccountNetworkSwitchesModel $networks): void

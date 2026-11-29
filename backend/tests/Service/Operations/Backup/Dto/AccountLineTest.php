@@ -4,19 +4,20 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup\Dto;
 
+use App\Entity\MutedTerm;
 use App\Enum\Handedness;
 use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
+use App\Enum\MutedTermKind;
 use App\Enum\ReadingWidth;
 use App\Enum\SidebarStyle;
 use App\Enum\SocialNetwork;
 use App\Enum\Theme;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Mute\MutedTermEditor;
 use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
-use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
-use App\Tests\Support\BackupLineRecords;
-use App\Tests\Support\UnsavedUserSettings;
 use PHPUnit\Framework\TestCase;
 
 final class AccountLineTest extends TestCase
@@ -371,13 +372,12 @@ final class AccountLineTest extends TestCase
 
     public function testAYourStreamExclusionRoundTripsOnItsOwn(): void
     {
-        $user = BackupLineRecords::user();
-        $networks = new AccountNetworkSwitchesModel([], [
-            InclusionSurface::YourStream->value => [SocialNetwork::Mastodon],
-            InclusionSurface::ForYou->value => [],
-        ]);
-
-        $encoded = AccountLine::fromAccount($user, UnsavedUserSettings::of($user), $networks)->toBackupLine();
+        $encoded = AccountLine::fromLine([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'forYouExcludedNetworks' => [],
+            'yourStreamExcludedNetworks' => ['mastodon'],
+        ])->toBackupLine();
         /** @var array<string, mixed> $decoded */
         $decoded = json_decode($encoded, true, flags: \JSON_THROW_ON_ERROR);
         $line = AccountLine::fromLine($decoded);
@@ -396,39 +396,67 @@ final class AccountLineTest extends TestCase
         AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'magazineStyle' => 5]);
     }
 
-    public function testItWritesTheAccountsSettingsAndNetworkSwitches(): void
+    public function testMutedTermsDropWhatCouldNotBeSaved(): void
     {
-        $user = BackupLineRecords::user();
-        $user->setLocale('de');
-        $settings = UnsavedUserSettings::of($user);
-        $settings->reading->setScrapeFallbackEnabled(true);
-        $settings->reading->setMagazineStyle(MagazineStyle::Airy);
-        $settings->reading->setSidebarStyle(SidebarStyle::Airy);
-        $settings->reading->setTheme(Theme::Classic);
-        $settings->reading->setHandedness(Handedness::Left);
-        $settings->reading->setReadingWidth(ReadingWidth::Wide);
-        $settings->reading->setTrendingEnabled(false);
-        $settings->sharing->setHiddenTargets(['mastodon', 'email']);
-        $settings->sharing->setRememberingShares(false);
-        $settings->feedDirectoryScope->change(['DE'], ['de']);
-        $networks = new AccountNetworkSwitchesModel([SocialNetwork::Bluesky], [
-            InclusionSurface::AllItems->value => [SocialNetwork::Bluesky],
-            InclusionSurface::ForYou->value => [SocialNetwork::Mastodon],
-            InclusionSurface::Trending->value => [SocialNetwork::Mastodon],
+        $line = AccountLine::fromLine([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [
+                ['kind' => 'words', 'term' => '(g+)'],
+                ['kind' => 'phrase', 'term' => 'unknown kind'],
+                ['kind' => 'words', 'term' => '   '],
+                ['kind' => 'words', 'term' => str_repeat('x', MutedTerm::TERM_MAX_LENGTH + 1)],
+                ['kind' => 'words', 'term' => "tab\tinside"],
+                ['kind' => 'words', 'term' => '(G+)'],
+                ['kind' => 'account', 'term' => '(g+)'],
+                ['kind' => 'words'],
+                ['kind' => 5, 'term' => 'not a kind'],
+                'not an object',
+                ['kind' => 'words', 'term' => ' ' . str_repeat('y', MutedTerm::TERM_MAX_LENGTH) . ' '],
+            ],
         ]);
 
-        self::assertSame(
-            '{"kind":"account","locale":"de","scrapeFallbackEnabled":true,"magazineStyle":"airy",'
-            . '"sidebarStyle":"airy","theme":"classic","handedness":"left","readingWidth":"wide","sharingEnabled":true,'
-            . '"hiddenShareTargets":["mastodon","email"],'
-            . '"rememberShares":false,'
-            . '"trendingEnabled":false,"feedDirectoryScope":{"countries":["DE"],"languages":["de"]},'
-            . '"savedSearchIncludedNetworks":["bluesky"],'
-            . '"forYouExcludedNetworks":["mastodon"],'
-            . '"allItemsExcludedNetworks":["bluesky"],'
-            . '"trendingExcludedNetworks":["mastodon"],'
-            . '"yourStreamExcludedNetworks":[]}',
-            AccountLine::fromAccount($user, $settings, $networks)->toBackupLine(),
+        self::assertEquals([
+            new MutedTermDefinitionModel(MutedTermKind::Words, '(g+)'),
+            new MutedTermDefinitionModel(MutedTermKind::Account, '(g+)'),
+            new MutedTermDefinitionModel(MutedTermKind::Words, ' ' . str_repeat('y', MutedTerm::TERM_MAX_LENGTH) . ' '),
+        ], $line->mutedTerms);
+    }
+
+    public function testOnlyTheFirstHundredMutedTermsAreKept(): void
+    {
+        $terms = array_map(
+            static fn (int $index): array => ['kind' => 'words', 'term' => 'term ' . $index],
+            range(1, MutedTermEditor::TERMS_PER_USER + 1),
+        );
+
+        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'mutedTerms' => $terms]);
+
+        self::assertCount(MutedTermEditor::TERMS_PER_USER, $line->mutedTerms);
+        self::assertSame('term ' . MutedTermEditor::TERMS_PER_USER, array_last($line->mutedTerms)?->term);
+    }
+
+    public function testAFileWithoutMutedTermsRestoresNone(): void
+    {
+        self::assertSame([], AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true])->mutedTerms);
+        self::assertSame([], AccountLine::fromLine([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => 'not a list',
+        ])->mutedTerms);
+    }
+
+    public function testMutedTermsRoundTripAsKindAndTerm(): void
+    {
+        $encoded = AccountLine::fromLine([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [['kind' => 'words', 'term' => '(g+)'], ['kind' => 'account', 'term' => '@name@host']],
+        ])->toBackupLine();
+
+        self::assertStringEndsWith(
+            ',"mutedTerms":[{"kind":"words","term":"(g+)"},{"kind":"account","term":"@name@host"}]}',
+            $encoded,
         );
     }
 }
