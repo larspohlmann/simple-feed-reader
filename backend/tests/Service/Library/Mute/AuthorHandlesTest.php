@@ -6,7 +6,6 @@ namespace App\Tests\Service\Library\Mute;
 
 use App\Enum\SocialNetwork;
 use App\Service\Library\Mute\AuthorHandles;
-use App\Service\Library\Mute\Model\MatchableEntryModel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -22,7 +21,7 @@ final class AuthorHandlesTest extends KernelTestCase
         $authorHandles = self::getContainer()->get(AuthorHandles::class);
         self::assertInstanceOf(AuthorHandles::class, $authorHandles);
 
-        $handle = $authorHandles->findHandle(new MatchableEntryModel(1, 'Title', null, $network, $authorUrl));
+        $handle = $authorHandles->findHandle($network, $authorUrl);
 
         self::assertSame($expected, null === $handle ? null : [$handle->full, $handle->name]);
     }

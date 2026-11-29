@@ -11,6 +11,10 @@
   margin: var(--space-3) 0 0;
 }
 
+.author-handle {
+  user-select: all;
+}
+
 .head-line {
   display: flex;
   flex-wrap: wrap;

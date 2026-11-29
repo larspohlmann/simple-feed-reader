@@ -16,6 +16,7 @@ export function anEntry(overrides: Partial<EntryDto> = {}): EntryDto {
     title: 'A headline',
     url: null,
     author: null,
+    authorHandle: null,
     summary: null,
     excerpt: '',
     imageUrl: null,

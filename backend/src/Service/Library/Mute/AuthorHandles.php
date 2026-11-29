@@ -7,7 +7,6 @@ namespace App\Service\Library\Mute;
 use App\Enum\SocialNetwork;
 use App\Service\Library\Mute\AuthorHandleRule\AuthorHandleRuleInterface;
 use App\Service\Library\Mute\Model\AuthorHandleModel;
-use App\Service\Library\Mute\Model\MatchableEntryModel;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 
@@ -19,13 +18,13 @@ final readonly class AuthorHandles
     ) {
     }
 
-    public function findHandle(MatchableEntryModel $entry): ?AuthorHandleModel
+    public function findHandle(?SocialNetwork $network, ?string $authorUrl): ?AuthorHandleModel
     {
-        if (null === $entry->network || null === $entry->authorUrl) {
+        if (null === $network || null === $authorUrl) {
             return null;
         }
 
-        return $this->selectRule($entry->network)->parseHandle($entry->authorUrl);
+        return $this->selectRule($network)->parseHandle($authorUrl);
     }
 
     private function selectRule(SocialNetwork $network): AuthorHandleRuleInterface

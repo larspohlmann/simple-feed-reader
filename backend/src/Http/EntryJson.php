@@ -17,6 +17,7 @@ use App\Service\Foundation\Text\Support\EntryExcerpt;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Foundation\Url\Support\FeedWebsite;
 use App\Service\Foundation\Url\Support\YouTubeUrl;
+use App\Service\Library\Mute\AuthorHandles;
 
 /**
  * Three shapes off one row: listRow() drops contentHtml for a plain-text
@@ -28,7 +29,7 @@ use App\Service\Foundation\Url\Support\YouTubeUrl;
  * @phpstan-import-type ThreadPostRow from ThreadPostJson
  * @phpstan-type EntryRow array{
  *   id: int|null, canonicalItemId: int|null, title: string, url: string|null, author: string|null,
- *   summary: string|null, excerpt: string, contentHtml?: string|null,
+ *   authorHandle: string|null, summary: string|null, excerpt: string, contentHtml?: string|null,
  *   chapters?: list<array{startSeconds: int, title: string}>|null,
  *   transcript?: array{
  *     language: string|null,
@@ -75,6 +76,7 @@ final readonly class EntryJson
         private LinkCardJson $linkCardJson,
         private ThreadPostJson $threadPostJson,
         private QuotedPostJson $quotedPostJson,
+        private AuthorHandles $authorHandles,
     ) {
     }
 
@@ -92,6 +94,8 @@ final readonly class EntryJson
             'url' => $entry->getUrl(),
         ] + self::buildDiscussionRow($row) + [
             'author' => $entry->getAuthor(),
+            'authorHandle' => $this->authorHandles->findHandle($entry->getFeed()->getNetwork(), $entry->getAuthorUrl())
+                ?->full,
             'imageAspectRatio' => $shortPlayerUrl === null ? null : self::SHORT_COVER_ASPECT_RATIO,
             'attachments' => EntryMedia::toJsonList($entry->getAttachments()),
             'categories' => $row->enrichment->categories,

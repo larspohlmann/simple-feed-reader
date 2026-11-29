@@ -458,6 +458,20 @@ describe('ReaderViewComponent', () => {
         '· POLITICO Europe',
       );
     });
+
+    it("shows the author's handle, whole on one selection, for copying into muted terms", () => {
+      const element = mount(entry({ authorHandle: 'ada@lemmy.world' }))
+        .nativeElement as HTMLElement;
+      const handle = element.querySelector<HTMLElement>('.meta .author-handle')!;
+
+      expect(handle.textContent).toBe('@ada@lemmy.world');
+    });
+
+    it('shows no handle for an author without one', () => {
+      const element = mount(entry({ authorHandle: null })).nativeElement as HTMLElement;
+
+      expect(element.querySelector('.meta .author-handle')).toBeNull();
+    });
   });
 
   describe('an untitled entry', () => {
