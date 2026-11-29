@@ -6,6 +6,8 @@ namespace App\Service\Social\Lemmy;
 
 use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
+use App\Service\Content\Comments\CommentBodyRenderer;
+use App\Service\Content\Comments\Pass\LemmyThread;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Outbound\Fetch\Model\ApiResponseModel;
@@ -25,7 +27,6 @@ use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialWriteOutcomeUnknownException;
 use App\Service\Social\Social\Model\PostDeletion;
-use App\Service\Social\Social\Model\SocialPostModel;
 use App\Service\Social\Social\PostDeleter\PostDeleterInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -40,6 +41,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
     public function __construct(
         private LemmyAccountApi $lemmy,
         private LemmyOwnPosts $ownPosts,
+        private CommentBodyRenderer $bodies,
         private ClockInterface $clock,
     ) {
     }
@@ -50,7 +52,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
             throw new SocialPostRefusedException(self::NO_QUOTES);
         }
         if (null !== $publication->inReplyTo) {
-            return $this->publishComment($account, $publication->inReplyTo, $publication->draft);
+            return $this->publishComment($account, $publication);
         }
 
         $payload = self::buildPostPayload($publication);
@@ -86,15 +88,20 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
         throw new SocialPostRefusedException('Deleting a Lemmy comment is not supported here.');
     }
 
-    private function publishComment(
-        SocialAccount $account,
-        SocialPostModel $target,
-        PostDraftModel $draft,
-    ): PublishedPostModel {
+    private function publishComment(SocialAccount $account, PublicationModel $publication): PublishedPostModel
+    {
+        $draft = $publication->draft;
         self::guardLength($draft->text, LemmyPostLimits::MAX_CHARACTERS, 'A Lemmy comment holds %d characters.');
-        $answer = $this->lemmy->post($account, '/api/v3/comment', self::buildCommentPayload($target, $draft));
+        $answer = $this->lemmy->post($account, '/api/v3/comment', self::buildCommentPayload($publication));
+        $published = self::requirePublishedPost($answer, 'comment_view', 'comment');
+        if (null === $publication->thread) {
+            return $published;
+        }
 
-        return self::requirePublishedPost($answer, 'comment_view', 'comment');
+        $comment = new LemmyThread($publication->thread->authorUrl, $this->bodies, true)
+            ->comments([JsonNodeModel::fromValue($answer->json())->node('comment_view')])[0] ?? null;
+
+        return null === $comment ? $published : $published->withComment($comment);
     }
 
     /** @return array{name: string, community_id: int, url?: string, body?: string} */
@@ -157,8 +164,10 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
     }
 
     /** @return array<string, string|int> */
-    private static function buildCommentPayload(SocialPostModel $target, PostDraftModel $draft): array
+    private static function buildCommentPayload(PublicationModel $publication): array
     {
+        $target = $publication->inReplyTo ?? throw new \LogicException('A comment answers a post.');
+        $draft = $publication->draft;
         $comment = ['content' => $draft->text, 'post_id' => (int) $target->postId];
         if (null !== $target->commentId) {
             $comment['parent_id'] = (int) $target->commentId;

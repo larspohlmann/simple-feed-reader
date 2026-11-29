@@ -6,12 +6,14 @@
       "ap_id": "https://lemmy.example/comment/9001",
       "content": "A reply",
       "deleted": false,
-      "removed": false
+      "removed": false,
+      "published": "2026-11-30T10:00:00Z"
     },
     "creator": {
       "name": "ada",
       "display_name": "Ada",
-      "actor_id": "https://origin.example/u/ada"
+      "actor_id": "https://origin.example/u/ada",
+      "avatar": "https://origin.example/pictrs/ada.png"
     },
     "post": {
       "id": 42,
@@ -23,7 +25,8 @@
     },
     "counts": {
       "score": 1
-    }
+    },
+    "my_vote": 1
   },
   "recipient_ids": []
 }
