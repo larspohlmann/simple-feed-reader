@@ -756,7 +756,7 @@ final class AccountRestorerTest extends DbTestCase
         $foundation = $this->backupOf($source);
         $entryParts = array_map(
             static fn (string $part): string => (string) gzencode((string) preg_replace(
-                '/,"labels":\\[[^\\]]*\\]/',
+                '/,"labels":\\[[^]]*]/',
                 '',
                 (string) gzdecode($part),
             )),
