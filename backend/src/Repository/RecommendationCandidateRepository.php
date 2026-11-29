@@ -54,6 +54,7 @@ final readonly class RecommendationCandidateRepository
     {
         $qb = $this->candidateQueryBuilder($userId)
             ->andWhere('e.id IN (:ids)')
+            ->andWhere(MutedEntryDql::buildNotMuted(EntryAliases::primary()->entry))
             ->setParameter('ids', $entryIds);
         InclusionScopeDql::restrict($qb, EntryAliases::primary()->subscription, InclusionSurface::ForYou);
 
@@ -97,6 +98,7 @@ final readonly class RecommendationCandidateRepository
             EntryLikeDql::existsOnJoinedState($aliases),
         ));
         $inner->andWhere(\sprintf('%s.dates.effectiveDate >= :since', $aliases->entry));
+        $inner->andWhere(MutedEntryDql::buildNotMuted($aliases->entry));
     }
 
     private function candidateQueryBuilder(int $userId): QueryBuilder

@@ -64,6 +64,7 @@ final readonly class ReadingHistoryRepository
             ->andWhere('es.isViewed = :true AND es.isFavorite = :false AND es.isKept = :false')
             ->andWhere('NOT ' . EntryShareDql::exists(EntryAliases::primary()))
             ->andWhere('NOT ' . EntryLikeDql::existsOnJoinedState(EntryAliases::primary()))
+            ->andWhere(MutedEntryDql::buildNotMuted(EntryAliases::primary()->entry))
             ->andWhere('NOT ' . self::buildFollowedCopyCondition(
                 'sibling',
                 'e.canonicalItem',
