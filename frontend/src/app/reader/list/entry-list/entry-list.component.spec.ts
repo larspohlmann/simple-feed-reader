@@ -775,7 +775,7 @@ describe('EntryListComponent', () => {
         const element = mount({ selection }).nativeElement as HTMLElement;
         // A direct child of the h2, so it is never confused with the icon a tag
         // glyph nests, nor with the header's tool buttons further down.
-        const icon = element.querySelector<HTMLElement>('.list-header h2 > app-icon');
+        const icon = element.querySelector<HTMLElement>('.list-header h2 > .lead > app-icon');
         expect(icon).not.toBeNull();
         expect(icon!.textContent!.trim()).toBe(iconName);
       });
@@ -785,13 +785,13 @@ describe('EntryListComponent', () => {
       const tag = { id: 4, name: 'Wissenschaft', color: '#c2410c', icon: 'science', position: 0 };
       const element = mount({ selection: { kind: 'tag', id: 4, unread: true }, titleTag: tag })
         .nativeElement as HTMLElement;
-      expect(element.querySelector('.list-header h2 > app-icon')).toBeNull();
+      expect(element.querySelector('.list-header h2 > .lead > app-icon')).toBeNull();
     });
 
     it('shows no fixed-view icon for a subscription heading — its favicon stands in', () => {
       const element = mount({ selection: { kind: 'subscription', id: 5, unread: true } })
         .nativeElement as HTMLElement;
-      expect(element.querySelector('.list-header h2 > app-icon')).toBeNull();
+      expect(element.querySelector('.list-header h2 > .lead > app-icon')).toBeNull();
     });
   });
 
