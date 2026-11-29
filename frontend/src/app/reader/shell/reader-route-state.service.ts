@@ -50,8 +50,6 @@ export class ReaderRouteState {
   private readonly inSearch = computed(() => this.parsed().selection.kind === 'search');
   readonly entryId = computed(() => this.parsed().entryId);
   readonly storyId = computed(() => this.parsed().storyId);
-  readonly mutedOpen = computed(() => this.parsed().muted);
-  readonly mutedTerm = computed(() => this.parsed().mutedTerm);
   readonly linkTarget = computed(() => signedUrlFromParam(this.queryParameters().get('link')), {
     equal: sameSignedUrl,
   });

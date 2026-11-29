@@ -13,9 +13,18 @@
   inline-size: 100%;
 }
 
+// The line aligns the input and the button by their bottoms, so the field drops its stacking margin and its
+// error goes below the whole line: either would hang under the input and push the button below it.
 .add-field {
   flex: 1;
   min-inline-size: 0;
+  margin-bottom: 0;
+}
+
+.add-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
 }
 
 .kind-badge {

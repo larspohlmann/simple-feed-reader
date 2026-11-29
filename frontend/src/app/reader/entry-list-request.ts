@@ -27,7 +27,5 @@ function mainListParams(query: EntryQuery, params: HttpParams): HttpParams {
   if (query.feedKind != null) listParams = listParams.set('feedKind', query.feedKind);
   if (query.group != null) listParams = listParams.set('group', query.group);
   if (query.label != null) listParams = listParams.set('label', query.label);
-  if (query.muted) listParams = listParams.set('muted', '1');
-  if (query.mutedTerm != null) listParams = listParams.set('mutedTerm', query.mutedTerm);
   return listParams;
 }

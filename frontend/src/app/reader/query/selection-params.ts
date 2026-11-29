@@ -24,8 +24,6 @@ const SELECTION_PARAM_NAMES = [
   'subscription',
   'entry',
   'link',
-  'muted',
-  'mutedTerm',
   'q',
   'window',
   'label',
@@ -86,27 +84,14 @@ export interface ParsedRoute {
   entryId: number | null;
   /** A Trending story whose list lies over `selection` (#2329). */
   storyId: number | null;
-  /** What the mutes hide, open over the list (#2649); the list beneath keeps its selection. */
-  muted: boolean;
-  /** The one term the muted layer narrows to, from a Settings row's hidden count; null shows every term's. */
-  mutedTerm: number | null;
   urlCorrection: Params | null;
 }
 
-type ParsedView = Omit<ParsedRoute, 'entryId' | 'storyId' | 'muted' | 'mutedTerm'>;
-
-/** The muted layer a URL opens (#2649). */
-export function mutedLayerFromParams(paramMap: ParamMap): Pick<ParsedRoute, 'muted' | 'mutedTerm'> {
-  return {
-    muted: selectionParam(paramMap, 'muted') === '1',
-    mutedTerm: posInt(selectionParam(paramMap, 'mutedTerm')),
-  };
-}
+type ParsedView = Omit<ParsedRoute, 'entryId' | 'storyId'>;
 
 export function selectionFromParams(paramMap: ParamMap, context: ViewContext): ParsedRoute {
   // The entry param is an id or an id-prefixed slug ("514-some-title").
   const entryId = entryIdFromParam(selectionParam(paramMap, 'entry'));
-  const mutedLayer = mutedLayerFromParams(paramMap);
 
   // Not a plain trim(): a trailing space is the whole-word-match signal (#408
   // follow-up) and must survive into `Selection.term`, so only MEANINGLESS
@@ -116,10 +101,10 @@ export function selectionFromParams(paramMap: ParamMap, context: ViewContext): P
     // A `?q=` search is its own view over every subscription, so a tag or feed
     // parameter left in the URL by hand is ignored rather than combined.
     const selection: Selection = { kind: 'search', unread: false, term };
-    return { selection, entryId, storyId: null, ...mutedLayer, urlCorrection: null };
+    return { selection, entryId, storyId: null, urlCorrection: null };
   }
 
-  return { ...viewFromParams(paramMap, context), entryId, storyId: null, ...mutedLayer };
+  return { ...viewFromParams(paramMap, context), entryId, storyId: null };
 }
 
 /** The views of entry states: no feed, no unread switch. */

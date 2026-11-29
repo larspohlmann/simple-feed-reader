@@ -45,7 +45,6 @@ import { EntriesStore } from '../state/entries.store';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { ListContext } from '../state/list-context';
 import { StoryLayerComponent } from './story-layer/story-layer.component';
-import { MutedLayerComponent } from '../muted/muted-layer.component';
 import { storyRootState } from '../trending/story';
 import { SidebarComponent } from './sidebar/sidebar.component';
 import { ReaderApi } from '../reader-api';
@@ -2405,91 +2404,6 @@ describe('ReaderShellComponent', () => {
     });
   });
 
-  describe('the muted layer (#2649)', () => {
-    const LIST_URL = 'https://api.test/api/entries';
-    const isMutedList = (request: HttpRequest<unknown>) =>
-      request.url === LIST_URL && request.params.get('muted') === '1';
-    const isPlainList = (request: HttpRequest<unknown>) =>
-      request.url === LIST_URL && request.params.get('muted') === null;
-
-    afterEach(() => qp.next(convertToParamMap({})));
-
-    it('opens over the list without reloading it, and an article opened from it reads its row', () => {
-      const fixture = boot();
-      const element: HTMLElement = fixture.nativeElement;
-
-      qp.next(convertToParamMap({ view: 'all', muted: '1' }));
-      fixture.detectChanges();
-      ctrl.expectNone(isPlainList);
-      ctrl.expectOne(isMutedList).flush({
-        entries: [anEntry({ id: 77, mutedBy: { kind: 'words', term: 'crypto' } })],
-        nextCursor: null,
-      });
-      fixture.detectChanges();
-      expect(element.querySelector('app-muted-layer .muted-reason')?.textContent?.trim()).toBe(
-        'Muted for “crypto”',
-      );
-
-      qp.next(convertToParamMap({ view: 'all', muted: '1', entry: '77' }));
-      fixture.detectChanges();
-      expect(fixture.componentInstance.openEntry()?.id).toBe(77);
-      ctrl.expectNone((request) => request.url === LIST_URL);
-      ctrl.expectNone(`${LIST_URL}/77`);
-      ctrl.match(() => true);
-
-      qp.next(convertToParamMap({ view: 'all' }));
-      fixture.detectChanges();
-      ctrl.expectNone((request) => request.url === LIST_URL);
-    });
-
-    it.each([{ tag: '3' }, { subscription: '3' }])(
-      'never opens over another list: %p',
-      (params) => {
-        const fixture = boot();
-        qp.next(convertToParamMap({ ...params, muted: '1' }));
-        fixture.detectChanges();
-        ctrl.expectNone(isMutedList);
-        ctrl.expectOne(isPlainList).flush({ entries: [entry], nextCursor: null });
-        fixture.detectChanges();
-
-        expect(fixture.nativeElement.querySelector('app-muted-layer')).toBeNull();
-      },
-    );
-
-    it("hands the app bar's tap to the layer, not the list hidden beneath it", () => {
-      const fixture = boot();
-      qp.next(convertToParamMap({ view: 'all', muted: '1' }));
-      fixture.detectChanges();
-      ctrl.expectOne(isMutedList).flush({ entries: [], nextCursor: null });
-      fixture.detectChanges();
-      const layer = fixture.debugElement.query(By.directive(MutedLayerComponent))
-        .componentInstance as MutedLayerComponent;
-      const list = fixture.debugElement.query(By.directive(EntryListComponent))
-        .componentInstance as EntryListComponent;
-      const layerTop = jest.spyOn(layer, 'scrollToTop').mockImplementation(() => undefined);
-      const listTop = jest.spyOn(list, 'scrollToTop').mockImplementation(() => undefined);
-
-      fixture.componentInstance.onScrollListTop();
-
-      expect(layerTop).toHaveBeenCalled();
-      expect(listTop).not.toHaveBeenCalled();
-    });
-
-    it('is left by a search, so clearing the search returns to the list, not the layer', () => {
-      const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const fixture = boot();
-
-      fixture.componentInstance.onSearch('crypto');
-
-      expect(nav).toHaveBeenCalledWith(
-        ['/'],
-        expect.objectContaining({
-          queryParams: expect.objectContaining({ muted: null, mutedTerm: null }),
-        }),
-      );
-    });
-  });
-
   describe('selection query params (#408 follow-up)', () => {
     // Opening/closing an article must NOT go through selectionQueryParams: it
     // does not change which list is shown, so `q` (and any other selection
@@ -2541,8 +2455,6 @@ describe('ReaderShellComponent', () => {
             subscription: 9,
             entry: null,
             link: null,
-            muted: null,
-            mutedTerm: null,
             q: null,
             window: null,
             label: null,
@@ -2570,7 +2482,7 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: 'angular', muted: null, mutedTerm: null, entry: null, link: null },
+          queryParams: { q: 'angular', entry: null, link: null },
           queryParamsHandling: 'merge',
         }),
       );
@@ -2585,7 +2497,7 @@ describe('ReaderShellComponent', () => {
       expect(nav).toHaveBeenCalledWith(
         ['/'],
         expect.objectContaining({
-          queryParams: { q: null, muted: null, mutedTerm: null, entry: null, link: null },
+          queryParams: { q: null, entry: null, link: null },
           queryParamsHandling: 'merge',
         }),
       );

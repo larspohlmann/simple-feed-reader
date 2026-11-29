@@ -199,50 +199,6 @@ describe('listSelectionFrom (#579)', () => {
   });
 });
 
-describe('the muted layer over a list (#2649)', () => {
-  it('reads muted=1 beside an unchanged selection, and asks for no URL change', () => {
-    const parsed = selectionFromParams(pm({ tag: '3', muted: '1' }), ON);
-
-    expect(parsed.muted).toBe(true);
-    expect(parsed.selection).toEqual(selectionFromParams(pm({ tag: '3' }), ON).selection);
-    expect(parsed.urlCorrection).toBeNull();
-  });
-
-  it('reads no muted layer without muted=1', () => {
-    expect(selectionFromParams(pm({ tag: '3' }), ON).muted).toBe(false);
-    expect(selectionFromParams(pm({ tag: '3', muted: '0' }), ON).muted).toBe(false);
-  });
-
-  it('keeps muted=1 through a Trending window correction, which names the window alone', () => {
-    const parsed = selectionFromParams(pm({ view: 'trending', muted: '1' }), ON);
-
-    expect(parsed.urlCorrection).toEqual({ window: 'day' });
-  });
-
-  it('reads muted=1 under a saved-search path too', () => {
-    const parsed = selectionFromRoute(
-      convertToParamMap({ savedSearch: '42-climate' }),
-      convertToParamMap({ muted: '1' }),
-      ON,
-    );
-
-    expect(parsed.muted).toBe(true);
-  });
-
-  it('reads the one term a Settings row narrows the layer to', () => {
-    expect(selectionFromParams(pm({ view: 'all', muted: '1', mutedTerm: '7' }), ON).mutedTerm).toBe(
-      7,
-    );
-    expect(selectionFromParams(pm({ view: 'all', muted: '1' }), ON).mutedTerm).toBeNull();
-    expect(selectionFromParams(pm({ view: 'all', mutedTerm: 'x' }), ON).mutedTerm).toBeNull();
-  });
-
-  it('is cleared by every navigation that picks a list', () => {
-    expect(selectionQueryParams({ tag: 3 }).muted).toBeNull();
-    expect(selectionQueryParams({ tag: 3 }).mutedTerm).toBeNull();
-  });
-});
-
 describe('selectionQueryParams', () => {
   it('pins the selection vocabulary — this must not shrink silently', () => {
     expect(Object.keys(selectionQueryParams({})).sort()).toEqual(
@@ -252,8 +208,6 @@ describe('selectionQueryParams', () => {
         'group',
         'label',
         'link',
-        'muted',
-        'mutedTerm',
         'network',
         'q',
         'subscription',
@@ -273,8 +227,6 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
-      muted: null,
-      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -290,8 +242,6 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
-      muted: null,
-      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -305,8 +255,6 @@ describe('selectionQueryParams', () => {
       subscription: 7,
       entry: null,
       link: null,
-      muted: null,
-      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -320,8 +268,6 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
-      muted: null,
-      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -337,8 +283,6 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
-      muted: null,
-      mutedTerm: null,
       q: null,
       window: null,
       label: null,
@@ -380,8 +324,6 @@ describe('selectionQueryParams', () => {
         subscription: null,
         entry: null,
         link: null,
-        muted: null,
-        mutedTerm: null,
         q: null,
         window: null,
         label: null,
@@ -399,8 +341,6 @@ describe('selectionQueryParams', () => {
       subscription: null,
       entry: null,
       link: null,
-      muted: null,
-      mutedTerm: null,
       q: 'angular',
       window: null,
       label: null,

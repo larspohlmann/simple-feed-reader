@@ -223,7 +223,13 @@
       "hiddenCount": "Ocultos: {{count}}",
       "matching": "Buscando…",
       "empty": "Aún no hay términos silenciados.",
-      "showAll": "Ver todas las publicaciones silenciadas"
+      "showAll": "Ver todas las publicaciones silenciadas",
+      "hiddenTitle": "Publicaciones silenciadas",
+      "hiddenEmpty": "Aquí ya no hay nada silenciado.",
+      "reason": {
+        "words": "Silenciado por «{{term}}»",
+        "account": "Cuenta silenciada {{term}}"
+      }
     },
     "yourStream": {
       "title": "Tu flujo",
@@ -2015,15 +2021,6 @@
       "googleReaderName": "JSON de Google Reader",
       "googleReaderDescription": "Para lectores de feeds como FreshRSS. Conserva el texto de los artículos y tus rótulos. FreshRSS se suscribe al feed de cada artículo al importar.",
       "submit": "Exportar"
-    },
-    "muted": {
-      "title": "Silenciados en {{list}}",
-      "reason": {
-        "words": "Silenciado por «{{term}}»",
-        "account": "Cuenta silenciada {{term}}"
-      },
-      "manage": "Gestionar términos silenciados",
-      "empty": "Aquí ya no hay nada silenciado."
     }
   },
   "social": {

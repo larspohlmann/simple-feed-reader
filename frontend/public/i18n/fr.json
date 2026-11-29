@@ -223,7 +223,13 @@
       "hiddenCount": "Masqués : {{count}}",
       "matching": "Recherche en cours…",
       "empty": "Aucun terme masqué pour l'instant.",
-      "showAll": "Voir toutes les publications masquées"
+      "showAll": "Voir toutes les publications masquées",
+      "hiddenTitle": "Publications masquées",
+      "hiddenEmpty": "Plus rien n'est masqué ici.",
+      "reason": {
+        "words": "Masqué pour « {{term}} »",
+        "account": "Compte masqué {{term}}"
+      }
     },
     "yourStream": {
       "title": "Votre fil",
@@ -2015,15 +2021,6 @@
       "googleReaderName": "JSON Google Reader",
       "googleReaderDescription": "Pour les lecteurs de flux comme FreshRSS. Conserve le texte des articles et vos libellés. FreshRSS s’abonne au flux de chaque article lors de l’import.",
       "submit": "Exporter"
-    },
-    "muted": {
-      "title": "Masqués dans {{list}}",
-      "reason": {
-        "words": "Masqué pour « {{term}} »",
-        "account": "Compte masqué {{term}}"
-      },
-      "manage": "Gérer les termes masqués",
-      "empty": "Plus rien n'est masqué ici."
     }
   },
   "social": {

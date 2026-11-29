@@ -22,7 +22,7 @@ account posts.
   (`EntryLabel`) is never hidden by a mute.
 - A mute belongs to the entry whose text matched, not to its copies: a Mastodon share of a muted Golem
   article stays visible when its own text does not match.
-- The reader shows no count of what the mutes hide. Settings opens the muted page over All items: "Show all
+- The reader shows no count of what the mutes hide. Settings opens the muted page, a Settings page: "Show all
   muted posts" under the term list, and each term's "N hidden" for what that term hides. The page is a plain
   list, newest first, each row tagged with the term that hid it (a page narrowed to one term is headed by it
   instead). An entry opened from it reads normally.
@@ -170,15 +170,17 @@ A test per surface proves the predicate is applied: a muted entry is absent, a s
 
 ## Frontend
 
-- **Muted page.** An overlay over All items at `?view=all&muted=1`, headed "Muted in All items", or by the
-  term's reason line with `&mutedTerm=<id>`. A plain row list (no magazine planner, no layout switch), newest
-  first, each row tagged with the term, opening the entry normally. Ends with "Manage muted terms" → Settings.
-  Browser Back returns to Settings; the page's own back button closes it onto All items.
+- **Muted page.** A Settings sub-page under Muted terms, inside the Settings layout (the Settings menu on the
+  left, no reader sidebar, no animation): `/settings/muted-terms/hidden`, headed "Muted posts", or
+  `/settings/muted-terms/hidden/<termId>`, headed by the term's reason line. A plain list of settings rows (no
+  magazine planner, no layout switch), newest first, each row with its source and date and, on the all-terms
+  page, the term that hid it; "Load more" follows the cursor. A row opens the entry in the reader. Its back link
+  returns to the Muted terms section; browser Back returns to Settings.
 - **Settings.** A "Muted terms" section (`settings/settings-sections.ts`, `settings/settings.routes.ts`),
   modelled on the network-exclusions section: an input with a Words / Account switch, the list of terms with
   their kind, a "matching…" state while backfilling, else the hidden count under the term, linked to that
   term's muted page when above 0, a remove button, and "Show all muted posts" under the list while any term
-  exists. Strings in de, en, fr, es.
+  exists; both link to the muted page inside Settings. Strings in de, en, fr, es.
 - After adding or removing a term the open list and counts reload.
 - Follow `docs/design-language.md` for tokens and the row component; no new hex or px values.
 
@@ -186,7 +188,7 @@ A test per surface proves the predicate is applied: a muted entry is absent, a s
 
 Lars: approach A; the muted page is its own page with a plain list; a mute belongs to the matching copy only;
 liked, shared and labelled entries are exempt like starred and kept; no count in the reader, the muted page
-reached from Settings only, over All items, overall or per term.
+reached from Settings only, as a Settings page, overall or per term.
 
 Claude's calls (overrule in review): every count leaves muted entries out; the muted page lists every muted
 post, read or not and from every feed, so it agrees with the Settings count; Bluesky bare names match the

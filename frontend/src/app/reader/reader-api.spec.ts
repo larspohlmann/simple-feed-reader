@@ -189,23 +189,6 @@ describe('ReaderApi', () => {
     expect(page).toMatchObject({ items: [], lastOpenedAt: '2026-11-18T08:00:00Z' });
   });
 
-  it("GETs what one term hides across All items, with the cursor, and keeps the term's name (#2649)", () => {
-    const entries = [anEntry({ id: 1, mutedBy: { kind: 'words', term: 'crypto' } })];
-    const mutedTerm = { kind: 'words', term: 'crypto' };
-    let page: unknown;
-    api
-      .entries({ view: 'all', muted: true, mutedTerm: 7 }, 'CUR')
-      .subscribe((result) => (page = result));
-    const testRequest = ctrl.expectOne((request) => request.url === 'https://api.test/api/entries');
-    expect(testRequest.request.params.get('muted')).toBe('1');
-    expect(testRequest.request.params.get('mutedTerm')).toBe('7');
-    expect(testRequest.request.params.get('view')).toBe('all');
-    expect(testRequest.request.params.get('cursor')).toBe('CUR');
-    testRequest.flush({ entries, nextCursor: null, mutedTerm });
-
-    expect(page).toEqual({ items: entries, nextCursor: null, mutedTerm });
-  });
-
   it("GETs a network's profile feeds with the feed kind", () => {
     api.entries({ view: 'all', network: 'mastodon', feedKind: 'profile' }).subscribe();
     const testRequest = ctrl.expectOne((request) => request.url === 'https://api.test/api/entries');

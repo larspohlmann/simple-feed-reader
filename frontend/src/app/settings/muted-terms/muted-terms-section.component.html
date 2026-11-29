@@ -13,11 +13,7 @@
         (pick)="pickKind($event)"
       />
       <div class="add-line">
-        <app-field
-          class="add-field"
-          [label]="'settings.mutedTerms.kind.' + kind() | transloco"
-          [error]="addError()"
-        >
+        <app-field class="add-field" [label]="'settings.mutedTerms.kind.' + kind() | transloco">
           <input
             type="text"
             data-testid="muted-term-input"
@@ -38,6 +34,9 @@
           {{ 'settings.mutedTerms.add' | transloco }}
         </app-button>
       </div>
+      @if (addError(); as message) {
+        <p class="add-error" role="alert">{{ message }}</p>
+      }
     </form>
 
     @if (loadError(); as message) {
@@ -59,8 +58,7 @@
             <a
               class="quiet-link"
               data-testid="muted-term-hidden"
-              routerLink="/"
-              [queryParams]="{ view: 'all', muted: 1, mutedTerm: term.id }"
+              [routerLink]="['/settings/muted-terms/hidden', term.id]"
               >{{ 'settings.mutedTerms.hiddenCount' | transloco: { count: term.mutedCount } }}</a
             >
           } @else {
@@ -84,8 +82,7 @@
       <a
         class="show-all quiet-link"
         data-testid="muted-terms-show-all"
-        routerLink="/"
-        [queryParams]="{ view: 'all', muted: 1 }"
+        routerLink="/settings/muted-terms/hidden"
         >{{ 'settings.mutedTerms.showAll' | transloco }}</a
       >
     }

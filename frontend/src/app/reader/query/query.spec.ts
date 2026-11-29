@@ -449,8 +449,6 @@ describe('the Trending view (#2017)', () => {
       selection: { ...trending, window: 'week' },
       entryId: null,
       storyId: null,
-      muted: false,
-      mutedTerm: null,
       urlCorrection: null,
     });
   });
@@ -460,8 +458,6 @@ describe('the Trending view (#2017)', () => {
       selection: { ...trending, window: 'week' },
       entryId: null,
       storyId: null,
-      muted: false,
-      mutedTerm: null,
       urlCorrection: { window: 'week' },
     });
   });
@@ -485,8 +481,6 @@ describe('the Trending view (#2017)', () => {
       selection: { kind: 'kept' },
       entryId: null,
       storyId: null,
-      muted: false,
-      mutedTerm: null,
       urlCorrection: null,
     });
   });

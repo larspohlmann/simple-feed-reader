@@ -23,8 +23,6 @@ import { ReaderOnboarding } from './reader-onboarding.service';
 import { PasskeyFirstBootOffer } from './passkey-first-boot-offer.service';
 import { SavedSearchToggle } from './saved-search-toggle.service';
 import { StoryOverlay } from './story-overlay.service';
-import { MutedOverlay } from './muted-overlay.service';
-import { MutedLayerComponent } from '../muted/muted-layer.component';
 import { injectListOnScreen } from './list-cover';
 import { provideRouteList } from './route-list-context';
 import { ListContext } from '../state/list-context';
@@ -96,7 +94,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
     ReaderViewComponent,
     LinkReaderComponent,
     StoryLayerComponent,
-    MutedLayerComponent,
     AudioPlayerBarComponent,
     UrlDropZoneComponent,
     DrawerSwipeDirective,
@@ -132,7 +129,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
     PasskeyFirstBootOffer,
     SavedSearchToggle,
     StoryOverlay,
-    MutedOverlay,
     RefreshActions,
     ListReload,
     LinkArticleSource,
@@ -190,7 +186,6 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly markRead = inject(MarkReadActions);
   readonly savedSearch = inject(SavedSearchToggle);
   readonly storyOverlay = inject(StoryOverlay);
-  protected readonly mutedOverlay = inject(MutedOverlay);
   /** What the sidebar marks: a story's list over the route's while it is open (#2329). */
   protected readonly listOnScreen = injectListOnScreen();
   readonly refresh = inject(RefreshActions);
@@ -232,11 +227,8 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Only one of the two template branches renders a list at a time. */
   private readonly list = viewChild(EntryListComponent);
   private readonly storyLayer = viewChild(StoryLayerComponent);
-  private readonly mutedLayer = viewChild(MutedLayerComponent);
-  /** The list the shell's chrome acts on: the muted page or a story's over the route's while open (#2329). */
-  protected readonly visibleList = computed(
-    () => this.mutedLayer() ?? this.storyLayer()?.list() ?? this.list(),
-  );
+  /** The list the shell's chrome acts on: a story's over the route's while it is open (#2329). */
+  protected readonly visibleList = computed(() => this.storyLayer()?.list() ?? this.list());
   private readonly header = viewChild(ReaderHeaderComponent);
   /** Whether the mobile header's own search bar covers it — read from the
    *  child rather than owned here, since the bar's open/closed state (trigger,
@@ -378,7 +370,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   // Preserve the underlying list so clearing a direct search returns to it.
   onSearch(term: string): void {
     void this.router.navigate(['/'], {
-      queryParams: { q: term || null, muted: null, mutedTerm: null, ...entryChangeParams(null) },
+      queryParams: { q: term || null, ...entryChangeParams(null) },
       queryParamsHandling: 'merge',
     });
   }

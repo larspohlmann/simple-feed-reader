@@ -7,11 +7,10 @@ const LIST_ENTRIES = [
   entryWire({ id: 2, title: 'Fixture entry two' }),
 ];
 
-const MUTED_ENTRY = entryWire({
-  id: 3,
-  title: 'Fixture muted entry',
+const MUTED_ENTRY = {
+  ...entryWire({ id: 3, title: 'Fixture muted entry' }),
   mutedBy: { kind: 'words', term: '(g+)' },
-});
+};
 
 const MATCHING_TERM = { id: 1, kind: 'words', term: '(g+)', mutedCount: 0, backfilling: true };
 
@@ -44,34 +43,19 @@ async function stubTerms(page: Page): Promise<void> {
   );
 }
 
-test('settings opens every muted post over All items, and the reader shows no count', async ({
-  page,
-}) => {
-  const mutedTerms = await stubEntries(page);
-  await stubTerms(page);
+test('the reader offers no way to muted posts', async ({ page }) => {
+  await stubEntries(page);
   const signedIn = await signInAsAdmin(page);
   test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)');
 
   await page.goto('/?view=all');
   await expect(page.getByText('Fixture entry one')).toBeVisible();
-  await expect(page.getByRole('link', { name: /muted/ })).toHaveCount(0);
-
-  await page.goto('/settings/muted-terms');
-  await page.getByRole('link', { name: 'Show all muted posts', exact: true }).click();
-
-  await expect(page.getByRole('heading', { name: 'Muted in All items' })).toBeVisible();
-  await expect(page.getByText('Muted for “(g+)”')).toBeVisible();
-  const layer = page.locator('app-muted-layer');
-  await expect(layer.locator('app-entry-row')).toHaveCount(1);
-  await expect(layer.locator('app-magazine-block')).toHaveCount(0);
-  expect(mutedTerms).toEqual([null]);
-
-  await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Muted in All items' })).toBeHidden();
-  await expect(page).toHaveURL(/\/settings\/muted-terms$/);
+  await expect(page.getByRole('link', { name: /muted/i })).toHaveCount(0);
 });
 
-test("a term's hidden count opens only what that term hides", async ({ page }) => {
+test("a term's hidden count opens what it hides as a Settings page, and Back returns", async ({
+  page,
+}) => {
   const mutedTerms = await stubEntries(page);
   await stubTerms(page);
   const signedIn = await signInAsAdmin(page);
@@ -83,10 +67,42 @@ test("a term's hidden count opens only what that term hides", async ({ page }) =
     .getByRole('link', { name: '1 hidden', exact: true })
     .click();
 
-  await expect(page.getByRole('heading', { name: 'Muted for “(g+)”' })).toBeVisible();
-  await expect(page.locator('app-muted-layer app-entry-row')).toHaveCount(1);
-  await expect(page.locator('app-muted-layer .muted-reason')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings\/muted-terms\/hidden\/5$/);
+  await expect(page.getByRole('navigation', { name: 'Settings' })).toBeVisible();
+  await expect(page.locator('app-sidebar')).toHaveCount(0);
+  await expect(page.getByText('Muted for “(g+)”')).toBeVisible();
+  const rows = page.getByTestId('muted-post');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Fixture muted entry');
+  await expect(page.getByTestId('muted-post-reason')).toHaveCount(0);
   expect(mutedTerms).toEqual(['5']);
+
+  await page.getByTestId('muted-posts-back').click();
+  await expect(page).toHaveURL(/\/settings\/muted-terms$/);
+  await expect(page.getByTestId('muted-term-row')).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/muted-terms\/hidden\/5$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/muted-terms$/);
+});
+
+test('"Show all muted posts" lists every term\'s posts, each with its reason', async ({ page }) => {
+  const mutedTerms = await stubEntries(page);
+  await stubTerms(page);
+  const signedIn = await signInAsAdmin(page);
+  test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)');
+
+  await page.goto('/settings/muted-terms');
+  await page.getByRole('link', { name: 'Show all muted posts', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/settings\/muted-terms\/hidden$/);
+  await expect(page.getByText('Muted posts', { exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Settings' })).toBeVisible();
+  await expect(page.locator('app-sidebar')).toHaveCount(0);
+  await expect(page.getByTestId('muted-post')).toHaveCount(1);
+  await expect(page.getByTestId('muted-post-reason')).toHaveText('Muted for “(g+)”');
+  expect(mutedTerms).toEqual([null]);
 });
 
 test('settings adds a muted term', async ({ page }) => {

@@ -1,8 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
-import { MutedTermKind } from '../../reader/muted/muted-term';
+import { PAGE_SIZE } from '../../reader/list/paging';
+import { MutedTermKind, MutedTermLabel } from './muted-term';
 
 export interface MutedTermDto {
   id: number;
@@ -10,6 +11,24 @@ export interface MutedTermDto {
   term: string;
   mutedCount: number;
   backfilling: boolean;
+}
+
+/** One post a mute hides, as the muted list's row shows it. */
+export interface MutedPostDto {
+  id: number;
+  title: string;
+  source: string;
+  publishedAt: string | null;
+  createdAt: string;
+  /** The term that hides it; null when its mute went between two reads. */
+  mutedBy: MutedTermLabel | null;
+}
+
+export interface MutedPostsPage {
+  entries: MutedPostDto[];
+  nextCursor: string | null;
+  /** Only on a list narrowed to one term: that term, so the page is headed before any row lands. */
+  mutedTerm?: MutedTermLabel;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -30,5 +49,13 @@ export class MutedTermsApi {
 
   remove(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/api/me/muted-terms/${id}`);
+  }
+
+  /** What the mutes hide across All items, read or not, newest first; `term` narrows it to one term's. */
+  hiddenPosts(term: number | null, cursor: string | null): Observable<MutedPostsPage> {
+    let params = new HttpParams().set('view', 'all').set('muted', '1').set('limit', PAGE_SIZE);
+    if (term !== null) params = params.set('mutedTerm', term);
+    if (cursor !== null) params = params.set('cursor', cursor);
+    return this.http.get<MutedPostsPage>(`${this.base}/api/entries`, { params });
   }
 }

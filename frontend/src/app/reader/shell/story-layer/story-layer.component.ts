@@ -6,16 +6,15 @@ import {
   TemplateRef,
   inject,
   input,
+  signal,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { IconButtonDirective } from '../../../shared/icon-button/icon-button.directive';
-import {
-  ArticleGestures,
-  NO_PULL_BACK,
-} from '../../article/article-layer/article-gestures.service';
+import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
+import { ArticleGestures } from '../../article/article-layer/article-gestures.service';
 import { EntryListComponent } from '../../list/entry-list/entry-list.component';
 import { ListPreferences } from '../../list/list-preferences.service';
 import { ListOrderService } from '../../list/list-order.service';
@@ -33,6 +32,9 @@ import { StoryFollowing } from '../story-following.service';
 import { StoryOverlay } from '../story-overlay.service';
 import { StoryListContext } from './story-list-context';
 import { provideStoryLayerActions } from './story-layer-actions';
+
+/** A list's end loads more of it, so no pull past the end takes the story off as it does an article. */
+const NO_PULL_BACK = signal<ScrollHost | undefined>(undefined);
 
 /** A Trending story's list over the list the reader was on (#2329): the reader's own entry list and header,
  *  scoped to the story by a list context of its own, with the way back ahead of the title, and the story's counts,

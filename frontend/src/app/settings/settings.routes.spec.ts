@@ -49,6 +49,15 @@ describe('SETTINGS_ROUTES', () => {
     expect((loaded as { name: string }).name).toBe('MutedTermsSectionComponent');
   });
 
+  it('loads the muted posts, of every term and of one, as pages under Muted terms', async () => {
+    for (const path of ['muted-terms/hidden', 'muted-terms/hidden/:termId']) {
+      const route = sections.find((candidate) => candidate.path === path)!;
+      const loaded = await (route.loadComponent as () => Promise<unknown>)();
+
+      expect((loaded as { name: string }).name).toBe('MutedPostsComponent');
+    }
+  });
+
   it('forwards the retired Tags path to Organise, so an old bookmark still lands', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter(SETTINGS_ROUTES)] });
     const router = TestBed.inject(Router);

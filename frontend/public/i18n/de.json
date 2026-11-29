@@ -223,7 +223,13 @@
       "hiddenCount": "Ausgeblendet: {{count}}",
       "matching": "Wird abgeglichen…",
       "empty": "Noch keine stummgeschalteten Begriffe.",
-      "showAll": "Alle stummgeschalteten Beiträge anzeigen"
+      "showAll": "Alle stummgeschalteten Beiträge anzeigen",
+      "hiddenTitle": "Stummgeschaltete Beiträge",
+      "hiddenEmpty": "Hier ist nichts mehr stummgeschaltet.",
+      "reason": {
+        "words": "Stummgeschaltet wegen „{{term}}“",
+        "account": "Stummgeschalteter Account {{term}}"
+      }
     },
     "yourStream": {
       "title": "Dein Stream",
@@ -2015,15 +2021,6 @@
       "googleReaderName": "Google-Reader-JSON",
       "googleReaderDescription": "Für Feedreader wie FreshRSS. Behält den Artikeltext und deine Labels. FreshRSS abonniert beim Import den Feed jedes Artikels.",
       "submit": "Exportieren"
-    },
-    "muted": {
-      "title": "Stummgeschaltet in {{list}}",
-      "reason": {
-        "words": "Stummgeschaltet wegen „{{term}}“",
-        "account": "Stummgeschalteter Account {{term}}"
-      },
-      "manage": "Stummgeschaltete Begriffe verwalten",
-      "empty": "Hier ist nichts mehr stummgeschaltet."
     }
   },
   "social": {

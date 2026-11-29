@@ -131,14 +131,16 @@ Transloco (de/en/fr/es), PHPUnit 12, Jest, Playwright.
   - The feed, folder and All watermark may mark muted entries read, since a watermark means "everything up to here".
   - Search mark-read and For you mark-all-read skip muted entries, because they act on what the list shows.
 - **The viewed history hides muted entries.**
-- **The muted page is a full-screen overlay at `?view=all&muted=1`**, in the Trending-story layer pattern. It is
-  a plain list with no planner, and the list beneath stays mounted. The reader shows no count: Settings is the
-  only way in, through "Show all muted posts" and each term's hidden count, which adds `mutedTerm=<id>` (Lars).
-  Browser Back returns to Settings; the page's back button closes onto All items. The API accepts `muted=1` on
-  view=all only, and the list takes read posts and feeds switched out of All items too, so a term's page holds
-  as many rows as its Settings count. A narrowed page names its term at the top (`mutedTerm: {kind, term}`), so
-  its heading needs no row. It reaches story-overlay parity through a narrow patch (swipe-back, app-bar tap, open
-  row), not a shared covering-layer rework (Lars).
+- **The muted page is a Settings sub-page, not a reader overlay** (Lars): `/settings/muted-terms/hidden` for every
+  term, `/settings/muted-terms/hidden/<termId>` for one, inside the Settings layout with the Settings menu on the
+  left and no reader sidebar, with no slide or other animation. A first build as a full-screen overlay over All items
+  (`?view=all&muted=1`) was replaced. It is a plain list of settings rows (title, source and relative date, and the
+  term's reason line on the all-terms page), loading more by the API's cursor. The reader shows no count: Settings
+  is the only way in, through "Show all muted posts" and each term's hidden count. The page's back link returns to
+  the Muted terms section, and browser Back to wherever it was opened from. A row opens its post in the reader
+  (`/?entry=<id>-<slug>`), and Back returns to the page. The API accepts `muted=1` on view=all only, and the list
+  takes read posts and feeds switched out of All items too, so a term's page holds as many rows as its Settings
+  count. A narrowed page names its term at the top (`mutedTerm: {kind, term}`), so its heading needs no row.
 - **Row completion** (`POST /api/entries/complete`) reads through `findCompletionRowsForUser`, which neither hides
   muted rows nor collapses copies, so muted favorites and muted-page rows complete.
 - **Backup:** terms ride on the account line through a new `AccountLineSource`, which keeps the exporter under

@@ -113,7 +113,6 @@
     @if (splitView()) {
       <ng-container *ngTemplateOutlet="entryListPane" />
       <ng-container *ngTemplateOutlet="storyPane" />
-      <ng-container *ngTemplateOutlet="mutedPane" />
       <!-- The draggable seam between the two panes (#810). It writes `--list-width`
            onto `#mainEl` live; PaneResizeDirective owns the pointer, keyboard and
            double-click-reset behaviour and the separator ARIA. -->
@@ -137,7 +136,6 @@
            bar mirrors this list's own `collapsed` state, its only scroll source (#128). -->
       <ng-container *ngTemplateOutlet="entryListPane" />
       <ng-container *ngTemplateOutlet="storyPane" />
-      <ng-container *ngTemplateOutlet="mutedPane" />
       @if (openEntry()) {
         <div
           class="article-overlay"
@@ -244,17 +242,6 @@
           [openEntryId]="entryId()"
           [listLeading]="sidebarShow"
           [cornerTrailing]="sidebarCorner"
-        />
-      </div>
-    }
-  </ng-template>
-  <ng-template #mutedPane>
-    @if (mutedOverlay.open()) {
-      <div class="article-overlay muted-overlay" appPageLayer animate.leave="article-leave">
-        <app-muted-layer
-          [feedTags]="feedTags()"
-          [fullscreen]="!screen.isWide()"
-          [openEntryId]="entryId()"
         />
       </div>
     }

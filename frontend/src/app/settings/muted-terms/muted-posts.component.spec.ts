@@ -1,0 +1,181 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
+import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+import { API_BASE_URL } from '../../core/api';
+import { MutedPostDto } from './muted-terms-api';
+import { MutedPostsComponent } from './muted-posts.component';
+
+const ENTRIES_URL = 'https://api.test/api/entries';
+
+function aPost(over: Partial<MutedPostDto> = {}): MutedPostDto {
+  return {
+    id: 1,
+    title: 'Bitcoin rallies',
+    source: 'Coin Desk',
+    publishedAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+    mutedBy: { kind: 'words', term: 'crypto' },
+    ...over,
+  };
+}
+
+describe('MutedPostsComponent (#2649)', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<MutedPostsComponent>;
+  let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+
+  function mount(termId: string | null = null): void {
+    params = new BehaviorSubject(convertToParamMap(termId === null ? {} : { termId }));
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: API_BASE_URL, useValue: 'https://api.test' },
+        { provide: ActivatedRoute, useValue: { paramMap: params } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(MutedPostsComponent);
+    fixture.detectChanges();
+  }
+
+  const root = (): HTMLElement => fixture.nativeElement;
+  const rows = (): HTMLElement[] =>
+    Array.from(root().querySelectorAll<HTMLElement>('[data-testid="muted-post"]'));
+  const pending = () => http.expectOne((request) => request.url === ENTRIES_URL);
+
+  function flush(entries: MutedPostDto[], extra: object = {}): void {
+    pending().flush({ entries, nextCursor: null, ...extra });
+    fixture.detectChanges();
+  }
+
+  afterEach(() => http.verify());
+
+  it('asks for every muted post across All items, read or not', () => {
+    mount();
+    const request = pending();
+
+    expect(request.request.params.get('view')).toBe('all');
+    expect(request.request.params.get('muted')).toBe('1');
+    expect(request.request.params.has('unread')).toBe(false);
+    expect(request.request.params.has('mutedTerm')).toBe(false);
+    request.flush({ entries: [], nextCursor: null });
+  });
+
+  it('lists every term under "Muted posts", each row naming the term that hides it', () => {
+    mount();
+    flush([
+      aPost(),
+      aPost({ id: 2, title: 'Toot', mutedBy: { kind: 'account', term: 'alice@example.social' } }),
+    ]);
+
+    expect(root().textContent).toContain('Muted posts');
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0].textContent).toContain('Bitcoin rallies');
+    expect(rows()[0].textContent).toContain('Coin Desk');
+    const reasons = [...root().querySelectorAll('[data-testid="muted-post-reason"]')].map(
+      (reason) => reason.textContent?.trim(),
+    );
+    expect(reasons).toEqual(['Muted for “crypto”', 'Muted account alice@example.social']);
+  });
+
+  it("narrows to one term, headed by that term's reason line instead of every row repeating it", () => {
+    mount('7');
+    const request = pending();
+    expect(request.request.params.get('mutedTerm')).toBe('7');
+    request.flush({
+      entries: [aPost()],
+      nextCursor: null,
+      mutedTerm: { kind: 'words', term: 'crypto' },
+    });
+    fixture.detectChanges();
+
+    expect(root().textContent).toContain('Muted for “crypto”');
+    expect(root().textContent).not.toContain('Muted posts');
+    expect(root().querySelector('[data-testid="muted-post-reason"]')).toBeNull();
+  });
+
+  it('never heads a term\'s page "Muted posts" while it loads', () => {
+    mount('7');
+
+    expect(root().textContent).toContain('Loading…');
+    expect(root().textContent).not.toContain('Muted posts');
+    flush([]);
+  });
+
+  it('opens a post in the reader by its entry link', () => {
+    mount();
+    flush([aPost({ id: 42, title: 'Bitcoin rallies' })]);
+
+    expect(rows()[0].querySelector('[data-testid="muted-post-open"]')?.getAttribute('href')).toBe(
+      '/?entry=42-bitcoin-rallies',
+    );
+  });
+
+  it('steps back to the Muted terms section', () => {
+    mount();
+    flush([]);
+
+    expect(root().querySelector('[data-testid="muted-posts-back"]')?.getAttribute('href')).toBe(
+      '/settings/muted-terms',
+    );
+  });
+
+  it('loads the next page from the cursor and appends it', () => {
+    mount();
+    pending().flush({ entries: [aPost()], nextCursor: 'NEXT' });
+    fixture.detectChanges();
+
+    root().querySelector<HTMLButtonElement>('[data-testid="muted-posts-more"] button')!.click();
+    const next = pending();
+    expect(next.request.params.get('cursor')).toBe('NEXT');
+    next.flush({ entries: [aPost({ id: 2, title: 'Second' })], nextCursor: null });
+    fixture.detectChanges();
+
+    expect(rows()).toHaveLength(2);
+    expect(root().querySelector('[data-testid="muted-posts-more"]')).toBeNull();
+  });
+
+  it('says so when nothing is muted any more', () => {
+    mount();
+    flush([]);
+
+    expect(root().querySelector('[data-testid="muted-posts-empty"]')?.textContent?.trim()).toBe(
+      'Nothing is muted any more.',
+    );
+  });
+
+  it('shows the error and retries the failed page', () => {
+    mount();
+    pending().flush(null, { status: 502, statusText: 'Bad Gateway' });
+    fixture.detectChanges();
+
+    expect(root().querySelector('app-error-banner')).not.toBeNull();
+    expect(root().querySelector('[data-testid="muted-posts-empty"]')).toBeNull();
+    root().querySelector<HTMLButtonElement>('app-error-banner button')!.click();
+    flush([aPost()]);
+
+    expect(root().querySelector('app-error-banner')).toBeNull();
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('reloads when the route moves to another term', () => {
+    mount('7');
+    flush([aPost()], { mutedTerm: { kind: 'words', term: 'crypto' } });
+
+    params.next(convertToParamMap({ termId: '8' }));
+    fixture.detectChanges();
+    const request = pending();
+    expect(request.request.params.get('mutedTerm')).toBe('8');
+    request.flush({ entries: [], nextCursor: null, mutedTerm: { kind: 'words', term: 'ai' } });
+    fixture.detectChanges();
+
+    expect(rows()).toHaveLength(0);
+    expect(root().textContent).toContain('Muted for “ai”');
+  });
+});

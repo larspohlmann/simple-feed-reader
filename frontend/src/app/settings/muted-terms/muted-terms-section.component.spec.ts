@@ -81,20 +81,20 @@ describe('MutedTermsSectionComponent', () => {
     expect(root().querySelector('[data-testid="muted-terms-show-all"]')).toBeNull();
   });
 
-  it('links under the list to every muted post, over All items', () => {
+  it('links under the list to the page of every muted post', () => {
     mount([aTerm()]);
     const link = root().querySelector('[data-testid="muted-terms-show-all"]');
 
     expect(link?.textContent?.trim()).toBe('Show all muted posts');
-    expect(link?.getAttribute('href')).toBe('/?view=all&muted=1');
+    expect(link?.getAttribute('href')).toBe('/settings/muted-terms/hidden');
   });
 
-  it("links each term's hidden count to what that term hides", () => {
+  it("links each term's hidden count to the page of what that term hides", () => {
     mount([aTerm({ id: 4, mutedCount: 3 })]);
     const link = rows()[0].querySelector('[data-testid="muted-term-hidden"]');
 
     expect(link?.textContent?.trim()).toBe('3 hidden');
-    expect(link?.getAttribute('href')).toBe('/?view=all&muted=1&mutedTerm=4');
+    expect(link?.getAttribute('href')).toBe('/settings/muted-terms/hidden/4');
   });
 
   it('links no count while the term still matches, nor one at zero', () => {

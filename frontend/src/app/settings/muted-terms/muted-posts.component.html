@@ -1,0 +1,52 @@
+<a class="back" data-testid="muted-posts-back" routerLink="/settings/muted-terms">
+  <app-icon name="arrow_back" size="sm" /> {{ 'settings.mutedTerms.title' | transloco }}
+</a>
+
+<app-settings-stack>
+  <app-settings-group icon="visibility_off" [title]="heading().key | transloco: heading().params">
+    @if (loadError(); as message) {
+      <app-error-banner
+        class="state"
+        [message]="message"
+        [actionLabel]="'common.retry' | transloco"
+        (action)="retry()"
+      />
+    }
+
+    @for (row of rows(); track row.post.id) {
+      <app-settings-row data-testid="muted-post" [title]="row.post.title">
+        <span rowDescription>
+          <span class="byline">{{ row.post.source }} · {{ row.when }}</span>
+          @if (term() === null && row.post.mutedBy; as reason) {
+            <span class="reason" data-testid="muted-post-reason">{{
+              'settings.mutedTerms.reason.' + reason.kind | transloco: { term: reason.term }
+            }}</span>
+          }
+        </span>
+        <a
+          class="open"
+          data-testid="muted-post-open"
+          routerLink="/"
+          [queryParams]="{ entry: row.entry }"
+          [attr.aria-label]="row.post.title"
+        >
+          <app-icon name="chevron_right" size="sm" />
+        </a>
+      </app-settings-row>
+    } @empty {
+      @if (!loading() && loadError() === null) {
+        <p class="empty" data-testid="muted-posts-empty">
+          {{ 'settings.mutedTerms.hiddenEmpty' | transloco }}
+        </p>
+      }
+    }
+
+    @if (nextCursor()) {
+      <div class="more">
+        <app-button data-testid="muted-posts-more" [loading]="loadingMore()" (click)="loadMore()">
+          {{ 'reader.loadMore' | transloco }}
+        </app-button>
+      </div>
+    }
+  </app-settings-group>
+</app-settings-stack>
