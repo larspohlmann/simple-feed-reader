@@ -1,0 +1,32 @@
+// The frame is app-overlay-panel's; `display: contents` on host and form
+// removes the boxes CDK can't centre/stretch. The panel caps at 90dvh and
+// scrolls its body (#85), so the fields still fit in phone landscape.
+@mixin frame($error-margin: 0) {
+  :host {
+    display: contents;
+
+    --panel-w: 460px;
+  }
+
+  form {
+    display: contents;
+  }
+
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .lbl {
+    margin: var(--space-2) 0 0;
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+  }
+
+  .error {
+    margin: $error-margin;
+    color: var(--danger);
+    font-size: var(--fs-sm);
+  }
+}
