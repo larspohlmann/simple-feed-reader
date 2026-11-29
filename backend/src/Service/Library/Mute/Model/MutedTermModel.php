@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Library\Mute\Model;
+
+use App\Enum\MutedTermKind;
+use App\Service\Library\Mute\Support\MutedTermText;
+
+final readonly class MutedTermModel
+{
+    public function __construct(
+        public int $id,
+        public int $userId,
+        public MutedTermKind $kind,
+        public string $needle,
+    ) {
+    }
+
+    public function isMatchedBy(MutedEntryTextModel $text): bool
+    {
+        return match ($this->kind) {
+            MutedTermKind::Words => MutedTermText::hasWords($text->words, $this->needle),
+            MutedTermKind::Account => $this->isAccountOf($text->handle),
+        };
+    }
+
+    public function findPrefilterFragment(): ?string
+    {
+        return match ($this->kind) {
+            MutedTermKind::Words => MutedTermText::findPrefilterFragment($this->needle),
+            MutedTermKind::Account => MutedTermText::findPrefilterFragment($this->accountName()),
+        };
+    }
+
+    private function accountName(): string
+    {
+        $name = strstr($this->needle, '@', true);
+
+        return false === $name ? $this->needle : $name;
+    }
+
+    private function isAccountOf(?AuthorHandleModel $handle): bool
+    {
+        if (null === $handle) {
+            return false;
+        }
+        if (str_contains($this->needle, '@') || str_contains($this->needle, '.')) {
+            return $this->needle === $handle->full;
+        }
+
+        return $this->needle === $handle->name;
+    }
+}
