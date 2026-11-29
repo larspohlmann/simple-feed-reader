@@ -222,6 +222,18 @@ final class LinkArticleReaderTest extends DbTestCase
         );
     }
 
+    public function testABlankCardIsNotShownAroundAPlayerPage(): void
+    {
+        $this->storePlayerRow('  ', '  ');
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
+
+        $result = $this->reader()->extract(self::WATCH);
+
+        self::assertSame('Watch on YouTube', $result->title);
+        self::assertSame(self::PLAYER_LINK, $result->contentHtml);
+        self::assertNull($result->excerpt);
+    }
+
     public function testAPlayerPageNoProviderPlaysStaysFailed(): void
     {
         $failed = ExtractionResultModel::failed(self::URL, ExtractionFailure::PlayerPage);
@@ -258,11 +270,11 @@ final class LinkArticleReaderTest extends DbTestCase
         )]);
     }
 
-    private function storePlayerRow(): void
+    private function storePlayerRow(string $title = 'A talk', string $description = 'Said <first> & more'): void
     {
         $this->sharedLinks()->insertMissing([new NewSharedLinkModel(
             (string) (new UrlNormalizer())->hash(self::WATCH),
-            new LinkCardContent(self::WATCH, 'A talk', 'Said <first> & more', null, 'YouTube'),
+            new LinkCardContent(self::WATCH, $title, $description, null, 'YouTube'),
             null,
             new \DateTimeImmutable('2026-11-15 10:00:00'),
         )]);
