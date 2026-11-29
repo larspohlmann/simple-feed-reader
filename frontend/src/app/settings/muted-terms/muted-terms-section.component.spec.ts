@@ -68,7 +68,7 @@ describe('MutedTermsSectionComponent', () => {
     mount([aTerm(), aTerm({ id: 2, term: 'ai', backfilling: true })]);
     expect(rows()).toHaveLength(2);
     expect(rows()[0].textContent).toContain('crypto');
-    expect(rows()[0].textContent).toContain('3');
+    expect(rows()[0].textContent).toContain('3 hidden');
     expect(rows()[1].textContent).toContain('Matching…');
     expect(rows()[1].textContent).not.toContain('hidden');
   });
@@ -101,6 +101,20 @@ describe('MutedTermsSectionComponent', () => {
     expect(input().value).toBe('');
     expect(entries.reload).toHaveBeenCalledTimes(1);
     expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+  });
+
+  it('appends a new term, as the server lists them oldest first', () => {
+    mount([aTerm()]);
+    type('ai');
+    submit();
+    http
+      .expectOne(URL)
+      .flush({ term: aTerm({ id: 5, term: 'ai' }) }, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    expect(rows().map((row) => row.textContent)).toEqual([
+      expect.stringContaining('crypto'),
+      expect.stringContaining('ai'),
+    ]);
   });
 
   it('shows the pinned copy for a 409 and keeps the typed text', () => {
@@ -171,6 +185,13 @@ describe('MutedTermsSectionComponent', () => {
     expect(root().querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('submits the form from the Mute button', () => {
+    mount([]);
+    type('crypto');
+    root().querySelector<HTMLButtonElement>('[data-testid="muted-term-add"] button')!.click();
+    expect(http.expectOne(URL).request.body).toEqual({ kind: 'words', term: 'crypto' });
+  });
+
   it('sends one POST for a double submit', () => {
     mount([]);
     type('crypto');
@@ -226,6 +247,40 @@ describe('MutedTermsSectionComponent', () => {
       jest.advanceTimersByTime(BACKFILL_POLL_MS);
       http.expectOne(URL).flush(null, { status: 502, statusText: 'Bad Gateway' });
       fixture.detectChanges();
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http.expectOne(URL).flush({ terms: [aTerm({ backfilling: true })] });
+    });
+
+    it('lets an add win over a poll still in flight', () => {
+      mount([aTerm({ backfilling: true })]);
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      const poll = http.expectOne(URL);
+      type('(g+)');
+      submit();
+      http
+        .expectOne((request) => request.method === 'POST')
+        .flush(
+          { term: aTerm({ id: 5, term: '(g+)', backfilling: true }) },
+          { status: 201, statusText: 'Created' },
+        );
+      fixture.detectChanges();
+      expect(poll.cancelled).toBe(true);
+      expect(rows()).toHaveLength(2);
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      http
+        .expectOne(URL)
+        .flush({ terms: [aTerm({ backfilling: true }), aTerm({ id: 5, term: '(g+)' })] });
+    });
+
+    it('lets a remove win over a poll still in flight', () => {
+      mount([aTerm({ backfilling: true }), aTerm({ id: 7, term: 'ai' })]);
+      jest.advanceTimersByTime(BACKFILL_POLL_MS);
+      const poll = http.expectOne(URL);
+      rows()[1].querySelector<HTMLElement>('[data-testid="muted-term-remove"]')!.click();
+      http.expectOne(`${URL}/7`).flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(poll.cancelled).toBe(true);
+      expect(rows()).toHaveLength(1);
       jest.advanceTimersByTime(BACKFILL_POLL_MS);
       http.expectOne(URL).flush({ terms: [aTerm({ backfilling: true })] });
     });

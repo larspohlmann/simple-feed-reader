@@ -9,7 +9,9 @@ import {
   signal,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { Subscription } from 'rxjs';
 import { parseProblem, problemText } from '../../core/problem';
+import { MutedTermKind } from '../../reader/models';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { ButtonComponent } from '../../shared/button/button.component';
@@ -19,7 +21,7 @@ import { SegmentedChoiceComponent } from '../../shared/segmented-choice/segmente
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
-import { MutedTermDto, MutedTermKind, MutedTermsApi } from './muted-terms-api';
+import { MutedTermDto, MutedTermsApi } from './muted-terms-api';
 
 export const BACKFILL_POLL_MS = 5000;
 
@@ -64,6 +66,7 @@ export class MutedTermsSectionComponent implements OnInit {
   protected readonly addError = signal<string | null>(null);
   protected readonly adding = signal(false);
   private readonly failedPolls = signal(0);
+  private poll: Subscription | null = null;
   protected readonly removingIds = signal<ReadonlySet<number>>(new Set());
   protected readonly canAdd = computed(() => this.text().trim() !== '' && !this.adding());
 
@@ -96,9 +99,10 @@ export class MutedTermsSectionComponent implements OnInit {
     this.addError.set(null);
     this.api.add(KIND_OF_CHOICE[this.kind()], term).subscribe({
       next: ({ term: added }) => {
+        this.cancelPoll();
         this.adding.set(false);
         this.text.set('');
-        this.terms.update((terms) => [added, ...terms]);
+        this.terms.update((terms) => [...terms, added]);
         this.reloadLists();
       },
       error: (error: HttpErrorResponse) => {
@@ -113,6 +117,7 @@ export class MutedTermsSectionComponent implements OnInit {
     this.removingIds.update((ids) => new Set(ids).add(term.id));
     this.api.remove(term.id).subscribe({
       next: () => {
+        this.cancelPoll();
         this.finishRemoving(term.id);
         this.terms.update((terms) => terms.filter((candidate) => candidate.id !== term.id));
         this.reloadLists();
@@ -139,7 +144,7 @@ export class MutedTermsSectionComponent implements OnInit {
   }
 
   private pollTerms(): void {
-    this.api.list().subscribe({
+    this.poll = this.api.list().subscribe({
       next: ({ terms }) => {
         const finished = this.finishedBackfilling(terms);
         this.terms.set(terms);
@@ -151,6 +156,12 @@ export class MutedTermsSectionComponent implements OnInit {
         this.failedPolls.update((count) => count + 1);
       },
     });
+  }
+
+  /** A poll still in flight when an add or a remove lands may have read the list before it, and would undo it. */
+  private cancelPoll(): void {
+    this.poll?.unsubscribe();
+    this.poll = null;
   }
 
   private finishedBackfilling(fresh: readonly MutedTermDto[]): boolean {
