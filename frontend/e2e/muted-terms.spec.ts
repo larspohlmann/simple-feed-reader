@@ -36,12 +36,19 @@ test('the chip opens the muted page and back returns to the list', async ({ page
   test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)');
 
   await page.goto('/?view=all');
-  await page.getByRole('link', { name: '1 muted' }).click();
+  await page.getByRole('link', { name: '1 muted', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Muted in All items' })).toBeVisible();
   await expect(page.getByText('Muted for “(g+)”')).toBeVisible();
 
+  const layer = page.locator('app-muted-layer');
+  await expect(layer.locator('app-entry-row')).toHaveCount(1);
+  await expect(layer.locator('app-magazine-block')).toHaveCount(0);
+
   await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Muted in All items' })).toBeHidden();
+  await expect(page).not.toHaveURL(/muted=1/);
+  await expect(page).toHaveURL(/view=all/);
   await expect(page.getByText('Fixture entry one')).toBeVisible();
   await expect(page.getByText('Fixture entry two')).toBeVisible();
 });
