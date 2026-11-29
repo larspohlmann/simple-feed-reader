@@ -12,6 +12,8 @@ use App\Service\Content\Reader\Media\MediaMarkup;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Content\Reader\Model\PagePreviewModel;
+use App\Service\Foundation\Text\Support\HtmlEscape;
+use App\Service\Foundation\Text\Support\ParagraphedText;
 use App\Service\Ingestion\Language\PreviewLanguage;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -58,20 +60,19 @@ final readonly class LinkArticleReader
         $card = $this->linkWriter->existing($url)?->preview();
         $title = trim($card->title ?? '');
         $description = trim($card->description ?? '');
+        if ($description === '') {
+            $description = null;
+        }
 
         return ExtractionResultModel::ok(
             url: $url,
             title: $title !== '' ? $title : $target->label,
             byline: null,
             siteName: $card?->siteName,
-            contentHtml: $this->markup->embedLinkHtml($target) . $this->buildDescriptionHtml($description),
-            excerpt: $description !== '' ? $description : null,
+            contentHtml: $this->markup->embedLinkHtml($target)
+                . ($description === null ? '' : ParagraphedText::asHtml($description, HtmlEscape::text(...))),
+            excerpt: $description,
         );
-    }
-
-    private function buildDescriptionHtml(string $description): string
-    {
-        return $description === '' ? '' : '<p>' . htmlspecialchars($description) . '</p>';
     }
 
     private function refresh(SharedLink $link, PagePreviewModel $preview): void
