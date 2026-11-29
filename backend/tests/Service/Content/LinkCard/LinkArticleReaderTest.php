@@ -12,6 +12,9 @@ use App\Enum\LanguageSource;
 use App\Repository\SharedLinkRepository;
 use App\Service\Content\LinkCard\LinkArticleReader;
 use App\Service\Content\LinkCard\Model\NewSharedLinkModel;
+use App\Service\Content\Reader\Media\EmbedProvider\YouTubeEmbedProvider;
+use App\Service\Content\Reader\Media\EmbedProviders;
+use App\Service\Content\Reader\Media\MediaMarkup;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Content\Reader\Model\PagePreviewModel;
@@ -26,6 +29,9 @@ use App\Tests\Support\PostEnrichers;
 final class LinkArticleReaderTest extends DbTestCase
 {
     private const string URL = 'https://example.com/a';
+    private const string WATCH = 'https://www.youtube.com/watch?v=Xic3faS00Qs';
+    private const string PLAYER_LINK = '<a href="https://www.youtube-nocookie.com/embed/Xic3faS00Qs">'
+        . '<img src="https://i.ytimg.com/vi/Xic3faS00Qs/hqdefault.jpg" alt="Watch on YouTube"></a>';
 
     private FakeArticleExtractor $extractor;
 
@@ -176,6 +182,54 @@ final class LinkArticleReaderTest extends DbTestCase
         self::assertSame('Landing', $this->storedRow()->preview()->siteName);
     }
 
+    public function testAPlayerPageOpensAsItsPlayerWithTheCardsText(): void
+    {
+        $this->storePlayerRow();
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
+
+        $result = $this->reader()->extract(self::WATCH);
+
+        self::assertTrue($result->ok);
+        self::assertSame(self::WATCH, $result->url);
+        self::assertSame('A talk', $result->title);
+        self::assertSame('YouTube', $result->siteName);
+        self::assertSame(self::PLAYER_LINK . '<p>Said &lt;first&gt; &amp; more</p>', $result->contentHtml);
+        self::assertNull($result->preview);
+    }
+
+    public function testAPlayerPageWithoutARowIsTitledByItsProvider(): void
+    {
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
+
+        $result = $this->reader()->extract(self::WATCH);
+
+        self::assertSame('Watch on YouTube', $result->title);
+        self::assertSame(self::PLAYER_LINK, $result->contentHtml);
+        self::assertNull($result->siteName);
+        self::assertSame(0, $this->countRows());
+    }
+
+    public function testAPlayerPageLeavesItsRowAlone(): void
+    {
+        $this->storePlayerRow();
+        $this->extractor->willReturn(ExtractionResultModel::failed(self::WATCH, ExtractionFailure::PlayerPage));
+
+        $this->reader()->extract(self::WATCH);
+
+        self::assertEquals(
+            new LinkCardContent(self::WATCH, 'A talk', 'Said <first> & more', null, 'YouTube'),
+            $this->storedRow(self::WATCH)->preview(),
+        );
+    }
+
+    public function testAPlayerPageNoProviderPlaysStaysFailed(): void
+    {
+        $failed = ExtractionResultModel::failed(self::URL, ExtractionFailure::PlayerPage);
+        $this->extractor->willReturn($failed);
+
+        self::assertSame($failed, $this->reader()->extract(self::URL));
+    }
+
     private static function ok(PagePreviewModel $preview): ExtractionResultModel
     {
         return ExtractionResultModel::ok(
@@ -204,10 +258,20 @@ final class LinkArticleReaderTest extends DbTestCase
         )]);
     }
 
-    private function storedRow(): SharedLink
+    private function storePlayerRow(): void
+    {
+        $this->sharedLinks()->insertMissing([new NewSharedLinkModel(
+            (string) (new UrlNormalizer())->hash(self::WATCH),
+            new LinkCardContent(self::WATCH, 'A talk', 'Said <first> & more', null, 'YouTube'),
+            null,
+            new \DateTimeImmutable('2026-11-15 10:00:00'),
+        )]);
+    }
+
+    private function storedRow(string $url = self::URL): SharedLink
     {
         $this->entityManager->clear();
-        $urlHash = (string) (new UrlNormalizer())->hash(self::URL);
+        $urlHash = (string) (new UrlNormalizer())->hash($url);
         $row = $this->sharedLinks()->byUrlHashes([$urlHash])[$urlHash] ?? null;
         self::assertInstanceOf(SharedLink::class, $row);
 
@@ -231,6 +295,8 @@ final class LinkArticleReaderTest extends DbTestCase
             PostEnrichers::sharedLinkWriter($this->entityManager),
             new PreviewLanguage(new LanguageGuess(new LanguageDetectionFactory()->createForFeedLanguages())),
             $this->entityManager,
+            new EmbedProviders([new YouTubeEmbedProvider()]),
+            new MediaMarkup(),
         );
     }
 }

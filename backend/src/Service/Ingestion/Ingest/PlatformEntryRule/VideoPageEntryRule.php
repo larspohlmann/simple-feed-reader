@@ -9,7 +9,6 @@ use App\Service\Content\Reader\Media\MediaMarkup;
 use App\Service\Content\Reader\Media\Model\EmbedTargetModel;
 use App\Service\Foundation\Html\Support\HtmlDocumentParser;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
-use Dom\HTMLDocument;
 
 final readonly class VideoPageEntryRule implements PlatformEntryRuleInterface
 {
@@ -37,7 +36,7 @@ final readonly class VideoPageEntryRule implements PlatformEntryRuleInterface
             return $entry;
         }
 
-        return $entry->withContentHtml($this->playerLink($target) . ($entry->contentHtml ?? ''));
+        return $entry->withContentHtml($this->markup->embedLinkHtml($target) . ($entry->contentHtml ?? ''));
     }
 
     private function target(ParsedEntryModel $entry): ?EmbedTargetModel
@@ -64,12 +63,5 @@ final readonly class VideoPageEntryRule implements PlatformEntryRuleInterface
     private function withoutFragment(string $url): string
     {
         return explode('#', $url, 2)[0];
-    }
-
-    private function playerLink(EmbedTargetModel $target): string
-    {
-        $document = HTMLDocument::createEmpty();
-
-        return $document->saveHtml($this->markup->embedLink($document, $target));
     }
 }

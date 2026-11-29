@@ -33,4 +33,11 @@ final readonly class MediaMarkup
 
         return $link;
     }
+
+    public function embedLinkHtml(EmbedTargetModel $target): string
+    {
+        $document = HTMLDocument::createEmpty();
+
+        return $document->saveHtml($this->embedLink($document, $target));
+    }
 }
