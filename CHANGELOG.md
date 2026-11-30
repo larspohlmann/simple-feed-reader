@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.1] - 2026-11-30
+
 ### Highlights
 
 This release adds muted terms, icons and colours for labels, and keeps social replies out of Home timelines and For you.
@@ -30,6 +32,37 @@ posts, only replies to you. For you no longer recommends replies.
 
 **Reader fixes.** YouTube or Vimeo links opened in the reader show the
 video player.
+
+## What's Changed
+* Home timelines list a reply only when it answers you by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2637
+* fix(#2638): glass rim ring clips to border-area instead of masking on WebKit by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2639
+* Sort labels in Favorites and Kept by drag & drop (#2640) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2641
+* Article view: label button among the bottom corner discs (#2643) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2645
+* feat(#2642): the unlabeled sidebar row draws the label-off icon by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2644
+* Labels: own icon and colour (#2646) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2647
+* Notifications about my comment in a thread open the thread's entry by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2650
+* fix(#2651): the your stream sweep skips disabled accounts by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2653
+* fix(#2652): lead the list header with the open label's glyph by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2654
+* fix(#2655): the list header leads with one slot, and a label glyph boxes its icon by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2656
+* fix(#2657): for you leaves out replies on social networks by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2659
+* Reply-parent migration without the slow backfill (#2660) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2662
+* Muted terms: hide posts by words or account (#2649) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2661
+* Sidebar and label menu: cap label lists at six rows with Show more by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2665
+* Article byline shows the creator's handle, for copying into muted terms by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2666
+* Author handle parser moves out of Library/Mute into its own Social/AuthorHandle module by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2668
+* Muted terms keep a word edge at each lettered end (#2669) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2670
+* Mute posts by exact title (#2671) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2673
+* Muted posts page: pin the back link while scrolling (#2674) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2675
+* Muted terms: animated pending dots after "Matching" (#2676) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2677
+* fix(#2678): reject a return-to interstitial instead of extracting it as the article by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2679
+* fix(#2680): the link reader opens a video page as its player by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2681
+* fix(#2682): a posted reply is answered as its full comment by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2683
+* Mobile article view: fade the corner actions on scroll by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2686
+* feat(#2685): mark the muted terms settings section as experimental by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2687
+* docs(#2688): v1.11.1 highlights by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2689
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.0...v1.11.1
 
 ## [v1.11.0] - 2026-11-28
 
