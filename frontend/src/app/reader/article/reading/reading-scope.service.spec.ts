@@ -73,14 +73,19 @@ function focusBlocks(): HTMLElement[] {
 }
 
 describe('ReadingScope', () => {
+  const focusEnabled = signal(true);
+  const wide = signal(false);
+
   beforeEach(() => {
     jest.mocked(ReadingFocusApplier).mockClear();
+    focusEnabled.set(true);
+    wide.set(false);
     installMockResizeObserver();
     TestBed.configureTestingModule({
       providers: [
         ReadingScope,
-        { provide: ReadingFocusService, useValue: { enabled: signal(true) } },
-        { provide: LayoutService, useValue: { isWide: signal(false) } },
+        { provide: ReadingFocusService, useValue: { enabled: focusEnabled } },
+        { provide: LayoutService, useValue: { isWide: wide } },
         { provide: LanguageService, useValue: { lang: signal('en') } },
       ],
     });
@@ -165,5 +170,44 @@ describe('ReadingScope', () => {
     });
 
     expect(scope.readingEnd()).toBe(2400);
+  });
+
+  it('builds no reading-focus applier while reading focus is off', () => {
+    focusEnabled.set(false);
+    connectScope({ content: partEndingAt(400) });
+
+    expect(ReadingFocusApplier).not.toHaveBeenCalled();
+  });
+
+  it('builds no reading-focus applier on a wide screen', () => {
+    wide.set(true);
+    connectScope({ content: partEndingAt(400) });
+
+    expect(ReadingFocusApplier).not.toHaveBeenCalled();
+  });
+
+  it('clears and drops the applier when reading focus is switched off', () => {
+    connectScope({ content: partEndingAt(400) });
+    const applier = jest.mocked(ReadingFocusApplier).mock.results.at(-1)!.value as {
+      clear: jest.Mock;
+      destroy: jest.Mock;
+    };
+
+    focusEnabled.set(false);
+    TestBed.tick();
+
+    expect(applier.clear).toHaveBeenCalled();
+    expect(applier.destroy).toHaveBeenCalled();
+    expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds the applier when reading focus is switched on', () => {
+    focusEnabled.set(false);
+    connectScope({ content: partEndingAt(400) });
+
+    focusEnabled.set(true);
+    TestBed.tick();
+
+    expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
   });
 });

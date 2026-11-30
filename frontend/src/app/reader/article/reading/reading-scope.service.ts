@@ -52,9 +52,11 @@ export class ReadingScope {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   // Reading-focus: the paragraphs in the reading band stay fully opaque
-  // while the rest dims. Skipped entirely when the setting is off or the reader
-  // prefers reduced motion.
+  // while the rest dims.
   private readonly reduceMotion = prefersReducedMotion();
+  private readonly focusActive = computed(
+    () => this.readingFocus.enabled() && !this.screen.isWide() && !this.reduceMotion,
+  );
   private scroller: Signal<ScrollHost | undefined> = signal(undefined);
   private content: ElementQuery = signal(undefined);
   private trailing: Signal<readonly TrailingPart[]> = signal([]);
@@ -90,9 +92,11 @@ export class ReadingScope {
       () => {
         const scroller = this.scroller();
         const element = this.content()?.nativeElement;
+        const active = this.focusActive();
+        if (!active) this.applier?.clear();
         this.applier?.destroy();
         this.applier = undefined;
-        if (!scroller || !element) return;
+        if (!scroller || !element || !active) return;
         this.applier = new ReadingFocusApplier({
           scroller,
           blocks: () =>
@@ -100,18 +104,9 @@ export class ReadingScope {
               readingBlocks(root),
             ),
           curve: ARTICLE_FOCUS_CURVE,
-          isActive: () =>
-            this.readingFocus.enabled() && !this.screen.isWide() && !this.reduceMotion,
+          isActive: this.focusActive,
           units: sectionedUnits(() => this.language.lang()),
         });
-      },
-      { injector: this.injector },
-    );
-
-    effect(
-      () => {
-        if (this.readingFocus.enabled()) this.applier?.refresh();
-        else this.applier?.clear();
       },
       { injector: this.injector },
     );
