@@ -55,6 +55,9 @@ export class ReadingScope {
   // while the rest dims. Skipped entirely when the setting is off or the reader
   // prefers reduced motion.
   private readonly reduceMotion = prefersReducedMotion();
+  private readonly focusActive = computed(
+    () => this.readingFocus.enabled() && !this.screen.isWide() && !this.reduceMotion,
+  );
   private scroller: Signal<ScrollHost | undefined> = signal(undefined);
   private content: ElementQuery = signal(undefined);
   private trailing: Signal<readonly TrailingPart[]> = signal([]);
@@ -85,14 +88,17 @@ export class ReadingScope {
     this.trailing = parts.trailing;
     const focusTrailing = computed(() => this.trailing().filter((part) => part.joinsFocus));
     // The applier is rebuilt whenever `content` itself is (re)created — per
-    // article and on the reader/original swap — destroying the old one first.
+    // article and on the reader/original swap — destroying the old one first,
+    // and exists only while reading focus is active.
     effect(
       () => {
         const scroller = this.scroller();
         const element = this.content()?.nativeElement;
+        const active = this.focusActive();
+        if (!active) this.applier?.clear();
         this.applier?.destroy();
         this.applier = undefined;
-        if (!scroller || !element) return;
+        if (!scroller || !element || !active) return;
         this.applier = new ReadingFocusApplier({
           scroller,
           blocks: () =>
@@ -100,8 +106,7 @@ export class ReadingScope {
               readingBlocks(root),
             ),
           curve: ARTICLE_FOCUS_CURVE,
-          isActive: () =>
-            this.readingFocus.enabled() && !this.screen.isWide() && !this.reduceMotion,
+          isActive: () => this.focusActive(),
           units: sectionedUnits(() => this.language.lang()),
         });
       },
