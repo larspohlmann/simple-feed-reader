@@ -4,6 +4,9 @@
     [title]="'settings.mutedTerms.title' | transloco"
     [caption]="'settings.mutedTerms.caption' | transloco"
   >
+    <span groupTitleTip class="badge" data-testid="muted-terms-experimental">{{
+      'settings.experimental' | transloco
+    }}</span>
     <form class="add-form" data-testid="muted-terms-form" (submit)="$event.preventDefault(); add()">
       <app-segmented-choice
         [options]="kindChoices"
