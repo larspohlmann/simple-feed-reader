@@ -4,6 +4,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { anEntry } from '../../../../testing/entry-testing';
 import { LanguageService } from '../../../core/i18n/language.service';
+import { HandednessService } from '../../../core/preferences/handedness.service';
 import { Lang } from '../../../core/i18n/language';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
 import { EntrySocialDto, PostActionsView, SocialCountsDto } from '../../entry-social';
@@ -238,6 +239,20 @@ describe('SocialCountsComponent', () => {
     expect(button.classList).toContain('on');
   });
 
+  describe('handedness', () => {
+    const row = (element: HTMLElement) => element.querySelector('app-social-counts-row')!;
+
+    it('keeps the row right-handed until the account says otherwise', () => {
+      expect(row(show(post())).classList).not.toContain('left-handed');
+    });
+
+    it('mirrors the row for a left-handed account', () => {
+      TestBed.inject(HandednessService).set('left');
+
+      expect(row(show(post())).classList).toContain('left-handed');
+    });
+  });
+
   describe('reply', () => {
     const replyButton = (element: HTMLElement) =>
       element.querySelector('button.reply') as HTMLButtonElement | null;
@@ -281,6 +296,17 @@ describe('SocialCountsComponent', () => {
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.title).toBe('The author limits who can reply');
       expect(responses.reply).not.toHaveBeenCalled();
+    });
+
+    it('sits just left of the like, with the replies icon of the lists', () => {
+      show(post());
+      const element = settle(
+        loaded({}, false, { isReposted: false, canRepost: true, canReply: true, canQuote: true }),
+      );
+      const button = replyButton(element)!;
+
+      expect(button.nextElementSibling).toBe(likeButton(element));
+      expect(button.querySelector('app-icon')?.textContent?.trim()).toBe('chat_bubble');
     });
 
     it('stays a plain count until the network says what the reader may do', () => {
@@ -376,7 +402,7 @@ describe('SocialCountsComponent', () => {
       expect(labels(element)[0]).toBe('5 reposts');
     });
 
-    it('turns the repost count into the button after the reply once the network answers', () => {
+    it('turns the repost count into the first button once the network answers', () => {
       show(post());
       const element = settle(
         loaded({}, false, { isReposted: false, canRepost: true, canReply: true, canQuote: true }),
@@ -384,7 +410,7 @@ describe('SocialCountsComponent', () => {
       const button = repostButton(element)!;
 
       expect(labels(element)).toEqual([]);
-      expect(element.querySelector('.row')!.children[1]?.tagName).toBe('APP-REPOST-BUTTON');
+      expect(element.querySelector('.row')!.firstElementChild?.tagName).toBe('APP-REPOST-BUTTON');
       expect(button.querySelector('.number')?.textContent?.trim()).toBe('5');
       expect(button.getAttribute('aria-label')).toBe('Repost on Bluesky, 5 reposts');
       expect(button.classList).not.toContain('on');

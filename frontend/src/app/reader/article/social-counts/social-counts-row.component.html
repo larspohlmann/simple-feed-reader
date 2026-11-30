@@ -1,30 +1,5 @@
 @if (shown()) {
   <div class="row">
-    @for (pill of responsePills().slice(0, 1); track pill.kind) {
-      @let hint = hintKey(pill) | transloco;
-      @let name = pill.kind === 'reply' ? (pill.label | transloco) : hint;
-      <button
-        type="button"
-        [class]="pill.kind"
-        aria-haspopup="dialog"
-        [attr.aria-disabled]="pill.allowed ? null : 'true'"
-        [attr.title]="hint"
-        [attr.aria-label]="
-          pill.count === null
-            ? name
-            : name +
-              ', ' +
-              (labelKey(pill.countKind, pill.count) | transloco: { count: pill.count })
-        "
-        (click)="pill.allowed && pill.requested.emit()"
-      >
-        <app-icon [name]="pill.icon" size="sm" />
-        <span class="label">{{ pill.label | transloco }}</span>
-        @if (pill.count !== null) {
-          <span class="number">{{ format(pill.count) }}</span>
-        }
-      </button>
-    }
     @let postActions = actions();
     @if (postActions && shares()) {
       @let reposts = counts()?.reposts ?? null;
@@ -43,30 +18,8 @@
         (quoteRequested)="quoteRequested.emit()"
       />
     }
-    @for (pill of responsePills().slice(1); track pill.kind) {
-      @let hint = hintKey(pill) | transloco;
-      @let name = pill.kind === 'reply' ? (pill.label | transloco) : hint;
-      <button
-        type="button"
-        [class]="pill.kind"
-        aria-haspopup="dialog"
-        [attr.aria-disabled]="pill.allowed ? null : 'true'"
-        [attr.title]="hint"
-        [attr.aria-label]="
-          pill.count === null
-            ? name
-            : name +
-              ', ' +
-              (labelKey(pill.countKind, pill.count) | transloco: { count: pill.count })
-        "
-        (click)="pill.allowed && pill.requested.emit()"
-      >
-        <app-icon [name]="pill.icon" size="sm" />
-        <span class="label">{{ pill.label | transloco }}</span>
-        @if (pill.count !== null) {
-          <span class="number">{{ format(pill.count) }}</span>
-        }
-      </button>
+    @if (quotePill(); as pill) {
+      <ng-container *ngTemplateOutlet="responsePill; context: { $implicit: pill }" />
     }
     @for (shownCount of shownCounts(); track shownCount.kind) {
       @let label =
@@ -75,6 +28,9 @@
         <app-icon [name]="shownCount.icon" size="sm" />
         <span class="number">{{ format(shownCount.count) }}</span>
       </span>
+    }
+    @if (replyPill(); as pill) {
+      <ng-container *ngTemplateOutlet="responsePill; context: { $implicit: pill }" />
     }
     @if (liked() !== null) {
       @let likeCount = counts()?.likes ?? null;
@@ -105,3 +61,27 @@
     }
   </div>
 }
+
+<ng-template #responsePill let-pill>
+  @let hint = hintKey(pill) | transloco;
+  @let name = pill.kind === 'reply' ? (pill.label | transloco) : hint;
+  <button
+    type="button"
+    [class]="pill.kind"
+    aria-haspopup="dialog"
+    [attr.aria-disabled]="pill.allowed ? null : 'true'"
+    [attr.title]="hint"
+    [attr.aria-label]="
+      pill.count === null
+        ? name
+        : name + ', ' + (labelKey(pill.countKind, pill.count) | transloco: { count: pill.count })
+    "
+    (click)="pill.allowed && pill.requested.emit()"
+  >
+    <app-icon [name]="pill.icon" size="sm" />
+    <span class="label">{{ pill.label | transloco }}</span>
+    @if (pill.count !== null) {
+      <span class="number">{{ format(pill.count) }}</span>
+    }
+  </button>
+</ng-template>
