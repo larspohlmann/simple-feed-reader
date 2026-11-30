@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.2] - 2026-11-30
+
+## What's Changed
+* Keep the corner-action fade on its own layer on iPhone by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2691
+* Reply beside Like, mirrored for left hands by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2694
+* fix(#2695): reading focus builds no applier while it is inactive by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2697
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.1...v1.11.2
+
 ## [v1.11.1] - 2026-11-30
 
 ### Highlights
