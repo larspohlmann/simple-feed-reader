@@ -27,9 +27,8 @@ export class ListReadingFocus {
   );
 
   // (Re)build the applier when the scroller element appears or swaps (skeleton ->
-  // list, list <-> magazine), and only while reading focus is active. Its constructor
-  // runs the first pass and starts observing; nothing here enumerates the causes of a
-  // later geometry change.
+  // list, list <-> magazine). Its constructor runs the first pass and starts
+  // observing; nothing here enumerates the causes of a later geometry change.
   private readonly _bindReadingFocus = effect(() => {
     const scroller = this.options.scroller();
     const active = this.active();
@@ -44,25 +43,18 @@ export class ListReadingFocus {
           (child) => !child.classList.contains('foot'),
         ),
       curve: LIST_FOCUS_CURVE,
-      isActive: () => this.active(),
+      isActive: this.active,
       runOutsideZone: (run) => this.zone.runOutsideAngular(run),
     });
   });
 
-  // The inputs with no geometric signature: the enable gate and the rendered set
-  // (a load, a view switch's retained rows (#254, #462), a fully revealed append —
-  // the scroll listener covers the reveal steps in between).
+  // The input with no geometric signature: the rendered set (a load, a view
+  // switch's retained rows (#254, #462), a fully revealed append — the scroll
+  // listener covers the reveal steps in between).
   private readonly _pushReadingFocus = effect(() => {
-    const enabled = this.readingFocus.enabled();
     const rendered = this.options.rendered();
     this.options.selection();
-    const applier = this.applier;
-    if (!applier) return;
-    if (!enabled) {
-      applier.clear();
-      return;
-    }
-    if (rendered === this.options.items()) applier.refresh();
+    if (rendered === this.options.items()) this.applier?.refresh();
   });
 
   constructor(private readonly options: ListReadingFocusOptions) {
