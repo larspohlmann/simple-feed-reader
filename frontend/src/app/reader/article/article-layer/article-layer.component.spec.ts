@@ -219,6 +219,17 @@ describe('ArticleLayerComponent', () => {
     expect(element.querySelector('.bar')!.classList).not.toContain('hidden');
   });
 
+  it('fades the corner actions with the toolbar, keeping the back pair (#2684)', () => {
+    goFullscreen();
+
+    scrollTo(400);
+    expect(element.querySelector('.corner-actions')!.classList).toContain('hidden');
+    expect(element.querySelector('.end-corner')!.classList).not.toContain('hidden');
+
+    scrollTo(300);
+    expect(element.querySelector('.corner-actions')!.classList).not.toContain('hidden');
+  });
+
   it('never retracts the split-pane toolbar', () => {
     scrollTo(100);
     scrollTo(500);
