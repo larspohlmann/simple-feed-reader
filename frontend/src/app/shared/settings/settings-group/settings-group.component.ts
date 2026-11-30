@@ -19,6 +19,9 @@ import { IconComponent } from '../../icon/icon.component';
  * child of the component (one `@if` level deep is tolerated, two silently drop
  * the content into the default slot instead), so keep the marked element at the
  * top of the group's content.
+ *
+ * A `[groupTitleTip]` slot places a small adornment right after the title, such
+ * as an "Experimental" badge; the same direct-child rule applies.
  */
 @Component({
   selector: 'app-settings-group',
