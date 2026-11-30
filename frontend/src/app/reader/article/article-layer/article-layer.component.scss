@@ -182,7 +182,9 @@
   transition: none;
 }
 
+/* Its own layer: iOS WebKit, once it drops the frosted discs' layer, snaps the fade (#2690). */
 .corner-actions {
+  will-change: opacity;
   transition:
     opacity 0.6s ease,
     visibility 0s;
