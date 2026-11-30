@@ -43,7 +43,7 @@
   </div>
   <div class="chrome-foot">
     <div class="corner-cluster" [class.left-handed]="leftHanded()">
-      <div class="corner-actions">
+      <div class="corner-actions" [class.hidden]="toolbarHidden()">
         <ng-content select="[articleCorner]" />
       </div>
       @if (!leaving()) {

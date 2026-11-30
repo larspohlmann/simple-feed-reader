@@ -182,8 +182,24 @@
   transition: none;
 }
 
+.corner-actions {
+  transition:
+    opacity 0.12s ease,
+    visibility 0s;
+}
+
+.corner-actions.hidden {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.12s ease,
+    visibility 0s linear 0.12s;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .bar {
+  .bar,
+  .corner-actions,
+  .corner-actions.hidden {
     transition: none;
   }
 }
