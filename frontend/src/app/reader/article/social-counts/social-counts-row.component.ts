@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,6 +10,7 @@ import {
 } from '@angular/core';
 import { Observable } from 'rxjs';
 import { PendingAction } from '../../../core/rx/pending-action';
+import { HandednessService } from '../../../core/preferences/handedness.service';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { PendingDotsComponent } from '../../../shared/pending-dots/pending-dots.component';
@@ -46,6 +48,7 @@ interface ResponsePill {
 @Component({
   selector: 'app-social-counts-row',
   imports: [
+    NgTemplateOutlet,
     IconComponent,
     PendingDotsComponent,
     TranslocoPipe,
@@ -54,6 +57,7 @@ interface ResponsePill {
   ],
   templateUrl: './social-counts-row.component.html',
   styleUrl: './social-counts-row.component.scss',
+  host: { '[class.left-handed]': 'leftHanded()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SocialCountsRowComponent {
@@ -73,6 +77,7 @@ export class SocialCountsRowComponent {
   readonly quoteRequested = output<void>();
 
   private readonly compactCount = inject(CompactCount);
+  protected readonly leftHanded = inject(HandednessService).leftHanded;
   protected readonly liking = new PendingAction<true>();
 
   protected readonly shown = computed(
@@ -83,31 +88,31 @@ export class SocialCountsRowComponent {
       this.counts() !== null,
   );
   protected readonly shares = computed(() => this.network() !== 'lemmy');
-  protected readonly responsePills = computed<ResponsePill[]>(() => {
-    const counts = this.counts();
+  protected readonly quotePill = computed<ResponsePill | null>(() => {
     const actions = this.actions();
-    if (actions === null) return [];
-    const pills: ResponsePill[] = [
-      {
-        kind: 'reply',
-        countKind: 'replies',
-        icon: 'reply',
-        label: this.replyLabel(),
-        count: counts?.replies ?? null,
-        allowed: actions.canReply,
-        requested: this.replyRequested,
-      },
-      {
-        kind: 'quote',
-        countKind: 'quotes',
-        icon: 'format_quote',
-        label: 'reader.actionLabel.quote',
-        count: counts?.quotes ?? null,
-        allowed: actions.canQuote,
-        requested: this.quoteRequested,
-      },
-    ];
-    return this.shares() ? pills : pills.slice(0, 1);
+    if (actions === null || !this.shares()) return null;
+    return {
+      kind: 'quote',
+      countKind: 'quotes',
+      icon: 'format_quote',
+      label: 'reader.actionLabel.quote',
+      count: this.counts()?.quotes ?? null,
+      allowed: actions.canQuote,
+      requested: this.quoteRequested,
+    };
+  });
+  protected readonly replyPill = computed<ResponsePill | null>(() => {
+    const actions = this.actions();
+    if (actions === null) return null;
+    return {
+      kind: 'reply',
+      countKind: 'replies',
+      icon: 'chat_bubble',
+      label: this.replyLabel(),
+      count: this.counts()?.replies ?? null,
+      allowed: actions.canReply,
+      requested: this.replyRequested,
+    };
   });
   protected readonly likeKey = computed(() =>
     formatLikeKey(this.liked() === true, this.likeTarget() ?? this.network()),

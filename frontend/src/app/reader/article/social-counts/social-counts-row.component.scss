@@ -23,6 +23,12 @@
   color: var(--text-secondary);
 }
 
+@media (pointer: coarse) {
+  :host(.left-handed) .row {
+    flex-direction: row-reverse;
+  }
+}
+
 .count {
   @include icon-lead.first-line('> app-icon', '> .number');
 
