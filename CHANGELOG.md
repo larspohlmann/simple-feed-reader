@@ -10,6 +10,27 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds muted terms, icons and colours for labels, and keeps social replies out of Home timelines and For you.
+
+**Muted terms (experimental).** Hide articles by words in their title or
+summary, by an exact title, or by a Mastodon, Bluesky or Lemmy account.
+Settings → Muted terms keeps the list. Starred, kept, liked, shared and
+labelled articles are never hidden, and removing a term brings its
+articles back.
+
+**Label icons, colours and order.** Give a label its own icon and colour.
+Drag labels into the order you want. A label button joins share, keep and
+favourite in the article's bottom corner.
+
+**Social replies in context.** Bluesky and Mastodon Home timelines no
+longer list replies from other people's conversations as standalone
+posts, only replies to you. For you no longer recommends replies.
+
+**Reader fixes.** YouTube or Vimeo links opened in the reader show the
+video player.
+
 ## [v1.11.0] - 2026-11-28
 
 ### Highlights
