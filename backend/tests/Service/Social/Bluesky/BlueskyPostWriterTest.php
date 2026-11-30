@@ -12,6 +12,7 @@ use App\Service\Social\Bluesky\BlueskyExternalEmbeds;
 use App\Service\Social\Bluesky\BlueskyFacets;
 use App\Service\Social\Bluesky\BlueskyPostWriter;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
+use App\Service\Social\Publishing\Model\EntryThreadModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
@@ -27,6 +28,7 @@ use App\Service\Social\Social\Model\SocialPostModel;
 use App\Service\Social\Social\SharedPageCards;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialApiWiring;
+use App\Tests\Support\StubFeedFetcher;
 use App\Tests\Support\StubGuardedImageDownloader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -46,12 +48,24 @@ final class BlueskyPostWriterTest extends TestCase
     private const string GET_RECORD = 'GET https://pds.example.test/xrpc/com.atproto.repo.getRecord';
     private const string ARTICLE_URL = 'https://example.com/article';
     private const string IDEMPOTENCY_KEY = 'composer-key-1';
+    private const string GET_POSTS = 'GET https://pds.example.test/xrpc/app.bsky.feed.getPosts';
+    private const string GET_PROFILES
+        = 'https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?actors=did%3Aplc%3Aalice';
+    private const string RESOLVE_ANN
+        = 'GET https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=ann.bsky.social';
 
     private ArrayAdapter $postKeyCache;
+    private StubFeedFetcher $appView;
 
     protected function setUp(): void
     {
         $this->postKeyCache = new ArrayAdapter();
+        $this->appView = new StubFeedFetcher();
+        $this->appView->willReturnBody(self::GET_PROFILES, (string) json_encode(['profiles' => [[
+            'did' => 'did:plc:alice',
+            'handle' => 'alice.test',
+            'displayName' => 'Alice',
+        ]]]));
     }
 
     public function testPublishesAStandalonePost(): void
@@ -257,6 +271,78 @@ final class BlueskyPostWriterTest extends TestCase
             SocialApiWiring::blueskyAccount(),
             self::replying(self::post(), new PostDraftModel('Hi')),
         );
+    }
+
+    public function testAReplyInAThreadAnswersItsComment(): void
+    {
+        $http = new RoutedHttpClient([
+            self::SESSION => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            self::CREATE_RECORD => self::created(),
+            self::GET_POSTS . '?uris=' . rawurlencode(self::REPLY_URI) => new MockResponse('{"posts":[]}'),
+            self::RESOLVE_ANN => new MockResponse('{"did":"did:plc:ann"}'),
+        ]);
+
+        $published = $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            self::replying(self::post(), new PostDraftModel('Thanks @ann.bsky.social #news'))
+                ->withThread(new EntryThreadModel(self::POST_URI, null)),
+        );
+
+        $comment = $published->comment;
+        self::assertSame(self::REPLY_URI, $published->address);
+        self::assertNotNull($comment);
+        self::assertSame('Alice', $comment->author->name);
+        self::assertStringContainsString('#news', $comment->html);
+        self::assertSame('2026-10-13T06:30:00+00:00', $comment->publishedAt?->format(\DATE_ATOM));
+        self::assertFalse($comment->byEntryAuthor);
+        self::assertStringContainsString('href="https://bsky.app/profile/did:plc:ann"', $comment->html);
+        self::assertSame([self::GET_PROFILES], $this->appView->fetchedUrls);
+        self::assertCount(1, array_keys($http->requestLines(), self::RESOLVE_ANN, true));
+    }
+
+    public function testAQuoteOrAPostWithoutAThreadIsNeverReadBack(): void
+    {
+        $http = $this->creating();
+
+        $quote = $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            self::quoting(self::post(), new PostDraftModel('Look')),
+        );
+        $reply = $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            self::replying(self::post(), new PostDraftModel('Hi')),
+        );
+
+        self::assertNull($quote->comment);
+        self::assertNull($reply->comment);
+        self::assertSame([], $this->appView->fetchedUrls);
+        self::assertSame([], array_filter(
+            $http->requestLines(),
+            static fn (string $line): bool => str_starts_with($line, self::GET_POSTS),
+        ));
+    }
+
+    public function testAResentReplyThatFindsItsPostStillAnswersItsComment(): void
+    {
+        $recordKey = $this->rememberedRecordKey();
+        $http = new RoutedHttpClient([
+            self::SESSION => SocialApiWiring::blueskySessionAnswer('jwt-1'),
+            self::getRecordLine($recordKey) => self::recordFound($recordKey),
+            self::GET_POSTS . '?uris=' . rawurlencode(self::ownPostUri($recordKey)) => new MockResponse('{"posts":[]}'),
+        ]);
+
+        $published = $this->writer($http)->publish(
+            SocialApiWiring::blueskyAccount(),
+            self::replying(self::post(), self::keyedDraft())->withThread(new EntryThreadModel(self::POST_URI, null)),
+        );
+
+        $comment = $published->comment;
+        self::assertSame(self::ownPostUri($recordKey), $published->address);
+        self::assertNotNull($comment);
+        self::assertSame(self::ownPostUri($recordKey), $comment->post?->address);
+        self::assertSame('Hi', strip_tags($comment->html));
+        self::assertSame('2026-10-12T09:00:00+00:00', $comment->publishedAt?->format(\DATE_ATOM));
+        self::assertNotContains(self::CREATE_RECORD, $http->requestLines());
     }
 
     public function testDeletingAPostDeletesItsRecordInTheAccountsRepo(): void
@@ -542,7 +628,11 @@ final class BlueskyPostWriterTest extends TestCase
     private static function recordFound(string $recordKey): MockResponse
     {
         return new MockResponse(json_encode(
-            ['uri' => self::ownPostUri($recordKey), 'cid' => 'bafy-own', 'value' => ['text' => 'Hi']],
+            ['uri' => self::ownPostUri($recordKey), 'cid' => 'bafy-own', 'value' => [
+                '$type' => 'app.bsky.feed.post',
+                'text' => 'Hi',
+                'createdAt' => '2026-10-12T09:00:00.000Z',
+            ]],
             \JSON_THROW_ON_ERROR,
         ));
     }
@@ -640,6 +730,7 @@ final class BlueskyPostWriterTest extends TestCase
                 new NullLogger(),
             ),
             SocialApiWiring::blueskyPostKeys($this->postKeyCache),
+            SocialApiWiring::blueskyPublishedReplies($http->client(), $this->appView),
         );
     }
 

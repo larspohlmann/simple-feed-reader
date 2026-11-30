@@ -14,17 +14,24 @@ use App\Service\Foundation\Text\MarkdownHtml;
 use App\Service\Ingestion\Refresh\PassFetcher\ConcurrentPassFetcher;
 use App\Service\Outbound\Fetch\AnswerSettler\PassThroughSettler;
 use App\Service\Outbound\Fetch\ConcurrentRequestEngine;
+use App\Service\Outbound\Fetch\FeedFetcher\FeedFetcherInterface;
+use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Outbound\Fetch\IpValidator;
 use App\Service\Outbound\Fetch\UrlGuard;
 use App\Service\Social\Bluesky\BlueskyApiClient;
 use App\Service\Social\Bluesky\BlueskyIdentityResolver;
 use App\Service\Social\Bluesky\BlueskyPostKeys;
+use App\Service\Social\Bluesky\BlueskyPostLookup;
+use App\Service\Social\Bluesky\BlueskyPublishedReplies;
 use App\Service\Social\Bluesky\BlueskyRecords;
 use App\Service\Social\Bluesky\BlueskySessionCache;
 use App\Service\Social\Bluesky\BlueskySessionCipher;
 use App\Service\Social\Bluesky\BlueskySessionOpener;
 use App\Service\Social\Bluesky\BlueskySessions;
+use App\Service\Social\Bluesky\BlueskyThreadReplies;
 use App\Service\Social\Bluesky\BlueskyTimelineSource;
+use App\Service\Social\BlueskyPost\AppViewClient;
+use App\Service\Social\BlueskyPost\PostEmbedRenderer;
 use App\Service\Social\Lemmy\LemmyAccountApi;
 use App\Service\Social\Lemmy\LemmyApiClient;
 use App\Service\Social\Lemmy\LemmyPostEntries;
@@ -101,6 +108,21 @@ final class SocialApiWiring
         string $now = '2026-10-13T08:30:00.123+02:00',
     ): BlueskyPostKeys {
         return new BlueskyPostKeys($cache, new NaiveUtcClock(new MockClock(new \DateTimeImmutable($now))));
+    }
+
+    /** Asks the account's PDS through $http and the public AppView through $appView. */
+    public static function blueskyPublishedReplies(
+        HttpClientInterface $http,
+        FeedFetcherInterface $appView,
+        ?HostThrottle $appViewThrottle = null,
+    ): BlueskyPublishedReplies {
+        $clock = new MockClock('2026-11-30 10:00:00');
+
+        return new BlueskyPublishedReplies(
+            new BlueskyPostLookup(self::blueskySessions($http)),
+            new AppViewClient($appView, $appViewThrottle ?? new HostThrottle(new ArrayAdapter(clock: $clock), $clock)),
+            new BlueskyThreadReplies(new PostEmbedRenderer(), self::commentBodyRenderer()),
+        );
     }
 
     public static function blueskyIdentityResolver(HttpClientInterface $http): BlueskyIdentityResolver

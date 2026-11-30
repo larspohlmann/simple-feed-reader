@@ -1,3 +1,4 @@
+import { EntryCommentDto } from '../../entry-comment';
 import { LinkCardDto } from '../../link-card/link-card';
 import { ComposerKind } from './compose-request';
 
@@ -67,4 +68,6 @@ export interface PostDraftDto {
 export interface PublishedPostDto {
   address: string;
   url: string | null;
+  /** A reply's answer only; null until the network shows it. */
+  comment?: EntryCommentDto | null;
 }

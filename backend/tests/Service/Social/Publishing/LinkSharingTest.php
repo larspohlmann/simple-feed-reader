@@ -49,6 +49,7 @@ use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialApiWiring;
 use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\SocialRuleWiring;
+use App\Tests\Support\StubFeedFetcher;
 use App\Tests\Support\StubGuardedImageDownloader;
 use App\Tests\Support\StubPageCardReader;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -485,6 +486,7 @@ final class LinkSharingTest extends DbTestCase
                 new NullLogger(),
             ),
             SocialApiWiring::blueskyPostKeys(new ArrayAdapter()),
+            SocialApiWiring::blueskyPublishedReplies($client, new StubFeedFetcher()),
         );
 
         return $this->linkSharingOver(

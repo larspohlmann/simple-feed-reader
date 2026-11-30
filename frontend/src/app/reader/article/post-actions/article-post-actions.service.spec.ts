@@ -38,6 +38,7 @@ describe('ArticlePostActions', () => {
     text: 'Hi',
     authorHandle: '@a',
     subject: { kind: 'post', authorName: 'Ann', authorHandle: '@ann', excerpt: 'Hi', card: null },
+    comment: null,
   };
   const comment = (depth: number): EntryCommentDto =>
     anEntryComment({
@@ -98,6 +99,25 @@ describe('ArticlePostActions', () => {
     );
     expect(counts.stepReplies).toHaveBeenCalledWith(item, true);
     expect(composer.announce).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's comment for the reply when the answer carries one", () => {
+    const served = anEntryComment({ author: 'Alice', authorAvatarUrl: 'https://x/a.png' });
+    composed = of([{ ...sent, comment: served }]);
+
+    actions.reply(item, 'mastodon', ADDRESS);
+
+    expect(comments.insertReply).toHaveBeenCalledWith(item, ADDRESS, served);
+  });
+
+  it('falls back to the stand-in when the network has not shown the reply yet', () => {
+    actions.reply(item, 'mastodon', null);
+
+    expect(comments.insertReply).toHaveBeenCalledWith(
+      item,
+      null,
+      expect.objectContaining({ author: null, authorHandle: '@a' }),
+    );
   });
 
   it('shows a reply to a comment under it, which counts it there, not on the post', () => {

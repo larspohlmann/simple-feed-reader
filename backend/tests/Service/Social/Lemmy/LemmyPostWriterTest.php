@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Tests\Service\Social\Lemmy;
 
 use App\Entity\SocialAccount;
+use App\Enum\VoteScore;
 use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Social\Lemmy\LemmyOwnPosts;
 use App\Service\Social\Lemmy\LemmyPostWriter;
 use App\Service\Social\Publishing\Exception\SocialPostCommunityMissingException;
 use App\Service\Social\Publishing\Exception\SocialPostTitleTooShortException;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
+use App\Service\Social\Publishing\Model\EntryThreadModel;
 use App\Service\Social\Publishing\Model\LemmyCommunityPostModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
@@ -56,6 +58,67 @@ final class LemmyPostWriterTest extends TestCase
         self::assertSame('{"content":"Hello **there**","post_id":42}', $http->requests[0]['body']);
         self::assertContains('Authorization: Bearer ' . SocialAccounts::LEMMY_JWT, $http->requests[0]['headers']);
         self::assertEquals(new PublishedPostModel(self::PUBLISHED_ADDRESS, self::PUBLISHED_ADDRESS), $published);
+    }
+
+    public function testACommentInAThreadAnswersItsCommentView(): void
+    {
+        $published = $this->publishInThread('https://origin.example/u/bob', $this->created());
+
+        $comment = $published->comment;
+        self::assertNotNull($comment);
+        self::assertSame('Ada', $comment->author->name);
+        self::assertSame('https://origin.example/u/ada', $comment->author->profileUrl);
+        self::assertSame('https://origin.example/pictrs/ada.png', $comment->author->avatarUrl);
+        self::assertSame(self::PUBLISHED_ADDRESS, $comment->url);
+        self::assertSame(1, $comment->score);
+        self::assertSame(VoteScore::Up, $comment->vote?->myVote);
+        self::assertFalse($comment->byEntryAuthor);
+        self::assertNull($comment->post);
+    }
+
+    public function testACommentUnderTheReadersOwnPostIsTheEntryAuthors(): void
+    {
+        $published = $this->publishInThread('https://origin.example/u/ada', $this->created());
+
+        self::assertTrue($published->comment->byEntryAuthor ?? false);
+    }
+
+    public function testARemovedCommentInTheAnswerLeavesNoComment(): void
+    {
+        $removed = preg_replace(
+            '/"removed": false,(\s+"published")/',
+            '"removed": true,$1',
+            $this->fixture('lemmy/comment-create.json'),
+        );
+        self::assertIsString($removed);
+
+        $published = $this->publishInThread('https://origin.example/u/bob', new MockResponse($removed));
+
+        self::assertNull($published->comment);
+        self::assertSame(self::PUBLISHED_ADDRESS, $published->address);
+    }
+
+    public function testACommentWithoutAThreadAnswersNoComment(): void
+    {
+        $http = new RoutedHttpClient([self::COMMENT => $this->created()]);
+
+        $published = $this->writer($http)->publish(
+            $this->account(),
+            $this->replying('42', null, new PostDraftModel('Hi')),
+        );
+
+        self::assertNull($published->comment);
+    }
+
+    private function publishInThread(string $authorUrl, MockResponse $answer): PublishedPostModel
+    {
+        $http = new RoutedHttpClient([self::COMMENT => $answer]);
+
+        return $this->writer($http)->publish(
+            $this->account(),
+            $this->replying('42', null, new PostDraftModel('A reply'))
+                ->withThread(new EntryThreadModel(null, $authorUrl)),
+        );
     }
 
     public function testAReplyToACommentNamesItsParent(): void
@@ -529,7 +592,12 @@ final class LemmyPostWriterTest extends TestCase
     {
         $lemmy = SocialApiWiring::lemmyAccountApi($http->client());
 
-        return new LemmyPostWriter($lemmy, new LemmyOwnPosts($lemmy), $clock ?? new MockClock(self::SENT_AT));
+        return new LemmyPostWriter(
+            $lemmy,
+            new LemmyOwnPosts($lemmy),
+            SocialApiWiring::commentBodyRenderer(),
+            $clock ?? new MockClock(self::SENT_AT),
+        );
     }
 
     private function created(): MockResponse

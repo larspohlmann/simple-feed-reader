@@ -9,8 +9,10 @@ use App\Enum\SocialNetwork;
 use App\Service\Social\Bluesky\BlueskyExternalEmbeds;
 use App\Service\Social\Bluesky\BlueskyFacets;
 use App\Service\Social\Bluesky\BlueskyPostKeys;
+use App\Service\Social\Bluesky\BlueskyPublishedReplies;
 use App\Service\Social\Bluesky\BlueskyRecords;
 use App\Service\Social\Bluesky\Model\BlueskyPostKeyModel;
+use App\Service\Social\Bluesky\Model\BlueskySentPostModel;
 use App\Service\Social\Bluesky\Support\BlueskyRecordUri;
 use App\Service\Social\Bluesky\Support\BlueskyStrongRef;
 use App\Service\Social\BlueskyPost\Support\AtPostUri;
@@ -39,6 +41,7 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
         private BlueskyFacets $facets,
         private BlueskyExternalEmbeds $externalEmbeds,
         private BlueskyPostKeys $postKeys,
+        private BlueskyPublishedReplies $publishedReplies,
     ) {
     }
 
@@ -55,15 +58,20 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
             ...$this->buildFacetsField($draft->text),
             ...(null === $draft->language ? [] : ['langs' => [$draft->language]]),
         ];
-        $uri = null === $draft->idempotencyKey
+        $sent = null === $draft->idempotencyKey
             ? $this->records->createPost($account, $fields(), null)
             : $this->publishedOnce(
                 $account,
                 $fields,
                 $this->postKeys->ensureRecordKey($account, $draft->idempotencyKey),
             );
+        $published = new PublishedPostModel($sent->uri, AtPostUri::webUrl($sent->uri));
+        if (null === $publication->thread) {
+            return $published;
+        }
+        $comment = $this->publishedReplies->findComment($sent, $publication->thread->postAddress);
 
-        return new PublishedPostModel($uri, AtPostUri::webUrl($uri));
+        return null === $comment ? $published : $published->withComment($comment);
     }
 
     public function delete(SocialAccount $account, string $postId): PostDeletion
@@ -77,8 +85,11 @@ final readonly class BlueskyPostWriter implements PostWriterInterface, PostDelet
      *
      * @param \Closure(): array<string, mixed> $fields
      */
-    private function publishedOnce(SocialAccount $account, \Closure $fields, BlueskyPostKeyModel $postKey): string
-    {
+    private function publishedOnce(
+        SocialAccount $account,
+        \Closure $fields,
+        BlueskyPostKeyModel $postKey,
+    ): BlueskySentPostModel {
         $existing = $postKey->seenBefore ? $this->records->findPost($account, $postKey->recordKey) : null;
         if (null !== $existing) {
             return $existing;

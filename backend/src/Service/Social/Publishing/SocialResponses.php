@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Service\Social\Publishing;
 
 use App\Entity\Entry;
+use App\Entity\SocialAccount;
 use App\Entity\User;
 use App\Service\Content\Comments\CommentsLoader;
 use App\Service\Library\Reading\EntryShareRecorder;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
 use App\Service\Social\Publishing\Model\ComposerContextModel;
 use App\Service\Social\Publishing\Model\ComposerKind;
+use App\Service\Social\Publishing\Model\EntryThreadModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
@@ -27,6 +29,8 @@ use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialTokenScopeMissingException;
 use App\Service\Social\Social\Model\SocialPostModel;
 use App\Service\Social\Social\SocialCountsCache;
+use App\Service\Social\Social\SocialPostAddresses;
+use App\Service\Social\Social\Support\OwnReplies;
 
 /** Opens the composer for the user's replies and quotes, and publishes them. */
 final readonly class SocialResponses
@@ -38,6 +42,7 @@ final readonly class SocialResponses
         private SocialCountsCache $countsCache,
         private CommentsLoader $comments,
         private EntryShareRecorder $shares,
+        private SocialPostAddresses $postAddresses,
     ) {
     }
 
@@ -82,13 +87,17 @@ final readonly class SocialResponses
     ): PublishedPostModel {
         self::guardResponseKind($kind);
         $post = $this->allowedTarget($user, $target, $kind);
-        $published = $this->writing->publish($post->account, self::buildResponse($publication, $kind, $post));
+        $response = self::buildResponse($publication, $kind, $post);
+        if (ComposerKind::Reply === $kind) {
+            $response = $response->withThread($this->buildThread($target->entry));
+        }
+        $published = $this->writing->publish($post->account, $response);
         $this->forgetWhatChanged($user, $target->entry);
         if (ComposerKind::Quote === $kind && null === $target->address) {
             $this->shares->record($user, $target->entry);
         }
 
-        return $published;
+        return self::withOwnComment($published, $post->account);
     }
 
     /** @throws SocialPostRefusedException */
@@ -107,6 +116,20 @@ final readonly class SocialResponses
         return ComposerKind::Quote === $kind
             ? $publication->withEmbed(new QuotedPostEmbedModel($post))
             : $publication->withReplyTo($post);
+    }
+
+    private function buildThread(Entry $entry): EntryThreadModel
+    {
+        return new EntryThreadModel($this->postAddresses->findPost($entry)?->address, $entry->getAuthorUrl());
+    }
+
+    private static function withOwnComment(PublishedPostModel $published, SocialAccount $account): PublishedPostModel
+    {
+        if (null === $published->comment) {
+            return $published;
+        }
+
+        return $published->withComment(OwnReplies::marked([$published->comment], [$account])[0]);
     }
 
     /** @throws SocialPostRefusedException when the author does not allow this kind of response to the post */

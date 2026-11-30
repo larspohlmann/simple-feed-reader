@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { anEntryComment } from '../../../../testing/entry-testing';
 import { LinkRequest, ComposeRequest, PostRequest, ResponseRequest } from './compose-request';
 import { ComposerContextDto, PostComposerSubjectDto, PublishedPostDto } from './composer-dto';
 import { ComposerApi } from './composer-api';
@@ -153,6 +154,19 @@ describe('ComposerLanes', () => {
       authorHandle: '@alice@mastodon.example',
       subject: QUOTED,
     });
+  });
+
+  it("carries the reply's comment the server answered", () => {
+    const comment = anEntryComment({ author: 'Alice' });
+    api.send.mockReturnValue(of({ address: 'https://x/9', url: null, comment }));
+    let sent: SentPost | undefined;
+
+    initialised()
+      .primary()
+      .send(DRAFT, 'Hi')
+      .subscribe((post) => (sent = post));
+
+    expect(sent?.comment).toBe(comment);
   });
 
   it('a failed send keeps sent null and sets sendError', () => {

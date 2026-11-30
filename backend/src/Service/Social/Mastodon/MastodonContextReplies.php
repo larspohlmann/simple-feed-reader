@@ -117,6 +117,19 @@ final readonly class MastodonContextReplies
         return $this->buildComment($status, self::parsePublishedAt($status), true);
     }
 
+    public function buildPublishedReply(JsonNodeModel $status, ?string $entryPostAddress): EntryCommentModel
+    {
+        $entryAuthor = null === $entryPostAddress
+            ? null
+            : MastodonStatusAddress::parseAddress($entryPostAddress)?->authorPrefix;
+
+        return $this->buildComment(
+            $status,
+            self::parsePublishedAt($status),
+            MastodonAuthor::isPostAuthor($status->node('account'), $entryAuthor),
+        );
+    }
+
     private static function parsePublishedAt(JsonNodeModel $status): ?\DateTimeImmutable
     {
         return DateParser::parse($status->string('created_at'));

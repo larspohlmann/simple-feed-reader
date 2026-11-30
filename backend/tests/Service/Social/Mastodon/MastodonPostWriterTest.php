@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Service\Social\Mastodon;
 
 use App\Service\Foundation\Json\Model\JsonNodeModel;
+use App\Service\Social\Mastodon\MastodonContextReplies;
 use App\Service\Social\Mastodon\MastodonPostWriter;
 use App\Service\Social\Publishing\Exception\SocialPostTooLongException;
+use App\Service\Social\Publishing\Model\EntryThreadModel;
 use App\Service\Social\Publishing\Model\PostDraftModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
@@ -31,6 +33,7 @@ final class MastodonPostWriterTest extends TestCase
     private const int MAX_CHARACTERS = 500;
     private const string REPLY_URI = 'https://mastodon.example/users/alice/statuses/120';
     private const string REPLY_URL = 'https://mastodon.example/@alice/120';
+    private const string ENTRY_POST = 'https://mastodon.example/@bob/100';
 
     public function testPublishesAStandaloneStatus(): void
     {
@@ -336,6 +339,51 @@ final class MastodonPostWriterTest extends TestCase
         );
     }
 
+    public function testAReplyInAThreadAnswersTheStatusAsItsComment(): void
+    {
+        $http = new RoutedHttpClient([self::STATUSES => self::publishedWithAuthor()]);
+
+        $published = $this->writer($http)->publish(
+            SocialAccounts::mastodon(),
+            self::replying(self::post(), new PostDraftModel('Hi'))
+                ->withThread(new EntryThreadModel(self::ENTRY_POST, null)),
+        );
+
+        $comment = $published->comment;
+        self::assertNotNull($comment);
+        self::assertSame('Alice', $comment->author->name);
+        self::assertSame('@alice@mastodon.example', $comment->author->handle);
+        self::assertSame('https://mastodon.example/@alice', $comment->author->profileUrl);
+        self::assertSame('https://mastodon.example/a.png', $comment->author->avatarUrl);
+        self::assertStringContainsString('href="https://x.test"', $comment->html);
+        self::assertFalse($comment->byEntryAuthor);
+    }
+
+    public function testAReplyUnderTheReadersOwnPostIsTheEntryAuthors(): void
+    {
+        $http = new RoutedHttpClient([self::STATUSES => self::publishedWithAuthor()]);
+
+        $published = $this->writer($http)->publish(
+            SocialAccounts::mastodon(),
+            self::replying(self::post(), new PostDraftModel('Hi'))
+                ->withThread(new EntryThreadModel(self::REPLY_URL, null)),
+        );
+
+        self::assertTrue($published->comment?->byEntryAuthor);
+    }
+
+    public function testAPostOutsideAThreadAnswersNoComment(): void
+    {
+        $http = new RoutedHttpClient([self::STATUSES => self::publishedWithAuthor()]);
+
+        $published = $this->writer($http)->publish(
+            SocialAccounts::mastodon(),
+            self::replying(self::post(), new PostDraftModel('Hi')),
+        );
+
+        self::assertNull($published->comment);
+    }
+
     public function testDeletingAStatusReportsWhetherMastodonStillHadIt(): void
     {
         $http = new RoutedHttpClient([
@@ -393,12 +441,30 @@ final class MastodonPostWriterTest extends TestCase
         return new MastodonPostWriter(
             SocialApiWiring::mastodonAccountApi($http->client()),
             SocialApiWiring::mastodonStatusLimit((new RoutedHttpClient([self::INSTANCE => $instance]))->client()),
+            new MastodonContextReplies(SocialApiWiring::commentBodyRenderer()),
         );
     }
 
     private static function post(): SocialPostModel
     {
         return SocialPostModel::onMastodon(SocialAccounts::mastodon(), '110');
+    }
+
+    private static function publishedWithAuthor(): MockResponse
+    {
+        return new MockResponse(json_encode([
+            'id' => '120',
+            'uri' => self::REPLY_URI,
+            'url' => self::REPLY_URL,
+            'created_at' => '2026-01-02T03:04:05.000Z',
+            'content' => '<p>Hi <a href="https://x.test">x</a></p>',
+            'account' => [
+                'acct' => 'alice',
+                'display_name' => 'Alice',
+                'url' => 'https://mastodon.example/@alice',
+                'avatar' => 'https://mastodon.example/a.png',
+            ],
+        ], \JSON_THROW_ON_ERROR));
     }
 
     private static function published(): MockResponse

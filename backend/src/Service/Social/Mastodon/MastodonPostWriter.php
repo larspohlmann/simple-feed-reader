@@ -37,6 +37,7 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
     public function __construct(
         private MastodonAccountApi $mastodon,
         private MastodonStatusLimit $statusLimit,
+        private MastodonContextReplies $replies,
     ) {
     }
 
@@ -56,7 +57,11 @@ final readonly class MastodonPostWriter implements PostWriterInterface, PostDele
             ?? AbsoluteHttpUrl::keepIfAbsolute($status->string('url'))
             ?? throw new SocialNetworkUnreachableException('Mastodon took the post but named no address for it.');
 
-        return new PublishedPostModel($address, AbsoluteHttpUrl::keepIfAbsolute($status->string('url')));
+        $published = new PublishedPostModel($address, AbsoluteHttpUrl::keepIfAbsolute($status->string('url')));
+
+        return null === $publication->thread
+            ? $published
+            : $published->withComment($this->replies->buildPublishedReply($status, $publication->thread->postAddress));
     }
 
     public function delete(SocialAccount $account, string $postId): PostDeletion

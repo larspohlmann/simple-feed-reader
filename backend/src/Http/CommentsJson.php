@@ -34,7 +34,7 @@ final readonly class CommentsJson
     }
 
     /** @return array<string, mixed> */
-    private function comment(EntryCommentModel $comment): array
+    public function comment(EntryCommentModel $comment): array
     {
         return [
             'author' => $comment->author->name,

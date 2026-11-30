@@ -36,11 +36,7 @@ final class MastodonContextRepliesTest extends TestCase
 
     public function testASelfReplyRendersLikeItsThreadComment(): void
     {
-        $descendants = JsonNodeModel::fromValue(json_decode($this->fixture(self::CONTEXT), true))->nodes('descendants');
-        $status = array_values(array_filter(
-            $descendants,
-            static fn (JsonNodeModel $candidate): bool => $candidate->string('id') === '201',
-        ))[0];
+        $status = $this->contextStatus('201');
         $reader = new MastodonContextReplies(SocialApiWiring::commentBodyRenderer());
         $node = $this->replies()[0]->replies[0];
 
@@ -48,6 +44,32 @@ final class MastodonContextRepliesTest extends TestCase
 
         self::assertEquals($node->comment(), $selfReply);
         self::assertTrue($selfReply->byEntryAuthor);
+    }
+
+    public function testAPublishedReplyRendersLikeItsThreadComment(): void
+    {
+        $reader = new MastodonContextReplies(SocialApiWiring::commentBodyRenderer());
+        $node = $this->replies()[0]->replies[0];
+
+        $published = $reader->buildPublishedReply($this->contextStatus('201'), self::POST);
+
+        self::assertEquals($node->comment(), $published);
+    }
+
+    public function testAPublishedReplyBySomeoneElseThanTheEntrysAuthorIsNotMarkedSo(): void
+    {
+        $reader = new MastodonContextReplies(SocialApiWiring::commentBodyRenderer());
+
+        $published = $reader->buildPublishedReply($this->contextStatus('200'), self::POST);
+
+        self::assertFalse($published->byEntryAuthor);
+    }
+
+    public function testAPublishedReplyWithoutAnEntryPostIsNotTheEntryAuthors(): void
+    {
+        $reader = new MastodonContextReplies(SocialApiWiring::commentBodyRenderer());
+
+        self::assertFalse($reader->buildPublishedReply($this->contextStatus('201'), null)->byEntryAuthor);
     }
 
     public function testAReplyIsThePostALikeGoesTo(): void
@@ -271,6 +293,16 @@ final class MastodonContextRepliesTest extends TestCase
         $this->expectException(CommentsUnavailableException::class);
 
         $this->replies('{"descendants":[]},"postId":"999"');
+    }
+
+    private function contextStatus(string $id): JsonNodeModel
+    {
+        $descendants = JsonNodeModel::fromValue(json_decode($this->fixture(self::CONTEXT), true))->nodes('descendants');
+
+        return array_values(array_filter(
+            $descendants,
+            static fn (JsonNodeModel $candidate): bool => $candidate->string('id') === $id,
+        ))[0];
     }
 
     /** @return list<ReplyNode> */

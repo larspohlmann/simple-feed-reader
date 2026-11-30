@@ -6,6 +6,7 @@ namespace App\Tests\Support;
 
 use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
+use App\Service\Content\Comments\Model\EntryCommentModel;
 use App\Service\Social\Publishing\Model\PostEmbed\LinkEmbedModel;
 use App\Service\Social\Publishing\Model\PostEmbed\QuotedPostEmbedModel;
 use App\Service\Social\Publishing\Model\PublicationModel;
@@ -38,7 +39,11 @@ final class FakeMastodonNetwork implements
     /** @var list<?int> the account behind each resolve and unlike, in order */
     public array $actingAccountIds = [];
 
+    public ?PublicationModel $lastPublication = null;
+
     private ?\Throwable $failure = null;
+
+    private ?EntryCommentModel $comment = null;
 
     private ?SocialCountsModel $counts = null;
 
@@ -68,6 +73,11 @@ final class FakeMastodonNetwork implements
     public function failWith(\Throwable $failure): void
     {
         $this->failure = $failure;
+    }
+
+    public function answersWithComment(EntryCommentModel $comment): void
+    {
+        $this->comment = $comment;
     }
 
     public function knowsCounts(SocialCountsModel $counts): void
@@ -146,9 +156,13 @@ final class FakeMastodonNetwork implements
 
     public function publish(SocialAccount $account, PublicationModel $publication): PublishedPostModel
     {
+        $this->lastPublication = $publication;
         $this->record(self::formatCall($publication) . ' ' . $publication->draft->text);
+        $published = new PublishedPostModel(self::REPLY_URI, self::REPLY_URI);
 
-        return new PublishedPostModel(self::REPLY_URI, self::REPLY_URI);
+        return null !== $this->comment && null !== $publication->thread
+            ? $published->withComment($this->comment)
+            : $published;
     }
 
     private static function formatCall(PublicationModel $publication): string

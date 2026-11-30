@@ -73,6 +73,33 @@ final class BlueskyThreadRepliesTest extends TestCase
         self::assertTrue($selfReply->byEntryAuthor);
     }
 
+    public function testAPublishedReplyRendersLikeItsThreadComment(): void
+    {
+        $contents = $this->fixture('Bluesky/self-thread-replies.json');
+        $thread = JsonNodeModel::fromValue(json_decode($contents, true))->node('thread');
+        $reader = new BlueskyThreadReplies(new PostEmbedRenderer(), SocialApiWiring::commentBodyRenderer());
+        $postAddress = $thread->node('post')->string('uri') ?? '';
+        $node = $reader->parseReplies($postAddress, $contents)[0];
+
+        self::assertEquals(
+            $node->comment(),
+            $reader->buildPublishedReply($thread->nodes('replies')[0]->node('post'), $postAddress),
+        );
+    }
+
+    public function testAPublishedReplyNamesTheEntryAuthorByTheEntrysPostOnly(): void
+    {
+        $reader = new BlueskyThreadReplies(new PostEmbedRenderer(), SocialApiWiring::commentBodyRenderer());
+        $post = JsonNodeModel::fromValue(self::replyBy('did:plc:alice', [])['post']);
+
+        $byAlice = $reader->buildPublishedReply($post, 'at://did:plc:alice/app.bsky.feed.post/3own');
+        $byBob = $reader->buildPublishedReply($post, 'at://did:plc:bob/app.bsky.feed.post/3own');
+
+        self::assertTrue($byAlice->byEntryAuthor);
+        self::assertFalse($byBob->byEntryAuthor);
+        self::assertFalse($reader->buildPublishedReply($post, null)->byEntryAuthor);
+    }
+
     public function testAReplyNamesItsAuthor(): void
     {
         $author = $this->replies()[0]->comment()->author;
