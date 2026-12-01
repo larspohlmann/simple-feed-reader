@@ -691,6 +691,11 @@ final class AccountRestorerTest extends DbTestCase
         );
         self::assertSame($sourceRows['entry']->getGuid(), $targetRows['entry']->getGuid());
         self::assertSame($sourceRows['entry']->getUrl(), $targetRows['entry']->getUrl());
+        self::assertNotNull($sourceRows['entry']->getLocation()->getArticleHash());
+        self::assertSame(
+            $sourceRows['entry']->getLocation()->getArticleHash(),
+            $targetRows['entry']->getLocation()->getArticleHash(),
+        );
         self::assertSame($sourceRows['entry']->getTitle(), $targetRows['entry']->getTitle());
         self::assertSame($sourceRows['entry']->getAuthor(), $targetRows['entry']->getAuthor());
         self::assertNotNull($sourceRows['entry']->getAuthorUrl());

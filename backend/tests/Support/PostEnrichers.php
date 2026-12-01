@@ -105,7 +105,11 @@ final class PostEnrichers
 
     public static function entryLinks(EntityManagerInterface $entityManager): EntryLinks
     {
-        return new EntryLinks(self::sharedLinkWriter($entityManager), self::linkCards($entityManager));
+        return new EntryLinks(
+            self::sharedLinkWriter($entityManager),
+            self::linkCards($entityManager),
+            self::linkResolutions($entityManager),
+        );
     }
 
     public static function sharedLinkWriter(

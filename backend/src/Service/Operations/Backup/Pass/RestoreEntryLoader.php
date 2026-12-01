@@ -188,6 +188,7 @@ final class RestoreEntryLoader
             $this->inserter->insert($target->feedId, $fresh, $linkIdsByUrl);
             $createdIds = $this->recordCreatedIds($target, $fresh);
             $this->inserter->insertLinkCards($createdIds, $fresh, $linkIdsByUrl);
+            $this->inserter->keyArticles(array_values($createdIds));
             $this->inserter->insertOrigins($createdIds, $fresh, $this->bufferedFeedUrl);
         } catch (DbalException $exception) {
             throw BackupLoadFailedException::duringEntries($exception);
