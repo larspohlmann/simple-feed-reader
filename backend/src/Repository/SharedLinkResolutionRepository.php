@@ -46,7 +46,10 @@ final class SharedLinkResolutionRepository extends ServiceEntityRepository
     public function resolveLandingHash(SharedLink $link): string
     {
         $linkId = $link->getId();
-        $landingHash = $linkId === null ? false : $this->getEntityManager()->getConnection()->fetchOne(
+        if ($linkId === null) {
+            return $link->getUrlHash();
+        }
+        $landingHash = $this->getEntityManager()->getConnection()->fetchOne(
             'SELECT resolved_url_hash FROM shared_link_resolution WHERE shared_link_id = ?',
             [$linkId],
         );
