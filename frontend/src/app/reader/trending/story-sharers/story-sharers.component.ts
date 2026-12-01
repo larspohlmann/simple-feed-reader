@@ -13,6 +13,12 @@ import { StoryArticleDto } from '../trending.models';
 /** The sharers a row shows before its "+N" pill. */
 export const SHOWN_SHARERS = 3;
 
+/** A Your stream row as the article its folded posts share (#2698); null when none shares it. */
+export function sharedArticle(entry: EntryDto): StoryArticleDto | null {
+  const shares = entry.shares ?? [];
+  return shares.length > 0 ? { ...entry, shares } : null;
+}
+
 interface Sharer {
   share: EntryDto;
   name: string;

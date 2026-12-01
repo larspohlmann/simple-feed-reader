@@ -45,17 +45,22 @@ export function measureEntries(scroller: HTMLElement): MeasuredEntry[] {
   }));
 }
 
-/** The ids plus the hidden duplicate copies folded under each row
- *  (EntryDto.duplicates), which share the row but carry their own state. */
+/** The ids plus the entries folded under each row — its duplicate copies (EntryDto.duplicates), then the posts
+ *  sharing its article (EntryDto.shares) — which share the row but carry their own state. */
 export function withHiddenDuplicates(
   ids: number[],
-  entries: readonly { id: number; duplicates?: readonly { id: number }[] }[],
+  entries: readonly {
+    id: number;
+    duplicates?: readonly { id: number }[];
+    shares?: readonly { id: number }[];
+  }[],
 ): number[] {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const out: number[] = [];
   for (const id of ids) {
     out.push(id);
-    for (const duplicate of byId.get(id)?.duplicates ?? []) out.push(duplicate.id);
+    const row = byId.get(id);
+    for (const folded of [...(row?.duplicates ?? []), ...(row?.shares ?? [])]) out.push(folded.id);
   }
   return out;
 }

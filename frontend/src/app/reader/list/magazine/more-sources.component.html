@@ -1,5 +1,10 @@
 @if (story(); as story) {
   <app-story-sources [story]="story" />
-} @else if (hasDuplicates()) {
-  <app-entry-duplicates [entry]="entry()" />
+} @else {
+  @if (shared(); as shared) {
+    <app-story-sharers [article]="shared" />
+  }
+  @if (hasDuplicates()) {
+    <app-entry-duplicates [entry]="entry()" />
+  }
 }

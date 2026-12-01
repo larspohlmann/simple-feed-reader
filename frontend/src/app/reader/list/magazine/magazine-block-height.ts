@@ -51,8 +51,8 @@ const LINK_CARD = {
 const GRID_RATIO = 16 / 9;
 
 /**
- * The sharer pills under a Trending article posts share (#2229), source-pill sized with the phone's wider row gap
- * (#2271): two pills fit a row, a third wraps. The mini cards' pills stay folded.
+ * The sharer pills under a Trending article posts share (#2229) or a Your stream row (#2698), source-pill sized
+ * with the phone's wider row gap (#2271): two pills fit a row, a third wraps. The mini cards' pills stay folded.
  */
 export const STORY_SHARERS_ROW = { height: 19, gap: 12, pillsPerRow: 2 } as const;
 
@@ -61,11 +61,12 @@ export function blockHeight(
   entry: EntryDto,
   story: TrendingStoryDto | null,
 ): number {
-  return ownHeight(kind, entry) + storySharersHeight(story);
+  const shares = story ? leadOf(story).shares : (entry.shares ?? []);
+  return ownHeight(kind, entry) + storySharersHeight(shares.length);
 }
 
-function storySharersHeight(story: TrendingStoryDto | null): number {
-  const sharers = story ? Math.min(leadOf(story).shares.length, SHOWN_SHARERS) : 0;
+function storySharersHeight(shareCount: number): number {
+  const sharers = Math.min(shareCount, SHOWN_SHARERS);
   const rows = Math.ceil(sharers / STORY_SHARERS_ROW.pillsPerRow);
   return rows === 0 ? 0 : rows * STORY_SHARERS_ROW.height + (rows - 1) * STORY_SHARERS_ROW.gap;
 }

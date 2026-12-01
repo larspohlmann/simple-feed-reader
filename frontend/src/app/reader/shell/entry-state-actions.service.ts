@@ -28,6 +28,7 @@ import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
 import { LabelChange, withLabelChange } from '../state/in-flight-label-changes';
 import { Problem, parseProblem } from '../../core/problem';
+import { ReaderApi } from '../reader-api';
 
 /** A row's or the open article's actions, on the list on screen they belong to (#2329). */
 @Injectable()
@@ -36,6 +37,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly route = inject(ActivatedRoute);
   private readonly list = injectListOnScreen();
   private readonly rows = inject(EntryRowCache);
+  private readonly api = inject(ReaderApi);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly labels = inject(LabelsStore);
@@ -244,8 +246,23 @@ export class EntryStateActions implements EntryActionHandler {
   }
 
   private saveState(entry: EntryDto, patch: EntryStatePatch, outcome: StateSaveOutcome): void {
-    const move = this.buildMarkMove(entry, localStatePatch(patch), outcome);
+    const local = localStatePatch(patch);
+    const move = this.buildMarkMove(entry, local, outcome);
     this.list().entries.setState(entry.id, patch, move);
+    if (local.isHidden === true) this.readShares(entry);
+  }
+
+  /** The posts folded under a read row are read with it; marking the row unread leaves them as they are (#2698). */
+  private readShares(entry: EntryDto): void {
+    const ids = (entry.shares ?? []).filter((share) => !share.isHidden).map((share) => share.id);
+    if (ids.length === 0) return;
+    this.api.markEntriesRead(ids).subscribe({
+      next: () => {
+        this.rows.markHiddenLocally(ids);
+        this.subscriptions.reloadCountsQuietly();
+      },
+      error: (error: HttpErrorResponse) => this.toast.showProblem(parseProblem(error)),
+    });
   }
 }
 

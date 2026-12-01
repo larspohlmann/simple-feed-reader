@@ -45,6 +45,7 @@ interface Collaborators {
   toast?: object;
   rows?: object;
   labels?: object;
+  api?: object;
 }
 
 /** The list on screen lists what the route names; a spec's route state gives its selection. */
@@ -59,6 +60,7 @@ function createActions(collaborators: Collaborators): EntryStateActions {
     providers: [
       EntryStateActions,
       { provide: EntryRowCache, useValue: collaborators.rows ?? {} },
+      { provide: ReaderApi, useValue: collaborators.api ?? {} },
       { provide: LabelsStore, useValue: collaborators.labels ?? { reload: jest.fn() } },
       provideRouter([]),
       ...provideRouteListForTest(collaborators.entries, selectionOf(collaborators.routeState)),
@@ -96,6 +98,7 @@ describe('EntryStateActions liking (#1600)', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        { provide: ReaderApi, useValue: {} },
         EntryStateActions,
         provideRouter([]),
         ...provideRouteListForTest({}, selection),
@@ -205,6 +208,7 @@ describe('EntryStateActions opening', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        { provide: ReaderApi, useValue: {} },
         EntryStateActions,
         { provide: EntryRowCache, useValue: {} },
         provideRouter([]),
@@ -317,6 +321,91 @@ describe('EntryStateActions reading counts (#1679)', () => {
     outcome().onSaved?.();
 
     expect(reloadCountsQuietly).not.toHaveBeenCalled();
+  });
+});
+
+describe("EntryStateActions reading a row's shares with it (#2698)", () => {
+  const markEntriesRead = jest.fn<Observable<void>, [number[]]>(() => of(undefined));
+  const markHiddenLocally = jest.fn();
+  const reloadCountsQuietly = jest.fn();
+  const showProblem = jest.fn();
+  const openEntryId = signal<number | null>(null);
+  const openEntry = signal<EntryDto | null>(null);
+  let actions: EntryStateActions;
+
+  const unreadShare = anEntry({ id: 7 });
+  const readShare = anEntry({ id: 8, isHidden: true });
+
+  beforeEach(() => {
+    [markEntriesRead, markHiddenLocally, reloadCountsQuietly, showProblem].forEach((spy) =>
+      spy.mockClear(),
+    );
+    markEntriesRead.mockImplementation(() => of(undefined));
+    openEntryId.set(null);
+    openEntry.set(null);
+    actions = createActions({
+      entries: { setState: jest.fn() },
+      subscriptions: {
+        bumpCount: jest.fn(),
+        markArticleRead: jest.fn(),
+        markArticleUnread: jest.fn(),
+        reloadCountsQuietly,
+      },
+      savedSearches: { markEntryRead: jest.fn(), markEntryUnread: jest.fn() },
+      routeState: { openEntryId, openEntry, selection: () => ({ kind: 'all' }) },
+      rows: { markHiddenLocally },
+      api: { markEntriesRead },
+      toast: { showProblem },
+    });
+  });
+
+  const open = (entry: EntryDto) => {
+    openEntry.set(entry);
+    openEntryId.set(entry.id);
+    TestBed.tick();
+  };
+
+  it('reads the unread shares once the row is opened, then shows them read', () => {
+    open(anEntry({ id: 1, shares: [unreadShare, readShare] }));
+
+    expect(markEntriesRead).toHaveBeenCalledTimes(1);
+    expect(markEntriesRead).toHaveBeenCalledWith([7]);
+    expect(markHiddenLocally).toHaveBeenCalledWith([7]);
+    expect(markEntriesRead.mock.invocationCallOrder[0]).toBeLessThan(
+      markHiddenLocally.mock.invocationCallOrder[0],
+    );
+    expect(reloadCountsQuietly).toHaveBeenCalled();
+  });
+
+  it('reads the unread shares when the row is ticked read', () => {
+    actions.toggleRead(anEntry({ id: 1, shares: [unreadShare] }));
+
+    expect(markEntriesRead).toHaveBeenCalledWith([7]);
+  });
+
+  it('asks nothing for a row without shares, or whose shares are all read', () => {
+    open(anEntry({ id: 1 }));
+    actions.toggleRead(anEntry({ id: 2, shares: [readShare] }));
+
+    expect(markEntriesRead).not.toHaveBeenCalled();
+    expect(markHiddenLocally).not.toHaveBeenCalled();
+  });
+
+  it('leaves the shares as they are when the row is marked unread', () => {
+    actions.toggleRead(anEntry({ id: 1, isViewed: true, isHidden: true, shares: [unreadShare] }));
+
+    expect(markEntriesRead).not.toHaveBeenCalled();
+  });
+
+  it('toasts the problem and shows nothing read when reading the shares fails', () => {
+    markEntriesRead.mockImplementation(() =>
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+
+    actions.toggleRead(anEntry({ id: 1, shares: [unreadShare] }));
+
+    expect(showProblem).toHaveBeenCalledWith(expect.objectContaining({ status: 500 }));
+    expect(markHiddenLocally).not.toHaveBeenCalled();
   });
 });
 
@@ -454,6 +543,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        { provide: ReaderApi, useValue: {} },
         EntryStateActions,
         { provide: EntryRowCache, useValue: {} },
         provideRouter([]),
@@ -516,6 +606,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        { provide: ReaderApi, useValue: {} },
         EntryStateActions,
         { provide: EntryRowCache, useValue: {} },
         provideRouter([]),
@@ -579,6 +670,7 @@ describe('EntryStateActions voting (#2218)', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        { provide: ReaderApi, useValue: {} },
         EntryStateActions,
         provideRouter([]),
         ...provideRouteListForTest({}, selection),

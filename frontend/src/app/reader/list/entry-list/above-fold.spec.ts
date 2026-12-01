@@ -1,4 +1,4 @@
-import { entriesAboveFold, foldedGroupTailsAbove } from './above-fold';
+import { entriesAboveFold, foldedGroupTailsAbove, withHiddenDuplicates } from './above-fold';
 
 describe('entriesAboveFold', () => {
   const items = [
@@ -50,5 +50,17 @@ describe('foldedGroupTailsAbove', () => {
     const above = new Set([1, 2, 3, 7]);
     const measured = new Set([1, 2, 3, 7]);
     expect(foldedGroupTailsAbove(above, measured, [group, other])).toEqual([4, 5, 6, 8]);
+  });
+});
+
+describe('withHiddenDuplicates', () => {
+  it("adds a row's folded shares after its duplicates (#2698)", () => {
+    expect(
+      withHiddenDuplicates([1], [{ id: 1, duplicates: [{ id: 4 }], shares: [{ id: 7 }] }]),
+    ).toEqual([1, 4, 7]);
+  });
+
+  it('adds the shares of a row without duplicates', () => {
+    expect(withHiddenDuplicates([1], [{ id: 1, shares: [{ id: 7 }] }])).toEqual([1, 7]);
   });
 });
