@@ -17,6 +17,7 @@ use App\Repository\EntryListSort;
 use App\Repository\YourStreamEntryRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\QueryRecorder;
 
 final class YourStreamEntryRepositoryTest extends DbTestCase
 {
@@ -103,6 +104,47 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         );
     }
 
+    public function testASubscribedPostOutsideTheStreamIsNoShare(): void
+    {
+        [, $mastodonPost, $blueskyPost] = $this->persistTheYagerCase();
+        $this->post($this->mastodonFeed(), '2026-11-27T08:00:00Z', 'https://example.com/2026/yager');
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame(
+            [$blueskyPost->requireId(), $mastodonPost->requireId()],
+            EntryListRow::collectEntryIds($rows[0]->shares),
+        );
+    }
+
+    public function testSharesPublishedTogetherComeInIdOrder(): void
+    {
+        $url = 'https://example.com/2026/together';
+        $lower = $this->memberPost($this->mastodonFeed(), '2026-11-27T08:00:00Z', $url);
+        $higher = $this->memberPost($this->blueskyFeed(), '2026-11-27T08:00:00Z', $url);
+        $this->member($this->firstFeed, $url, '2026-11-27T09:00:00Z');
+        $this->entityManager->flush();
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame(
+            [$lower->requireId(), $higher->requireId()],
+            EntryListRow::collectEntryIds($rows[0]->shares),
+        );
+    }
+
+    public function testTheSharesLookupForcesTheArticleHashIndex(): void
+    {
+        $this->persistTheYagerCase();
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertCount(1, $recorder->queriesMatching(' idx_entry_article_hash)'));
+    }
+
     public function testAPageStaysFullAndNoFoldedPostTurnsUpLater(): void
     {
         $articles = [];
@@ -182,14 +224,22 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
 
     private function memberPost(Feed $feed, string $publishedAt, string $articleUrl): Entry
     {
+        $post = $this->post($feed, $publishedAt, $articleUrl);
+        $this->entityManager->persist(
+            new YourStreamEntry($this->user, $post, new \DateTimeImmutable('2026-11-27 09:00:00'), 1.0, 'stem'),
+        );
+        $this->entityManager->flush();
+
+        return $post;
+    }
+
+    private function post(Feed $feed, string $publishedAt, string $articleUrl): Entry
+    {
         $published = new \DateTimeImmutable($publishedAt);
         $post = new Entry($feed, 'post-' . uniqid('', true), null, 'Post', $published, $published);
         $post->setPublishedAt($published);
         $post->getLocation()->setArticleHash(hash('sha256', $articleUrl));
         $this->entityManager->persist($post);
-        $this->entityManager->persist(
-            new YourStreamEntry($this->user, $post, new \DateTimeImmutable('2026-11-27 09:00:00'), 1.0, 'stem'),
-        );
         $this->entityManager->flush();
 
         return $post;

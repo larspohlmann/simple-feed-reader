@@ -88,6 +88,7 @@ final readonly class EntryDuplicateAttacher
             ->orderBy('e.dates.publishedAt', 'ASC')
             ->addOrderBy('e.id', 'ASC')
             ->getQuery();
+        EntryPlanHintWalker::apply($query, EntryPlanHint::ArticleShareLookup);
         $sharesByHash = $this->groupCopies($query, self::readArticleHash(...));
 
         return array_map(
