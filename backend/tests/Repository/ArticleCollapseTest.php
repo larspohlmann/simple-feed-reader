@@ -55,7 +55,7 @@ final class ArticleCollapseTest extends DbTestCase
         self::assertSame([$later->getId(), $earlier->getId()], $this->listIds($this->foldingScope()));
     }
 
-    public function testAPostStaysWhenItsKeyedCrossPostFoldsUnderAnUnkeyedOne(): void
+    public function testAStrangersPostStaysWhenAKeyedCrossPostFoldsUnderAnUnkeyedOne(): void
     {
         $unkeyedOriginal = $this->persistPost($this->bluesky, '2026-11-14T09:59:00Z', null);
         $keyedCrossPost = $this->persistPost($this->mastodon, '2026-11-14T10:00:00Z', 'shared-article');
@@ -70,7 +70,7 @@ final class ArticleCollapseTest extends DbTestCase
         );
     }
 
-    public function testAPostStaysWhenItsKeyedItemCopyFoldsUnderAnUnkeyedOne(): void
+    public function testAStrangersPostStaysWhenAKeyedItemCopyFoldsUnderAnUnkeyedOne(): void
     {
         $unkeyedCopy = $this->persistPost($this->mastodon, '2026-11-14T10:00:00Z', null);
         $keyedCopy = $this->persistPost($this->otherMastodon, '2026-11-14T10:00:00Z', 'shared-article');
