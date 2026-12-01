@@ -59,6 +59,12 @@ describe('withoutLinks', () => {
     expect(withoutLinks(text)).toBe(expected);
   });
 
+  it('keeps the line breaks between paragraphs and drops a line that held only a link', () => {
+    expect(withoutLinks('First line https://a.test/x\nhttps://a.test/y\n  Second  line')).toBe(
+      'First line\nSecond line',
+    );
+  });
+
   it('keeps a dotted word without a path', () => {
     expect(withoutLinks('Built with Node.js')).toBe('Built with Node.js');
   });

@@ -23,9 +23,17 @@ export function entryDisplayTitle(entry: Pick<EntryDto, 'title' | 'source' | 'po
 
 const LINK_TOKEN = /^(?:https?:\/\/\S*|(?:[\w-]+\.)+[a-z]{2,}\/\S*)$/i;
 
-/** The text without its links, full, shortened or cut off by the excerpt. */
+/** The text without its links, full, shortened or cut off by the excerpt; its line breaks stay. */
 export function withoutLinks(text: string): string {
   return text
+    .split('\n')
+    .map(lineWithoutLinks)
+    .filter((line) => line !== '')
+    .join('\n');
+}
+
+function lineWithoutLinks(line: string): string {
+  return line
     .split(/\s+/)
     .filter((word) => word !== '' && !LINK_TOKEN.test(word))
     .join(' ');
