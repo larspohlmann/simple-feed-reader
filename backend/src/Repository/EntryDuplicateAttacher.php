@@ -76,6 +76,9 @@ final readonly class EntryDuplicateAttacher
      */
     public function attachFoldedShares(array $survivors, CollapseScope $scope, int $userId): array
     {
+        if (!$scope->foldsArticles) {
+            return $survivors;
+        }
         $articleHashes = self::collectKeys($survivors, self::readOutletArticleHash(...));
         if ($articleHashes === []) {
             return $survivors;

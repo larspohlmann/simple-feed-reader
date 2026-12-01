@@ -11,6 +11,8 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
 use App\Pagination\EntryCursor;
+use App\Repository\CollapseScope;
+use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListPage;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
@@ -127,6 +129,23 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
 
         self::assertSame([$later->requireId(), $earliest->requireId()], EntryListRow::collectEntryIds($rows));
         self::assertSame([[], []], [$rows[0]->foldedShares, $rows[1]->foldedShares]);
+    }
+
+    public function testAScopeThatDoesNotFoldArticlesLeavesTheSurvivorsUntouched(): void
+    {
+        $this->persistTheYagerCase();
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+        $attacher = self::getContainer()->get(EntryDuplicateAttacher::class);
+        self::assertInstanceOf(EntryDuplicateAttacher::class, $attacher);
+
+        $attached = $attacher->attachFoldedShares(
+            $rows,
+            CollapseScope::fromScope(static function (): void {
+            }),
+            $this->user->requireId(),
+        );
+
+        self::assertSame($rows, $attached);
     }
 
     public function testSharesPublishedTogetherComeHigherIdFirst(): void
