@@ -12,8 +12,11 @@ final readonly class CollapseScope
      * @param \Closure(QueryBuilder, EntryAliases): void $copies
      * @param \Closure(QueryBuilder, EntryAliases): void $crossPosts
      */
-    private function __construct(public \Closure $copies, public \Closure $crossPosts)
-    {
+    private function __construct(
+        public \Closure $copies,
+        public \Closure $crossPosts,
+        public bool $foldsArticles = false,
+    ) {
     }
 
     /**
@@ -33,5 +36,11 @@ final readonly class CollapseScope
     public static function fromScopes(callable $applyCopyScope, callable $applyCrossPostScope): self
     {
         return new self($applyCopyScope(...), $applyCrossPostScope(...));
+    }
+
+    #[\NoDiscard]
+    public function withArticleFold(): self
+    {
+        return clone($this, ['foldsArticles' => true]);
     }
 }

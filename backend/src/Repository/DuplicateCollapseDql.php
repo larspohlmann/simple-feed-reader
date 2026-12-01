@@ -36,12 +36,19 @@ final readonly class DuplicateCollapseDql
             'e.canonicalItem',
             $this->buildEarlierCopyDql('canonicalItem', EntryAliases::itemCollapse(), $scope->copies),
         );
-        $item = self::resolveItemAlias($qb);
+        $item = self::resolveJoinAlias($qb, 'e.canonicalItem', 'collapseItem');
         self::hideWhenEarlierExists(
             $qb,
             $item . '.crossPostHash',
             $this->buildEarlierCrossPostDql($item, $scope->crossPosts),
         );
+        if ($scope->foldsArticles) {
+            self::hideWhenEarlierExists(
+                $qb,
+                'e.location.articleHash',
+                $this->buildBetterArticleDql(self::resolveJoinAlias($qb, 'e.feed', 'collapseFeed'), $scope->copies),
+            );
+        }
         $qb->setParameter('user', $userId);
     }
 
@@ -50,18 +57,18 @@ final readonly class DuplicateCollapseDql
         $qb->andWhere(\sprintf('%s IS NULL OR NOT EXISTS (%s)', $key, $earlierDql));
     }
 
-    private static function resolveItemAlias(QueryBuilder $qb): string
+    private static function resolveJoinAlias(QueryBuilder $qb, string $association, string $fallbackAlias): string
     {
         /** @var array<string, list<Join>> $joins */
         $joins = $qb->getDQLPart('join');
         foreach ($joins['e'] ?? [] as $join) {
-            if ($join->getJoin() === 'e.canonicalItem' && $join->getAlias() !== null) {
+            if ($join->getJoin() === $association && $join->getAlias() !== null) {
                 return $join->getAlias();
             }
         }
-        $qb->leftJoin('e.canonicalItem', 'collapseItem');
+        $qb->leftJoin($association, $fallbackAlias);
 
-        return 'collapseItem';
+        return $fallbackAlias;
     }
 
     /**
@@ -94,6 +101,32 @@ final readonly class DuplicateCollapseDql
                 '%1$s.dates.publishedAt < e.dates.publishedAt'
                 . ' OR (%1$s.dates.publishedAt = e.dates.publishedAt AND %1$s.id < e.id)',
                 $earlier,
+            ));
+        $applyScope($inner, $aliases);
+
+        return $inner->getDQL();
+    }
+
+    /**
+     * An outlet's copy beats a post, the lowest id beats another outlet, and the earliest-published beats another post.
+     *
+     * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
+     */
+    private function buildBetterArticleDql(string $outerFeed, \Closure $applyScope): string
+    {
+        $aliases = EntryAliases::articleCollapse();
+        $better = $aliases->entry;
+        $inner = $this->buildSubscribedEntryQuery($aliases)
+            ->join(\sprintf('%s.feed', $better), 'articleFeed')
+            ->andWhere(\sprintf('%s.location.articleHash = e.location.articleHash', $better))
+            ->andWhere(\sprintf(
+                '(articleFeed.network IS NULL AND %2$s.network IS NOT NULL)'
+                . ' OR (articleFeed.network IS NULL AND %2$s.network IS NULL AND %1$s.id < e.id)'
+                . ' OR (articleFeed.network IS NOT NULL AND %2$s.network IS NOT NULL'
+                . ' AND (%1$s.dates.publishedAt < e.dates.publishedAt'
+                . ' OR (%1$s.dates.publishedAt = e.dates.publishedAt AND %1$s.id < e.id)))',
+                $better,
+                $outerFeed,
             ));
         $applyScope($inner, $aliases);
 
