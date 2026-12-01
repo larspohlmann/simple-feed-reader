@@ -1,4 +1,4 @@
-<app-story-sharers [article]="leadOf(story())" />
+<app-story-sharers [shares]="leadOf(story()).shares" />
 @if (copies().length) {
   <div class="more-sources">
     <button
@@ -40,7 +40,7 @@
                 <ng-container *ngTemplateOutlet="face; context: { $implicit: source }" />
               </button>
             }
-            <app-story-sharers [article]="source.copy" />
+            <app-story-sharers [shares]="source.copy.shares" />
           </div>
         }
       </div>

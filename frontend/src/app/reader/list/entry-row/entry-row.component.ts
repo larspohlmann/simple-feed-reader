@@ -27,10 +27,7 @@ import { ThreadLineComponent } from '../../../shared/thread-line/thread-line.com
 import { ThreadLinePostComponent } from '../../../shared/thread-line/thread-line-post.component';
 import { ThreadCountComponent } from '../../../shared/thread-line/thread-count.component';
 import { showsUnreadMark } from '../../trending/story';
-import {
-  StorySharersComponent,
-  sharedArticle,
-} from '../../trending/story-sharers/story-sharers.component';
+import { StorySharersComponent } from '../../trending/story-sharers/story-sharers.component';
 import { injectStory } from '../../trending/story-context';
 
 @Component({
@@ -84,7 +81,6 @@ export class EntryRowComponent {
   readonly isPost = computed(() => isPost(this.entry()));
   readonly headline = computed(() => entryHeadline(this.entry()));
   readonly snippet = computed(() => entryDek(this.entry()));
-  protected readonly shared = computed(() => sharedArticle(this.entry()));
   readonly unreadMark = computed(() => showsUnreadMark(this.entry(), this.story()));
   private readonly language = inject(LanguageService);
   readonly when = computed(() => entryRelativeTime(this.entry(), this.language.lang()));

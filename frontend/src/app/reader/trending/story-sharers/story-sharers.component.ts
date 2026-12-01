@@ -8,16 +8,9 @@ import { feedAvatarUrl } from '../../state/social-sections';
 import { SocialNetworkName } from '../../../core/social-network';
 import { NetworkLogoComponent } from '../../../shared/network-logo/network-logo.component';
 import { FaviconComponent } from '../../../shared/favicon/favicon.component';
-import { StoryArticleDto } from '../trending.models';
 
 /** The sharers a row shows before its "+N" pill. */
 export const SHOWN_SHARERS = 3;
-
-/** A Your stream row as the article its folded posts share (#2698); null when none shares it. */
-export function sharedArticle(entry: EntryDto): StoryArticleDto | null {
-  const shares = entry.foldedShares ?? [];
-  return shares.length > 0 ? { ...entry, shares } : null;
-}
 
 interface Sharer {
   share: EntryDto;
@@ -43,7 +36,7 @@ function accountKey(share: EntryDto, sharer: Sharer): string {
   styleUrl: './story-sharers.component.scss',
 })
 export class StorySharersComponent {
-  readonly article = input.required<StoryArticleDto>();
+  readonly shares = input.required<EntryDto[]>();
 
   private readonly actions = inject(EntryActionHandler);
   private readonly rows = inject(SubscriptionRows);
@@ -51,7 +44,7 @@ export class StorySharersComponent {
   /** One per account, at its newest post: an account sharing the article in two feeds is one sharer. */
   private readonly all = computed(() => {
     const byAccount = new Map<string, Sharer>();
-    for (const share of this.article().shares) {
+    for (const share of this.shares()) {
       const sharer = this.sharerOf(share);
       const account = accountKey(share, sharer);
       if (!byAccount.has(account)) byAccount.set(account, sharer);
