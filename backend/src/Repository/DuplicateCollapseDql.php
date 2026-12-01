@@ -108,8 +108,6 @@ final readonly class DuplicateCollapseDql
     }
 
     /**
-     * An outlet's copy beats a post, the lowest id beats another outlet, and the earliest-published beats another post.
-     *
      * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
      */
     private function buildBetterArticleDql(string $outerFeed, \Closure $applyScope): string

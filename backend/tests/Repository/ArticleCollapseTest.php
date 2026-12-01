@@ -31,14 +31,10 @@ final class ArticleCollapseTest extends DbTestCase
         $this->user = new User('article-fold@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
         $this->entityManager->persist($this->user);
         $subscriptions = new NetworkFeedSubscriptions($this->entityManager);
-        $this->outlet = self::feedOf($subscriptions->subscribe($this->user, NetworkFeedSubscriptions::PLAIN));
-        $this->otherOutlet = self::feedOf($subscriptions->subscribe($this->user, 'https://other.example/feed.xml'));
-        $this->mastodon = self::feedOf(
-            $subscriptions->subscribe($this->user, NetworkFeedSubscriptions::MASTODON_PROFILE),
-        );
-        $this->bluesky = self::feedOf(
-            $subscriptions->subscribe($this->user, NetworkFeedSubscriptions::BLUESKY_PROFILE),
-        );
+        $this->outlet = $subscriptions->subscribe($this->user, NetworkFeedSubscriptions::PLAIN)->getFeed();
+        $this->otherOutlet = $subscriptions->subscribe($this->user, 'https://other.example/feed.xml')->getFeed();
+        $this->mastodon = $subscriptions->subscribe($this->user, NetworkFeedSubscriptions::MASTODON_PROFILE)->getFeed();
+        $this->bluesky = $subscriptions->subscribe($this->user, NetworkFeedSubscriptions::BLUESKY_PROFILE)->getFeed();
     }
 
     public function testAnArticleHidesThePostsThatShareItWhateverTheIds(): void
@@ -55,6 +51,15 @@ final class ArticleCollapseTest extends DbTestCase
         $this->entityManager->flush();
 
         self::assertSame([$earliest->getId()], $this->listIds($this->foldingScope()));
+    }
+
+    public function testPostsPublishedTogetherKeepTheLowerId(): void
+    {
+        $lower = $this->persistPost($this->mastodon, '2026-11-14T10:00:00Z', 'shared-article');
+        $this->persistPost($this->bluesky, '2026-11-14T10:00:00Z', 'shared-article');
+        $this->entityManager->flush();
+
+        self::assertSame([$lower->getId()], $this->listIds($this->foldingScope()));
     }
 
     public function testCrossPostsSharingAnArticleNeverBothDisappear(): void
@@ -190,10 +195,5 @@ final class ArticleCollapseTest extends DbTestCase
         self::assertInstanceOf(DuplicateCollapseDql::class, $collapse);
 
         return $collapse;
-    }
-
-    private static function feedOf(Subscription $subscription): Feed
-    {
-        return $subscription->getFeed();
     }
 }
