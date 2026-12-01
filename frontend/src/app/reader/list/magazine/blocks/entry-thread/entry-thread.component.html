@@ -4,7 +4,8 @@
     <app-thread-line-post>
       @if (headline()) {
         <p class="title" [class.post]="isPost()">
-          {{ headline() }} <app-thread-count [position]="1" [total]="total()" />
+          <app-hashtag-text [text]="headline()" />
+          <app-thread-count [position]="1" [total]="total()" />
         </p>
       } @else {
         <app-thread-count [position]="1" [total]="total()" />
@@ -39,7 +40,8 @@
       <app-thread-line-post>
         @if (reply.text) {
           <p class="reply">
-            {{ reply.text }} <app-thread-count [position]="index + 2" [total]="total()" />
+            <app-hashtag-text [text]="reply.text" />
+            <app-thread-count [position]="index + 2" [total]="total()" />
           </p>
         } @else {
           <app-thread-count [position]="index + 2" [total]="total()" />

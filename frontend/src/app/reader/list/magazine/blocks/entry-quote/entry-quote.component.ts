@@ -4,6 +4,7 @@ import { EntryMetaComponent } from '../../../entry-meta/entry-meta.component';
 import { MoreSourcesComponent } from '../../more-sources.component';
 import { EntryBlockBase } from '../../entry-block-base';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
+import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.component';
 
 @Component({
   selector: 'app-entry-quote',
@@ -13,6 +14,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
     EntryKickerLineComponent,
     EntryMetaComponent,
     MoreSourcesComponent,
+    HashtagTextComponent,
   ],
   templateUrl: './entry-quote.component.html',
   styleUrl: './entry-quote.component.scss',

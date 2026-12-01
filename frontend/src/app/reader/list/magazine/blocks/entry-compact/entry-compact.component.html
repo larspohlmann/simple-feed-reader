@@ -9,7 +9,7 @@
       }
     </app-entry-kicker-line>
     @if (headline()) {
-      <p class="title" [class.post]="isPost()">{{ headline() }}</p>
+      <p class="title" [class.post]="isPost()"><app-hashtag-text [text]="headline()" /></p>
     }
     @if (snippet()) {
       <p class="dek">{{ snippet() }}</p>

@@ -26,6 +26,7 @@ import { pauseEmbedFrame } from '../../../../media/embed-frame-commands';
 import { playerCommand, postToPlayerFrame } from '../../../../media/youtube-player-protocol';
 import { NearViewportMedia } from '../../../../media/near-viewport-media';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
+import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.component';
 
 @Component({
   selector: 'app-entry-media',
@@ -39,6 +40,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
     PostMediaComponent,
     ProxiedImageDirective,
     TranslocoPipe,
+    HashtagTextComponent,
   ],
   templateUrl: './entry-media.component.html',
   styleUrl: './entry-media.component.scss',

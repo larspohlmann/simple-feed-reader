@@ -9,6 +9,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
 import { PostMediaComponent } from '../../../../media/post-media/post-media.component';
 import { QuotedPostComponent } from '../../../../quoted-post/quoted-post.component';
 import { mediumRatio } from '../../../../entry-medium';
+import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.component';
 
 @Component({
   selector: 'app-entry-quoting',
@@ -21,6 +22,7 @@ import { mediumRatio } from '../../../../entry-medium';
     PostMediaComponent,
     QuotedPostComponent,
     TranslocoPipe,
+    HashtagTextComponent,
   ],
   templateUrl: './entry-quoting.component.html',
   styleUrl: './entry-quoting.component.scss',

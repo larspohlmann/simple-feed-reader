@@ -7,6 +7,7 @@ import { EntryBlockBase } from '../../entry-block-base';
 import { RenditionsDirective } from '../../../renditions.directive';
 import { FULL_COLUMN_SIZES } from '../../../rendition-sizes';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
+import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.component';
 
 @Component({
   selector: 'app-entry-hero',
@@ -17,6 +18,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
     EntryMetaComponent,
     MoreSourcesComponent,
     RenditionsDirective,
+    HashtagTextComponent,
   ],
   templateUrl: './entry-hero.component.html',
   styleUrl: './entry-hero.component.scss',
