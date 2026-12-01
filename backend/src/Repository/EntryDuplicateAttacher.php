@@ -81,7 +81,7 @@ final readonly class EntryDuplicateAttacher
             return $survivors;
         }
 
-        $query = $this->buildCopiesQuery($scope->copies, $userId, EntryListRow::collectEntryIds($survivors))
+        $query = $this->buildScopedRowQuery($scope->copies, $userId)
             ->andWhere('e.location.articleHash IN (:articleHashes)')
             ->andWhere('f.network IS NOT NULL')
             ->setParameter('articleHashes', $articleHashes)
@@ -89,7 +89,13 @@ final readonly class EntryDuplicateAttacher
             ->addOrderBy('e.id', 'ASC')
             ->getQuery();
         EntryPlanHintWalker::apply($query, EntryPlanHint::ArticleShareLookup);
-        $sharesByHash = $this->groupCopies($query, self::readArticleHash(...));
+        $survivorIds = array_flip(EntryListRow::collectEntryIds($survivors));
+        $sharesByHash = $this->groupCopies(
+            $query,
+            static fn (Entry $entry): ?string => isset($survivorIds[$entry->requireId()])
+                ? null
+                : self::readArticleHash($entry),
+        );
 
         return array_map(
             static function (EntryListRow $row) use ($sharesByHash): EntryListRow {
@@ -108,10 +114,20 @@ final readonly class EntryDuplicateAttacher
      */
     private function buildCopiesQuery(\Closure $applyScope, int $userId, array $survivorIds): QueryBuilder
     {
+        return $this->buildScopedRowQuery($applyScope, $userId)
+            ->andWhere('e.id NOT IN (:survivorIds)')
+            ->setParameter('survivorIds', $survivorIds);
+    }
+
+    /**
+     * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
+     */
+    private function buildScopedRowQuery(\Closure $applyScope, int $userId): QueryBuilder
+    {
         $qb = $this->projection->rowQueryBuilder($userId);
         $applyScope($qb, EntryAliases::primary());
 
-        return $qb->andWhere('e.id NOT IN (:survivorIds)')->setParameter('survivorIds', $survivorIds);
+        return $qb;
     }
 
     private static function readArticleHash(Entry $entry): ?string

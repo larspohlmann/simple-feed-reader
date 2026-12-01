@@ -117,6 +117,18 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         );
     }
 
+    public function testWithoutTheArticleTheEarliestPostLeadsAndIsNotItsOwnShare(): void
+    {
+        $url = 'https://example.com/2026/unsubscribed-outlet';
+        $later = $this->memberPost($this->mastodonFeed(), '2026-11-27T08:10:00Z', $url);
+        $earliest = $this->memberPost($this->blueskyFeed(), '2026-11-27T08:05:00Z', $url);
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame([$earliest->requireId()], EntryListRow::collectEntryIds($rows));
+        self::assertSame([$later->requireId()], EntryListRow::collectEntryIds($rows[0]->shares));
+    }
+
     public function testSharesPublishedTogetherComeInIdOrder(): void
     {
         $url = 'https://example.com/2026/together';
