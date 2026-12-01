@@ -10,6 +10,7 @@ use App\Entity\Entry;
 use App\Entity\EntryMedium;
 use App\Entity\Feed;
 use App\Entity\Headline;
+use App\Enum\SocialNetwork;
 use PHPUnit\Framework\TestCase;
 
 final class EntryTest extends TestCase
@@ -101,6 +102,41 @@ final class EntryTest extends TestCase
         $entry->selectDiscussionCounts()->recordCounts(DiscussionCounts::unknown());
 
         self::assertSame(4, $entry->selectDiscussionCounts()->getCommentCount());
+    }
+
+    public function testAnOutletEntryIsAboutItsOwnAddress(): void
+    {
+        $entry = $this->entryOn(new Feed('https://example.test/feed.xml'), 'https://example.test/a', 'hash-a');
+
+        self::assertSame('hash-a', $entry->getArticleHash());
+    }
+
+    public function testAPostIsAboutNothingUntilItsCardSaysSo(): void
+    {
+        $feed = new Feed('https://social.example/feed');
+        $feed->classifyAs(SocialNetwork::Mastodon);
+
+        $entry = $this->entryOn($feed, 'https://social.example/@a/1', 'hash-post');
+
+        self::assertNull($entry->getArticleHash());
+    }
+
+    public function testACardCanNameTheArticleAPostIsAbout(): void
+    {
+        $feed = new Feed('https://social.example/feed');
+        $feed->classifyAs(SocialNetwork::Mastodon);
+        $entry = $this->entryOn($feed, 'https://social.example/@a/1', 'hash-post');
+
+        $entry->setArticleHash('hash-article');
+
+        self::assertSame('hash-article', $entry->getArticleHash());
+    }
+
+    private function entryOn(Feed $feed, string $url, string $urlHash): Entry
+    {
+        $now = new \DateTimeImmutable('2026-09-21 06:00:00');
+
+        return new Entry($feed, 'guid', $url, 'A', $now, $now, $urlHash);
     }
 
     private function entry(?string $url = 'https://example.test/1'): Entry

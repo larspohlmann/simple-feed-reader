@@ -15,6 +15,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_entry_feed_effective_hash', columns: ['feed_id', 'effective_date', 'url_hash'])]
 #[ORM\Index(name: 'idx_entry_feed_created', columns: ['feed_id', 'created_at', 'id'])]
 #[ORM\Index(name: 'idx_entry_url_hash', columns: ['url_hash', 'id'])]
+#[ORM\Index(name: 'idx_entry_article_hash', columns: ['article_hash', 'id'])]
 #[ORM\Index(name: 'idx_entry_image_verify', columns: ['image_verify_attempts', 'id'])]
 #[ORM\Index(name: 'idx_entry_image_url_hash', columns: ['image_url_hash'])]
 #[ORM\Index(name: 'idx_entry_canonical_item', columns: ['canonical_item_id', 'id'])]
@@ -70,6 +71,9 @@ final class Entry
     #[ORM\Embedded(class: EntryDates::class, columnPrefix: false)]
     private EntryDates $dates;
 
+    #[ORM\Column(name: 'article_hash', length: 64, nullable: true)]
+    private ?string $articleHash = null;
+
     /** @noinspection AutowireWrongClass Built with new, never autowired */
     public function __construct(
         Feed $feed,
@@ -93,6 +97,7 @@ final class Entry
         $this->author = new EntryAuthor();
         $this->discussion = new EntryDiscussion();
         $this->share = new EntrySharedContent();
+        $this->articleHash = $feed->isFromAnOutlet() ? $urlHash : null;
     }
 
     public function getId(): ?int
@@ -118,6 +123,16 @@ final class Entry
     public function getUrlHash(): ?string
     {
         return $this->location->getUrlHash();
+    }
+
+    public function getArticleHash(): ?string
+    {
+        return $this->articleHash;
+    }
+
+    public function setArticleHash(string $hash): void
+    {
+        $this->articleHash = $hash;
     }
 
     public function getUrl(): ?string
