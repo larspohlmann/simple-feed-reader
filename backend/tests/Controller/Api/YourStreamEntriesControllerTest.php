@@ -66,7 +66,7 @@ final class YourStreamEntriesControllerTest extends ApiTestCase
         self::assertIsArray($entries[0]);
         $foldedShares = $entries[0]['foldedShares'];
         self::assertIsArray($foldedShares);
-        self::assertSame([$blueskyPost->requireId(), $mastodonPost->requireId()], array_column($foldedShares, 'id'));
+        self::assertSame([$mastodonPost->requireId(), $blueskyPost->requireId()], array_column($foldedShares, 'id'));
         foreach ($foldedShares as $share) {
             self::assertIsArray($share);
             self::assertIsInt($share['subscriptionId']);

@@ -99,7 +99,7 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
 
         self::assertSame([$article->requireId()], EntryListRow::collectEntryIds($rows));
         self::assertSame(
-            [$blueskyPost->requireId(), $mastodonPost->requireId()],
+            [$mastodonPost->requireId(), $blueskyPost->requireId()],
             EntryListRow::collectEntryIds($rows[0]->foldedShares),
         );
     }
@@ -112,7 +112,7 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
 
         self::assertSame(
-            [$blueskyPost->requireId(), $mastodonPost->requireId()],
+            [$mastodonPost->requireId(), $blueskyPost->requireId()],
             EntryListRow::collectEntryIds($rows[0]->foldedShares),
         );
     }
@@ -129,7 +129,7 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         self::assertSame([[], []], [$rows[0]->foldedShares, $rows[1]->foldedShares]);
     }
 
-    public function testSharesPublishedTogetherComeInIdOrder(): void
+    public function testSharesPublishedTogetherComeHigherIdFirst(): void
     {
         $url = 'https://example.com/2026/together';
         $lower = $this->memberPost($this->mastodonFeed(), '2026-11-27T08:00:00Z', $url);
@@ -140,7 +140,7 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
 
         self::assertSame(
-            [$lower->requireId(), $higher->requireId()],
+            [$higher->requireId(), $lower->requireId()],
             EntryListRow::collectEntryIds($rows[0]->foldedShares),
         );
     }

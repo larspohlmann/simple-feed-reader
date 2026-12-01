@@ -68,7 +68,7 @@ final readonly class EntryDuplicateAttacher
     }
 
     /**
-     * Attach to each outlet survivor the posts the article fold hid under it, earliest published first.
+     * Attach to each outlet survivor the posts the article fold hid under it, newest first.
      *
      * @param list<EntryListRow> $survivors
      *
@@ -85,8 +85,8 @@ final readonly class EntryDuplicateAttacher
             ->andWhere('e.location.articleHash IN (:articleHashes)')
             ->andWhere('f.network IS NOT NULL')
             ->setParameter('articleHashes', $articleHashes)
-            ->orderBy('e.dates.publishedAt', 'ASC')
-            ->addOrderBy('e.id', 'ASC')
+            ->orderBy('e.dates.publishedAt', 'DESC')
+            ->addOrderBy('e.id', 'DESC')
             ->getQuery();
         EntryPlanHintWalker::apply($query, EntryPlanHint::ArticleShareLookup);
         $survivorIds = array_flip(EntryListRow::collectEntryIds($survivors));
