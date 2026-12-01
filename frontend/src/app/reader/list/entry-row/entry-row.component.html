@@ -3,11 +3,7 @@
     <div class="body">
       @if (headline()) {
         <h3 class="title" [class.post]="isPost()">
-          @if (marking()) {
-            <app-marked-text [text]="headline()" [terms]="terms()" />
-          } @else {
-            {{ headline() }}
-          }
+          <app-social-text [text]="headline()" [terms]="terms()" />
         </h3>
       }
       <p class="meta">
@@ -18,11 +14,7 @@
       </p>
       @if (snippet()) {
         <p class="snippet">
-          @if (marking()) {
-            <app-marked-text [text]="snippet()" [terms]="terms()" />
-          } @else {
-            {{ snippet() }}
-          }
+          <app-marked-text [text]="snippet()" [terms]="terms()" />
         </p>
       }
       @if (entry().thread.length) {
@@ -31,7 +23,7 @@
             <app-thread-line-post>
               @if (reply.text) {
                 <p class="reply">
-                  {{ reply.text }}
+                  <app-social-text [text]="reply.text" />
                   <app-thread-count [position]="index + 2" [total]="total()" />
                 </p>
               } @else {

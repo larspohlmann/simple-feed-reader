@@ -289,7 +289,8 @@ final class FeedPreviewServiceTest extends DbTestCase
 
         $longSnippet = $preview->items[0]->summary;
         self::assertNotNull($longSnippet);
-        self::assertSame(500, mb_strlen($longSnippet));
+        self::assertLessThanOrEqual(500, mb_strlen($longSnippet));
+        self::assertStringEndsWith('…', $longSnippet);
 
         self::assertSame('A short teaser.', $preview->items[1]->summary);
     }

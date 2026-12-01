@@ -4,6 +4,7 @@ import { EntryMetaComponent } from '../../../entry-meta/entry-meta.component';
 import { MoreSourcesComponent } from '../../more-sources.component';
 import { EntryBlockBase } from '../../entry-block-base';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
+import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-kicker',
@@ -13,6 +14,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
     EntryKickerLineComponent,
     EntryMetaComponent,
     MoreSourcesComponent,
+    SocialTextComponent,
   ],
   templateUrl: './entry-kicker.component.html',
   styleUrl: './entry-kicker.component.scss',

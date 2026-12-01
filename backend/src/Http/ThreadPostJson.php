@@ -29,7 +29,7 @@ final readonly class ThreadPostJson
             'url' => $post->url,
             'publishedAt' => $post->publishedAt?->format(\DateTimeInterface::ATOM),
             'html' => $post->html,
-            'text' => EntrySnippet::from($post->html) ?? '',
+            'text' => EntrySnippet::fromPost($post->html) ?? '',
             'media' => EntryMedia::toJsonList($post->media),
             'linkCard' => $this->linkCardJson->fromOptional($post->linkCard),
         ];

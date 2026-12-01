@@ -244,7 +244,7 @@ final class EntryEmbedWriterTest extends DbTestCase
             '<p>Read this.<br />' . self::STORY_LINK . '</p>',
             $entry->getText()->getContentHtml(),
         );
-        self::assertSame('Read this. https://example.com/story', $entry->getText()->getSummary());
+        self::assertSame("Read this.\nhttps://example.com/story", $entry->getText()->getSummary());
         self::assertSame([], $this->storedCards($entry));
     }
 
@@ -258,7 +258,7 @@ final class EntryEmbedWriterTest extends DbTestCase
             '<p>Read this: example.com/sto…</p><p>' . self::STORY_LINK . '</p>',
             $entry->getText()->getContentHtml(),
         );
-        self::assertSame('Read this: example.com/sto… https://example.com/story', $entry->getText()->getSummary());
+        self::assertSame("Read this: example.com/sto…\nhttps://example.com/story", $entry->getText()->getSummary());
     }
 
     public function testAPostThatIsOnlyTheLinkLeavesNoBody(): void

@@ -2,7 +2,7 @@
   <app-entry-kicker-line [entry]="entry()" />
   <p class="pull">{{ lead() }}</p>
   @if (headline()) {
-    <p class="title">{{ headline() }}</p>
+    <p class="title"><app-social-text [text]="headline()" /></p>
   }
   <app-entry-meta [entry]="entry()" [tags]="tags()" />
   <app-more-sources [entry]="entry()" />

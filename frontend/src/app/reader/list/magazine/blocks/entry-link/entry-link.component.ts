@@ -10,6 +10,7 @@ import { injectStory } from '../../../../trending/story-context';
 import { sharedArticleCard } from '../../../../trending/shared-article-card';
 import { leadOf } from '../../../../state/list-item';
 import { withoutLinks } from '../../../../entry/entry-text';
+import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-link',
@@ -21,6 +22,7 @@ import { withoutLinks } from '../../../../entry/entry-text';
     MoreSourcesComponent,
     LinkCardComponent,
     LinkCardPlaceholderComponent,
+    SocialTextComponent,
   ],
   templateUrl: './entry-link.component.html',
   styleUrl: './entry-link.component.scss',

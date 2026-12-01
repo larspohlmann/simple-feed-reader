@@ -6,6 +6,7 @@ import { EntryImageBlockBase } from '../../entry-image-block-base';
 import { RenditionsDirective } from '../../../renditions.directive';
 import { SPLIT_SIDE_IMAGE_SIZES } from '../../../rendition-sizes';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
+import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-split',
@@ -16,6 +17,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
     EntryMetaComponent,
     MoreSourcesComponent,
     RenditionsDirective,
+    SocialTextComponent,
   ],
   templateUrl: './entry-split.component.html',
   styleUrl: './entry-split.component.scss',

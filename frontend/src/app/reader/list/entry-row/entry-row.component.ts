@@ -29,6 +29,7 @@ import { ThreadCountComponent } from '../../../shared/thread-line/thread-count.c
 import { showsUnreadMark } from '../../trending/story';
 import { StorySharersComponent } from '../../trending/story-sharers/story-sharers.component';
 import { injectStory } from '../../trending/story-context';
+import { SocialTextComponent } from '../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-row',
@@ -50,6 +51,7 @@ import { injectStory } from '../../trending/story-context';
     ThreadLinePostComponent,
     ThreadCountComponent,
     StorySharersComponent,
+    SocialTextComponent,
   ],
   templateUrl: './entry-row.component.html',
   styleUrl: './entry-row.component.scss',
@@ -68,7 +70,6 @@ export class EntryRowComponent {
    *  one — the template renders plain interpolation instead of two
    *  `<app-marked-text>` instances per row, so the ordinary list pays nothing
    *  for a feature it never uses. */
-  readonly marking = computed(() => this.terms().length > 0);
   protected readonly total = computed(() => this.entry().threadLength);
 
   readonly imgError = signal(false);

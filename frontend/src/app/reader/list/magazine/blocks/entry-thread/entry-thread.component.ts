@@ -15,6 +15,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
 import { ThreadLineComponent } from '../../../../../shared/thread-line/thread-line.component';
 import { ThreadLinePostComponent } from '../../../../../shared/thread-line/thread-line-post.component';
 import { ThreadCountComponent } from '../../../../../shared/thread-line/thread-count.component';
+import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-thread',
@@ -33,6 +34,7 @@ import { ThreadCountComponent } from '../../../../../shared/thread-line/thread-c
     ThreadLineComponent,
     ThreadLinePostComponent,
     ThreadCountComponent,
+    SocialTextComponent,
   ],
   templateUrl: './entry-thread.component.html',
   styleUrl: './entry-thread.component.scss',

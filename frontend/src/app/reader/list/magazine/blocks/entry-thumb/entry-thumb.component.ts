@@ -6,6 +6,7 @@ import { EntryImageBlockBase } from '../../entry-image-block-base';
 import { RenditionsDirective } from '../../../renditions.directive';
 import { COVER_BOX_SIZES } from '../../../rendition-sizes';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
+import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-thumb',
@@ -16,6 +17,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
     EntryMetaComponent,
     MoreSourcesComponent,
     RenditionsDirective,
+    SocialTextComponent,
   ],
   templateUrl: './entry-thumb.component.html',
   styleUrl: './entry-thumb.component.scss',

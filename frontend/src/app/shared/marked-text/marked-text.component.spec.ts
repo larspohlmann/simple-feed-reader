@@ -38,4 +38,8 @@ describe('MarkedTextComponent', () => {
     expect(element.querySelector('script')).toBeNull();
     expect(element.textContent).toContain('<script>');
   });
+
+  it('adds no space around a marked term', () => {
+    expect(mount('rss, and more', ['rss']).nativeElement.textContent).toBe('rss, and more');
+  });
 });

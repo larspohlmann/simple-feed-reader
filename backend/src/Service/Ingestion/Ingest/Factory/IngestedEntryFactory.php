@@ -54,7 +54,7 @@ final readonly class IngestedEntryFactory
             AbsoluteHttpUrl::keepIfAbsoluteWithin($parsed->authorUrl, EntryAuthor::URL_MAX_LENGTH),
             AbsoluteHttpUrl::keepIfAbsoluteWithin($parsed->authorAvatarUrl, EntryAuthor::URL_MAX_LENGTH),
         ));
-        $entry->recordText($this->completeText($entry->getText(), $feed, $parsed));
+        $entry->recordText($this->completeText($entry, $feed, $parsed));
         $entry->setPublishedAt($parsed->publishedAt);
         $entry->setDiscussion($parsed->discussion);
         $entry->selectDiscussionCounts()->recordCounts($parsed->discussionCounts);
@@ -65,10 +65,10 @@ final readonly class IngestedEntryFactory
         return $entry;
     }
 
-    private function completeText(EntryText $text, Feed $feed, ParsedEntryModel $parsed): EntryText
+    private function completeText(Entry $entry, Feed $feed, ParsedEntryModel $parsed): EntryText
     {
-        $written = $text
-            ->withSummary(EntrySnippet::from($parsed->summary ?? $parsed->contentHtml))
+        $written = $entry->getText()
+            ->withSummary(EntrySnippet::fromEntryAndBody($entry, $parsed->summary ?? $parsed->contentHtml))
             ->withContentHtml($this->sanitizer->sanitize($parsed->contentHtml));
         if (!SourceFormat::isSocial($feed->getSourceFormat())) {
             return $written;
