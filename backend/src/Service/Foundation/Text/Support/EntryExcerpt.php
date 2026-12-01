@@ -11,6 +11,7 @@ namespace App\Service\Foundation\Text\Support;
  */
 final class EntryExcerpt
 {
+    public const int POST_MAX_LENGTH = 3000;
     private const int MAX_LENGTH = 500;
 
     public static function fromSummaryOrContent(?string $summary, ?string $contentHtml): string
@@ -18,12 +19,14 @@ final class EntryExcerpt
         return self::plainText($summary) ?? self::plainText($contentHtml) ?? '';
     }
 
-    /** A post's text as its stored snippet holds it, line breaks and all: a post card shows it whole. */
     public static function fromPost(?string $summary, ?string $contentHtml): string
     {
         $text = trim((string) $summary);
+        if ($text !== '') {
+            return $text;
+        }
 
-        return $text === '' ? self::plainText($contentHtml) ?? '' : $text;
+        return WordBoundary::clipped(EntryPlainText::linesFromHtml($contentHtml) ?? '', self::POST_MAX_LENGTH);
     }
 
     private static function plainText(?string $html): ?string

@@ -46,9 +46,11 @@ final class EntryExcerptTest extends TestCase
         self::assertSame($text, EntryExcerpt::fromPost("  " . $text . "\n", '<p>Body text.</p>'));
     }
 
-    public function testAPostWithoutASummaryFallsBackToItsBody(): void
+    public function testAPostWithoutASummaryFallsBackToItsWholeBodyWithItsLineBreaks(): void
     {
-        self::assertSame('Body text.', EntryExcerpt::fromPost(' ', '<p>Body text.</p>'));
+        $words = trim(str_repeat('word ', 150));
+
+        self::assertSame($words . "\nSecond.", EntryExcerpt::fromPost(' ', '<p>' . $words . '</p><p>Second.</p>'));
     }
 
     #[DataProvider('nullLeakProvider')]

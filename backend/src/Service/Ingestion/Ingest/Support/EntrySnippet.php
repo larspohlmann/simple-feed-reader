@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\Ingestion\Ingest\Support;
 
+use App\Entity\Entry;
+use App\Service\Foundation\Text\Support\EntryExcerpt;
 use App\Service\Foundation\Text\Support\EntryPlainText;
 use App\Service\Foundation\Text\Support\WordBoundary;
 
@@ -14,20 +16,24 @@ use App\Service\Foundation\Text\Support\WordBoundary;
 final class EntrySnippet
 {
     private const int MAX_LENGTH = 500;
-    private const int POST_MAX_LENGTH = 3000;
 
     public static function from(?string $html): ?string
     {
-        return self::clipped($html, self::MAX_LENGTH);
+        return self::clip($html, self::MAX_LENGTH);
     }
 
     /** A post's list card shows its whole text, so only an outlier is clipped. */
     public static function fromPost(?string $html): ?string
     {
-        return self::clipped($html, self::POST_MAX_LENGTH);
+        return self::clip($html, EntryExcerpt::POST_MAX_LENGTH);
     }
 
-    private static function clipped(?string $html, int $maxLength): ?string
+    public static function fromEntryAndBody(Entry $entry, ?string $html): ?string
+    {
+        return self::clip($html, $entry->isTitleDerived() ? EntryExcerpt::POST_MAX_LENGTH : self::MAX_LENGTH);
+    }
+
+    private static function clip(?string $html, int $maxLength): ?string
     {
         $text = EntryPlainText::linesFromHtml($html);
 

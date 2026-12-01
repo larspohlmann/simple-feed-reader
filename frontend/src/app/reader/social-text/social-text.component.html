@@ -1,7 +1,3 @@
 @for (piece of pieces(); track $index) {
-  @if (piece.kind === 'text') {
-    <app-marked-text [text]="piece.text" [terms]="terms()" />
-  } @else {
-    <span [class]="piece.kind"><app-marked-text [text]="piece.text" [terms]="terms()" /></span>
-  }
+  <app-marked-text [class]="piece.kind" [text]="piece.text" [terms]="terms()" />
 }

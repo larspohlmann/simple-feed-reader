@@ -14,11 +14,7 @@
       </p>
       @if (snippet()) {
         <p class="snippet">
-          @if (marking()) {
-            <app-marked-text [text]="snippet()" [terms]="terms()" />
-          } @else {
-            {{ snippet() }}
-          }
+          <app-marked-text [text]="snippet()" [terms]="terms()" />
         </p>
       }
       @if (entry().thread.length) {

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Ingestion\Ingest\Support;
 
+use App\Entity\Entry;
+use App\Entity\Feed;
+use App\Entity\Headline;
 use App\Service\Ingestion\Ingest\Support\EntrySnippet;
 use PHPUnit\Framework\TestCase;
 
@@ -100,5 +103,31 @@ final class EntrySnippetTest extends TestCase
     public function testRejectsAJunkPostLikeAJunkSummary(): void
     {
         self::assertNull(EntrySnippet::fromPost('<p>null</p>'));
+    }
+
+    public function testAPostTakesThePostLimit(): void
+    {
+        $body = str_repeat('word ', 150);
+
+        $post = self::entryHeadedBy(Headline::derived('word'));
+
+        self::assertSame(trim($body), EntrySnippet::fromEntryAndBody($post, $body));
+    }
+
+    public function testAnArticleTakesTheSummaryLimit(): void
+    {
+        self::assertSame(
+            str_repeat('word ', 98) . 'word…',
+            EntrySnippet::fromEntryAndBody(self::entryHeadedBy(Headline::fromFeed('Title')), str_repeat('word ', 150)),
+        );
+    }
+
+    private static function entryHeadedBy(Headline $headline): Entry
+    {
+        $now = new \DateTimeImmutable('2026-12-01T00:00:00Z');
+        $entry = new Entry(new Feed('https://example.com/feed'), 'guid', null, $headline->text, $now, $now);
+        $entry->setHeadline($headline);
+
+        return $entry;
     }
 }

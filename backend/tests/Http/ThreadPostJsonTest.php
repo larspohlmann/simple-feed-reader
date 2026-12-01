@@ -17,4 +17,12 @@ final class ThreadPostJsonTest extends TestCase
         self::assertNull($json['publishedAt']);
         self::assertNull($json['linkCard']);
     }
+
+    public function testAReplyKeepsItsWholeTextWithItsLineBreaks(): void
+    {
+        $words = trim(str_repeat('word ', 150));
+        $reply = new ThreadPostModel('https://x/2', null, '<p>' . $words . '</p><p>Second.</p>', [], null);
+
+        self::assertSame($words . "\nSecond.", JsonMappers::threadPostJson()->from($reply)['text']);
+    }
 }

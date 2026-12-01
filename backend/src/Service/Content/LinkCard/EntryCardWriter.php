@@ -62,7 +62,7 @@ final readonly class EntryCardWriter
 
         $sanitized = $this->sanitizer->sanitize($withoutQuotes);
         $entry->recordText($entry->getText()->withContentHtml($sanitized));
-        $summary = $entry->isTitleDerived() ? EntrySnippet::fromPost($sanitized) : EntrySnippet::from($sanitized);
+        $summary = EntrySnippet::fromEntryAndBody($entry, $sanitized);
         $entry->recordText($entry->getText()->withSummary($summary));
     }
 }

@@ -70,7 +70,6 @@ export class EntryRowComponent {
    *  one — the template renders plain interpolation instead of two
    *  `<app-marked-text>` instances per row, so the ordinary list pays nothing
    *  for a feature it never uses. */
-  readonly marking = computed(() => this.terms().length > 0);
   protected readonly total = computed(() => this.entry().threadLength);
 
   readonly imgError = signal(false);
