@@ -1,7 +1,0 @@
-@for (piece of pieces(); track $index) {
-  @if (piece.hashtag) {
-    <span class="hashtag"><app-marked-text [text]="piece.text" [terms]="terms()" /></span>
-  } @else {
-    <app-marked-text [text]="piece.text" [terms]="terms()" />
-  }
-}

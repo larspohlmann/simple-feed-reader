@@ -6,7 +6,7 @@ import { EntryImageBlockBase } from '../../entry-image-block-base';
 import { RenditionsDirective } from '../../../renditions.directive';
 import { COVER_BOX_SIZES } from '../../../rendition-sizes';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
-import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.component';
+import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-thumb',
@@ -17,7 +17,7 @@ import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.comp
     EntryMetaComponent,
     MoreSourcesComponent,
     RenditionsDirective,
-    HashtagTextComponent,
+    SocialTextComponent,
   ],
   templateUrl: './entry-thumb.component.html',
   styleUrl: './entry-thumb.component.scss',

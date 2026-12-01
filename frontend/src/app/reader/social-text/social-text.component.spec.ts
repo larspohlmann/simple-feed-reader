@@ -1,16 +1,16 @@
 import { TestBed } from '@angular/core/testing';
-import { HashtagTextComponent } from './hashtag-text.component';
+import { SocialTextComponent } from './social-text.component';
 
 function mount(text: string, terms: string[] = []): HTMLElement {
-  TestBed.configureTestingModule({ imports: [HashtagTextComponent] });
-  const fixture = TestBed.createComponent(HashtagTextComponent);
+  TestBed.configureTestingModule({ imports: [SocialTextComponent] });
+  const fixture = TestBed.createComponent(SocialTextComponent);
   fixture.componentRef.setInput('text', text);
   fixture.componentRef.setInput('terms', terms);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
 
-describe('HashtagTextComponent', () => {
+describe('SocialTextComponent', () => {
   it('wraps each hashtag in its own muted span and keeps the whole text', () => {
     const element = mount('Did #Indymedia go dark? #RSS');
 
@@ -29,6 +29,13 @@ describe('HashtagTextComponent', () => {
       'RSS',
     ]);
     expect(element.querySelector('.hashtag mark')?.textContent).toBe('RSS');
+  });
+
+  it('wraps a mention in its own muted span', () => {
+    const element = mount('ask @bea@m.example now');
+
+    expect(element.querySelector('.mention')?.textContent).toBe('@bea@m.example');
+    expect(element.textContent).toBe('ask @bea@m.example now');
   });
 
   it('keeps the line breaks of the text', () => {

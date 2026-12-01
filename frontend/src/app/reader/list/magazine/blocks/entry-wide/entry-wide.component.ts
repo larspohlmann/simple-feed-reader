@@ -6,7 +6,7 @@ import { EntryImageBlockBase } from '../../entry-image-block-base';
 import { RenditionsDirective } from '../../../renditions.directive';
 import { FULL_COLUMN_SIZES } from '../../../rendition-sizes';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
-import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.component';
+import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-wide',
@@ -17,7 +17,7 @@ import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.comp
     EntryMetaComponent,
     MoreSourcesComponent,
     RenditionsDirective,
-    HashtagTextComponent,
+    SocialTextComponent,
   ],
   templateUrl: './entry-wide.component.html',
   styleUrl: './entry-wide.component.scss',

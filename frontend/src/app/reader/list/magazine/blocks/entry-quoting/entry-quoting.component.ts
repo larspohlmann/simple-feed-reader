@@ -9,7 +9,7 @@ import { OpensEntryDirective } from '../../../opens-entry.directive';
 import { PostMediaComponent } from '../../../../media/post-media/post-media.component';
 import { QuotedPostComponent } from '../../../../quoted-post/quoted-post.component';
 import { mediumRatio } from '../../../../entry-medium';
-import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.component';
+import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-quoting',
@@ -22,7 +22,7 @@ import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.comp
     PostMediaComponent,
     QuotedPostComponent,
     TranslocoPipe,
-    HashtagTextComponent,
+    SocialTextComponent,
   ],
   templateUrl: './entry-quoting.component.html',
   styleUrl: './entry-quoting.component.scss',

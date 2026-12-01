@@ -7,7 +7,7 @@ import { MoreSourcesComponent } from '../../more-sources.component';
 import { EntryBlockBase } from '../../entry-block-base';
 import { showsShortPill } from '../../../preview-image';
 import { OpensEntryDirective } from '../../../opens-entry.directive';
-import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.component';
+import { SocialTextComponent } from '../../../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-compact',
@@ -19,7 +19,7 @@ import { HashtagTextComponent } from '../../../../hashtag-text/hashtag-text.comp
     EntryActionsComponent,
     EntryPillsComponent,
     MoreSourcesComponent,
-    HashtagTextComponent,
+    SocialTextComponent,
   ],
   templateUrl: './entry-compact.component.html',
   styleUrl: './entry-compact.component.scss',

@@ -526,8 +526,8 @@ hover rim, the title's hover underline and a
 post's `.title.post`. Quote keeps its own pull-quote underline, compact its hover
 background. Every block and the list row open their entry through `[appOpensEntry]`
 (`reader/list/opens-entry.directive.ts`).
-Every list title, thread reply and quoted post renders its words through `<app-hashtag-text>`
-(`reader/hashtag-text/`): a hashtag reads `--text-muted`, so the sentence leads.
+Every list title, thread reply and quoted post renders its words through `<app-social-text>`
+(`reader/social-text/`): a hashtag or mention reads `--text-muted`, so the sentence leads.
 
 **Admin.** Stylesheets under `app/admin/` and `app/settings/admin/` keep their
 flat borders; shared components rendered there carry the rim.

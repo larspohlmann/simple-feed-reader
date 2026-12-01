@@ -29,7 +29,7 @@ import { ThreadCountComponent } from '../../../shared/thread-line/thread-count.c
 import { showsUnreadMark } from '../../trending/story';
 import { StorySharersComponent } from '../../trending/story-sharers/story-sharers.component';
 import { injectStory } from '../../trending/story-context';
-import { HashtagTextComponent } from '../../hashtag-text/hashtag-text.component';
+import { SocialTextComponent } from '../../social-text/social-text.component';
 
 @Component({
   selector: 'app-entry-row',
@@ -51,7 +51,7 @@ import { HashtagTextComponent } from '../../hashtag-text/hashtag-text.component'
     ThreadLinePostComponent,
     ThreadCountComponent,
     StorySharersComponent,
-    HashtagTextComponent,
+    SocialTextComponent,
   ],
   templateUrl: './entry-row.component.html',
   styleUrl: './entry-row.component.scss',
