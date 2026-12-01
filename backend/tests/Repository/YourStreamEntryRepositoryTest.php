@@ -119,6 +119,17 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         );
     }
 
+    public function testAnOutletArticleOutsideTheStreamHidesNoPost(): void
+    {
+        $url = 'https://example.com/2026/outside-the-stream';
+        $post = $this->memberPost($this->mastodonFeed(), '2026-11-27T08:10:00Z', $url);
+        $this->entry($this->firstFeed, $url, '2026-11-27T09:00:00Z');
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame([$post->requireId()], EntryListRow::collectEntryIds($rows));
+    }
+
     public function testWithoutTheArticleEveryPostIsItsOwnRowWithoutShares(): void
     {
         $url = 'https://example.com/2026/unsubscribed-outlet';
@@ -134,7 +145,10 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
     public function testAScopeThatDoesNotFoldArticlesLeavesTheSurvivorsUntouched(): void
     {
         $this->persistTheYagerCase();
+        $this->member($this->secondFeed, 'https://example.com/2026/unrelated', '2026-11-27T07:00:00Z');
+        $this->entityManager->flush();
         $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+        self::assertGreaterThan(1, \count($rows));
         $attacher = self::getContainer()->get(EntryDuplicateAttacher::class);
         self::assertInstanceOf(EntryDuplicateAttacher::class, $attacher);
 

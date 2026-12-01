@@ -320,6 +320,33 @@ final class EntryBatchInserterTest extends DbTestCase
         );
     }
 
+    public function testKeyingARestoredBatchLeavesEveryOtherEntryKeyAsItWas(): void
+    {
+        $restoredFeedId = $this->createFeed('https://batch.example/feed.xml');
+        $otherOutletId = $this->createFeed('https://other.example/feed.xml');
+        $postFeed = new Feed('https://mastodon.social/@alice.rss');
+        $this->entityManager->persist($postFeed);
+        $this->entityManager->flush();
+        $keyedPostLine = $this->entryLine('keyed-post');
+        $unkeyedOutletLine = $this->entryLine('unkeyed-outlet');
+        $this->inserter()->insert($restoredFeedId, [$this->entryLine('restored')], []);
+        $this->inserter()->insert($otherOutletId, [$unkeyedOutletLine], []);
+        $this->inserter()->insert($postFeed->requireId(), [$keyedPostLine], []);
+        $connection = $this->entityManager->getConnection();
+        $postId = $this->entryIdsByGuidHash($postFeed->requireId())[$keyedPostLine->guidHash];
+        $connection->executeStatement('UPDATE entry SET article_hash = ? WHERE id = ?', [str_repeat('a', 64), $postId]);
+        $outletId = $this->entryIdsByGuidHash($otherOutletId)[$unkeyedOutletLine->guidHash];
+        $connection->executeStatement('UPDATE entry SET article_hash = NULL WHERE id = ?', [$outletId]);
+
+        $this->inserter()->keyArticles(array_values($this->entryIdsByGuidHash($restoredFeedId)));
+
+        self::assertSame(
+            str_repeat('a', 64),
+            $connection->fetchOne('SELECT article_hash FROM entry WHERE id = ?', [$postId]),
+        );
+        self::assertNull($connection->fetchOne('SELECT article_hash FROM entry WHERE id = ?', [$outletId]));
+    }
+
     public function testStoresTheOriginOfASavedFeedsEntry(): void
     {
         $feedId = $this->createFeed('https://batch.example/feed.xml');
