@@ -108,7 +108,7 @@ final class EntryTest extends TestCase
     {
         $entry = $this->entryOn(new Feed('https://example.test/feed.xml'), 'https://example.test/a', 'hash-a');
 
-        self::assertSame('hash-a', $entry->getArticleHash());
+        self::assertSame('hash-a', $entry->getLocation()->getArticleHash());
     }
 
     public function testAPostIsAboutNothingUntilItsCardSaysSo(): void
@@ -118,7 +118,7 @@ final class EntryTest extends TestCase
 
         $entry = $this->entryOn($feed, 'https://social.example/@a/1', 'hash-post');
 
-        self::assertNull($entry->getArticleHash());
+        self::assertNull($entry->getLocation()->getArticleHash());
     }
 
     public function testACardCanNameTheArticleAPostIsAbout(): void
@@ -127,9 +127,9 @@ final class EntryTest extends TestCase
         $feed->classifyAs(SocialNetwork::Mastodon);
         $entry = $this->entryOn($feed, 'https://social.example/@a/1', 'hash-post');
 
-        $entry->setArticleHash('hash-article');
+        $entry->getLocation()->setArticleHash('hash-article');
 
-        self::assertSame('hash-article', $entry->getArticleHash());
+        self::assertSame('hash-article', $entry->getLocation()->getArticleHash());
     }
 
     private function entryOn(Feed $feed, string $url, string $urlHash): Entry

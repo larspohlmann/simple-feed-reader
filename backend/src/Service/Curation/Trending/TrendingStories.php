@@ -110,6 +110,6 @@ final readonly class TrendingStories
     /** An outlet's row is about its own article, a post's about the shared link its first card names. */
     private static function buildArticleKey(EntryListRow $row, ?string $linkHash): string
     {
-        return $row->keyBy($row->isFromAnOutlet() ? $row->entry->getUrlHash() : $linkHash);
+        return $row->keyBy($row->isFromAnOutlet() ? $row->entry->getLocation()->getUrlHash() : $linkHash);
     }
 }

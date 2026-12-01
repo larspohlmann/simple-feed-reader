@@ -66,7 +66,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         $flagged = $this->repository()->findFlagged($this->user->requireId(), $feed->requireId());
 
         self::assertSame([$favourite->requireId(), $kept->requireId()], array_keys($flagged));
-        self::assertSame($favourite->getUrlHash(), $flagged[$favourite->requireId()]);
+        self::assertSame($favourite->getLocation()->getUrlHash(), $flagged[$favourite->requireId()]);
         self::assertNull($flagged[$kept->requireId()]);
     }
 
@@ -99,7 +99,10 @@ final class SavedPostRepositoryTest extends DbTestCase
 
         $twins = $this->repository()->findKeptTwins(
             $this->user->requireId(),
-            [$original->requireId() => $original->getUrlHash(), $lonely->requireId() => $lonely->getUrlHash()],
+            [
+                $original->requireId() => $original->getLocation()->getUrlHash(),
+                $lonely->requireId() => $lonely->getLocation()->getUrlHash(),
+            ],
             [$leaving->requireId(), $alsoLeaving->requireId()],
         );
 
@@ -184,13 +187,16 @@ final class SavedPostRepositoryTest extends DbTestCase
                 'id' => $entry->requireId(),
                 'guid' => 'g',
                 'guidHash' => $entry->getGuidHash(),
-                'urlHash' => $entry->getUrlHash(),
+                'urlHash' => $entry->getLocation()->getUrlHash(),
                 'feedId' => $source->requireId(),
             ]],
             $this->repository()->findOriginals([$entry->requireId()]),
         );
         self::assertSame(
-            [$entry->getGuidHash() => ['id' => $copies[$entry->requireId()], 'urlHash' => $entry->getUrlHash()]],
+            [$entry->getGuidHash() => [
+                'id' => $copies[$entry->requireId()],
+                'urlHash' => $entry->getLocation()->getUrlHash(),
+            ]],
             $this->repository()->findHeld($saved->requireId(), [$entry->getGuidHash(), hash('sha256', 'absent')]),
         );
     }
@@ -446,7 +452,7 @@ final class SavedPostRepositoryTest extends DbTestCase
 
         $twins = $this->repository()->findKeptTwins(
             $this->user->requireId(),
-            [999999 => $original->getUrlHash()],
+            [999999 => $original->getLocation()->getUrlHash()],
             [],
         );
 

@@ -61,7 +61,7 @@ final class TrendingEntryRepositoryTest extends DbTestCase
         );
         self::assertSame($feed->requireId(), $rows[0]->feedId);
         self::assertNull($rows[0]->language);
-        self::assertSame($first->getUrlHash(), $rows[0]->links->urlHash);
+        self::assertSame($first->getLocation()->getUrlHash(), $rows[0]->links->urlHash);
         self::assertNull($rows[0]->links->card);
         self::assertSame('https://shared.example.com/a', $rows[1]->links->card?->url);
         self::assertSame('<p>Body</p>', $rows[1]->summary);

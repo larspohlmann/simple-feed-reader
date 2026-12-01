@@ -30,7 +30,7 @@ final readonly class CopyReadStatePropagator
         foreach (self::collectCopyChanges($change) as $copyChange) {
             if (null !== $entry->getCanonicalItemId()) {
                 $this->readMarks->spreadToItemCopies($copyChange, $marking, [$entry->requireId()]);
-            } elseif (null !== $entry->getUrlHash()) {
+            } elseif (null !== $entry->getLocation()->getUrlHash()) {
                 $this->readMarks->spreadToAddressCopies($copyChange, $marking, [$entry->requireId()]);
             }
         }

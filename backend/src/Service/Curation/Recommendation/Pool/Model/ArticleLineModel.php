@@ -43,7 +43,7 @@ final readonly class ArticleLineModel
             date: $entry->getEffectiveDate()->format('Y-m-d'),
             description: PlainText::from($entry->getText()->getSummary() ?? $entry->getText()->getContentHtml()),
             sharedArticle: $isOutlet ? null : $storyLink,
-            ownArticleHash: $isOutlet ? $entry->getUrlHash() : null,
+            ownArticleHash: $isOutlet ? $entry->getLocation()->getUrlHash() : null,
         );
     }
 }

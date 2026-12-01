@@ -30,7 +30,10 @@ final readonly class EntryDuplicateAttacher
      */
     public function attachDuplicates(array $survivors, CollapseScope $scope, int $userId): array
     {
-        $hashes = self::collectKeys($survivors, static fn (Entry $entry): ?string => $entry->getUrlHash());
+        $hashes = self::collectKeys(
+            $survivors,
+            static fn (Entry $entry): ?string => $entry->getLocation()->getUrlHash(),
+        );
         $itemIds = self::collectKeys(
             $survivors,
             static fn (Entry $entry): ?int => $entry->getCanonicalItemId(),
@@ -75,7 +78,7 @@ final readonly class EntryDuplicateAttacher
         $query = $qb->andWhere('e.location.urlHash IN (:dupHashes)')->setParameter('dupHashes', $hashes)->getQuery();
         EntryPlanHintWalker::apply($query, EntryPlanHint::DuplicateLookup);
 
-        return $this->groupCopies($query, static fn (Entry $entry): ?string => $entry->getUrlHash());
+        return $this->groupCopies($query, static fn (Entry $entry): ?string => $entry->getLocation()->getUrlHash());
     }
 
     /**
@@ -142,7 +145,7 @@ final readonly class EntryDuplicateAttacher
     private static function attachCopies(EntryListRow $row, array $copiesByHash, array $copiesByItem): EntryListRow
     {
         $copies = [];
-        $hash = $row->entry->getUrlHash();
+        $hash = $row->entry->getLocation()->getUrlHash();
         $itemId = $row->entry->getCanonicalItemId();
         $found = [
             ...($hash === null ? [] : $copiesByHash[$hash] ?? []),

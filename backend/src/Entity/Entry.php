@@ -71,9 +71,6 @@ final class Entry
     #[ORM\Embedded(class: EntryDates::class, columnPrefix: false)]
     private EntryDates $dates;
 
-    #[ORM\Column(name: 'article_hash', length: 64, nullable: true)]
-    private ?string $articleHash = null;
-
     /** @noinspection AutowireWrongClass Built with new, never autowired */
     public function __construct(
         Feed $feed,
@@ -97,7 +94,9 @@ final class Entry
         $this->author = new EntryAuthor();
         $this->discussion = new EntryDiscussion();
         $this->share = new EntrySharedContent();
-        $this->articleHash = $feed->isFromAnOutlet() ? $urlHash : null;
+        if ($feed->isFromAnOutlet()) {
+            $this->location->storeOutletArticle();
+        }
     }
 
     public function getId(): ?int
@@ -120,19 +119,9 @@ final class Entry
         return $this->guid->getHash();
     }
 
-    public function getUrlHash(): ?string
+    public function getLocation(): EntryLocation
     {
-        return $this->location->getUrlHash();
-    }
-
-    public function getArticleHash(): ?string
-    {
-        return $this->articleHash;
-    }
-
-    public function setArticleHash(string $hash): void
-    {
-        $this->articleHash = $hash;
+        return $this->location;
     }
 
     public function getUrl(): ?string

@@ -49,7 +49,7 @@ final class IngestedEntryFactoryTest extends TestCase
         self::assertSame($feed, $entry->getFeed());
         self::assertSame('g-1', $entry->getGuid());
         self::assertSame('https://example.com/' . str_repeat('u', 2028), $entry->getUrl());
-        self::assertSame('url-hash', $entry->getUrlHash());
+        self::assertSame('url-hash', $entry->getLocation()->getUrlHash());
         self::assertSame('T' . str_repeat('t', 1023), $entry->getTitle());
         self::assertSame('A' . str_repeat('a', 254), $entry->getAuthor());
         self::assertSame('A & B summary', $entry->getText()->getSummary());
@@ -72,7 +72,7 @@ final class IngestedEntryFactoryTest extends TestCase
         );
 
         self::assertNull($entry->getUrl());
-        self::assertNull($entry->getUrlHash());
+        self::assertNull($entry->getLocation()->getUrlHash());
         self::assertNull($entry->getAuthor());
         self::assertSame('Only a body', $entry->getText()->getSummary());
         self::assertSame('2026-09-21 12:00:00', $entry->getEffectiveDate()->format('Y-m-d H:i:s'));

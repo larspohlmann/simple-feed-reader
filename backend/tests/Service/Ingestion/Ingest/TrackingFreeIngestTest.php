@@ -21,7 +21,7 @@ final class TrackingFreeIngestTest extends DbTestCase
         $tracked = $this->ingest('https://example.com/other-feed', 'g-tracked', 'https://example.com/a?utm_source=rss');
 
         self::assertSame('https://example.com/a', $tracked->getUrl());
-        self::assertSame($plain->getUrlHash(), $tracked->getUrlHash());
+        self::assertSame($plain->getLocation()->getUrlHash(), $tracked->getLocation()->getUrlHash());
     }
 
     private function ingest(string $feedUrl, string $guid, string $url): Entry
