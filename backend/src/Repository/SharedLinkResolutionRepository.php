@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\SharedLink;
 use App\Entity\SharedLinkResolution;
 use App\Service\Content\LinkResolution\Model\LinkLandingModel;
 use App\Service\Content\LinkResolution\Model\PendingLinkModel;
@@ -41,15 +42,34 @@ final class SharedLinkResolutionRepository extends ServiceEntityRepository
         );
     }
 
+    /** @return string the hash of the address $link lands on, which is its own until it resolves elsewhere */
+    public function resolveLandingHash(SharedLink $link): string
+    {
+        $linkId = $link->getId();
+        if ($linkId === null) {
+            return $link->getUrlHash();
+        }
+        $landingHash = $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT ' . LinkLandingSql::URL_HASH . ' FROM shared_link link'
+            . LinkLandingSql::JOIN . ' WHERE link.id = ?',
+            [$linkId],
+        );
+
+        return \is_string($landingHash) ? $landingHash : $link->getUrlHash();
+    }
+
     /** Writes nothing when another pass settled or retried the link since it was read. */
     public function settle(PendingLinkModel $link, LinkLandingModel $landing): void
     {
-        $this->getEntityManager()->getConnection()->executeStatement(
+        $settled = $this->getEntityManager()->getConnection()->executeStatement(
             'UPDATE shared_link_resolution SET status = ?, resolved_url = ?, resolved_url_hash = ?,'
             . ' attempts = attempts + 1, retry_at = NULL'
             . " WHERE shared_link_id = ? AND status = 'pending' AND attempts = ?",
             [$landing->resolution->value, $landing->url, $landing->urlHash, $link->linkId, $link->attempts],
         );
+        if ($settled > 0 && $landing->urlHash !== null) {
+            $this->rekeyLedPosts($link->linkId, $landing->urlHash);
+        }
     }
 
     /** As settle(), but the link stays pending until $retryAt. */
@@ -81,6 +101,17 @@ final class SharedLinkResolutionRepository extends ServiceEntityRepository
             ),
             [$linkIds],
             [ArrayParameterType::INTEGER],
+        );
+    }
+
+    private function rekeyLedPosts(int $linkId, string $landingHash): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE entry SET article_hash = ? WHERE article_hash IS NOT NULL AND article_hash <> ?'
+            . ' AND feed_id IN (SELECT id FROM feed WHERE network IS NOT NULL)'
+            . ' AND id IN (SELECT card.entry_id FROM link_card card WHERE card.shared_link_id = ? AND'
+            . LinkLandingSql::FIRST_ROOT_CARD . ')',
+            [$landingHash, $landingHash, $linkId],
         );
     }
 }

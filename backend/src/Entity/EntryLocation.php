@@ -16,6 +16,9 @@ final class EntryLocation
     #[ORM\Column(name: 'url_hash', length: 64, nullable: true)]
     private ?string $urlHash = null;
 
+    #[ORM\Column(name: 'article_hash', length: 64, nullable: true)]
+    private ?string $articleHash = null;
+
     public function store(?string $url, ?string $urlHash): void
     {
         $this->url = $url;
@@ -30,5 +33,20 @@ final class EntryLocation
     public function getUrlHash(): ?string
     {
         return $this->urlHash;
+    }
+
+    public function getArticleHash(): ?string
+    {
+        return $this->articleHash;
+    }
+
+    public function setArticleHash(string $hash): void
+    {
+        $this->articleHash = $hash;
+    }
+
+    public function storeOutletArticle(): void
+    {
+        $this->articleHash = $this->urlHash;
     }
 }

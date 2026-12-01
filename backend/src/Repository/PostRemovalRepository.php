@@ -24,7 +24,7 @@ final readonly class PostRemovalRepository
             ->join('e.feed', 'f')
             ->andWhere('e = :entry')
             ->setParameter('entry', $entry);
-        $urlHash = $entry->getUrlHash();
+        $urlHash = $entry->getLocation()->getUrlHash();
         if (null !== $urlHash) {
             $qb->orWhere('e.location.urlHash = :urlHash AND f.sourceFormat <> :savedFormat')
                 ->setParameter('urlHash', $urlHash)

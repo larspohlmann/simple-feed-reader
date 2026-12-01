@@ -7,9 +7,11 @@ namespace App\Service\Content\LinkCard;
 use App\Entity\Entry;
 use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
+use App\Entity\SharedLink;
 use App\Entity\ThreadPost;
 use App\Enum\FeedLanguage;
 use App\Repository\LinkCardRepository;
+use App\Repository\SharedLinkResolutionRepository;
 
 /** Puts cards on an entry, a reply or a quote as references to their shared links, which it finds or creates. */
 final readonly class EntryLinks
@@ -17,6 +19,7 @@ final readonly class EntryLinks
     public function __construct(
         private SharedLinkWriter $linkWriter,
         private LinkCardRepository $linkCards,
+        private SharedLinkResolutionRepository $resolutions,
     ) {
     }
 
@@ -31,6 +34,7 @@ final readonly class EntryLinks
         }
         $links = $this->linkWriter->ensureLinks($cards, $statedByUrl);
         $this->linkCards->append($entry, array_map(static fn (LinkCardContent $card) => $links[$card->url], $cards));
+        $this->keyPost($entry, $links[$cards[0]->url]);
     }
 
     public function attachToThreadPost(ThreadPost $post, LinkCardContent $card): void
@@ -42,5 +46,13 @@ final readonly class EntryLinks
     {
         $card = $quote->linkCard;
         $entry->shareQuotedPost($quote, $card === null ? null : $this->linkWriter->ensureLink($card, null));
+    }
+
+    private function keyPost(Entry $entry, SharedLink $firstLink): void
+    {
+        if ($entry->getFeed()->isFromAnOutlet() || $entry->getLocation()->getArticleHash() !== null) {
+            return;
+        }
+        $entry->getLocation()->setArticleHash($this->resolutions->resolveLandingHash($firstLink));
     }
 }

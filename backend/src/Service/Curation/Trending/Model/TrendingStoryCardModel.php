@@ -136,7 +136,7 @@ final readonly class TrendingStoryCardModel
     {
         $byPost = [];
         foreach ($posts as $post) {
-            $byPost[$post->keyBy($post->entry->getUrlHash())] ??= $post;
+            $byPost[$post->keyBy($post->entry->getLocation()->getUrlHash())] ??= $post;
         }
 
         return array_values($byPost);

@@ -3,11 +3,12 @@ import { EntryDto } from '../../models';
 import { EntryDuplicatesComponent } from './entry-duplicates.component';
 import { StorySourcesComponent } from './story-sources/story-sources.component';
 import { injectStory } from '../../trending/story-context';
+import { StorySharersComponent } from '../../trending/story-sharers/story-sharers.component';
 
 @Component({
   selector: 'app-more-sources',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EntryDuplicatesComponent, StorySourcesComponent],
+  imports: [EntryDuplicatesComponent, StorySharersComponent, StorySourcesComponent],
   templateUrl: './more-sources.component.html',
   styleUrl: './more-sources.component.scss',
 })

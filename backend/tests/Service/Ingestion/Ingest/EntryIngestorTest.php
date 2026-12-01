@@ -258,7 +258,7 @@ final class EntryIngestorTest extends DbTestCase
 
         self::assertCount(2, $created);
         self::assertCount(3, $this->entityManager->getRepository(Entry::class)->findBy(['feed' => $feed]));
-        self::assertNull($created[0]->getUrlHash());
+        self::assertNull($created[0]->getLocation()->getUrlHash());
         self::assertSame($showPage, $created[0]->getUrl());
     }
 
@@ -712,7 +712,7 @@ final class EntryIngestorTest extends DbTestCase
         $entry = $this->ingestOne(new ParsedEntryModel('no-url', null, $title, null, null, '<p>body</p>', null));
 
         self::assertNull($entry->getUrl());
-        self::assertNull($entry->getUrlHash());
+        self::assertNull($entry->getLocation()->getUrlHash());
         self::assertNull($entry->getAuthor());
     }
 

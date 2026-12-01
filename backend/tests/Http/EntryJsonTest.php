@@ -167,6 +167,25 @@ final class EntryJsonTest extends TestCase
         self::assertSame([], $json['duplicates'][0]['duplicates']);
     }
 
+    public function testARowWithoutFoldedSharesEmitsAnEmptyList(): void
+    {
+        $json = JsonMappers::entryJson()->listRow($this->row($this->entryTitled('Alone')));
+
+        self::assertSame([], $json['foldedShares']);
+    }
+
+    public function testEmitsFoldedSharesAsListShapedRows(): void
+    {
+        $share = $this->entryTitled('Post');
+        $row = $this->row($this->entryTitled('Article'))->withFoldedShares([$this->row($share)]);
+
+        $json = JsonMappers::entryJson()->listRow($row);
+
+        self::assertSame([$share->getId()], array_column($json['foldedShares'], 'id'));
+        self::assertSame('Post', $json['foldedShares'][0]['title']);
+        self::assertSame([], $json['foldedShares'][0]['foldedShares']);
+    }
+
     public function testFlagsAnEntryWhoseTitleWasDerivedFromItsText(): void
     {
         $derived = $this->entryTitled('Derived');
@@ -660,7 +679,7 @@ final class EntryJsonTest extends TestCase
                 'subscriptionId', 'source', 'poster',
                 'faviconUrl', 'isHidden', 'isFavorite', 'isKept', 'isLiked', 'isShared', 'isViewed',
                 'shortPlayerUrl', 'titleDerived', 'savedSearches', 'labels', 'social', 'myVote', 'community',
-                'duplicates',
+                'duplicates', 'foldedShares',
             ],
             array_keys($json),
         );

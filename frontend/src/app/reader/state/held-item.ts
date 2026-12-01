@@ -6,7 +6,8 @@ import { ListItem, isStory } from './list-item';
 /** An item one list shows, built from the cached entries it names (#2329). */
 export interface HeldItem<T extends ListItem = ListItem> {
   readonly item: Signal<T>;
-  /** Every entry the item shows: its row, the copies in its `duplicates`, or a story's articles and theirs. */
+  /** Every entry the item shows: its row, the copies in its `duplicates` and the posts in its `foldedShares`, or a story's
+   *  articles and theirs. */
   readonly ids: readonly number[];
 }
 
@@ -21,6 +22,7 @@ export function heldItem(item: ListItem, record: EntryRecord): HeldItem {
 function heldRow(row: EntryDto, record: EntryRecord): HeldItem<EntryDto> {
   const {
     duplicates,
+    foldedShares,
     joinedAt,
     recommendationReason,
     recommendationScore,
@@ -36,17 +38,28 @@ function heldRow(row: EntryDto, record: EntryRecord): HeldItem<EntryDto> {
     runGeneratedAt,
   });
   const entry = record(own);
-  const copies = duplicates?.map((copy) => heldRow(copy, record));
-  const ids = [row.id, ...(copies ?? []).flatMap((copy) => copy.ids)];
+  const copies = heldRows(duplicates, record);
+  const sharing = heldRows(foldedShares, record);
+  const ids = [row.id, ...[...(copies ?? []), ...(sharing ?? [])].flatMap((held) => held.ids)];
   return {
-    item: computed(() => {
-      const shown: EntryDto = { ...entry(), ...listFields };
-      return copies === undefined
-        ? shown
-        : { ...shown, duplicates: copies.map((copy) => copy.item()) };
-    }),
+    item: computed(() => ({
+      ...entry(),
+      ...listFields,
+      ...definedOnly({ duplicates: shownRows(copies), foldedShares: shownRows(sharing) }),
+    })),
     ids,
   };
+}
+
+function heldRows(
+  rows: EntryDto[] | undefined,
+  record: EntryRecord,
+): HeldItem<EntryDto>[] | undefined {
+  return rows?.map((row) => heldRow(row, record));
+}
+
+function shownRows(held: HeldItem<EntryDto>[] | undefined): EntryDto[] | undefined {
+  return held?.map((row) => row.item());
 }
 
 /** A story's own fields and its articles' shares stay with the list; its articles are entries like any row's. */

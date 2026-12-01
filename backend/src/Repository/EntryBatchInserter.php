@@ -13,6 +13,7 @@ use App\Enum\ShareKind;
 use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Operations\Backup\Dto\EntryLine;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -101,6 +102,32 @@ final readonly class EntryBatchInserter
             }
         }
         $this->insertRows('saved_entry_origin (entry_id, title, favicon_url)', $rows);
+    }
+
+    /**
+     * Keys an outlet entry by its own address and a post by where its first card lands, as ingest does.
+     *
+     * @param list<int> $entryIds
+     */
+    public function keyArticles(array $entryIds): void
+    {
+        if ($entryIds === []) {
+            return;
+        }
+        $this->connection->executeStatement(
+            'UPDATE entry SET article_hash = url_hash'
+            . ' WHERE id IN (?) AND feed_id IN (SELECT id FROM feed WHERE network IS NULL)',
+            [$entryIds],
+            [ArrayParameterType::INTEGER],
+        );
+        $this->connection->executeStatement(
+            'UPDATE entry SET article_hash = (SELECT ' . LinkLandingSql::URL_HASH . ' FROM link_card card'
+            . ' JOIN shared_link link ON link.id = card.shared_link_id' . LinkLandingSql::JOIN
+            . ' WHERE card.entry_id = entry.id AND' . LinkLandingSql::FIRST_ROOT_CARD . ')'
+            . ' WHERE id IN (?) AND feed_id IN (SELECT id FROM feed WHERE network IS NOT NULL)',
+            [$entryIds],
+            [ArrayParameterType::INTEGER],
+        );
     }
 
     /** @param list<list<int|string|null>> $rows one value per column */

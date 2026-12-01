@@ -30,6 +30,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
     {
         yield 'date-ordered walk' => [EntryPlanHint::DateOrderedWalk];
         yield 'duplicate lookup' => [EntryPlanHint::DuplicateLookup];
+        yield 'article share lookup' => [EntryPlanHint::ArticleShareLookup];
     }
 
     /**
@@ -45,6 +46,10 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         yield 'duplicate lookup' => [
             EntryPlanHint::DuplicateLookup,
             'JOIN_PREFIX(%1$s) INDEX(%1$s idx_entry_url_hash)',
+        ];
+        yield 'article share lookup' => [
+            EntryPlanHint::ArticleShareLookup,
+            'JOIN_PREFIX(%1$s) INDEX(%1$s idx_entry_article_hash)',
         ];
     }
 
@@ -112,6 +117,13 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         $indexes = $this->entityManager->getClassMetadata(Entry::class)->table['indexes'] ?? [];
 
         self::assertArrayHasKey(EntryPlanHint::URL_HASH_INDEX_NAME, $indexes);
+    }
+
+    public function testTheArticleHashIndexNameMatchesEntrysOrmMetadata(): void
+    {
+        $indexes = $this->entityManager->getClassMetadata(Entry::class)->table['indexes'] ?? [];
+
+        self::assertArrayHasKey(EntryPlanHint::ARTICLE_HASH_INDEX_NAME, $indexes);
     }
 
     /**

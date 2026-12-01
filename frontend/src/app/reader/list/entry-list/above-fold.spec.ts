@@ -1,4 +1,5 @@
-import { entriesAboveFold, foldedGroupTailsAbove } from './above-fold';
+import { entriesAboveFold, foldedGroupTailsAbove, withFoldedEntries } from './above-fold';
+import { aStoryArticle, anEntry } from '../../../../testing/entry-testing';
 
 describe('entriesAboveFold', () => {
   const items = [
@@ -50,5 +51,23 @@ describe('foldedGroupTailsAbove', () => {
     const above = new Set([1, 2, 3, 7]);
     const measured = new Set([1, 2, 3, 7]);
     expect(foldedGroupTailsAbove(above, measured, [group, other])).toEqual([4, 5, 6, 8]);
+  });
+});
+
+describe('withFoldedEntries', () => {
+  it("adds a row's folded shares after its duplicates (#2698)", () => {
+    expect(
+      withFoldedEntries([1], [{ id: 1, duplicates: [{ id: 4 }], foldedShares: [{ id: 7 }] }]),
+    ).toEqual([1, 4, 7]);
+  });
+
+  it("ignores a story lead's Trending sharers", () => {
+    const lead = aStoryArticle({ id: 1, shares: [anEntry({ id: 7 })] });
+
+    expect(withFoldedEntries([1], [lead])).toEqual([1]);
+  });
+
+  it('adds the shares of a row without duplicates', () => {
+    expect(withFoldedEntries([1], [{ id: 1, foldedShares: [{ id: 7 }] }])).toEqual([1, 7]);
   });
 });

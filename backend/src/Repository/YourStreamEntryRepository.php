@@ -27,6 +27,7 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
         private readonly EntryListRowHydrator $rowHydrator,
         private readonly DuplicateCollapseDql $collapse,
         private readonly EntryProjection $projection,
+        private readonly EntryDuplicateAttacher $duplicates,
     ) {
         parent::__construct($registry, Entry::class);
     }
@@ -37,7 +38,7 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
         $ordering = $page->ordering();
         $qb = $this->projection->orderedBy($this->projection->rowQueryBuilder($userId), $ordering)
             ->setMaxResults($page->limit);
-        $this->restrictToMembers($qb, $userId);
+        $this->restrictToMembers($qb, $this->foldingScope(), $userId);
 
         if ($page->onlyUnread) {
             $qb->andWhere(UnreadDql::predicate())->setParameter('notHidden', false, Types::BOOLEAN);
@@ -48,7 +49,11 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
         /** @var list<array<array-key, mixed>> $rows */
         $rows = $qb->getQuery()->getResult();
 
-        return array_map(fn (array $row): EntryListRow => $this->rowHydrator->hydrate($row), $rows);
+        return $this->duplicates->attachFoldedShares(
+            $this->rowHydrator->hydrateRows($rows),
+            $this->foldingScope(),
+            $userId,
+        );
     }
 
     /** @return list<int> */
@@ -63,7 +68,7 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
                 YourStreamEntry::class,
             ))
             ->setParameter('until', $until);
-        $this->restrictToMembers($qb, $userId);
+        $this->restrictToMembers($qb, $this->memberScope(), $userId);
 
         return $this->projection->scalarIds($qb);
     }
@@ -75,7 +80,7 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
             ->addSelect(\sprintf('SUM(CASE WHEN %s THEN 1 ELSE 0 END) AS unreadCount', UnreadDql::predicate()))
             ->leftJoin(EntryState::class, 'es', 'ON', 'es.entry = e AND es.user = :user')
             ->setParameter('notHidden', false, Types::BOOLEAN);
-        $this->restrictToMembers($qb, $userId);
+        $this->restrictToMembers($qb, $this->foldingScope(), $userId);
 
         /** @var array{entryCount: int|string, unreadCount: int|string|null} $row */
         $row = $qb->getQuery()->getSingleResult();
@@ -83,10 +88,21 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
         return YourStreamTallyModel::available((int) $row['unreadCount'], (int) $row['entryCount']);
     }
 
-    private function restrictToMembers(QueryBuilder $qb, int $userId): void
+    private function restrictToMembers(QueryBuilder $qb, CollapseScope $scope, int $userId): void
     {
         $this->applyMembership($qb, EntryAliases::primary());
-        $this->collapse->apply($qb, CollapseScope::fromScope($this->applyMembership(...)), $userId);
+        $this->collapse->apply($qb, $scope, $userId);
+    }
+
+    /** Without the article fold: mark-read must reach the posts it hides. */
+    private function memberScope(): CollapseScope
+    {
+        return CollapseScope::fromScope($this->applyMembership(...));
+    }
+
+    private function foldingScope(): CollapseScope
+    {
+        return $this->memberScope()->withArticleFold();
     }
 
     private function applyMembership(QueryBuilder $qb, EntryAliases $aliases): void

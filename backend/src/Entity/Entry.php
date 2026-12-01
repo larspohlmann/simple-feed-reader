@@ -15,6 +15,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_entry_feed_effective_hash', columns: ['feed_id', 'effective_date', 'url_hash'])]
 #[ORM\Index(name: 'idx_entry_feed_created', columns: ['feed_id', 'created_at', 'id'])]
 #[ORM\Index(name: 'idx_entry_url_hash', columns: ['url_hash', 'id'])]
+#[ORM\Index(name: 'idx_entry_article_hash', columns: ['article_hash', 'id'])]
 #[ORM\Index(name: 'idx_entry_image_verify', columns: ['image_verify_attempts', 'id'])]
 #[ORM\Index(name: 'idx_entry_image_url_hash', columns: ['image_url_hash'])]
 #[ORM\Index(name: 'idx_entry_canonical_item', columns: ['canonical_item_id', 'id'])]
@@ -93,6 +94,9 @@ final class Entry
         $this->author = new EntryAuthor();
         $this->discussion = new EntryDiscussion();
         $this->share = new EntrySharedContent();
+        if ($feed->isFromAnOutlet()) {
+            $this->location->storeOutletArticle();
+        }
     }
 
     public function getId(): ?int
@@ -115,9 +119,9 @@ final class Entry
         return $this->guid->getHash();
     }
 
-    public function getUrlHash(): ?string
+    public function getLocation(): EntryLocation
     {
-        return $this->location->getUrlHash();
+        return $this->location;
     }
 
     public function getUrl(): ?string

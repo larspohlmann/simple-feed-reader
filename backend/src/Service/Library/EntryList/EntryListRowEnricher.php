@@ -110,13 +110,13 @@ final readonly class EntryListRowEnricher
     /**
      * @param list<EntryListRow> $rows
      *
-     * @return array<int, Entry> the entries of these rows and of their duplicates, each once, by id
+     * @return array<int, Entry> the entries of these rows, their duplicates and their folded shares, each once, by id
      */
     private static function entriesById(array $rows): array
     {
         $entries = [];
         foreach ($rows as $row) {
-            foreach ([$row, ...$row->duplicates] as $member) {
+            foreach ([$row, ...$row->duplicates, ...$row->foldedShares] as $member) {
                 $entries[$member->entry->requireId()] = $member->entry;
             }
         }
@@ -125,7 +125,7 @@ final readonly class EntryListRowEnricher
     }
 
     /**
-     * Only a top-level row can be pending, never one of its duplicates.
+     * Only a top-level row can be pending, never one of its duplicates or folded shares.
      *
      * @param list<EntryListRow> $rows
      *

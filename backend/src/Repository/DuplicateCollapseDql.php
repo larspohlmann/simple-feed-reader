@@ -15,6 +15,7 @@ use Doctrine\ORM\QueryBuilder;
 /**
  * Hides every copy of an article or an item but the lowest-id one in scope, as a plain WHERE so a page still holds
  * `limit` rows. A cross-post group keeps only its earliest-published member, judged in scope without the read filter.
+ * The article fold hides a post only under an in-scope outlet entry, never under another post.
  * The semi-join takes the outer query's own scope callback: a survivor picked outside the scope leaves a hole.
  * One semi-join per key: on MySQL an `OR` of the keys loses the indexes and walks every subscribed entry.
  */
@@ -36,12 +37,19 @@ final readonly class DuplicateCollapseDql
             'e.canonicalItem',
             $this->buildEarlierCopyDql('canonicalItem', EntryAliases::itemCollapse(), $scope->copies),
         );
-        $item = self::resolveItemAlias($qb);
+        $item = self::resolveJoinAlias($qb, 'e.canonicalItem', 'collapseItem');
         self::hideWhenEarlierExists(
             $qb,
             $item . '.crossPostHash',
             $this->buildEarlierCrossPostDql($item, $scope->crossPosts),
         );
+        if ($scope->foldsArticles) {
+            self::hideWhenEarlierExists(
+                $qb,
+                'e.location.articleHash',
+                $this->buildOutletArticleDql(self::resolveJoinAlias($qb, 'e.feed', 'collapseFeed'), $scope->copies),
+            );
+        }
         $qb->setParameter('user', $userId);
     }
 
@@ -50,18 +58,18 @@ final readonly class DuplicateCollapseDql
         $qb->andWhere(\sprintf('%s IS NULL OR NOT EXISTS (%s)', $key, $earlierDql));
     }
 
-    private static function resolveItemAlias(QueryBuilder $qb): string
+    private static function resolveJoinAlias(QueryBuilder $qb, string $association, string $fallbackAlias): string
     {
         /** @var array<string, list<Join>> $joins */
         $joins = $qb->getDQLPart('join');
         foreach ($joins['e'] ?? [] as $join) {
-            if ($join->getJoin() === 'e.canonicalItem' && $join->getAlias() !== null) {
+            if ($join->getJoin() === $association && $join->getAlias() !== null) {
                 return $join->getAlias();
             }
         }
-        $qb->leftJoin('e.canonicalItem', 'collapseItem');
+        $qb->leftJoin($association, $fallbackAlias);
 
-        return 'collapseItem';
+        return $fallbackAlias;
     }
 
     /**
@@ -95,6 +103,22 @@ final readonly class DuplicateCollapseDql
                 . ' OR (%1$s.dates.publishedAt = e.dates.publishedAt AND %1$s.id < e.id)',
                 $earlier,
             ));
+        $applyScope($inner, $aliases);
+
+        return $inner->getDQL();
+    }
+
+    /**
+     * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
+     */
+    private function buildOutletArticleDql(string $outerFeed, \Closure $applyScope): string
+    {
+        $aliases = EntryAliases::articleCollapse();
+        $outlet = $aliases->entry;
+        $inner = $this->buildSubscribedEntryQuery($aliases)
+            ->join(\sprintf('%s.feed', $outlet), 'articleFeed')
+            ->andWhere(\sprintf('%s.location.articleHash = e.location.articleHash', $outlet))
+            ->andWhere(\sprintf('articleFeed.network IS NULL AND %s.network IS NOT NULL', $outerFeed));
         $applyScope($inner, $aliases);
 
         return $inner->getDQL();

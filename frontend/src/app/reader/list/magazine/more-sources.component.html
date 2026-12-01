@@ -1,5 +1,12 @@
 @if (story(); as story) {
   <app-story-sources [story]="story" />
-} @else if (hasDuplicates()) {
-  <app-entry-duplicates [entry]="entry()" />
+} @else {
+  @if (entry().foldedShares; as shares) {
+    @if (shares.length > 0) {
+      <app-story-sharers [shares]="shares" />
+    }
+  }
+  @if (hasDuplicates()) {
+    <app-entry-duplicates [entry]="entry()" />
+  }
 }

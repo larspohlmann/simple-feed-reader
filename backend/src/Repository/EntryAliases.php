@@ -36,6 +36,11 @@ final readonly class EntryAliases
         return new self('e4', 'es4', 'esh4', 's4', 'nf4');
     }
 
+    public static function articleCollapse(): self
+    {
+        return new self('e5', 'es5', 'esh5', 's5', 'nf5');
+    }
+
     public static function buildPrefixed(string $prefix, string $alias): string
     {
         return $prefix === '' ? $alias : $prefix . ucfirst($alias);

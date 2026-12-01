@@ -136,7 +136,7 @@ final class PlatformEntryRulesWiringTest extends DbTestCase
         self::assertSame('https://bsky.app/profile/meidastouch.com/post/3mz7vexdd5c2n', $entry->getUrl());
         self::assertSame(
             hash('sha256', 'https://bsky.app/profile/did:plc:xjc7mkotpenvhh6ffewkdpyn/post/3mz7vexdd5c2n'),
-            $entry->getUrlHash(),
+            $entry->getLocation()->getUrlHash(),
         );
     }
 }

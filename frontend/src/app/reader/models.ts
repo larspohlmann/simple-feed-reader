@@ -298,6 +298,8 @@ export interface EntryDto {
   /** Other copies of this article the reader also subscribes to, in this
    *  list's scope. Set by the API's collapse; empty for a non-duplicated row. */
   duplicates?: EntryDto[];
+  /** Your stream's posts that share this row's article, folded under it (#2698); empty on every other list. */
+  foldedShares?: EntryDto[];
   /** Only on a followed story's row (#2272): when it, or the latest copy of it the reader sees, joined the story. */
   joinedAt?: string;
 }

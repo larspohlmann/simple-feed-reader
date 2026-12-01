@@ -28,6 +28,7 @@ import { LabelsStore } from '../labels/labels.store';
 import { LabelPill } from '../labels/labels.models';
 import { LabelChange, withLabelChange } from '../state/in-flight-label-changes';
 import { Problem, parseProblem } from '../../core/problem';
+import { ReaderApi } from '../reader-api';
 
 /** A row's or the open article's actions, on the list on screen they belong to (#2329). */
 @Injectable()
@@ -36,6 +37,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly route = inject(ActivatedRoute);
   private readonly list = injectListOnScreen();
   private readonly rows = inject(EntryRowCache);
+  private readonly api = inject(ReaderApi);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly labels = inject(LabelsStore);
@@ -244,8 +246,34 @@ export class EntryStateActions implements EntryActionHandler {
   }
 
   private saveState(entry: EntryDto, patch: EntryStatePatch, outcome: StateSaveOutcome): void {
-    const move = this.buildMarkMove(entry, localStatePatch(patch), outcome);
-    this.list().entries.setState(entry.id, patch, move);
+    const local = localStatePatch(patch);
+    const saved = local.isHidden === true ? this.withFoldedSharesRead(entry, outcome) : outcome;
+    this.list().entries.setState(entry.id, patch, this.buildMarkMove(entry, local, saved));
+  }
+
+  private withFoldedSharesRead(entry: EntryDto, outcome: StateSaveOutcome): StateSaveOutcome {
+    return {
+      ...outcome,
+      onSaved: () => {
+        outcome.onSaved?.();
+        this.readFoldedShares(entry);
+      },
+    };
+  }
+
+  /** The posts folded under a read row are read with it (#2698). */
+  private readFoldedShares(entry: EntryDto): void {
+    const ids = (entry.foldedShares ?? [])
+      .filter((share) => !share.isHidden)
+      .map((share) => share.id);
+    if (ids.length === 0) return;
+    this.api.markEntriesRead(ids).subscribe({
+      next: () => {
+        this.rows.markHiddenLocally(ids);
+        this.subscriptions.reloadCountsQuietly();
+      },
+      error: (error: HttpErrorResponse) => this.toast.showProblem(parseProblem(error)),
+    });
   }
 }
 

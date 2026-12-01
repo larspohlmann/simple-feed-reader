@@ -12,6 +12,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\NetworkFeedSubscriptions;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -45,6 +46,33 @@ final class YourStreamEntriesControllerTest extends ApiTestCase
 
         self::assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
         self::assertSame([$newer->requireId(), $older->requireId()], $this->ids());
+    }
+
+    public function testTheListShowsFoldedSharesUnderTheArticle(): void
+    {
+        $articleUrl = 'https://example.com/2026/yager';
+        $subscriptions = new NetworkFeedSubscriptions($this->entityManager());
+        $mastodon = $subscriptions->subscribe($this->user, NetworkFeedSubscriptions::MASTODON_PROFILE)->getFeed();
+        $bluesky = $subscriptions->subscribe($this->user, NetworkFeedSubscriptions::BLUESKY_PROFILE)->getFeed();
+        $mastodonPost = $this->memberPost($mastodon, '2026-11-27T08:10:00', $articleUrl);
+        $blueskyPost = $this->memberPost($bluesky, '2026-11-27T08:05:00', $articleUrl);
+        $article = $this->member('2026-11-27T09:00:00', url: $articleUrl);
+
+        $this->get('/api/entries/your-stream');
+
+        self::assertSame([$article->requireId()], $this->ids());
+        $entries = $this->payload($this->client)['entries'] ?? null;
+        self::assertIsArray($entries);
+        self::assertIsArray($entries[0]);
+        $foldedShares = $entries[0]['foldedShares'];
+        self::assertIsArray($foldedShares);
+        self::assertSame([$mastodonPost->requireId(), $blueskyPost->requireId()], array_column($foldedShares, 'id'));
+        foreach ($foldedShares as $share) {
+            self::assertIsArray($share);
+            self::assertIsInt($share['subscriptionId']);
+            self::assertArrayHasKey('faviconUrl', $share);
+            self::assertIsArray($share['poster']);
+        }
     }
 
     public function testTheUnreadSwitchAndTheOldestOrderApply(): void
@@ -184,16 +212,18 @@ final class YourStreamEntriesControllerTest extends ApiTestCase
         return $feed;
     }
 
-    private function nonMember(string $publishedAt, ?Feed $feed = null): Entry
+    private function nonMember(string $publishedAt, ?Feed $feed = null, ?string $url = null): Entry
     {
         $published = new \DateTimeImmutable($publishedAt . 'Z');
+        $entryUrl = $url ?? 'https://example.com/' . uniqid('', true);
         $entry = new Entry(
             $feed ?? $this->feed,
             'guid-' . uniqid('', true),
-            'https://example.com/' . uniqid('', true),
+            $entryUrl,
             'Stream entry',
             $published,
             $published,
+            hash('sha256', $entryUrl),
         );
         $entry->setPublishedAt($published);
         $this->entityManager()->persist($entry);
@@ -207,8 +237,9 @@ final class YourStreamEntriesControllerTest extends ApiTestCase
         ?User $user = null,
         ?Feed $feed = null,
         string $matchedAt = '2026-11-27 08:30:00',
+        ?string $url = null,
     ): Entry {
-        $entry = $this->nonMember($publishedAt, $feed);
+        $entry = $this->nonMember($publishedAt, $feed, $url);
         $this->entityManager()->persist(new YourStreamEntry(
             $user ?? $this->user,
             $entry,
@@ -219,6 +250,21 @@ final class YourStreamEntriesControllerTest extends ApiTestCase
         $this->entityManager()->flush();
 
         return $entry;
+    }
+
+    private function memberPost(Feed $feed, string $publishedAt, string $articleUrl): Entry
+    {
+        $published = new \DateTimeImmutable($publishedAt . 'Z');
+        $post = new Entry($feed, 'post-' . uniqid('', true), null, 'Post', $published, $published);
+        $post->setPublishedAt($published);
+        $post->getLocation()->setArticleHash(hash('sha256', $articleUrl));
+        $this->entityManager()->persist($post);
+        $this->entityManager()->persist(
+            new YourStreamEntry($this->user, $post, new \DateTimeImmutable('2026-11-27 08:30:00'), 1.0, 'stem'),
+        );
+        $this->entityManager()->flush();
+
+        return $post;
     }
 
     private function isRead(Entry $entry): bool

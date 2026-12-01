@@ -52,9 +52,14 @@ describe('blockHeight', () => {
     expect(blockHeight('link', anEntry(), sharedBy(0))).toBe(BLOCK_HEIGHT.link);
   });
 
-  it('adds no sharer pills without a story', () => {
-    expect(blockHeight('link', aStoryArticle({ shares: [anEntry({ id: 9 })] }), null)).toBe(
-      BLOCK_HEIGHT.link,
+  it("adds the row's own sharer pills without a story (#2698)", () => {
+    const entryWithShares = (count: number) =>
+      anEntry({ foldedShares: Array.from({ length: count }, (_, id) => anEntry({ id: 10 + id })) });
+
+    expect(blockHeight('hero', entryWithShares(3), null)).toBe(
+      blockHeight('hero', entryWithShares(0), null) +
+        2 * STORY_SHARERS_ROW.height +
+        STORY_SHARERS_ROW.gap,
     );
   });
 

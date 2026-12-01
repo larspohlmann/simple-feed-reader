@@ -10,9 +10,16 @@ use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
+use App\Pagination\EntryCursor;
+use App\Repository\CollapseScope;
+use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListPage;
+use App\Repository\EntryListRow;
+use App\Repository\EntryListSort;
 use App\Repository\YourStreamEntryRepository;
 use App\Tests\DbTestCase;
+use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\QueryRecorder;
 
 final class YourStreamEntryRepositoryTest extends DbTestCase
 {
@@ -84,9 +91,225 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         self::assertSame([2, 5], [$tally->unreadCount, $tally->entryCount]);
     }
 
-    private function member(Feed $feed, string $url): Entry
+    public function testAnArticleLeadsWithThePostsThatShareItAsShares(): void
     {
-        $entry = $this->entry($feed, $url);
+        [$article, $mastodonPost, $blueskyPost] = $this->persistTheYagerCase();
+        $this->member($this->secondFeed, 'https://example.com/2026/yager', '2026-11-27T09:30:00Z');
+        $this->entityManager->flush();
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame([$article->requireId()], EntryListRow::collectEntryIds($rows));
+        self::assertSame(
+            [$mastodonPost->requireId(), $blueskyPost->requireId()],
+            EntryListRow::collectEntryIds($rows[0]->foldedShares),
+        );
+    }
+
+    public function testASubscribedPostOutsideTheStreamIsNoShare(): void
+    {
+        [, $mastodonPost, $blueskyPost] = $this->persistTheYagerCase();
+        $this->post($this->mastodonFeed(), '2026-11-27T08:00:00Z', 'https://example.com/2026/yager');
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame(
+            [$mastodonPost->requireId(), $blueskyPost->requireId()],
+            EntryListRow::collectEntryIds($rows[0]->foldedShares),
+        );
+    }
+
+    public function testAnOutletArticleOutsideTheStreamHidesNoPost(): void
+    {
+        $url = 'https://example.com/2026/outside-the-stream';
+        $post = $this->memberPost($this->mastodonFeed(), '2026-11-27T08:10:00Z', $url);
+        $this->entry($this->firstFeed, $url, '2026-11-27T09:00:00Z');
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame([$post->requireId()], EntryListRow::collectEntryIds($rows));
+    }
+
+    public function testWithoutTheArticleEveryPostIsItsOwnRowWithoutShares(): void
+    {
+        $url = 'https://example.com/2026/unsubscribed-outlet';
+        $later = $this->memberPost($this->mastodonFeed(), '2026-11-27T08:10:00Z', $url);
+        $earliest = $this->memberPost($this->blueskyFeed(), '2026-11-27T08:05:00Z', $url);
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame([$later->requireId(), $earliest->requireId()], EntryListRow::collectEntryIds($rows));
+        self::assertSame([[], []], [$rows[0]->foldedShares, $rows[1]->foldedShares]);
+    }
+
+    public function testAScopeThatDoesNotFoldArticlesLeavesTheSurvivorsUntouched(): void
+    {
+        $this->persistTheYagerCase();
+        $this->member($this->secondFeed, 'https://example.com/2026/unrelated', '2026-11-27T07:00:00Z');
+        $this->entityManager->flush();
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+        self::assertGreaterThan(1, \count($rows));
+        $attacher = self::getContainer()->get(EntryDuplicateAttacher::class);
+        self::assertInstanceOf(EntryDuplicateAttacher::class, $attacher);
+
+        $attached = $attacher->attachFoldedShares(
+            $rows,
+            CollapseScope::fromScope(static function (): void {
+            }),
+            $this->user->requireId(),
+        );
+
+        self::assertSame($rows, $attached);
+    }
+
+    public function testSharesPublishedTogetherComeHigherIdFirst(): void
+    {
+        $url = 'https://example.com/2026/together';
+        $lower = $this->memberPost($this->mastodonFeed(), '2026-11-27T08:00:00Z', $url);
+        $higher = $this->memberPost($this->blueskyFeed(), '2026-11-27T08:00:00Z', $url);
+        $this->member($this->firstFeed, $url, '2026-11-27T09:00:00Z');
+        $this->entityManager->flush();
+
+        $rows = $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertSame(
+            [$higher->requireId(), $lower->requireId()],
+            EntryListRow::collectEntryIds($rows[0]->foldedShares),
+        );
+    }
+
+    public function testTheSharesLookupForcesTheArticleHashIndex(): void
+    {
+        $this->persistTheYagerCase();
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        $this->streamEntries->listMembers($this->user->requireId(), new EntryListPage());
+
+        self::assertCount(1, $recorder->queriesMatching(' idx_entry_article_hash)'));
+    }
+
+    public function testAPageStaysFullAndNoFoldedPostTurnsUpLater(): void
+    {
+        $articles = [];
+        foreach (['10', '11', '12'] as $hour) {
+            $url = 'https://example.com/story-' . $hour;
+            $this->memberPost($this->mastodonFeed(), \sprintf('2026-11-27T%s:30:00Z', $hour), $url);
+            $articles[] = $this->member($this->firstFeed, $url, \sprintf('2026-11-27T%s:00:00Z', $hour));
+        }
+        $this->entityManager->flush();
+        $userId = $this->user->requireId();
+
+        $firstPage = $this->streamEntries->listMembers($userId, new EntryListPage(limit: 2));
+        self::assertSame(
+            [$articles[2]->requireId(), $articles[1]->requireId()],
+            EntryListRow::collectEntryIds($firstPage),
+        );
+        $last = $firstPage[1];
+        $cursor = new EntryCursor(EntryListSort::PublishedDate->requireInstant($last), $last->entry->requireId());
+        $secondPage = $this->streamEntries->listMembers($userId, new EntryListPage($cursor, 2));
+
+        self::assertSame([$articles[0]->requireId()], EntryListRow::collectEntryIds($secondPage));
+    }
+
+    public function testTheTallyCountsAFoldedGroupOnce(): void
+    {
+        $this->persistTheYagerCase();
+
+        $tally = $this->streamEntries->countMembersAndUnread($this->user->requireId());
+
+        self::assertSame([1, 1], [$tally->unreadCount, $tally->entryCount]);
+    }
+
+    public function testMarkAllReadReachesTheFoldedPosts(): void
+    {
+        $group = $this->persistTheYagerCase();
+
+        $ids = $this->streamEntries->findUnreadMemberIdsUpTo(
+            $this->user->requireId(),
+            new \DateTimeImmutable('2026-11-28T00:00:00Z'),
+        );
+
+        sort($ids);
+        $expected = array_map(static fn (Entry $entry): int => $entry->requireId(), $group);
+        sort($expected);
+        self::assertSame($expected, $ids);
+    }
+
+    public function testAReadArticleStillHidesItsUnreadPosts(): void
+    {
+        [$article] = $this->persistTheYagerCase();
+        $state = new EntryState($this->user, $article);
+        $state->hide(new \DateTimeImmutable('2026-11-27 12:00:00'));
+        $this->entityManager->persist($state);
+        $this->entityManager->flush();
+
+        $rows = $this->streamEntries->listMembers(
+            $this->user->requireId(),
+            new EntryListPage(onlyUnread: true),
+        );
+
+        self::assertSame([], $rows);
+    }
+
+    /**
+     * @return array{Entry, Entry, Entry} the article, then the Mastodon post, then the Bluesky post
+     */
+    private function persistTheYagerCase(): array
+    {
+        $url = 'https://example.com/2026/yager';
+        $mastodonPost = $this->memberPost($this->mastodonFeed(), '2026-11-27T08:10:00Z', $url);
+        $blueskyPost = $this->memberPost($this->blueskyFeed(), '2026-11-27T08:05:00Z', $url);
+        $article = $this->member($this->firstFeed, $url, '2026-11-27T09:00:00Z');
+        $this->entityManager->flush();
+
+        return [$article, $mastodonPost, $blueskyPost];
+    }
+
+    private function memberPost(Feed $feed, string $publishedAt, string $articleUrl): Entry
+    {
+        $post = $this->post($feed, $publishedAt, $articleUrl);
+        $this->entityManager->persist(
+            new YourStreamEntry($this->user, $post, new \DateTimeImmutable('2026-11-27 09:00:00'), 1.0, 'stem'),
+        );
+        $this->entityManager->flush();
+
+        return $post;
+    }
+
+    private function post(Feed $feed, string $publishedAt, string $articleUrl): Entry
+    {
+        $published = new \DateTimeImmutable($publishedAt);
+        $post = new Entry($feed, 'post-' . uniqid('', true), null, 'Post', $published, $published);
+        $post->setPublishedAt($published);
+        $post->getLocation()->setArticleHash(hash('sha256', $articleUrl));
+        $this->entityManager->persist($post);
+        $this->entityManager->flush();
+
+        return $post;
+    }
+
+    private function mastodonFeed(): Feed
+    {
+        return $this->socialFeed(NetworkFeedSubscriptions::MASTODON_PROFILE);
+    }
+
+    private function blueskyFeed(): Feed
+    {
+        return $this->socialFeed(NetworkFeedSubscriptions::BLUESKY_PROFILE);
+    }
+
+    private function socialFeed(string $url): Feed
+    {
+        $feed = $this->entityManager->getRepository(Feed::class)->findOneBy(['url' => $url]);
+
+        return $feed ?? (new NetworkFeedSubscriptions($this->entityManager))->subscribe($this->user, $url)->getFeed();
+    }
+
+    private function member(Feed $feed, string $url, string $publishedAt = '2026-11-27T08:00:00Z'): Entry
+    {
+        $entry = $this->entry($feed, $url, $publishedAt);
         $this->entityManager->persist(
             new YourStreamEntry($this->user, $entry, new \DateTimeImmutable('2026-11-27 09:00:00'), 1.0, 'stem'),
         );
@@ -105,10 +328,11 @@ final class YourStreamEntryRepositoryTest extends DbTestCase
         return $feed;
     }
 
-    private function entry(Feed $feed, string $url): Entry
+    private function entry(Feed $feed, string $url, string $publishedAt = '2026-11-27T08:00:00Z'): Entry
     {
-        $date = new \DateTimeImmutable('2026-11-27T08:00:00Z');
+        $date = new \DateTimeImmutable($publishedAt);
         $entry = new Entry($feed, 'guid-' . uniqid('', true), $url, 'Copy', $date, $date, hash('sha256', $url));
+        $entry->setPublishedAt($date);
         $this->entityManager->persist($entry);
         $this->entityManager->flush();
 

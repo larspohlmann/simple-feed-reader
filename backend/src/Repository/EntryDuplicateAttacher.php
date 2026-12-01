@@ -10,7 +10,7 @@ use App\Entity\Entry;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 
-/** Gives a page's surviving rows the in-scope copies the duplicate collapse hid and their cross-posts. */
+/** Gives a page's surviving rows the in-scope copies the collapse hid, their cross-posts and their article's posts. */
 final readonly class EntryDuplicateAttacher
 {
     public function __construct(
@@ -30,7 +30,10 @@ final readonly class EntryDuplicateAttacher
      */
     public function attachDuplicates(array $survivors, CollapseScope $scope, int $userId): array
     {
-        $hashes = self::collectKeys($survivors, static fn (Entry $entry): ?string => $entry->getUrlHash());
+        $hashes = self::collectKeys(
+            $survivors,
+            static fn (Entry $entry): ?string => $entry->getLocation()->getUrlHash(),
+        );
         $itemIds = self::collectKeys(
             $survivors,
             static fn (Entry $entry): ?int => $entry->getCanonicalItemId(),
@@ -44,12 +47,11 @@ final readonly class EntryDuplicateAttacher
         }
 
         $survivorIds = EntryListRow::collectEntryIds($survivors);
-        $buildCopiesQuery = function (\Closure $applyScope) use ($userId, $survivorIds): QueryBuilder {
-            $qb = $this->projection->rowQueryBuilder($userId);
-            $applyScope($qb, EntryAliases::primary());
-
-            return $qb->andWhere('e.id NOT IN (:survivorIds)')->setParameter('survivorIds', $survivorIds);
-        };
+        $buildCopiesQuery = fn (\Closure $applyScope): QueryBuilder => $this->buildCopiesQuery(
+            $applyScope,
+            $userId,
+            $survivorIds,
+        );
         $copiesByHash = $hashes === [] ? [] : $this->findCopiesByUrlHash($buildCopiesQuery($scope->copies), $hashes);
         $copiesByItem = $itemIds === [] ? [] : $this->findCopiesByItem($buildCopiesQuery($scope->copies), $itemIds);
         $crossPostsByHash = $crossPostHashes === []
@@ -66,6 +68,82 @@ final readonly class EntryDuplicateAttacher
     }
 
     /**
+     * Attach to each outlet survivor the posts the article fold hid under it, newest first.
+     *
+     * @param list<EntryListRow> $survivors
+     *
+     * @return list<EntryListRow>
+     */
+    public function attachFoldedShares(array $survivors, CollapseScope $scope, int $userId): array
+    {
+        if (!$scope->foldsArticles) {
+            return $survivors;
+        }
+        $articleHashes = self::collectKeys($survivors, self::readOutletArticleHash(...));
+        if ($articleHashes === []) {
+            return $survivors;
+        }
+
+        $query = $this->buildScopedRowQuery($scope->copies, $userId)
+            ->andWhere('e.location.articleHash IN (:articleHashes)')
+            ->andWhere('f.network IS NOT NULL')
+            ->setParameter('articleHashes', $articleHashes)
+            ->orderBy('e.dates.publishedAt', 'DESC')
+            ->addOrderBy('e.id', 'DESC')
+            ->getQuery();
+        EntryPlanHintWalker::apply($query, EntryPlanHint::ArticleShareLookup);
+        $survivorIds = array_flip(EntryListRow::collectEntryIds($survivors));
+        $sharesByHash = $this->groupCopies(
+            $query,
+            static fn (Entry $entry): ?string => isset($survivorIds[$entry->requireId()])
+                ? null
+                : self::readArticleHash($entry),
+        );
+
+        return array_map(
+            static function (EntryListRow $row) use ($sharesByHash): EntryListRow {
+                $articleHash = self::readOutletArticleHash($row->entry);
+                $shares = $articleHash === null ? [] : $sharesByHash[$articleHash] ?? [];
+
+                return $shares === [] ? $row : $row->withFoldedShares($shares);
+            },
+            $survivors,
+        );
+    }
+
+    /**
+     * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
+     * @param list<int>                                  $survivorIds
+     */
+    private function buildCopiesQuery(\Closure $applyScope, int $userId, array $survivorIds): QueryBuilder
+    {
+        return $this->buildScopedRowQuery($applyScope, $userId)
+            ->andWhere('e.id NOT IN (:survivorIds)')
+            ->setParameter('survivorIds', $survivorIds);
+    }
+
+    /**
+     * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
+     */
+    private function buildScopedRowQuery(\Closure $applyScope, int $userId): QueryBuilder
+    {
+        $qb = $this->projection->rowQueryBuilder($userId);
+        $applyScope($qb, EntryAliases::primary());
+
+        return $qb;
+    }
+
+    private static function readArticleHash(Entry $entry): ?string
+    {
+        return $entry->getLocation()->getArticleHash();
+    }
+
+    private static function readOutletArticleHash(Entry $entry): ?string
+    {
+        return $entry->getFeed()->isFromAnOutlet() ? self::readArticleHash($entry) : null;
+    }
+
+    /**
      * @param list<string> $hashes
      *
      * @return array<string, list<EntryListRow>>
@@ -75,7 +153,7 @@ final readonly class EntryDuplicateAttacher
         $query = $qb->andWhere('e.location.urlHash IN (:dupHashes)')->setParameter('dupHashes', $hashes)->getQuery();
         EntryPlanHintWalker::apply($query, EntryPlanHint::DuplicateLookup);
 
-        return $this->groupCopies($query, static fn (Entry $entry): ?string => $entry->getUrlHash());
+        return $this->groupCopies($query, static fn (Entry $entry): ?string => $entry->getLocation()->getUrlHash());
     }
 
     /**
@@ -142,7 +220,7 @@ final readonly class EntryDuplicateAttacher
     private static function attachCopies(EntryListRow $row, array $copiesByHash, array $copiesByItem): EntryListRow
     {
         $copies = [];
-        $hash = $row->entry->getUrlHash();
+        $hash = $row->entry->getLocation()->getUrlHash();
         $itemId = $row->entry->getCanonicalItemId();
         $found = [
             ...($hash === null ? [] : $copiesByHash[$hash] ?? []),

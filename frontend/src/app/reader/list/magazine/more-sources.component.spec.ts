@@ -48,8 +48,20 @@ it('renders the duplicates footer without one', () => {
   expect(element.querySelectorAll('app-entry-duplicates .also-entry').length).toBe(2);
 });
 
-it('renders nothing without other sources', () => {
-  const element = mount(anEntry(), null);
+it("renders a pill per sharer of a row's shares outside a story (#2698)", () => {
+  const shares = [
+    anEntry({ id: 8, poster: { name: 'Ann', url: null, imageUrl: null } }),
+    anEntry({ id: 9, poster: { name: 'Ben', url: null, imageUrl: null } }),
+  ];
+  const element = mount(anEntry({ foldedShares: shares }), null);
 
-  expect(element.querySelector('app-story-sources, app-entry-duplicates')).toBeNull();
+  expect(element.querySelectorAll('app-story-sharers .sharer').length).toBe(2);
+});
+
+it('renders nothing without other sources or shares', () => {
+  const element = mount(anEntry({ foldedShares: [] }), null);
+
+  expect(
+    element.querySelector('app-story-sources, app-story-sharers, app-entry-duplicates'),
+  ).toBeNull();
 });
