@@ -54,7 +54,7 @@ describe('blockHeight', () => {
 
   it("adds the row's own sharer pills without a story (#2698)", () => {
     const entryWithShares = (count: number) =>
-      anEntry({ shares: Array.from({ length: count }, (_, id) => anEntry({ id: 10 + id })) });
+      anEntry({ foldedShares: Array.from({ length: count }, (_, id) => anEntry({ id: 10 + id })) });
 
     expect(blockHeight('hero', entryWithShares(3), null)).toBe(
       blockHeight('hero', entryWithShares(0), null) +

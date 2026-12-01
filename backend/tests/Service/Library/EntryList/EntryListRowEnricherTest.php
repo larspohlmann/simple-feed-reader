@@ -160,16 +160,16 @@ final class EntryListRowEnricherTest extends DbTestCase
         ]);
     }
 
-    public function testEachShareGainsOnlyItsOwnEnrichment(): void
+    public function testEachFoldedShareGainsOnlyItsOwnEnrichment(): void
     {
         $article = $this->entry('shared-article');
         $share = $this->entry('share');
         $this->category($share, 0, 'Tech');
 
-        $rows = $this->enrich([$this->row($article)->withShares([$this->row($share)])]);
+        $rows = $this->enrich([$this->row($article)->withFoldedShares([$this->row($share)])]);
 
         self::assertSame([], $rows[0]->enrichment->categories);
-        self::assertSame(['Tech'], $rows[0]->shares[0]->enrichment->categories);
+        self::assertSame(['Tech'], $rows[0]->foldedShares[0]->enrichment->categories);
     }
 
     public function testADuplicateGainsItsOwnLabels(): void

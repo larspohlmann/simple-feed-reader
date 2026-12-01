@@ -138,7 +138,7 @@ describe('EntryRowComponent', () => {
   it("names who shared a row's article outside a story (#2698)", () => {
     const element = mount(
       entry({
-        shares: [
+        foldedShares: [
           anEntry({ id: 8, poster: { name: 'Ann', url: null, imageUrl: null } }),
           anEntry({ id: 9, poster: { name: 'Ben', url: null, imageUrl: null } }),
         ],
@@ -150,7 +150,7 @@ describe('EntryRowComponent', () => {
   });
 
   it('renders no sharer pills for a row without shares (#2698)', () => {
-    const element = mount(entry({ shares: [] })).nativeElement as HTMLElement;
+    const element = mount(entry({ foldedShares: [] })).nativeElement as HTMLElement;
 
     expect(element.querySelector('app-story-sharers')).toBeNull();
   });

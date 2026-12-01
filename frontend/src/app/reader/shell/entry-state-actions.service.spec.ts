@@ -24,7 +24,7 @@ import { LabelPill } from '../labels/labels.models';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ToastService } from '../../shared/toast/toast.service';
 import { EntryDto, EntryStatePatch } from '../models';
-import { anEntry } from '../../../testing/entry-testing';
+import { aStoryArticle, anEntry } from '../../../testing/entry-testing';
 import { VoteValue } from '../vote-pill/vote';
 import { ArticlePostActions } from '../article/post-actions/article-post-actions.service';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -324,7 +324,7 @@ describe('EntryStateActions reading counts (#1679)', () => {
   });
 });
 
-describe("EntryStateActions reading a row's shares with it (#2698)", () => {
+describe("EntryStateActions reading a row's folded shares with it (#2698)", () => {
   const markEntriesRead = jest.fn<Observable<void>, [number[]]>(() => of(undefined));
   const markHiddenLocally = jest.fn();
   const reloadCountsQuietly = jest.fn();
@@ -368,7 +368,7 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
   const rowSaved = (call = 0) => setState.mock.calls[call][2]?.onSaved?.();
 
   it('reads the unread shares once the row is opened, then shows them read', () => {
-    open(anEntry({ id: 1, shares: [unreadShare, readShare] }));
+    open(anEntry({ id: 1, foldedShares: [unreadShare, readShare] }));
     expect(markEntriesRead).not.toHaveBeenCalled();
     rowSaved();
 
@@ -382,14 +382,14 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
   });
 
   it('reads the unread shares when the row is ticked read', () => {
-    actions.toggleRead(anEntry({ id: 1, shares: [unreadShare] }));
+    actions.toggleRead(anEntry({ id: 1, foldedShares: [unreadShare] }));
     rowSaved();
 
     expect(markEntriesRead).toHaveBeenCalledWith([7]);
   });
 
   it('leaves the shares unread when the row fails to save', () => {
-    actions.toggleRead(anEntry({ id: 1, shares: [unreadShare] }));
+    actions.toggleRead(anEntry({ id: 1, foldedShares: [unreadShare] }));
     setState.mock.calls[0][2]?.onFailed?.(aProblem);
 
     expect(markEntriesRead).not.toHaveBeenCalled();
@@ -397,7 +397,7 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
 
   it('asks nothing for a row without shares, or whose shares are all read', () => {
     open(anEntry({ id: 1 }));
-    actions.toggleRead(anEntry({ id: 2, shares: [readShare] }));
+    actions.toggleRead(anEntry({ id: 2, foldedShares: [readShare] }));
     rowSaved(0);
     rowSaved(1);
 
@@ -406,10 +406,20 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
   });
 
   it('leaves the shares as they are when the row is marked unread', () => {
-    actions.toggleRead(anEntry({ id: 1, isViewed: true, isHidden: true, shares: [unreadShare] }));
+    actions.toggleRead(
+      anEntry({ id: 1, isViewed: true, isHidden: true, foldedShares: [unreadShare] }),
+    );
     rowSaved();
 
     expect(markEntriesRead).not.toHaveBeenCalled();
+  });
+
+  it("leaves a Trending article's sharers unread when it opens", () => {
+    open(aStoryArticle({ id: 1, shares: [unreadShare] }));
+    rowSaved();
+
+    expect(markEntriesRead).not.toHaveBeenCalled();
+    expect(markHiddenLocally).not.toHaveBeenCalled();
   });
 
   it('toasts the problem and shows nothing read when reading the shares fails', () => {
@@ -417,7 +427,7 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
       throwError(() => new HttpErrorResponse({ status: 500 })),
     );
 
-    actions.toggleRead(anEntry({ id: 1, shares: [unreadShare] }));
+    actions.toggleRead(anEntry({ id: 1, foldedShares: [unreadShare] }));
     rowSaved();
 
     expect(showProblem).toHaveBeenCalledWith(expect.objectContaining({ status: 500 }));

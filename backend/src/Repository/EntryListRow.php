@@ -22,7 +22,7 @@ final readonly class EntryListRow
         public array $duplicates = [],
         public EntryListRowEnrichment $enrichment = new EntryListRowEnrichment(),
         /** @var list<self> */
-        public array $shares = [],
+        public array $foldedShares = [],
     ) {
     }
 
@@ -58,16 +58,16 @@ final readonly class EntryListRow
     }
 
     /**
-     * @param list<self> $shares the posts that share this row's article, folded under it
+     * @param list<self> $foldedShares the posts that share this row's article, folded under it
      */
     #[\NoDiscard]
-    public function withShares(array $shares): self
+    public function withFoldedShares(array $foldedShares): self
     {
-        return clone($this, ['shares' => $shares]);
+        return clone($this, ['foldedShares' => $foldedShares]);
     }
 
     /**
-     * This row, its duplicates and its shares, each given the enrichment of its own entry.
+     * This row, its duplicates and its folded shares, each given the enrichment of its own entry.
      *
      * @param array<int, EntryListRowEnrichment> $enrichmentsByEntryId
      */
@@ -76,7 +76,7 @@ final readonly class EntryListRow
     {
         return clone($this, [
             'duplicates' => self::enrichEach($this->duplicates, $enrichmentsByEntryId),
-            'shares' => self::enrichEach($this->shares, $enrichmentsByEntryId),
+            'foldedShares' => self::enrichEach($this->foldedShares, $enrichmentsByEntryId),
             'enrichment' => $enrichmentsByEntryId[$this->entry->requireId()],
         ]);
     }

@@ -15,7 +15,7 @@ export const SHOWN_SHARERS = 3;
 
 /** A Your stream row as the article its folded posts share (#2698); null when none shares it. */
 export function sharedArticle(entry: EntryDto): StoryArticleDto | null {
-  const shares = entry.shares ?? [];
+  const shares = entry.foldedShares ?? [];
   return shares.length > 0 ? { ...entry, shares } : null;
 }
 

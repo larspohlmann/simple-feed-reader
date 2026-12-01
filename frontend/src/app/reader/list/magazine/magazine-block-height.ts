@@ -61,7 +61,7 @@ export function blockHeight(
   entry: EntryDto,
   story: TrendingStoryDto | null,
 ): number {
-  const shares = story ? leadOf(story).shares : (entry.shares ?? []);
+  const shares = story ? leadOf(story).shares : (entry.foldedShares ?? []);
   return ownHeight(kind, entry) + storySharersHeight(shares.length);
 }
 

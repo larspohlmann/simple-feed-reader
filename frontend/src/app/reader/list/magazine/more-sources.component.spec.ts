@@ -53,13 +53,13 @@ it("renders a pill per sharer of a row's shares outside a story (#2698)", () => 
     anEntry({ id: 8, poster: { name: 'Ann', url: null, imageUrl: null } }),
     anEntry({ id: 9, poster: { name: 'Ben', url: null, imageUrl: null } }),
   ];
-  const element = mount(anEntry({ shares }), null);
+  const element = mount(anEntry({ foldedShares: shares }), null);
 
   expect(element.querySelectorAll('app-story-sharers .sharer').length).toBe(2);
 });
 
 it('renders nothing without other sources or shares', () => {
-  const element = mount(anEntry({ shares: [] }), null);
+  const element = mount(anEntry({ foldedShares: [] }), null);
 
   expect(
     element.querySelector('app-story-sources, app-story-sharers, app-entry-duplicates'),

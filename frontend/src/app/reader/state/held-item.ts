@@ -6,7 +6,7 @@ import { ListItem, isStory } from './list-item';
 /** An item one list shows, built from the cached entries it names (#2329). */
 export interface HeldItem<T extends ListItem = ListItem> {
   readonly item: Signal<T>;
-  /** Every entry the item shows: its row, the copies in its `duplicates` and the posts in its `shares`, or a story's
+  /** Every entry the item shows: its row, the copies in its `duplicates` and the posts in its `foldedShares`, or a story's
    *  articles and theirs. */
   readonly ids: readonly number[];
 }
@@ -22,7 +22,7 @@ export function heldItem(item: ListItem, record: EntryRecord): HeldItem {
 function heldRow(row: EntryDto, record: EntryRecord): HeldItem<EntryDto> {
   const {
     duplicates,
-    shares,
+    foldedShares,
     joinedAt,
     recommendationReason,
     recommendationScore,
@@ -39,13 +39,13 @@ function heldRow(row: EntryDto, record: EntryRecord): HeldItem<EntryDto> {
   });
   const entry = record(own);
   const copies = heldRows(duplicates, record);
-  const sharing = heldRows(shares, record);
+  const sharing = heldRows(foldedShares, record);
   const ids = [row.id, ...[...(copies ?? []), ...(sharing ?? [])].flatMap((held) => held.ids)];
   return {
     item: computed(() => ({
       ...entry(),
       ...listFields,
-      ...definedOnly({ duplicates: shownRows(copies), shares: shownRows(sharing) }),
+      ...definedOnly({ duplicates: shownRows(copies), foldedShares: shownRows(sharing) }),
     })),
     ids,
   };

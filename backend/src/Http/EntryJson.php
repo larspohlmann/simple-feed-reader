@@ -54,7 +54,7 @@ use App\Service\Social\AuthorHandle\AuthorHandles;
  *   social: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
  *   myVote: int|null, community: array{name: string, url: string}|null,
  *   duplicates: list<array<string, mixed>>,
- *   shares: list<array<string, mixed>>,
+ *   foldedShares: list<array<string, mixed>>,
  *   discussionUrl: string|null, discussionHomeUrl: string|null, comments: 'auto'|'manual'|null,
  *   score: int|null, commentCount: int|null, likeCount: int|null,
  * }
@@ -121,7 +121,7 @@ final readonly class EntryJson
             'myVote' => $row->enrichment->lemmy?->myVote?->value,
             'community' => self::buildCommunityRow($row),
             'duplicates' => array_map($this->listRow(...), $row->duplicates),
-            'shares' => array_map($this->listRow(...), $row->shares),
+            'foldedShares' => array_map($this->listRow(...), $row->foldedShares),
         ];
     }
 

@@ -49,7 +49,11 @@ final class YourStreamEntryRepository extends ServiceEntityRepository
         /** @var list<array<array-key, mixed>> $rows */
         $rows = $qb->getQuery()->getResult();
 
-        return $this->duplicates->attachShares($this->rowHydrator->hydrateRows($rows), $this->foldingScope(), $userId);
+        return $this->duplicates->attachFoldedShares(
+            $this->rowHydrator->hydrateRows($rows),
+            $this->foldingScope(),
+            $userId,
+        );
     }
 
     /** @return list<int> */

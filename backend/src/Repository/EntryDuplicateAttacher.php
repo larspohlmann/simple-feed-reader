@@ -74,7 +74,7 @@ final readonly class EntryDuplicateAttacher
      *
      * @return list<EntryListRow>
      */
-    public function attachShares(array $survivors, CollapseScope $scope, int $userId): array
+    public function attachFoldedShares(array $survivors, CollapseScope $scope, int $userId): array
     {
         $articleHashes = self::collectKeys($survivors, self::readOutletArticleHash(...));
         if ($articleHashes === []) {
@@ -102,7 +102,7 @@ final readonly class EntryDuplicateAttacher
                 $articleHash = self::readOutletArticleHash($row->entry);
                 $shares = $articleHash === null ? [] : $sharesByHash[$articleHash] ?? [];
 
-                return $shares === [] ? $row : $row->withShares($shares);
+                return $shares === [] ? $row : $row->withFoldedShares($shares);
             },
             $survivors,
         );

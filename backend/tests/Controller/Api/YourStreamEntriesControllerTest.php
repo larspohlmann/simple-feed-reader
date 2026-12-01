@@ -48,7 +48,7 @@ final class YourStreamEntriesControllerTest extends ApiTestCase
         self::assertSame([$newer->requireId(), $older->requireId()], $this->ids());
     }
 
-    public function testTheListShowsSharesUnderTheArticle(): void
+    public function testTheListShowsFoldedSharesUnderTheArticle(): void
     {
         $articleUrl = 'https://example.com/2026/yager';
         $subscriptions = new NetworkFeedSubscriptions($this->entityManager());
@@ -64,10 +64,10 @@ final class YourStreamEntriesControllerTest extends ApiTestCase
         $entries = $this->payload($this->client)['entries'] ?? null;
         self::assertIsArray($entries);
         self::assertIsArray($entries[0]);
-        $shares = $entries[0]['shares'];
-        self::assertIsArray($shares);
-        self::assertSame([$blueskyPost->requireId(), $mastodonPost->requireId()], array_column($shares, 'id'));
-        foreach ($shares as $share) {
+        $foldedShares = $entries[0]['foldedShares'];
+        self::assertIsArray($foldedShares);
+        self::assertSame([$blueskyPost->requireId(), $mastodonPost->requireId()], array_column($foldedShares, 'id'));
+        foreach ($foldedShares as $share) {
             self::assertIsArray($share);
             self::assertIsInt($share['subscriptionId']);
             self::assertArrayHasKey('faviconUrl', $share);
