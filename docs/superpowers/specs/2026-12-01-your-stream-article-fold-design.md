@@ -89,8 +89,10 @@ call*: rare, and the next entries get the right key).
 Survivor rule for the article key: a post hides when an in-scope outlet entry has the same
 `article_hash`; an outlet never hides by the article key, and a post never hides under another post.
 Outlet copies of one article share `url_hash` (an outlet's key is its `url_hash`), so the existing url
-fold already keeps their lowest id, and the hiding outlet is always one the url fold lets through or a
-copy of it. Posts carry their keys per entry, so copies of one post (cross-posts, item copies) can disagree:
+fold already keeps their lowest id, and the hiding outlet is one the url fold lets through or a copy of
+it — unless a subscribed post shares the outlet entry's URL (a bridged feed re-publishing a post
+permalink) and has the lower id: then the url fold hides the outlet and its folded posts are on no row.
+Accepted as too rare to guard (final review, #2698). Posts carry their keys per entry, so copies of one post (cross-posts, item copies) can disagree:
 a post-to-post fold hid a stranger's post behind a keyed copy that the cross-post or item fold hid in turn,
 and the post was on no row (final review, #2698).
 
@@ -117,8 +119,7 @@ stream is a separate decision and stays out. Copies still read alike through `Co
 - **List and pane**: `entry-row` renders `<app-story-sharers>` for an entry with folded shares, outside a
   story context too.
 - Everything that treats `duplicates` as part of the row also takes `foldedShares` (never Trending's
-  `shares`): marking the row read
-  (`subscriptions.store`), scroll-marking above the fold (`above-fold.ts`), the held item
+  `shares`): marking the row read (`EntryStateActions`, once the row's own save lands), scroll-marking above the fold (`above-fold.ts`), the held item
   (`held-item.ts`).
 
 ### Read state and counts
@@ -133,7 +134,7 @@ stream is a separate decision and stays out. Copies still read alike through `Co
 ## Left to the builder
 
 - Where exactly the outlet key is set at ingest (constructor vs. ingestor), and the migration's index name.
-- How `findUnreadMemberIdsUpTo` includes folded posts (drop the article fold there, or add the shares).
-- Whether `shares` reuses `EntryListRow::withDuplicates`'s copy helper or gets its own wither.
+- How `findUnreadMemberIdsUpTo` includes folded posts (drop the article fold there, or add the folded shares).
+- Whether `foldedShares` reuses `EntryListRow::withDuplicates`'s copy helper or gets its own wither.
 - Tests: a functional Your stream list test with an outlet article and two posts (one card resolved late),
-  pinning lead, `shares`, page size, cursor and the unread count; a MySQL-leg run of the same.
+  pinning lead, `foldedShares`, page size, cursor and the unread count; a MySQL-leg run of the same.
