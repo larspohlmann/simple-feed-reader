@@ -68,7 +68,7 @@ final readonly class EntryDuplicateAttacher
     }
 
     /**
-     * Attach to each survivor the posts that share its article, which the article fold hid, earliest published first.
+     * Attach to each outlet survivor the posts the article fold hid under it, earliest published first.
      *
      * @param list<EntryListRow> $survivors
      *
@@ -76,7 +76,7 @@ final readonly class EntryDuplicateAttacher
      */
     public function attachShares(array $survivors, CollapseScope $scope, int $userId): array
     {
-        $articleHashes = self::collectKeys($survivors, self::readArticleHash(...));
+        $articleHashes = self::collectKeys($survivors, self::readOutletArticleHash(...));
         if ($articleHashes === []) {
             return $survivors;
         }
@@ -99,7 +99,7 @@ final readonly class EntryDuplicateAttacher
 
         return array_map(
             static function (EntryListRow $row) use ($sharesByHash): EntryListRow {
-                $articleHash = self::readArticleHash($row->entry);
+                $articleHash = self::readOutletArticleHash($row->entry);
                 $shares = $articleHash === null ? [] : $sharesByHash[$articleHash] ?? [];
 
                 return $shares === [] ? $row : $row->withShares($shares);
@@ -133,6 +133,11 @@ final readonly class EntryDuplicateAttacher
     private static function readArticleHash(Entry $entry): ?string
     {
         return $entry->getLocation()->getArticleHash();
+    }
+
+    private static function readOutletArticleHash(Entry $entry): ?string
+    {
+        return $entry->getFeed()->isFromAnOutlet() ? self::readArticleHash($entry) : null;
     }
 
     /**

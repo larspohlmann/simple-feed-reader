@@ -15,6 +15,8 @@ use Doctrine\ORM\QueryBuilder;
 /**
  * Hides every copy of an article or an item but the lowest-id one in scope, as a plain WHERE so a page still holds
  * `limit` rows. A cross-post group keeps only its earliest-published member, judged in scope without the read filter.
+ * The article fold hides a post under an in-scope outlet entry only, never under another post: copies of one post carry
+ * their own article keys, so a post-to-post fold can hide a post behind a copy that is itself hidden.
  * The semi-join takes the outer query's own scope callback: a survivor picked outside the scope leaves a hole.
  * One semi-join per key: on MySQL an `OR` of the keys loses the indexes and walks every subscribed entry.
  */
@@ -46,7 +48,7 @@ final readonly class DuplicateCollapseDql
             self::hideWhenEarlierExists(
                 $qb,
                 'e.location.articleHash',
-                $this->buildBetterArticleDql(self::resolveJoinAlias($qb, 'e.feed', 'collapseFeed'), $scope->copies),
+                $this->buildOutletArticleDql(self::resolveJoinAlias($qb, 'e.feed', 'collapseFeed'), $scope->copies),
             );
         }
         $qb->setParameter('user', $userId);
@@ -110,22 +112,17 @@ final readonly class DuplicateCollapseDql
     /**
      * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
      */
-    private function buildBetterArticleDql(string $outerFeed, \Closure $applyScope): string
+    /**
+     * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
+     */
+    private function buildOutletArticleDql(string $outerFeed, \Closure $applyScope): string
     {
         $aliases = EntryAliases::articleCollapse();
-        $better = $aliases->entry;
+        $outlet = $aliases->entry;
         $inner = $this->buildSubscribedEntryQuery($aliases)
-            ->join(\sprintf('%s.feed', $better), 'articleFeed')
-            ->andWhere(\sprintf('%s.location.articleHash = e.location.articleHash', $better))
-            ->andWhere(\sprintf(
-                '(articleFeed.network IS NULL AND %2$s.network IS NOT NULL)'
-                . ' OR (articleFeed.network IS NULL AND %2$s.network IS NULL AND %1$s.id < e.id)'
-                . ' OR (articleFeed.network IS NOT NULL AND %2$s.network IS NOT NULL'
-                . ' AND (%1$s.dates.publishedAt < e.dates.publishedAt'
-                . ' OR (%1$s.dates.publishedAt = e.dates.publishedAt AND %1$s.id < e.id)))',
-                $better,
-                $outerFeed,
-            ));
+            ->join(\sprintf('%s.feed', $outlet), 'articleFeed')
+            ->andWhere(\sprintf('%s.location.articleHash = e.location.articleHash', $outlet))
+            ->andWhere(\sprintf('articleFeed.network IS NULL AND %s.network IS NOT NULL', $outerFeed));
         $applyScope($inner, $aliases);
 
         return $inner->getDQL();

@@ -24,6 +24,7 @@ final class ArticleCollapseTest extends DbTestCase
     private Feed $otherOutlet;
     private Feed $mastodon;
     private Feed $bluesky;
+    private Feed $otherMastodon;
 
     protected function setUp(): void
     {
@@ -35,6 +36,7 @@ final class ArticleCollapseTest extends DbTestCase
         $this->otherOutlet = $subscriptions->subscribe($this->user, 'https://other.example/feed.xml')->getFeed();
         $this->mastodon = $subscriptions->subscribe($this->user, NetworkFeedSubscriptions::MASTODON_PROFILE)->getFeed();
         $this->bluesky = $subscriptions->subscribe($this->user, NetworkFeedSubscriptions::BLUESKY_PROFILE)->getFeed();
+        $this->otherMastodon = $subscriptions->subscribe($this->user, 'https://mastodon.social/@alice.rss')->getFeed();
     }
 
     public function testAnArticleHidesThePostsThatShareItWhateverTheIds(): void
@@ -44,22 +46,45 @@ final class ArticleCollapseTest extends DbTestCase
         self::assertSame([$article->getId()], $this->listIds($this->foldingScope()));
     }
 
-    public function testWithoutAnOutletTheEarliestPublishedPostSurvives(): void
+    public function testWithoutAnOutletEveryPostSurvives(): void
     {
-        $this->persistPost($this->mastodon, '2026-11-14T10:05:00Z', 'shared-article');
-        $earliest = $this->persistPost($this->bluesky, '2026-11-14T10:00:00Z', 'shared-article');
+        $later = $this->persistPost($this->mastodon, '2026-11-14T10:05:00Z', 'shared-article');
+        $earlier = $this->persistPost($this->bluesky, '2026-11-14T10:00:00Z', 'shared-article');
         $this->entityManager->flush();
 
-        self::assertSame([$earliest->getId()], $this->listIds($this->foldingScope()));
+        self::assertSame([$later->getId(), $earlier->getId()], $this->listIds($this->foldingScope()));
     }
 
-    public function testPostsPublishedTogetherKeepTheLowerId(): void
+    public function testAPostStaysWhenItsKeyedCrossPostFoldsUnderAnUnkeyedOne(): void
     {
-        $lower = $this->persistPost($this->mastodon, '2026-11-14T10:00:00Z', 'shared-article');
-        $this->persistPost($this->bluesky, '2026-11-14T10:00:00Z', 'shared-article');
+        $unkeyedOriginal = $this->persistPost($this->bluesky, '2026-11-14T09:59:00Z', null);
+        $keyedCrossPost = $this->persistPost($this->mastodon, '2026-11-14T10:00:00Z', 'shared-article');
+        $this->linkCrossPost($unkeyedOriginal, CanonicalItemKind::Bluesky);
+        $this->linkCrossPost($keyedCrossPost, CanonicalItemKind::Mastodon);
+        $strangersPost = $this->persistPost($this->otherMastodon, '2026-11-14T10:05:00Z', 'shared-article');
         $this->entityManager->flush();
 
-        self::assertSame([$lower->getId()], $this->listIds($this->foldingScope()));
+        self::assertSame(
+            [$unkeyedOriginal->getId(), $strangersPost->getId()],
+            $this->listIds($this->foldingScope()),
+        );
+    }
+
+    public function testAPostStaysWhenItsKeyedItemCopyFoldsUnderAnUnkeyedOne(): void
+    {
+        $unkeyedCopy = $this->persistPost($this->mastodon, '2026-11-14T10:00:00Z', null);
+        $keyedCopy = $this->persistPost($this->otherMastodon, '2026-11-14T10:00:00Z', 'shared-article');
+        $item = CanonicalItems::buildItem(CanonicalItemKind::Mastodon, 'mastodon:one-post');
+        $this->entityManager->persist($item);
+        $unkeyedCopy->linkTo($item);
+        $keyedCopy->linkTo($item);
+        $strangersPost = $this->persistPost($this->bluesky, '2026-11-14T10:05:00Z', 'shared-article');
+        $this->entityManager->flush();
+
+        self::assertSame(
+            [$unkeyedCopy->getId(), $strangersPost->getId()],
+            $this->listIds($this->foldingScope()),
+        );
     }
 
     public function testCrossPostsSharingAnArticleNeverBothDisappear(): void
