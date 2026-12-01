@@ -247,12 +247,21 @@ export class EntryStateActions implements EntryActionHandler {
 
   private saveState(entry: EntryDto, patch: EntryStatePatch, outcome: StateSaveOutcome): void {
     const local = localStatePatch(patch);
-    const move = this.buildMarkMove(entry, local, outcome);
-    this.list().entries.setState(entry.id, patch, move);
-    if (local.isHidden === true) this.readShares(entry);
+    const saved = local.isHidden === true ? this.withSharesRead(entry, outcome) : outcome;
+    this.list().entries.setState(entry.id, patch, this.buildMarkMove(entry, local, saved));
   }
 
-  /** The posts folded under a read row are read with it; marking the row unread leaves them as they are (#2698). */
+  private withSharesRead(entry: EntryDto, outcome: StateSaveOutcome): StateSaveOutcome {
+    return {
+      ...outcome,
+      onSaved: () => {
+        outcome.onSaved?.();
+        this.readShares(entry);
+      },
+    };
+  }
+
+  /** The posts folded under a read row are read with it (#2698). */
   private readShares(entry: EntryDto): void {
     const ids = (entry.shares ?? []).filter((share) => !share.isHidden).map((share) => share.id);
     if (ids.length === 0) return;

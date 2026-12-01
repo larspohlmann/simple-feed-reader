@@ -45,9 +45,8 @@ export function measureEntries(scroller: HTMLElement): MeasuredEntry[] {
   }));
 }
 
-/** The ids plus the entries folded under each row — its duplicate copies (EntryDto.duplicates), then the posts
- *  sharing its article (EntryDto.shares) — which share the row but carry their own state. */
-export function withHiddenDuplicates(
+/** The ids plus each row's folded duplicates, then its shares, which share the row but carry their own state. */
+export function withFoldedEntries(
   ids: number[],
   entries: readonly {
     id: number;

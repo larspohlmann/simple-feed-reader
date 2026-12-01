@@ -34,7 +34,7 @@ import { ListFrameComponent } from '../list-frame/list-frame.component';
 import { observeSentinel } from '../paging';
 import { HandednessService } from '../../../core/preferences/handedness.service';
 import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
-import { withHiddenDuplicates } from './above-fold';
+import { withFoldedEntries } from './above-fold';
 import { ListAboveFold } from './list-above-fold';
 import { LabelGlyph } from '../../labels/labels.models';
 import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
@@ -363,7 +363,7 @@ export class EntryListComponent {
   onMarkAboveRead(): void {
     const ids = this.aboveFold.entryIds();
     if (ids.length === 0) return;
-    this.markAboveRead.emit(withHiddenDuplicates(ids, this.items().map(leadOf)));
+    this.markAboveRead.emit(withFoldedEntries(ids, this.items().map(leadOf)));
   }
 
   /** Freeze & remove: hide the just-marked blocks from the render without

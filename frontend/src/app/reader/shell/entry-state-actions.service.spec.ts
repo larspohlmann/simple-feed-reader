@@ -329,6 +329,7 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
   const markHiddenLocally = jest.fn();
   const reloadCountsQuietly = jest.fn();
   const showProblem = jest.fn();
+  const setState = jest.fn<void, [number, EntryStatePatch, StateSaveOutcome?]>();
   const openEntryId = signal<number | null>(null);
   const openEntry = signal<EntryDto | null>(null);
   let actions: EntryStateActions;
@@ -337,14 +338,14 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
   const readShare = anEntry({ id: 8, isHidden: true });
 
   beforeEach(() => {
-    [markEntriesRead, markHiddenLocally, reloadCountsQuietly, showProblem].forEach((spy) =>
-      spy.mockClear(),
+    [markEntriesRead, markHiddenLocally, reloadCountsQuietly, showProblem, setState].forEach(
+      (spy) => spy.mockClear(),
     );
     markEntriesRead.mockImplementation(() => of(undefined));
     openEntryId.set(null);
     openEntry.set(null);
     actions = createActions({
-      entries: { setState: jest.fn() },
+      entries: { setState },
       subscriptions: {
         bumpCount: jest.fn(),
         markArticleRead: jest.fn(),
@@ -364,9 +365,12 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
     openEntryId.set(entry.id);
     TestBed.tick();
   };
+  const rowSaved = (call = 0) => setState.mock.calls[call][2]?.onSaved?.();
 
   it('reads the unread shares once the row is opened, then shows them read', () => {
     open(anEntry({ id: 1, shares: [unreadShare, readShare] }));
+    expect(markEntriesRead).not.toHaveBeenCalled();
+    rowSaved();
 
     expect(markEntriesRead).toHaveBeenCalledTimes(1);
     expect(markEntriesRead).toHaveBeenCalledWith([7]);
@@ -379,13 +383,23 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
 
   it('reads the unread shares when the row is ticked read', () => {
     actions.toggleRead(anEntry({ id: 1, shares: [unreadShare] }));
+    rowSaved();
 
     expect(markEntriesRead).toHaveBeenCalledWith([7]);
+  });
+
+  it('leaves the shares unread when the row fails to save', () => {
+    actions.toggleRead(anEntry({ id: 1, shares: [unreadShare] }));
+    setState.mock.calls[0][2]?.onFailed?.(aProblem);
+
+    expect(markEntriesRead).not.toHaveBeenCalled();
   });
 
   it('asks nothing for a row without shares, or whose shares are all read', () => {
     open(anEntry({ id: 1 }));
     actions.toggleRead(anEntry({ id: 2, shares: [readShare] }));
+    rowSaved(0);
+    rowSaved(1);
 
     expect(markEntriesRead).not.toHaveBeenCalled();
     expect(markHiddenLocally).not.toHaveBeenCalled();
@@ -393,6 +407,7 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
 
   it('leaves the shares as they are when the row is marked unread', () => {
     actions.toggleRead(anEntry({ id: 1, isViewed: true, isHidden: true, shares: [unreadShare] }));
+    rowSaved();
 
     expect(markEntriesRead).not.toHaveBeenCalled();
   });
@@ -403,6 +418,7 @@ describe("EntryStateActions reading a row's shares with it (#2698)", () => {
     );
 
     actions.toggleRead(anEntry({ id: 1, shares: [unreadShare] }));
+    rowSaved();
 
     expect(showProblem).toHaveBeenCalledWith(expect.objectContaining({ status: 500 }));
     expect(markHiddenLocally).not.toHaveBeenCalled();
