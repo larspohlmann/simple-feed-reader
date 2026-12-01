@@ -12,8 +12,8 @@ way a Trending story shows an article with the posts that shared it.
 - In Your stream, an outlet article and every post whose first link card lands on that article fold into
   one row.
 - The row leads with the outlet's article; the posts show under it as sharer pills (`app-story-sharers`,
-  the Trending look). With no outlet article in the list, the earliest post leads (with its link card) and
-  the other posts are its sharers.
+  the Trending look), newest first. With no outlet article in the list, nothing folds: every post stays a
+  row of its own, with no sharers (final review: a post-to-post fold left holes, see "The fold").
 - Marking the row read (tap, scroll-mark, "mark all read") marks every folded post read too.
 - Your stream's unread badge counts folded rows, so the example counts 1, not 3.
 - The fold is a general list capability: another list opts in with one switch, no new query code.
@@ -86,18 +86,21 @@ call*: rare, and the next entries get the right key).
 `CollapseScope` gains an opt-in for the article fold; only `YourStreamEntryRepository` turns it on.
 `DuplicateCollapseDql` adds one semi-join on `article_hash` when it is on.
 
-Survivor rule for the article key: an entry hides when an in-scope entry with the same `article_hash` is
-*better*: an outlet entry beats a post. Among outlets the lower id wins, exactly the existing `url_hash`
-rule. Among posts the earlier `publishedAt` wins, then the lower id, exactly the existing cross-post rule
-(*my call*). Matching both existing rules is what keeps two keys from hiding both members of a pair: two
-cross-posts of one account sharing an article, with id order and publish order reversed, would otherwise
-both disappear.
+Survivor rule for the article key: a post hides when an in-scope outlet entry has the same
+`article_hash`; an outlet never hides by the article key, and a post never hides under another post.
+Outlet copies of one article share `url_hash` (an outlet's key is its `url_hash`), so the existing url
+fold already keeps their lowest id, and the hiding outlet is always one the url fold lets through or a
+copy of it. Posts carry their keys per entry, so copies of one post (cross-posts, item copies) can disagree:
+a post-to-post fold hid a stranger's post behind a keyed copy that the cross-post or item fold hid in turn,
+and the post was on no row (final review, #2698).
 
 ### What the row carries
 
-The attacher gains a shares step that a list opts into with the same switch: for each survivor with an
-`article_hash`, the in-scope posts the article fold hid, as a new `shares` list on `EntryListRow`.
-`EntryJson` emits `shares` with the same row shape as `duplicates`.
+The attacher gains a shares step that a list opts into with the same switch: for each outlet survivor with an
+`article_hash`, the in-scope posts the article fold hid, newest first, as a `foldedShares` list on
+`EntryListRow`. `EntryJson` emits `foldedShares` with the same row shape as `duplicates`. The field is not
+called `shares`: Trending's `StoryArticleDto` already carries `shares` (its sharers, which reading an
+article must not mark read), and one name for both made the client read Trending's sharers with the row.
 
 Your stream does not call `EntryDuplicateAttacher` today, so its url/item/cross-post copies are hidden with
 no "also in" footer. *My call:* this change wires in the shares step only; turning on `duplicates` for Your
@@ -105,14 +108,16 @@ stream is a separate decision and stays out. Copies still read alike through `Co
 
 ### Frontend
 
-- `EntryDto` gains optional `shares: EntryDto[]`.
+- `EntryDto` gains optional `foldedShares: EntryDto[]`; `sharedArticle()` maps it to the
+  `{ ...entry, shares }` that `app-story-sharers` takes.
 - **Magazine** (the default layout): every block already ends in `app-more-sources`, which shows a story's
-  sources or the duplicates footer. It gains a third branch: an entry with `shares` renders
+  sources or the duplicates footer. It gains a third branch: an entry with `foldedShares` renders
   `<app-story-sharers>`. `magazine-block-height.ts` already counts a story's sharer row; it counts an
   entry's shares the same way (*my call*).
-- **List and pane**: `entry-row` renders `<app-story-sharers>` for an entry with shares, outside a story
-  context too; it already takes an `EntryDto & { shares }`.
-- Everything that treats `duplicates` as part of the row also takes `shares`: marking the row read
+- **List and pane**: `entry-row` renders `<app-story-sharers>` for an entry with folded shares, outside a
+  story context too.
+- Everything that treats `duplicates` as part of the row also takes `foldedShares` (never Trending's
+  `shares`): marking the row read
   (`subscriptions.store`), scroll-marking above the fold (`above-fold.ts`), the held item
   (`held-item.ts`).
 
