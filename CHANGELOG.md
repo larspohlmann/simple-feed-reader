@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.3] - 2026-12-01
+
+## What's Changed
+* chore(#2699): keep pdepend's parse cache in memory by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2700
+* Your stream: fold posts that share an outlet article under it (#2698) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2701
+* A long post in the list shows its whole text, paragraphs and muted hashtags/mentions by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2703
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.2...v1.11.3
+
 ## [v1.11.2] - 2026-11-30
 
 ## What's Changed
