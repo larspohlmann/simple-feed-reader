@@ -48,7 +48,7 @@ final readonly class EntryEmbedWriter implements EntryEmbedWriterInterface
         $entry->recordText(
             $entry->getText()->withContentHtml($this->sanitizer->sanitize($body->linkedHtml . $embed->html)),
         );
-        $entry->recordText($entry->getText()->withSummary(EntrySnippet::from($body->linkedHtml)));
+        $entry->recordText($entry->getText()->withSummary(EntrySnippet::fromPost($body->linkedHtml)));
         if ($embed->leadImage !== null && $entry->getImageUrl() === null) {
             $this->imageWriter->write($entry, $embed->leadImage);
         }
@@ -77,7 +77,7 @@ final readonly class EntryEmbedWriter implements EntryEmbedWriterInterface
         }
 
         $entry->recordText($entry->getText()->withContentHtml($this->sanitizer->sanitize($shared->linkedHtml)));
-        $entry->recordText($entry->getText()->withSummary(EntrySnippet::from($shared->linkedHtml)));
+        $entry->recordText($entry->getText()->withSummary(EntrySnippet::fromPost($shared->linkedHtml)));
         $entry->setShareKind(ShareKind::Link);
 
         return FillOutcome::AwaitingLinkCards;

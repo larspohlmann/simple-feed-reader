@@ -62,19 +62,43 @@ final class EntrySnippetTest extends TestCase
     {
         $body = str_repeat('é', 600);
 
-        self::assertSame(str_repeat('é', 500), EntrySnippet::from($body));
+        self::assertSame(str_repeat('é', 499) . '…', EntrySnippet::from($body));
     }
 
-    /**
-     * strip_tags() concatenates across element boundaries with no separator, so
-     * without this a two-paragraph body would read as one smashed-together word.
-     * Block-level boundaries must become whitespace before tags are stripped.
-     */
-    public function testInsertsASpaceAtBlockLevelBoundaries(): void
+    public function testCutsAtAWordBoundaryAndClosesWithAnEllipsis(): void
+    {
+        $body = str_repeat('word ', 99) . 'democratic community';
+
+        self::assertSame(str_repeat('word ', 98) . 'word…', EntrySnippet::from($body));
+    }
+
+    public function testPutsEachBlockAndLineBreakOnALineOfItsOwn(): void
     {
         self::assertSame(
-            'one two',
-            EntrySnippet::from('<p>one</p><p>two</p>'),
+            "one\ntwo\nthree",
+            EntrySnippet::from('<p>one</p><p>two<br>three</p>'),
         );
+    }
+
+    public function testKeepsAWordWholeAcrossAnInlineImage(): void
+    {
+        self::assertSame('one two', EntrySnippet::from('<p>one<img src="https://i/a.jpg" alt="">two</p>'));
+    }
+
+    public function testKeepsAPostWholeUpToThePostLimit(): void
+    {
+        $post = '<p>' . str_repeat('word ', 200) . '</p><p>Last paragraph.</p>';
+
+        self::assertSame(trim(str_repeat('word ', 200)) . "\nLast paragraph.", EntrySnippet::fromPost($post));
+    }
+
+    public function testClipsAnOutlierPostAtThePostLimit(): void
+    {
+        self::assertSame(str_repeat('word ', 598) . 'word…', EntrySnippet::fromPost(str_repeat('word ', 1000)));
+    }
+
+    public function testRejectsAJunkPostLikeAJunkSummary(): void
+    {
+        self::assertNull(EntrySnippet::fromPost('<p>null</p>'));
     }
 }

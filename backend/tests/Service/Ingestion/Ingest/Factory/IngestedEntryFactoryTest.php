@@ -145,6 +145,34 @@ final class IngestedEntryFactoryTest extends TestCase
         self::assertTrue($entry->isTitleDerived());
     }
 
+    public function testAPostStoresItsWholeTextAsItsSummary(): void
+    {
+        $body = '<p>' . str_repeat('word ', 150) . '</p><p>Second paragraph.</p>';
+        $parsed = new ParsedEntryModel('g-5', null, Headline::derived('word'), null, null, $body, null);
+
+        $entry = $this->factory()->create(
+            new Feed('https://example.com/feed'),
+            new IncomingEntryModel($parsed, hash('sha256', 'g-5'), null),
+            self::context(),
+        );
+
+        self::assertSame(trim(str_repeat('word ', 150)) . "\nSecond paragraph.", $entry->getText()->getSummary());
+    }
+
+    public function testAnArticleClipsItsSummary(): void
+    {
+        $body = '<p>' . str_repeat('word ', 150) . '</p>';
+        $parsed = new ParsedEntryModel('g-6', null, Headline::fromFeed('Given'), null, null, $body, null);
+
+        $entry = $this->factory()->create(
+            new Feed('https://example.com/feed'),
+            new IncomingEntryModel($parsed, hash('sha256', 'g-6'), null),
+            self::context(),
+        );
+
+        self::assertSame(str_repeat('word ', 98) . 'word…', $entry->getText()->getSummary());
+    }
+
     public function testAnItemWithAFeedTitleLeavesTheEntryUnmarked(): void
     {
         $parsed = new ParsedEntryModel('g-4', null, Headline::fromFeed('Given'), null, null, '<p>Body</p>', null);

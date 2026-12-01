@@ -12,27 +12,30 @@ namespace App\Service\Foundation\Text\Support;
 final class EntryPlainText
 {
     private const array JUNK = ['none', 'null', 'undefined', 'nil', 'n/a', '-', '—'];
+    private const string IMAGE_PATTERN = '/<img\b[^>]*>/i';
 
     public static function fromHtml(?string $html): ?string
     {
-        if ($html === null || $html === '') {
-            return null;
-        }
+        return self::rejectJunk(PlainText::fromHtmlBlocks(preg_replace(self::IMAGE_PATTERN, ' ', $html ?? '')));
+    }
 
-        $withoutImages = preg_replace('/<img\b[^>]*>/i', ' ', $html) ?? $html;
-        $text = PlainText::fromHtmlBlocks($withoutImages);
+    /** fromHtml() with each block and line break on a line of its own. */
+    public static function linesFromHtml(?string $html): ?string
+    {
+        $lines = PlainText::linesFromHtmlBlocks(preg_replace(self::IMAGE_PATTERN, ' ', $html ?? ''));
 
-        if ($text === null || \in_array(mb_strtolower($text), self::JUNK, true)) {
-            return null;
-        }
-
-        return $text;
+        return self::rejectJunk($lines === [] ? null : implode("\n", $lines));
     }
 
     /** The plain text cut at a word boundary to at most $maxLength characters; '' when there is none. */
     public static function cut(?string $html, int $maxLength): string
     {
         return WordBoundary::cut(self::fromHtml($html) ?? '', $maxLength);
+    }
+
+    private static function rejectJunk(?string $text): ?string
+    {
+        return $text === null || \in_array(mb_strtolower($text), self::JUNK, true) ? null : $text;
     }
 
     private function __construct()

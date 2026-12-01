@@ -136,10 +136,7 @@ final readonly class EntryJson
             'id' => $entry->getId(),
             'pending' => $row->enrichment->pending,
             'summary' => $entry->getText()->getSummary(),
-            'excerpt' => EntryExcerpt::fromSummaryOrContent(
-                $entry->getText()->getSummary(),
-                $entry->bodyStandsInForSummary() ? $entry->getText()->getContentHtml() : null,
-            ),
+            'excerpt' => self::buildExcerpt($entry),
             'imageUrl' => $entry->getImageUrl(),
             'imageWidth' => $entry->getImageWidth(),
             'imageHeight' => $entry->getImageHeight(),
@@ -151,6 +148,16 @@ final readonly class EntryJson
             'share' => $entry->getShareKind()?->value,
             'quote' => $this->quotedPostJson->fromOptional($entry->getQuotedPost()),
         ];
+    }
+
+    private static function buildExcerpt(Entry $entry): string
+    {
+        $summary = $entry->getText()->getSummary();
+        $body = $entry->bodyStandsInForSummary() ? $entry->getText()->getContentHtml() : null;
+
+        return $entry->isTitleDerived()
+            ? EntryExcerpt::fromPost($summary, $body)
+            : EntryExcerpt::fromSummaryOrContent($summary, $body);
     }
 
     /**

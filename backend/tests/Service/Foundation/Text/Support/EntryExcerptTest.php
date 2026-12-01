@@ -39,6 +39,18 @@ final class EntryExcerptTest extends TestCase
         self::assertSame('', EntryExcerpt::fromSummaryOrContent(null, null));
     }
 
+    public function testAPostKeepsItsWholeSummaryWithItsLineBreaks(): void
+    {
+        $text = str_repeat('word ', 150) . "end.\nSecond paragraph.";
+
+        self::assertSame($text, EntryExcerpt::fromPost("  " . $text . "\n", '<p>Body text.</p>'));
+    }
+
+    public function testAPostWithoutASummaryFallsBackToItsBody(): void
+    {
+        self::assertSame('Body text.', EntryExcerpt::fromPost(' ', '<p>Body text.</p>'));
+    }
+
     #[DataProvider('nullLeakProvider')]
     public function testFallsBackToTheBodyForANullLeakSummary(string $junk): void
     {

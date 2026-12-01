@@ -123,6 +123,26 @@ final class EntryCardWriterTest extends DbTestCase
         self::assertSame('Reposting for the morning crew', $post->getText()->getSummary());
     }
 
+    public function testALongPostKeepsItsWholeTextOnceItsQuoteLineIsCarded(): void
+    {
+        $text = str_repeat('word ', 150) . 'end.';
+        $post = $this->post(self::QUOTE . '<p>' . $text . '</p><p>Second paragraph.</p>');
+
+        $this->writeFlushed($post, new EntryCardsModel([], [self::pageCard('https://q.example/@a/1')]));
+
+        self::assertSame($text . "\nSecond paragraph.", $post->getText()->getSummary());
+    }
+
+    public function testALongTitledEntryClipsItsSummaryOnceItsQuoteLineIsCarded(): void
+    {
+        $entry = $this->post(self::QUOTE . '<p>' . str_repeat('word ', 150) . '</p>');
+        $entry->setHeadline(Headline::fromFeed('Post'));
+
+        $this->writeFlushed($entry, new EntryCardsModel([], [self::pageCard('https://q.example/@a/1')]));
+
+        self::assertSame(str_repeat('word ', 98) . 'word…', $entry->getText()->getSummary());
+    }
+
     public function testAQuoteOnlyPostEndsWithNoBodyAndNoSummary(): void
     {
         $post = $this->post(self::QUOTE);

@@ -68,13 +68,20 @@ final readonly class IngestedEntryFactory
     private function completeText(EntryText $text, Feed $feed, ParsedEntryModel $parsed): EntryText
     {
         $written = $text
-            ->withSummary(EntrySnippet::from($parsed->summary ?? $parsed->contentHtml))
+            ->withSummary(self::buildSummary($parsed))
             ->withContentHtml($this->sanitizer->sanitize($parsed->contentHtml));
         if (!SourceFormat::isSocial($feed->getSourceFormat())) {
             return $written;
         }
 
         return $written->withLanguage($this->socialLanguage->resolveLanguage($parsed));
+    }
+
+    private static function buildSummary(ParsedEntryModel $parsed): ?string
+    {
+        $body = $parsed->summary ?? $parsed->contentHtml;
+
+        return $parsed->headline->derived ? EntrySnippet::fromPost($body) : EntrySnippet::from($body);
     }
 
     private static function cut(?string $value, int $maxLength): ?string

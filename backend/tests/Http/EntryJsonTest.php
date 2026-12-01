@@ -803,6 +803,27 @@ final class EntryJsonTest extends TestCase
         );
     }
 
+    public function testAPostSendsItsWholeTextWithItsLineBreaks(): void
+    {
+        $text = str_repeat('word ', 150) . "end.\nSecond paragraph.";
+        $entry = $this->entryTitled('word word');
+        $entry->setHeadline(Headline::derived('word word'));
+        $entry->recordText($entry->getText()->withSummary($text));
+
+        self::assertSame($text, JsonMappers::entryJson()->listRow($this->row($entry))['excerpt']);
+    }
+
+    public function testAnArticleExcerptStaysOneShortParagraph(): void
+    {
+        $entry = $this->entryTitled('Article');
+        $entry->recordText($entry->getText()->withSummary(str_repeat('word ', 150) . "end.\nSecond paragraph."));
+
+        self::assertSame(
+            trim(str_repeat('word ', 100)),
+            JsonMappers::entryJson()->listRow($this->row($entry))['excerpt'],
+        );
+    }
+
     public function testAnUntitledArticleKeepsItsExcerpt(): void
     {
         $entry = $this->entryTitled('');
