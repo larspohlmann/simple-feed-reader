@@ -10,7 +10,7 @@ use App\Entity\Entry;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 
-/** Gives a page's surviving rows the in-scope copies the duplicate collapse hid and their cross-posts. */
+/** Gives a page's surviving rows the in-scope copies the collapse hid, their cross-posts and their article's posts. */
 final readonly class EntryDuplicateAttacher
 {
     public function __construct(
@@ -47,12 +47,11 @@ final readonly class EntryDuplicateAttacher
         }
 
         $survivorIds = EntryListRow::collectEntryIds($survivors);
-        $buildCopiesQuery = function (\Closure $applyScope) use ($userId, $survivorIds): QueryBuilder {
-            $qb = $this->projection->rowQueryBuilder($userId);
-            $applyScope($qb, EntryAliases::primary());
-
-            return $qb->andWhere('e.id NOT IN (:survivorIds)')->setParameter('survivorIds', $survivorIds);
-        };
+        $buildCopiesQuery = fn (\Closure $applyScope): QueryBuilder => $this->buildCopiesQuery(
+            $applyScope,
+            $userId,
+            $survivorIds,
+        );
         $copiesByHash = $hashes === [] ? [] : $this->findCopiesByUrlHash($buildCopiesQuery($scope->copies), $hashes);
         $copiesByItem = $itemIds === [] ? [] : $this->findCopiesByItem($buildCopiesQuery($scope->copies), $itemIds);
         $crossPostsByHash = $crossPostHashes === []
@@ -66,6 +65,57 @@ final readonly class EntryDuplicateAttacher
             ),
             $survivors,
         );
+    }
+
+    /**
+     * Attach to each survivor the posts that share its article, which the article fold hid, earliest published first.
+     *
+     * @param list<EntryListRow> $survivors
+     *
+     * @return list<EntryListRow>
+     */
+    public function attachShares(array $survivors, CollapseScope $scope, int $userId): array
+    {
+        $articleHashes = self::collectKeys($survivors, self::readArticleHash(...));
+        if ($articleHashes === []) {
+            return $survivors;
+        }
+
+        $query = $this->buildCopiesQuery($scope->copies, $userId, EntryListRow::collectEntryIds($survivors))
+            ->andWhere('e.location.articleHash IN (:articleHashes)')
+            ->andWhere('f.network IS NOT NULL')
+            ->setParameter('articleHashes', $articleHashes)
+            ->orderBy('e.dates.publishedAt', 'ASC')
+            ->addOrderBy('e.id', 'ASC')
+            ->getQuery();
+        $sharesByHash = $this->groupCopies($query, self::readArticleHash(...));
+
+        return array_map(
+            static function (EntryListRow $row) use ($sharesByHash): EntryListRow {
+                $articleHash = self::readArticleHash($row->entry);
+                $shares = $articleHash === null ? [] : $sharesByHash[$articleHash] ?? [];
+
+                return $shares === [] ? $row : $row->withShares($shares);
+            },
+            $survivors,
+        );
+    }
+
+    /**
+     * @param \Closure(QueryBuilder, EntryAliases): void $applyScope
+     * @param list<int>                                  $survivorIds
+     */
+    private function buildCopiesQuery(\Closure $applyScope, int $userId, array $survivorIds): QueryBuilder
+    {
+        $qb = $this->projection->rowQueryBuilder($userId);
+        $applyScope($qb, EntryAliases::primary());
+
+        return $qb->andWhere('e.id NOT IN (:survivorIds)')->setParameter('survivorIds', $survivorIds);
+    }
+
+    private static function readArticleHash(Entry $entry): ?string
+    {
+        return $entry->getLocation()->getArticleHash();
     }
 
     /**

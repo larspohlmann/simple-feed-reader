@@ -21,6 +21,8 @@ final readonly class EntryListRow
         /** @var list<self> */
         public array $duplicates = [],
         public EntryListRowEnrichment $enrichment = new EntryListRowEnrichment(),
+        /** @var list<self> */
+        public array $shares = [],
     ) {
     }
 
@@ -52,32 +54,41 @@ final readonly class EntryListRow
     #[\NoDiscard]
     public function withDuplicates(array $duplicates): self
     {
-        return $this->copyWith($duplicates, $this->enrichment);
+        return clone($this, ['duplicates' => $duplicates]);
     }
 
     /**
-     * This row and each of its duplicates, given the enrichment of its own entry.
+     * @param list<self> $shares the posts that share this row's article, folded under it
+     */
+    #[\NoDiscard]
+    public function withShares(array $shares): self
+    {
+        return clone($this, ['shares' => $shares]);
+    }
+
+    /**
+     * This row, its duplicates and its shares, each given the enrichment of its own entry.
      *
      * @param array<int, EntryListRowEnrichment> $enrichmentsByEntryId
      */
     #[\NoDiscard]
     public function enrichedFrom(array $enrichmentsByEntryId): self
     {
-        return $this->copyWith(
-            array_map(
-                static fn (self $duplicate): self => $duplicate->enrichedFrom($enrichmentsByEntryId),
-                $this->duplicates,
-            ),
-            $enrichmentsByEntryId[$this->entry->requireId()],
-        );
+        return clone($this, [
+            'duplicates' => self::enrichEach($this->duplicates, $enrichmentsByEntryId),
+            'shares' => self::enrichEach($this->shares, $enrichmentsByEntryId),
+            'enrichment' => $enrichmentsByEntryId[$this->entry->requireId()],
+        ]);
     }
 
     /**
-     * @param list<self> $duplicates
+     * @param list<self>                         $rows
+     * @param array<int, EntryListRowEnrichment> $enrichmentsByEntryId
+     *
+     * @return list<self>
      */
-    #[\NoDiscard]
-    private function copyWith(array $duplicates, EntryListRowEnrichment $enrichment): self
+    private static function enrichEach(array $rows, array $enrichmentsByEntryId): array
     {
-        return clone($this, ['duplicates' => $duplicates, 'enrichment' => $enrichment]);
+        return array_map(static fn (self $row): self => $row->enrichedFrom($enrichmentsByEntryId), $rows);
     }
 }
