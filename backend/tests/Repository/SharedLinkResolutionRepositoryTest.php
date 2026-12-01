@@ -137,10 +137,10 @@ final class SharedLinkResolutionRepositoryTest extends DbTestCase
             LinkLandingModel::resolved('https://x/a', 'landing'),
         );
 
-        self::assertSame('landing', $this->articleHashOf($leading));
-        self::assertSame('other', $this->articleHashOf($trailing));
-        self::assertSame('outlet-hash', $this->articleHashOf($outlet));
-        self::assertNull($this->articleHashOf($preDeploy));
+        self::assertSame('landing', $this->readArticleHash($leading));
+        self::assertSame('other', $this->readArticleHash($trailing));
+        self::assertSame('outlet-hash', $this->readArticleHash($outlet));
+        self::assertNull($this->readArticleHash($preDeploy));
     }
 
     public function testAStaleSettleRekeysNothing(): void
@@ -151,10 +151,10 @@ final class SharedLinkResolutionRepositoryTest extends DbTestCase
         $this->repository()->settle($pending, LinkLandingModel::resolved('https://a.example/a', 'hash-a'));
         $this->repository()->settle($pending, LinkLandingModel::resolved('https://b.example/b', 'hash-b'));
 
-        self::assertSame('hash-a', $this->articleHashOf($post));
+        self::assertSame('hash-a', $this->readArticleHash($post));
     }
 
-    public function testTheLandingHashOfASettledLinkIsWhereItLands(): void
+    public function testASettledLinkLandsWhereItResolved(): void
     {
         $link = SharedLinks::of($this->entityManager, self::card('https://n.pr/a'));
         $this->repository()->settle(
@@ -205,10 +205,12 @@ final class SharedLinkResolutionRepositoryTest extends DbTestCase
         return $entry->requireId();
     }
 
-    private function articleHashOf(int $entryId): mixed
+    private function readArticleHash(int $entryId): ?string
     {
-        return $this->entityManager->getConnection()
+        $articleHash = $this->entityManager->getConnection()
             ->fetchOne('SELECT article_hash FROM entry WHERE id = ?', [$entryId]);
+
+        return \is_string($articleHash) ? $articleHash : null;
     }
 
     private static function card(string $url): LinkCardContent

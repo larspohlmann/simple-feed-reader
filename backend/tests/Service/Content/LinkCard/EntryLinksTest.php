@@ -98,7 +98,7 @@ final class EntryLinksTest extends DbTestCase
             [self::card('https://example.com/first'), self::card('https://example.com/second')],
         );
 
-        self::assertSame($this->urlHashOf('https://example.com/first'), $post->getLocation()->getArticleHash());
+        self::assertSame($this->readLinkUrlHash('https://example.com/first'), $post->getLocation()->getArticleHash());
     }
 
     public function testAPostSharingAnAlreadyResolvedLinkTakesTheLanding(): void
@@ -122,7 +122,7 @@ final class EntryLinksTest extends DbTestCase
         $this->links()->attach($post, [self::card('https://example.com/a')]);
         $this->links()->attach($post, [self::card('https://example.com/b')]);
 
-        self::assertSame($this->urlHashOf('https://example.com/a'), $post->getLocation()->getArticleHash());
+        self::assertSame($this->readLinkUrlHash('https://example.com/a'), $post->getLocation()->getArticleHash());
     }
 
     public function testAnOutletEntryKeepsItsOwnAddress(): void
@@ -154,10 +154,12 @@ final class EntryLinksTest extends DbTestCase
         self::assertNull($entry->getLocation()->getArticleHash());
     }
 
-    private function urlHashOf(string $url): mixed
+    private function readLinkUrlHash(string $url): ?string
     {
-        return $this->entityManager->getConnection()
+        $urlHash = $this->entityManager->getConnection()
             ->fetchOne('SELECT url_hash FROM shared_link WHERE url = ?', [$url]);
+
+        return \is_string($urlHash) ? $urlHash : null;
     }
 
     private function post(string $guid): Entry
