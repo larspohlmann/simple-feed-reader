@@ -2197,7 +2197,6 @@
     "failed": "Setup failed. Check the secret and try again."
   },
   "lightbox": {
-    "close": "Close",
     "previous": "Previous picture",
     "next": "Next picture",
     "zoom": "Zoom",

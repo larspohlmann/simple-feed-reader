@@ -89,7 +89,7 @@ export class ImageLightbox {
       returnFocus: false,
       bgOpacity: 1,
       mainClass: 'app-lightbox',
-      closeTitle: this.label('close'),
+      closeTitle: this.transloco.translate('common.close'),
       zoomTitle: this.label('zoom'),
       arrowPrevTitle: this.label('previous'),
       arrowNextTitle: this.label('next'),

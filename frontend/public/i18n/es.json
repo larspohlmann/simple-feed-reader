@@ -2197,7 +2197,6 @@
     "failed": "La configuración falló. Comprueba el secreto y vuelve a intentarlo."
   },
   "lightbox": {
-    "close": "Cerrar",
     "previous": "Imagen anterior",
     "next": "Imagen siguiente",
     "zoom": "Ampliar",

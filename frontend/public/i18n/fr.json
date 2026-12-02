@@ -2197,7 +2197,6 @@
     "failed": "La configuration a échoué. Vérifiez le secret et réessayez."
   },
   "lightbox": {
-    "close": "Fermer",
     "previous": "Image précédente",
     "next": "Image suivante",
     "zoom": "Zoomer",
