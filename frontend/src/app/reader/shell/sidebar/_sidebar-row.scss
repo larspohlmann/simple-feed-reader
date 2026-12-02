@@ -63,6 +63,14 @@
   &::before {
     @include rail(var(--space-0));
   }
+
+  // The show-more toggle is not one of the group's rows, so the rail stops above it.
+  &:has(> app-sidebar-show-more > .show-more)::before {
+    @include row-box-height(var(--sidebar-leaf-row-h));
+    @include row-box-coarse;
+
+    bottom: calc(var(--row-box) + var(--space-0) + var(--space-1));
+  }
 }
 
 // A head's rows hang --space-5 in on the rail under its lead (#2593); a network's, `$boxed: flush`,
