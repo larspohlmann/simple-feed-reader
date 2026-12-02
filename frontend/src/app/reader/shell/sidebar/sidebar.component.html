@@ -271,7 +271,6 @@
               />
             </span>
             <span class="name">{{ node.tag.name }}</span>
-            <app-sidebar-subtag-pill [count]="node.descendantCount" />
           </span>
           <button
             class="dots"
@@ -287,9 +286,11 @@
             type="button"
             [attr.aria-expanded]="open"
             [attr.aria-label]="'reader.toggleTag' | transloco: { name: node.tag.name }"
+            [attr.aria-describedby]="node.descendantCount > 0 ? subtags.descriptionId : null"
             (click)="toggle(node.tag.id)"
           >
             <app-icon [name]="open ? 'expand_more' : 'chevron_right'" size="dense" />
+            <app-sidebar-subtag-pill #subtags [count]="node.descendantCount" />
           </button>
         } @else {
           <app-sidebar-group-row
@@ -303,9 +304,9 @@
             [expanded]="open"
             [inclusion]="node.tag"
             [toggleLabel]="'reader.toggleTag' | transloco: { name: node.tag.name }"
+            [subtagCount]="node.descendantCount"
             (toggled)="toggle(node.tag.id)"
           >
-            <app-sidebar-subtag-pill [count]="node.descendantCount" />
             <app-sidebar-tag-row-menu [tag]="node.tag" />
           </app-sidebar-group-row>
         }

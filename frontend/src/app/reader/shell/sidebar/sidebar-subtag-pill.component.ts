@@ -4,7 +4,9 @@ import { pluralKey } from '../../../core/i18n/plural-key';
 
 const MAX_SHOWN_SUBTAGS = 9;
 
-/** A tag row's subtag count, a pill after the tag name; hidden when the tag has none. */
+let nextDescriptionId = 0;
+
+/** A tag row's subtag count, a badge on its chevron that describes the chevron; hidden when the tag has none. */
 @Component({
   selector: 'app-sidebar-subtag-pill',
   imports: [TranslocoPipe],
@@ -15,6 +17,7 @@ const MAX_SHOWN_SUBTAGS = 9;
 })
 export class SidebarSubtagPillComponent {
   readonly count = input.required<number>();
+  readonly descriptionId = `subtag-count-${nextDescriptionId++}`;
 
   protected readonly pluralKey = pluralKey;
 

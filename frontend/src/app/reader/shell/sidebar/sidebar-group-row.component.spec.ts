@@ -4,10 +4,9 @@ import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { selectionQueryParams } from '../../query/selection-params';
 import { SidebarGroupRowComponent } from './sidebar-group-row.component';
-import { SidebarSubtagPillComponent } from './sidebar-subtag-pill.component';
 
 @Component({
-  imports: [SidebarGroupRowComponent, SidebarSubtagPillComponent],
+  imports: [SidebarGroupRowComponent],
   template: `
     <div class="tag">
       <app-sidebar-group-row
@@ -18,9 +17,9 @@ import { SidebarSubtagPillComponent } from './sidebar-subtag-pill.component';
         [count]="count()"
         [active]="active()"
         [expanded]="expanded()"
+        [subtagCount]="subtagCount()"
         (toggled)="toggles = toggles + 1"
       >
-        <app-sidebar-subtag-pill [count]="subtagCount()" />
         <button class="dots" type="button">menu</button>
       </app-sidebar-group-row>
     </div>
@@ -99,15 +98,27 @@ describe('SidebarGroupRowComponent', () => {
     expect(chevron.textContent).toContain('expand_more');
   });
 
-  it('places a projected subtag pill after the name, keeping the chevron', () => {
+  it('wears the subtag count as a badge on the chevron, not after the name', () => {
     const fixture = mount();
 
     fixture.componentInstance.subtagCount.set(4);
     fixture.detectChanges();
 
-    const pill = root(fixture).querySelector('.name + app-sidebar-subtag-pill');
-    expect(pill?.textContent).toContain('4');
-    expect(root(fixture).querySelector('.chevzone')?.textContent).toContain('chevron_right');
+    const chevron = root(fixture).querySelector('.chevzone') as HTMLElement;
+    const badge = chevron.querySelector('app-sidebar-subtag-pill');
+    expect(badge?.textContent).toContain('4');
+    expect(root(fixture).querySelector('.nav app-sidebar-subtag-pill')).toBeNull();
+    expect(chevron.textContent).toContain('chevron_right');
+    expect(chevron.getAttribute('aria-label')).toBe('Toggle Politics');
+    const description = chevron.getAttribute('aria-describedby') ?? '';
+    expect(root(fixture).querySelector(`#${description}`)?.textContent?.trim()).toBe('4 subtags');
+  });
+
+  it('gives the chevron no description while the tag has no subtags', () => {
+    const chevron = root(mount()).querySelector('.chevzone') as HTMLElement;
+
+    expect(chevron.hasAttribute('aria-describedby')).toBe(false);
+    expect((chevron.querySelector('app-sidebar-subtag-pill') as HTMLElement).hidden).toBe(true);
   });
 
   it('marks its host current while active and open while expanded', () => {

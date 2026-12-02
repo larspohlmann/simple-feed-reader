@@ -16,7 +16,6 @@
     }
   </span>
   <span class="name">{{ label() }}</span>
-  <ng-content select="app-sidebar-subtag-pill" />
   @if (count() > 0) {
     <span class="count">{{ count() }}</span>
   }
@@ -27,7 +26,9 @@
   type="button"
   [attr.aria-expanded]="expanded()"
   [attr.aria-label]="toggleLabel()"
+  [attr.aria-describedby]="subtagCount() > 0 ? subtags.descriptionId : null"
   (click)="toggled.emit()"
 >
   <app-icon [name]="expanded() ? 'expand_more' : 'chevron_right'" size="dense" />
+  <app-sidebar-subtag-pill #subtags [count]="subtagCount()" />
 </button>

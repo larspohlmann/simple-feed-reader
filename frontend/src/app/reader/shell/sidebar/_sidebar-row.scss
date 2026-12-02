@@ -305,8 +305,9 @@
 
 @mixin chevron($button) {
   @include slot-button($button, var(--text-secondary)) {
+    position: relative;
+
     @media (pointer: coarse) {
-      position: relative;
       border-radius: var(--radius-pill);
 
       &::before {
