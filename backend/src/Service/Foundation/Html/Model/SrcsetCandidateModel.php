@@ -13,7 +13,7 @@ final readonly class SrcsetCandidateModel
     public function __construct(
         public string $url,
         public ?int $width,
-        public float $density,
+        public ?float $density,
     ) {
     }
 
@@ -28,11 +28,31 @@ final readonly class SrcsetCandidateModel
             return $incumbent->width === null || $this->width > $incumbent->width;
         }
 
-        return $incumbent->width === null && $this->density > $incumbent->density;
+        return $incumbent->width === null && $this->effectiveDensity() > $incumbent->effectiveDensity();
+    }
+
+    public function findDescriptor(): ?string
+    {
+        if ($this->width !== null) {
+            return $this->width . 'w';
+        }
+
+        return $this->density === null ? null : $this->density . 'x';
+    }
+
+    #[\NoDiscard]
+    public function withUrl(string $url): self
+    {
+        return clone($this, ['url' => $url]);
     }
 
     public function rendition(): ImageRenditionModel
     {
         return new ImageRenditionModel($this->url, $this->width);
+    }
+
+    private function effectiveDensity(): float
+    {
+        return $this->density ?? 1.0;
     }
 }

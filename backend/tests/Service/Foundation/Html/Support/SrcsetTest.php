@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Foundation\Html\Support;
 
+use App\Service\Foundation\Html\Model\SrcsetCandidateModel;
 use App\Service\Foundation\Html\Support\Srcset;
 use PHPUnit\Framework\TestCase;
 
@@ -161,5 +162,48 @@ final class SrcsetTest extends TestCase
     public function testWidestReturnsNullForNull(): void
     {
         self::assertNull(Srcset::widest(null));
+    }
+
+    public function testABareCandidateDeclaresNoDensity(): void
+    {
+        $candidate = Srcset::candidates('a.jpg')[0];
+        self::assertNull($candidate->density);
+        self::assertNull($candidate->findDescriptor());
+    }
+
+    public function testAnUnreadableDescriptorDeclaresNothing(): void
+    {
+        $candidate = Srcset::candidates('a.jpg 800wide')[0];
+        self::assertNull($candidate->width);
+        self::assertNull($candidate->findDescriptor());
+    }
+
+    public function testDescribesAWidthOrADensity(): void
+    {
+        self::assertSame(['800w', '2x', '1.5x'], array_map(
+            static fn (SrcsetCandidateModel $candidate): ?string => $candidate->findDescriptor(),
+            Srcset::candidates('a.jpg 800w, b.jpg 2x, c.jpg 1.5x'),
+        ));
+    }
+
+    public function testBuildsAListFromCandidates(): void
+    {
+        self::assertSame(
+            'https://x.test/w_800,c_limit/a.jpg 800w, b.jpg 2x',
+            Srcset::buildList(Srcset::candidates('https://x.test/w_800,c_limit/a.jpg 800w, b.jpg 2x')),
+        );
+        self::assertNull(Srcset::buildList([]));
+    }
+
+    public function testBuildsABareCandidateWithoutADescriptor(): void
+    {
+        self::assertSame('a.jpg, b.jpg 2x', Srcset::buildList(Srcset::candidates('a.jpg, b.jpg 2x')));
+    }
+
+    public function testReplacesACandidatesUrl(): void
+    {
+        $moved = Srcset::candidates('a.jpg 800w')[0]->withUrl('https://x.test/a.jpg');
+        self::assertSame('https://x.test/a.jpg', $moved->url);
+        self::assertSame(800, $moved->width);
     }
 }
