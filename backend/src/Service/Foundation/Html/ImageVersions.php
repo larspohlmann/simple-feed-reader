@@ -55,12 +55,10 @@ final readonly class ImageVersions
     /** @return list<SrcsetCandidateModel> */
     private function readLists(Element $element): array
     {
-        $candidates = [];
-        foreach (array_reverse(Srcset::LIST_ATTRIBUTES) as $attribute) {
-            $candidates = [...$candidates, ...Srcset::candidates($element->getAttribute($attribute))];
-        }
-
-        return $candidates;
+        return array_merge(...array_map(
+            static fn (string $attribute): array => Srcset::candidates($element->getAttribute($attribute)),
+            array_reverse(Srcset::LIST_ATTRIBUTES),
+        ));
     }
 
     /** @return list<SrcsetCandidateModel> */
