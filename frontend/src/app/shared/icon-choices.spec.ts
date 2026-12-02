@@ -25,7 +25,7 @@ describe('tag choices', () => {
 
   it('every icon is a Material Symbol name the backend accepts', () => {
     expect(TAG_ICONS.length).toBeGreaterThan(0);
-    for (const index of TAG_ICONS) expect(index).toMatch(/^[a-z0-9_]+$/);
+    for (const name of TAG_ICONS) expect(name).toMatch(/^[a-z0-9_]+$/);
   });
 
   it('has no duplicate icons', () => {
