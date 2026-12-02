@@ -12,9 +12,13 @@ export function isImageFileLink(anchor: HTMLAnchorElement): boolean {
   return url !== null && IMAGE_FILE_PATH.test(url.pathname);
 }
 
+export function linkAround(element: Element): HTMLAnchorElement | null {
+  return element.closest<HTMLAnchorElement>('a[href]');
+}
+
 export function canEnlarge(image: HTMLImageElement): boolean {
   if (!hasOpenableSource(image) || isInIsland(image)) return false;
-  const link = image.closest<HTMLAnchorElement>('a[href]');
+  const link = linkAround(image);
   return link === null || isImageFileLink(link);
 }
 
@@ -23,9 +27,12 @@ function hasOpenableSource(image: HTMLImageElement): boolean {
   return isHttpUrl(image.src) || image.src.startsWith(PROXY_RECOVERY);
 }
 
-/** A loaded picture that was not marked to fill the column is an icon or a logo. */
 export function isLightboxPicture(image: HTMLImageElement): boolean {
-  if (!canEnlarge(image)) return false;
+  return canEnlarge(image) && showsAsPicture(image);
+}
+
+/** A loaded picture that was not marked to fill the column is an icon or a logo. */
+export function showsAsPicture(image: HTMLImageElement): boolean {
   if (!image.complete) return true;
   if (image.naturalWidth === 0) return false;
   return image.matches(SLIDESHOW_SLIDE) || image.classList.contains(FILL_CLASS);

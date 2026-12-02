@@ -1,6 +1,11 @@
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
-import { LIGHTBOX_PICTURE } from '../../../shared/lightbox/lightbox-picture.directive';
-import { canEnlarge, isLightboxPicture } from '../lightbox/article-pictures';
+import {
+  LIGHTBOX_PICTURE,
+  isMarkedEnlargeable,
+  markEnlargeable,
+  unmarkEnlargeable,
+} from '../../../shared/lightbox/enlargeable-picture';
+import { canEnlarge, linkAround, showsAsPicture } from '../lightbox/article-pictures';
 
 const OPENING_KEYS = new Set(['Enter', ' ']);
 const MARKED_PICTURE = `img.${LIGHTBOX_PICTURE}`;
@@ -8,6 +13,8 @@ const MARKED_PICTURE = `img.${LIGHTBOX_PICTURE}`;
 export class ArticleBodyPictures {
   private host: HTMLElement | null = null;
   private listening = new AbortController();
+  /** The pictures that could enlarge when the body rendered; each load or error re-decides its mark. */
+  private readonly candidates = new Set<HTMLImageElement>();
   /** Image-file links taken out of the tab order, with the tabindex each had before. */
   private readonly quietLinks = new Map<HTMLAnchorElement, string | null>();
 
@@ -22,11 +29,14 @@ export class ArticleBodyPictures {
     this.listening = new AbortController();
     const { signal } = this.listening;
     this.lightbox.showBody(host);
-    for (const image of Array.from(host.querySelectorAll('img')).filter(canEnlarge)) {
+    for (const image of Array.from(host.querySelectorAll('img'))) {
+      if (!canEnlarge(image)) continue;
+      this.candidates.add(image);
       this.refreshMark(image);
-      image.addEventListener('load', () => this.refreshMark(image), { signal });
-      image.addEventListener('error', () => this.refreshMark(image), { signal });
     }
+    const refresh = (event: Event) => this.refreshTarget(event.target);
+    host.addEventListener('load', refresh, { capture: true, signal });
+    host.addEventListener('error', refresh, { capture: true, signal });
     host.addEventListener('click', (event) => this.openFrom(event), { signal });
     host.addEventListener(
       'keydown',
@@ -42,13 +52,20 @@ export class ArticleBodyPictures {
     if (host === null) return;
     this.host = null;
     this.listening.abort();
+    this.candidates.clear();
     this.quietLinks.forEach((tabindex, link) => restoreTabindex(link, tabindex));
     this.quietLinks.clear();
     this.lightbox.forgetBody(host);
   }
 
+  private refreshTarget(target: EventTarget | null): void {
+    if (target instanceof HTMLImageElement && this.candidates.has(target)) {
+      this.refreshMark(target);
+    }
+  }
+
   private refreshMark(image: HTMLImageElement): void {
-    if (isLightboxPicture(image)) {
+    if (showsAsPicture(image)) {
       this.mark(image);
     } else {
       this.unmark(image);
@@ -56,22 +73,16 @@ export class ArticleBodyPictures {
   }
 
   private mark(image: HTMLImageElement): void {
-    image.classList.add(LIGHTBOX_PICTURE);
-    image.setAttribute('tabindex', '0');
-    image.setAttribute('role', 'button');
-    image.setAttribute('aria-label', this.enlargeLabel());
-    const link = image.closest<HTMLAnchorElement>('a[href]');
+    markEnlargeable(image, this.enlargeLabel());
+    const link = linkAround(image);
     if (link === null || this.quietLinks.has(link)) return;
     this.quietLinks.set(link, link.getAttribute('tabindex'));
     link.setAttribute('tabindex', '-1');
   }
 
   private unmark(image: HTMLImageElement): void {
-    image.classList.remove(LIGHTBOX_PICTURE);
-    image.removeAttribute('tabindex');
-    image.removeAttribute('role');
-    image.removeAttribute('aria-label');
-    const link = image.closest<HTMLAnchorElement>('a[href]');
+    unmarkEnlargeable(image);
+    const link = linkAround(image);
     if (link === null || !this.quietLinks.has(link) || link.querySelector(MARKED_PICTURE)) return;
     restoreTabindex(link, this.quietLinks.get(link) ?? null);
     this.quietLinks.delete(link);
@@ -85,10 +96,8 @@ export class ArticleBodyPictures {
 
   private findPicture(target: EventTarget | null): HTMLImageElement | null {
     if (!(target instanceof Element)) return null;
-    if (target instanceof HTMLImageElement && target.classList.contains(LIGHTBOX_PICTURE)) {
-      return target;
-    }
-    const link = target.closest<HTMLAnchorElement>('a[href]');
+    if (isMarkedEnlargeable(target)) return target;
+    const link = linkAround(target);
     if (link === null || !this.quietLinks.has(link)) return null;
     return link.querySelector<HTMLImageElement>(MARKED_PICTURE);
   }

@@ -6,7 +6,7 @@ import {
 import { LightboxMedium } from '../../../shared/lightbox/post-media-lightbox';
 import { ImageRenditionDto } from '../../models';
 import { isHttpUrl } from '../../../shared/url-host';
-import { isImageFileLink } from './article-pictures';
+import { isImageFileLink, linkAround } from './article-pictures';
 import {
   SrcsetCandidate,
   formatSrcset,
@@ -135,7 +135,7 @@ function mediumShape(image: HTMLImageElement): Shape {
 }
 
 function findLinkedImageFile(image: HTMLImageElement): string | null {
-  const link = image.closest<HTMLAnchorElement>('a[href]');
+  const link = linkAround(image);
   return link && isImageFileLink(link) ? link.href : null;
 }
 

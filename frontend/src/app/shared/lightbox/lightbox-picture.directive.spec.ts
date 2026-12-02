@@ -1,7 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
-import { LIGHTBOX_PICTURE, LightboxPictureDirective } from './lightbox-picture.directive';
+import { LIGHTBOX_PICTURE, markEnlargeable, unmarkEnlargeable } from './enlargeable-picture';
+import { LightboxPictureDirective } from './lightbox-picture.directive';
 
 @Component({
   imports: [LightboxPictureDirective],
@@ -55,5 +56,22 @@ describe('LightboxPictureDirective', () => {
     expect(image.hasAttribute('role')).toBe(false);
     expect(image.hasAttribute('aria-label')).toBe(false);
     expect(requests).toEqual([]);
+  });
+
+  it('binds the marks markEnlargeable gives a body picture, and unmarkEnlargeable takes them off', () => {
+    const { image } = mount(true);
+    const bodyPicture = document.createElement('img');
+
+    markEnlargeable(bodyPicture, 'Enlarge image');
+
+    expect(bodyPicture.className).toBe(image.className);
+    for (const name of ['tabindex', 'role', 'aria-label']) {
+      expect(bodyPicture.getAttribute(name)).toBe(image.getAttribute(name));
+    }
+
+    unmarkEnlargeable(bodyPicture);
+
+    expect(bodyPicture.className).toBe('');
+    expect(bodyPicture.getAttributeNames()).toEqual(['class']);
   });
 });

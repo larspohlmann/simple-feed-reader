@@ -9,10 +9,8 @@ import {
 } from '@angular/core';
 import { EntryMediumDto, isGif } from '../../entry-medium';
 import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
-import {
-  LIGHTBOX_PICTURE,
-  LightboxPictureDirective,
-} from '../../../shared/lightbox/lightbox-picture.directive';
+import { LightboxPictureDirective } from '../../../shared/lightbox/lightbox-picture.directive';
+import { LIGHTBOX_PICTURE } from '../../../shared/lightbox/enlargeable-picture';
 import { isHttpUrl } from '../../../shared/url-host';
 import { AltTextComponent } from '../alt-text/alt-text.component';
 import { GifComponent } from '../gif/gif.component';
