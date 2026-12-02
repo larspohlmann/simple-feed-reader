@@ -15,7 +15,6 @@
     border-radius: var(--radius-pill);
     background: var(--media-scrim);
     color: var(--on-media-scrim);
-    opacity: 1;
   }
 
   .pswp__button--arrow--prev {
@@ -71,35 +70,44 @@
   }
 
   .pswp__top-bar > .app-lightbox-position {
-    margin-inline-end: auto;
     padding-inline-start: var(--space-3);
     color: var(--on-media-scrim);
     font-size: var(--fs-sm);
     line-height: var(--tap-target);
   }
 
+  &.pswp--one-slide .app-lightbox-position {
+    display: none;
+  }
+
   .app-lightbox-caption {
+    --caption-padding-top: var(--space-2);
+    --caption-padding-bottom: var(--space-2);
+
     position: absolute;
     left: 50%;
-    z-index: 1;
     box-sizing: border-box;
     width: max-content;
     max-width: min(100% - 2 * var(--space-4), 60rem);
-    max-height: calc(3 * 1em * var(--lh-normal) + 2 * var(--space-2));
+    max-height: calc(
+      3 * 1em * var(--lh-normal) + var(--caption-padding-top) + var(--caption-padding-bottom)
+    );
     overflow-y: auto;
-    padding: var(--space-2) var(--space-3);
+    padding: var(--caption-padding-top) var(--space-3) var(--caption-padding-bottom);
     color: var(--on-media-scrim);
     line-height: var(--lh-normal);
     text-align: center;
     transform: translateX(-50%);
 
     &.overlay {
+      --caption-padding-top: var(--space-6);
+      --caption-padding-bottom: var(--space-4);
+
       right: 0;
       bottom: 0;
       left: 0;
       width: auto;
       max-width: none;
-      padding-block: var(--space-6) var(--space-4);
       background: linear-gradient(to top, var(--media-scrim-strong), transparent);
       transform: none;
     }
