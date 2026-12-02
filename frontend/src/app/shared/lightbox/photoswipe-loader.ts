@@ -9,3 +9,11 @@ export const PHOTOSWIPE_LOADER = new InjectionToken<() => Promise<typeof PhotoSw
     factory: () => () => import('photoswipe').then((module) => module.default),
   },
 );
+
+/** PhotoSwipe's chunk did not load, as offline; the one lightbox failure a click may swallow. */
+export class PhotoSwipeLoadFailedError extends Error {
+  constructor(cause: unknown) {
+    super('PhotoSwipe failed to load', { cause });
+    this.name = 'PhotoSwipeLoadFailedError';
+  }
+}

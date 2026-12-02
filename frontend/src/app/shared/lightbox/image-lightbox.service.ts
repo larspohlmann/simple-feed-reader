@@ -5,7 +5,7 @@ import type { PhotoSwipeOptions, SlideData } from 'photoswipe';
 import { registerCaptionElement } from './lightbox-caption';
 import { registerPositionElement, SlidePlace } from './lightbox-position';
 import { LightboxGallery, LightboxSession, LightboxSlide } from './lightbox-slide';
-import { PHOTOSWIPE_LOADER } from './photoswipe-loader';
+import { PHOTOSWIPE_LOADER, PhotoSwipeLoadFailedError } from './photoswipe-loader';
 import { isHttpUrl } from '../url-host';
 
 interface OpenLightbox {
@@ -53,7 +53,7 @@ export class ImageLightbox {
   private loadPhotoSwipe(): Promise<typeof PhotoSwipe> {
     this.photoSwipeClass ??= this.loader().catch((error: unknown) => {
       this.photoSwipeClass = null;
-      throw error;
+      throw new PhotoSwipeLoadFailedError(error);
     });
     return this.photoSwipeClass;
   }

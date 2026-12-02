@@ -5,7 +5,7 @@ import { FakePhotoSwipe } from '../../../testing/fake-photoswipe';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { ImageLightbox } from './image-lightbox.service';
 import { LightboxGallery, LightboxSlide } from './lightbox-slide';
-import { PHOTOSWIPE_LOADER } from './photoswipe-loader';
+import { PHOTOSWIPE_LOADER, PhotoSwipeLoadFailedError } from './photoswipe-loader';
 
 const slide = (overrides: Partial<LightboxSlide> = {}): LightboxSlide => ({
   src: 'https://x.test/a.jpg',
@@ -61,7 +61,9 @@ describe('ImageLightbox', () => {
   it('loads again after a failed load', async () => {
     loader.mockReturnValueOnce(Promise.reject(new Error('offline')));
 
-    await expect(lightbox.open(galleryOf([slide()]))).rejects.toThrow('offline');
+    await expect(lightbox.open(galleryOf([slide()]))).rejects.toBeInstanceOf(
+      PhotoSwipeLoadFailedError,
+    );
     await lightbox.open(galleryOf([slide()]));
 
     expect(loader).toHaveBeenCalledTimes(2);
@@ -190,9 +192,9 @@ describe('ImageLightbox', () => {
   });
 
   it('refuses a source that is not a web address', async () => {
-    await expect(
-      lightbox.open(galleryOf([slide({ src: 'javascript:alert(1)' })])),
-    ).rejects.toThrow();
+    await expect(lightbox.open(galleryOf([slide({ src: 'javascript:alert(1)' })]))).rejects.toThrow(
+      TypeError,
+    );
     await expect(
       lightbox.open(galleryOf([slide({ src: 'blob:https://x.test/1' })])),
     ).rejects.toThrow();

@@ -6,6 +6,7 @@ import {
   LightboxSlide,
 } from '../../../shared/lightbox/lightbox-slide';
 import { LightboxMedium, PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
+import { PhotoSwipeLoadFailedError } from '../../../shared/lightbox/photoswipe-loader';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
 import { isHttpUrl } from '../../../shared/url-host';
 import { ImageRenditionDto } from '../../models';
@@ -92,7 +93,7 @@ export class ArticleLightbox extends PostMediaLightbox {
   /** PhotoSwipe's chunk fails to load offline; the click then opens nothing rather than crash. */
   private async openGallery(gallery: LightboxGallery, body: ShownBody | null): Promise<void> {
     const article = this.article;
-    const session = await this.lightbox.open(gallery).catch(() => null);
+    const session = await this.lightbox.open(gallery).catch(nullWhenUnloaded);
     if (session !== null) this.keep({ session, body, article });
   }
 
@@ -125,6 +126,11 @@ export class ArticleLightbox extends PostMediaLightbox {
     }
     this.open = opened;
   }
+}
+
+function nullWhenUnloaded(error: unknown): null {
+  if (error instanceof PhotoSwipeLoadFailedError) return null;
+  throw error;
 }
 
 /** A proxied picture whose bytes are gone still shows a `blob:` URL the lightbox cannot open. */

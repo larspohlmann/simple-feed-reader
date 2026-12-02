@@ -2,6 +2,7 @@ import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { articleHost } from '../../../../testing/article-host-testing';
 import { ImageLightbox } from '../../../shared/lightbox/image-lightbox.service';
+import { PhotoSwipeLoadFailedError } from '../../../shared/lightbox/photoswipe-loader';
 import { LightboxGallery } from '../../../shared/lightbox/lightbox-slide';
 import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
@@ -289,7 +290,7 @@ describe('ArticleLightbox', () => {
     let unhandled: jest.Mock;
 
     beforeEach(() => {
-      loadFailure = new Error('Loading chunk failed');
+      loadFailure = new PhotoSwipeLoadFailedError(new Error('Loading chunk failed'));
       unhandled = jest.fn();
       process.on('unhandledRejection', unhandled);
     });
@@ -368,6 +369,13 @@ describe('ArticleLightbox', () => {
 
       expect(sessions[0].close).not.toHaveBeenCalled();
     });
+  });
+
+  it('swallows no failure other than loading PhotoSwipe', async () => {
+    loadFailure = new TypeError('PhotoSwipe broke');
+    const media: EntryMediumDto[] = [{ url: 'https://x.test/1.jpg', kind: 'image' }];
+
+    await expect(lightbox.openPostMedia([leadImage()], media, 0)).rejects.toBe(loadFailure);
   });
 
   it('closes it when the article view goes', async () => {
