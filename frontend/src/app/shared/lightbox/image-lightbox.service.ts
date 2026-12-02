@@ -24,14 +24,15 @@ export class ImageLightbox {
   private photoSwipeClass: Promise<typeof PhotoSwipe> | null = null;
   private current: PhotoSwipe | null = null;
 
-  async open(gallery: LightboxGallery): Promise<LightboxSession> {
-    gallery.slides.forEach(requireWebSource);
+  /** Opens the slides with a web source; null when the clicked slide has none. */
+  async open(gallery: LightboxGallery): Promise<LightboxSession | null> {
+    const openable = openableGallery(gallery);
+    if (openable === null) return null;
     const PhotoSwipeClass = await this.loadPhotoSwipe();
-    const photoSwipe = this.zone.runOutsideAngular(() => this.start(PhotoSwipeClass, gallery));
-    return { close: () => this.closeIfCurrent(photoSwipe) };
+    return this.zone.runOutsideAngular(() => this.start(PhotoSwipeClass, openable));
   }
 
-  private start(PhotoSwipeClass: typeof PhotoSwipe, gallery: LightboxGallery): PhotoSwipe {
+  private start(PhotoSwipeClass: typeof PhotoSwipe, gallery: LightboxGallery): LightboxSession {
     const objectUrls: string[] = [];
     const dataSource = gallery.slides.map((slide) => toSlideData(slide, objectUrls));
     const photoSwipe = new PhotoSwipeClass(this.buildOptions(gallery, dataSource));
@@ -46,8 +47,9 @@ export class ImageLightbox {
     this.registerElements(lightbox);
     this.correctPlaceholderSizes(lightbox);
     photoSwipe.on('destroy', () => this.release(lightbox));
+    const closed = new Promise<void>((resolve) => photoSwipe.on('destroy', () => resolve()));
     photoSwipe.init();
-    return photoSwipe;
+    return { close: () => this.closeIfCurrent(photoSwipe), closed };
   }
 
   private loadPhotoSwipe(): Promise<typeof PhotoSwipe> {
@@ -142,10 +144,15 @@ export class ImageLightbox {
   }
 }
 
-function requireWebSource(slide: LightboxSlide): void {
-  if (typeof slide.src === 'string' && !isHttpUrl(slide.src)) {
-    throw new TypeError('A lightbox slide opens an http(s) URL or proxy bytes only');
-  }
+function openableGallery(gallery: LightboxGallery): LightboxGallery | null {
+  const clicked = gallery.slides[gallery.index];
+  if (clicked === undefined || !hasWebSource(clicked)) return null;
+  const slides = gallery.slides.filter(hasWebSource);
+  return { slides, index: slides.indexOf(clicked) };
+}
+
+function hasWebSource(slide: LightboxSlide): boolean {
+  return typeof slide.src !== 'string' || isHttpUrl(slide.src);
 }
 
 function toSlideData(slide: LightboxSlide, objectUrls: string[]): SlideData {

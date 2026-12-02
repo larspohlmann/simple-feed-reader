@@ -21,4 +21,6 @@ export interface LightboxGallery {
 
 export interface LightboxSession {
   close(): void;
+  /** Settles once PhotoSwipe is destroyed, however it closed. */
+  readonly closed: Promise<void>;
 }

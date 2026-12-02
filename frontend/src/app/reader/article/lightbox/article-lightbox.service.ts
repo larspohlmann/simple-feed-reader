@@ -8,7 +8,6 @@ import {
 import { LightboxMedium, PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
 import { PhotoSwipeLoadFailedError } from '../../../shared/lightbox/photoswipe-loader';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
-import { isHttpUrl } from '../../../shared/url-host';
 import { ImageRenditionDto } from '../../models';
 import { collectArticlePictures } from './article-pictures';
 import { bodyPictureSlide, leadSlide, postMediumSlide } from './picture-slide';
@@ -85,7 +84,7 @@ export class ArticleLightbox extends PostMediaLightbox {
     const slides = images
       .slice(0, media.length)
       .map((image, position) => postMediumSlide(image, media[position], this.proxiedBytes(image)));
-    const gallery = galleryAt(slides.filter(isOpenable), images[index]);
+    const gallery = galleryAt(slides, images[index]);
     if (gallery === null) return;
     await this.openGallery(gallery, null);
   }
@@ -98,12 +97,12 @@ export class ArticleLightbox extends PostMediaLightbox {
   }
 
   private buildArticleSlides(body: ShownBody | null): LightboxSlide[] {
-    if (body === null) return this.buildLeadSlides().filter(isOpenable);
+    if (body === null) return this.buildLeadSlides();
     const columnWidth = body.host.clientWidth;
     const pictures = collectArticlePictures(body.host).map((image) =>
       bodyPictureSlide(image, { columnWidth, proxiedBytes: this.proxiedBytes(image) }),
     );
-    return [...this.buildLeadSlides(), ...pictures].filter(isOpenable);
+    return [...this.buildLeadSlides(), ...pictures];
   }
 
   private buildLeadSlides(): LightboxSlide[] {
@@ -125,17 +124,15 @@ export class ArticleLightbox extends PostMediaLightbox {
       return;
     }
     this.open = opened;
+    void opened.session.closed.then(() => {
+      if (this.open === opened) this.open = null;
+    });
   }
 }
 
 function nullWhenUnloaded(error: unknown): null {
   if (error instanceof PhotoSwipeLoadFailedError) return null;
   throw error;
-}
-
-/** A proxied picture whose bytes are gone still shows a `blob:` URL the lightbox cannot open. */
-function isOpenable(slide: LightboxSlide): boolean {
-  return typeof slide.src !== 'string' || isHttpUrl(slide.src);
 }
 
 function galleryAt(

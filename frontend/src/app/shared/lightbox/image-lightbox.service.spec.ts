@@ -146,7 +146,7 @@ describe('ImageLightbox', () => {
     const first = FakePhotoSwipe.latest();
     await lightbox.open(galleryOf([slide()]));
 
-    firstSession.close();
+    firstSession?.close();
 
     expect(first.close).toHaveBeenCalledTimes(1);
     expect(FakePhotoSwipe.latest().close).not.toHaveBeenCalled();
@@ -155,7 +155,7 @@ describe('ImageLightbox', () => {
   it('closes its own lightbox while it is open', async () => {
     const session = await lightbox.open(galleryOf([slide()]));
 
-    session.close();
+    session?.close();
 
     expect(FakePhotoSwipe.latest().close).toHaveBeenCalledTimes(1);
   });
@@ -164,7 +164,7 @@ describe('ImageLightbox', () => {
     const session = await lightbox.open(galleryOf([slide()]));
     FakePhotoSwipe.latest().dispatch('destroy');
 
-    session.close();
+    session?.close();
 
     expect(FakePhotoSwipe.latest().close).not.toHaveBeenCalled();
   });
@@ -191,15 +191,46 @@ describe('ImageLightbox', () => {
     });
   });
 
-  it('refuses a source that is not a web address', async () => {
-    await expect(lightbox.open(galleryOf([slide({ src: 'javascript:alert(1)' })]))).rejects.toThrow(
-      TypeError,
+  it('drops the slides without a web source and opens at the clicked one', async () => {
+    const clicked = slide({ src: 'https://x.test/c.jpg' });
+    const gallery = galleryOf(
+      [
+        slide({ src: 'javascript:alert(1)' }),
+        slide({ src: 'blob:https://x.test/1' }),
+        clicked,
+        slide({ src: 'data:image/png;base64,AAAA' }),
+      ],
+      2,
     );
-    await expect(
-      lightbox.open(galleryOf([slide({ src: 'blob:https://x.test/1' })])),
-    ).rejects.toThrow();
 
+    await lightbox.open(gallery);
+
+    const photoSwipe = FakePhotoSwipe.latest();
+    expect(photoSwipe.slideData().map(({ src }) => src)).toEqual(['https://x.test/c.jpg']);
+    expect(photoSwipe.options.index).toBe(0);
+  });
+
+  it('opens nothing when the clicked slide has no web source', async () => {
+    const gallery = galleryOf([slide(), slide({ src: 'javascript:alert(1)' })], 1);
+
+    await expect(lightbox.open(gallery)).resolves.toBeNull();
+
+    expect(loader).not.toHaveBeenCalled();
     expect(FakePhotoSwipe.instances).toHaveLength(0);
+  });
+
+  it('settles the session once PhotoSwipe is destroyed', async () => {
+    const session = await lightbox.open(galleryOf([slide()]));
+    const closed = jest.fn();
+    void session?.closed.then(closed);
+
+    await Promise.resolve();
+    expect(closed).not.toHaveBeenCalled();
+
+    FakePhotoSwipe.latest().dispatch('destroy');
+    await Promise.resolve();
+
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it('accepts an upper-case web scheme', async () => {
@@ -305,7 +336,7 @@ describe('ImageLightbox', () => {
     await zone.run(() => lightbox.open(galleryOf([slide()])));
     const first = FakePhotoSwipe.latest();
     const second = await zone.run(() => lightbox.open(galleryOf([slide()])));
-    zone.run(() => second.close());
+    zone.run(() => second?.close());
 
     expect(Object.fromEntries(first.angularZoneAt)).toEqual({
       construct: false,

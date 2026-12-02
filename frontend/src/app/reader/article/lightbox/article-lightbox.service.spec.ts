@@ -40,7 +40,7 @@ function settle(): Promise<void> {
 
 describe('ArticleLightbox', () => {
   let galleries: LightboxGallery[];
-  let sessions: { close: jest.Mock }[];
+  let sessions: { close: jest.Mock; closed: Promise<void>; destroy: () => void }[];
   let recoveredBytes: jest.Mock<Blob | null, [HTMLImageElement]>;
   let injector: EnvironmentInjector;
   let lightbox: ArticleLightbox;
@@ -59,7 +59,9 @@ describe('ArticleLightbox', () => {
             open: (gallery: LightboxGallery) => {
               galleries.push(gallery);
               if (loadFailure !== null) return Promise.reject(loadFailure);
-              const session = { close: jest.fn() };
+              let destroy = (): void => undefined;
+              const closed = new Promise<void>((resolve) => (destroy = resolve));
+              const session = { close: jest.fn(), closed, destroy };
               sessions.push(session);
               return Promise.resolve(session);
             },
@@ -149,33 +151,6 @@ describe('ArticleLightbox', () => {
     expect(galleries[0].slides[0].src).toBe(bytes);
   });
 
-  it('skips a proxied picture whose bytes are gone', async () => {
-    const host = loadedBody(
-      '<img class="reader-fill" src="blob:https://app.test/1">' +
-        '<img class="reader-fill" src="https://x.test/b.jpg">',
-    );
-    lightbox.showBody(host);
-    const [gone, kept] = Array.from(host.querySelectorAll('img'));
-
-    expect(lightbox.openArticleAt(gone)).toBe(false);
-    expect(lightbox.openArticleAt(kept)).toBe(true);
-
-    expect(galleries).toHaveLength(1);
-    expect(galleries[0].slides.map(({ src }) => src)).toEqual(['https://x.test/b.jpg']);
-    expect(galleries[0].index).toBe(0);
-  });
-
-  it('skips a lead with no web source', async () => {
-    const host = loadedBody(BODY);
-    lightbox.showLead(leadImage('data:image/png;base64,AAAA'), []);
-    lightbox.showBody(host);
-
-    lightbox.openArticleAt(host.querySelector('img')!);
-    await settle();
-
-    expect(galleries[0].slides).toHaveLength(2);
-  });
-
   it('opens nothing for a body picture before a body is shown', async () => {
     const host = loadedBody(BODY);
 
@@ -193,14 +168,6 @@ describe('ArticleLightbox', () => {
     expect(galleries).toHaveLength(1);
     expect(galleries[0].slides.map(({ origin }) => origin)).toEqual([lead]);
     expect(galleries[0].slides[0].srcset).toContain('https://x.test/lead-800.jpg 800w');
-  });
-
-  it('does not open a lead with no web source before any body is shown', async () => {
-    const lead = leadImage('data:image/png;base64,AAAA');
-    lightbox.showLead(lead, []);
-
-    expect(lightbox.openArticleAt(lead)).toBe(false);
-    expect(galleries).toEqual([]);
   });
 
   it('opens a post-media block as its own gallery', async () => {
@@ -264,6 +231,19 @@ describe('ArticleLightbox', () => {
     await settle();
 
     expect(sessions[0].close).toHaveBeenCalled();
+  });
+
+  it('forgets a gallery once its lightbox closes', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+    lightbox.openArticleAt(host.querySelector('img')!);
+    await settle();
+
+    sessions[0].destroy();
+    await settle();
+    lightbox.forgetBody(host);
+
+    expect(sessions[0].close).not.toHaveBeenCalled();
   });
 
   it('keeps a lightbox open that its own render opened', async () => {
@@ -372,7 +352,7 @@ describe('ArticleLightbox', () => {
   });
 
   it('swallows no failure other than loading PhotoSwipe', async () => {
-    loadFailure = new TypeError('PhotoSwipe broke');
+    loadFailure = new Error('PhotoSwipe failed to initialise');
     const media: EntryMediumDto[] = [{ url: 'https://x.test/1.jpg', kind: 'image' }];
 
     await expect(lightbox.openPostMedia([leadImage()], media, 0)).rejects.toBe(loadFailure);
