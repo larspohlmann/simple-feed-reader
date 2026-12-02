@@ -1,4 +1,4 @@
-import { TAG_COLORS, TAG_ICONS } from './icon-choices';
+import { ICON_GROUPS, TAG_COLORS, TAG_ICONS } from './icon-choices';
 
 describe('tag choices', () => {
   it('every colour is a #rrggbb hex the backend accepts', () => {
@@ -13,5 +13,55 @@ describe('tag choices', () => {
 
   it('has no duplicate icons', () => {
     expect(new Set(TAG_ICONS).size).toBe(TAG_ICONS.length);
+  });
+});
+
+describe('icon groups', () => {
+  const names = ICON_GROUPS.flatMap((group) => group.icons);
+
+  it('holds the 462 agreed icons in 16 groups', () => {
+    expect(ICON_GROUPS).toHaveLength(16);
+    expect(names).toHaveLength(462);
+  });
+
+  it('starts with the general group and ends with time and alerts', () => {
+    expect(ICON_GROUPS[0].icons.slice(0, 3)).toEqual(['label', 'tag', 'bookmark']);
+    expect(ICON_GROUPS.at(-1)?.icons.at(-1)).toBe('skull');
+  });
+
+  it('every icon is a Material Symbol name the backend accepts', () => {
+    for (const name of names) expect(name).toMatch(/^[a-z0-9_]+$/);
+  });
+
+  it('lists no icon twice', () => {
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('includes every curated picker icon', () => {
+    expect(TAG_ICONS.filter((name) => !names.includes(name))).toEqual([]);
+  });
+});
+
+describe('picker icons', () => {
+  it('are the 17 agreed icons, in order', () => {
+    expect(TAG_ICONS).toEqual([
+      'label',
+      'tag',
+      'bookmark',
+      'folder',
+      'flag',
+      'star',
+      'favorite',
+      'rss_feed',
+      'newspaper',
+      'podcasts',
+      'movie',
+      'code',
+      'science',
+      'work',
+      'sports_soccer',
+      'restaurant',
+      'flight',
+    ]);
   });
 });
