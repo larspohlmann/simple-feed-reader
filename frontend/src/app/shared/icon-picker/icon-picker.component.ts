@@ -10,14 +10,18 @@ import {
   model,
   signal,
 } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../icon/icon.component';
 import { TAG_ICONS } from '../icon-choices';
+import { IconOverlayComponent, IconOverlayData } from '../icon-overlay/icon-overlay.component';
 
 /**
  * An icon selector over the curated Material Symbols — the same set the reader's
  * tag form and the admin catalog both offer, so a tag and a category are picked
- * from one palette. Two-way bound on `value`; the empty string means "no icon".
+ * from one palette. The grid holds the most common icons; "More icons" opens the
+ * grouped overlay, and an icon picked there takes the first slot. Two-way bound
+ * on `value`; the empty string means "no icon".
  *
  * Two framings of one grid, chosen with `inline`:
  * - popover (default) for a dense row like the admin catalog, where a compact
@@ -50,27 +54,32 @@ import { TAG_ICONS } from '../icon-choices';
     }
 
     @if (expanded()) {
-      <div class="grid" [class.pop]="!inline()" role="listbox">
-        <button
-          type="button"
-          class="opt"
-          [class.on]="!value()"
-          [attr.aria-label]="'iconPicker.none' | transloco"
-          (click)="choose('')"
-        >
-          <app-icon name="block" size="md" />
-        </button>
-        @for (name of icons; track name) {
+      <div class="panel" [class.pop]="!inline()">
+        <div class="grid" role="listbox">
           <button
             type="button"
             class="opt"
-            [class.on]="value() === name"
-            [attr.aria-label]="name"
-            (click)="choose(name)"
+            [class.on]="!value()"
+            [attr.aria-label]="'iconPicker.none' | transloco"
+            (click)="choose('')"
           >
-            <app-icon [name]="name" size="md" />
+            <app-icon name="block" size="md" />
           </button>
-        }
+          @for (name of shownIcons(); track name) {
+            <button
+              type="button"
+              class="opt"
+              [class.on]="value() === name"
+              [attr.aria-label]="name"
+              (click)="choose(name)"
+            >
+              <app-icon [name]="name" size="md" />
+            </button>
+          }
+        </div>
+        <button type="button" class="more" (click)="openOverlay()">
+          {{ 'iconPicker.more' | transloco }}
+        </button>
       </div>
     }
   `,
@@ -84,16 +93,38 @@ export class IconPickerComponent {
   /** Renders the grid in place instead of behind a trigger. */
   readonly inline = input(false, { transform: booleanAttribute });
 
-  readonly icons = TAG_ICONS;
   readonly open = signal(false);
 
   /** Inline is permanently expanded; the popover only while it is open. */
   protected readonly expanded = computed(() => this.inline() || this.open());
 
+  /** The value when it came from the overlay, i.e. is not one of the curated icons. */
+  protected readonly extraIcon = computed(() => {
+    const name = this.value();
+    return name && !TAG_ICONS.includes(name) ? name : null;
+  });
+
+  /** The curated icons, with an overlay pick taking the last one's slot at the front. */
+  protected readonly shownIcons = computed<readonly string[]>(() => {
+    const extra = this.extraIcon();
+    return extra === null ? TAG_ICONS : [extra, ...TAG_ICONS.slice(0, -1)];
+  });
+
+  private readonly dialog = inject(Dialog);
   private readonly host = inject(ElementRef<HTMLElement>);
 
   toggle(): void {
     this.open.update((isOpen) => !isOpen);
+  }
+
+  openOverlay(): void {
+    this.open.set(false);
+    const data: IconOverlayData = { current: this.value() };
+    this.dialog
+      .open<string>(IconOverlayComponent, { data, panelClass: 'app-dialog' })
+      .closed.subscribe((name) => {
+        if (name) this.value.set(name);
+      });
   }
 
   choose(name: string): void {

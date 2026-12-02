@@ -35,7 +35,14 @@
   display: inline-flex;
 }
 
-/* The one grid both modes render; .pop and :host(.inline) only frame it. */
+/* The one panel both modes render; .pop and :host(.inline) only frame it. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
 .grid {
   display: flex;
   flex-wrap: wrap;
@@ -73,6 +80,20 @@
      tuned grid cap, see #85. */
   max-height: 216px;
   padding: var(--space-0);
+}
+
+.more {
+  align-self: flex-start;
+  padding: var(--space-0);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.more:hover {
+  text-decoration: underline;
 }
 
 .opt {
