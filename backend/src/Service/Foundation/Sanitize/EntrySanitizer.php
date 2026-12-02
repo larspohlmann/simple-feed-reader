@@ -26,6 +26,11 @@ final readonly class EntrySanitizer
             // The narration mark on <audio> and the slideshow mark on <figure> must cross this barrier; class
             // carries no script, so no styling or XSS hole opens.
             ->allowAttribute('class', ['audio', 'figure'])
+            // The SPA renders bodies unfiltered: an id or name would become a window global (DOM clobbering).
+            ->dropAttribute('id', '*')
+            ->dropAttribute('name', '*')
+            ->blockElement('xmp')
+            ->blockElement('plaintext')
             ->forceAttribute('a', 'rel', 'noopener noreferrer')
             ->forceAttribute('a', 'target', '_blank')
             ->allowLinkSchemes(['http', 'https', 'mailto'])

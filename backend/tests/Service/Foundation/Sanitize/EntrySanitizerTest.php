@@ -286,4 +286,25 @@ final class EntrySanitizerTest extends TestCase
         self::assertStringNotContainsString(' srcset=', $clean);
         self::assertStringContainsString('src="https://x.test/a.jpg"', $clean);
     }
+
+    public function testStripsIdsAndNamesThatWouldClobberPageGlobals(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<h2 id="PublicKeyCredential">Heading</h2><a href="https://x.test/" name="anchor">y</a>',
+        );
+
+        self::assertSame(
+            '<h2>Heading</h2><a href="https://x.test/" rel="noopener noreferrer" target="_blank">y</a>',
+            $clean,
+        );
+    }
+
+    public function testUnwrapsRawTextElementsIntoTheirText(): void
+    {
+        $xmp = (string) $this->sanitizer->sanitize('<xmp>a < b</xmp><p>c</p>');
+        $plaintext = (string) $this->sanitizer->sanitize('<p>c</p><plaintext>d < e');
+
+        self::assertSame('a &lt; b<p>c</p>', $xmp);
+        self::assertStringStartsWith('<p>c</p>d &lt; e', $plaintext);
+    }
 }
