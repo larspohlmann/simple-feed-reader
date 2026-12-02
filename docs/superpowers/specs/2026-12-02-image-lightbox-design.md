@@ -98,8 +98,9 @@ into a DOM and never base-resolved; relative media URLs are dropped.
     body (`img.lead-image`, `appProxiedImage`), so the article page hands it to the service; it opens at
     its URL with the entry's `imageRenditions` (#1330) as `srcset` when the lead is `entry.imageUrl`, with no
     caption, and clicking it opens the lightbox too;
-  - then every body image in document order, except one that has loaded and was not marked `reader-fill`
-    (an icon or logo); every slide image of a slideshow figure;
+  - then every body image in document order, except one that has loaded, was not marked `reader-fill`
+    and has no `data-srcset` version at least half the column wide (an icon or logo); every slide image
+    of a slideshow figure;
   - an image not loaded yet gets a placeholder size from its `width`/`height` attributes (else 4:3 at the
     column width) and a slide refresh (`refreshSlideContent`) once it loads; if it then proves small it stays in this
     open's gallery and drops out of the next;
