@@ -71,547 +71,156 @@ export interface IconGroup {
   readonly icons: readonly string[];
 }
 
+const iconGroup = (key: IconGroupKey, icons: string): IconGroup => ({
+  key,
+  icons: icons.trim().split(/\s+/),
+});
+
 export const ICON_GROUPS: readonly IconGroup[] = [
-  {
-    key: 'general',
-    icons: [
-      'label',
-      'tag',
-      'bookmark',
-      'folder',
-      'flag',
-      'star',
-      'favorite',
-      'verified',
-      'keep',
-      'asterisk',
-      'numbers',
-      'target',
-      'crown',
-      'diamond_shine',
-      'special_character',
-      'match_case',
-      'shape_line',
-      'looks',
-      'all_inclusive',
-      '360',
-      'for_you',
-      'genres',
-      'emoji_objects',
-    ],
-  },
-  {
-    key: 'reading',
-    icons: [
-      'rss_feed',
-      'feed',
-      'dynamic_feed',
-      'newspaper',
-      'breaking_news',
-      'article',
-      'book',
-      'menu_book',
-      'auto_stories',
-      'local_library',
-      'dictionary',
-      'format_quote',
-      'lyrics',
-      'stylus',
-      'stylus_note',
-      'reviews',
-      'language',
-      'translate',
-    ],
-  },
-  {
-    key: 'media',
-    icons: [
-      'podcasts',
-      'headphones',
-      'mic',
-      'music_note',
-      'movie',
-      'theaters',
-      'live_tv',
-      'tv',
-      'tv_gen',
-      'tv_remote',
-      'smart_display',
-      'camera',
-      'photo_camera',
-      'image',
-      'palette',
-      'brush',
-      'artist',
-      'theater_comedy',
-      'festival',
-      'nightlife',
-      'speaker',
-      'speaker_2',
-      'speaker_group',
-      'subwoofer',
-      'music_cast',
-      'volume_up',
-      'play_circle',
-      'pause_circle',
-      'playlist_add_check_circle',
-      'record_voice_over',
-      'text_to_speech',
-    ],
-  },
-  {
-    key: 'tech',
-    icons: [
-      'code',
-      'code_xml',
-      'terminal',
-      'data_object',
-      'php',
-      'sql',
-      'sdk',
-      'devices',
-      'computer',
-      'smartphone',
-      'keyboard',
-      'mouse',
-      'print',
-      'fax',
-      'cable',
-      'wifi',
-      'cell_tower',
-      'sensors',
-      'cloud',
-      'cloud_done',
-      'database',
-      'storage',
-      'save',
-      'bug_report',
-      'troubleshoot',
-      'simulation',
-      'android',
-      'memory',
-      'smart_toy',
-      'robot_2',
-      'neurology',
-      'hub',
-      'network_node',
-      'lock',
-      'key',
-      'shield',
-      'security',
-      'fingerprint',
-      'passkey',
-      'vpn_key',
-      'vpn_lock_2',
-      'lightbulb',
-      'psychology',
-      'science',
-      'experiment',
-      'biotech',
-      'genetics',
-      'microbiology',
-      'rocket_launch',
-      'rocket',
-      'planet',
-      'satellite_alt',
-    ],
-  },
-  {
-    key: 'energy',
-    icons: [
-      'electric_bolt',
-      'power',
-      'power_settings_circle',
-      'energy',
-      'solar_power',
-      'wind_power',
-      'oil_barrel',
-      'valve',
-      'factory',
-      'manufacturing',
-      'precision_manufacturing',
-      'agriculture',
-      'wheat',
-    ],
-  },
-  {
-    key: 'work',
-    icons: [
-      'work',
-      'business_center',
-      'school',
-      'gavel',
-      'analytics',
-      'show_chart',
-      'trending_up',
-      'finance',
-      'pie_chart',
-      'podium',
-      'attach_money',
-      'paid',
-      'payments',
-      'savings',
-      'account_balance',
-      'credit_card',
-      'currency_bitcoin',
-      'euro',
-      'universal_currency',
-      'sell',
-      'shopping_cart',
-      'shopping_bag',
-      'trolley',
-      'grocery',
-      'storefront',
-      'local_mall',
-      'inventory_2',
-      'package_2',
-      'cases',
-      'workspaces',
-      'tenancy',
-    ],
-  },
-  {
-    key: 'society',
-    icons: [
-      'person',
-      'account_circle',
-      'group',
-      'groups',
-      'man',
-      'woman',
-      'male',
-      'female',
-      'elderly',
-      'elderly_woman',
-      'family_restroom',
-      'family_group',
-      'family_star',
-      'child_hat',
-      'stroller',
-      'pregnancy',
-      'accessible',
-      'accessibility_new',
-      'waving_hand',
-      'folded_hands',
-      'handshake',
-      'balance',
-      'volunteer_activism',
-      'crowdsource',
-      'communication',
-      'military_tech',
-      'guardian',
-      'deceased',
-      'lips',
-      'barefoot',
-      'footprint',
-    ],
-  },
-  {
-    key: 'health',
-    icons: [
-      'health_and_safety',
-      'medical_services',
-      'health_cross',
-      'health_metrics',
-      'stethoscope',
-      'cardiology',
-      'dentistry',
-      'hearing',
-      'visibility',
-      'masks',
-      'coronavirus',
-      'vaccines',
-      'syringe',
-      'pill',
-      'thermometer',
-      'psychiatry',
-      'psychology_alt',
-      'menstrual_health',
-      'nutrition',
-      'self_improvement',
-      'mindfulness',
-      'spa',
-      'massage',
-      'smoking_rooms',
-      'smoke_free',
-      'cannabis',
-      'do_not_touch',
-      'soap',
-      'wc',
-    ],
-  },
-  {
-    key: 'food',
-    icons: [
-      'restaurant',
-      'flatware',
-      'cooking',
-      'skillet',
-      'stockpot',
-      'blender',
-      'microwave',
-      'oven_gen',
-      'room_service',
-      'local_pizza',
-      'lunch_dining',
-      'ramen_dining',
-      'soba',
-      'udon',
-      'washoku',
-      'tapas',
-      'cake',
-      'icecream',
-      'celebration',
-      'local_cafe',
-      'coffee',
-      'glass_cup',
-      'local_bar',
-      'sports_bar',
-      'wine_bar',
-      'liquor',
-    ],
-  },
-  {
-    key: 'sport',
-    icons: [
-      'sports',
-      'sports_and_outdoors',
-      'sports_soccer',
-      'sports_football',
-      'sports_basketball',
-      'sports_baseball',
-      'sports_volleyball',
-      'sports_handball',
-      'sports_rugby',
-      'sports_cricket',
-      'sports_hockey',
-      'sports_kabaddi',
-      'sports_tennis',
-      'padel',
-      'pickleball',
-      'sports_golf',
-      'golf_course',
-      'sports_martial_arts',
-      'sports_mma',
-      'sports_gymnastics',
-      'fitness_center',
-      'directions_run',
-      'run_circle',
-      'sprint',
-      'hiking',
-      'pedal_bike',
-      'sports_motorsports',
-      'roller_skating',
-      'skateboarding',
-      'downhill_skiing',
-      'snowboarding',
-      'sledding',
-      'snowshoeing',
-      'snowmobile',
-      'surfing',
-      'kitesurfing',
-      'kayaking',
-      'rowing',
-      'paragliding',
-      'stadium',
-      'sports_score',
-      'trophy',
-      'cheer',
-      'sports_esports',
-      'stadia_controller',
-      'joystick',
-      'chess',
-      'casino',
-      'toys',
-      'extension',
-    ],
-  },
-  {
-    key: 'travel',
-    icons: [
-      'flight',
-      'helicopter',
-      'train',
-      'directions_railway_2',
-      'subway',
-      'tram',
-      'trolley_cable_car',
-      'directions_bus',
-      'local_taxi',
-      'directions_car',
-      'two_wheeler',
-      'moped',
-      'motorcycle',
-      'scooter',
-      'directions_bike',
-      'commute',
-      'transportation',
-      'traffic',
-      'traffic_jam',
-      'parking_meter',
-      'directions_boat',
-      'sailing',
-      'anchor',
-      'travel',
-      'trip',
-      'tour',
-      'travel_explore',
-      'things_to_do',
-      'map',
-      'place',
-      'location_on',
-      'signpost',
-      'luggage',
-      'hotel',
-      'night_shelter',
-      'camping',
-      'beach_access',
-      'landscape',
-      'mountain_flag',
-      'home',
-      'store',
-      'museum',
-      'local_activity',
-      'church',
-      'mosque',
-      'temple_buddhist',
-      'temple_hindu',
-    ],
-  },
-  {
-    key: 'nature',
-    icons: [
-      'public',
-      'eco',
-      'nest_eco_leaf',
-      'temp_preferences_eco',
-      'compost',
-      'recycling',
-      'nature',
-      'nature_people',
-      'forest',
-      'park',
-      'yard',
-      'potted_plant',
-      'local_florist',
-      'emoji_nature',
-      'cruelty_free',
-      'pets',
-      'pet_supplies',
-      'snail',
-      'water_drop',
-      'water',
-      'water_full',
-      'waves',
-      'air',
-      'wb_sunny',
-      'sunny',
-      'clear_day',
-      'partly_cloudy_day',
-      'rainy',
-      'thunderstorm',
-      'umbrella',
-      'ac_unit',
-      'snowflake',
-      'mode_cool',
-      'local_fire_department',
-    ],
-  },
-  {
-    key: 'home',
-    icons: [
-      'chair',
-      'bed',
-      'single_bed',
-      'floor_lamp',
-      'table_lamp',
-      'candle',
-      'flashlight_on',
-      'iron',
-      'vacuum',
-      'styler',
-      'shades',
-      'diamond',
-      'watch',
-      'aod_watch',
-      'handyman',
-      'build',
-      'construction',
-      'tools_ladder',
-      'tools_power_drill',
-    ],
-  },
-  {
-    key: 'messages',
-    icons: [
-      'mail',
-      'alternate_email',
-      'send',
-      'chat',
-      'forum',
-      'comment',
-      'mode_comment',
-      'notifications',
-      'campaign',
-      'broadcast_on_personal',
-      'voicemail',
-      'video_chat',
-      'attach_file',
-    ],
-  },
-  {
-    key: 'moods',
-    icons: [
-      'sentiment_very_satisfied',
-      'sentiment_satisfied',
-      'sentiment_content',
-      'sentiment_excited',
-      'sentiment_calm',
-      'sentiment_neutral',
-      'sentiment_worried',
-      'sentiment_stressed',
-      'sentiment_frustrated',
-      'sentiment_sad',
-      'sentiment_dissatisfied',
-      'sentiment_very_dissatisfied',
-      'sentiment_extremely_dissatisfied',
-      'emoticon',
-      'taunt',
-      'thumb_up',
-      'thumb_down',
-      'thumbs_up_double',
-      'recommend',
-    ],
-  },
-  {
-    key: 'time',
-    icons: [
-      'calendar_month',
-      'today',
-      'schedule',
-      'alarm',
-      'timer',
-      'hourglass',
-      'update',
-      'refresh',
-      'undo',
-      'cycle',
-      'settings',
-      'touch_app',
-      'check_circle',
-      'done_all',
-      'question_mark',
-      'error',
-      'warning',
-      'release_alert',
-      'crisis_alert',
-      'watch_alert',
-      'bigtop_updates',
-      'siren',
-      'e911_emergency',
-      'local_police',
-      'bomb',
-      'skull',
-    ],
-  },
+  iconGroup(
+    'general',
+    `
+      label tag bookmark folder flag star favorite verified keep asterisk numbers target
+      crown diamond_shine special_character match_case shape_line looks all_inclusive 360
+      for_you genres emoji_objects
+    `,
+  ),
+  iconGroup(
+    'reading',
+    `
+      rss_feed feed dynamic_feed newspaper breaking_news article book menu_book auto_stories
+      local_library dictionary format_quote lyrics stylus stylus_note reviews language
+      translate
+    `,
+  ),
+  iconGroup(
+    'media',
+    `
+      podcasts headphones mic music_note movie theaters live_tv tv tv_gen tv_remote
+      smart_display camera photo_camera image palette brush artist theater_comedy festival
+      nightlife speaker speaker_2 speaker_group subwoofer music_cast volume_up play_circle
+      pause_circle playlist_add_check_circle record_voice_over text_to_speech
+    `,
+  ),
+  iconGroup(
+    'tech',
+    `
+      code code_xml terminal data_object php sql sdk devices computer smartphone keyboard
+      mouse print fax cable wifi cell_tower sensors cloud cloud_done database storage save
+      bug_report troubleshoot simulation android memory smart_toy robot_2 neurology hub
+      network_node lock key shield security fingerprint passkey vpn_key vpn_lock_2 lightbulb
+      psychology science experiment biotech genetics microbiology rocket_launch rocket
+      planet satellite_alt
+    `,
+  ),
+  iconGroup(
+    'energy',
+    `
+      electric_bolt power power_settings_circle energy solar_power wind_power oil_barrel
+      valve factory manufacturing precision_manufacturing agriculture wheat
+    `,
+  ),
+  iconGroup(
+    'work',
+    `
+      work business_center school gavel analytics show_chart trending_up finance pie_chart
+      podium attach_money paid payments savings account_balance credit_card currency_bitcoin
+      euro universal_currency sell shopping_cart shopping_bag trolley grocery storefront
+      local_mall inventory_2 package_2 cases workspaces tenancy
+    `,
+  ),
+  iconGroup(
+    'society',
+    `
+      person account_circle group groups man woman male female elderly elderly_woman
+      family_restroom family_group family_star child_hat stroller pregnancy accessible
+      accessibility_new waving_hand folded_hands handshake balance volunteer_activism
+      crowdsource communication military_tech guardian deceased lips barefoot footprint
+    `,
+  ),
+  iconGroup(
+    'health',
+    `
+      health_and_safety medical_services health_cross health_metrics stethoscope cardiology
+      dentistry hearing visibility masks coronavirus vaccines syringe pill thermometer
+      psychiatry psychology_alt menstrual_health nutrition self_improvement mindfulness spa
+      massage smoking_rooms smoke_free cannabis do_not_touch soap wc
+    `,
+  ),
+  iconGroup(
+    'food',
+    `
+      restaurant flatware cooking skillet stockpot blender microwave oven_gen room_service
+      local_pizza lunch_dining ramen_dining soba udon washoku tapas cake icecream
+      celebration local_cafe coffee glass_cup local_bar sports_bar wine_bar liquor
+    `,
+  ),
+  iconGroup(
+    'sport',
+    `
+      sports sports_and_outdoors sports_soccer sports_football sports_basketball
+      sports_baseball sports_volleyball sports_handball sports_rugby sports_cricket
+      sports_hockey sports_kabaddi sports_tennis padel pickleball sports_golf golf_course
+      sports_martial_arts sports_mma sports_gymnastics fitness_center directions_run
+      run_circle sprint hiking pedal_bike sports_motorsports roller_skating skateboarding
+      downhill_skiing snowboarding sledding snowshoeing snowmobile surfing kitesurfing
+      kayaking rowing paragliding stadium sports_score trophy cheer sports_esports
+      stadia_controller joystick chess casino toys extension
+    `,
+  ),
+  iconGroup(
+    'travel',
+    `
+      flight helicopter train directions_railway_2 subway tram trolley_cable_car
+      directions_bus local_taxi directions_car two_wheeler moped motorcycle scooter
+      directions_bike commute transportation traffic traffic_jam parking_meter
+      directions_boat sailing anchor travel trip tour travel_explore things_to_do map place
+      location_on signpost luggage hotel night_shelter camping beach_access landscape
+      mountain_flag home store museum local_activity church mosque temple_buddhist
+      temple_hindu
+    `,
+  ),
+  iconGroup(
+    'nature',
+    `
+      public eco nest_eco_leaf temp_preferences_eco compost recycling nature nature_people
+      forest park yard potted_plant local_florist emoji_nature cruelty_free pets
+      pet_supplies snail water_drop water water_full waves air wb_sunny sunny clear_day
+      partly_cloudy_day rainy thunderstorm umbrella ac_unit snowflake mode_cool
+      local_fire_department
+    `,
+  ),
+  iconGroup(
+    'home',
+    `
+      chair bed single_bed floor_lamp table_lamp candle flashlight_on iron vacuum styler
+      shades diamond watch aod_watch handyman build construction tools_ladder
+      tools_power_drill
+    `,
+  ),
+  iconGroup(
+    'messages',
+    `
+      mail alternate_email send chat forum comment mode_comment notifications campaign
+      broadcast_on_personal voicemail video_chat attach_file
+    `,
+  ),
+  iconGroup(
+    'moods',
+    `
+      sentiment_very_satisfied sentiment_satisfied sentiment_content sentiment_excited
+      sentiment_calm sentiment_neutral sentiment_worried sentiment_stressed
+      sentiment_frustrated sentiment_sad sentiment_dissatisfied sentiment_very_dissatisfied
+      sentiment_extremely_dissatisfied emoticon taunt thumb_up thumb_down thumbs_up_double
+      recommend
+    `,
+  ),
+  iconGroup(
+    'time',
+    `
+      calendar_month today schedule alarm timer hourglass update refresh undo cycle settings
+      touch_app check_circle done_all question_mark error warning release_alert crisis_alert
+      watch_alert bigtop_updates siren e911_emergency local_police bomb skull
+    `,
+  ),
 ];
