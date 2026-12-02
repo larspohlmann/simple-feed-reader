@@ -23,6 +23,12 @@ all 462 icons, grouped, named and searchable.
   first slot after "no icon", and the last curated icon drops out, so the grid keeps
   its 18 tiles.
 - Applies wherever `app-icon-picker` is used: tag form, label form, admin category form.
+- More colours (added on Lars's ask, colours his to delegate): `TAG_COLORS` gains a second
+  row of 10, each under a related first-row colour: `#2f6b4f` forest, `#34507a` navy,
+  `#7d8a3a` olive, `#b5952a` mustard, `#9e3550` crimson, `#5d5fb3` indigo, `#7a5a44`
+  brown, `#d4762c` orange, `#3a8fc9` sky, `#c2577f` pink. The colour field shows the
+  presets in rows of 10 at the 460px form width; the custom picker and "None" follow
+  on their own line.
 
 ## Non-goals
 

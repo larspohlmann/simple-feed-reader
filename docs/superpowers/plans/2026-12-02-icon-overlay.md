@@ -199,6 +199,16 @@ git add frontend/src/app/shared/icon-picker
 git commit -m "feat(#2708): the icon picker opens the grouped overlay"
 ```
 
+### Task 4b: A second row of colours
+
+**Files:**
+- Modify: `frontend/src/app/shared/icon-choices.ts` (`TAG_COLORS`), `icon-choices.spec.ts`
+- Modify: `frontend/src/app/shared/color-field/color-field.component.html`, `.scss`, `.spec.ts`
+
+- [ ] **Step 1: Failing tests.** `icon-choices.spec.ts`: `TAG_COLORS` equals the existing 10 followed by, in order, `'#2f6b4f', '#34507a', '#7d8a3a', '#b5952a', '#9e3550', '#5d5fb3', '#7a5a44', '#d4762c', '#3a8fc9', '#c2577f'`, and has no duplicates. `color-field.component.spec.ts`: the swatches sit inside one `.presets` element, and the picker and clear button are outside it.
+- [ ] **Step 2: Implement.** Append the 10 colours with a name comment each, like the first 10. Wrap the swatch loop in `<div class="presets">`: flex, wrap, `gap: var(--space-2)`, `max-width: calc(var(--space-5) * 10 + var(--space-2) * 9)` so it breaks after 10 swatches. `.swatches` becomes the column holding `.presets` and the picker/clear line.
+- [ ] **Step 3:** Run `npm test -- src/app/shared/icon-choices.spec.ts src/app/shared/color-field`, stylelint, prettier; commit `feat(#2708): a second row of tag colours`.
+
 ### Task 4: Real-render check
 
 No code unless the check finds a fault.
