@@ -17,12 +17,15 @@ sizes, the lightbox shows the size that suits the screen.
 - The lightbox loads the version whose resolution best fits the screen width × pixel density, chosen from
   every version the source offered.
 - It covers every article view: feed content, reader view and the link reader (`?link=`).
+- Images in social posts in the article view open it too (Lars, 2026-12-02): the post's own media, quoted
+  posts, thread replies and comments — every `app-post-media` image in the article view.
 
 ## Non-goals
 
-- Versions for the lead image and slideshow slides: both reach the client as a single URL.
-- Social post media (`post-media`) and link-card thumbnails. They are not article bodies. A later change can
-  bring them in.
+- Versions for slideshow slides: they reach the client as a single URL.
+- Link-card thumbnails, and post media in the magazine/list (a tap there keeps opening the article) — my
+  call; the list is a door to the article, not a viewer.
+- GIFs and videos in post media: they keep their own players.
 - Backfilling existing entries. Entries stored before this change have one URL per picture, so their
   lightbox shows that URL (or the linked full-size file, below). Unreleased data needs no migration.
 - Changing how pictures load inline in the article body.
@@ -93,7 +96,8 @@ into a DOM and never base-resolved; relative media URLs are dropped.
   **when a picture is clicked**, so lazy images are never missing and the counter is right:
   - the article's **lead image** first (Lars, 2026-12-02). It is drawn by `article-page` outside the
     body (`img.lead-image`, `appProxiedImage`), so the article page hands it to the service; it opens at
-    its single URL (no versions) with no caption, and clicking it opens the lightbox too;
+    its URL with the entry's `imageRenditions` (#1330) as `srcset` when the lead is `entry.imageUrl`, with no
+    caption, and clicking it opens the lightbox too;
   - then every body image in document order, except one that has loaded and was not marked `reader-fill`
     (an icon or logo); every slide image of a slideshow figure;
   - an image not loaded yet gets a placeholder size from its `width`/`height` attributes (else 4:3 at the
@@ -104,6 +108,12 @@ into a DOM and never base-resolved; relative media URLs are dropped.
     `data-srcset`, that file is the slide's `src` (dimensions from the inline aspect ratio, corrected with
     `updateSize` once loaded); when it has one, the `srcset` wins and the link is ignored, since a
     descriptor-less candidate cannot sit in a `w` list.
+- **Social post media:** each `app-post-media` block is its own gallery of its still images, in order
+  (GIFs and videos are skipped). A slide is the medium's `url` with its declared `width`/`height` (placeholder
+  plus `updateSize` when missing); its caption is the medium's `alt`, since on a post it is the author's
+  description, not a file name. Clicking a post image opens the lightbox and does not open or toggle
+  anything underneath (`stopPropagation`, like the video slot). The same lightbox service serves both
+  kinds of gallery; only one lightbox is open at a time.
 - An image that only showed through the image proxy (`ImageProxyService`, `blob:` src) opens via
   `/api/image-proxy` for its original URL, without versions: the host already refused direct loads.
 - Each picture becomes one PhotoSwipe slide:
