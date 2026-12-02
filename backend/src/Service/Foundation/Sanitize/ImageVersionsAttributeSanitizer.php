@@ -32,10 +32,12 @@ final readonly class ImageVersionsAttributeSanitizer implements AttributeSanitiz
         $usable = array_values(array_filter(
             Srcset::candidates($value),
             static fn (SrcsetCandidateModel $candidate): bool => AbsoluteHttpUrl::matches($candidate->url)
-                && $candidate->findDescriptor() !== null,
+                && $candidate->findDescriptor() !== null
+                && $candidate->width !== 0
+                && $candidate->density !== 0.0,
         ));
 
-        return Srcset::buildList($this->withoutDensitiesWhenWidthsExist($usable));
+        return Srcset::buildList($this->pickOneDescriptorKind($usable));
     }
 
     /**
@@ -43,7 +45,7 @@ final readonly class ImageVersionsAttributeSanitizer implements AttributeSanitiz
      *
      * @return list<SrcsetCandidateModel>
      */
-    private function withoutDensitiesWhenWidthsExist(array $candidates): array
+    private function pickOneDescriptorKind(array $candidates): array
     {
         $widths = array_filter(
             $candidates,

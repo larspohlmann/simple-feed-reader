@@ -241,6 +241,9 @@ final class EntrySanitizerTest extends TestCase
         yield 'newline inside the scheme' => ["java\nscript:alert(1) 800w"];
         yield 'leading control character' => ["\x01javascript:alert(1) 800w"];
         yield 'no descriptor' => ['https://x.test/a.jpg'];
+        yield 'zero width' => ['https://x.test/a.jpg 0w'];
+        yield 'zero density' => ['https://x.test/a.jpg 0x'];
+        yield 'fractional zero density' => ['https://x.test/a.jpg 0.0x'];
     }
 
     #[DataProvider('unsafeCandidates')]
