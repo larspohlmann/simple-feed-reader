@@ -1,9 +1,11 @@
-import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { ArticleBody } from './article-body.service';
 import { AudioTrack } from '../../audio-player.service';
 import { EmbedTrackOrigin } from '../../audio/embed-track';
 import { SocialNetworkName } from '../../../core/social-network';
 import { ChapterDto } from '../../models';
+import { trustSanitizedBody } from './trusted-body';
 
 /** The article body: its typography and every decoration `ArticleBody` gives it. */
 @Component({
@@ -11,7 +13,7 @@ import { ChapterDto } from '../../models';
   template: '',
   styleUrls: ['./article-content.component.scss'],
   providers: [ArticleBody],
-  host: { class: 'content', '[innerHTML]': 'html()' },
+  host: { class: 'content', '[innerHTML]': 'body()' },
 })
 export class ArticleContentComponent {
   readonly html = input.required<string>();
@@ -22,6 +24,9 @@ export class ArticleContentComponent {
   readonly audioTrack = input<AudioTrack | null>(null);
   readonly origin = input<EmbedTrackOrigin | null>(null);
   readonly decorated = output<HTMLElement>();
+
+  private readonly sanitizer = inject(DomSanitizer);
+  protected readonly body = computed(() => trustSanitizedBody(this.sanitizer, this.html()));
 
   readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 

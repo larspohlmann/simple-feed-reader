@@ -10,7 +10,7 @@ const svg = (fill: string, width: number, height: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="${fill}"/></svg>`;
 
 const BODY = [
-  `<figure><img alt="" src="${IMAGE_HOST}/first.svg"><figcaption>First caption</figcaption></figure>`,
+  `<figure><img alt="" src="${IMAGE_HOST}/first.svg" data-srcset="${IMAGE_HOST}/first-2400.svg 2400w"><figcaption>First caption</figcaption></figure>`,
   '<p>Text</p>',
   `<img alt="" title="Second title" src="${IMAGE_HOST}/second.svg">`,
   `<p><img alt="" src="${IMAGE_HOST}/icon.svg"></p>`,
@@ -31,6 +31,7 @@ const entry = entryWire({
 async function stubImages(page: Page): Promise<void> {
   const images: Record<string, string> = {
     'first.svg': svg('red', 1200, 600),
+    'first-2400.svg': svg('red', 2400, 1200),
     'second.svg': svg('blue', 1200, 600),
     'icon.svg': svg('green', 40, 40),
     'post.svg': svg('orange', 1200, 800),
@@ -78,6 +79,18 @@ test.describe('Image lightbox', () => {
     });
     const captionBox = await caption.boundingBox();
     expect(captionBox!.y).toBeGreaterThanOrEqual(imageBox!.y + imageBox!.height - 1);
+  });
+
+  test('opens a body picture at the versions its data-srcset lists', async ({ page }) => {
+    expect(await signInWithLayout(page, 'list')).toBe(true);
+    const pictures = await openArticle(page);
+    await expect(pictures.first()).toHaveAttribute('data-srcset', /first-2400\.svg 2400w/);
+    await pictures.first().click();
+
+    const current = page.locator(
+      '.app-lightbox .pswp__item[aria-hidden="false"] .pswp__img:not(.pswp__img--placeholder)',
+    );
+    await expect(current).toHaveAttribute('srcset', /first-2400\.svg 2400w/);
   });
 
   test('steps with next and previous', async ({ page }) => {

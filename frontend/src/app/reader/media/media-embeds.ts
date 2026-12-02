@@ -18,11 +18,10 @@ interface EmbedFrame extends EmbedPlayer {
 
 /**
  * Turns a recovered media link into a real player. The backend can't ship an
- * `<iframe>` — its sanitizer is shared with feed ingest, and Angular's own
- * sanitizer drops iframes from `[innerHTML]` regardless — so the body carries a
- * plain link and this pass builds the element from a re-validated URL, with
- * Angular's sanitizer left on. The link is what's cached, so dropping a provider
- * takes effect on already-cached articles. Runs beside `markInsetCards`;
+ * `<iframe>` — its sanitizer is shared with feed ingest — so the body carries a
+ * plain link and this pass builds the element from a re-validated URL. The link
+ * is what's cached, so dropping a provider takes effect on already-cached
+ * articles. Runs beside `markInsetCards`;
  * idempotent since the anchor is gone after the first pass.
  *
  * The allow-list is generated from the backend embed providers, so a provider
