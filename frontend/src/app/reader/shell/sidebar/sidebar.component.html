@@ -290,7 +290,7 @@
             (click)="toggle(node.tag.id)"
           >
             <app-icon [name]="open ? 'expand_more' : 'chevron_right'" size="dense" />
-            <app-sidebar-subtag-pill #subtags [count]="node.descendantCount" />
+            <app-sidebar-subtag-badge #subtags [count]="node.descendantCount" />
           </button>
         } @else {
           <app-sidebar-group-row

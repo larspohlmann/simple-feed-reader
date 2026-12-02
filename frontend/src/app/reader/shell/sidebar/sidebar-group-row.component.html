@@ -30,5 +30,5 @@
   (click)="toggled.emit()"
 >
   <app-icon [name]="expanded() ? 'expand_more' : 'chevron_right'" size="dense" />
-  <app-sidebar-subtag-pill #subtags [count]="subtagCount()" />
+  <app-sidebar-subtag-badge #subtags [count]="subtagCount()" />
 </button>

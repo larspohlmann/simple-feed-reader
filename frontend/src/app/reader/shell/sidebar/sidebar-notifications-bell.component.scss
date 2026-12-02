@@ -7,7 +7,6 @@
 }
 
 .bell {
-  position: relative;
   text-decoration: none;
 }
 
@@ -17,9 +16,5 @@
 
 .badge {
   @include count-badge.disc(calc(var(--icon-sm) - var(--space-0)), 9px);
-
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 55%;
+  @include row.chevron-badge;
 }

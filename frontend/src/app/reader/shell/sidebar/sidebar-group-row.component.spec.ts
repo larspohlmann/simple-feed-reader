@@ -105,9 +105,9 @@ describe('SidebarGroupRowComponent', () => {
     fixture.detectChanges();
 
     const chevron = root(fixture).querySelector('.chevzone') as HTMLElement;
-    const badge = chevron.querySelector('app-sidebar-subtag-pill');
+    const badge = chevron.querySelector('app-sidebar-subtag-badge');
     expect(badge?.textContent).toContain('4');
-    expect(root(fixture).querySelector('.nav app-sidebar-subtag-pill')).toBeNull();
+    expect(root(fixture).querySelector('.nav app-sidebar-subtag-badge')).toBeNull();
     expect(chevron.textContent).toContain('chevron_right');
     expect(chevron.getAttribute('aria-label')).toBe('Toggle Politics');
     const description = chevron.getAttribute('aria-describedby') ?? '';
@@ -118,7 +118,7 @@ describe('SidebarGroupRowComponent', () => {
     const chevron = root(mount()).querySelector('.chevzone') as HTMLElement;
 
     expect(chevron.hasAttribute('aria-describedby')).toBe(false);
-    expect((chevron.querySelector('app-sidebar-subtag-pill') as HTMLElement).hidden).toBe(true);
+    expect((chevron.querySelector('app-sidebar-subtag-badge') as HTMLElement).hidden).toBe(true);
   });
 
   it('marks its host current while active and open while expanded', () => {

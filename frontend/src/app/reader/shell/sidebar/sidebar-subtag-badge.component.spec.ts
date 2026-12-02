@@ -1,21 +1,21 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
-import { SidebarSubtagPillComponent } from './sidebar-subtag-pill.component';
+import { SidebarSubtagBadgeComponent } from './sidebar-subtag-badge.component';
 
-function mount(count: number): ComponentFixture<SidebarSubtagPillComponent> {
-  const fixture = TestBed.createComponent(SidebarSubtagPillComponent);
+function mount(count: number): ComponentFixture<SidebarSubtagBadgeComponent> {
+  const fixture = TestBed.createComponent(SidebarSubtagBadgeComponent);
   fixture.componentRef.setInput('count', count);
   fixture.detectChanges();
   return fixture;
 }
 
-const shown = (fixture: ComponentFixture<SidebarSubtagPillComponent>): string =>
+const shown = (fixture: ComponentFixture<SidebarSubtagBadgeComponent>): string =>
   (fixture.nativeElement as HTMLElement).querySelector('[aria-hidden]')?.textContent?.trim() ?? '';
 
-const announced = (fixture: ComponentFixture<SidebarSubtagPillComponent>): string =>
+const announced = (fixture: ComponentFixture<SidebarSubtagBadgeComponent>): string =>
   (fixture.nativeElement as HTMLElement).querySelector('.sr-only')?.textContent?.trim() ?? '';
 
-describe('SidebarSubtagPillComponent', () => {
+describe('SidebarSubtagBadgeComponent', () => {
   beforeEach(() => TestBed.configureTestingModule({ imports: [provideTranslocoTesting()] }));
 
   it('shows the subtag count up to nine', () => {

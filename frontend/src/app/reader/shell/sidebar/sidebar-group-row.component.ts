@@ -6,7 +6,7 @@ import { SelectionParams } from '../../query/selection-params';
 import { TagInclusion } from '../../models';
 import { ownExcludedSurfaces } from '../../feed-exclusions';
 import { FeedExclusionMarkerComponent } from './feed-exclusion-marker.component';
-import { SidebarSubtagPillComponent } from './sidebar-subtag-pill.component';
+import { SidebarSubtagBadgeComponent } from './sidebar-subtag-badge.component';
 
 /** A tag-style group header: a link to the group's combined list, an optional projected menu, and the expand chevron wearing the subtag count. */
 @Component({
@@ -16,7 +16,7 @@ import { SidebarSubtagPillComponent } from './sidebar-subtag-pill.component';
     IconComponent,
     TagGlyphComponent,
     FeedExclusionMarkerComponent,
-    SidebarSubtagPillComponent,
+    SidebarSubtagBadgeComponent,
   ],
   templateUrl: './sidebar-group-row.component.html',
   styleUrl: './sidebar-group-row.component.scss',

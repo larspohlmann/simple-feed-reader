@@ -325,6 +325,14 @@
   }
 }
 
+// A count disc on a chevron's shoulder (notifications bell, subtag badge).
+@mixin chevron-badge {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 55%;
+}
+
 @mixin dots {
   @include slot-button('.dots', var(--dots-color, var(--text-muted)));
 
