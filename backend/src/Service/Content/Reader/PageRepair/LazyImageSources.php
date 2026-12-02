@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Content\Reader\PageRepair;
 
+use App\Service\Foundation\Html\ImageVersions;
 use App\Service\Foundation\Html\Model\ImageRenditionModel;
 use App\Service\Foundation\Html\PictureSources;
 use App\Service\Foundation\Html\Support\ImageSourceUrl;
@@ -13,15 +14,16 @@ use Dom\HTMLDocument;
 
 /**
  * Gives every <img> a usable src from its lazy `data-*` attributes, srcset or <picture> sources, since EntrySanitizer
- * keeps neither a `data:` placeholder nor those attributes. An image with no candidate is removed (a broken frame
- * would also suppress the hero), and a <picture> around a resolved image is flattened to it.
+ * keeps neither a `data:` placeholder nor those attributes, and keeps the versions those lists offered as
+ * `data-srcset`. An image with no candidate is removed (a broken frame would also suppress the hero), and a <picture>
+ * around a resolved image is flattened to it.
  */
 final readonly class LazyImageSources implements PageRepairInterface
 {
     /** Attributes holding a single URL, in the order publishers prefer them. */
     private const array URL_ATTRIBUTES = ['data-lazy-src', 'data-src', 'data-original'];
 
-    public function __construct(private PictureSources $pictureSources)
+    public function __construct(private PictureSources $pictureSources, private ImageVersions $imageVersions)
     {
     }
 
@@ -34,12 +36,14 @@ final readonly class LazyImageSources implements PageRepairInterface
 
     private function resolveImage(Element $image): void
     {
+        $versions = $this->imageVersions->collectFor($image);
         if (!$this->ensureUsableSource($image)) {
             $image->remove();
 
             return;
         }
 
+        $this->imageVersions->writeInto($image, $versions);
         $this->flattenEnclosingPicture($image);
     }
 

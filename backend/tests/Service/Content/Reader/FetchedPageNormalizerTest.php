@@ -25,6 +25,7 @@ use App\Service\Content\Reader\PageRepair\StylesheetHiddenElementRemover;
 use App\Service\Content\Reader\PageRepair\SubstackGatedVideoPlaceholder;
 use App\Service\Foundation\Html\DesktopViewport;
 use App\Service\Foundation\Html\Exception\UnparseableHtmlException;
+use App\Service\Foundation\Html\ImageVersions;
 use App\Service\Foundation\Html\PictureSources;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,7 +46,10 @@ final class FetchedPageNormalizerTest extends TestCase
             new StylesheetHiddenElementRemover(),
             new CustomElementUnwrapper(),
             new NoscriptImageUnwrapper(),
-            new LazyImageSources(new PictureSources(new DesktopViewport())),
+            new LazyImageSources(
+                new PictureSources(new DesktopViewport()),
+                new ImageVersions(new DesktopViewport()),
+            ),
             new ImageButtonUnwrapper(),
             new ShareWidgetRemover(),
             new ShareIntentLinkRemover(),

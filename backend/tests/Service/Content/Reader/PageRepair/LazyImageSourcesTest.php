@@ -6,6 +6,7 @@ namespace App\Tests\Service\Content\Reader\PageRepair;
 
 use App\Service\Content\Reader\PageRepair\LazyImageSources;
 use App\Service\Foundation\Html\DesktopViewport;
+use App\Service\Foundation\Html\ImageVersions;
 use App\Service\Foundation\Html\PictureSources;
 use App\Tests\Support\ParsesHtml;
 use Dom\Element;
@@ -20,7 +21,10 @@ final class LazyImageSourcesTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->lazyImages = new LazyImageSources(new PictureSources(new DesktopViewport()));
+        $this->lazyImages = new LazyImageSources(
+            new PictureSources(new DesktopViewport()),
+            new ImageVersions(new DesktopViewport()),
+        );
     }
 
     public function testPromotesLazySourceOverPlaceholder(): void
@@ -352,7 +356,7 @@ final class LazyImageSourcesTest extends TestCase
 
         self::assertStringNotContainsString('<picture', $html);
         self::assertStringNotContainsString('<source', $html);
-        self::assertStringContainsString('<img alt="A" src="https://images.example.com/photo.jpg">', $html);
+        self::assertStringContainsString('<img alt="A" src="https://images.example.com/photo.jpg"', $html);
     }
 
     public function testAnEmptyLazyAttributeFallsThroughToTheNextSourceAttribute(): void
@@ -480,6 +484,59 @@ final class LazyImageSourcesTest extends TestCase
         self::assertSame('https://images.example.com/photo.jpg?width=1008', $image->getAttribute('src'));
         self::assertNull($image->getAttribute('width'));
         self::assertNull($image->getAttribute('height'));
+    }
+
+    public function testCarriesThePictureSourcesAsImageVersions(): void
+    {
+        $document = $this->resolvedDocument(
+            '<picture><source type="image/webp"'
+            . ' srcset="https://x.test/a-800.webp 800w, https://x.test/a-1600.webp 1600w">'
+            . '<img src="https://x.test/a.jpg" srcset="https://x.test/a-400.jpg 400w"></picture>'
+        );
+
+        $image = $document->getElementsByTagName('img')->item(0);
+        self::assertInstanceOf(Element::class, $image);
+        self::assertSame(
+            'https://x.test/a-400.jpg 400w, https://x.test/a-800.webp 800w, https://x.test/a-1600.webp 1600w',
+            $image->getAttribute('data-srcset'),
+        );
+        self::assertSame(0, $document->getElementsByTagName('picture')->length);
+        self::assertSame('https://x.test/a-1600.webp', $image->getAttribute('src'));
+    }
+
+    public function testReadsThePublishersDataSrcsetBeforeWritingVersions(): void
+    {
+        $image = $this->resolvedImage(
+            '<img data-srcset="https://x.test/a-400.jpg 400w, https://x.test/a-800.jpg 800w">'
+        );
+
+        self::assertSame('https://x.test/a-400.jpg', $image->getAttribute('src'));
+        self::assertSame(
+            'https://x.test/a-400.jpg 400w, https://x.test/a-800.jpg 800w',
+            $image->getAttribute('data-srcset'),
+        );
+    }
+
+    public function testKeepsRelativeVersionsForTheBodyCleanerToResolve(): void
+    {
+        $image = $this->resolvedImage('<img src="/a.jpg" srcset="/a-800.jpg 800w">');
+
+        self::assertSame('/a-800.jpg 800w', $image->getAttribute('data-srcset'));
+    }
+
+    public function testWritesNoVersionsForAnImageWithoutLists(): void
+    {
+        $image = $this->resolvedImage('<img src="https://x.test/a.jpg">');
+
+        self::assertNull($image->getAttribute('data-srcset'));
+    }
+
+    private function resolvedImage(string $bodyHtml): Element
+    {
+        $image = $this->resolvedDocument($bodyHtml)->getElementsByTagName('img')->item(0);
+        self::assertInstanceOf(Element::class, $image);
+
+        return $image;
     }
 
     private function resolvedSource(string $bodyHtml): ?string

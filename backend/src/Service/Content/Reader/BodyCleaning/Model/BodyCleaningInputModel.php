@@ -27,6 +27,7 @@ final readonly class BodyCleaningInputModel
         public array $slideshows = [],
         public array $teasers = [],
         public ?string $excerpt = null,
+        public ?string $pageUrl = null,
     ) {
     }
 }

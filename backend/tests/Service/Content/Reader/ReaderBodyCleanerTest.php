@@ -11,6 +11,7 @@ use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\BodyCleaningStepInt
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\DuplicateBlockCollapser;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\EdgeBoilerplateTrimmer;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\FeedDimensionStamper;
+use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\ImageVersionUrlResolver;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\InBodyEmbedRewriter;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\LeadingTitleRemover;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\LegalLinkListRemover;
@@ -45,6 +46,8 @@ use App\Service\Content\Reader\RecipeFacts\RecipeFactsMarkup;
 use App\Service\Content\Reader\RecipeFacts\RecipeFactsRecognizer;
 use App\Service\Content\Reader\Slideshow\SlideshowMarkup;
 use App\Service\Content\Reader\SubstantialProseDetector;
+use App\Service\Foundation\Html\DesktopViewport;
+use App\Service\Foundation\Html\ImageVersions;
 use App\Tests\Support\BodyCleaningInputs;
 use App\Tests\Support\LeadingEngagementCleaners;
 use App\Tests\Support\ProseParagraphs;
@@ -89,6 +92,7 @@ final class ReaderBodyCleanerTest extends TestCase
             new AuthorBioSeparator(new AuthorProfileLink(), new SubstantialProseDetector(new LinkListDetector())),
             new FeedDimensionStamper(),
             new PastedTextBreakRestorer(),
+            new ImageVersionUrlResolver(new ImageVersions(new DesktopViewport())),
         ];
     }
 
