@@ -134,7 +134,10 @@ export class ImageLightbox {
     }
     correctedSlides.add(index);
     dataSource[index] = { ...dataSource[index], ...loadedSize(slide, image) };
-    photoSwipe.refreshSlideContent(index);
+    // A cached image reports its load inside Slide.append(); refreshing there re-attaches the old slide.
+    queueMicrotask(() => {
+      if (!photoSwipe.isDestroying) photoSwipe.refreshSlideContent(index);
+    });
   }
 
   private release({ photoSwipe, gallery, objectUrls }: OpenLightbox): void {

@@ -29,6 +29,7 @@ export class FakePhotoSwipe {
   readonly close = jest.fn(() => this.angularZoneAt.set('close', NgZone.isInAngularZone()));
   readonly refreshSlideContent = jest.fn();
   currIndex: number;
+  isDestroying = false;
   currSlide: FakeSlide | undefined = undefined;
 
   constructor(readonly options: PhotoSwipeOptions) {

@@ -264,6 +264,7 @@ describe('ImageLightbox', () => {
       photoSwipe.dispatch('loadComplete', {
         content: { index: 0, element: loadedImage(1600, 900) },
       });
+      await Promise.resolve();
 
       expect(photoSwipe.slideData()[0]).toMatchObject({ width: 1600, height: 900 });
       expect(photoSwipe.refreshSlideContent).toHaveBeenCalledTimes(1);
@@ -272,6 +273,7 @@ describe('ImageLightbox', () => {
       photoSwipe.dispatch('loadComplete', {
         content: { index: 0, element: loadedImage(1600, 900) },
       });
+      await Promise.resolve();
 
       expect(photoSwipe.refreshSlideContent).toHaveBeenCalledTimes(1);
     });
@@ -293,6 +295,7 @@ describe('ImageLightbox', () => {
       photoSwipe.dispatch('loadComplete', {
         content: { index: 1, element: loadedImage(1600, 900) },
       });
+      await Promise.resolve();
 
       expect(photoSwipe.slideData()[1]).toMatchObject({ width: 2000, height: 1125 });
       expect(photoSwipe.refreshSlideContent).toHaveBeenCalledWith(1);
@@ -305,8 +308,35 @@ describe('ImageLightbox', () => {
       photoSwipe.dispatch('loadComplete', {
         content: { index: 0, element: loadedImage(800, 800) },
       });
+      await Promise.resolve();
 
       expect(photoSwipe.slideData()[0]).toMatchObject({ width: 1600, height: 900 });
+      expect(photoSwipe.refreshSlideContent).not.toHaveBeenCalled();
+    });
+
+    it('refreshes only after PhotoSwipe has finished appending the slide that loaded', async () => {
+      await lightbox.open(galleryOf([slide({ sizeKnown: false, width: 800, height: 600 })]));
+      const photoSwipe = FakePhotoSwipe.latest();
+
+      photoSwipe.dispatch('loadComplete', {
+        content: { index: 0, element: loadedImage(1600, 900) },
+      });
+
+      expect(photoSwipe.refreshSlideContent).not.toHaveBeenCalled();
+      await Promise.resolve();
+      expect(photoSwipe.refreshSlideContent).toHaveBeenCalledWith(0);
+    });
+
+    it('refreshes nothing once PhotoSwipe is being destroyed', async () => {
+      await lightbox.open(galleryOf([slide({ sizeKnown: false, width: 800, height: 600 })]));
+      const photoSwipe = FakePhotoSwipe.latest();
+
+      photoSwipe.dispatch('loadComplete', {
+        content: { index: 0, element: loadedImage(1600, 900) },
+      });
+      photoSwipe.isDestroying = true;
+      await Promise.resolve();
+
       expect(photoSwipe.refreshSlideContent).not.toHaveBeenCalled();
     });
 
@@ -315,6 +345,7 @@ describe('ImageLightbox', () => {
       const photoSwipe = FakePhotoSwipe.latest();
 
       photoSwipe.dispatch('loadComplete', { content: { index: 0, element: loadedImage(0, 0) } });
+      await Promise.resolve();
 
       expect(photoSwipe.slideData()[0]).toMatchObject({ width: 800, height: 600 });
       expect(photoSwipe.refreshSlideContent).not.toHaveBeenCalled();
@@ -338,6 +369,7 @@ describe('ImageLightbox', () => {
 
     photoSwipe.dispatch('change');
     photoSwipe.dispatch('change');
+    await Promise.resolve();
 
     expect(photoSwipe.slideData()[2]).toMatchObject({ width: 1600, height: 900 });
     expect(photoSwipe.refreshSlideContent).toHaveBeenCalledTimes(1);
