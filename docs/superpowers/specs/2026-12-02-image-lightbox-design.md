@@ -114,8 +114,9 @@ into a DOM and never base-resolved; relative media URLs are dropped.
   description, not a file name. Clicking a post image opens the lightbox and does not open or toggle
   anything underneath (`stopPropagation`, like the video slot). The same lightbox service serves both
   kinds of gallery; only one lightbox is open at a time.
-- An image that only showed through the image proxy (`ImageProxyService`, `blob:` src) opens via
-  `/api/image-proxy` for its original URL, without versions: the host already refused direct loads.
+- An image that only showed through the image proxy (`ImageProxyService`, `blob:` src) opens from the bytes
+  the proxy already fetched (its own object URL, revoked on close), without versions: the host already
+  refused direct loads, and PhotoSwipe cannot send the Bearer header `/api/image-proxy` needs.
 - Each picture becomes one PhotoSwipe slide:
   - `src`: the inline `src`; `srcset`: `data-srcset`;
   - `width`/`height`: PhotoSwipe needs them before opening. Take the aspect ratio from the inline image's
