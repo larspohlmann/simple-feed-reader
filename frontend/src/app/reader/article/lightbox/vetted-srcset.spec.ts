@@ -1,4 +1,9 @@
-import { formatSrcset, renditionCandidates, vettedCandidates } from './vetted-srcset';
+import {
+  formatSrcset,
+  renditionCandidates,
+  vettedCandidates,
+  widestCandidateWidth,
+} from './vetted-srcset';
 
 const vetSrcset = (srcset: string | null): string | null => formatSrcset(vettedCandidates(srcset));
 
@@ -74,5 +79,20 @@ describe('renditionCandidates', () => {
 
     expect(formatSrcset(candidates)).toBe('https://x.test/a.jpg 800w, HTTP://x.test/d.jpg 1600w');
     expect(candidates.map(({ width }) => width)).toEqual([800, 1600]);
+  });
+});
+
+describe('widestCandidateWidth', () => {
+  it('reads the largest width descriptor', () => {
+    expect(
+      widestCandidateWidth(
+        vettedCandidates('https://x.test/b.jpg 1600w, https://x.test/a.jpg 800w'),
+      ),
+    ).toBe(1600);
+  });
+
+  it('is null for density candidates or no list', () => {
+    expect(widestCandidateWidth(vettedCandidates('https://x.test/a.jpg 2x'))).toBeNull();
+    expect(widestCandidateWidth(vettedCandidates(null))).toBeNull();
   });
 });

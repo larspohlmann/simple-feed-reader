@@ -66,7 +66,7 @@ export class ArticleBodyPictures {
   }
 
   private refreshMark(image: HTMLImageElement): void {
-    if (showsAsPicture(image)) {
+    if (showsAsPicture(image, this.host?.clientWidth ?? 0)) {
       this.mark(image);
     } else {
       this.unmark(image);

@@ -6,6 +6,8 @@ import {
   isLightboxPicture,
 } from './article-pictures';
 
+const COLUMN = 690;
+
 function loaded(image: HTMLImageElement, naturalWidth = 800): HTMLImageElement {
   Object.defineProperty(image, 'complete', { value: true });
   Object.defineProperty(image, 'naturalWidth', { value: naturalWidth });
@@ -26,26 +28,54 @@ describe('article pictures', () => {
   it('picks a loaded picture marked to fill the column', () => {
     const image = loaded(firstImage('<img class="reader-fill" src="https://x.test/a.jpg">'));
 
-    expect(isLightboxPicture(image)).toBe(true);
+    expect(isLightboxPicture(image, COLUMN)).toBe(true);
   });
 
   it('skips a loaded picture that stays small', () => {
     const image = loaded(firstImage('<img src="https://x.test/icon.png">'), 32);
 
-    expect(isLightboxPicture(image)).toBe(false);
+    expect(isLightboxPicture(image, COLUMN)).toBe(false);
+  });
+
+  it('picks a picture shown small whose versions reach the fill threshold', () => {
+    const image = loaded(
+      firstImage(
+        '<img src="https://x.test/a-300.jpg" data-srcset="https://x.test/a-300.jpg 300w, https://x.test/a-1536.jpg 1536w">',
+      ),
+      300,
+    );
+
+    expect(isLightboxPicture(image, COLUMN)).toBe(true);
+  });
+
+  it('skips the same picture without versions', () => {
+    const image = loaded(firstImage('<img src="https://x.test/a-300.jpg">'), 300);
+
+    expect(isLightboxPicture(image, COLUMN)).toBe(false);
+  });
+
+  it('skips an icon whose versions stay small', () => {
+    const image = loaded(
+      firstImage(
+        '<img src="https://x.test/icon-64.png" data-srcset="https://x.test/icon-64.png 64w, https://x.test/icon-128.png 128w">',
+      ),
+      64,
+    );
+
+    expect(isLightboxPicture(image, COLUMN)).toBe(false);
   });
 
   it('keeps a picture that has not loaded yet', () => {
     const image = firstImage('<img src="https://x.test/a.jpg">');
     Object.defineProperty(image, 'complete', { value: false });
 
-    expect(isLightboxPicture(image)).toBe(true);
+    expect(isLightboxPicture(image, COLUMN)).toBe(true);
   });
 
   it('skips a broken picture', () => {
     const image = loaded(firstImage('<img class="reader-fill" src="https://x.test/a.jpg">'), 0);
 
-    expect(isLightboxPicture(image)).toBe(false);
+    expect(isLightboxPicture(image, COLUMN)).toBe(false);
   });
 
   it('skips a broken slideshow slide', () => {
@@ -53,7 +83,7 @@ describe('article pictures', () => {
       '<figure class="reader-slideshow"><ol><li><img src="https://x.test/1.jpg"></li></ol></figure>',
     );
 
-    expect(isLightboxPicture(loaded(image, 0))).toBe(false);
+    expect(isLightboxPicture(loaded(image, 0), COLUMN)).toBe(false);
   });
 
   it('picks every slideshow slide, filled or not', () => {
@@ -64,7 +94,7 @@ describe('article pictures', () => {
     );
     const slides = Array.from(host.querySelectorAll('img')).map((image) => loaded(image));
 
-    expect(slides.map(isLightboxPicture)).toEqual([true, true]);
+    expect(slides.map((slide) => isLightboxPicture(slide, COLUMN))).toEqual([true, true]);
   });
 
   it('skips a picture that links to a page', () => {
@@ -72,7 +102,7 @@ describe('article pictures', () => {
       '<a href="https://x.test/story"><img class="reader-fill" src="https://x.test/a.jpg"></a>',
     );
 
-    expect(isLightboxPicture(image)).toBe(false);
+    expect(isLightboxPicture(image, COLUMN)).toBe(false);
   });
 
   it('takes a picture linked to its image file', () => {
@@ -80,7 +110,7 @@ describe('article pictures', () => {
       '<a href="https://x.test/big.JPG?w=2"><img class="reader-fill" src="https://x.test/a.jpg"></a>',
     );
 
-    expect(isLightboxPicture(loaded(image))).toBe(true);
+    expect(isLightboxPicture(loaded(image), COLUMN)).toBe(true);
   });
 
   it('skips a picture inside an island', () => {
@@ -88,7 +118,7 @@ describe('article pictures', () => {
       '<div class="reader-island"><img class="reader-fill" src="https://x.test/a.jpg"></div>',
     );
 
-    expect(isLightboxPicture(image)).toBe(false);
+    expect(isLightboxPicture(image, COLUMN)).toBe(false);
   });
 
   it('skips an image without a src', () => {

@@ -7,9 +7,7 @@ import {
   leadSlide,
   pictureCaption,
   postMediumSlide,
-  widestCandidateWidth,
 } from './picture-slide';
-import { vettedCandidates } from './vetted-srcset';
 
 const COLUMN: SlideContext = { columnWidth: 700, proxiedBytes: null };
 
@@ -282,21 +280,6 @@ describe('pictureCaption', () => {
     );
 
     expect(pictureCaption(picture)).toBe('Gallery');
-  });
-});
-
-describe('widestCandidateWidth', () => {
-  it('reads the largest width descriptor', () => {
-    expect(
-      widestCandidateWidth(
-        vettedCandidates('https://x.test/b.jpg 1600w, https://x.test/a.jpg 800w'),
-      ),
-    ).toBe(1600);
-  });
-
-  it('is null for density candidates or no list', () => {
-    expect(widestCandidateWidth(vettedCandidates('https://x.test/a.jpg 2x'))).toBeNull();
-    expect(widestCandidateWidth(vettedCandidates(null))).toBeNull();
   });
 });
 

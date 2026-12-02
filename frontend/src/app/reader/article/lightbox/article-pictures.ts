@@ -1,6 +1,7 @@
 import { isInIsland } from '../article-content/article-islands';
-import { FILL_CLASS } from '../decorators/reader-image-fit';
+import { FILL_CLASS, shouldFillColumn } from '../decorators/reader-image-fit';
 import { isHttpUrl, parseHttpUrl } from '../../../shared/url-host';
+import { vettedCandidates, widestCandidateWidth } from './vetted-srcset';
 
 const IMAGE_FILE_PATH = /\.(?:jpe?g|png|webp|avif|gif)$/i;
 /** A `blob:` source is the image proxy's own recovery; the lightbox opens it from the bytes. */
@@ -27,17 +28,28 @@ function hasOpenableSource(image: HTMLImageElement): boolean {
   return isHttpUrl(image.src) || image.src.startsWith(PROXY_RECOVERY);
 }
 
-export function isLightboxPicture(image: HTMLImageElement): boolean {
-  return canEnlarge(image) && showsAsPicture(image);
+export function isLightboxPicture(image: HTMLImageElement, columnWidth: number): boolean {
+  return canEnlarge(image) && showsAsPicture(image, columnWidth);
 }
 
-/** A loaded picture that was not marked to fill the column is an icon or a logo. */
-export function showsAsPicture(image: HTMLImageElement): boolean {
+/** A loaded picture is an icon or a logo unless it fills the column or has versions that would. */
+export function showsAsPicture(image: HTMLImageElement, columnWidth: number): boolean {
   if (!image.complete) return true;
   if (image.naturalWidth === 0) return false;
-  return image.matches(SLIDESHOW_SLIDE) || image.classList.contains(FILL_CLASS);
+  return (
+    image.matches(SLIDESHOW_SLIDE) ||
+    image.classList.contains(FILL_CLASS) ||
+    hasColumnWideVersion(image, columnWidth)
+  );
+}
+
+function hasColumnWideVersion(image: HTMLImageElement, columnWidth: number): boolean {
+  const widest = widestCandidateWidth(vettedCandidates(image.getAttribute('data-srcset')));
+  return widest !== null && shouldFillColumn(widest, columnWidth);
 }
 
 export function collectArticlePictures(host: HTMLElement): HTMLImageElement[] {
-  return Array.from(host.querySelectorAll('img')).filter(isLightboxPicture);
+  return Array.from(host.querySelectorAll('img')).filter((image) =>
+    isLightboxPicture(image, host.clientWidth),
+  );
 }

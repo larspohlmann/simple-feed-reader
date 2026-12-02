@@ -12,6 +12,7 @@ import {
   formatSrcset,
   renditionCandidates,
   vettedCandidates,
+  widestCandidateWidth,
 } from './vetted-srcset';
 
 export interface SlideContext {
@@ -112,11 +113,6 @@ function withInlineFile(
     return candidates;
   }
   return [...candidates, { url: image.src, descriptor: `${inline.width}w`, width: inline.width }];
-}
-
-export function widestCandidateWidth(candidates: readonly SrcsetCandidate[]): number | null {
-  const widths = candidates.map(({ width }) => width).filter((width) => width !== null);
-  return widths.length > 0 ? Math.max(...widths) : null;
 }
 
 /** The caption a picture's article gives it; `alt` describes the image and is never one. */

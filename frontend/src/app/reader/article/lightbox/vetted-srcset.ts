@@ -17,6 +17,11 @@ export function formatSrcset(candidates: readonly SrcsetCandidate[]): string | n
   return candidates.map(({ url, descriptor }) => `${url} ${descriptor}`).join(', ');
 }
 
+export function widestCandidateWidth(candidates: readonly SrcsetCandidate[]): number | null {
+  const widths = candidates.map(({ width }) => width).filter((width) => width !== null);
+  return widths.length > 0 ? Math.max(...widths) : null;
+}
+
 /** `data-srcset` cut down to absolute http(s) candidates of one descriptor kind. */
 export function vettedCandidates(srcset: string | null): SrcsetCandidate[] {
   const candidates = srcsetCandidates(srcset).filter(isSafeCandidate);
