@@ -146,7 +146,7 @@ final readonly class ImageVersions
             return $url;
         }
 
-        if ($base === null || $base->getAsciiHost() === null) {
+        if ($base === null) {
             return null;
         }
 

@@ -138,6 +138,30 @@ final class ImageVersionsTest extends TestCase
         self::assertSame('https://x.test/d.jpg 2000w', Srcset::buildList($resolved));
     }
 
+    public function testDropsRelativeCandidatesAgainstABaseWithoutAHost(): void
+    {
+        $candidates = Srcset::candidates('/a.jpg 800w');
+
+        self::assertSame([], $this->imageVersions->resolveAgainst($candidates, 'mailto:x'));
+        self::assertSame([], $this->imageVersions->resolveAgainst($candidates, 'file:///x'));
+    }
+
+    public function testDropsARelativeCandidateThatResolvesToAForeignScheme(): void
+    {
+        $candidates = Srcset::candidates('javascript:x 1w');
+
+        self::assertSame([], $this->imageVersions->resolveAgainst($candidates, 'https://site.test/post/1'));
+    }
+
+    public function testTakesASourceWhoseTypeDiffersInCaseAndWhitespace(): void
+    {
+        $list = $this->collected($this->picture(
+            '<source type=" IMAGE/WEBP " srcset="https://x.test/a-800.webp 800w">'
+        ));
+
+        self::assertSame('https://x.test/a-400.jpg 400w, https://x.test/a-800.webp 800w', $list);
+    }
+
     public function testWritesTheListIntoDataSrcset(): void
     {
         $image = $this->image('<img src="https://x.test/a.jpg">');

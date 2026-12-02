@@ -13,7 +13,7 @@ use App\Service\Foundation\Html\Model\SrcsetCandidateModel;
  */
 final class Srcset
 {
-    /** Attributes holding a candidate list, in the order publishers prefer them. */
+    /** Attributes holding a candidate list; ImageVersions reads them reversed so `srcset` wins a duplicate URL. */
     public const array LIST_ATTRIBUTES = ['data-lazy-srcset', 'data-srcset', 'srcset'];
 
     /** The only descriptor that states a pixel width; `2x` states a density. */
