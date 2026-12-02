@@ -5,7 +5,7 @@ describe('filterIconGroups', () => {
   const groups: readonly IconGroup[] = [
     { key: 'sport', icons: ['sports_soccer', 'trophy'] },
     { key: 'food', icons: ['coffee', 'cake'] },
-  ] as unknown as readonly IconGroup[];
+  ];
 
   it('returns every group unchanged for an empty or blank query', () => {
     expect(filterIconGroups(groups, '')).toEqual(groups);
