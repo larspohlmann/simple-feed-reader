@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A "More icons" link under the tag/label/category icon picker opens an overlay with 462 icons in 16 named, searchable groups, while the picker grid itself stays unchanged.
+**Goal:** The tag/label/category icon picker shrinks to two rows (17 icons), and a "More icons" link under it opens an overlay with all 462 icons in 16 named, searchable groups.
 
 **Architecture:** The groups are data (`ICON_GROUPS`) next to `TAG_ICONS` in `shared/icon-choices.ts`. A new shared `IconOverlayComponent` on `<app-overlay-panel>` is opened with CDK `Dialog` by `IconPickerComponent` and closes with the chosen name. The picker shows an overlay pick that is not in `TAG_ICONS` as an extra tile.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- `TAG_ICONS` is not changed: not one name added, removed or reordered.
+- `TAG_ICONS` is exactly, in order: `label`, `tag`, `bookmark`, `folder`, `flag`, `star`, `favorite`, `rss_feed`, `newspaper`, `podcasts`, `movie`, `code`, `science`, `work`, `sports_soccer`, `restaurant`, `flight`. The picker grid always shows 18 tiles ("no icon" plus 17).
 - The overlay holds exactly the 462 icons of the spec's "The 16 groups" section, in that group order and icon order.
 - Every icon name matches `/^[a-z0-9_]+$/`; no name appears in two groups.
 - No hex colours, ad-hoc `px` spacing or media-query literals in `.scss` (Stylelint); styles in a sibling `.scss`, never inline.
@@ -27,11 +27,12 @@
 2. A search that matches nothing shows one "no match" line and no empty group headings — Task 2 test `hides groups without a match and shows the empty line`.
 3. Closing the overlay with Escape, the backdrop or Cancel leaves the tag's icon unchanged — Task 3 test `keeps the value when the overlay closes without a pick`.
 4. An icon that is already in `TAG_ICONS` never gets a second, extra tile — Task 3 test `adds no extra tile for a curated icon`.
-5. Picking "no icon" after an overlay pick removes the extra tile — Task 3 test `drops the extra tile once the value is cleared`.
+5. Picking "no icon" after an overlay pick brings the 17th curated icon back — Task 3 test `restores the last curated icon once the value is cleared`.
+6. A tag saved earlier with one of the 94 dropped icons (`pets`) still shows its icon selected in the form — Task 3 test `shows an overlay pick in the first slot`, run with `pets`.
 
 ---
 
-### Task 1: Icon groups data and group names
+### Task 1: Icon groups data, group names, and the 17-icon picker list
 
 **Files:**
 - Modify: `frontend/src/app/shared/icon-choices.ts` (append after `TAG_ICONS`)
@@ -69,6 +70,16 @@ describe('icon groups', () => {
     expect(TAG_ICONS.filter((name) => !names.includes(name))).toEqual([]);
   });
 });
+
+describe('picker icons', () => {
+  it('are the 17 agreed icons, in order', () => {
+    expect(TAG_ICONS).toEqual([
+      'label', 'tag', 'bookmark', 'folder', 'flag', 'star', 'favorite', 'rss_feed',
+      'newspaper', 'podcasts', 'movie', 'code', 'science', 'work', 'sports_soccer',
+      'restaurant', 'flight',
+    ]);
+  });
+});
 ```
 
 - [ ] **Step 2: Run to verify it fails**
@@ -76,7 +87,7 @@ describe('icon groups', () => {
 Run (repo root): `docker compose exec -T frontend npm test -- src/app/shared/icon-choices.spec.ts`
 Expected: FAIL, `ICON_GROUPS` is not exported.
 
-- [ ] **Step 3: Add `ICON_GROUPS`** with the 16 groups from the spec's "The 16 groups" section, same order, icons copied verbatim. Keys in spec order: general, reading, media, tech, energy, work, society, health, food, sport, travel, nature, home, messages, moods, time.
+- [ ] **Step 3: Cut `TAG_ICONS` to the 17** of the Global Constraints, dropping its theme comments, and rewrite its header comment to say it is the picker's two-row shortlist and the overlay (`ICON_GROUPS`) holds the rest. Add `ICON_GROUPS`** with the 16 groups from the spec's "The 16 groups" section, same order, icons copied verbatim. Keys in spec order: general, reading, media, tech, energy, work, society, health, food, sport, travel, nature, home, messages, moods, time.
 
 - [ ] **Step 4: Add the 16 headings** under `iconPicker.groups` in all four dictionaries. English values are the spec's group names verbatim (`"general": "Labels & general"`, … `"time": "Time & alerts"`); write de/fr/es in the app's existing tone (German uses `Symbol` for icon, as `iconPicker.choose` does).
 
@@ -153,15 +164,15 @@ git commit -m "feat(#2708): a searchable overlay with every grouped icon"
 
 **Interfaces:**
 - Consumes: `IconOverlayComponent`, `IconOverlayData` (Task 2); `TAG_ICONS`.
-- Produces: on `IconPickerComponent`, `openOverlay(): void` and `protected readonly extraIcon: Signal<string | null>`.
+- Produces: on `IconPickerComponent`, `openOverlay(): void`, `protected readonly extraIcon: Signal<string | null>` and `protected readonly shownIcons: Signal<readonly string[]>`.
 
 - [ ] **Step 1: Write the failing tests** in `icon-picker.component.spec.ts`. Provide `{ provide: Dialog, useValue: { open: jest.fn(() => ({ closed: closed$ })) } }` where `closed$` is a `Subject<string | undefined>` per test.
   - `opens the overlay with the current icon` — inline mode, click `.more`; `open` was called with `IconOverlayComponent` and `expect.objectContaining({ data: { current: 'science' } })`.
   - `sets the icon picked in the overlay` — emit `'trophy'` on `closed$`; `value()` is `'trophy'`.
   - `keeps the value when the overlay closes without a pick` — emit `undefined`; `value()` stays `'science'`.
-  - `shows an overlay pick as an extra tile at the start` — set `value` to `'trophy'`; the second `.opt` (after "no icon") has `aria-label` `trophy` and class `on`; the grid has `TAG_ICONS.length + 2` options.
-  - `adds no extra tile for a curated icon` — with `value` `'science'`, the grid has `TAG_ICONS.length + 1` options.
-  - `drops the extra tile once the value is cleared` — with `value` `'trophy'`, click the "no icon" option; options count is `TAG_ICONS.length + 1`.
+  - `shows an overlay pick in the first slot` — `it.each(['trophy', 'pets'])`: set `value`; the second `.opt` (after "no icon") has that `aria-label` and class `on`; the grid has 18 options; `flight` is not among them.
+  - `adds no extra tile for a curated icon` — with `value` `'science'`, the grid has 18 options, the last `flight`.
+  - `restores the last curated icon once the value is cleared` — with `value` `'trophy'`, click the "no icon" option; 18 options, the last `flight`, none `trophy`.
   - `closes the popover when it opens the overlay` — popover mode, open the trigger, click `.more`; `.grid` is gone.
 
 - [ ] **Step 2: Run to verify it fails**
@@ -170,7 +181,7 @@ Run: `docker compose exec -T frontend npm test -- src/app/shared/icon-picker`
 Expected: FAIL, no `.more` link, no extra tile.
 
 - [ ] **Step 3: Implement.**
-  - `extraIcon = computed(() => …)`: the value when it is non-empty and not in `TAG_ICONS`, else `null`. Render it right after the "no icon" option, as an `.opt.on` like the others.
+  - `extraIcon = computed(() => …)`: the value when it is non-empty and not in `TAG_ICONS`, else `null`. `shownIcons = computed(() => …)`: `TAG_ICONS` when `extraIcon()` is null, else `[extraIcon, ...TAG_ICONS.slice(0, -1)]`; the grid loops over `shownIcons()` instead of `icons`.
   - Below the grid, inside the same `@if (expanded())` block so it shows in both modes: `<button type="button" class="more" (click)="openOverlay()">{{ 'iconPicker.more' | transloco }}</button>`.
   - `openOverlay()`: close the popover, then `dialog.open<string>(IconOverlayComponent, { data: { current: this.value() }, panelClass: 'app-dialog' })`; on `closed`, set the value when a name came back.
   - Wrap the grid and the link in one element so the popover frame (`.pop`) holds both; keep the inline grid's 216px cap on the grid only, so the link never scrolls away.
@@ -192,6 +203,7 @@ git commit -m "feat(#2708): the icon picker opens the grouped overlay"
 
 No code unless the check finds a fault.
 
+- [ ] **Step 0:** In the tag form at desktop width, measure the picker grid: "no icon" plus 17 icons fill exactly two rows. If they do not, report the per-row count to Lars instead of changing the list.
 - [ ] **Step 1:** On http://localhost:4200 open the tag form (Manage feeds → edit a tag), click "More icons". Screenshot desktop (1280 wide) and phone (390×844). Confirm: search on top stays put while the body scrolls, 16 headings, names under glyphs, the current icon highlighted, Escape closes only the overlay and the tag form stays open.
 - [ ] **Step 2:** Pick `trophy`, confirm the extra tile appears first in the form's grid, save, and confirm the sidebar tag shows the trophy.
 - [ ] **Step 3:** Repeat "More icons" once in the label form and once in the admin category form.

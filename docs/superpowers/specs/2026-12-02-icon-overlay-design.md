@@ -9,13 +9,19 @@ all 462 icons, grouped, named and searchable.
 
 ## Goals
 
-- `TAG_ICONS` and the picker grid stay exactly as they are.
+- The picker grid shrinks to two rows in the 460px form dialogs: "no icon" plus 17
+  icons. `TAG_ICONS` becomes exactly, in this order: `label`, `tag`, `bookmark`,
+  `folder`, `flag`, `star`, `favorite`, `rss_feed`, `newspaper`, `podcasts`, `movie`,
+  `code`, `science`, `work`, `sports_soccer`, `restaurant`, `flight`. The other 94 icons
+  of today's picker stay reachable in the overlay. (On a phone the 18 tiles wrap to more
+  rows; that is accepted.)
 - A "More icons" link under the picker opens an overlay with all 462 icons (the 111 plus
   the 351) in the 16 groups below, each icon shown with its name underneath.
 - A search field filters the icons by name; groups with no match hide.
 - The icon currently set is highlighted. Picking an icon sets it and closes the overlay.
-- When the set icon is not in `TAG_ICONS`, the picker grid shows it as an extra
-  highlighted tile at its start.
+- When the set icon is not in `TAG_ICONS`, the picker grid shows it highlighted in the
+  first slot after "no icon", and the last curated icon drops out, so the grid keeps
+  its 18 tiles.
 - Applies wherever `app-icon-picker` is used: tag form, label form, admin category form.
 
 ## Non-goals
@@ -50,7 +56,8 @@ all 462 icons, grouped, named and searchable.
   inside the popover). Opening the overlay from the popover closes the popover. The
   overlay sits on top of the form dialog; Escape closes only the overlay.
 - **Out-of-list icon.** If `value()` is non-empty and not in `TAG_ICONS`, the grid
-  prepends one tile for it, after "no icon", marked `.on`.
+  shows it right after "no icon", marked `.on`, followed by the first 16 curated icons.
+  Existing tags whose icon was one of the 94 dropped ones render this way.
 - **i18n.** The link, the overlay heading, the search placeholder, the empty-search text
   and the 16 group names in en, de, fr and es.
 - **Looks** follow the agreed preview page (search on top, section headings, icon with
