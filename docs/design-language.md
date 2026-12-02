@@ -687,8 +687,9 @@ needs no reveal button.
 
 ### `<app-color-field>`
 
-Colour chooser: a row of presets, a native picker for anything else, and an
-optional clear button for "no colour". The presets come from
+Colour chooser: two rows of 10 presets at the form width (`.presets`), and on
+their own line (`.tools`) a native picker for anything else and an optional
+clear button for "no colour". The presets come from
 `shared/icon-choices.ts`, which stays the single place the palette is defined.
 
 | Input / output | Type | Default |
@@ -715,8 +716,12 @@ native control and takes the global styling in `styles/_controls.scss`.
 ### `<app-icon-picker>`
 
 A selector over the curated Material Symbols in `shared/icon-choices.ts` — the
-same set the reader's tag form and the admin catalog both offer, so a tag and a
-category are picked from one palette.
+same set the reader's tag form, label form and admin catalog all offer, so they
+are picked from one palette. The grid is a two-row shortlist (`TAG_ICONS`, 17
+icons plus "no icon"); a "More icons" link opens the grouped, searchable icon
+overlay (`shared/icon-overlay`, all 462 icons in `ICON_GROUPS`). A value not in
+`TAG_ICONS` takes the first slot after "no icon" and the last curated icon drops
+out, so the grid keeps 18 tiles.
 
 | Input | Type | Default |
 |---|---|---|
@@ -727,13 +732,13 @@ category are picked from one palette.
 **Two framings of one grid, chosen with `inline`:**
 
 - *popover* (default) — a compact trigger that sits between other controls in a
-  dense row. Used by the admin catalog.
+  dense row. No consumer uses it today.
 - *inline* — the grid takes a permanent place and selection costs one click.
-  Used by the tag form, which has room to spare.
+  Used by the tag form, the label form and the admin category form.
 
 ```html
 <!-- popover -->
-<app-icon-picker [(value)]="category.icon" [color]="category.color" />
+<app-icon-picker [(value)]="row.icon" [color]="row.color" />
 
 <!-- inline -->
 <app-icon-picker inline [value]="icon() ?? ''" (valueChange)="icon.set($event || null)" />
