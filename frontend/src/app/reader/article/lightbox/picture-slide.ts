@@ -4,11 +4,15 @@ import {
   LightboxSlide,
 } from '../../../shared/lightbox/lightbox-slide';
 import { LightboxMedium } from '../../../shared/lightbox/post-media-lightbox';
-import { renditionSrcset } from '../../list/preview-image';
 import { ImageRenditionDto } from '../../models';
 import { isHttpUrl } from '../../../shared/url-host';
 import { isImageFileLink } from './article-pictures';
-import { vetSrcset, vettedCandidates } from './vetted-srcset';
+import {
+  SrcsetCandidate,
+  formatSrcset,
+  renditionCandidates,
+  vettedCandidates,
+} from './vetted-srcset';
 
 export interface SlideContext {
   readonly columnWidth: number;
@@ -33,11 +37,12 @@ const SLIDESHOW = '.reader-slideshow';
 
 export function bodyPictureSlide(image: HTMLImageElement, context: SlideContext): LightboxSlide {
   const { columnWidth, proxiedBytes } = context;
-  const srcset = proxiedBytes
-    ? null
-    : withInlineFile(vetSrcset(image.getAttribute('data-srcset')), image);
+  const candidates = proxiedBytes
+    ? []
+    : withInlineFile(vettedCandidates(image.getAttribute('data-srcset')), image);
+  const srcset = formatSrcset(candidates);
   const linkedFile = proxiedBytes || srcset ? null : findLinkedImageFile(image);
-  const size = buildSize(pictureShape(image, columnWidth), widestCandidateWidth(srcset));
+  const size = buildSize(pictureShape(image, columnWidth), widestCandidateWidth(candidates));
   return {
     src: proxiedBytes ?? linkedFile ?? image.src,
     srcset,
@@ -55,11 +60,14 @@ export function leadSlide(
   versions: readonly ImageRenditionDto[],
   proxiedBytes: LightboxBytes | null,
 ): LightboxSlide {
-  const srcset = proxiedBytes ? null : vetSrcset(renditionSrcset(versions));
-  const size = buildSize(pictureShape(image, renderedWidth(image)), widestCandidateWidth(srcset));
+  const candidates = proxiedBytes ? [] : renditionCandidates(versions);
+  const size = buildSize(
+    pictureShape(image, renderedWidth(image)),
+    widestCandidateWidth(candidates),
+  );
   return {
     src: proxiedBytes ?? image.src,
-    srcset,
+    srcset: formatSrcset(candidates),
     width: size.width,
     height: size.height,
     sizeKnown: size.measured,
@@ -90,19 +98,20 @@ export function postMediumSlide(
 }
 
 /** The lightbox is never blurrier than the article: an inline file wider than every version joins them. */
-function withInlineFile(srcset: string | null, image: HTMLImageElement): string | null {
-  const widest = widestCandidateWidth(srcset);
+function withInlineFile(
+  candidates: readonly SrcsetCandidate[],
+  image: HTMLImageElement,
+): readonly SrcsetCandidate[] {
+  const widest = widestCandidateWidth(candidates);
   const inline = loadedShape(image);
   if (widest === null || inline === null || inline.width <= widest || !isHttpUrl(image.src)) {
-    return srcset;
+    return candidates;
   }
-  return `${srcset}, ${image.src} ${inline.width}w`;
+  return [...candidates, { url: image.src, descriptor: `${inline.width}w`, width: inline.width }];
 }
 
-export function widestCandidateWidth(srcset: string | null): number | null {
-  const widths = vettedCandidates(srcset)
-    .map(({ width }) => width)
-    .filter((width) => width !== null);
+export function widestCandidateWidth(candidates: readonly SrcsetCandidate[]): number | null {
+  const widths = candidates.map(({ width }) => width).filter((width) => width !== null);
   return widths.length > 0 ? Math.max(...widths) : null;
 }
 

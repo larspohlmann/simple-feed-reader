@@ -9,6 +9,7 @@ import {
   postMediumSlide,
   widestCandidateWidth,
 } from './picture-slide';
+import { vettedCandidates } from './vetted-srcset';
 
 const COLUMN: SlideContext = { columnWidth: 700, proxiedBytes: null };
 
@@ -286,18 +287,16 @@ describe('pictureCaption', () => {
 
 describe('widestCandidateWidth', () => {
   it('reads the largest width descriptor', () => {
-    expect(widestCandidateWidth('https://x.test/b.jpg 1600w, https://x.test/a.jpg 800w')).toBe(
-      1600,
-    );
-  });
-
-  it('ignores a width that vetting drops', () => {
-    expect(widestCandidateWidth('javascript:alert(1) 4000w, https://x.test/a.jpg 800w')).toBe(800);
+    expect(
+      widestCandidateWidth(
+        vettedCandidates('https://x.test/b.jpg 1600w, https://x.test/a.jpg 800w'),
+      ),
+    ).toBe(1600);
   });
 
   it('is null for density candidates or no list', () => {
-    expect(widestCandidateWidth('https://x.test/a.jpg 2x')).toBeNull();
-    expect(widestCandidateWidth(null)).toBeNull();
+    expect(widestCandidateWidth(vettedCandidates('https://x.test/a.jpg 2x'))).toBeNull();
+    expect(widestCandidateWidth(vettedCandidates(null))).toBeNull();
   });
 });
 

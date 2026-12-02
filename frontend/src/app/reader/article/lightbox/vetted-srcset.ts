@@ -1,4 +1,5 @@
 import { isHttpUrl } from '../../../shared/url-host';
+import { ImageRenditionDto } from '../../models';
 
 export interface SrcsetCandidate {
   readonly url: string;
@@ -11,17 +12,27 @@ const ASCII_WHITESPACE = /[\t\n\f\r ]+/;
 const WIDTH_DESCRIPTOR = /^([1-9]\d*)w$/;
 const DENSITY_DESCRIPTOR = /^(?=.*[1-9])\d+(?:\.\d+)?x$/;
 
-/** `data-srcset` cut down to absolute http(s) candidates of one descriptor kind; null when none survives. */
-export function vetSrcset(srcset: string | null): string | null {
-  const kept = vettedCandidates(srcset);
-  if (kept.length === 0) return null;
-  return kept.map(({ url, descriptor }) => `${url} ${descriptor}`).join(', ');
+export function formatSrcset(candidates: readonly SrcsetCandidate[]): string | null {
+  if (candidates.length === 0) return null;
+  return candidates.map(({ url, descriptor }) => `${url} ${descriptor}`).join(', ');
 }
 
+/** `data-srcset` cut down to absolute http(s) candidates of one descriptor kind. */
 export function vettedCandidates(srcset: string | null): SrcsetCandidate[] {
   const candidates = srcsetCandidates(srcset).filter(isSafeCandidate);
   const widths = candidates.filter(({ width }) => width !== null);
   return widths.length > 0 ? widths : candidates;
+}
+
+/** The API's renditions, vetted as `data-srcset` is: one list token of absolute http(s), a whole positive width. */
+export function renditionCandidates(versions: readonly ImageRenditionDto[]): SrcsetCandidate[] {
+  return versions
+    .filter(({ url, width }) => Number.isInteger(width) && width > 0 && isListableUrl(url))
+    .map(({ url, width }) => ({ url, descriptor: `${width}w`, width }));
+}
+
+function isListableUrl(url: string): boolean {
+  return !ASCII_WHITESPACE.test(url) && !url.endsWith(',') && isHttpUrl(url);
 }
 
 /** As the backend's `Srcset`: a comma separates candidates only where it ends a token, since a URL may hold one. */

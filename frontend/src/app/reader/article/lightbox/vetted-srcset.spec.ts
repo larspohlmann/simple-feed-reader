@@ -1,4 +1,6 @@
-import { vetSrcset } from './vetted-srcset';
+import { formatSrcset, renditionCandidates, vettedCandidates } from './vetted-srcset';
+
+const vetSrcset = (srcset: string | null): string | null => formatSrcset(vettedCandidates(srcset));
 
 describe('vetSrcset', () => {
   it('keeps a normal list of width candidates', () => {
@@ -55,5 +57,22 @@ describe('vetSrcset', () => {
     expect(vetSrcset('/relative.jpg 400w')).toBeNull();
     expect(vetSrcset('   ')).toBeNull();
     expect(vetSrcset(null)).toBeNull();
+  });
+});
+
+describe('renditionCandidates', () => {
+  it('keeps the http(s) renditions of a whole positive width that stay one list token', () => {
+    const candidates = renditionCandidates([
+      { url: 'https://x.test/a.jpg', width: 800 },
+      { url: 'https://x.test/a 1.jpg', width: 900 },
+      { url: 'https://x.test/a,', width: 1000 },
+      { url: 'javascript:alert(1)', width: 1200 },
+      { url: 'https://x.test/b.jpg', width: 0 },
+      { url: 'https://x.test/c.jpg', width: 1.5 },
+      { url: 'HTTP://x.test/d.jpg', width: 1600 },
+    ]);
+
+    expect(formatSrcset(candidates)).toBe('https://x.test/a.jpg 800w, HTTP://x.test/d.jpg 1600w');
+    expect(candidates.map(({ width }) => width)).toEqual([800, 1600]);
   });
 });
