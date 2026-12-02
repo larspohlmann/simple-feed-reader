@@ -1,0 +1,37 @@
+<app-overlay-panel cdkTrapFocus fillOnMobile [heading]="'iconPicker.moreTitle' | transloco">
+  <div subheader class="controls">
+    <input
+      type="search"
+      autocomplete="off"
+      [placeholder]="'iconPicker.search' | transloco"
+      [attr.aria-label]="'iconPicker.search' | transloco"
+      [value]="query()"
+      (input)="search($event)"
+    />
+  </div>
+
+  @for (group of groups(); track group.key) {
+    <section>
+      <h3>{{ 'iconPicker.groups.' + group.key | transloco }}</h3>
+      <div class="grid">
+        @for (name of group.icons; track name) {
+          <button
+            type="button"
+            class="tile"
+            [class.on]="name === data.current"
+            [attr.aria-label]="name"
+            [attr.aria-pressed]="name === data.current"
+            (click)="pick(name)"
+          >
+            <app-icon [name]="name" size="lg" />
+            <span class="name">{{ name }}</span>
+          </button>
+        }
+      </div>
+    </section>
+  } @empty {
+    <p class="empty">{{ 'iconPicker.noMatch' | transloco }}</p>
+  }
+
+  <app-button footer (click)="close()">{{ 'dialog.cancel' | transloco }}</app-button>
+</app-overlay-panel>

@@ -2152,7 +2152,11 @@
       "messages": "Messages & calls",
       "moods": "Moods & reactions",
       "time": "Time & alerts"
-    }
+    },
+    "more": "More icons",
+    "moreTitle": "All icons",
+    "search": "Search icons",
+    "noMatch": "No icon name matches this search."
   },
   "searchableSelect": {
     "filter": "Type to filter",

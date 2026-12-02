@@ -795,7 +795,7 @@ Width and max-height are per-consumer and come from `--panel-w` / `--panel-max-h
 set on the consumer's host — not from inputs, so they stay in the stylesheet with
 the rest of the sizing. In use: 400px (confirm), 440px (edit subscription), 460px
 (tag form, and the component default), 520px (add feed), 760px (feed directory
-scope, OPML import), 1040px (discover).
+scope, OPML import, icon overlay), 1040px (discover).
 
 Two further knobs exist, and both are **opt-in and useless apart** (#561):
 `--panel-h` gives the panel a definite height, and `--panel-body-container: size`
@@ -817,7 +817,8 @@ The feed directory scope dialog (#2176) is the third: 760px so its two checklist
 countries and languages, sit side by side as in the agreed mockup; below `bp.$bp-md`
 they stack and the panel stays a card. The OPML import dialog (#2531) is the fourth:
 760px for a checkbox, a title, a host and a tag picker per row, and `fillOnMobile`
-because a file runs to hundreds of rows.
+because a file runs to hundreds of rows. The icon overlay (#2708) is the fifth:
+760px so the tiles run seven or eight to a row, and `fillOnMobile` because it holds 462 tiles.
 
 **Not for:** a non-modal popover or dropdown menu. The panel declares
 `role="dialog" aria-modal="true"`.

@@ -2152,7 +2152,11 @@
       "messages": "Nachrichten & Anrufe",
       "moods": "Stimmungen & Reaktionen",
       "time": "Zeit & Warnungen"
-    }
+    },
+    "more": "Weitere Symbole",
+    "moreTitle": "Alle Symbole",
+    "search": "Symbole suchen",
+    "noMatch": "Kein Symbolname passt zu dieser Suche."
   },
   "searchableSelect": {
     "filter": "Zum Filtern tippen",

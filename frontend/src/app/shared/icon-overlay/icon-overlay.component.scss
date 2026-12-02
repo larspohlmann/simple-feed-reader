@@ -1,0 +1,60 @@
+@use '../../theme/glass-rim';
+
+:host {
+  display: contents;
+
+  --panel-w: 760px;
+}
+
+h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+section:first-child h3 {
+  margin-top: var(--space-0);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-7) * 2), 1fr));
+  gap: var(--space-2);
+}
+
+.tile {
+  @include glass-rim.filled(var(--surface-1), var(--border), control);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.tile.on {
+  --rim-base: var(--accent);
+  --rim-fill: var(--accent-soft);
+
+  color: var(--accent);
+}
+
+.name {
+  font-family: ui-monospace, 'SF Mono', menlo, consolas, monospace;
+  font-size: var(--fs-2xs);
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+.empty {
+  margin: var(--space-4) 0;
+  text-align: center;
+  color: var(--text-muted);
+}

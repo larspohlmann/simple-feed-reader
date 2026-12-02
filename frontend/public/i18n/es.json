@@ -2152,7 +2152,11 @@
       "messages": "Mensajes y llamadas",
       "moods": "Estados de ánimo y reacciones",
       "time": "Tiempo y alertas"
-    }
+    },
+    "more": "Más iconos",
+    "moreTitle": "Todos los iconos",
+    "search": "Buscar iconos",
+    "noMatch": "Ningún nombre de icono coincide con esta búsqueda."
   },
   "searchableSelect": {
     "filter": "Escribe para filtrar",
