@@ -6,6 +6,23 @@ describe('tag choices', () => {
     for (const color of TAG_COLORS) expect(color).toMatch(/^#[0-9a-fA-F]{6}$/);
   });
 
+  it('offers twenty colours: the first ten, then a second row, all distinct', () => {
+    expect(TAG_COLORS.slice(10)).toEqual([
+      '#2f6b4f',
+      '#34507a',
+      '#7d8a3a',
+      '#b5952a',
+      '#9e3550',
+      '#5d5fb3',
+      '#7a5a44',
+      '#d4762c',
+      '#3a8fc9',
+      '#c2577f',
+    ]);
+    expect(TAG_COLORS[0]).toBe('#3f8676');
+    expect(new Set(TAG_COLORS).size).toBe(TAG_COLORS.length);
+  });
+
   it('every icon is a Material Symbol name the backend accepts', () => {
     expect(TAG_ICONS.length).toBeGreaterThan(0);
     for (const index of TAG_ICONS) expect(index).toMatch(/^[a-z0-9_]+$/);

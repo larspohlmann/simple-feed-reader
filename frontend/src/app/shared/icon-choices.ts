@@ -15,6 +15,16 @@ export const TAG_COLORS: string[] = [
   '#b06a4f', // clay
   '#4c8ca3', // cyan
   '#a34c7a', // magenta
+  '#2f6b4f', // forest
+  '#34507a', // navy
+  '#7d8a3a', // olive
+  '#b5952a', // mustard
+  '#9e3550', // crimson
+  '#5d5fb3', // indigo
+  '#7a5a44', // brown
+  '#d4762c', // orange
+  '#3a8fc9', // sky
+  '#c2577f', // pink
 ];
 
 // The picker's two-row shortlist of outlined Material Symbol names; the overlay

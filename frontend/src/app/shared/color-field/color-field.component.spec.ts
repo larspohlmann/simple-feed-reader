@@ -19,6 +19,16 @@ describe('ColorFieldComponent', () => {
     expect(element.querySelectorAll('.swatch').length).toBe(TAG_COLORS.length);
   });
 
+  it('keeps the swatches in one presets row, apart from the picker and clear button', async () => {
+    const element: HTMLElement = (await mount()).nativeElement;
+    const presets = element.querySelectorAll('.presets');
+    expect(presets).toHaveLength(1);
+    expect(presets[0].querySelectorAll('.swatch')).toHaveLength(TAG_COLORS.length);
+    expect(presets[0].querySelector('.picker, .clear')).toBeNull();
+    expect(element.querySelector('.picker')).not.toBeNull();
+    expect(element.querySelector('.clear')).not.toBeNull();
+  });
+
   it('marks the swatch matching the current value', async () => {
     const element: HTMLElement = (await mount(TAG_COLORS[0])).nativeElement;
     expect(element.querySelector('.swatch.on')).not.toBeNull();
