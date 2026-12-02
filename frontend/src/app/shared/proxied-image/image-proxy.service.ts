@@ -7,12 +7,18 @@ export type ProxyOutcome = 'recovered' | 'failed' | 'superseded';
 
 const MAX_IN_FLIGHT = 4;
 
+interface RecoveredImage {
+  readonly objectUrl: string;
+  readonly bytes: Blob;
+}
+
 /** Retries an image the browser could not load direct through the backend proxy (#475). */
 @Injectable({ providedIn: 'root' })
 export class ImageProxyService {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE_URL);
   private readonly tried = new WeakMap<HTMLImageElement, string>();
+  private readonly recovered = new WeakMap<HTMLImageElement, RecoveredImage>();
   private inFlight = 0;
   private readonly waiting: (() => void)[] = [];
 
@@ -29,8 +35,16 @@ export class ImageProxyService {
     }
     if (shows(image) !== source) return 'superseded';
     if (!bytes) return 'failed';
-    swapIn(image, URL.createObjectURL(bytes));
+    const objectUrl = URL.createObjectURL(bytes);
+    swapIn(image, objectUrl);
+    this.recovered.set(image, { objectUrl, bytes });
     return 'recovered';
+  }
+
+  /** The bytes `recover()` swapped in while the image still shows them; the object URL itself is revoked on load. */
+  recoveredBytes(image: HTMLImageElement): Blob | null {
+    const recovered = this.recovered.get(image);
+    return recovered && image.getAttribute('src') === recovered.objectUrl ? recovered.bytes : null;
   }
 
   private async fetchWhileShowing(image: HTMLImageElement, source: string): Promise<Blob | null> {

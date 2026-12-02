@@ -56,6 +56,36 @@ describe('ImageProxyService', () => {
     expect(img.src).toBe('blob:https://app.test/7f3');
   });
 
+  it('keeps the bytes of a recovered image', async () => {
+    const img = image(IMAGE);
+    const bytes = new Blob(['png']);
+    const recovered = service.recover(img);
+    http.expectOne(() => true).flush(bytes);
+    await recovered;
+
+    expect(service.recoveredBytes(img)).toBe(bytes);
+  });
+
+  it('keeps nothing for a failed recovery', async () => {
+    const img = image(IMAGE);
+    const recovered = service.recover(img);
+    http.expectOne(() => true).flush(new Blob(['{}']), { status: 404, statusText: 'Not Found' });
+    await recovered;
+
+    expect(service.recoveredBytes(img)).toBeNull();
+  });
+
+  it('forgets the recovered bytes once the image shows another source', async () => {
+    const img = image(IMAGE);
+    const recovered = service.recover(img);
+    http.expectOne(() => true).flush(new Blob(['png']));
+    await recovered;
+
+    img.src = 'https://www.oxmoxhh.de/other.png';
+
+    expect(service.recoveredBytes(img)).toBeNull();
+  });
+
   it('releases the object URL once the swapped image has loaded', async () => {
     const img = image(IMAGE);
     const recovered = service.recover(img);
