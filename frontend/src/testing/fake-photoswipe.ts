@@ -1,9 +1,13 @@
+import { NgZone } from '@angular/core';
 import type PhotoSwipe from 'photoswipe';
 import type { PhotoSwipeOptions, SlideData, UIElementData } from 'photoswipe';
 
 type Handler = (event: unknown) => void;
 
 export interface FakeSlide {
+  readonly index: number;
+  readonly pan: { readonly x: number; readonly y: number };
+  readonly height: number;
   readonly currZoomLevel: number;
   readonly zoomLevels: { readonly initial: number };
   readonly content: { readonly element: HTMLElement | undefined };
@@ -17,13 +21,18 @@ export class FakePhotoSwipe {
   readonly registered: UIElementData[] = [];
   readonly uiElements = new Map<string, HTMLElement>();
   readonly ui = { registerElement: (data: UIElementData) => this.registered.push(data) };
-  readonly init = jest.fn(() => this.initialise());
-  readonly close = jest.fn();
+  readonly angularZoneAt = new Map<string, boolean>();
+  readonly init = jest.fn(() => {
+    this.angularZoneAt.set('init', NgZone.isInAngularZone());
+    return this.initialise();
+  });
+  readonly close = jest.fn(() => this.angularZoneAt.set('close', NgZone.isInAngularZone()));
   readonly refreshSlideContent = jest.fn();
   currIndex: number;
   currSlide: FakeSlide | undefined = undefined;
 
   constructor(readonly options: PhotoSwipeOptions) {
+    this.angularZoneAt.set('construct', NgZone.isInAngularZone());
     this.currIndex = options.index ?? 0;
     FakePhotoSwipe.instances.push(this);
   }

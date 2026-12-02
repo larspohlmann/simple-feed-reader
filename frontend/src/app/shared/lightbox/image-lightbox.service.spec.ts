@@ -1,3 +1,4 @@
+import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import en from '../../../../public/i18n/en.json';
 import { FakePhotoSwipe } from '../../../testing/fake-photoswipe';
@@ -281,6 +282,46 @@ describe('ImageLightbox', () => {
       expect(photoSwipe.slideData()[0]).toMatchObject({ width: 800, height: 600 });
       expect(photoSwipe.refreshSlideContent).not.toHaveBeenCalled();
     });
+  });
+
+  it('corrects a slide PhotoSwipe preloaded once it becomes current', async () => {
+    await lightbox.open(
+      galleryOf([slide(), slide(), slide({ sizeKnown: false, width: 800, height: 600 })]),
+    );
+    const photoSwipe = FakePhotoSwipe.latest();
+    photoSwipe.currIndex = 2;
+    photoSwipe.currSlide = {
+      index: 2,
+      pan: { x: 0, y: 0 },
+      height: 600,
+      currZoomLevel: 1,
+      zoomLevels: { initial: 1 },
+      content: { element: loadedImage(1600, 900) },
+    };
+
+    photoSwipe.dispatch('change');
+    photoSwipe.dispatch('change');
+
+    expect(photoSwipe.slideData()[2]).toMatchObject({ width: 1600, height: 900 });
+    expect(photoSwipe.refreshSlideContent).toHaveBeenCalledTimes(1);
+    expect(photoSwipe.refreshSlideContent).toHaveBeenCalledWith(2);
+  });
+
+  it('runs PhotoSwipe outside the Angular zone', async () => {
+    const zone = TestBed.inject(NgZone);
+    expect(zone.run(() => NgZone.isInAngularZone())).toBe(true);
+
+    await zone.run(() => lightbox.open(galleryOf([slide()])));
+    const first = FakePhotoSwipe.latest();
+    const second = await zone.run(() => lightbox.open(galleryOf([slide()])));
+    zone.run(() => second.close());
+
+    expect(Object.fromEntries(first.angularZoneAt)).toEqual({
+      construct: false,
+      init: false,
+      close: false,
+    });
+    expect(FakePhotoSwipe.latest().angularZoneAt.get('close')).toBe(false);
   });
 
   it('returns focus to the opening picture on destroy', async () => {

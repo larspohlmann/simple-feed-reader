@@ -56,14 +56,14 @@ function fillCaption(element: HTMLElement, caption: LightboxCaption | null): voi
 
 function positionCaption(element: HTMLElement, photoSwipe: PhotoSwipe): void {
   const slide = photoSwipe.currSlide;
-  const image = slide?.content.element;
-  if (slide === undefined || image === undefined) {
+  if (slide === undefined) {
     return;
   }
   // Measured unhidden: a hidden caption has no height, and would claim room it does not fit.
   element.classList.remove('hidden', 'overlay');
   const placement = placeCaption({
-    imageBottom: image.getBoundingClientRect().bottom,
+    // From geometry, not the <img> rect: Safari appends the image only after decode().
+    imageBottom: slide.pan.y + slide.height * slide.currZoomLevel,
     viewportHeight: window.innerHeight,
     captionHeight: element.offsetHeight,
     zoomedPastFit: slide.currZoomLevel > slide.zoomLevels.initial,

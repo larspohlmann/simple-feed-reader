@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, NgZone } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import type PhotoSwipe from 'photoswipe';
 import type { PhotoSwipeOptions, SlideData } from 'photoswipe';
@@ -14,28 +14,41 @@ interface OpenLightbox {
   readonly gallery: LightboxGallery;
   readonly dataSource: SlideData[];
   readonly objectUrls: readonly string[];
+  readonly correctedSlides: Set<number>;
 }
 
 @Injectable({ providedIn: 'root' })
 export class ImageLightbox {
   private readonly loader = inject(PHOTOSWIPE_LOADER);
   private readonly transloco = inject(TranslocoService);
+  private readonly zone = inject(NgZone);
   private photoSwipeClass: Promise<typeof PhotoSwipe> | null = null;
   private current: PhotoSwipe | null = null;
 
   async open(gallery: LightboxGallery): Promise<LightboxSession> {
     gallery.slides.forEach(requireWebSource);
     const PhotoSwipeClass = await this.loadPhotoSwipe();
+    const photoSwipe = this.zone.runOutsideAngular(() => this.start(PhotoSwipeClass, gallery));
+    return { close: () => this.closeIfCurrent(photoSwipe) };
+  }
+
+  private start(PhotoSwipeClass: typeof PhotoSwipe, gallery: LightboxGallery): PhotoSwipe {
     const objectUrls: string[] = [];
     const dataSource = gallery.slides.map((slide) => toSlideData(slide, objectUrls));
     const photoSwipe = new PhotoSwipeClass(this.buildOptions(gallery, dataSource));
-    const lightbox = { photoSwipe, gallery, dataSource, objectUrls };
+    const lightbox = {
+      photoSwipe,
+      gallery,
+      dataSource,
+      objectUrls,
+      correctedSlides: new Set<number>(),
+    };
     this.supersede(photoSwipe);
     this.registerElements(lightbox);
     this.correctPlaceholderSizes(lightbox);
     photoSwipe.on('destroy', () => this.release(lightbox));
     photoSwipe.init();
-    return { close: () => this.closeIfCurrent(photoSwipe) };
+    return photoSwipe;
   }
 
   private loadPhotoSwipe(): Promise<typeof PhotoSwipe> {
@@ -54,7 +67,7 @@ export class ImageLightbox {
 
   private closeIfCurrent(photoSwipe: PhotoSwipe): void {
     if (this.current === photoSwipe) {
-      photoSwipe.close();
+      this.zone.runOutsideAngular(() => photoSwipe.close());
     }
   }
 
@@ -88,21 +101,32 @@ export class ImageLightbox {
     registerCaptionElement(photoSwipe, (index) => gallery.slides[index]?.caption ?? null);
   }
 
-  private correctPlaceholderSizes({ photoSwipe, gallery, dataSource }: OpenLightbox): void {
-    const corrected = new Set<number>();
-    photoSwipe.on('loadComplete', ({ content }) => {
-      const slide = gallery.slides[content.index];
-      const image = content.element;
-      if (slide?.sizeKnown !== false || corrected.has(content.index)) {
-        return;
+  private correctPlaceholderSizes(lightbox: OpenLightbox): void {
+    const { photoSwipe } = lightbox;
+    photoSwipe.on('loadComplete', ({ content }) =>
+      this.correctSize(lightbox, content.index, content.element),
+    );
+    // A slide PhotoSwipe preloaded before it had one fires no loadComplete when it becomes current.
+    photoSwipe.on('change', () => {
+      const slide = photoSwipe.currSlide;
+      if (slide !== undefined) {
+        this.correctSize(lightbox, slide.index, slide.content.element);
       }
-      if (!(image instanceof HTMLImageElement) || image.naturalWidth === 0) {
-        return;
-      }
-      corrected.add(content.index);
-      dataSource[content.index] = { ...dataSource[content.index], ...loadedSize(slide, image) };
-      photoSwipe.refreshSlideContent(content.index);
     });
+  }
+
+  private correctSize(lightbox: OpenLightbox, index: number, image: HTMLElement | undefined): void {
+    const { photoSwipe, gallery, dataSource, correctedSlides } = lightbox;
+    const slide = gallery.slides[index];
+    if (slide?.sizeKnown !== false || correctedSlides.has(index)) {
+      return;
+    }
+    if (!(image instanceof HTMLImageElement) || image.naturalWidth === 0) {
+      return;
+    }
+    correctedSlides.add(index);
+    dataSource[index] = { ...dataSource[index], ...loadedSize(slide, image) };
+    photoSwipe.refreshSlideContent(index);
   }
 
   private release({ photoSwipe, gallery, objectUrls }: OpenLightbox): void {
