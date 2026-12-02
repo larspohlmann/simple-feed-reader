@@ -87,7 +87,7 @@ describe('picker icons', () => {
 Run (repo root): `docker compose exec -T frontend npm test -- src/app/shared/icon-choices.spec.ts`
 Expected: FAIL, `ICON_GROUPS` is not exported.
 
-- [ ] **Step 3: Cut `TAG_ICONS` to the 17** of the Global Constraints, dropping its theme comments, and rewrite its header comment to say it is the picker's two-row shortlist and the overlay (`ICON_GROUPS`) holds the rest. Add `ICON_GROUPS`** with the 16 groups from the spec's "The 16 groups" section, same order, icons copied verbatim. Keys in spec order: general, reading, media, tech, energy, work, society, health, food, sport, travel, nature, home, messages, moods, time.
+- [ ] **Step 3: Cut `TAG_ICONS` to the 17** of the Global Constraints, dropping its theme comments, and rewrite its header comment to say it is the picker's two-row shortlist and the overlay (`ICON_GROUPS`) holds the rest. Then add `ICON_GROUPS` with the 16 groups from the spec's "The 16 groups" section, same order, icons copied verbatim. Keys in spec order: general, reading, media, tech, energy, work, society, health, food, sport, travel, nature, home, messages, moods, time.
 
 - [ ] **Step 4: Add the 16 headings** under `iconPicker.groups` in all four dictionaries. English values are the spec's group names verbatim (`"general": "Labels & general"`, … `"time": "Time & alerts"`); write de/fr/es in the app's existing tone (German uses `Symbol` for icon, as `iconPicker.choose` does).
 
