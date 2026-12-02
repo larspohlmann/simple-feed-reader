@@ -52,7 +52,7 @@ describe('ArticleBodyPictures', () => {
       ],
     });
     lightbox = TestBed.inject(ArticleLightbox);
-    openArticleAt = jest.spyOn(lightbox, 'openArticleAt').mockResolvedValue();
+    openArticleAt = jest.spyOn(lightbox, 'openArticleAt').mockReturnValue(true);
     forgetBody = jest.spyOn(lightbox, 'forgetBody');
     pictures = new ArticleBodyPictures(lightbox, () => 'Enlarge image');
   });
@@ -121,6 +121,59 @@ describe('ArticleBodyPictures', () => {
 
     expect(event.defaultPrevented).toBe(true);
     expect(openArticleAt).toHaveBeenCalledWith(image);
+  });
+
+  it('takes an image-file link out of the tab order while its picture is marked', () => {
+    const host = mountBody(`<a href="https://x.test/a-full.jpg" tabindex="3">${PICTURE}</a>`);
+    const link = host.querySelector('a')!;
+    expect(link.getAttribute('tabindex')).toBe('-1');
+
+    pictures.release();
+
+    expect(link.getAttribute('tabindex')).toBe('3');
+  });
+
+  it('gives the link its tab stop back once its picture proves small', () => {
+    const host = mountBody(`<a href="https://x.test/a-full.jpg">${PICTURE}</a>`, unloaded);
+    const link = host.querySelector('a')!;
+    expect(link.getAttribute('tabindex')).toBe('-1');
+
+    loaded(host.querySelector('img')!, 32).classList.remove('reader-fill');
+    host.querySelector('img')!.dispatchEvent(new Event('load'));
+
+    expect(link.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('opens the picture an image-file link wraps when the link is clicked', () => {
+    const host = mountBody(`<a href="https://x.test/a-full.jpg">${PICTURE}</a>`);
+
+    const event = click(host.querySelector('a')!);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(openArticleAt).toHaveBeenCalledWith(host.querySelector('img'));
+  });
+
+  it('lets a click through when the picture is in no gallery', () => {
+    const image = mountBody(`<a href="https://x.test/a-full.jpg">${PICTURE}</a>`).querySelector(
+      'img',
+    )!;
+    openArticleAt.mockReturnValue(false);
+
+    const event = click(image);
+
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('unmarks a picture that breaks, and marks it again once it loads', () => {
+    const image = mountBody(PICTURE).querySelector('img')!;
+
+    Object.defineProperty(image, 'naturalWidth', { configurable: true, value: 0 });
+    image.dispatchEvent(new Event('error'));
+    expect(image.classList).not.toContain('lightbox-picture');
+    expect(image.hasAttribute('tabindex')).toBe(false);
+
+    loaded(image).dispatchEvent(new Event('load'));
+    expect(image.classList).toContain('lightbox-picture');
   });
 
   it('leaves a picture that links to a page alone', () => {

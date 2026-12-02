@@ -33,6 +33,10 @@ function leadImage(url = 'https://x.test/lead.jpg'): HTMLImageElement {
   return image;
 }
 
+function settle(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve));
+}
+
 describe('ArticleLightbox', () => {
   let galleries: LightboxGallery[];
   let sessions: { close: jest.Mock }[];
@@ -77,7 +81,8 @@ describe('ArticleLightbox', () => {
     lightbox.showLead(leadImage(), []);
     lightbox.showBody(host);
 
-    await lightbox.openArticleAt(host.querySelectorAll('img')[1]);
+    lightbox.openArticleAt(host.querySelectorAll('img')[1]);
+    await settle();
 
     expect(galleries).toHaveLength(1);
     expect(galleries[0].slides).toHaveLength(3);
@@ -94,7 +99,8 @@ describe('ArticleLightbox', () => {
     const host = loadedBody(BODY);
     lightbox.showBody(host);
 
-    await lightbox.openArticleAt(host.querySelectorAll('img')[1]);
+    lightbox.openArticleAt(host.querySelectorAll('img')[1]);
+    await settle();
 
     expect(galleries[0].slides).toHaveLength(2);
     expect(galleries[0].index).toBe(1);
@@ -107,7 +113,8 @@ describe('ArticleLightbox', () => {
     lead.remove();
     lightbox.showBody(host);
 
-    await lightbox.openArticleAt(host.querySelector('img')!);
+    lightbox.openArticleAt(host.querySelector('img')!);
+    await settle();
 
     expect(galleries[0].slides).toHaveLength(2);
     expect(galleries[0].index).toBe(0);
@@ -119,7 +126,8 @@ describe('ArticleLightbox', () => {
     lightbox.showLead(lead, []);
     lightbox.showBody(host);
 
-    await lightbox.openArticleAt(lead);
+    lightbox.openArticleAt(lead);
+    await settle();
 
     expect(galleries[0].slides).toHaveLength(1);
     expect(galleries[0].index).toBe(0);
@@ -131,7 +139,8 @@ describe('ArticleLightbox', () => {
     recoveredBytes.mockReturnValue(bytes);
     lightbox.showBody(host);
 
-    await lightbox.openArticleAt(host.querySelector('img')!);
+    lightbox.openArticleAt(host.querySelector('img')!);
+    await settle();
 
     expect(galleries[0].slides[0].src).toBe(bytes);
   });
@@ -144,8 +153,8 @@ describe('ArticleLightbox', () => {
     lightbox.showBody(host);
     const [gone, kept] = Array.from(host.querySelectorAll('img'));
 
-    await lightbox.openArticleAt(gone);
-    await lightbox.openArticleAt(kept);
+    expect(lightbox.openArticleAt(gone)).toBe(false);
+    expect(lightbox.openArticleAt(kept)).toBe(true);
 
     expect(galleries).toHaveLength(1);
     expect(galleries[0].slides.map(({ src }) => src)).toEqual(['https://x.test/b.jpg']);
@@ -157,7 +166,8 @@ describe('ArticleLightbox', () => {
     lightbox.showLead(leadImage('data:image/png;base64,AAAA'), []);
     lightbox.showBody(host);
 
-    await lightbox.openArticleAt(host.querySelector('img')!);
+    lightbox.openArticleAt(host.querySelector('img')!);
+    await settle();
 
     expect(galleries[0].slides).toHaveLength(2);
   });
@@ -165,8 +175,7 @@ describe('ArticleLightbox', () => {
   it('opens nothing before a body is shown', async () => {
     const host = loadedBody(BODY);
 
-    await lightbox.openArticleAt(host.querySelector('img')!);
-
+    expect(lightbox.openArticleAt(host.querySelector('img')!)).toBe(false);
     expect(galleries).toEqual([]);
   });
 
@@ -191,7 +200,8 @@ describe('ArticleLightbox', () => {
   it('closes the open lightbox when the body is forgotten', async () => {
     const host = loadedBody(BODY);
     lightbox.showBody(host);
-    await lightbox.openArticleAt(host.querySelector('img')!);
+    lightbox.openArticleAt(host.querySelector('img')!);
+    await settle();
 
     lightbox.forgetBody(host);
 
@@ -212,18 +222,51 @@ describe('ArticleLightbox', () => {
   it('closes a lightbox that opens after its body was forgotten', async () => {
     const host = loadedBody(BODY);
     lightbox.showBody(host);
-    const opening = lightbox.openArticleAt(host.querySelector('img')!);
+    lightbox.openArticleAt(host.querySelector('img')!);
 
     lightbox.forgetBody(host);
-    await opening;
+    await settle();
 
     expect(sessions[0].close).toHaveBeenCalled();
+  });
+
+  it('closes a lightbox that opens after its body re-rendered into the same host', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+    lightbox.openArticleAt(host.querySelector('img')!);
+
+    lightbox.forgetBody(host);
+    lightbox.showBody(host);
+    await settle();
+
+    expect(sessions[0].close).toHaveBeenCalled();
+  });
+
+  it('keeps a lightbox open that its own render opened', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+
+    expect(lightbox.openArticleAt(host.querySelector('img')!)).toBe(true);
+    await settle();
+
+    expect(sessions[0].close).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing for a picture that broke', () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+    const broken = host.querySelector('img')!;
+    Object.defineProperty(broken, 'naturalWidth', { value: 0 });
+
+    expect(lightbox.openArticleAt(broken)).toBe(false);
+    expect(galleries).toEqual([]);
   });
 
   it('closes it when the article view goes', async () => {
     const host = loadedBody(BODY);
     lightbox.showBody(host);
-    await lightbox.openArticleAt(host.querySelector('img')!);
+    lightbox.openArticleAt(host.querySelector('img')!);
+    await settle();
 
     injector.destroy();
 
@@ -233,10 +276,10 @@ describe('ArticleLightbox', () => {
   it('closes a lightbox that opens after the article view went', async () => {
     const host = loadedBody(BODY);
     lightbox.showBody(host);
-    const opening = lightbox.openArticleAt(host.querySelector('img')!);
+    lightbox.openArticleAt(host.querySelector('img')!);
 
     injector.destroy();
-    await opening;
+    await settle();
 
     expect(sessions[0].close).toHaveBeenCalled();
   });

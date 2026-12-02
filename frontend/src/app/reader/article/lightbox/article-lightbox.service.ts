@@ -17,19 +17,21 @@ interface ShownLead {
   readonly versions: readonly ImageRenditionDto[];
 }
 
-interface OpenGallery {
-  readonly session: LightboxSession;
-  /** The body the gallery was built from; null for a post-media block, which outlives it. */
-  readonly body: HTMLElement | null;
+interface ShownBody {
+  readonly host: HTMLElement;
 }
 
-/** One per article view: its pictures open as one gallery, and close with the body they came from. */
+interface OpenGallery {
+  readonly session: LightboxSession;
+  readonly body: ShownBody | null;
+}
+
 @Injectable()
 export class ArticleLightbox extends PostMediaLightbox {
   private readonly lightbox = inject(ImageLightbox);
   private readonly imageProxy = inject(ImageProxyService);
   private lead: ShownLead | null = null;
-  private body: HTMLElement | null = null;
+  private body: ShownBody | null = null;
   private open: OpenGallery | null = null;
   private destroyed = false;
 
@@ -46,22 +48,24 @@ export class ArticleLightbox extends PostMediaLightbox {
   }
 
   showBody(host: HTMLElement): void {
-    this.body = host;
+    this.body = { host };
   }
 
   forgetBody(host: HTMLElement): void {
-    if (this.body === host) this.body = null;
-    if (this.open?.body !== host) return;
+    if (this.body?.host === host) this.body = null;
+    if (this.open?.body?.host !== host) return;
     this.open.session.close();
     this.open = null;
   }
 
-  async openArticleAt(picture: HTMLImageElement): Promise<void> {
+  /** False when the picture is in no gallery, so its click keeps its default. */
+  openArticleAt(picture: HTMLImageElement): boolean {
     const body = this.body;
-    if (body === null) return;
-    const gallery = galleryAt(this.buildArticleSlides(body), picture);
-    if (gallery === null) return;
-    this.keep({ session: await this.lightbox.open(gallery), body });
+    if (body === null) return false;
+    const gallery = galleryAt(this.buildArticleSlides(body.host), picture);
+    if (gallery === null) return false;
+    void this.openGallery(gallery, body);
+    return true;
   }
 
   async openPostMedia(
@@ -74,7 +78,11 @@ export class ArticleLightbox extends PostMediaLightbox {
       .map((image, position) => postMediumSlide(image, media[position], this.proxiedBytes(image)));
     const gallery = galleryAt(slides.filter(isOpenable), images[index]);
     if (gallery === null) return;
-    this.keep({ session: await this.lightbox.open(gallery), body: null });
+    await this.openGallery(gallery, null);
+  }
+
+  private async openGallery(gallery: LightboxGallery, body: ShownBody | null): Promise<void> {
+    this.keep({ session: await this.lightbox.open(gallery), body });
   }
 
   private buildArticleSlides(body: HTMLElement): LightboxSlide[] {
@@ -95,7 +103,7 @@ export class ArticleLightbox extends PostMediaLightbox {
     return this.imageProxy.recoveredBytes(image);
   }
 
-  /** A gallery that opened after its body or the view went is closed at once. */
+  /** A re-render shows the same host again, so only the render's own token proves a gallery current. */
   private keep(opened: OpenGallery): void {
     const stale = opened.body !== null && opened.body !== this.body;
     if (this.destroyed || stale) {
