@@ -1,13 +1,11 @@
 import { test, expect, Page } from '@playwright/test';
 import { signInWithLayout } from './support/auth';
+import { sizedSvg } from './support/images';
 import { entryWire, stubOneArticle } from './support/reader';
 
 const DESKTOP = { width: 1280, height: 800 };
 const TITLE = 'Entry with pictures';
 const IMAGE_HOST = 'https://images.example.invalid';
-
-const svg = (fill: string, width: number, height: number) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="${fill}"/></svg>`;
 
 const BODY = [
   `<figure><img alt="" src="${IMAGE_HOST}/first.svg" data-srcset="${IMAGE_HOST}/first-2400.svg 2400w"><figcaption>First caption</figcaption></figure>`,
@@ -30,11 +28,11 @@ const entry = entryWire({
 
 async function stubImages(page: Page): Promise<void> {
   const images: Record<string, string> = {
-    'first.svg': svg('red', 1200, 600),
-    'first-2400.svg': svg('red', 2400, 1200),
-    'second.svg': svg('blue', 1200, 600),
-    'icon.svg': svg('green', 40, 40),
-    'post.svg': svg('orange', 1200, 800),
+    'first.svg': sizedSvg('red', 1200, 600),
+    'first-2400.svg': sizedSvg('red', 2400, 1200),
+    'second.svg': sizedSvg('blue', 1200, 600),
+    'icon.svg': sizedSvg('green', 40, 40),
+    'post.svg': sizedSvg('orange', 1200, 800),
   };
   await page.route(`${IMAGE_HOST}/**`, (route) => {
     const name = new URL(route.request().url()).pathname.slice(1);
