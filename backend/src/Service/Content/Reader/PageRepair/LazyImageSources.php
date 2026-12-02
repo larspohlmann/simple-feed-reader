@@ -21,9 +21,6 @@ final readonly class LazyImageSources implements PageRepairInterface
     /** Attributes holding a single URL, in the order publishers prefer them. */
     private const array URL_ATTRIBUTES = ['data-lazy-src', 'data-src', 'data-original'];
 
-    /** Attributes holding a candidate list; the first entry is taken. */
-    private const array SRCSET_ATTRIBUTES = ['data-lazy-srcset', 'data-srcset', 'srcset'];
-
     public function __construct(private PictureSources $pictureSources)
     {
     }
@@ -151,7 +148,7 @@ final readonly class LazyImageSources implements PageRepairInterface
             }
         }
 
-        foreach (self::SRCSET_ATTRIBUTES as $attribute) {
+        foreach (Srcset::LIST_ATTRIBUTES as $attribute) {
             $candidate = $this->usableSrcsetHead($image->getAttribute($attribute) ?? '');
             if ($candidate !== null) {
                 return $candidate;

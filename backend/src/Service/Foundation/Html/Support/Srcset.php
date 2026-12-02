@@ -13,6 +13,9 @@ use App\Service\Foundation\Html\Model\SrcsetCandidateModel;
  */
 final class Srcset
 {
+    /** Attributes holding a candidate list, in the order publishers prefer them. */
+    public const array LIST_ATTRIBUTES = ['data-lazy-srcset', 'data-srcset', 'srcset'];
+
     /** The only descriptor that states a pixel width; `2x` states a density. */
     private const string WIDTH_DESCRIPTOR = '/^(\d+)w$/';
 
