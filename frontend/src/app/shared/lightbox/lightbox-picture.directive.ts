@@ -1,4 +1,4 @@
-import { Directive, input, output } from '@angular/core';
+import { Directive, ElementRef, inject, input, output } from '@angular/core';
 import { translateSignal } from '@jsverse/transloco';
 import { ENLARGEABLE_ROLE, ENLARGEABLE_TABINDEX } from './enlargeable-picture';
 
@@ -18,6 +18,7 @@ import { ENLARGEABLE_ROLE, ENLARGEABLE_TABINDEX } from './enlargeable-picture';
 })
 export class LightboxPictureDirective {
   readonly enabled = input.required<boolean>({ alias: 'appLightboxPicture' });
+  readonly image = inject<ElementRef<HTMLImageElement>>(ElementRef).nativeElement;
   /** The host decides whether the event's default and propagation stop. */
   readonly enlarge = output<Event>();
 
