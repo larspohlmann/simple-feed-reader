@@ -191,6 +191,7 @@ export function oneFeedJson(
 }
 
 export async function stubOneArticle(page: Page, entry: EntryDto, body: string): Promise<void> {
+  await page.route('**/api/entries/mark-read-batch', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/entries/*/reader', async (route) =>
     route.fulfill({ status: 200, json: readerFailedJson() }),
   );
