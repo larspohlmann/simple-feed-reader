@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { Observable } from 'rxjs';
 import { EntryDto, ReaderContent, ReaderFailure } from '../../models';
 import { EntryBodyService } from './entry-body.service';
+import { escapeHtml } from '../../../shared/escape-html';
 import { ReaderContentService } from './reader-content.service';
 import { ReaderLoad, ReaderLoadOutcome } from './reader-load';
 import { ReaderModeService } from './reader-mode.service';
@@ -103,7 +104,7 @@ export class ArticleSource {
     if (this.readerMode.mode() === 'reader' && article) return article.contentHtml;
     // The summary renders at once; the body (once the store fetches it)
     // replaces it in place, and a failed fetch leaves the summary standing.
-    return this.feedBodyHtml() ?? this.entry().summary ?? '';
+    return this.feedBodyHtml() ?? escapeHtml(this.entry().summary ?? '');
   });
 
   /** The post's own media still to show under its body, once the body settled (#1656). */

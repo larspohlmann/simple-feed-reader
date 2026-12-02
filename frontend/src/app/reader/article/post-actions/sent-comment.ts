@@ -1,5 +1,6 @@
 import { EntryCommentDto, EntryCommentPostDto } from '../../entry-comment';
 import { SentPost } from '../../social/composer/composed-post';
+import { escapeHtml } from '../../../shared/escape-html';
 
 /** The stand-in for a reply the network did not show yet, until its thread includes it. */
 export function sentComment(sent: SentPost, publishedAt: Date): EntryCommentDto {
@@ -45,14 +46,6 @@ function paragraphsOf(text: string): string {
   return text
     .trim()
     .split(/\n{2,}/)
-    .map((paragraph) => `<p>${escaped(paragraph).replace(/\n/g, '<br>')}</p>`)
+    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, '<br>')}</p>`)
     .join('');
-}
-
-function escaped(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }

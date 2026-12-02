@@ -38,6 +38,24 @@ describe('ArticleSource chapters', () => {
     expect(sourceWith({ status: 'loading' }).chapters()).toEqual([]);
   });
 
+  it('shows the plain-text summary as text while the body loads, never as markup', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        ArticleSource,
+        { provide: ReaderContentService, useValue: { load: () => NEVER } },
+        {
+          provide: ReaderModeService,
+          useValue: { mode: () => 'original', reset: jest.fn(), setOriginalOnly: jest.fn() },
+        },
+        { provide: EntryBodyService, useValue: { body: () => signal({ status: 'loading' }) } },
+      ],
+    });
+    const source = TestBed.inject(ArticleSource);
+    source.show(anEntry({ id: 1, summary: '<img src=x onerror=alert(1)> & more' }));
+
+    expect(source.displayHtml()).toBe('&lt;img src=x onerror=alert(1)&gt; &amp; more');
+  });
+
   describe('transcript', () => {
     const transcript: TranscriptDto = {
       language: 'en',
