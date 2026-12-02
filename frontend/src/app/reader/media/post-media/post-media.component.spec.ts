@@ -7,6 +7,7 @@ import { VideoAutoplayPlayer } from '../autoplay/video-autoplay-player';
 import { UnlockedVideoElements } from '../autoplay/unlocked-video-elements';
 import { fakeNearViewportMedia } from '../../../../testing/near-viewport-media-testing';
 import { fakeHls, firstPlay, resetFakeHls, startPlaying } from '../../../../testing/hls-testing';
+import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 
 jest.mock('hls.js', () => jest.requireActual('../../../../testing/hls-testing').fakeHlsModule);
@@ -404,5 +405,105 @@ describe('PostMediaComponent near the viewport', () => {
 
     expect(() => clientOf(video).approach()).not.toThrow();
     await Promise.resolve();
+  });
+});
+
+describe('PostMediaComponent in the article view', () => {
+  const openPostMedia = jest.fn().mockResolvedValue(undefined);
+  const stillA = image(1);
+  const stillB = image(2);
+
+  beforeEach(() => openPostMedia.mockClear());
+
+  async function mountInArticle(media: EntryMediumDto[]) {
+    TestBed.configureTestingModule({
+      imports: [HostComponent, provideTranslocoTesting()],
+      providers: [{ provide: PostMediaLightbox, useValue: { openPostMedia } }],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.media = media;
+    const parentClicks = jest.fn();
+    fixture.nativeElement.addEventListener('click', parentClicks);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const pictures = Array.from(
+      fixture.nativeElement.querySelectorAll('img.item') as NodeListOf<HTMLImageElement>,
+    );
+    return { fixture, parentClicks, pictures };
+  }
+
+  it('opens its block’s stills at the clicked one', async () => {
+    const { pictures } = await mountInArticle([stillA, gif, clip, stillB]);
+
+    pictures[1].click();
+
+    expect(openPostMedia).toHaveBeenCalledWith(pictures, [stillA, stillB], 1);
+  });
+
+  it('keeps the click from the card underneath', async () => {
+    const { pictures, parentClicks } = await mountInArticle([stillA]);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    pictures[0].dispatchEvent(click);
+
+    expect(parentClicks).not.toHaveBeenCalled();
+    expect(click.defaultPrevented).toBe(true);
+  });
+
+  it('opens on Enter and Space', async () => {
+    const { pictures } = await mountInArticle([stillA, stillB]);
+
+    pictures[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    pictures[1].dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+
+    expect(openPostMedia).toHaveBeenNthCalledWith(1, pictures, [stillA, stillB], 0);
+    expect(openPostMedia).toHaveBeenNthCalledWith(2, pictures, [stillA, stillB], 1);
+  });
+
+  it('marks its stills as buttons', async () => {
+    const { pictures } = await mountInArticle([stillA]);
+
+    expect(pictures[0].classList.contains('lightbox-picture')).toBe(true);
+    expect(pictures[0].getAttribute('role')).toBe('button');
+    expect(pictures[0].getAttribute('tabindex')).toBe('0');
+    expect(pictures[0].getAttribute('aria-label')).toBe('Enlarge image');
+  });
+
+  it('leaves GIFs and videos alone', async () => {
+    const { fixture } = await mountInArticle([gif, clip]);
+    const items = fixture.nativeElement.querySelectorAll('app-post-media .item');
+
+    items.forEach((item: HTMLElement) => {
+      expect(item.classList.contains('lightbox-picture')).toBe(false);
+    });
+    items.forEach((item: HTMLElement) => item.click());
+    expect(openPostMedia).not.toHaveBeenCalled();
+  });
+
+  it('leaves a picture without an http(s) address alone', async () => {
+    const { pictures, parentClicks } = await mountInArticle([
+      { ...stillA, url: 'data:image/png;base64,AAAA' },
+      stillB,
+    ]);
+
+    expect(pictures[0].hasAttribute('role')).toBe(false);
+    pictures[0].click();
+    expect(parentClicks).toHaveBeenCalledTimes(1);
+    pictures[1].click();
+    expect(openPostMedia).toHaveBeenCalledWith([pictures[1]], [stillB], 0);
+  });
+});
+
+describe('PostMediaComponent outside the article view', () => {
+  it('opens nothing and lets the card react', async () => {
+    const { fixture, parentClicks } = await mount([image(1)]);
+    const picture = fixture.nativeElement.querySelector('img.item') as HTMLImageElement;
+
+    picture.click();
+
+    expect(parentClicks).toHaveBeenCalledTimes(1);
+    expect(picture.hasAttribute('role')).toBe(false);
+    expect(picture.hasAttribute('tabindex')).toBe(false);
+    expect(picture.classList.contains('lightbox-picture')).toBe(false);
   });
 });

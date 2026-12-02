@@ -7,7 +7,10 @@ import {
   inject,
   input,
 } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { EntryMediumDto, isGif } from '../../entry-medium';
+import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
+import { isHttpUrl } from '../../../shared/url-host';
 import { AltTextComponent } from '../alt-text/alt-text.component';
 import { GifComponent } from '../gif/gif.component';
 import { ProxiedImageDirective } from '../../../shared/proxied-image/proxied-image.directive';
@@ -21,7 +24,7 @@ import { UnlockedVideoElements } from '../autoplay/unlocked-video-elements';
 @Component({
   selector: 'app-post-media',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AltTextComponent, GifComponent, ProxiedImageDirective],
+  imports: [AltTextComponent, GifComponent, ProxiedImageDirective, TranslocoPipe],
   templateUrl: './post-media.component.html',
   styleUrl: './post-media.component.scss',
   host: { '[attr.data-count]': 'media().length', '[style.--ratio]': 'ratio()' },
@@ -31,6 +34,8 @@ export class PostMediaComponent {
   readonly ratio = input.required<number>();
   readonly videoLabel = input.required<string>();
   protected readonly isGif = isGif;
+
+  private readonly lightbox = inject(PostMediaLightbox, { optional: true });
 
   private scrollAway?: IntersectionObserver;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -59,6 +64,23 @@ export class PostMediaComponent {
       releaseHlsStreams(this.host);
       this.unregisterVideosWhere(() => true);
     });
+  }
+
+  protected canEnlarge(medium: EntryMediumDto): boolean {
+    return (
+      this.lightbox !== null && medium.kind === 'image' && !isGif(medium) && isHttpUrl(medium.url)
+    );
+  }
+
+  protected enlarge(event: Event, medium: EntryMediumDto): void {
+    if (this.lightbox === null) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const stills = this.media().filter((candidate) => this.canEnlarge(candidate));
+    const pictures = Array.from(
+      this.host.querySelectorAll<HTMLImageElement>('img.lightbox-picture'),
+    );
+    void this.lightbox.openPostMedia(pictures, stills, stills.indexOf(medium));
   }
 
   private mountVideos(media: EntryMediumDto[], label: string): void {
