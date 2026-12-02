@@ -1,9 +1,14 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+import { IconOverlayComponent } from '../icon-overlay/icon-overlay.component';
 import { IconPickerComponent } from './icon-picker.component';
 
 describe('IconPickerComponent', () => {
   let fixture: ComponentFixture<IconPickerComponent>;
+  let closed$: Subject<string | undefined>;
+  let open: jest.Mock;
 
   const trigger = (): HTMLButtonElement =>
     fixture.nativeElement.querySelector('.trigger') as HTMLButtonElement;
@@ -27,16 +32,23 @@ describe('IconPickerComponent', () => {
     return seenByAncestors;
   };
 
-  const mount = (inline: boolean) => {
+  const more = (): HTMLButtonElement => fixture.nativeElement.querySelector('.more');
+  const labels = (): (string | null)[] =>
+    options().map((option) => option.getAttribute('aria-label'));
+
+  const mount = (inline: boolean, value = 'science') => {
     fixture = TestBed.createComponent(IconPickerComponent);
-    fixture.componentRef.setInput('value', 'science');
+    fixture.componentRef.setInput('value', value);
     fixture.componentRef.setInput('inline', inline);
     fixture.detectChanges();
   };
 
   beforeEach(async () => {
+    closed$ = new Subject<string | undefined>();
+    open = jest.fn(() => ({ closed: closed$ }));
     await TestBed.configureTestingModule({
       imports: [IconPickerComponent, provideTranslocoTesting()],
+      providers: [{ provide: Dialog, useValue: { open } }],
     }).compileComponents();
   });
 
@@ -138,6 +150,82 @@ describe('IconPickerComponent', () => {
       // Nothing to dismiss inline, so the keypress belongs to the dialog.
       expect(escapeOn(grid()!)).toHaveLength(1);
       expect(grid()).not.toBeNull();
+    });
+  });
+
+  describe('grouped overlay', () => {
+    it('opens the overlay with the current icon', () => {
+      mount(true);
+      more().click();
+
+      expect(open).toHaveBeenCalledWith(
+        IconOverlayComponent,
+        expect.objectContaining({ data: { current: 'science' } }),
+      );
+    });
+
+    it('hands focus back to the trigger in popover mode', () => {
+      mount(false);
+      trigger().click();
+      fixture.detectChanges();
+      more().click();
+
+      expect(open).toHaveBeenCalledWith(
+        IconOverlayComponent,
+        expect.objectContaining({ restoreFocus: trigger() }),
+      );
+    });
+
+    it('sets the icon picked in the overlay', () => {
+      mount(true);
+      more().click();
+      closed$.next('trophy');
+
+      expect(fixture.componentInstance.value()).toBe('trophy');
+    });
+
+    it('keeps the value when the overlay closes without a pick', () => {
+      mount(true);
+      more().click();
+      closed$.next(undefined);
+
+      expect(fixture.componentInstance.value()).toBe('science');
+    });
+
+    it.each(['trophy', 'pets'])('shows the overlay pick %s in the first slot', (name) => {
+      mount(true, name);
+
+      expect(options()[1].getAttribute('aria-label')).toBe(name);
+      expect(options()[1].classList.contains('on')).toBe(true);
+      expect(options()).toHaveLength(18);
+      expect(labels()).not.toContain('flight');
+    });
+
+    it('adds no extra tile for a curated icon', () => {
+      mount(true);
+
+      expect(options()).toHaveLength(18);
+      expect(labels().at(-1)).toBe('flight');
+    });
+
+    it('restores the last curated icon once the value is cleared', () => {
+      mount(true, 'trophy');
+      options()[0].click();
+      fixture.detectChanges();
+
+      expect(options()).toHaveLength(18);
+      expect(labels().at(-1)).toBe('flight');
+      expect(labels()).not.toContain('trophy');
+    });
+
+    it('closes the popover when it opens the overlay', () => {
+      mount(false);
+      trigger().click();
+      fixture.detectChanges();
+      more().click();
+      fixture.detectChanges();
+
+      expect(grid()).toBeNull();
     });
   });
 });

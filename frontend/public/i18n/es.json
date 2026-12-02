@@ -2134,7 +2134,29 @@
   },
   "iconPicker": {
     "choose": "Elegir icono",
-    "none": "Sin icono"
+    "none": "Sin icono",
+    "groups": {
+      "general": "Etiquetas y general",
+      "reading": "Lectura y noticias",
+      "media": "Medios y arte",
+      "tech": "Tecnología y ciencia",
+      "energy": "Energía e industria",
+      "work": "Trabajo, dinero y compras",
+      "society": "Sociedad y personas",
+      "health": "Salud y cuerpo",
+      "food": "Comida y bebida",
+      "sport": "Deporte y juegos",
+      "travel": "Viajes y lugares",
+      "nature": "Naturaleza y clima",
+      "home": "Hogar y objetos",
+      "messages": "Mensajes y llamadas",
+      "moods": "Estados de ánimo y reacciones",
+      "time": "Tiempo y alertas"
+    },
+    "more": "Más iconos",
+    "moreTitle": "Todos los iconos",
+    "search": "Buscar iconos",
+    "noMatch": "Ningún nombre de icono coincide con esta búsqueda."
   },
   "searchableSelect": {
     "filter": "Escribe para filtrar",

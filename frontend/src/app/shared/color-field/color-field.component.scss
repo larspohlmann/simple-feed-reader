@@ -2,9 +2,22 @@
 
 .swatches {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.tools {
+  display: flex;
   gap: var(--space-2);
   align-items: center;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-width: calc(var(--space-5) * 10 + var(--space-2) * 9);
 }
 
 .swatch {

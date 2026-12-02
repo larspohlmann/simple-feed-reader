@@ -2134,7 +2134,29 @@
   },
   "iconPicker": {
     "choose": "Symbol wählen",
-    "none": "Kein Symbol"
+    "none": "Kein Symbol",
+    "groups": {
+      "general": "Allgemein & Markierungen",
+      "reading": "Lesen & Nachrichten",
+      "media": "Medien & Kunst",
+      "tech": "Technik & Wissenschaft",
+      "energy": "Energie & Industrie",
+      "work": "Arbeit, Geld & Einkauf",
+      "society": "Gesellschaft & Menschen",
+      "health": "Gesundheit & Körper",
+      "food": "Essen & Trinken",
+      "sport": "Sport & Spiel",
+      "travel": "Reisen & Orte",
+      "nature": "Natur & Wetter",
+      "home": "Zuhause & Gegenstände",
+      "messages": "Mitteilungen & Anrufe",
+      "moods": "Stimmungen & Reaktionen",
+      "time": "Zeit & Warnungen"
+    },
+    "more": "Weitere Symbole",
+    "moreTitle": "Alle Symbole",
+    "search": "Symbole suchen",
+    "noMatch": "Kein Symbolname passt zu dieser Suche."
   },
   "searchableSelect": {
     "filter": "Zum Filtern tippen",
