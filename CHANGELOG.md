@@ -10,6 +10,19 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds an image lightbox to the reader and more icons and colours for tags and labels.
+
+**Image lightbox.** Click a picture in an article to open it full size
+over a dimmed backdrop. Zoom in, step through the article's pictures with
+the arrows or a swipe, and read the caption below the image. The lightbox
+loads the version of the picture that best fits your screen.
+
+**More icons and colours for tags and labels.** "More icons" under the
+icon picker opens a searchable set of over 460 icons in 16 groups. The
+colour field now offers 20 colours.
+
 ## [v1.11.3] - 2026-12-01
 
 ## What's Changed
