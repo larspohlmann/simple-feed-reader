@@ -56,6 +56,31 @@ describe('bodyPictureSlide', () => {
     });
   });
 
+  it('offers the loaded inline file when it is wider than every version', () => {
+    const picture = loaded(
+      image('<img src="https://x.test/a.jpg" data-srcset="https://x.test/a-800.jpg 800w">'),
+      1600,
+      800,
+    );
+
+    const slide = bodyPictureSlide(picture, COLUMN);
+
+    expect(slide.srcset).toBe('https://x.test/a-800.jpg 800w, https://x.test/a.jpg 1600w');
+    expect(slide.width).toBe(1600);
+    expect(slide.height).toBe(800);
+  });
+
+  it('adds no inline candidate when a version is at least as wide', () => {
+    const srcset = 'https://x.test/a-1600.jpg 1600w';
+    const picture = loaded(
+      image(`<img src="https://x.test/a.jpg" data-srcset="${srcset}">`),
+      1600,
+      800,
+    );
+
+    expect(bodyPictureSlide(picture, COLUMN).srcset).toBe(srcset);
+  });
+
   it('falls back to the natural width without versions', () => {
     const picture = loaded(image('<img src="https://x.test/a.jpg">'), 800, 600);
 

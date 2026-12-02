@@ -2,6 +2,7 @@ import { LightboxCaption, LightboxSlide } from '../../../shared/lightbox/lightbo
 import { LightboxMedium } from '../../../shared/lightbox/post-media-lightbox';
 import { renditionSrcset } from '../../list/preview-image';
 import { ImageRenditionDto } from '../../models';
+import { isHttpUrl } from '../../../shared/url-host';
 import { isImageFileLink } from './article-pictures';
 import { vetSrcset, vettedCandidates } from './vetted-srcset';
 
@@ -28,7 +29,9 @@ const SLIDESHOW = '.reader-slideshow';
 
 export function bodyPictureSlide(image: HTMLImageElement, context: SlideContext): LightboxSlide {
   const { columnWidth, proxiedBytes } = context;
-  const srcset = proxiedBytes ? null : vetSrcset(image.getAttribute('data-srcset'));
+  const srcset = proxiedBytes
+    ? null
+    : withInlineFile(vetSrcset(image.getAttribute('data-srcset')), image);
   const linkedFile = proxiedBytes || srcset ? null : findLinkedImageFile(image);
   const size = buildSize(pictureShape(image, columnWidth), widestCandidateWidth(srcset));
   return {
@@ -80,6 +83,16 @@ export function postMediumSlide(
     caption: description === '' ? null : description,
     origin: image,
   };
+}
+
+/** The lightbox is never blurrier than the article: an inline file wider than every version joins them. */
+function withInlineFile(srcset: string | null, image: HTMLImageElement): string | null {
+  const widest = widestCandidateWidth(srcset);
+  const inline = loadedShape(image);
+  if (widest === null || inline === null || inline.width <= widest || !isHttpUrl(image.src)) {
+    return srcset;
+  }
+  return `${srcset}, ${image.src} ${inline.width}w`;
 }
 
 export function widestCandidateWidth(srcset: string | null): number | null {
