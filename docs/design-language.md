@@ -401,6 +401,24 @@ any one component's stylesheet.
 
 `--media-scrim` / `--on-media-scrim` (`theme/tokens.scss`) are the background and text colour of a label laid over a picture, whose colours are the picture's, not the theme's: the Short badge and the reader's play glyph.
 
+`--lightbox-scrim` (`rgb(0 0 0 / 92%)`) is the image lightbox's backdrop: near-black in every theme, with the page faintly visible behind it.
+
+### Lightbox (#2710)
+
+`ImageLightbox` (`shared/lightbox/`) opens PhotoSwipe over the app. It opens from a body picture marked `.lightbox-picture` (zoom-in cursor), the lead image, and an article-view post's media; every picture of the surface is one gallery.
+
+Its look is global, in `styles/_lightbox.scss` (PhotoSwipe's own stylesheet is `@use`d from `styles.scss`), because PhotoSwipe builds its DOM outside any component. Everything hangs on the `.app-lightbox` main class and uses tokens only.
+
+| Part | Rule |
+|---|---|
+| Backdrop | `--pswp-bg: var(--lightbox-scrim)`, fully opaque (`bgOpacity: 1`) |
+| Arrows | Round `--tap-target` buttons on `--media-scrim`, `--on-media-scrim` glyph, centred vertically on the edges. Hidden on a single picture and on the first/last (no loop) |
+| Close, zoom | Top right, `--tap-target` square; zoom shows only when the picture can zoom and swaps to zoom-out while zoomed in |
+| Position | Top left, `--fs-sm`, "2 / 5" visible and "Picture 2 of 5" as the accessible label; absent on a single picture |
+| Caption | Centred under the picture, at most the picture column wide, `--on-media-scrim` text, three lines then scrolls. When it would not fit under the picture it is pinned to the viewport bottom (`.overlay`) over a `--media-scrim-strong` to transparent gradient; zoomed past fit, or empty, it is hidden (`.hidden`) |
+
+Labels come from the `lightbox.*` translation keys.
+
 ### Brightness steps (#832)
 
 `<html>` carries `data-brightness` next to `data-theme`: dark spans `-3`…`3`

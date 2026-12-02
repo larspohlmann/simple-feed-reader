@@ -2195,5 +2195,15 @@
     "submit": "Créer l'administrateur",
     "invalidInput": "Saisissez une adresse e-mail valide, un mot de passe d'au moins 12 caractères et le secret d'installation.",
     "failed": "La configuration a échoué. Vérifiez le secret et réessayez."
+  },
+  "lightbox": {
+    "close": "Fermer",
+    "previous": "Image précédente",
+    "next": "Image suivante",
+    "zoom": "Zoomer",
+    "enlarge": "Agrandir l'image",
+    "position": "{{current}} / {{total}}",
+    "positionLabel": "Image {{current}} sur {{total}}",
+    "loadFailed": "Impossible de charger l'image."
   }
 }

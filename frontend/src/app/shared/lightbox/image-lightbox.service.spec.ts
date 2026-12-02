@@ -7,17 +7,6 @@ import { ImageLightbox } from './image-lightbox.service';
 import { LightboxGallery, LightboxSlide } from './lightbox-slide';
 import { PHOTOSWIPE_LOADER } from './photoswipe-loader';
 
-const LIGHTBOX_EN = {
-  close: 'Close',
-  previous: 'Previous picture',
-  next: 'Next picture',
-  zoom: 'Zoom',
-  enlarge: 'Enlarge image',
-  position: '{{current}} / {{total}}',
-  positionLabel: 'Picture {{current}} of {{total}}',
-  loadFailed: 'The picture could not be loaded.',
-};
-
 const slide = (overrides: Partial<LightboxSlide> = {}): LightboxSlide => ({
   src: 'https://x.test/a.jpg',
   srcset: null,
@@ -50,7 +39,7 @@ describe('ImageLightbox', () => {
     FakePhotoSwipe.instances.length = 0;
     loader = jest.fn(() => Promise.resolve(FakePhotoSwipe.asPhotoSwipeClass()));
     TestBed.configureTestingModule({
-      imports: [provideTranslocoTesting({ langs: { en: { ...en, lightbox: LIGHTBOX_EN } } })],
+      imports: [provideTranslocoTesting({ langs: { en } })],
       providers: [{ provide: PHOTOSWIPE_LOADER, useValue: loader }],
     });
     lightbox = TestBed.inject(ImageLightbox);

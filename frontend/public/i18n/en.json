@@ -2195,5 +2195,15 @@
     "submit": "Create administrator",
     "invalidInput": "Enter a valid email, a password of at least 12 characters, and the setup secret.",
     "failed": "Setup failed. Check the secret and try again."
+  },
+  "lightbox": {
+    "close": "Close",
+    "previous": "Previous picture",
+    "next": "Next picture",
+    "zoom": "Zoom",
+    "enlarge": "Enlarge image",
+    "position": "{{current}} / {{total}}",
+    "positionLabel": "Picture {{current}} of {{total}}",
+    "loadFailed": "The picture could not be loaded."
   }
 }

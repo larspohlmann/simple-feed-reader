@@ -1,0 +1,111 @@
+.lightbox-picture {
+  cursor: zoom-in;
+}
+
+.app-lightbox {
+  --pswp-bg: var(--lightbox-scrim);
+  --pswp-icon-color: var(--on-media-scrim);
+  --pswp-error-text-color: var(--on-media-scrim);
+
+  .pswp__button--arrow {
+    top: 50%;
+    width: var(--tap-target);
+    height: var(--tap-target);
+    margin-top: calc(var(--tap-target) / -2);
+    border-radius: var(--radius-pill);
+    background: var(--media-scrim);
+    color: var(--on-media-scrim);
+    opacity: 1;
+  }
+
+  .pswp__button--arrow--prev {
+    left: var(--space-4);
+  }
+
+  .pswp__button--arrow--next {
+    right: var(--space-4);
+  }
+
+  .pswp__button--arrow:disabled,
+  &.pswp--one-slide .pswp__button--arrow {
+    display: none;
+  }
+
+  .pswp__button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--on-media-scrim);
+  }
+
+  .pswp__button--close,
+  .pswp__button--zoom {
+    width: var(--tap-target);
+    height: var(--tap-target);
+  }
+
+  .pswp__button--zoom {
+    display: none;
+  }
+
+  &.pswp--zoom-allowed .pswp__button--zoom {
+    display: flex;
+  }
+
+  .pswp__button .material-symbols-outlined {
+    font-size: var(--icon-lg);
+    color: var(--on-media-scrim);
+  }
+
+  &.pswp--zoomed-in .pswp__button--zoom .material-symbols-outlined {
+    font-size: 0;
+
+    &::before {
+      content: 'zoom_out';
+      font-size: var(--icon-lg);
+    }
+  }
+
+  .pswp__top-bar {
+    padding-inline: var(--space-2);
+  }
+
+  .pswp__top-bar > .app-lightbox-position {
+    margin-inline-end: auto;
+    padding-inline-start: var(--space-3);
+    color: var(--on-media-scrim);
+    font-size: var(--fs-sm);
+    line-height: var(--tap-target);
+  }
+
+  .app-lightbox-caption {
+    position: absolute;
+    left: 50%;
+    z-index: 1;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(100% - 2 * var(--space-4), 60rem);
+    max-height: calc(3 * 1em * var(--lh-normal) + 2 * var(--space-2));
+    overflow-y: auto;
+    padding: var(--space-2) var(--space-3);
+    color: var(--on-media-scrim);
+    line-height: var(--lh-normal);
+    text-align: center;
+    transform: translateX(-50%);
+
+    &.overlay {
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: auto;
+      max-width: none;
+      padding-block: var(--space-6) var(--space-4);
+      background: linear-gradient(to top, var(--media-scrim-strong), transparent);
+      transform: none;
+    }
+
+    &.hidden {
+      display: none;
+    }
+  }
+}
