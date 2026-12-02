@@ -319,6 +319,57 @@ describe('ArticleLightbox', () => {
     });
   });
 
+  describe('when the page moves to another article', () => {
+    it('closes an open body gallery', async () => {
+      const host = loadedBody(BODY);
+      lightbox.showBody(host);
+      lightbox.openArticleAt(host.querySelector('img')!);
+      await settle();
+
+      lightbox.forgetArticle();
+
+      expect(sessions[0].close).toHaveBeenCalled();
+    });
+
+    it('closes an open lead-only gallery', async () => {
+      const lead = leadImage();
+      lightbox.showLead(lead, []);
+      lightbox.openArticleAt(lead);
+      await settle();
+
+      lightbox.forgetArticle();
+
+      expect(sessions[0].close).toHaveBeenCalled();
+    });
+
+    it('closes an open post-media gallery', async () => {
+      const media: EntryMediumDto[] = [{ url: 'https://x.test/1.jpg', kind: 'image' }];
+      await lightbox.openPostMedia([leadImage()], media, 0);
+
+      lightbox.forgetArticle();
+
+      expect(sessions[0].close).toHaveBeenCalled();
+    });
+
+    it('closes a post-media gallery that opens after the move', async () => {
+      const media: EntryMediumDto[] = [{ url: 'https://x.test/1.jpg', kind: 'image' }];
+      const opening = lightbox.openPostMedia([leadImage()], media, 0);
+
+      lightbox.forgetArticle();
+      await opening;
+
+      expect(sessions[0].close).toHaveBeenCalled();
+    });
+
+    it('keeps a gallery the new article opens', async () => {
+      lightbox.forgetArticle();
+      const media: EntryMediumDto[] = [{ url: 'https://x.test/1.jpg', kind: 'image' }];
+      await lightbox.openPostMedia([leadImage()], media, 0);
+
+      expect(sessions[0].close).not.toHaveBeenCalled();
+    });
+  });
+
   it('closes it when the article view goes', async () => {
     const host = loadedBody(BODY);
     lightbox.showBody(host);

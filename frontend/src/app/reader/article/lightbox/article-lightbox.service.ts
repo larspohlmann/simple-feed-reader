@@ -24,6 +24,7 @@ interface ShownBody {
 interface OpenGallery {
   readonly session: LightboxSession;
   readonly body: ShownBody | null;
+  readonly article: number;
 }
 
 @Injectable()
@@ -33,6 +34,7 @@ export class ArticleLightbox extends PostMediaLightbox {
   private lead: ShownLead | null = null;
   private body: ShownBody | null = null;
   private open: OpenGallery | null = null;
+  private article = 0;
   private destroyed = false;
 
   constructor() {
@@ -55,6 +57,13 @@ export class ArticleLightbox extends PostMediaLightbox {
     if (this.body?.host === host) this.body = null;
     if (this.open?.body?.host !== host) return;
     this.open.session.close();
+    this.open = null;
+  }
+
+  /** The view outlives its article, so a lead-only or post-media gallery would otherwise stay over the next one. */
+  forgetArticle(): void {
+    this.article++;
+    this.open?.session.close();
     this.open = null;
   }
 
@@ -82,8 +91,9 @@ export class ArticleLightbox extends PostMediaLightbox {
 
   /** PhotoSwipe's chunk fails to load offline; the click then opens nothing rather than crash. */
   private async openGallery(gallery: LightboxGallery, body: ShownBody | null): Promise<void> {
+    const article = this.article;
     const session = await this.lightbox.open(gallery).catch(() => null);
-    if (session !== null) this.keep({ session, body });
+    if (session !== null) this.keep({ session, body, article });
   }
 
   private buildArticleSlides(body: ShownBody | null): LightboxSlide[] {
@@ -107,7 +117,8 @@ export class ArticleLightbox extends PostMediaLightbox {
 
   /** A re-render shows the same host again, so only the render's own token proves a gallery current. */
   private keep(opened: OpenGallery): void {
-    const stale = opened.body !== null && opened.body !== this.body;
+    const stale =
+      opened.article !== this.article || (opened.body !== null && opened.body !== this.body);
     if (this.destroyed || stale) {
       opened.session.close();
       return;

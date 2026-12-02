@@ -346,6 +346,17 @@ describe('ArticlePageComponent', () => {
     });
   });
 
+  it('closes any open lightbox when the page moves to another article', () => {
+    mount();
+    const lightbox = fixture.debugElement.injector.get(ArticleLightbox);
+    const forget = jest.spyOn(lightbox, 'forgetArticle');
+
+    source.key.set('link:https://news.test/b');
+    rerender();
+
+    expect(forget).toHaveBeenCalledTimes(1);
+  });
+
   it('notes a paywall', () => {
     const element = mount((stub) => stub.paywall.set({ url: 'https://news.test/a' }));
 

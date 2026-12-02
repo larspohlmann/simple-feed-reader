@@ -125,6 +125,7 @@ export class ArticlePageComponent {
       untracked(() => {
         this.toc.set([]);
         this.tocOpen.set(false);
+        this.lightbox.forgetArticle();
       });
     });
     effect(() =>
