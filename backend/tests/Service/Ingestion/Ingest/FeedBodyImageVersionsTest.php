@@ -74,4 +74,21 @@ final class FeedBodyImageVersionsTest extends TestCase
         self::assertStringContainsString('<p>Ä &amp; B</p>', (string) $sanitised);
         self::assertStringContainsString('data-srcset="https://x.test/a-800.jpg 800w"', (string) $sanitised);
     }
+
+    public function testReadsUppercaseAttributeNames(): void
+    {
+        $body = '<IMG SRC="https://x.test/a.jpg" SRCSET="https://x.test/a-800.jpg 800w">';
+
+        $result = $this->versions->resolveVersionsIn($body, null);
+
+        self::assertStringContainsString('data-srcset="https://x.test/a-800.jpg 800w"', (string) $result);
+    }
+
+    public function testKeepsTextThatOnlyMentionsSrcsetByteForByte(): void
+    {
+        $result = $this->versions->resolveVersionsIn('<p>use srcset for Ä &amp; B</p>', null);
+
+        $sanitised = new EntrySanitizer(new TrailingBlankRemover())->sanitize($result);
+        self::assertSame('<p>use srcset for Ä &amp; B</p>', $sanitised);
+    }
 }
