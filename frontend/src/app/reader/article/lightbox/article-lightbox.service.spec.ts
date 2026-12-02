@@ -43,9 +43,11 @@ describe('ArticleLightbox', () => {
   let recoveredBytes: jest.Mock<Blob | null, [HTMLImageElement]>;
   let injector: EnvironmentInjector;
   let lightbox: ArticleLightbox;
+  let loadFailure: Error | null;
 
   beforeEach(() => {
     galleries = [];
+    loadFailure = null;
     sessions = [];
     recoveredBytes = jest.fn<Blob | null, [HTMLImageElement]>(() => null);
     TestBed.configureTestingModule({
@@ -55,6 +57,7 @@ describe('ArticleLightbox', () => {
           useValue: {
             open: (gallery: LightboxGallery) => {
               galleries.push(gallery);
+              if (loadFailure !== null) return Promise.reject(loadFailure);
               const session = { close: jest.fn() };
               sessions.push(session);
               return Promise.resolve(session);
@@ -260,6 +263,40 @@ describe('ArticleLightbox', () => {
 
     expect(lightbox.openArticleAt(broken)).toBe(false);
     expect(galleries).toEqual([]);
+  });
+
+  describe('when PhotoSwipe fails to load', () => {
+    let unhandled: jest.Mock;
+
+    beforeEach(() => {
+      loadFailure = new Error('Loading chunk failed');
+      unhandled = jest.fn();
+      process.on('unhandledRejection', unhandled);
+    });
+
+    afterEach(() => {
+      process.off('unhandledRejection', unhandled);
+    });
+
+    it('lets no rejection escape a body picture’s open', async () => {
+      const host = loadedBody(BODY);
+      lightbox.showBody(host);
+
+      expect(lightbox.openArticleAt(host.querySelector('img')!)).toBe(true);
+      await settle();
+
+      expect(galleries).toHaveLength(1);
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('settles a post-media open without a rejection', async () => {
+      const media: EntryMediumDto[] = [{ url: 'https://x.test/1.jpg', kind: 'image' }];
+
+      await expect(lightbox.openPostMedia([leadImage()], media, 0)).resolves.toBeUndefined();
+      await settle();
+
+      expect(unhandled).not.toHaveBeenCalled();
+    });
   });
 
   it('closes it when the article view goes', async () => {

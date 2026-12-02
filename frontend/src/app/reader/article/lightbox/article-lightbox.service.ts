@@ -81,8 +81,10 @@ export class ArticleLightbox extends PostMediaLightbox {
     await this.openGallery(gallery, null);
   }
 
+  /** PhotoSwipe's chunk fails to load offline; the click then opens nothing rather than crash. */
   private async openGallery(gallery: LightboxGallery, body: ShownBody | null): Promise<void> {
-    this.keep({ session: await this.lightbox.open(gallery), body });
+    const session = await this.lightbox.open(gallery).catch(() => null);
+    if (session !== null) this.keep({ session, body });
   }
 
   private buildArticleSlides(body: HTMLElement): LightboxSlide[] {
