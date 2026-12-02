@@ -6,6 +6,7 @@ namespace App\Tests\Service\Foundation\Sanitize;
 
 use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Sanitize\TrailingBlankRemover;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class EntrySanitizerTest extends TestCase
@@ -168,5 +169,118 @@ final class EntrySanitizerTest extends TestCase
         self::assertStringContainsString('title="Clip"', $clean);
         self::assertStringContainsString('<time datetime="PT2871S">47:51</time></audio>', $clean);
         self::assertStringNotContainsString('onplay', $clean);
+    }
+
+    public function testKeepsAValidImageVersionList(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<img src="https://x.test/a.jpg" '
+            . 'data-srcset="https://x.test/a-800.jpg 800w, https://x.test/a-1600.jpg 1600w">',
+        );
+
+        self::assertStringContainsString(
+            'data-srcset="https://x.test/a-800.jpg 800w, https://x.test/a-1600.jpg 1600w"',
+            $clean,
+        );
+    }
+
+    public function testRebuildsAMixedVersionListFromItsHttpCandidates(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<img src="https://x.test/a.jpg" data-srcset="javascript:alert(1) 800w, https://x.test/b.jpg 1600w, '
+            . 'data:image/png;base64,AAAA 400w, /relative.jpg 1200w, http://x.test/c.jpg 2x, https://x.test/d.jpg">',
+        );
+
+        self::assertStringContainsString('data-srcset="https://x.test/b.jpg 1600w"', $clean);
+        self::assertStringNotContainsString('javascript:', $clean);
+        self::assertStringNotContainsString('data:image', $clean);
+        self::assertStringNotContainsString('relative.jpg', $clean);
+        self::assertStringNotContainsString('d.jpg', $clean);
+    }
+
+    public function testRebuildsADensityListFromItsHttpCandidates(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<img src="https://x.test/a.jpg" data-srcset="javascript:alert(1) 1x, https://x.test/b.jpg 1x, '
+            . 'http://x.test/c.jpg 2x, https://x.test/d.jpg">',
+        );
+
+        self::assertStringContainsString('data-srcset="https://x.test/b.jpg 1x, http://x.test/c.jpg 2x"', $clean);
+    }
+
+    public function testDropsTheDensityCandidatesOfAListThatAlsoDeclaresWidths(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<img src="https://x.test/a.jpg" data-srcset="https://x.test/b.jpg 1600w, http://x.test/c.jpg 2x">',
+        );
+
+        self::assertStringContainsString('data-srcset="https://x.test/b.jpg 1600w"', $clean);
+        self::assertStringNotContainsString('c.jpg', $clean);
+    }
+
+    public function testKeepsAnUppercaseSchemeCandidate(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<img src="https://x.test/a.jpg" data-srcset="HTTP://x.test/a.jpg 800w">',
+        );
+
+        self::assertStringContainsString('data-srcset="HTTP://x.test/a.jpg 800w"', $clean);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unsafeCandidates(): iterable
+    {
+        yield 'javascript' => ['javascript:alert(1) 800w'];
+        yield 'uppercase javascript' => ['JaVaScRiPt:alert(1) 800w'];
+        yield 'data' => ['data:image/png;base64,AAAA 800w'];
+        yield 'vbscript' => ['vbscript:msgbox(1) 800w'];
+        yield 'protocol-relative' => ['//evil.test/a.jpg 800w'];
+        yield 'relative path' => ['/relative.jpg 800w'];
+        yield 'bare relative' => ['relative.jpg 800w'];
+        yield 'tab inside the scheme' => ["java\tscript:alert(1) 800w"];
+        yield 'newline inside the scheme' => ["java\nscript:alert(1) 800w"];
+        yield 'leading control character' => ["\x01javascript:alert(1) 800w"];
+        yield 'no descriptor' => ['https://x.test/a.jpg'];
+    }
+
+    #[DataProvider('unsafeCandidates')]
+    public function testDropsAVersionListWithNothingUsable(string $candidate): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<img src="https://x.test/a.jpg" data-srcset="' . $candidate . '">',
+        );
+
+        self::assertStringNotContainsString('data-srcset', $clean);
+        self::assertStringNotContainsString('alert', $clean);
+        self::assertStringContainsString('src="https://x.test/a.jpg"', $clean);
+    }
+
+    public function testKeepsACommaBearingVersionWhole(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<img src="https://x.test/a.jpg" data-srcset="https://cdn.test/w_800,c_limit,f_auto/a.jpg 800w">',
+        );
+
+        self::assertStringContainsString('data-srcset="https://cdn.test/w_800,c_limit,f_auto/a.jpg 800w"', $clean);
+    }
+
+    public function testStripsDataSrcsetFromOtherElements(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<p data-srcset="https://x.test/a.jpg 800w">x</p>'
+            . '<a href="https://x.test/" data-srcset="https://x.test/a.jpg 800w">y</a>',
+        );
+
+        self::assertStringNotContainsString('data-srcset', $clean);
+    }
+
+    public function testStillStripsSrcsetFromAnImage(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize(
+            '<img src="https://x.test/a.jpg" srcset="https://x.test/a-800.jpg 800w">',
+        );
+
+        self::assertStringNotContainsString(' srcset=', $clean);
+        self::assertStringContainsString('src="https://x.test/a.jpg"', $clean);
     }
 }

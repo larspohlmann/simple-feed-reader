@@ -22,7 +22,7 @@ final readonly class EntrySanitizer
     {
         $config = new HtmlSanitizerConfig()
             ->allowSafeElements()
-            ->allowElement('img', ['src', 'alt', 'title', 'width', 'height', 'loading'])
+            ->allowElement('img', ['src', 'alt', 'title', 'width', 'height', 'loading', 'data-srcset'])
             // The narration mark on <audio> and the slideshow mark on <figure> must cross this barrier; class
             // carries no script, so no styling or XSS hole opens.
             ->allowAttribute('class', ['audio', 'figure'])
@@ -30,6 +30,7 @@ final readonly class EntrySanitizer
             ->forceAttribute('a', 'target', '_blank')
             ->allowLinkSchemes(['http', 'https', 'mailto'])
             ->allowMediaSchemes(['http', 'https'])
+            ->withAttributeSanitizer(new ImageVersionsAttributeSanitizer())
             ->withMaxInputLength(self::MAX_INPUT_LENGTH);
 
         $this->sanitizer = new HtmlSanitizer($config);
