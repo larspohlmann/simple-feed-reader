@@ -18,13 +18,15 @@ sizes, the lightbox shows the size that suits the screen.
   every version the source offered.
 - It covers every article view: feed content, reader view and the link reader (`?link=`).
 - Images in social posts in the article view open it too (Lars, 2026-12-02): the post's own media, quoted
-  posts, thread replies and comments — every `app-post-media` image in the article view.
+  posts, thread replies and comments — and in the list/magazine view as well (Lars, 2026-12-02): every
+  still image `app-post-media` renders, wherever it renders. In the list a tap on such an image opens the
+  lightbox instead of the article.
 
 ## Non-goals
 
 - Versions for slideshow slides: they reach the client as a single URL.
-- Link-card thumbnails, and post media in the magazine/list (a tap there keeps opening the article) — my
-  call; the list is a door to the article, not a viewer.
+- Link-card thumbnails and non-post list images (an article's teaser image in the list keeps opening the
+  article).
 - GIFs and videos in post media: they keep their own players.
 - Backfilling existing entries. Entries stored before this change have one URL per picture, so their
   lightbox shows that URL (or the linked full-size file, below). Unreleased data needs no migration.
