@@ -77,7 +77,7 @@ import { IconOverlayComponent, IconOverlayData } from '../icon-overlay/icon-over
             </button>
           }
         </div>
-        <button type="button" class="more" (click)="openOverlay()">
+        <button type="button" class="more" aria-haspopup="dialog" (click)="openOverlay()">
           {{ 'iconPicker.more' | transloco }}
         </button>
       </div>
@@ -98,7 +98,6 @@ export class IconPickerComponent {
   /** Inline is permanently expanded; the popover only while it is open. */
   protected readonly expanded = computed(() => this.inline() || this.open());
 
-  /** The value when it came from the overlay, i.e. is not one of the curated icons. */
   protected readonly extraIcon = computed(() => {
     const name = this.value();
     return name && !TAG_ICONS.includes(name) ? name : null;
