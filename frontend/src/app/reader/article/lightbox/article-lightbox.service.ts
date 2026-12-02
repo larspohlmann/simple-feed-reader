@@ -17,14 +17,10 @@ interface ShownLead {
   readonly versions: readonly ImageRenditionDto[];
 }
 
-interface ShownBody {
-  readonly host: HTMLElement;
-}
-
 interface OpenGallery {
   readonly session: LightboxSession;
-  readonly body: ShownBody | null;
-  readonly article: number;
+  readonly host: HTMLElement | null;
+  readonly generation: number;
 }
 
 @Injectable()
@@ -32,9 +28,10 @@ export class ArticleLightbox extends PostMediaLightbox {
   private readonly lightbox = inject(ImageLightbox);
   private readonly imageProxy = inject(ImageProxyService);
   private lead: ShownLead | null = null;
-  private body: ShownBody | null = null;
+  private host: HTMLElement | null = null;
   private open: OpenGallery | null = null;
-  private article = 0;
+  /** Bumped whenever the shown body or article changes; a re-render shows the same host again. */
+  private generation = 0;
   private destroyed = false;
 
   constructor() {
@@ -50,29 +47,28 @@ export class ArticleLightbox extends PostMediaLightbox {
   }
 
   showBody(host: HTMLElement): void {
-    this.body = { host };
+    this.generation++;
+    this.host = host;
   }
 
   forgetBody(host: HTMLElement): void {
-    if (this.body?.host === host) this.body = null;
-    if (this.open?.body?.host !== host) return;
-    this.open.session.close();
-    this.open = null;
+    this.generation++;
+    if (this.host === host) this.host = null;
+    if (this.open?.host === host) this.closeOpen();
   }
 
   /** The view outlives its article, so a lead-only or post-media gallery would otherwise stay over the next one. */
   forgetArticle(): void {
-    this.article++;
-    this.open?.session.close();
-    this.open = null;
+    this.generation++;
+    this.closeOpen();
   }
 
   /** False when the picture is in no gallery, so its click keeps its default. */
   openArticleAt(picture: HTMLImageElement): boolean {
-    const body = this.body;
-    const gallery = galleryAt(this.buildArticleSlides(body), picture);
+    const host = this.host;
+    const gallery = galleryAt(this.buildArticleSlides(host), picture);
     if (gallery === null) return false;
-    void this.openGallery(gallery, body);
+    void this.openGallery(gallery, host);
     return true;
   }
 
@@ -83,43 +79,48 @@ export class ArticleLightbox extends PostMediaLightbox {
   ): Promise<void> {
     const slides = images
       .slice(0, media.length)
-      .map((image, position) => postMediumSlide(image, media[position], this.proxiedBytes(image)));
+      .map((image, position) =>
+        postMediumSlide(image, media[position], this.imageProxy.recoveredBytes(image)),
+      );
     const gallery = galleryAt(slides, images[index]);
     if (gallery === null) return;
     await this.openGallery(gallery, null);
   }
 
   /** PhotoSwipe's chunk fails to load offline; the click then opens nothing rather than crash. */
-  private async openGallery(gallery: LightboxGallery, body: ShownBody | null): Promise<void> {
-    const article = this.article;
+  private async openGallery(gallery: LightboxGallery, host: HTMLElement | null): Promise<void> {
+    const generation = this.generation;
     const session = await this.lightbox.open(gallery).catch(nullWhenUnloaded);
-    if (session !== null) this.keep({ session, body, article });
+    if (session !== null) this.keep({ session, host, generation });
   }
 
-  private buildArticleSlides(body: ShownBody | null): LightboxSlide[] {
-    if (body === null) return this.buildLeadSlides();
-    const columnWidth = body.host.clientWidth;
-    const pictures = collectArticlePictures(body.host).map((image) =>
-      bodyPictureSlide(image, { columnWidth, proxiedBytes: this.proxiedBytes(image) }),
-    );
-    return [...this.buildLeadSlides(), ...pictures];
+  private buildArticleSlides(host: HTMLElement | null): LightboxSlide[] {
+    const columnWidth = host?.clientWidth ?? 0;
+    const pictures = host === null ? [] : collectArticlePictures(host);
+    return [
+      ...this.buildLeadSlides(),
+      ...pictures.map((image) =>
+        bodyPictureSlide(image, {
+          columnWidth,
+          proxiedBytes: this.imageProxy.recoveredBytes(image),
+        }),
+      ),
+    ];
   }
 
   private buildLeadSlides(): LightboxSlide[] {
     const lead = this.lead;
     if (lead === null || !lead.image.isConnected) return [];
-    return [leadSlide(lead.image, lead.versions, this.proxiedBytes(lead.image))];
+    return [leadSlide(lead.image, lead.versions, this.imageProxy.recoveredBytes(lead.image))];
   }
 
-  private proxiedBytes(image: HTMLImageElement): Blob | null {
-    return this.imageProxy.recoveredBytes(image);
+  private closeOpen(): void {
+    this.open?.session.close();
+    this.open = null;
   }
 
-  /** A re-render shows the same host again, so only the render's own token proves a gallery current. */
   private keep(opened: OpenGallery): void {
-    const stale =
-      opened.article !== this.article || (opened.body !== null && opened.body !== this.body);
-    if (this.destroyed || stale) {
+    if (this.destroyed || opened.generation !== this.generation) {
       opened.session.close();
       return;
     }
