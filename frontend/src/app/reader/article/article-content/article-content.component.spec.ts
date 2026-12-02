@@ -7,6 +7,9 @@ import { SocialNetworkName } from '../../../core/social-network';
 import { ListAutoplayService } from '../../../core/preferences/list-autoplay.service';
 import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
 import { UnlockedVideoElements } from '../../media/autoplay/unlocked-video-elements';
+import { ArticleLightbox } from '../lightbox/article-lightbox.service';
+import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
+import { failingImageProxy } from '../../../../testing/image-proxy-testing';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { anEntry } from '../../../../testing/entry-testing';
 import { embedTrackOrigin } from '../../audio/embed-track';
@@ -17,7 +20,7 @@ import {
 
 @Component({
   imports: [ArticleContentComponent],
-  providers: [ListAutoplayCoordinator, UnlockedVideoElements],
+  providers: [ListAutoplayCoordinator, UnlockedVideoElements, ArticleLightbox],
   template: `<app-article-content
     [html]="html()"
     [pageUrl]="null"
@@ -31,7 +34,7 @@ class HostComponent {
 
 @Component({
   imports: [ArticleContentComponent],
-  providers: [ListAutoplayCoordinator, UnlockedVideoElements],
+  providers: [ListAutoplayCoordinator, UnlockedVideoElements, ArticleLightbox],
   template: `<app-article-content [html]="html" [pageUrl]="null" [network]="network" />`,
 })
 class MentionHostComponent {
@@ -41,7 +44,7 @@ class MentionHostComponent {
 
 @Component({
   imports: [ArticleContentComponent],
-  providers: [ListAutoplayCoordinator, UnlockedVideoElements],
+  providers: [ListAutoplayCoordinator, UnlockedVideoElements, ArticleLightbox],
   template: `<app-article-content [html]="html" [pageUrl]="null" [origin]="origin" />`,
 })
 class BodyAudioHostComponent {
@@ -60,6 +63,7 @@ describe('ArticleContentComponent', () => {
         provideSocialAccounts([aMastodonAccount('https://home.example')]),
         { provide: ListAutoplayService, useValue: { enabled: signal(false) } },
         NO_EMBED_DETAILS,
+        { provide: ImageProxyService, useValue: failingImageProxy() },
       ],
     });
   });

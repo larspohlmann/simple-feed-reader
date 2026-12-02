@@ -1,5 +1,5 @@
 import { LightboxCaption, LightboxSlide } from '../../../shared/lightbox/lightbox-slide';
-import { EntryMediumDto } from '../../entry-medium';
+import { LightboxMedium } from '../../../shared/lightbox/post-media-lightbox';
 import { renditionSrcset } from '../../list/preview-image';
 import { ImageRenditionDto } from '../../models';
 import { isImageFileLink } from './article-pictures';
@@ -65,7 +65,7 @@ export function leadSlide(
 /** A post medium's own `alt` is the author's description of it, so it doubles as the caption. */
 export function postMediumSlide(
   image: HTMLImageElement,
-  medium: EntryMediumDto,
+  medium: LightboxMedium,
   proxiedBytes: Blob | null,
 ): LightboxSlide {
   const size = declaredMediumSize(medium) ?? buildSize(mediumShape(image), null);
@@ -94,7 +94,7 @@ export function pictureCaption(image: HTMLImageElement): LightboxCaption | null 
   return findSlideshowCaption(image) ?? findFigureCaption(image) ?? findTitle(image);
 }
 
-function declaredMediumSize({ width, height }: EntryMediumDto): SlideSize | null {
+function declaredMediumSize({ width, height }: LightboxMedium): SlideSize | null {
   return width && height ? { width, height, measured: true } : null;
 }
 

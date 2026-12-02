@@ -1,0 +1,243 @@
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { articleHost } from '../../../../testing/article-host-testing';
+import { ImageLightbox } from '../../../shared/lightbox/image-lightbox.service';
+import { LightboxGallery } from '../../../shared/lightbox/lightbox-slide';
+import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
+import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
+import { EntryMediumDto } from '../../entry-medium';
+import { ArticleLightbox } from './article-lightbox.service';
+
+const BODY =
+  '<img class="reader-fill" src="https://x.test/a.jpg">' +
+  '<img class="reader-fill" src="https://x.test/b.jpg">';
+
+function loaded(image: HTMLImageElement): HTMLImageElement {
+  Object.defineProperty(image, 'complete', { configurable: true, value: true });
+  Object.defineProperty(image, 'naturalWidth', { configurable: true, value: 800 });
+  Object.defineProperty(image, 'naturalHeight', { configurable: true, value: 600 });
+  return image;
+}
+
+function loadedBody(html: string): HTMLElement {
+  const host = articleHost(html);
+  host.querySelectorAll('img').forEach(loaded);
+  document.body.append(host);
+  return host;
+}
+
+function leadImage(url = 'https://x.test/lead.jpg'): HTMLImageElement {
+  const image = loaded(document.createElement('img'));
+  image.src = url;
+  document.body.append(image);
+  return image;
+}
+
+describe('ArticleLightbox', () => {
+  let galleries: LightboxGallery[];
+  let sessions: { close: jest.Mock }[];
+  let recoveredBytes: jest.Mock<Blob | null, [HTMLImageElement]>;
+  let injector: EnvironmentInjector;
+  let lightbox: ArticleLightbox;
+
+  beforeEach(() => {
+    galleries = [];
+    sessions = [];
+    recoveredBytes = jest.fn<Blob | null, [HTMLImageElement]>(() => null);
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: ImageLightbox,
+          useValue: {
+            open: (gallery: LightboxGallery) => {
+              galleries.push(gallery);
+              const session = { close: jest.fn() };
+              sessions.push(session);
+              return Promise.resolve(session);
+            },
+          },
+        },
+        { provide: ImageProxyService, useValue: { recoveredBytes } },
+      ],
+    });
+    injector = createEnvironmentInjector(
+      [ArticleLightbox, { provide: PostMediaLightbox, useExisting: ArticleLightbox }],
+      TestBed.inject(EnvironmentInjector),
+    );
+    lightbox = injector.get(ArticleLightbox);
+  });
+
+  afterEach(() => {
+    if (!injector.destroyed) injector.destroy();
+    document.body.replaceChildren();
+  });
+
+  it('opens the body gallery at the clicked picture with the lead first', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showLead(leadImage(), []);
+    lightbox.showBody(host);
+
+    await lightbox.openArticleAt(host.querySelectorAll('img')[1]);
+
+    expect(galleries).toHaveLength(1);
+    expect(galleries[0].slides).toHaveLength(3);
+    expect(galleries[0].index).toBe(2);
+    expect(galleries[0].slides[0].caption).toBeNull();
+    expect(galleries[0].slides.map(({ src }) => src)).toEqual([
+      'https://x.test/lead.jpg',
+      'https://x.test/a.jpg',
+      'https://x.test/b.jpg',
+    ]);
+  });
+
+  it('opens at the body picture without a lead', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+
+    await lightbox.openArticleAt(host.querySelectorAll('img')[1]);
+
+    expect(galleries[0].slides).toHaveLength(2);
+    expect(galleries[0].index).toBe(1);
+  });
+
+  it('leaves out a lead that is no longer on the page', async () => {
+    const host = loadedBody(BODY);
+    const lead = leadImage();
+    lightbox.showLead(lead, []);
+    lead.remove();
+    lightbox.showBody(host);
+
+    await lightbox.openArticleAt(host.querySelector('img')!);
+
+    expect(galleries[0].slides).toHaveLength(2);
+    expect(galleries[0].index).toBe(0);
+  });
+
+  it('opens the lead alone when the body has no pictures', async () => {
+    const host = loadedBody('<p>Text only</p>');
+    const lead = leadImage();
+    lightbox.showLead(lead, []);
+    lightbox.showBody(host);
+
+    await lightbox.openArticleAt(lead);
+
+    expect(galleries[0].slides).toHaveLength(1);
+    expect(galleries[0].index).toBe(0);
+  });
+
+  it('opens a proxied picture from its bytes', async () => {
+    const host = loadedBody('<img class="reader-fill" src="blob:https://app.test/1">');
+    const bytes = new Blob(['jpeg']);
+    recoveredBytes.mockReturnValue(bytes);
+    lightbox.showBody(host);
+
+    await lightbox.openArticleAt(host.querySelector('img')!);
+
+    expect(galleries[0].slides[0].src).toBe(bytes);
+  });
+
+  it('skips a proxied picture whose bytes are gone', async () => {
+    const host = loadedBody(
+      '<img class="reader-fill" src="blob:https://app.test/1">' +
+        '<img class="reader-fill" src="https://x.test/b.jpg">',
+    );
+    lightbox.showBody(host);
+    const [gone, kept] = Array.from(host.querySelectorAll('img'));
+
+    await lightbox.openArticleAt(gone);
+    await lightbox.openArticleAt(kept);
+
+    expect(galleries).toHaveLength(1);
+    expect(galleries[0].slides.map(({ src }) => src)).toEqual(['https://x.test/b.jpg']);
+    expect(galleries[0].index).toBe(0);
+  });
+
+  it('skips a lead with no web source', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showLead(leadImage('data:image/png;base64,AAAA'), []);
+    lightbox.showBody(host);
+
+    await lightbox.openArticleAt(host.querySelector('img')!);
+
+    expect(galleries[0].slides).toHaveLength(2);
+  });
+
+  it('opens nothing before a body is shown', async () => {
+    const host = loadedBody(BODY);
+
+    await lightbox.openArticleAt(host.querySelector('img')!);
+
+    expect(galleries).toEqual([]);
+  });
+
+  it('opens a post-media block as its own gallery', async () => {
+    const images = [leadImage('https://x.test/p1.jpg'), leadImage('https://x.test/p2.jpg')];
+    const media: EntryMediumDto[] = [
+      { url: 'https://x.test/1.jpg', kind: 'image', width: 1200, height: 800, alt: 'One' },
+      { url: 'https://x.test/2.jpg', kind: 'image', width: 900, height: 900 },
+    ];
+
+    await injector.get(PostMediaLightbox).openPostMedia(images, media, 1);
+
+    expect(galleries[0].index).toBe(1);
+    expect(
+      galleries[0].slides.map(({ src, caption, origin }) => ({ src, caption, origin })),
+    ).toEqual([
+      { src: 'https://x.test/1.jpg', caption: 'One', origin: images[0] },
+      { src: 'https://x.test/2.jpg', caption: null, origin: images[1] },
+    ]);
+  });
+
+  it('closes the open lightbox when the body is forgotten', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+    await lightbox.openArticleAt(host.querySelector('img')!);
+
+    lightbox.forgetBody(host);
+
+    expect(sessions[0].close).toHaveBeenCalled();
+  });
+
+  it('keeps an open post-media lightbox when the body is forgotten', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+    const media: EntryMediumDto[] = [{ url: 'https://x.test/1.jpg', kind: 'image' }];
+    await lightbox.openPostMedia([leadImage()], media, 0);
+
+    lightbox.forgetBody(host);
+
+    expect(sessions[0].close).not.toHaveBeenCalled();
+  });
+
+  it('closes a lightbox that opens after its body was forgotten', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+    const opening = lightbox.openArticleAt(host.querySelector('img')!);
+
+    lightbox.forgetBody(host);
+    await opening;
+
+    expect(sessions[0].close).toHaveBeenCalled();
+  });
+
+  it('closes it when the article view goes', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+    await lightbox.openArticleAt(host.querySelector('img')!);
+
+    injector.destroy();
+
+    expect(sessions[0].close).toHaveBeenCalled();
+  });
+
+  it('closes a lightbox that opens after the article view went', async () => {
+    const host = loadedBody(BODY);
+    lightbox.showBody(host);
+    const opening = lightbox.openArticleAt(host.querySelector('img')!);
+
+    injector.destroy();
+    await opening;
+
+    expect(sessions[0].close).toHaveBeenCalled();
+  });
+});

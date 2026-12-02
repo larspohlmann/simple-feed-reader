@@ -367,9 +367,11 @@ describe('postMediumSlide', () => {
   it('takes the loaded size of an undeclared medium', () => {
     const shown = loaded(image('<img src="https://x.test/p.jpg">'), 640, 480);
 
-    expect(
-      postMediumSlide(shown, { url: 'https://x.test/p.jpg', kind: 'image' }, null),
-    ).toMatchObject({ width: 640, height: 480, sizeKnown: false });
+    expect(postMediumSlide(shown, { url: 'https://x.test/p.jpg' }, null)).toMatchObject({
+      width: 640,
+      height: 480,
+      sizeKnown: false,
+    });
   });
 
   it('shows no caption for an empty description', () => {
