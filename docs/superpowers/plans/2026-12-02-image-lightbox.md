@@ -4,7 +4,7 @@
 
 **Goal:** Clicking a picture in an article (body, lead image, or a social post's still image in the article view) opens it in a PhotoSwipe 5 lightbox with zoom, prev/next and its caption underneath, loading the version that fits the screen.
 
-**Architecture:** The backend keeps every version a source offered as an `<img data-srcset>` list: one shared collector in `Foundation/Html/Support/ImageVersions` reads `srcset`/`data-srcset`/`data-lazy-srcset` and the `<picture>` sources; the reader writes it in `LazyImageSources` and resolves relative candidates after readability in a new body-cleaning step, ingestion writes and resolves it in a new step before `EntrySanitizer`, and a custom Symfony attribute sanitizer lets only absolute http(s) candidates through. The frontend has one root `ImageLightbox` service that wraps a dynamically imported PhotoSwipe; an `ArticleLightbox` service provided only in the article view (`provideArticlePage`) builds the galleries — lead image plus body pictures, or one post-media block — and its presence is what tells `app-post-media` it sits in the article view.
+**Architecture:** The backend keeps every version a source offered as an `<img data-srcset>` list: one shared collector service `Foundation/Html/ImageVersions` reads `srcset`/`data-srcset`/`data-lazy-srcset` and the `<picture>` sources; the reader writes it in `LazyImageSources` and resolves relative candidates after readability in a new body-cleaning step, ingestion writes and resolves it in a new step before `EntrySanitizer`, and a custom Symfony attribute sanitizer lets only absolute http(s) candidates through. The frontend has one root `ImageLightbox` service that wraps a dynamically imported PhotoSwipe; an `ArticleLightbox` service provided only in the article view (`provideArticlePage`) builds the galleries — lead image plus body pictures, or one post-media block — and its presence is what tells `app-post-media` it sits in the article view.
 
 **Tech Stack:** Symfony 8.1 / PHP 8.5 (`Dom\HTMLDocument`, `Uri\WhatWg\Url`, symfony/html-sanitizer 8.1), Angular 20 standalone + signals, PhotoSwipe `^5.4.4`, Transloco (en, de, fr, es), Jest in the Docker `frontend` container, Playwright.
 
@@ -45,7 +45,7 @@ Backend (`backend/`):
 |---|---|
 | `src/Service/Foundation/Html/Model/SrcsetCandidateModel.php` (modify) | Knows whether its density was declared; renders its descriptor |
 | `src/Service/Foundation/Html/Support/Srcset.php` (modify) | Gains `buildList()` |
-| `src/Service/Foundation/Html/Support/ImageVersions.php` (create) | Collect an `<img>`'s versions, resolve them against a base, write `data-srcset` — shared by reader and ingestion |
+| `src/Service/Foundation/Html/ImageVersions.php` (create) | Collect an `<img>`'s versions, resolve them against a base, write `data-srcset` — shared by reader and ingestion |
 | `src/Service/Foundation/Sanitize/ImageVersionsAttributeSanitizer.php` (create) | Symfony `AttributeSanitizerInterface` for `img[data-srcset]` |
 | `src/Service/Foundation/Sanitize/EntrySanitizer.php` (modify) | Allows `data-srcset` through the new sanitizer |
 | `src/Service/Content/Reader/PageRepair/LazyImageSources.php` (modify) | Collects versions before promoting `src`, writes them before flattening `<picture>` |
@@ -53,10 +53,10 @@ Backend (`backend/`):
 | `src/Service/Content/Reader/BodyCleaning/BodyCleaningStep/ImageVersionUrlResolver.php` (create) | Resolves relative `data-srcset` candidates against the page URL after readability |
 | `src/Service/Content/Reader/ArticleExtractor/ArticleExtractor.php` (modify) | Passes `pageUrl` |
 | `config/services.yaml` (modify) | Wires the new body-cleaning step |
-| `src/Service/Ingestion/Ingest/Support/FeedBodyImageVersions.php` (create) | Writes resolved `data-srcset` into a feed body before sanitising |
+| `src/Service/Ingestion/Ingest/FeedBodyImageVersions.php` (create) | Writes resolved `data-srcset` into a feed body before sanitising |
 | `src/Service/Ingestion/Ingest/Factory/IngestedEntryFactory.php` (modify) | Calls it before `EntrySanitizer` |
 
-Why `ImageVersions` sits in `Foundation/Html/Support`: both `Content/Reader` and `Ingestion/Ingest` need it, both already depend on `Foundation/Html` (where `Srcset` and `PictureSources` live), and putting it in `Reader` would make ingestion depend on reader internals for a DOM rule. It answers from its arguments plus the HTML `srcset` grammar and a fixed list of standard image MIME types, so by §10 it is a static `Support` helper, not a service; it resolves with PHP's native `Uri\WhatWg\Url`, so `Foundation` gains no dependency on `Outbound/Fetch`. The ingestion step is static for the same reason and lives in `Ingest/Support` next to `EntrySnippet`. The attribute sanitizer is a root service of `Foundation/Sanitize`, built in `EntrySanitizer`'s constructor next to the `HtmlSanitizer` it configures (the class is "configured in code so tests need no container", and the 16 test sites stay untouched; `ServiceRoleRule` accepts a `new` inside a constructor).
+Why `ImageVersions` sits in `Foundation/Html` (root, a service): both `Content/Reader` and `Ingestion/Ingest` need it, both already depend on `Foundation/Html` (where `Srcset` and `PictureSources` live), and putting it in `Reader` would make ingestion depend on reader internals for a DOM rule. It filters `<source>`s through the injected `DesktopViewport` (spec: only sources whose `media` the desktop viewport admits, as `PictureSources` does today — an art-directed crop would distort), so it is a `final readonly` root service like `PictureSources`, not a static `Support` helper; it resolves with PHP's native `Uri\WhatWg\Url`, so `Foundation` gains no dependency on `Outbound/Fetch`. The ingestion step is therefore a root service of `Ingestion/Ingest` (`FeedBodyImageVersions`, injecting `ImageVersions`), injected into `IngestedEntryFactory`. The attribute sanitizer is a root service of `Foundation/Sanitize`, built in `EntrySanitizer`'s constructor next to the `HtmlSanitizer` it configures (the class is "configured in code so tests need no container", and the 16 test sites stay untouched; `ServiceRoleRule` accepts a `new` inside a constructor).
 
 Why the reader resolves in a body-cleaning step: `PageRepairInterface::repairIn(HTMLDocument)` carries no URL, and readability's `fixRelativeUris` absolutises `src`/`srcset` but not `data-srcset`. The first point after readability that can know the page URL is the body-cleaning pass, so `BodyCleaningInputModel` gains it.
 
@@ -156,21 +156,22 @@ public function testReplacesACandidatesUrl(): void
 ### Task 2: `ImageVersions` — collect, resolve, write
 
 **Files:**
-- Create: `backend/src/Service/Foundation/Html/Support/ImageVersions.php`
-- Test: `backend/tests/Service/Foundation/Html/Support/ImageVersionsTest.php`
+- Create: `backend/src/Service/Foundation/Html/ImageVersions.php`
+- Test: `backend/tests/Service/Foundation/Html/ImageVersionsTest.php`
 
 **Interfaces:**
 - Consumes: Task 1 (`descriptor()`, `withUrl()`, `buildList()`), `ImageSourceUrl::isUsable()`, `AbsoluteHttpUrl::matches()`.
-- Produces (all static, `final class`, private constructor):
-  - `ImageVersions::collectFor(Element $image): list<SrcsetCandidateModel>` — union, in this order: the image's own `srcset`, `data-srcset`, `data-lazy-srcset`; then, when the image's parent is a `<picture>`, the `w`-described candidates of each `<source>` (its `srcset`, `data-srcset`, `data-lazy-srcset`) whose `type` is absent or in the renderable list (Global Constraints). Drops candidates `ImageSourceUrl::isUsable()` rejects and candidates without a descriptor; removes duplicate URLs keeping the first; then, if any candidate has a width, keeps only width candidates. Reads only — writes nothing.
-  - `ImageVersions::resolveAgainst(list<SrcsetCandidateModel> $candidates, ?string $baseUrl): list<SrcsetCandidateModel>` — an absolute http(s) URL stays verbatim; a relative one (path, `/root`, `//host`) is resolved with `Uri\WhatWg\Url::parse($url, Url::parse($baseUrl))` and kept only when the base has a host and the result's scheme is `http`/`https`; with a null or unparseable base every relative candidate is dropped.
-  - `ImageVersions::writeInto(Element $image, list<SrcsetCandidateModel> $candidates): void` — sets `data-srcset` to `Srcset::buildList($candidates)`, or removes the attribute when the list is empty.
+- Produces (`final readonly class ImageVersions`, constructor `__construct(private DesktopViewport $viewport)`; instance methods, called `$this->imageVersions->…` by consumers):
+  - `collectFor(Element $image): list<SrcsetCandidateModel>` — union, in this order: the image's own `srcset`, `data-srcset`, `data-lazy-srcset`; then, when the image's parent is a `<picture>`, the `w`-described candidates of each `<source>` (its `srcset`, `data-srcset`, `data-lazy-srcset`) whose `type` is absent or in the renderable list (Global Constraints) **and whose `media` `DesktopViewport::admits()`**. Drops candidates `ImageSourceUrl::isUsable()` rejects and candidates without a descriptor; removes duplicate URLs keeping the first; then, if any candidate has a width, keeps only width candidates. Reads only — writes nothing.
+  - `resolveAgainst(list<SrcsetCandidateModel> $candidates, ?string $baseUrl): list<SrcsetCandidateModel>` — an absolute http(s) URL stays verbatim; a relative one (path, `/root`, `//host`) is resolved with `Uri\WhatWg\Url::parse($url, Url::parse($baseUrl))` and kept only when the base has a host and the result's scheme is `http`/`https`; with a null or unparseable base every relative candidate is dropped.
+  - `writeInto(Element $image, list<SrcsetCandidateModel> $candidates): void` — sets `data-srcset` to `Srcset::buildList($candidates)`, or removes the attribute when the list is empty.
 
-- [ ] **Step 1: Write the failing tests** (`ImageVersionsTest`, use `App\Tests\Support\ParsesHtml` as `LazyImageSourcesTest` does; assert through `Srcset::buildList(ImageVersions::collectFor($img))`):
+- [ ] **Step 1: Write the failing tests** (`ImageVersionsTest`, use `App\Tests\Support\ParsesHtml` as `LazyImageSourcesTest` does; assert through `Srcset::buildList($this->imageVersions->collectFor($img))`):
   - `testCollectsTheImagesOwnListsInOrder`: `<img src="https://x.test/a.jpg" srcset="https://x.test/a-400.jpg 400w" data-srcset="https://x.test/a-800.jpg 800w" data-lazy-srcset="https://x.test/a-1600.jpg 1600w">` → `'https://x.test/a-400.jpg 400w, https://x.test/a-800.jpg 800w, https://x.test/a-1600.jpg 1600w'`.
   - `testAddsTheWidthCandidatesOfRenderablePictureSources`: `<picture><source type="image/webp" srcset="https://x.test/a-800.webp 800w, https://x.test/a-1600.webp 1600w"><img src="https://x.test/a.jpg" srcset="https://x.test/a-400.jpg 400w"></picture>` → `'https://x.test/a-400.jpg 400w, https://x.test/a-800.webp 800w, https://x.test/a-1600.webp 1600w'`.
   - `testSkipsASourceOfAnUnknownType`: an extra `<source type="image/jxl" srcset="https://x.test/a.jxl 2000w">` adds nothing.
   - `testTakesASourceWithoutAType`: `<source srcset="https://x.test/a-900.jpg 900w">` → included.
+  - `testSkipsAnArtDirectedSourceTheDesktopViewportRejects`: an extra `<source media="(max-width: 600px)" srcset="https://x.test/square-1200.jpg 1200w">` adds nothing; a `<source media="(min-width: 1024px)" …>` is included.
   - `testTakesNoDensityCandidateFromASource`: `<source srcset="https://x.test/a@2x.jpg 2x">` beside an `<img srcset="https://x.test/a.jpg 1x">` → `'https://x.test/a.jpg 1x'`.
   - `testRemovesADuplicateUrlKeepingTheFirst`: `srcset="https://x.test/a.jpg 800w" data-srcset="https://x.test/a.jpg 1600w"` → `'https://x.test/a.jpg 800w'`.
   - `testDropsUnusableSchemesAndBareCandidates`: `srcset="data:image/png;base64,AAAA 10w, javascript:x 20w, https://x.test/b.jpg, https://x.test/c.jpg 2x"` → `'https://x.test/c.jpg 2x'`.
@@ -180,9 +181,9 @@ public function testReplacesACandidatesUrl(): void
   - `testDropsRelativeCandidatesWithoutABase`: base null → only `'https://x.test/d.jpg 2000w'`.
   - `testWritesTheListIntoDataSrcset` and `testRemovesDataSrcsetWhenNothingIsLeft` (an image carrying `data-srcset="javascript:x 1w"`, `writeInto($img, [])` → `hasAttribute('data-srcset')` false).
 
-- [ ] **Step 2: Run, expect FAIL** — `php bin/phpunit tests/Service/Foundation/Html/Support/ImageVersionsTest.php` → class not found.
+- [ ] **Step 2: Run, expect FAIL** — `php bin/phpunit tests/Service/Foundation/Html/ImageVersionsTest.php` → class not found.
 
-- [ ] **Step 3: Implement `ImageVersions`** with the three signatures above. The renderable types and the three list attributes are private constants; keep each method a sentence (PHPMD codesize).
+- [ ] **Step 3: Implement `ImageVersions`** with the three signatures above. The renderable types and the three list attributes are private constants; tests build it with `new ImageVersions(new DesktopViewport())`; keep each method a sentence (PHPMD codesize).
 
 - [ ] **Step 4: Run, expect PASS** — same command; `composer cs`; `vendor/bin/phpstan analyse` on both files.
 
@@ -233,10 +234,10 @@ public function testReplacesACandidatesUrl(): void
 - Test: `backend/tests/Service/Content/Reader/PageRepair/LazyImageSourcesTest.php`, `backend/tests/Service/Content/Reader/BodyCleaning/BodyCleaningStep/ImageVersionUrlResolverTest.php`, `backend/tests/Service/Content/Reader/ArticleExtractor/ArticleExtractorTest.php`
 
 **Interfaces:**
-- Consumes: Task 2 `ImageVersions::collectFor()/resolveAgainst()/writeInto()`.
-- `LazyImageSources::resolveImage()` order: collect versions first (before `ensureUsableSource`, which reads `data-srcset` as a lazy attribute), then `ensureUsableSource` (unchanged), then `ImageVersions::writeInto()`, then `flattenEnclosingPicture()`. A removed image writes nothing.
+- Consumes: Task 2 `ImageVersions` (injected into `LazyImageSources` beside `PictureSources`, and into `ImageVersionUrlResolver`): `collectFor()/resolveAgainst()/writeInto()`.
+- `LazyImageSources::resolveImage()` order: collect versions first (before `ensureUsableSource`, which reads `data-srcset` as a lazy attribute), then `ensureUsableSource` (unchanged), then `$this->imageVersions->writeInto()`, then `flattenEnclosingPicture()`. A removed image writes nothing.
 - Produces: `BodyCleaningInputModel` gains `public ?string $pageUrl = null` as its last parameter; `ArticleExtractor::bodyCleaningInput()` passes `pageUrl: $articlePage->page->finalUrl`.
-- Produces: `final readonly class ImageVersionUrlResolver implements BodyCleaningStepInterface` — `cleanIn(BodyCleaningPass $pass): void` rewrites each `img[data-srcset]` through `ImageVersions::resolveAgainst(Srcset::candidates(...), $pass->input->pageUrl)` and `writeInto()`.
+- Produces: `final readonly class ImageVersionUrlResolver implements BodyCleaningStepInterface` — `cleanIn(BodyCleaningPass $pass): void` rewrites each `img[data-srcset]` through `$this->imageVersions->resolveAgainst(Srcset::candidates(...), $pass->input->pageUrl)` and `writeInto()` (`ImageVersions` injected).
 
 - [ ] **Step 1: Write the failing tests**
   - `LazyImageSourcesTest::testCarriesThePictureSourcesAsImageVersions`: the Task 2 picture HTML (`webp` 800w/1600w sources, `<img src="https://x.test/a.jpg" srcset="https://x.test/a-400.jpg 400w">`) → resulting `<img>` has `data-srcset` `'https://x.test/a-400.jpg 400w, https://x.test/a-800.webp 800w, https://x.test/a-1600.webp 1600w'`, the `<picture>` is gone, and `src` is `'https://x.test/a-1600.webp'` (what today's adoption already yields — assert it so a change to `src` shows).
@@ -262,14 +263,14 @@ public function testReplacesACandidatesUrl(): void
 ### Task 5: Ingestion carries feed versions
 
 **Files:**
-- Create: `backend/src/Service/Ingestion/Ingest/Support/FeedBodyImageVersions.php`
+- Create: `backend/src/Service/Ingestion/Ingest/FeedBodyImageVersions.php`
 - Modify: `backend/src/Service/Ingestion/Ingest/Factory/IngestedEntryFactory.php` (`completeText()`)
-- Test: `backend/tests/Service/Ingestion/Ingest/Support/FeedBodyImageVersionsTest.php`, `backend/tests/Service/Ingestion/Ingest/Factory/IngestedEntryFactoryTest.php`
+- Test: `backend/tests/Service/Ingestion/Ingest/FeedBodyImageVersionsTest.php`, `backend/tests/Service/Ingestion/Ingest/Factory/IngestedEntryFactoryTest.php`
 
 **Interfaces:**
 - Consumes: Task 2, `HtmlDocumentParser::parseFragment()`.
-- Produces: `FeedBodyImageVersions::addTo(?string $contentHtml, ?string $baseUrl): ?string` — null stays null; a body that does not contain `srcset` (case-insensitive substring; every input attribute name contains it) comes back as the identical string; otherwise parse the fragment, for each `<img>` `writeInto(resolveAgainst(collectFor()), $baseUrl)`, return `body->innerHTML`. `src` is never touched.
-- `IngestedEntryFactory::completeText()` sanitises `FeedBodyImageVersions::addTo($parsed->contentHtml, $entry->getUrl())`.
+- Produces: `final readonly class FeedBodyImageVersions` (`__construct(private ImageVersions $imageVersions)`), `addTo(?string $contentHtml, ?string $baseUrl): ?string` — null stays null; a body that does not contain `srcset` (case-insensitive substring; every input attribute name contains it) comes back as the identical string; otherwise parse the fragment, for each `<img>` `writeInto(resolveAgainst(collectFor()), $baseUrl)`, return `body->innerHTML`. `src` is never touched.
+- `IngestedEntryFactory` gets `private FeedBodyImageVersions $feedBodyImageVersions` injected; `completeText()` sanitises `$this->feedBodyImageVersions->addTo($parsed->contentHtml, $entry->getUrl())`.
 
 - [ ] **Step 1: Write the failing tests**
   - `FeedBodyImageVersionsTest::testReturnsABodyWithoutListsUnchanged`: `'<p>A &amp; B</p><img src="a.jpg">'` → `assertSame` the input; `testKeepsNull`.
@@ -278,7 +279,7 @@ public function testReplacesACandidatesUrl(): void
   - `testDropsRelativeVersionsWithoutAnEntryUrl`: base null, `srcset="/a-800.jpg 800w"` → no `data-srcset`.
   - `IngestedEntryFactoryTest::testKeepsTheFeedSrcAndCarriesItsSrcsetAsVersions`: item url `'https://example.com/post'`, `contentHtml` `'<p>Body</p><img src="https://example.com/a.jpg" srcset="https://example.com/a-800.jpg 800w, /a-1600.jpg 1600w">'` → stored content contains `src="https://example.com/a.jpg"`, `data-srcset="https://example.com/a-800.jpg 800w, https://example.com/a-1600.jpg 1600w"` and not ` srcset=`.
 
-- [ ] **Step 2: Run, expect FAIL** — `php bin/phpunit tests/Service/Ingestion/Ingest/Support/FeedBodyImageVersionsTest.php tests/Service/Ingestion/Ingest/Factory/IngestedEntryFactoryTest.php`.
+- [ ] **Step 2: Run, expect FAIL** — `php bin/phpunit tests/Service/Ingestion/Ingest/FeedBodyImageVersionsTest.php tests/Service/Ingestion/Ingest/Factory/IngestedEntryFactoryTest.php`.
 
 - [ ] **Step 3: Implement** `addTo()` and the one-line factory change.
 

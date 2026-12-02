@@ -101,7 +101,7 @@ into a DOM and never base-resolved; relative media URLs are dropped.
   - then every body image in document order, except one that has loaded and was not marked `reader-fill`
     (an icon or logo); every slide image of a slideshow figure;
   - an image not loaded yet gets a placeholder size from its `width`/`height` attributes (else 4:3 at the
-    column width) and PhotoSwipe's `updateSize` once it loads; if it then proves small it stays in this
+    column width) and a slide refresh (`refreshSlideContent`) once it loads; if it then proves small it stays in this
     open's gallery and drops out of the next;
   - not images inside an `<a>` whose `href` points to a page. An `<a>` whose `href` is itself an image file
     (by extension: jpg, jpeg, png, webp, avif, gif) counts as a lightbox picture. When the image has no
@@ -117,7 +117,7 @@ into a DOM and never base-resolved; relative media URLs are dropped.
 - An image that only showed through the image proxy (`ImageProxyService`, `blob:` src) opens via
   `/api/image-proxy` for its original URL, without versions: the host already refused direct loads.
 - Each picture becomes one PhotoSwipe slide:
-  - `src`: the inline `src`; `srcset`: `data-srcset` (plus the linked file, if any);
+  - `src`: the inline `src`; `srcset`: `data-srcset`;
   - `width`/`height`: PhotoSwipe needs them before opening. Take the aspect ratio from the inline image's
     `naturalWidth`/`naturalHeight`, and the width from the widest `w` candidate (else `naturalWidth`). Then
     the zoom range reaches the largest version without upscaling a small one past its real pixels.
@@ -146,7 +146,7 @@ into a DOM and never base-resolved; relative media URLs are dropped.
   app's icon buttons on a translucent round scrim. They are hidden with a single picture and on the
   first/last picture (no wrap-around). Close button top right, plus Escape, plus a tap on the backdrop.
   A counter ("2 / 5") sits top left.
-- PhotoSwipe's stylesheet is imported once globally (`angular.json` styles). Overrides live in
+- PhotoSwipe's stylesheet is imported once globally (`@use`d from `styles.scss`, the repo's convention, #85). Overrides live in
   `src/styles/` using tokens, so Stylelint covers them.
 - The labels (close, previous, next, zoom, enlarge image, counter) are translated in every locale,
   fr/es included.
