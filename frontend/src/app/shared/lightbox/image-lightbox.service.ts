@@ -6,8 +6,7 @@ import { registerCaptionElement } from './lightbox-caption';
 import { registerPositionElement, SlidePlace } from './lightbox-position';
 import { LightboxGallery, LightboxSession, LightboxSlide } from './lightbox-slide';
 import { PHOTOSWIPE_LOADER } from './photoswipe-loader';
-
-const WEB_URL = /^https?:\/\//i;
+import { isHttpUrl } from '../url-host';
 
 interface OpenLightbox {
   readonly photoSwipe: PhotoSwipe;
@@ -144,7 +143,7 @@ export class ImageLightbox {
 }
 
 function requireWebSource(slide: LightboxSlide): void {
-  if (typeof slide.src === 'string' && !WEB_URL.test(slide.src)) {
+  if (typeof slide.src === 'string' && !isHttpUrl(slide.src)) {
     throw new TypeError('A lightbox slide opens an http(s) URL or proxy bytes only');
   }
 }

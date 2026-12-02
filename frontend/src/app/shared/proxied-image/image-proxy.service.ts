@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
+import { parseHttpUrl } from '../url-host';
 
 export type ProxyOutcome = 'recovered' | 'failed' | 'superseded';
 
@@ -38,13 +39,17 @@ export class ImageProxyService {
     const objectUrl = URL.createObjectURL(bytes);
     swapIn(image, objectUrl);
     this.recovered.set(image, { objectUrl, bytes });
+    image.addEventListener('error', () => this.recovered.delete(image), { once: true });
     return 'recovered';
   }
 
   /** The bytes `recover()` swapped in while the image still shows them; the object URL itself is revoked on load. */
   recoveredBytes(image: HTMLImageElement): Blob | null {
     const recovered = this.recovered.get(image);
-    return recovered && image.getAttribute('src') === recovered.objectUrl ? recovered.bytes : null;
+    if (recovered === undefined) return null;
+    if (image.getAttribute('src') === recovered.objectUrl) return recovered.bytes;
+    this.recovered.delete(image);
+    return null;
   }
 
   private async fetchWhileShowing(image: HTMLImageElement, source: string): Promise<Blob | null> {
@@ -83,11 +88,8 @@ function shows(image: HTMLImageElement): string {
 }
 
 function isForeignHttp(source: string): boolean {
-  return (
-    /^https?:\/\//i.test(source) &&
-    URL.canParse(source) &&
-    new URL(source).origin !== location.origin
-  );
+  const url = parseHttpUrl(source);
+  return url !== null && url.origin !== location.origin;
 }
 
 function swapIn(image: HTMLImageElement, objectUrl: string): void {

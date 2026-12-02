@@ -3,7 +3,7 @@ import { EntryMediumDto } from '../../entry-medium';
 import { renditionSrcset } from '../../list/preview-image';
 import { ImageRenditionDto } from '../../models';
 import { isImageFileLink } from './article-pictures';
-import { srcsetCandidates, vetSrcset } from './vetted-srcset';
+import { vetSrcset, vettedCandidates } from './vetted-srcset';
 
 export interface SlideContext {
   readonly columnWidth: number;
@@ -24,7 +24,6 @@ interface SlideSize {
 
 const PLACEHOLDER_ASPECT = 4 / 3;
 const WHOLE_PIXELS = /^\s*\d+\s*$/;
-const WIDTH_DESCRIPTOR = /^(\d+)w$/;
 const SLIDESHOW = '.reader-slideshow';
 
 export function bodyPictureSlide(image: HTMLImageElement, context: SlideContext): LightboxSlide {
@@ -84,10 +83,9 @@ export function postMediumSlide(
 }
 
 export function widestCandidateWidth(srcset: string | null): number | null {
-  const widths = srcsetCandidates(srcset)
-    .map(({ descriptor }) => WIDTH_DESCRIPTOR.exec(descriptor)?.[1])
-    .filter((width) => width !== undefined)
-    .map(Number);
+  const widths = vettedCandidates(srcset)
+    .map(({ width }) => width)
+    .filter((width) => width !== null);
   return widths.length > 0 ? Math.max(...widths) : null;
 }
 

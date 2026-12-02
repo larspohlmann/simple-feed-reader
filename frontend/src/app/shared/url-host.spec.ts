@@ -1,4 +1,4 @@
-import { hostOf, parseHttpUrl, parseUrl, stripWww } from './url-host';
+import { hostOf, isHttpUrl, parseHttpUrl, parseUrl, stripWww } from './url-host';
 
 it('parses a URL around stray whitespace', () => {
   expect(parseUrl(' https://example.com/a ')?.pathname).toBe('/a');
@@ -24,4 +24,12 @@ it('reads only http and https addresses as web URLs', () => {
   expect(parseHttpUrl('javascript:alert(1)')).toBeNull();
   expect(parseHttpUrl('mailto:a@example.com')).toBeNull();
   expect(parseHttpUrl('not a url')).toBeNull();
+});
+
+it('tells an absolute http(s) URL from any other', () => {
+  expect(isHttpUrl('HTTPS://x.test/a.jpg')).toBe(true);
+  expect(isHttpUrl('http://x.test/a.jpg')).toBe(true);
+  expect(isHttpUrl('//x.test/a.jpg')).toBe(false);
+  expect(isHttpUrl('javascript:alert(1)')).toBe(false);
+  expect(isHttpUrl('blob:https://x.test/7f3')).toBe(false);
 });

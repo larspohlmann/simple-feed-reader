@@ -11,6 +11,10 @@ export function parseHttpUrl(value: string): URL | null {
   return parsed !== null && /^https?:$/.test(parsed.protocol) ? parsed : null;
 }
 
+export function isHttpUrl(value: string): boolean {
+  return parseHttpUrl(value) !== null;
+}
+
 /** The host a reader names a site by: without its `www.`. */
 export function hostOf(url: URL): string {
   return stripWww(url.hostname);

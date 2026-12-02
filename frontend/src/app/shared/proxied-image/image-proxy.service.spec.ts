@@ -82,6 +82,32 @@ describe('ImageProxyService', () => {
     await recovered;
 
     img.src = 'https://www.oxmoxhh.de/other.png';
+    expect(service.recoveredBytes(img)).toBeNull();
+    img.src = 'blob:https://app.test/7f3';
+
+    expect(service.recoveredBytes(img)).toBeNull();
+  });
+
+  it('keeps the bytes across reads while the image still shows them', async () => {
+    const img = image(IMAGE);
+    const bytes = new Blob(['png']);
+    const recovered = service.recover(img);
+    http.expectOne(() => true).flush(bytes);
+    await recovered;
+    img.dispatchEvent(new Event('load'));
+
+    service.recoveredBytes(img);
+
+    expect(service.recoveredBytes(img)).toBe(bytes);
+  });
+
+  it('forgets the bytes of a recovery the browser could not show', async () => {
+    const img = image(IMAGE);
+    const recovered = service.recover(img);
+    http.expectOne(() => true).flush(new Blob(['png']));
+    await recovered;
+
+    img.dispatchEvent(new Event('error'));
 
     expect(service.recoveredBytes(img)).toBeNull();
   });

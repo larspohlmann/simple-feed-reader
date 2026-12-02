@@ -266,6 +266,10 @@ describe('widestCandidateWidth', () => {
     );
   });
 
+  it('ignores a width that vetting drops', () => {
+    expect(widestCandidateWidth('javascript:alert(1) 4000w, https://x.test/a.jpg 800w')).toBe(800);
+  });
+
   it('is null for density candidates or no list', () => {
     expect(widestCandidateWidth('https://x.test/a.jpg 2x')).toBeNull();
     expect(widestCandidateWidth(null)).toBeNull();

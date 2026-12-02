@@ -47,8 +47,18 @@ describe('article pictures', () => {
     expect(isLightboxPicture(image)).toBe(true);
   });
 
-  it('keeps a picture that finished without decoding', () => {
-    expect(isLightboxPicture(loaded(firstImage('<img src="https://x.test/a.jpg">'), 0))).toBe(true);
+  it('skips a broken picture', () => {
+    const image = loaded(firstImage('<img class="reader-fill" src="https://x.test/a.jpg">'), 0);
+
+    expect(isLightboxPicture(image)).toBe(false);
+  });
+
+  it('skips a broken slideshow slide', () => {
+    const image = firstImage(
+      '<figure class="reader-slideshow"><ol><li><img src="https://x.test/1.jpg"></li></ol></figure>',
+    );
+
+    expect(isLightboxPicture(loaded(image, 0))).toBe(false);
   });
 
   it('picks every slideshow slide, filled or not', () => {
@@ -107,8 +117,8 @@ describe('article pictures', () => {
         '<figure><img class="reader-fill" src="https://x.test/2.jpg"></figure>' +
         '<figure class="reader-slideshow"><ol><li><img src="https://x.test/3.jpg"></li></ol></figure>',
     );
-    host.querySelectorAll('img').forEach((image) => loaded(image));
-    loaded(host.querySelectorAll('img')[1]);
+    const widths = [800, 32, 800, 800];
+    host.querySelectorAll('img').forEach((image, index) => loaded(image, widths[index]));
 
     expect(collectArticlePictures(host).map((image) => image.getAttribute('src'))).toEqual([
       'https://x.test/1.jpg',

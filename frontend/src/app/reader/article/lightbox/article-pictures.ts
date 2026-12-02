@@ -1,19 +1,17 @@
 import { isInIsland } from '../article-content/article-islands';
 import { FILL_CLASS } from '../decorators/reader-image-fit';
+import { isHttpUrl, parseHttpUrl } from '../../../shared/url-host';
 
 export const LIGHTBOX_PICTURE = 'lightbox-picture';
 
 const IMAGE_FILE_PATH = /\.(?:jpe?g|png|webp|avif|gif)$/i;
-const WEB_PROTOCOL = /^https?:$/;
 /** A `blob:` source is the image proxy's own recovery; the lightbox opens it from the bytes. */
-const OPENABLE_SOURCE = /^(?:https?|blob):/i;
+const PROXY_RECOVERY = 'blob:';
 const SLIDESHOW_SLIDE = '.reader-slideshow li img';
 
 export function isImageFileLink(anchor: HTMLAnchorElement): boolean {
-  const href = anchor.href;
-  if (!URL.canParse(href)) return false;
-  const url = new URL(href);
-  return WEB_PROTOCOL.test(url.protocol) && IMAGE_FILE_PATH.test(url.pathname);
+  const url = parseHttpUrl(anchor.href);
+  return url !== null && IMAGE_FILE_PATH.test(url.pathname);
 }
 
 export function canEnlarge(image: HTMLImageElement): boolean {
@@ -23,18 +21,16 @@ export function canEnlarge(image: HTMLImageElement): boolean {
 }
 
 function hasOpenableSource(image: HTMLImageElement): boolean {
-  return !!image.getAttribute('src')?.trim() && OPENABLE_SOURCE.test(image.src);
+  if (!image.getAttribute('src')?.trim()) return false;
+  return isHttpUrl(image.src) || image.src.startsWith(PROXY_RECOVERY);
 }
 
 /** A loaded picture that was not marked to fill the column is an icon or a logo. */
 export function isLightboxPicture(image: HTMLImageElement): boolean {
   if (!canEnlarge(image)) return false;
-  return (
-    image.matches(SLIDESHOW_SLIDE) ||
-    !image.complete ||
-    image.naturalWidth === 0 ||
-    image.classList.contains(FILL_CLASS)
-  );
+  if (!image.complete) return true;
+  if (image.naturalWidth === 0) return false;
+  return image.matches(SLIDESHOW_SLIDE) || image.classList.contains(FILL_CLASS);
 }
 
 export function collectArticlePictures(host: HTMLElement): HTMLImageElement[] {
