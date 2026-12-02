@@ -31,6 +31,8 @@ interface SlideSize {
   readonly measured: boolean;
 }
 
+type SlideFace = Pick<LightboxSlide, 'src' | 'srcset' | 'alt' | 'caption'>;
+
 const PLACEHOLDER_ASPECT = 4 / 3;
 const WHOLE_PIXELS = /^\s*\d+\s*$/;
 const SLIDESHOW = '.reader-slideshow';
@@ -43,16 +45,16 @@ export function bodyPictureSlide(image: HTMLImageElement, context: SlideContext)
   const srcset = formatSrcset(candidates);
   const linkedFile = proxiedBytes || srcset ? null : findLinkedImageFile(image);
   const size = buildSize(pictureShape(image, columnWidth), widestCandidateWidth(candidates));
-  return {
-    src: proxiedBytes ?? linkedFile ?? image.src,
-    srcset,
-    width: size.width,
-    height: size.height,
-    sizeKnown: size.measured && linkedFile === null,
-    alt: image.alt,
-    caption: pictureCaption(image),
-    origin: image,
-  };
+  return buildSlide(
+    image,
+    { ...size, measured: size.measured && linkedFile === null },
+    {
+      src: proxiedBytes ?? linkedFile ?? image.src,
+      srcset,
+      alt: image.alt,
+      caption: pictureCaption(image),
+    },
+  );
 }
 
 export function leadSlide(
@@ -65,16 +67,12 @@ export function leadSlide(
     pictureShape(image, renderedWidth(image)),
     widestCandidateWidth(candidates),
   );
-  return {
+  return buildSlide(image, size, {
     src: proxiedBytes ?? image.src,
     srcset: formatSrcset(candidates),
-    width: size.width,
-    height: size.height,
-    sizeKnown: size.measured,
     alt: image.alt,
     caption: null,
-    origin: image,
-  };
+  });
 }
 
 /** A post medium's own `alt` is the author's description of it, so it doubles as the caption. */
@@ -85,15 +83,21 @@ export function postMediumSlide(
 ): LightboxSlide {
   const size = declaredMediumSize(medium) ?? buildSize(mediumShape(image), null);
   const description = medium.alt?.trim() ?? '';
-  return {
+  return buildSlide(image, size, {
     src: proxiedBytes ?? medium.url,
     srcset: null,
+    alt: medium.alt ?? '',
+    caption: description === '' ? null : description,
+  });
+}
+
+function buildSlide(origin: HTMLImageElement, size: SlideSize, face: SlideFace): LightboxSlide {
+  return {
+    ...face,
     width: size.width,
     height: size.height,
     sizeKnown: size.measured,
-    alt: medium.alt ?? '',
-    caption: description === '' ? null : description,
-    origin: image,
+    origin,
   };
 }
 
