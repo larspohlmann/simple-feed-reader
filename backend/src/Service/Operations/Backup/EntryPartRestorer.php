@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup;
 
 use App\Entity\User;
+use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Dto\EntryShareLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
@@ -23,6 +24,7 @@ final readonly class EntryPartRestorer
         private BackupReader $reader,
         private RestoreEntryLoaderFactory $loaderFactory,
         private RestoredEntryFinisher $finisher,
+        private EntrySanitizer $sanitizer,
     ) {
     }
 
@@ -31,7 +33,7 @@ final readonly class EntryPartRestorer
         $loader = $this->loaderFactory->create($user, $this->inspector->inspect($user, $gzipBytes));
         foreach ($this->reader->read($gzipBytes, $user->requireId()) as $line) {
             match (true) {
-                $line instanceof EntryLine => $loader->bufferEntry($line),
+                $line instanceof EntryLine => $loader->bufferEntry($this->sanitize($line)),
                 $line instanceof EntryStateLine => $loader->loadState($line),
                 $line instanceof EntryShareLine => $loader->loadShare($line),
                 default => null,
@@ -41,5 +43,11 @@ final readonly class EntryPartRestorer
         $this->finisher->finishCreated($loader->createdEntryIds());
 
         return RestoreResultModel::fromEntryCounts($loader->entriesCreated(), $loader->entryStatesCreated());
+    }
+
+    /** A backup file is user input: its body crosses the same barrier as a feed's. */
+    private function sanitize(EntryLine $line): EntryLine
+    {
+        return $line->withContentHtml($this->sanitizer->sanitize($line->contentHtml));
     }
 }

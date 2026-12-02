@@ -19,6 +19,8 @@ use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\FeedRepository;
 use App\Repository\SubscribedEntryCountRepository;
+use App\Service\Foundation\Sanitize\EntrySanitizer;
+use App\Service\Foundation\Sanitize\TrailingBlankRemover;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Operations\Backup\BackupFitCheck;
 use App\Service\Operations\Backup\BackupReader;
@@ -82,6 +84,19 @@ final class EntryPartRestorerTest extends DbTestCase
         $state = $this->stateFor($user, $entryA);
         self::assertNotNull($state);
         self::assertTrue($state->isFavorite());
+    }
+
+    public function testARestoredBodyCrossesTheEntrySanitizer(): void
+    {
+        $user = $this->subscribedUser(self::FEED_URL);
+        $gzip = $this->entryPart([
+            array_replace($this->entryLine('a'), ['contentHtml' => '<p>Kept</p><img src="x" onerror="alert(1)">']),
+        ]);
+
+        $this->restorer()->load($user, $gzip);
+
+        $this->entityManager->clear();
+        self::assertSame('<p>Kept</p><img />', $this->findEntry('a')?->getText()->getContentHtml());
     }
 
     public function testReadMarksAreRestoredExactlyAsBackedUpIncludingALegacyUndatedOne(): void
@@ -626,6 +641,7 @@ final class EntryPartRestorerTest extends DbTestCase
                     $this->indexWriter,
                 ),
             ),
+            new EntrySanitizer(new TrailingBlankRemover()),
         );
     }
 

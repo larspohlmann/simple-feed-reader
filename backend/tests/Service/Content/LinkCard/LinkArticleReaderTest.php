@@ -18,6 +18,8 @@ use App\Service\Content\Reader\Media\MediaMarkup;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Content\Reader\Model\PagePreviewModel;
+use App\Service\Foundation\Sanitize\EntrySanitizer;
+use App\Service\Foundation\Sanitize\TrailingBlankRemover;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Ingestion\Language\Factory\LanguageDetectionFactory;
 use App\Service\Ingestion\Language\LanguageGuess;
@@ -30,8 +32,9 @@ final class LinkArticleReaderTest extends DbTestCase
 {
     private const string URL = 'https://example.com/a';
     private const string WATCH = 'https://www.youtube.com/watch?v=Xic3faS00Qs';
-    private const string PLAYER_LINK = '<a href="https://www.youtube-nocookie.com/embed/Xic3faS00Qs">'
-        . '<img src="https://i.ytimg.com/vi/Xic3faS00Qs/hqdefault.jpg" alt="Watch on YouTube"></a>';
+    private const string PLAYER_LINK = '<a href="https://www.youtube-nocookie.com/embed/Xic3faS00Qs"'
+        . ' rel="noopener noreferrer" target="_blank">'
+        . '<img src="https://i.ytimg.com/vi/Xic3faS00Qs/hqdefault.jpg" alt="Watch on YouTube" /></a>';
 
     private FakeArticleExtractor $extractor;
 
@@ -310,6 +313,7 @@ final class LinkArticleReaderTest extends DbTestCase
             $this->entityManager,
             new EmbedProviders([new YouTubeEmbedProvider()]),
             new MediaMarkup(),
+            new EntrySanitizer(new TrailingBlankRemover()),
         );
     }
 }

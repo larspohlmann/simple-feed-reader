@@ -12,6 +12,7 @@ use App\Service\Content\Reader\Media\MediaMarkup;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Service\Content\Reader\Model\PagePreviewModel;
+use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Text\Support\HtmlEscape;
 use App\Service\Foundation\Text\Support\ParagraphedText;
 use App\Service\Ingestion\Language\PreviewLanguage;
@@ -31,6 +32,7 @@ final readonly class LinkArticleReader
         private EntityManagerInterface $entityManager,
         private EmbedProviders $embeds,
         private MediaMarkup $markup,
+        private EntrySanitizer $sanitizer,
     ) {
     }
 
@@ -69,8 +71,8 @@ final readonly class LinkArticleReader
             title: $title !== '' ? $title : $target->label,
             byline: null,
             siteName: $card?->siteName,
-            contentHtml: $this->markup->embedLinkHtml($target)
-                . ($description === null ? '' : ParagraphedText::asHtml($description, HtmlEscape::text(...))),
+            contentHtml: (string) $this->sanitizer->sanitize($this->markup->embedLinkHtml($target)
+                . ($description === null ? '' : ParagraphedText::asHtml($description, HtmlEscape::text(...)))),
             excerpt: $description,
         );
     }
