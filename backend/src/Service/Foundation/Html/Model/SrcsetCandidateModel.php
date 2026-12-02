@@ -34,10 +34,10 @@ final readonly class SrcsetCandidateModel
     public function findDescriptor(): ?string
     {
         if ($this->width !== null) {
-            return $this->width . 'w';
+            return $this->width === 0 ? null : $this->width . 'w';
         }
 
-        return $this->density === null ? null : $this->density . 'x';
+        return $this->density === null || $this->density === 0.0 ? null : $this->density . 'x';
     }
 
     #[\NoDiscard]

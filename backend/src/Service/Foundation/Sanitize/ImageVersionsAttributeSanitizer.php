@@ -32,9 +32,7 @@ final readonly class ImageVersionsAttributeSanitizer implements AttributeSanitiz
         $usable = array_values(array_filter(
             Srcset::candidates($value),
             static fn (SrcsetCandidateModel $candidate): bool => AbsoluteHttpUrl::matches($candidate->url)
-                && $candidate->findDescriptor() !== null
-                && $candidate->width !== 0
-                && $candidate->density !== 0.0,
+                && $candidate->findDescriptor() !== null,
         ));
 
         return Srcset::buildList(Srcset::keepOneDescriptorKind($usable));

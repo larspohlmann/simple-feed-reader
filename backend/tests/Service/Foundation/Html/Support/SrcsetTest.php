@@ -178,6 +178,14 @@ final class SrcsetTest extends TestCase
         self::assertNull($candidate->findDescriptor());
     }
 
+    public function testAZeroWidthOrDensityDeclaresNothing(): void
+    {
+        self::assertSame([null, null, null], array_map(
+            static fn (SrcsetCandidateModel $candidate): ?string => $candidate->findDescriptor(),
+            Srcset::candidates('a.jpg 0w, b.jpg 0x, c.jpg 0.0x'),
+        ));
+    }
+
     public function testDescribesAWidthOrADensity(): void
     {
         self::assertSame(['800w', '2x', '1.5x'], array_map(
