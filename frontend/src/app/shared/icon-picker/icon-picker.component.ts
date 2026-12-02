@@ -18,11 +18,9 @@ import { TAG_ICONS } from '../icon-choices';
 import { IconOverlayComponent, IconOverlayData } from '../icon-overlay/icon-overlay.component';
 
 /**
- * An icon selector over the curated Material Symbols — the same set the reader's
- * tag form and the admin catalog both offer, so a tag and a category are picked
- * from one palette. The grid holds the most common icons; "More icons" opens the
- * grouped overlay, and an icon picked there takes the first slot. Two-way bound
- * on `value`; the empty string means "no icon".
+ * The icon selector of the tag, label and admin category forms: a shortlist grid
+ * (`TAG_ICONS`) with every other icon behind "More icons". Two-way bound on
+ * `value`; the empty string means "no icon".
  *
  * Two framings of one grid, chosen with `inline`:
  * - popover (default) for a dense row like the admin catalog, where a compact
@@ -100,15 +98,10 @@ export class IconPickerComponent {
   /** Inline is permanently expanded; the popover only while it is open. */
   protected readonly expanded = computed(() => this.inline() || this.open());
 
-  protected readonly extraIcon = computed(() => {
-    const name = this.value();
-    return name && !TAG_ICONS.includes(name) ? name : null;
-  });
-
-  /** The curated icons, with an overlay pick taking the last one's slot at the front. */
+  /** A value outside the shortlist is shown first, in place of the last curated icon. */
   protected readonly shownIcons = computed<readonly string[]>(() => {
-    const extra = this.extraIcon();
-    return extra === null ? TAG_ICONS : [extra, ...TAG_ICONS.slice(0, -1)];
+    const name = this.value();
+    return name && !TAG_ICONS.includes(name) ? [name, ...TAG_ICONS.slice(0, -1)] : TAG_ICONS;
   });
 
   private readonly trigger = viewChild<ElementRef<HTMLElement>>('trigger');
@@ -121,10 +114,9 @@ export class IconPickerComponent {
 
   openOverlay(): void {
     this.open.set(false);
-    const data: IconOverlayData = { current: this.value() };
     this.dialog
-      .open<string>(IconOverlayComponent, {
-        data,
+      .open<string, IconOverlayData>(IconOverlayComponent, {
+        data: { current: this.value() },
         panelClass: 'app-dialog',
         restoreFocus: this.trigger()?.nativeElement ?? true,
       })

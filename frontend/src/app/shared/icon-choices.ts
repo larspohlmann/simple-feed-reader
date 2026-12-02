@@ -27,8 +27,7 @@ export const TAG_COLORS: string[] = [
   '#c2577f', // pink
 ];
 
-// The picker's two-row shortlist of outlined Material Symbol names; the overlay
-// (ICON_GROUPS) holds the rest. All match /^[a-z0-9_]+$/ and exist in the loaded font.
+// The picker's shortlist; ICON_GROUPS holds every icon the overlay offers.
 export const TAG_ICONS: string[] = [
   'label',
   'tag',

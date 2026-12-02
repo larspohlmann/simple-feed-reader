@@ -12,7 +12,7 @@
 
   @for (group of groups(); track group.key) {
     <section>
-      <h3>{{ 'iconPicker.groups.' + group.key | transloco }}</h3>
+      <h3 class="group-caption">{{ 'iconPicker.groups.' + group.key | transloco }}</h3>
       <div class="grid">
         @for (name of group.icons; track name) {
           <button

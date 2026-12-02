@@ -1,6 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
+import { ICON_GROUPS } from '../icon-choices';
 import { IconOverlayComponent } from './icon-overlay.component';
 
 describe('IconOverlayComponent', () => {
@@ -35,8 +36,8 @@ describe('IconOverlayComponent', () => {
   });
 
   it('renders a heading per group and a named tile per icon', () => {
-    expect(root().querySelectorAll('h3')).toHaveLength(16);
-    expect(tiles()).toHaveLength(462);
+    expect(root().querySelectorAll('h3')).toHaveLength(ICON_GROUPS.length);
+    expect(tiles()).toHaveLength(ICON_GROUPS.flatMap((group) => group.icons).length);
     const first = tiles()[0];
     expect(first.querySelector('.name')?.textContent?.trim()).toBe(
       first.getAttribute('aria-label'),

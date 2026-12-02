@@ -90,9 +90,7 @@
   color: var(--accent);
   font: inherit;
   cursor: pointer;
-}
 
-.more {
   @media (hover: hover) {
     &:hover {
       text-decoration: underline;
