@@ -36,7 +36,10 @@ import { TocEntry, collectToc } from '../reading/reading-toc';
 import { estimateReadingMinutes } from '../decorators/reading-time';
 import { ARTICLE_PAGE_SOURCE, type ArticlePageBody } from './article-page-source';
 import { ArticlePageSlotDirective, ArticlePageSlotName } from './article-page-slot.directive';
+import { ArticleLightbox } from '../lightbox/article-lightbox.service';
+import { isHttpUrl } from '../../../shared/url-host';
 import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.directive';
+import { LightboxPictureDirective } from '../../../shared/lightbox/lightbox-picture.directive';
 
 function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): boolean {
   if (left === null || right === null) return left === right;
@@ -50,6 +53,7 @@ function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): 
   selector: 'app-article-page',
   imports: [
     OwnInstanceHrefDirective,
+    LightboxPictureDirective,
     NgTemplateOutlet,
     TranslocoPipe,
     ProxiedImageDirective,
@@ -85,6 +89,7 @@ export class ArticlePageComponent {
     this.sharing.available() ? this.source.url() : null,
   );
   private readonly restore = inject(ArticleScrollRestore);
+  private readonly lightbox = inject(ArticleLightbox);
   private readonly reduceMotion = prefersReducedMotion();
 
   private readonly slots = contentChildren(ArticlePageSlotDirective);
@@ -94,6 +99,7 @@ export class ArticlePageComponent {
 
   private readonly articleContent = viewChild(ArticleContentComponent);
   private readonly content = computed(() => this.articleContent()?.element);
+  private readonly leadImage = viewChild<ElementRef<HTMLImageElement>>('leadImage');
   private readonly titleHeading = viewChild<ElementRef<HTMLElement>>('titleHeading');
   private readonly layer = viewChild(ArticleLayerComponent);
   private readonly scroller = computed(() => this.layer()?.scroller());
@@ -108,6 +114,7 @@ export class ArticlePageComponent {
   protected readonly toc = signal<TocEntry[]>([]);
   protected readonly tocOpen = signal(false);
 
+  protected readonly leadEnlargeable = computed(() => isHttpUrl(this.source.lead()?.url ?? ''));
   protected readonly body = computed(() => this.source.body(), { equal: sameBody });
   protected readonly readingMinutes = computed(() =>
     estimateReadingMinutes(this.body()?.html ?? ''),
@@ -120,11 +127,19 @@ export class ArticlePageComponent {
       untracked(() => {
         this.toc.set([]);
         this.tocOpen.set(false);
+        this.lightbox.forgetArticle();
       });
     });
+    effect(() =>
+      this.lightbox.showLead(this.leadImage()?.nativeElement ?? null, this.source.leadVersions()),
+    );
     this.scope.connect({ scroller: this.scroller, content: this.content, trailing: this.trailing });
     this.scope.observeResizes();
     inject(ArticleSelection).connect(this.content);
+  }
+
+  protected enlargeLead(event: Event): void {
+    if (this.lightbox.openArticleAt(event.target as HTMLImageElement)) event.preventDefault();
   }
 
   protected scrollToTop(): void {

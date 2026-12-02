@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Observable } from 'rxjs';
-import { HeroImageDto, ReaderContent } from '../../models';
+import { HeroImageDto, ImageRenditionDto, ReaderContent } from '../../models';
 import { SignedUrl } from '../../query/link-param';
 import { ReaderRouteState } from '../../shell/reader-route-state.service';
 import { ReaderContentService } from '../content/reader-content.service';
@@ -49,6 +49,7 @@ export class LinkArticleSource implements ArticlePageSource {
     if (!this.load.failed() || this.leadFailed() || image === null) return null;
     return { url: image, width: null, height: null };
   });
+  readonly leadVersions = signal<readonly ImageRenditionDto[]>([]).asReadonly();
   readonly paywall = computed<ArticlePagePaywall | null>(() => {
     const article = this.article();
     return article?.paywalled ? { url: article.url } : null;

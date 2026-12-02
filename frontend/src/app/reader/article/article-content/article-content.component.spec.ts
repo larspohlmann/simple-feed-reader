@@ -7,6 +7,9 @@ import { SocialNetworkName } from '../../../core/social-network';
 import { ListAutoplayService } from '../../../core/preferences/list-autoplay.service';
 import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
 import { UnlockedVideoElements } from '../../media/autoplay/unlocked-video-elements';
+import { ArticleLightbox } from '../lightbox/article-lightbox.service';
+import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
+import { failingImageProxy } from '../../../../testing/image-proxy-testing';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { anEntry } from '../../../../testing/entry-testing';
 import { embedTrackOrigin } from '../../audio/embed-track';
@@ -17,7 +20,7 @@ import {
 
 @Component({
   imports: [ArticleContentComponent],
-  providers: [ListAutoplayCoordinator, UnlockedVideoElements],
+  providers: [ListAutoplayCoordinator, UnlockedVideoElements, ArticleLightbox],
   template: `<app-article-content
     [html]="html()"
     [pageUrl]="null"
@@ -31,7 +34,7 @@ class HostComponent {
 
 @Component({
   imports: [ArticleContentComponent],
-  providers: [ListAutoplayCoordinator, UnlockedVideoElements],
+  providers: [ListAutoplayCoordinator, UnlockedVideoElements, ArticleLightbox],
   template: `<app-article-content [html]="html" [pageUrl]="null" [network]="network" />`,
 })
 class MentionHostComponent {
@@ -41,7 +44,7 @@ class MentionHostComponent {
 
 @Component({
   imports: [ArticleContentComponent],
-  providers: [ListAutoplayCoordinator, UnlockedVideoElements],
+  providers: [ListAutoplayCoordinator, UnlockedVideoElements, ArticleLightbox],
   template: `<app-article-content [html]="html" [pageUrl]="null" [origin]="origin" />`,
 })
 class BodyAudioHostComponent {
@@ -60,6 +63,7 @@ describe('ArticleContentComponent', () => {
         provideSocialAccounts([aMastodonAccount('https://home.example')]),
         { provide: ListAutoplayService, useValue: { enabled: signal(false) } },
         NO_EMBED_DETAILS,
+        { provide: ImageProxyService, useValue: failingImageProxy() },
       ],
     });
   });
@@ -123,7 +127,37 @@ describe('ArticleContentComponent', () => {
     expect(link.getAttribute('href')).toBe('https://bsky.app/hashtag/rust');
   });
 
-  it("times the body audio's Listen row from markup that crossed Angular's sanitizer", async () => {
+  describe('rendering without a frontend sanitizer (EntrySanitizer is the only barrier)', () => {
+    async function renderedBody(html: string): Promise<HTMLElement> {
+      const fixture = TestBed.createComponent(HostComponent);
+      fixture.componentInstance.html.set(html);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await Promise.resolve();
+      return fixture.nativeElement.querySelector('.content') as HTMLElement;
+    }
+
+    it("keeps an image's data-srcset and loading, which Angular's sanitizer stripped", async () => {
+      const body = await renderedBody(
+        '<p><img src="https://x.test/a.jpg" data-srcset="https://x.test/a-1600.jpg 1600w" ' +
+          'loading="lazy" alt=""></p>',
+      );
+
+      const image = body.querySelector('img')!;
+      expect(image.getAttribute('data-srcset')).toBe('https://x.test/a-1600.jpg 1600w');
+      expect(image.getAttribute('loading')).toBe('lazy');
+      expect(image.getAttribute('src')).toBe('https://x.test/a.jpg');
+      expect(image.hasAttribute('srcset')).toBe(false);
+    });
+
+    it('strips nothing itself: an event handler the backend let through would render', async () => {
+      const body = await renderedBody('<p onclick="void 0">x</p>');
+
+      expect(body.querySelector('p')?.getAttribute('onclick')).toBe('void 0');
+    });
+  });
+
+  it("times the body audio's Listen row from its <time> markup", async () => {
     const fixture = TestBed.createComponent(BodyAudioHostComponent);
     fixture.detectChanges();
     await fixture.whenStable();

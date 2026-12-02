@@ -15,6 +15,7 @@ import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.ser
 import { neverRecoveringImageProxy } from '../../../../testing/image-proxy-testing';
 import { fakeHls, firstPlay, resetFakeHls } from '../../../../testing/hls-testing';
 import { ArticleBody } from './article-body.service';
+import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { ListAutoplayCoordinator } from '../../media/autoplay/list-autoplay-coordinator';
 import { PlayingMedium } from '../../media/autoplay/autoplay-player';
 import { SocialNetworkName } from '../../../core/social-network';
@@ -148,7 +149,7 @@ describe('ArticleBody', () => {
     });
     autoplay = { nowPlaying: jest.fn(), stopped: jest.fn() };
     injector = createEnvironmentInjector(
-      [ArticleBody, { provide: ListAutoplayCoordinator, useValue: autoplay }],
+      [ArticleBody, ArticleLightbox, { provide: ListAutoplayCoordinator, useValue: autoplay }],
       TestBed.inject(EnvironmentInjector),
     );
   });
@@ -194,6 +195,27 @@ describe('ArticleBody', () => {
     await Promise.resolve();
 
     expect(decorated).toHaveBeenCalledTimes(2);
+  });
+
+  it("marks the rendered body's pictures for the lightbox", async () => {
+    connectBody('<img src="https://x.test/a.jpg">');
+    Object.defineProperty(content.querySelector('img')!, 'complete', { value: false });
+
+    await Promise.resolve();
+
+    expect(content.querySelector('img')!.classList).toContain('lightbox-picture');
+  });
+
+  it('closes the open lightbox when the body re-renders', async () => {
+    const forgetBody = jest.spyOn(injector.get(ArticleLightbox), 'forgetBody');
+    connectBody('<p>Feed.</p>');
+    await Promise.resolve();
+    expect(forgetBody).not.toHaveBeenCalled();
+
+    html.set('<p>Reader.</p>');
+    TestBed.tick();
+
+    expect(forgetBody).toHaveBeenCalledWith(content);
   });
 
   it("opens a mention on the reader's instance once the account arrives after the body rendered", async () => {

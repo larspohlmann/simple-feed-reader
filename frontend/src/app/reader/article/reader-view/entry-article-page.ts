@@ -39,6 +39,10 @@ export class EntryArticlePage implements ArticlePageSource {
 
   readonly loading = this.article.loading;
   readonly lead = this.article.hero;
+  readonly leadVersions = computed(() => {
+    const entry = this.entry();
+    return this.lead()?.url === entry.imageUrl ? (entry.imageRenditions ?? []) : [];
+  });
 
   readonly key = computed(() => entryPageKey(this.entry().id));
   readonly url = computed(() => this.entry().url);

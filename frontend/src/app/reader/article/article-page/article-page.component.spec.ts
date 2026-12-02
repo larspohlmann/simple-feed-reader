@@ -16,6 +16,7 @@ import { SharingService } from '../../../core/preferences/sharing.service';
 import { ArticlePageSlotDirective } from './article-page-slot.directive';
 import { ArticlePageComponent } from './article-page.component';
 import { scrollerOf, stubCssEscape } from '../../../../testing/scroll-testing';
+import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { noAutoplayRegion, provideArticlePage } from './provide-article-page';
 
 @Injectable()
@@ -263,6 +264,85 @@ describe('ArticlePageComponent', () => {
     expect(lead.getAttribute('width')).toBe('4');
     lead.dispatchEvent(new Event('error'));
     expect(source.dropLead).toHaveBeenCalled();
+  });
+
+  describe('the lead image as the gallery’s first picture', () => {
+    const LEAD = { url: 'https://news.test/lead.jpg', width: 4, height: 3 };
+
+    function stubOpening(openArticleAt: () => boolean): void {
+      const lightbox = fixture.debugElement.injector.get(ArticleLightbox);
+      jest.spyOn(lightbox, 'openArticleAt').mockImplementation(openArticleAt);
+    }
+
+    it('registers the lead image with its versions', () => {
+      const versions = [{ url: 'https://news.test/lead-800.jpg', width: 800 }];
+      const element = mount((stub) => {
+        stub.lead.set(LEAD);
+        stub.leadVersions.set(versions);
+      });
+      const lightbox = fixture.debugElement.injector.get(ArticleLightbox);
+      const spy = jest.spyOn(lightbox, 'showLead');
+      source.leadVersions.set([...versions]);
+      rerender();
+
+      expect(spy).toHaveBeenLastCalledWith(element.querySelector('img.lead-image'), versions);
+    });
+
+    it('opens the lightbox from the lead image and keeps the click from doing anything else', () => {
+      const element = mount((stub) => stub.lead.set(LEAD));
+      const open = jest.fn(() => true);
+      stubOpening(open);
+      const lead = element.querySelector<HTMLImageElement>('img.lead-image')!;
+
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      lead.dispatchEvent(click);
+
+      expect(open).toHaveBeenCalledWith(lead);
+      expect(click.defaultPrevented).toBe(true);
+    });
+
+    it('lets a click through when the lightbox opened nothing', () => {
+      const element = mount((stub) => stub.lead.set(LEAD));
+      stubOpening(() => false);
+
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      element.querySelector('img.lead-image')!.dispatchEvent(click);
+
+      expect(click.defaultPrevented).toBe(false);
+    });
+
+    it('offers the same affordances as a body picture', () => {
+      const element = mount((stub) => stub.lead.set(LEAD));
+      const lead = element.querySelector('img.lead-image')!;
+
+      expect(lead.classList).toContain('lightbox-picture');
+      expect(lead.getAttribute('tabindex')).toBe('0');
+      expect(lead.getAttribute('role')).toBe('button');
+      expect(lead.getAttribute('aria-label')).toBeTruthy();
+    });
+
+    it('is not clickable when its source is not a web address', () => {
+      const element = mount((stub) =>
+        stub.lead.set({ url: 'data:image/png;base64,AAAA', width: null, height: null }),
+      );
+      const lead = element.querySelector('img.lead-image')!;
+
+      expect(lead.classList).not.toContain('lightbox-picture');
+      expect(lead.hasAttribute('tabindex')).toBe(false);
+      expect(lead.hasAttribute('role')).toBe(false);
+      expect(lead.hasAttribute('aria-label')).toBe(false);
+    });
+  });
+
+  it('closes any open lightbox when the page moves to another article', () => {
+    mount();
+    const lightbox = fixture.debugElement.injector.get(ArticleLightbox);
+    const forget = jest.spyOn(lightbox, 'forgetArticle');
+
+    source.key.set('link:https://news.test/b');
+    rerender();
+
+    expect(forget).toHaveBeenCalledTimes(1);
   });
 
   it('notes a paywall', () => {

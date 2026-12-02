@@ -155,6 +155,12 @@ final readonly class EntryLine
         );
     }
 
+    #[\NoDiscard]
+    public function withContentHtml(?string $contentHtml): self
+    {
+        return clone($this, ['contentHtml' => $contentHtml]);
+    }
+
     public function toBackupLine(): string
     {
         return BackupLineFormat::encode([

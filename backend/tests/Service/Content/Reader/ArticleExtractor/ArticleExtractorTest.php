@@ -416,6 +416,26 @@ final class ArticleExtractorTest extends TestCase
         self::assertStringNotContainsString('data:image', (string) $result->contentHtml);
     }
 
+    public function testCarriesPictureVersionsResolvedAgainstThePage(): void
+    {
+        $content = (string) $this->extractFixture('article-picture-versions.html')->contentHtml;
+
+        self::assertStringContainsString(
+            'data-srcset="https://site.test/img/a-400.jpg 400w, https://site.test/img/a-800.webp 800w, '
+            . 'https://site.test/img/a-1600.webp 1600w"',
+            $content,
+        );
+        self::assertStringNotContainsString(' srcset=', $content);
+    }
+
+    public function testALazyClassImageKeepsTheSrcTheRepairsSettled(): void
+    {
+        $content = (string) $this->extractFixture('article-picture-versions.html')->contentHtml;
+
+        self::assertStringContainsString('src="https://site.test/img/b.jpg"', $content);
+        self::assertStringContainsString('data-srcset="https://site.test/img/b-1200.jpg 1200w"', $content);
+    }
+
     public function testRecoversAnImageStoredOnlyInsideNoscript(): void
     {
         // The real photo sits only inside <noscript>, next to a `data:` placeholder <img>; the sanitizer would

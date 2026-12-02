@@ -12,6 +12,7 @@ use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\AuthorBioSeparator;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\DuplicateBlockCollapser;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\EdgeBoilerplateTrimmer;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\FeedDimensionStamper;
+use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\ImageVersionUrlResolver;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\InBodyEmbedRewriter;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\LeadingEngagementCleaner;
 use App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\LeadingTitleRemover;
@@ -52,6 +53,7 @@ final class ReaderBodyCleanerWiringTest extends KernelTestCase
         AuthorBioSeparator::class,
         FeedDimensionStamper::class,
         PastedTextBreakRestorer::class,
+        ImageVersionUrlResolver::class,
     ];
 
     public function testTheWiredStepsRunInTheOrderTheCleanerHardCoded(): void

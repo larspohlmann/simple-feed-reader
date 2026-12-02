@@ -4,10 +4,15 @@ import {
   DestroyRef,
   ElementRef,
   afterRenderEffect,
+  computed,
   inject,
   input,
+  viewChildren,
 } from '@angular/core';
 import { EntryMediumDto, isGif } from '../../entry-medium';
+import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
+import { LightboxPictureDirective } from '../../../shared/lightbox/lightbox-picture.directive';
+import { isHttpUrl } from '../../../shared/url-host';
 import { AltTextComponent } from '../alt-text/alt-text.component';
 import { GifComponent } from '../gif/gif.component';
 import { ProxiedImageDirective } from '../../../shared/proxied-image/proxied-image.directive';
@@ -21,7 +26,7 @@ import { UnlockedVideoElements } from '../autoplay/unlocked-video-elements';
 @Component({
   selector: 'app-post-media',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AltTextComponent, GifComponent, ProxiedImageDirective],
+  imports: [AltTextComponent, GifComponent, ProxiedImageDirective, LightboxPictureDirective],
   templateUrl: './post-media.component.html',
   styleUrl: './post-media.component.scss',
   host: { '[attr.data-count]': 'media().length', '[style.--ratio]': 'ratio()' },
@@ -31,6 +36,17 @@ export class PostMediaComponent {
   readonly ratio = input.required<number>();
   readonly videoLabel = input.required<string>();
   protected readonly isGif = isGif;
+
+  private readonly lightbox = inject(PostMediaLightbox, { optional: true });
+  protected readonly items = computed(() =>
+    this.media().map((medium) => ({ medium, enlargeable: this.isEnlargeable(medium) })),
+  );
+  private readonly stills = computed(() =>
+    this.items()
+      .filter(({ enlargeable }) => enlargeable)
+      .map(({ medium }) => medium),
+  );
+  private readonly pictures = viewChildren(LightboxPictureDirective);
 
   private scrollAway?: IntersectionObserver;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -59,6 +75,24 @@ export class PostMediaComponent {
       releaseHlsStreams(this.host);
       this.unregisterVideosWhere(() => true);
     });
+  }
+
+  /** The stills' pictures are the enabled ones, as both follow `items()` in template order. */
+  protected enlarge(event: Event, medium: EntryMediumDto): void {
+    if (this.lightbox === null) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const stills = this.stills();
+    const images = this.pictures()
+      .filter((picture) => picture.enabled())
+      .map(({ image }) => image);
+    void this.lightbox.openPostMedia(images, stills, stills.indexOf(medium));
+  }
+
+  private isEnlargeable(medium: EntryMediumDto): boolean {
+    return (
+      this.lightbox !== null && medium.kind === 'image' && !isGif(medium) && isHttpUrl(medium.url)
+    );
   }
 
   private mountVideos(media: EntryMediumDto[], label: string): void {

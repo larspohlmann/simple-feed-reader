@@ -107,8 +107,11 @@
         <!-- Width/height carry the aspect ratio so the article doesn't jump;
              `height: auto` keeps it from overriding the fluid layout. -->
         <img
+          #leadImage
           appProxiedImage
           class="lead-image"
+          [appLightboxPicture]="leadEnlargeable()"
+          (enlarge)="enlargeLead($event)"
           [src]="image.url"
           [attr.width]="image.width"
           [attr.height]="image.height"

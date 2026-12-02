@@ -1,0 +1,45 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { anEntry } from '../../../../testing/entry-testing';
+import { AudioPlayerService } from '../../audio-player.service';
+import { ListenLauncher } from '../../audio/listen-launcher';
+import { EntryDto, HeroImageDto } from '../../models';
+import { OwnInstanceLinks } from '../../own-instance/own-instance-links.service';
+import { ArticleSource } from '../content/article-source.service';
+import { ReaderModeService } from '../content/reader-mode.service';
+import { EntryArticlePage } from './entry-article-page';
+
+const RENDITIONS = [{ url: 'https://x.test/l-800.jpg', width: 800 }];
+
+describe('EntryArticlePage', () => {
+  const entry = signal<EntryDto>(anEntry());
+  const hero = signal<HeroImageDto | null>(null);
+
+  function page(): EntryArticlePage {
+    TestBed.configureTestingModule({
+      providers: [
+        EntryArticlePage,
+        { provide: ArticleSource, useValue: { entry, hero, chapters: signal([]) } },
+        { provide: ReaderModeService, useValue: { mode: signal('reader') } },
+        { provide: OwnInstanceLinks, useValue: {} },
+        { provide: AudioPlayerService, useValue: {} },
+        { provide: ListenLauncher, useValue: {} },
+      ],
+    });
+    return TestBed.inject(EntryArticlePage);
+  }
+
+  it('offers the entry’s renditions for its own lead image', () => {
+    entry.set(anEntry({ imageUrl: 'https://x.test/lead.jpg', imageRenditions: RENDITIONS }));
+    hero.set({ url: 'https://x.test/lead.jpg', width: null, height: null });
+
+    expect(page().leadVersions()).toEqual(RENDITIONS);
+  });
+
+  it('offers none for another lead image', () => {
+    entry.set(anEntry({ imageUrl: 'https://x.test/lead.jpg', imageRenditions: RENDITIONS }));
+    hero.set({ url: 'https://x.test/other.jpg', width: null, height: null });
+
+    expect(page().leadVersions()).toEqual([]);
+  });
+});

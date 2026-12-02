@@ -22,12 +22,14 @@ export async function stubFixtureImages(page: Page): Promise<void> {
   await stubImageHost(page, 'fixtures.invalid', '.jpg');
 }
 
+/** An SVG of one colour at a stated size. */
+export function sizedSvg(fill: string, width: number, height: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="${fill}"/></svg>`;
+}
+
 /** Inline, so no external host can 404 and cost a spec its image. */
 export const INLINE_IMAGE =
-  'data:image/svg+xml;base64,' +
-  Buffer.from(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#8a8a86"/></svg>',
-  ).toString('base64');
+  'data:image/svg+xml;base64,' + Buffer.from(sizedSvg('#8a8a86', 1200, 800)).toString('base64');
 
 /** A large, non-portrait image on every entry so `hero` (>= 500px) and `wide`
  *  (>= 400px) both fit without demoting; seven entries across three sources

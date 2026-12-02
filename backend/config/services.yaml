@@ -162,6 +162,7 @@ services:
                 - '@App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\AuthorBioSeparator'
                 - '@App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\FeedDimensionStamper'
                 - '@App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\PastedTextBreakRestorer'
+                - '@App\Service\Content\Reader\BodyCleaning\BodyCleaningStep\ImageVersionUrlResolver'
     App\Service\Library\Search\EntrySearch\EntrySearchInterface: '@App\Service\Library\Search\EntrySearch\EntrySearchWithFallback'
     # Both interfaces resolve to the one adapter that knows Meilisearch's wire
     # format (#432, see MeilisearchIndex).

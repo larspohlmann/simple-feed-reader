@@ -56,6 +56,61 @@ describe('ImageProxyService', () => {
     expect(img.src).toBe('blob:https://app.test/7f3');
   });
 
+  async function recovered(img: HTMLImageElement): Promise<void> {
+    const recovery = service.recover(img);
+    http.expectOne(() => true).flush(new Blob(['png']));
+    await recovery;
+  }
+
+  it('fetches the bytes of a recovered image again through the proxy', async () => {
+    const img = image(IMAGE);
+    await recovered(img);
+    img.dispatchEvent(new Event('load'));
+    const bytes = new Blob(['png again']);
+
+    const fetched = service.fetchRecoveredBytes(img);
+    const request = http.expectOne(
+      (request) =>
+        request.url === 'https://api.test/api/image-proxy' && request.params.get('url') === IMAGE,
+    );
+    expect(request.request.responseType).toBe('blob');
+    request.flush(bytes);
+
+    expect(service.isRecovered(img)).toBe(true);
+    await expect(fetched).resolves.toBe(bytes);
+  });
+
+  it('settles a refetch the proxy fails as no bytes', async () => {
+    const img = image(IMAGE);
+    await recovered(img);
+
+    const fetched = service.fetchRecoveredBytes(img);
+    http.expectOne(() => true).flush(new Blob(['{}']), { status: 502, statusText: 'Bad Gateway' });
+
+    await expect(fetched).resolves.toBeNull();
+  });
+
+  it('knows nothing of a failed recovery', async () => {
+    const img = image(IMAGE);
+    const recovery = service.recover(img);
+    http.expectOne(() => true).flush(new Blob(['{}']), { status: 404, statusText: 'Not Found' });
+    await recovery;
+
+    expect(service.isRecovered(img)).toBe(false);
+    await expect(service.fetchRecoveredBytes(img)).resolves.toBeNull();
+  });
+
+  it('forgets the recovery once the image shows another source', async () => {
+    const img = image(IMAGE);
+    await recovered(img);
+
+    img.src = 'https://www.oxmoxhh.de/other.png';
+    expect(service.isRecovered(img)).toBe(false);
+    img.src = 'blob:https://app.test/7f3';
+
+    expect(service.isRecovered(img)).toBe(false);
+  });
+
   it('releases the object URL once the swapped image has loaded', async () => {
     const img = image(IMAGE);
     const recovered = service.recover(img);

@@ -70,6 +70,11 @@ final class BodyCleaningInputs
         return self::build(excerpt: $excerpt);
     }
 
+    public static function withPageUrl(?string $pageUrl): BodyCleaningInputModel
+    {
+        return self::build(pageUrl: $pageUrl);
+    }
+
     /**
      * @param list<string|null>       $titleCandidates
      * @param list<SlideshowModel>    $slideshows
@@ -84,6 +89,7 @@ final class BodyCleaningInputs
         array $slideshows = [],
         array $teasers = [],
         ?string $excerpt = null,
+        ?string $pageUrl = null,
     ): BodyCleaningInputModel {
         return new BodyCleaningInputModel(
             $titleCandidates,
@@ -94,6 +100,7 @@ final class BodyCleaningInputs
             slideshows: $slideshows,
             teasers: $teasers,
             excerpt: $excerpt,
+            pageUrl: $pageUrl,
         );
     }
 

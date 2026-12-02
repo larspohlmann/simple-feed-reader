@@ -9,6 +9,7 @@ use App\Service\Content\Reader\Model\PageImageInventoryModel;
 use App\Service\Content\Reader\PageRepair\LazyImageSources;
 use App\Service\Content\Reader\ReaderLeadImage;
 use App\Service\Foundation\Html\DesktopViewport;
+use App\Service\Foundation\Html\ImageVersions;
 use App\Service\Foundation\Html\PictureSources;
 use App\Service\Foundation\Html\Support\HtmlDocumentParser;
 use App\Tests\Support\ParsesHtml;
@@ -45,7 +46,10 @@ final class ReaderLeadImageTest extends TestCase
     private function inventoryOfResolvedPage(string $pageHtml): PageImageInventoryModel
     {
         $document = $this->document($pageHtml);
-        (new LazyImageSources(new PictureSources(new DesktopViewport())))->repairIn($document);
+        (new LazyImageSources(
+            new PictureSources(new DesktopViewport()),
+            new ImageVersions(new DesktopViewport()),
+        ))->repairIn($document);
 
         return PageImageInventoryModel::fromDocument($document);
     }

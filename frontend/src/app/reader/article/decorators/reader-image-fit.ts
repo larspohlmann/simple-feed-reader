@@ -1,4 +1,4 @@
-const FILL_CLASS = 'reader-fill';
+export const FILL_CLASS = 'reader-fill';
 
 /** An image at least this fraction of the column counts as a content picture
  *  worth filling the column; anything smaller (an icon, a logo, an avatar)

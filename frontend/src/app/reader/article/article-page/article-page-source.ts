@@ -2,7 +2,7 @@ import { InjectionToken, Signal } from '@angular/core';
 import { AudioTrack } from '../../audio-player.service';
 import { EmbedTrackOrigin } from '../../audio/embed-track';
 import { SocialNetworkName } from '../../../core/social-network';
-import { ChapterDto, HeroImageDto } from '../../models';
+import { ChapterDto, HeroImageDto, ImageRenditionDto } from '../../models';
 
 export interface ArticlePageBody {
   readonly html: string;
@@ -46,6 +46,7 @@ export interface ArticlePageSource {
   readonly body: Signal<ArticlePageBody | null>;
   readonly bodyAudio: Signal<ArticlePageBodyAudio | null>;
   readonly lead: Signal<HeroImageDto | null>;
+  readonly leadVersions: Signal<readonly ImageRenditionDto[]>;
   readonly paywall: Signal<ArticlePagePaywall | null>;
   readonly loading: Signal<boolean>;
   readonly canRefresh: Signal<boolean>;

@@ -2195,5 +2195,14 @@
     "submit": "Administrator erstellen",
     "invalidInput": "Geben Sie eine gültige E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen und das Einrichtungsgeheimnis ein.",
     "failed": "Einrichtung fehlgeschlagen. Prüfen Sie das Geheimnis und versuchen Sie es erneut."
+  },
+  "lightbox": {
+    "previous": "Vorheriges Bild",
+    "next": "Nächstes Bild",
+    "zoom": "Zoomen",
+    "enlarge": "Bild vergrößern",
+    "position": "{{current}} / {{total}}",
+    "positionLabel": "Bild {{current}} von {{total}}",
+    "loadFailed": "Das Bild konnte nicht geladen werden."
   }
 }

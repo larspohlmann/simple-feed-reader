@@ -15,9 +15,6 @@ use Dom\Element;
  */
 final readonly class PictureSources
 {
-    /** Attributes holding a candidate list, in the order publishers prefer them. */
-    private const array SRCSET_ATTRIBUTES = ['data-lazy-srcset', 'data-srcset', 'srcset'];
-
     public function __construct(private DesktopViewport $viewport)
     {
     }
@@ -69,7 +66,7 @@ final readonly class PictureSources
     /** A <source>'s candidate list, from the same lazy attributes an <img> is read by. */
     private function findSrcset(Element $source): ?string
     {
-        foreach (self::SRCSET_ATTRIBUTES as $attribute) {
+        foreach (Srcset::LIST_ATTRIBUTES as $attribute) {
             $srcset = $source->getAttribute($attribute);
             if ($srcset !== null && trim($srcset) !== '') {
                 return $srcset;

@@ -2,6 +2,7 @@
 // DOM classes carry no rules: a dialog renders as a plain block below the
 // fold (#85). Loaded here, not angular.json, so every build gets it.
 @use '@angular/cdk/overlay-prebuilt.css';
+@use 'photoswipe/dist/photoswipe.css';
 @use './app/theme/fonts';
 @use './app/theme/tokens';
 @use './app/theme/breakpoints' as bp;
@@ -15,6 +16,7 @@
 @use './styles/icon-button';
 @use './styles/text-size';
 @use './styles/hidden-playback';
+@use './styles/lightbox';
 @include icon-lead.register;
 
 // Every dialog.open() lands on the CDK's .cdk-overlay-pane; the frame is

@@ -12,10 +12,13 @@ use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Enum\FeedLanguage;
 use App\Enum\SourceFormat;
+use App\Service\Foundation\Html\DesktopViewport;
+use App\Service\Foundation\Html\ImageVersions;
 use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Sanitize\TrailingBlankRemover;
 use App\Service\Ingestion\Ingest\EntryImageWriter;
 use App\Service\Ingestion\Ingest\Factory\IngestedEntryFactory;
+use App\Service\Ingestion\Ingest\FeedBodyImageVersions;
 use App\Service\Ingestion\Ingest\Model\IncomingEntryModel;
 use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
 use App\Service\Ingestion\Parser\Model\ParsedChaptersModel;
@@ -115,6 +118,28 @@ final class IngestedEntryFactoryTest extends TestCase
     public function testAUrlWithoutTrackersIsStoredAsGiven(): void
     {
         self::assertSame('HTTPS://Example.com/A?', $this->entryAt('HTTPS://Example.com/A?')->getUrl());
+    }
+
+    public function testKeepsTheFeedSrcAndCarriesItsSrcsetAsVersions(): void
+    {
+        $entry = $this->createFrom(new ParsedEntryModel(
+            'g-4',
+            'https://example.com/post',
+            Headline::fromFeed('Title'),
+            null,
+            null,
+            '<p>Body</p><img src="https://example.com/a.jpg" '
+                . 'srcset="https://example.com/a-800.jpg 800w, /a-1600.jpg 1600w">',
+            null,
+        ));
+
+        $content = (string) $entry->getText()->getContentHtml();
+        self::assertStringContainsString('src="https://example.com/a.jpg"', $content);
+        self::assertStringContainsString(
+            'data-srcset="https://example.com/a-800.jpg 800w, https://example.com/a-1600.jpg 1600w"',
+            $content,
+        );
+        self::assertStringNotContainsString(' srcset=', $content);
     }
 
     private function entryAt(string $url): Entry
@@ -421,6 +446,7 @@ final class IngestedEntryFactoryTest extends TestCase
     {
         return new IngestedEntryFactory(
             new EntrySanitizer(new TrailingBlankRemover()),
+            new FeedBodyImageVersions(new ImageVersions(new DesktopViewport())),
             new EntryImageWriter(),
             LanguageWiring::socialEntryLanguage(),
         );

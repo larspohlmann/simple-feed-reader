@@ -9,6 +9,8 @@ use App\Entity\Entry;
 use App\Entity\LemmyPost;
 use App\Repository\CategoryRepository;
 use App\Repository\EntryRepository;
+use App\Service\Foundation\Html\DesktopViewport;
+use App\Service\Foundation\Html\ImageVersions;
 use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Sanitize\TrailingBlankRemover;
 use App\Service\Foundation\Url\UrlNormalizer;
@@ -21,6 +23,7 @@ use App\Service\Ingestion\Ingest\EntryImageWriter;
 use App\Service\Ingestion\Ingest\EntryIngestor;
 use App\Service\Ingestion\Ingest\EntryTranscriptWriter;
 use App\Service\Ingestion\Ingest\Factory\IngestedEntryFactory;
+use App\Service\Ingestion\Ingest\FeedBodyImageVersions;
 use App\Service\Ingestion\Ingest\FeedMetadataRecorder;
 use App\Service\Ingestion\Ingest\LemmyPostWriter;
 use App\Service\Ingestion\Ingest\PlatformEntryRules;
@@ -59,6 +62,7 @@ final class EntryIngestors
             $platformRules,
             new IngestedEntryFactory(
                 new EntrySanitizer(new TrailingBlankRemover()),
+                new FeedBodyImageVersions(new ImageVersions(new DesktopViewport())),
                 new EntryImageWriter(),
                 LanguageWiring::socialEntryLanguage(),
             ),

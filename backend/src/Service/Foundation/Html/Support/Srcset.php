@@ -13,10 +13,13 @@ use App\Service\Foundation\Html\Model\SrcsetCandidateModel;
  */
 final class Srcset
 {
+    /** Attributes holding a candidate list; ImageVersions reads them reversed so `srcset` wins a duplicate URL. */
+    public const array LIST_ATTRIBUTES = ['data-lazy-srcset', 'data-srcset', 'srcset'];
+
     /** The only descriptor that states a pixel width; `2x` states a density. */
     private const string WIDTH_DESCRIPTOR = '/^(\d+)w$/';
 
-    /** A density descriptor; a candidate without one is 1x, as the HTML spec reads it. */
+    /** A density descriptor; a candidate without one ranks as 1x, as the HTML spec reads it. */
     private const string DENSITY_DESCRIPTOR = '/^(\d+(?:\.\d+)?)x$/';
 
     public static function firstUrl(?string $srcset): ?string
@@ -35,6 +38,38 @@ final class Srcset
         }
 
         return $widest?->rendition();
+    }
+
+    /** @param list<SrcsetCandidateModel> $candidates */
+    public static function buildList(array $candidates): ?string
+    {
+        if ($candidates === []) {
+            return null;
+        }
+
+        return implode(', ', array_map(
+            static fn (SrcsetCandidateModel $candidate): string => trim(
+                $candidate->url . ' ' . $candidate->findDescriptor(),
+            ),
+            $candidates,
+        ));
+    }
+
+    /**
+     * Width candidates when there are any: a list that mixes widths and densities is invalid.
+     *
+     * @param list<SrcsetCandidateModel> $candidates
+     *
+     * @return list<SrcsetCandidateModel>
+     */
+    public static function keepOneDescriptorKind(array $candidates): array
+    {
+        $widths = array_values(array_filter(
+            $candidates,
+            static fn (SrcsetCandidateModel $candidate): bool => $candidate->width !== null,
+        ));
+
+        return $widths === [] ? $candidates : $widths;
     }
 
     /** @return list<SrcsetCandidateModel> */
@@ -105,10 +140,10 @@ final class Srcset
         return (int) $matches[1];
     }
 
-    private static function declaredDensity(?string $descriptor): float
+    private static function declaredDensity(?string $descriptor): ?float
     {
         if ($descriptor === null || preg_match(self::DENSITY_DESCRIPTOR, $descriptor, $matches) !== 1) {
-            return 1.0;
+            return null;
         }
 
         return (float) $matches[1];

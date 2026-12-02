@@ -96,6 +96,7 @@ final readonly class ArticleExtractor implements ArticleExtractorInterface
             slideshows: $articlePage->slideshows,
             teasers: $articlePage->teasers,
             excerpt: $article->excerpt,
+            pageUrl: $articlePage->page->finalUrl,
         );
     }
 

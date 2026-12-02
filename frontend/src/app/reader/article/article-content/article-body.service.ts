@@ -35,6 +35,8 @@ import { ArticleSlideshows } from './article-slideshows';
 import { ArticlePlayerBars } from './article-player-bars';
 import { ArticleUnplayableVideos } from './article-unplayable-videos';
 import { ArticleEmbedDetails } from './article-embed-details';
+import { ArticleBodyPictures } from './article-body-pictures';
+import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 
 interface ChapteredEmbed {
   readonly frame: HTMLIFrameElement;
@@ -60,14 +62,15 @@ export class ArticleBody {
   private readonly media = new HandPlayedMedia(inject(ListAutoplayCoordinator));
   private readonly audio = inject(AudioPlayerService);
   private readonly links = inject(OwnInstanceLinks);
+  private readonly transloco = inject(TranslocoService);
   private readonly islands = new ArticleIslands(this.injector);
-  private readonly unplayableVideos = new ArticleUnplayableVideos(
-    this.islands,
-    inject(TranslocoService),
-  );
+  private readonly unplayableVideos = new ArticleUnplayableVideos(this.islands, this.transloco);
   private readonly playerBars = new ArticlePlayerBars(this.islands);
   private readonly narration = new ArticleNarration(this.islands);
   private readonly slideshows = new ArticleSlideshows(this.islands);
+  private readonly pictures = new ArticleBodyPictures(inject(ArticleLightbox), () =>
+    this.transloco.translate('lightbox.enlarge'),
+  );
   private readonly chapters = new ArticleChapters(this.audio, this.islands, this.injector);
   private readonly launcher = inject(ListenLauncher);
   private readonly embedAudio = new ArticleEmbedAudio(this.audio, this.launcher);
@@ -163,6 +166,7 @@ export class ArticleBody {
     this.chapters.forget();
     this.islands.releaseAll();
     this.embedDetails.release();
+    this.pictures.release();
   }
 
   private render(parts: ArticleBodyParts, host: HTMLElement, chapterList: ChapterDto[]): void {
@@ -182,6 +186,7 @@ export class ArticleBody {
       this.narration.mount(host);
       this.bodyAudio.mount(host, parts.origin());
       this.slideshows.mount(host);
+      this.pictures.mount(host);
       this.attachBodyChapters(host, chapterList, track);
     });
     this.zone.runOutsideAngular(() => {

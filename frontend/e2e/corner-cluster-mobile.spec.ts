@@ -76,6 +76,11 @@ async function openScrolledArticle(page: Page): Promise<void> {
   await expect(page.locator('app-reader-view .content p').last()).toBeAttached();
   await settled(page);
   await scrollPageTo(page, 1200);
+  // The corner actions fade on a scroll down (#2684); a reader's scroll back up shows them.
+  const cornerActions = page.locator('app-reader-view .corner-actions');
+  await expect(cornerActions).toHaveClass(/\bhidden\b/);
+  await scrollPageTo(page, 1100);
+  await expect(cornerActions).not.toHaveClass(/\bhidden\b/);
 }
 
 test.describe('The corner cluster on a phone (#2203)', () => {

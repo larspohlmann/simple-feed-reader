@@ -1,4 +1,5 @@
-@for (medium of media(); track medium.url) {
+@for (item of items(); track item.medium.url) {
+  @let medium = item.medium;
   <div class="cell">
     @if (isGif(medium)) {
       <app-gif class="item" [medium]="medium" />
@@ -16,6 +17,8 @@
       <img
         class="item"
         appProxiedImage
+        [appLightboxPicture]="item.enlargeable"
+        (enlarge)="enlarge($event, medium)"
         [src]="medium.url"
         [attr.width]="medium.width ?? null"
         [attr.height]="medium.height ?? null"

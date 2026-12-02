@@ -726,10 +726,9 @@ describe('ReaderViewComponent', () => {
     expect(link.href).toBe('https://news.test/story');
   });
 
-  it('gives a body video back the playsinline the sanitizer strips', async () => {
-    const element = mount(
-      entryWithBody('<video controls playsinline src="https://x.test/clip.mp4"></video>'),
-    ).nativeElement as HTMLElement;
+  it('gives a body video the playsinline its markup lacks', async () => {
+    const element = mount(entryWithBody('<video controls src="https://x.test/clip.mp4"></video>'))
+      .nativeElement as HTMLElement;
     await Promise.resolve();
 
     expect(element.querySelector('.content video')!.hasAttribute('playsinline')).toBe(true);
