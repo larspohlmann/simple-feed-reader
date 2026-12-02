@@ -7,7 +7,7 @@ import {
   ArticlePagePaywall,
   ArticlePageSource,
 } from '../app/reader/article/article-page/article-page-source';
-import { HeroImageDto } from '../app/reader/models';
+import { HeroImageDto, ImageRenditionDto } from '../app/reader/models';
 
 interface StubArticlePageOverrides {
   readonly url?: string;
@@ -30,6 +30,7 @@ export class StubArticlePageSource implements ArticlePageSource {
   readonly body = signal<ArticlePageBody | null>(null);
   readonly bodyAudio = signal<ArticlePageBodyAudio | null>(null);
   readonly lead = signal<HeroImageDto | null>(null);
+  readonly leadVersions = signal<readonly ImageRenditionDto[]>([]);
   readonly paywall = signal<ArticlePagePaywall | null>(null);
   readonly loading = signal(false);
   readonly canRefresh = signal(false);

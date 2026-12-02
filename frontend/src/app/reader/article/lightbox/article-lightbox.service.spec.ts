@@ -175,10 +175,30 @@ describe('ArticleLightbox', () => {
     expect(galleries[0].slides).toHaveLength(2);
   });
 
-  it('opens nothing before a body is shown', async () => {
+  it('opens nothing for a body picture before a body is shown', async () => {
     const host = loadedBody(BODY);
 
     expect(lightbox.openArticleAt(host.querySelector('img')!)).toBe(false);
+    expect(galleries).toEqual([]);
+  });
+
+  it('opens a gallery of just the lead before any body is shown', async () => {
+    const lead = leadImage();
+    lightbox.showLead(lead, [{ url: 'https://x.test/lead-800.jpg', width: 800 }]);
+
+    expect(lightbox.openArticleAt(lead)).toBe(true);
+    await settle();
+
+    expect(galleries).toHaveLength(1);
+    expect(galleries[0].slides.map(({ origin }) => origin)).toEqual([lead]);
+    expect(galleries[0].slides[0].srcset).toContain('https://x.test/lead-800.jpg 800w');
+  });
+
+  it('does not open a lead with no web source before any body is shown', async () => {
+    const lead = leadImage('data:image/png;base64,AAAA');
+    lightbox.showLead(lead, []);
+
+    expect(lightbox.openArticleAt(lead)).toBe(false);
     expect(galleries).toEqual([]);
   });
 

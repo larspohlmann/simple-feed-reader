@@ -61,8 +61,7 @@ export class ArticleLightbox extends PostMediaLightbox {
   /** False when the picture is in no gallery, so its click keeps its default. */
   openArticleAt(picture: HTMLImageElement): boolean {
     const body = this.body;
-    if (body === null) return false;
-    const gallery = galleryAt(this.buildArticleSlides(body.host), picture);
+    const gallery = galleryAt(this.buildArticleSlides(body), picture);
     if (gallery === null) return false;
     void this.openGallery(gallery, body);
     return true;
@@ -87,9 +86,10 @@ export class ArticleLightbox extends PostMediaLightbox {
     if (session !== null) this.keep({ session, body });
   }
 
-  private buildArticleSlides(body: HTMLElement): LightboxSlide[] {
-    const columnWidth = body.clientWidth;
-    const pictures = collectArticlePictures(body).map((image) =>
+  private buildArticleSlides(body: ShownBody | null): LightboxSlide[] {
+    if (body === null) return this.buildLeadSlides().filter(isOpenable);
+    const columnWidth = body.host.clientWidth;
+    const pictures = collectArticlePictures(body.host).map((image) =>
       bodyPictureSlide(image, { columnWidth, proxiedBytes: this.proxiedBytes(image) }),
     );
     return [...this.buildLeadSlides(), ...pictures].filter(isOpenable);
