@@ -11,6 +11,7 @@ use App\Tests\Support\BodyCleaningInputs;
 use App\Tests\Support\BodyCleaningPasses;
 use App\Tests\Support\ParsesHtml;
 use Dom\Element;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ImageVersionUrlResolverTest extends TestCase
@@ -28,6 +29,46 @@ final class ImageVersionUrlResolverTest extends TestCase
             'https://site.test/a-800.jpg 800w, https://cdn.test/a-1600.jpg 1600w',
             $image->getAttribute('data-srcset'),
         );
+    }
+
+    public function testResolvesEveryKindOfRelativeReference(): void
+    {
+        $image = $this->cleanedImage('https://site.test/post/1', '/img/a.jpg 800w, //cdn.test/b.jpg 1600w, c.jpg 400w');
+
+        self::assertSame(
+            'https://site.test/img/a.jpg 800w, https://cdn.test/b.jpg 1600w, https://site.test/post/c.jpg 400w',
+            $image->getAttribute('data-srcset'),
+        );
+    }
+
+    public function testKeepsAnAbsoluteVersionVerbatim(): void
+    {
+        $image = $this->cleanedImage('https://site.test/post', 'HTTPS://CDN.test/a%20b.jpg 800w');
+
+        self::assertSame('HTTPS://CDN.test/a%20b.jpg 800w', $image->getAttribute('data-srcset'));
+    }
+
+    public function testDropsAVersionThatResolvesToAForeignScheme(): void
+    {
+        $image = $this->cleanedImage('https://site.test/post', 'javascript:x 1w, https://cdn.test/a.jpg 800w');
+
+        self::assertSame('https://cdn.test/a.jpg 800w', $image->getAttribute('data-srcset'));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function pagesWithoutAHost(): iterable
+    {
+        yield 'unparseable' => ['not a url'];
+        yield 'mailto' => ['mailto:x'];
+        yield 'file' => ['file:///x'];
+    }
+
+    #[DataProvider('pagesWithoutAHost')]
+    public function testDropsRelativeVersionsAgainstAPageWithoutAHost(string $pageUrl): void
+    {
+        $image = $this->cleanedImage($pageUrl, '/a-800.jpg 800w, https://cdn.test/a-1600.jpg 1600w');
+
+        self::assertSame('https://cdn.test/a-1600.jpg 1600w', $image->getAttribute('data-srcset'));
     }
 
     public function testDropsRelativeVersionsWithoutAPageUrl(): void

@@ -7,9 +7,7 @@ namespace App\Service\Foundation\Html;
 use App\Service\Foundation\Html\Model\SrcsetCandidateModel;
 use App\Service\Foundation\Html\Support\ImageSourceUrl;
 use App\Service\Foundation\Html\Support\Srcset;
-use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use Dom\Element;
-use Uri\WhatWg\Url;
 
 /**
  * Every version an <img> offers: its own candidate lists and the width candidates of its <picture> sources.
@@ -39,24 +37,6 @@ final readonly class ImageVersions
         );
 
         return Srcset::keepOneDescriptorKind(self::dropDuplicateUrls(array_values($candidates)));
-    }
-
-    /**
-     * @param list<SrcsetCandidateModel> $candidates
-     * @return list<SrcsetCandidateModel>
-     */
-    public function resolveAgainst(array $candidates, ?string $baseUrl): array
-    {
-        $base = $baseUrl === null ? null : Url::parse($baseUrl);
-        $resolved = [];
-        foreach ($candidates as $candidate) {
-            $url = self::resolveUrl($candidate->url, $base);
-            if ($url !== null) {
-                $resolved[] = $candidate->withUrl($url);
-            }
-        }
-
-        return $resolved;
     }
 
     /** @param list<SrcsetCandidateModel> $candidates */
@@ -124,22 +104,5 @@ final readonly class ImageVersions
         }
 
         return array_values($unique);
-    }
-
-    private static function resolveUrl(string $url, ?Url $base): ?string
-    {
-        if (AbsoluteHttpUrl::matches($url)) {
-            return $url;
-        }
-
-        if ($base === null) {
-            return null;
-        }
-
-        $resolved = Url::parse($url, $base);
-
-        return $resolved !== null && in_array($resolved->getScheme(), ['http', 'https'], true)
-            ? $resolved->toAsciiString()
-            : null;
     }
 }

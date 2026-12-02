@@ -46,6 +46,28 @@ final class FeedBodyImageVersionsTest extends TestCase
         );
     }
 
+    public function testKeepsAnAbsoluteVersionVerbatimAndResolvesAProtocolRelativeOne(): void
+    {
+        $body = '<img src="https://example.com/a.jpg" '
+            . 'srcset="HTTPS://CDN.test/a%20b.jpg 800w, //cdn.test/c.jpg 1600w">';
+
+        $result = $this->versions->resolveVersionsIn($body, 'https://example.com/post');
+
+        self::assertStringContainsString(
+            'data-srcset="HTTPS://CDN.test/a%20b.jpg 800w, https://cdn.test/c.jpg 1600w"',
+            (string) $result,
+        );
+    }
+
+    public function testDropsRelativeVersionsAgainstAnEntryUrlWithoutAHost(): void
+    {
+        $body = '<img src="https://x.test/a.jpg" srcset="/a-800.jpg 800w, https://x.test/a-1600.jpg 1600w">';
+
+        $result = $this->versions->resolveVersionsIn($body, 'not a url');
+
+        self::assertStringContainsString('data-srcset="https://x.test/a-1600.jpg 1600w"', (string) $result);
+    }
+
     public function testReadsAFeedPicture(): void
     {
         $body = '<picture><source type="image/avif" srcset="https://example.com/a.avif 1200w">'
