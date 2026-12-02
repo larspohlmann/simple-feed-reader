@@ -92,8 +92,12 @@
   cursor: pointer;
 }
 
-.more:hover {
-  text-decoration: underline;
+.more {
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 
 .opt {
