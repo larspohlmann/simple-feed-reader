@@ -103,6 +103,17 @@ describe('ArticleBodyPictures', () => {
     expect(image.classList).toContain('lightbox-picture');
   });
 
+  it("reads the fill that the image's own load listener gives it", () => {
+    const image = mountBody('<img src="https://x.test/a.jpg">', (picture) => {
+      unloaded(picture);
+      picture.addEventListener('load', () => picture.classList.add('reader-fill'), { once: true });
+    }).querySelector('img')!;
+
+    loaded(image).dispatchEvent(new Event('load'));
+
+    expect(image.classList).toContain('lightbox-picture');
+  });
+
   it('opens at the clicked picture and cancels the default', () => {
     const image = mountBody(PICTURE).querySelector('img')!;
 

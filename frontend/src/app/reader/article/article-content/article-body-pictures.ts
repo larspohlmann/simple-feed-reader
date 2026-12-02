@@ -34,7 +34,7 @@ export class ArticleBodyPictures {
       this.candidates.add(image);
       this.refreshMark(image);
     }
-    const refresh = (event: Event) => this.refreshTarget(event.target);
+    const refresh = (event: Event) => this.refreshAfterTarget(event, signal);
     host.addEventListener('load', refresh, { capture: true, signal });
     host.addEventListener('error', refresh, { capture: true, signal });
     host.addEventListener('click', (event) => this.openFrom(event), { signal });
@@ -58,10 +58,11 @@ export class ArticleBodyPictures {
     this.lightbox.forgetBody(host);
   }
 
-  private refreshTarget(target: EventTarget | null): void {
-    if (target instanceof HTMLImageElement && this.candidates.has(target)) {
-      this.refreshMark(target);
-    }
+  /** Capture runs before the image's own listeners, and `reader-image-fit` decides its fill in one. */
+  private refreshAfterTarget(event: Event, signal: AbortSignal): void {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !this.candidates.has(image)) return;
+    image.addEventListener(event.type, () => this.refreshMark(image), { once: true, signal });
   }
 
   private refreshMark(image: HTMLImageElement): void {
