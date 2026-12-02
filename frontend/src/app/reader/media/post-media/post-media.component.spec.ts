@@ -450,16 +450,6 @@ describe('PostMediaComponent in the article view', () => {
     expect(click.defaultPrevented).toBe(true);
   });
 
-  it('opens on Enter and Space', async () => {
-    const { pictures } = await mountInArticle([stillA, stillB]);
-
-    pictures[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    pictures[1].dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-
-    expect(openPostMedia).toHaveBeenNthCalledWith(1, pictures, [stillA, stillB], 0);
-    expect(openPostMedia).toHaveBeenNthCalledWith(2, pictures, [stillA, stillB], 1);
-  });
-
   it('marks its stills as buttons', async () => {
     const { pictures } = await mountInArticle([stillA]);
 

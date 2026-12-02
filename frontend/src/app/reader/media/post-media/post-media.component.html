@@ -16,13 +16,8 @@
       <img
         class="item"
         appProxiedImage
-        [class.lightbox-picture]="canEnlarge(medium)"
-        [attr.tabindex]="canEnlarge(medium) ? 0 : null"
-        [attr.role]="canEnlarge(medium) ? 'button' : null"
-        [attr.aria-label]="canEnlarge(medium) ? ('lightbox.enlarge' | transloco) : null"
-        (click)="canEnlarge(medium) && enlarge($event, medium)"
-        (keydown.enter)="canEnlarge(medium) && enlarge($event, medium)"
-        (keydown.space)="canEnlarge(medium) && enlarge($event, medium)"
+        [appLightboxPicture]="canEnlarge(medium)"
+        (enlarge)="enlarge($event, medium)"
         [src]="medium.url"
         [attr.width]="medium.width ?? null"
         [attr.height]="medium.height ?? null"

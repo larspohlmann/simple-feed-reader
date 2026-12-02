@@ -7,9 +7,12 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { TranslocoPipe } from '@jsverse/transloco';
 import { EntryMediumDto, isGif } from '../../entry-medium';
 import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
+import {
+  LIGHTBOX_PICTURE,
+  LightboxPictureDirective,
+} from '../../../shared/lightbox/lightbox-picture.directive';
 import { isHttpUrl } from '../../../shared/url-host';
 import { AltTextComponent } from '../alt-text/alt-text.component';
 import { GifComponent } from '../gif/gif.component';
@@ -24,7 +27,7 @@ import { UnlockedVideoElements } from '../autoplay/unlocked-video-elements';
 @Component({
   selector: 'app-post-media',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AltTextComponent, GifComponent, ProxiedImageDirective, TranslocoPipe],
+  imports: [AltTextComponent, GifComponent, ProxiedImageDirective, LightboxPictureDirective],
   templateUrl: './post-media.component.html',
   styleUrl: './post-media.component.scss',
   host: { '[attr.data-count]': 'media().length', '[style.--ratio]': 'ratio()' },
@@ -78,7 +81,7 @@ export class PostMediaComponent {
     event.preventDefault();
     const stills = this.media().filter((candidate) => this.canEnlarge(candidate));
     const pictures = Array.from(
-      this.host.querySelectorAll<HTMLImageElement>('img.lightbox-picture'),
+      this.host.querySelectorAll<HTMLImageElement>(`img.${LIGHTBOX_PICTURE}`),
     );
     void this.lightbox.openPostMedia(pictures, stills, stills.indexOf(medium));
   }

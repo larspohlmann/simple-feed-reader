@@ -39,6 +39,7 @@ import { ArticlePageSlotDirective, ArticlePageSlotName } from './article-page-sl
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { isHttpUrl } from '../../../shared/url-host';
 import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.directive';
+import { LightboxPictureDirective } from '../../../shared/lightbox/lightbox-picture.directive';
 
 function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): boolean {
   if (left === null || right === null) return left === right;
@@ -52,6 +53,7 @@ function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): 
   selector: 'app-article-page',
   imports: [
     OwnInstanceHrefDirective,
+    LightboxPictureDirective,
     NgTemplateOutlet,
     TranslocoPipe,
     ProxiedImageDirective,

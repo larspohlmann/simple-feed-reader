@@ -311,18 +311,6 @@ describe('ArticlePageComponent', () => {
       expect(click.defaultPrevented).toBe(false);
     });
 
-    it('opens it on Enter and on Space', () => {
-      const element = mount((stub) => stub.lead.set(LEAD));
-      const open = jest.fn(() => true);
-      stubOpening(open);
-      const lead = element.querySelector<HTMLImageElement>('img.lead-image')!;
-
-      lead.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      lead.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-
-      expect(open).toHaveBeenCalledTimes(2);
-    });
-
     it('offers the same affordances as a body picture', () => {
       const element = mount((stub) => stub.lead.set(LEAD));
       const lead = element.querySelector('img.lead-image')!;

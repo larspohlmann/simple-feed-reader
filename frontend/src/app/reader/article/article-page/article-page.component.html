@@ -110,13 +110,8 @@
           #leadImage
           appProxiedImage
           class="lead-image"
-          [class.lightbox-picture]="leadEnlargeable()"
-          [attr.tabindex]="leadEnlargeable() ? 0 : null"
-          [attr.role]="leadEnlargeable() ? 'button' : null"
-          [attr.aria-label]="leadEnlargeable() ? ('lightbox.enlarge' | transloco) : null"
-          (click)="enlargeLead($event)"
-          (keydown.enter)="enlargeLead($event)"
-          (keydown.space)="enlargeLead($event)"
+          [appLightboxPicture]="leadEnlargeable()"
+          (enlarge)="enlargeLead($event)"
           [src]="image.url"
           [attr.width]="image.width"
           [attr.height]="image.height"

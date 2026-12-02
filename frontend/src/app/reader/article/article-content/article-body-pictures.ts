@@ -1,5 +1,6 @@
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
-import { LIGHTBOX_PICTURE, canEnlarge, isLightboxPicture } from '../lightbox/article-pictures';
+import { LIGHTBOX_PICTURE } from '../../../shared/lightbox/lightbox-picture.directive';
+import { canEnlarge, isLightboxPicture } from '../lightbox/article-pictures';
 
 const OPENING_KEYS = new Set(['Enter', ' ']);
 const MARKED_PICTURE = `img.${LIGHTBOX_PICTURE}`;

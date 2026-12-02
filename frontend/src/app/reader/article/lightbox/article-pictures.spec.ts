@@ -1,6 +1,5 @@
 import { articleHost } from '../../../../testing/article-host-testing';
 import {
-  LIGHTBOX_PICTURE,
   canEnlarge,
   collectArticlePictures,
   isImageFileLink,
@@ -24,10 +23,6 @@ function anchor(href: string): HTMLAnchorElement {
 }
 
 describe('article pictures', () => {
-  it('names the class that marks a lightbox picture', () => {
-    expect(LIGHTBOX_PICTURE).toBe('lightbox-picture');
-  });
-
   it('picks a loaded picture marked to fill the column', () => {
     const image = loaded(firstImage('<img class="reader-fill" src="https://x.test/a.jpg">'));
 

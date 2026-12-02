@@ -2,8 +2,6 @@ import { isInIsland } from '../article-content/article-islands';
 import { FILL_CLASS } from '../decorators/reader-image-fit';
 import { isHttpUrl, parseHttpUrl } from '../../../shared/url-host';
 
-export const LIGHTBOX_PICTURE = 'lightbox-picture';
-
 const IMAGE_FILE_PATH = /\.(?:jpe?g|png|webp|avif|gif)$/i;
 /** A `blob:` source is the image proxy's own recovery; the lightbox opens it from the bytes. */
 const PROXY_RECOVERY = 'blob:';
