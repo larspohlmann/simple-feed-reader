@@ -141,8 +141,9 @@ into a DOM and never base-resolved; relative media URLs are dropped.
   picture's colours are its own, as with `--media-scrim`).
 - Caption: a custom PhotoSwipe UI element placed **directly below the image's displayed bounds**,
   re-positioned on PhotoSwipe's `change`/`zoomPanUpdate`/`resize` events. It is hidden while zoomed past
-  fit. When there isn't room below a tall image, it sits at the bottom of the viewport over a scrim
-  gradient. Text uses `--on-media-scrim`, at most 3 lines, scrolling if longer.
+  fit. PhotoSwipe's `paddingFn` reserves the caption's measured height at the bottom, so a tall image
+  is fitted above it; only a caption taller than a third of the viewport (phone landscape) gets no room
+  and sits at the bottom of the viewport over a scrim gradient. Text uses `--on-media-scrim`, at most 3 lines, scrolling if longer.
 - Prev/next: PhotoSwipe's arrow buttons, vertically centred on the left and right edges, restyled to the
   app's icon buttons on a translucent round scrim. They are hidden with a single picture and on the
   first/last picture (no wrap-around). Close button top right, plus Escape, plus a tap on the backdrop.

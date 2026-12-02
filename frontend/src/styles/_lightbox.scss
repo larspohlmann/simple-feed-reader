@@ -80,7 +80,8 @@
     display: none;
   }
 
-  .app-lightbox-caption {
+  .app-lightbox-caption,
+  .app-lightbox-caption-measurer {
     --caption-padding-top: var(--space-2);
     --caption-padding-bottom: var(--space-2);
 
@@ -115,5 +116,11 @@
     &.hidden {
       display: none;
     }
+  }
+
+  .app-lightbox-caption-measurer {
+    top: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 }

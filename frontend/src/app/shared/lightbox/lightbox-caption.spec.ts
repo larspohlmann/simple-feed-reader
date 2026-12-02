@@ -177,4 +177,61 @@ describe('registerCaptionElement', () => {
     expect(caption.childNodes).toHaveLength(0);
     expect(caption.classList).toContain('hidden');
   });
+
+  describe('reserves room for the caption under the picture', () => {
+    const viewport = { x: 1000, y: 900 };
+    const captionHeights = new Map([
+      ['A cat', 60],
+      ['A long story', 400],
+    ]);
+    let measured: jest.SpyInstance<number, []>;
+
+    beforeEach(() => {
+      measured = jest
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return captionHeights.get(this.textContent ?? '') ?? 0;
+        });
+    });
+
+    afterEach(() => {
+      measured.mockRestore();
+    });
+
+    const reservedBottom = (photoSwipe: FakePhotoSwipe, index: number, size = viewport) =>
+      photoSwipe.options.paddingFn?.(size, {}, index);
+
+    it('reserves the slide caption height at the bottom', () => {
+      const photoSwipe = openWith(['A cat', null]);
+
+      expect(reservedBottom(photoSwipe, 0)).toEqual({ top: 0, right: 0, bottom: 60, left: 0 });
+      expect(reservedBottom(photoSwipe, 1)).toMatchObject({ bottom: 0 });
+    });
+
+    it('measures off-screen, leaving the shown caption alone', () => {
+      const photoSwipe = openWith(['First', 'A cat']);
+
+      reservedBottom(photoSwipe, 1);
+
+      expect(photoSwipe.uiElement('caption').textContent).toBe('First');
+    });
+
+    it('reserves nothing for a caption taller than a third of the viewport', () => {
+      const photoSwipe = openWith(['A long story']);
+
+      expect(reservedBottom(photoSwipe, 0)).toMatchObject({ bottom: 0 });
+    });
+
+    it('measures a caption once per viewport width', () => {
+      const photoSwipe = openWith(['A cat']);
+      measured.mockClear();
+
+      reservedBottom(photoSwipe, 0);
+      reservedBottom(photoSwipe, 0);
+      expect(measured).toHaveBeenCalledTimes(1);
+
+      reservedBottom(photoSwipe, 0, { x: 400, y: 900 });
+      expect(measured).toHaveBeenCalledTimes(2);
+    });
+  });
 });

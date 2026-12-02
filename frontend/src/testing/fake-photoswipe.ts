@@ -30,6 +30,7 @@ export class FakePhotoSwipe {
   readonly refreshSlideContent = jest.fn();
   currIndex: number;
   isDestroying = false;
+  element: HTMLElement | undefined = undefined;
   currSlide: FakeSlide | undefined = undefined;
 
   constructor(readonly options: PhotoSwipeOptions) {
@@ -81,6 +82,8 @@ export class FakePhotoSwipe {
   }
 
   private initialise(): boolean {
+    this.element = document.createElement('div');
+    document.body.append(this.element);
     this.dispatch('uiRegister');
     for (const data of this.registered) {
       const element = document.createElement('div');

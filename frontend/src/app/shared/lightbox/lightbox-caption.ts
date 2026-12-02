@@ -1,4 +1,5 @@
 import type PhotoSwipe from 'photoswipe';
+import type { Padding, Point } from 'photoswipe';
 import { LightboxCaption } from './lightbox-slide';
 
 export interface CaptionView {
@@ -17,6 +18,7 @@ export type CaptionSource = (index: number) => LightboxCaption | null;
 
 const REMEASURE_EVENTS = ['resize', 'loadComplete'] as const;
 const HIDDEN: CaptionPlacement = { kind: 'hidden' };
+const MAX_RESERVED_SHARE = 1 / 3;
 
 export function placeCaption(view: CaptionView): CaptionPlacement {
   if (view.zoomedPastFit) {
@@ -29,6 +31,8 @@ export function placeCaption(view: CaptionView): CaptionPlacement {
 }
 
 export function registerCaptionElement(photoSwipe: PhotoSwipe, captions: CaptionSource): void {
+  const room = new CaptionRoom(photoSwipe, captions);
+  photoSwipe.options.paddingFn = (viewport, _slide, index) => room.reserveFor(index, viewport);
   photoSwipe.on('uiRegister', () => {
     photoSwipe.ui?.registerElement({
       name: 'caption',
@@ -55,6 +59,48 @@ function fillCaption(element: HTMLElement, caption: LightboxCaption | null): voi
     return;
   }
   element.replaceChildren(...(caption ?? []).map((node) => node.cloneNode(true)));
+}
+
+/** Fits each picture above its caption: a slide's caption is measured off-screen, once per width. */
+class CaptionRoom {
+  private readonly heights = new Map<string, number>();
+  private measurer: HTMLElement | null = null;
+
+  constructor(
+    private readonly photoSwipe: PhotoSwipe,
+    private readonly captions: CaptionSource,
+  ) {}
+
+  reserveFor(index: number, viewport: Point): Padding {
+    const height = this.findHeight(index, viewport.x) ?? 0;
+    const bottom = height <= viewport.y * MAX_RESERVED_SHARE ? height : 0;
+    return { top: 0, right: 0, bottom, left: 0 };
+  }
+
+  private findHeight(index: number, viewportWidth: number): number | null {
+    const key = `${index} ${viewportWidth}`;
+    const known = this.heights.get(key);
+    if (known !== undefined) return known;
+    const measured = this.measure(index);
+    if (measured !== null) this.heights.set(key, measured);
+    return measured;
+  }
+
+  private measure(index: number): number | null {
+    const root = this.photoSwipe.element;
+    if (root === undefined) return null;
+    const measurer = (this.measurer ??= createMeasurer(root));
+    fillCaption(measurer, this.captions(index));
+    return measurer.hasChildNodes() ? measurer.offsetHeight : 0;
+  }
+}
+
+function createMeasurer(root: HTMLElement): HTMLElement {
+  const measurer = document.createElement('div');
+  measurer.className = 'app-lightbox-caption-measurer';
+  measurer.setAttribute('aria-hidden', 'true');
+  root.append(measurer);
+  return measurer;
 }
 
 /** Measures the caption once per slide or size, so a pan or zoom frame only does geometry. */
