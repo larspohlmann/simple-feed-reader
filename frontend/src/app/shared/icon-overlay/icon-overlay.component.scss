@@ -6,6 +6,11 @@
   --panel-w: 760px;
 }
 
+.controls {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
 h3 {
   margin: var(--space-4) 0 var(--space-2);
   font-size: var(--fs-xs);
@@ -16,7 +21,7 @@ h3 {
 }
 
 section:first-child h3 {
-  margin-top: var(--space-0);
+  margin-top: var(--space-3);
 }
 
 .grid {
