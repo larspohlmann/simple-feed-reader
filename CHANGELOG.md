@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.4] - 2026-12-02
+
 ### Highlights
 
 This release adds an image lightbox to the reader and more icons and colours for tags and labels.
@@ -22,6 +24,16 @@ loads the version of the picture that best fits your screen.
 **More icons and colours for tags and labels.** "More icons" under the
 icon picker opens a searchable set of over 460 icons in 16 groups. The
 colour field now offers 20 colours.
+
+## What's Changed
+* fix(#2704): a replied-to author's name stays whole on a phone by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2705
+* fix(#2706): sidebar rail stops above 'Show x more' by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2707
+* More icons and colours for tags and labels by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2709
+* Reader: open article images in a zoomable lightbox by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2713
+* docs(#2714): v1.11.4 highlights by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2715
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.3...v1.11.4
 
 ## [v1.11.3] - 2026-12-01
 
