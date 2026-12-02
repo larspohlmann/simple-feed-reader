@@ -9,6 +9,7 @@ import {
   input,
   model,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -39,6 +40,7 @@ import { IconOverlayComponent, IconOverlayData } from '../icon-overlay/icon-over
     @if (!inline()) {
       <button
         type="button"
+        #trigger
         class="trigger"
         [class.open]="open()"
         aria-haspopup="listbox"
@@ -109,6 +111,7 @@ export class IconPickerComponent {
     return extra === null ? TAG_ICONS : [extra, ...TAG_ICONS.slice(0, -1)];
   });
 
+  private readonly trigger = viewChild<ElementRef<HTMLElement>>('trigger');
   private readonly dialog = inject(Dialog);
   private readonly host = inject(ElementRef<HTMLElement>);
 
@@ -120,7 +123,11 @@ export class IconPickerComponent {
     this.open.set(false);
     const data: IconOverlayData = { current: this.value() };
     this.dialog
-      .open<string>(IconOverlayComponent, { data, panelClass: 'app-dialog' })
+      .open<string>(IconOverlayComponent, {
+        data,
+        panelClass: 'app-dialog',
+        restoreFocus: this.trigger()?.nativeElement ?? true,
+      })
       .closed.subscribe((name) => {
         if (name) this.value.set(name);
       });

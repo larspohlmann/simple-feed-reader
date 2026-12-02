@@ -164,6 +164,18 @@ describe('IconPickerComponent', () => {
       );
     });
 
+    it('hands focus back to the trigger in popover mode', () => {
+      mount(false);
+      trigger().click();
+      fixture.detectChanges();
+      more().click();
+
+      expect(open).toHaveBeenCalledWith(
+        IconOverlayComponent,
+        expect.objectContaining({ restoreFocus: trigger() }),
+      );
+    });
+
     it('sets the icon picked in the overlay', () => {
       mount(true);
       more().click();
