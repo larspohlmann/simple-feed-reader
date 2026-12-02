@@ -6,11 +6,18 @@ import { SelectionParams } from '../../query/selection-params';
 import { TagInclusion } from '../../models';
 import { ownExcludedSurfaces } from '../../feed-exclusions';
 import { FeedExclusionMarkerComponent } from './feed-exclusion-marker.component';
+import { SidebarSubtagBadgeComponent } from './sidebar-subtag-badge.component';
 
-/** A tag-style group header: a link to the group's combined list, an optional projected subtag pill and menu, and the expand chevron. */
+/** A tag-style group header: a link to the group's combined list, an optional projected menu, and the expand chevron wearing the subtag count. */
 @Component({
   selector: 'app-sidebar-group-row',
-  imports: [RouterLink, IconComponent, TagGlyphComponent, FeedExclusionMarkerComponent],
+  imports: [
+    RouterLink,
+    IconComponent,
+    TagGlyphComponent,
+    FeedExclusionMarkerComponent,
+    SidebarSubtagBadgeComponent,
+  ],
   templateUrl: './sidebar-group-row.component.html',
   styleUrl: './sidebar-group-row.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,6 +31,7 @@ export class SidebarGroupRowComponent {
   readonly glyphColor = input<string | null>(null);
   readonly glyphSize = input<IconSize>('md');
   readonly count = input(0);
+  readonly subtagCount = input(0);
   readonly active = input(false);
   readonly expanded = input(false);
   /** A tag's own switches; a row without them carries no exclusion marker. */

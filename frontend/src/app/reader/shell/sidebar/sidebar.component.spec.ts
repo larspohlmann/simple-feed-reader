@@ -1077,7 +1077,7 @@ describe('SidebarComponent', () => {
         expect(nestedDropLists).toHaveLength(0);
       });
 
-      it('counts every tag below a row in its subtag pill, at any depth (#1802)', () => {
+      it('counts every tag below a row in its subtag badge, at any depth (#1802)', () => {
         const fixture = mount({
           tagTree: [parentNode(10, [parentNode(11, [tagNode(12, [], 11)]), tagNode(13, [], 10)])],
         });
@@ -1087,7 +1087,7 @@ describe('SidebarComponent', () => {
         const pills = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.taghead')].map(
           (head) => ({
             name: head.querySelector('.name')?.textContent?.trim(),
-            pill: head.querySelector('app-sidebar-subtag-pill span')?.textContent?.trim(),
+            pill: head.querySelector('app-sidebar-subtag-badge span')?.textContent?.trim(),
           }),
         );
         expect(pills).toEqual([
