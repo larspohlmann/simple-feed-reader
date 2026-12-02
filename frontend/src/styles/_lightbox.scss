@@ -17,6 +17,10 @@
     color: var(--on-media-scrim);
   }
 
+  &.pswp--touch .pswp__button--arrow {
+    visibility: visible;
+  }
+
   .pswp__button--arrow--prev {
     left: var(--space-4);
   }

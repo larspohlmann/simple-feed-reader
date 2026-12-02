@@ -412,7 +412,7 @@ Its look is global, in `styles/_lightbox.scss` (PhotoSwipe's own stylesheet is `
 | Part | Rule |
 |---|---|
 | Backdrop | `--pswp-bg: var(--lightbox-scrim)`, fully opaque (`bgOpacity: 1`) |
-| Arrows | Round `--tap-target` buttons on `--media-scrim`, `--on-media-scrim` glyph, centred vertically on the edges. Hidden on a single picture and on the first/last (no loop) |
+| Arrows | Round `--tap-target` buttons on `--media-scrim`, `--on-media-scrim` glyph, centred vertically on the edges, on touch screens too (PhotoSwipe hides them there). Hidden on a single picture and on the first/last (no loop) |
 | Close, zoom | Top right, `--tap-target` square; zoom shows only when the picture can zoom and swaps to zoom-out while zoomed in |
 | Position | Top left, `--fs-sm`, "2 / 5" visible and "Picture 2 of 5" as the accessible label of a `role="status"` element; absent on a single picture |
 | Caption | Centred under the picture, at most `60rem` wide and never closer than `--space-4` to either viewport edge, `--on-media-scrim` text, three lines then scrolls. PhotoSwipe fits the picture above it: `paddingFn` reserves the slide's caption height, measured off-screen, at the bottom. A caption taller than a third of the viewport gets no room and is pinned to the viewport bottom (`.overlay`) over a `--media-scrim-strong` to transparent gradient; zoomed past fit, or empty, it is hidden (`.hidden`) |
