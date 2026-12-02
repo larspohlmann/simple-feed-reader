@@ -178,7 +178,7 @@ describe('ImageLightbox', () => {
     it('turns proxy bytes into an object URL and revokes it on destroy', async () => {
       const bytes = new Blob(['image'], { type: 'image/jpeg' });
 
-      await lightbox.open(galleryOf([slide({ src: bytes })]));
+      await lightbox.open(galleryOf([slide({ src: () => Promise.resolve(bytes) })]));
       const photoSwipe = FakePhotoSwipe.latest();
 
       expect(URL.createObjectURL).toHaveBeenCalledWith(bytes);
@@ -210,10 +210,25 @@ describe('ImageLightbox', () => {
     expect(photoSwipe.options.index).toBe(0);
   });
 
-  it('opens nothing when the clicked slide has no web source', async () => {
-    const gallery = galleryOf([slide(), slide({ src: 'javascript:alert(1)' })], 1);
+  it('drops a slide whose bytes could not be fetched', async () => {
+    const gallery = galleryOf(
+      [slide({ src: () => Promise.resolve(null) }), slide({ src: 'https://x.test/b.jpg' })],
+      1,
+    );
 
-    await expect(lightbox.open(gallery)).resolves.toBeNull();
+    await lightbox.open(gallery);
+
+    const photoSwipe = FakePhotoSwipe.latest();
+    expect(photoSwipe.slideData().map(({ src }) => src)).toEqual(['https://x.test/b.jpg']);
+    expect(photoSwipe.options.index).toBe(0);
+  });
+
+  it('opens nothing when the clicked slide has no web source', async () => {
+    const unsafe = galleryOf([slide(), slide({ src: 'javascript:alert(1)' })], 1);
+    const unfetched = galleryOf([slide({ src: () => Promise.resolve(null) }), slide()], 0);
+
+    await expect(lightbox.open(unsafe)).resolves.toBeNull();
+    await expect(lightbox.open(unfetched)).resolves.toBeNull();
 
     expect(loader).not.toHaveBeenCalled();
     expect(FakePhotoSwipe.instances).toHaveLength(0);

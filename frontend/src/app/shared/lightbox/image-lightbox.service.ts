@@ -8,9 +8,16 @@ import { LightboxGallery, LightboxSession, LightboxSlide } from './lightbox-slid
 import { PHOTOSWIPE_LOADER, PhotoSwipeLoadFailedError } from './photoswipe-loader';
 import { isHttpUrl } from '../url-host';
 
+type OpenableSlide = Omit<LightboxSlide, 'src'> & { readonly src: string | Blob };
+
+interface OpenableGallery {
+  readonly slides: readonly OpenableSlide[];
+  readonly index: number;
+}
+
 interface OpenLightbox {
   readonly photoSwipe: PhotoSwipe;
-  readonly gallery: LightboxGallery;
+  readonly gallery: OpenableGallery;
   readonly dataSource: SlideData[];
   readonly objectUrls: readonly string[];
   readonly correctedSlides: Set<number>;
@@ -26,13 +33,13 @@ export class ImageLightbox {
 
   /** Opens the slides with a web source; null when the clicked slide has none. */
   async open(gallery: LightboxGallery): Promise<LightboxSession | null> {
-    const openable = openableGallery(gallery);
+    const openable = await openableGallery(gallery);
     if (openable === null) return null;
     const PhotoSwipeClass = await this.loadPhotoSwipe();
     return this.zone.runOutsideAngular(() => this.start(PhotoSwipeClass, openable));
   }
 
-  private start(PhotoSwipeClass: typeof PhotoSwipe, gallery: LightboxGallery): LightboxSession {
+  private start(PhotoSwipeClass: typeof PhotoSwipe, gallery: OpenableGallery): LightboxSession {
     const objectUrls: string[] = [];
     const dataSource = gallery.slides.map((slide) => toSlideData(slide, objectUrls));
     const photoSwipe = new PhotoSwipeClass(this.buildOptions(gallery, dataSource));
@@ -72,7 +79,7 @@ export class ImageLightbox {
     }
   }
 
-  private buildOptions(gallery: LightboxGallery, dataSource: SlideData[]): PhotoSwipeOptions {
+  private buildOptions(gallery: OpenableGallery, dataSource: SlideData[]): PhotoSwipeOptions {
     return {
       dataSource,
       index: gallery.index,
@@ -144,18 +151,22 @@ export class ImageLightbox {
   }
 }
 
-function openableGallery(gallery: LightboxGallery): LightboxGallery | null {
-  const clicked = gallery.slides[gallery.index];
-  if (clicked === undefined || !hasWebSource(clicked)) return null;
-  const slides = gallery.slides.filter(hasWebSource);
+async function openableGallery(gallery: LightboxGallery): Promise<OpenableGallery | null> {
+  const resolved = await Promise.all(gallery.slides.map(withWebSource));
+  const clicked = resolved[gallery.index];
+  if (!clicked) return null;
+  const slides = resolved.filter((slide) => slide !== null);
   return { slides, index: slides.indexOf(clicked) };
 }
 
-function hasWebSource(slide: LightboxSlide): boolean {
-  return typeof slide.src !== 'string' || isHttpUrl(slide.src);
+async function withWebSource(slide: LightboxSlide): Promise<OpenableSlide | null> {
+  const { src } = slide;
+  if (typeof src === 'string') return isHttpUrl(src) ? { ...slide, src } : null;
+  const bytes = await src();
+  return bytes === null ? null : { ...slide, src: bytes };
 }
 
-function toSlideData(slide: LightboxSlide, objectUrls: string[]): SlideData {
+function toSlideData(slide: OpenableSlide, objectUrls: string[]): SlideData {
   return {
     src: resolveSourceUrl(slide.src, objectUrls),
     ...(slide.srcset === null ? {} : { srcset: slide.srcset }),
@@ -175,7 +186,7 @@ function resolveSourceUrl(source: string | Blob, objectUrls: string[]): string {
 }
 
 function loadedSize(
-  slide: LightboxSlide,
+  slide: OpenableSlide,
   image: HTMLImageElement,
 ): Pick<SlideData, 'width' | 'height'> {
   if (slide.srcset === null) {

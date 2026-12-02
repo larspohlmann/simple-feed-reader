@@ -48,7 +48,7 @@ describe('ArticleBodyPictures', () => {
       providers: [
         ArticleLightbox,
         { provide: ImageLightbox, useValue: { open: jest.fn() } },
-        { provide: ImageProxyService, useValue: { recoveredBytes: () => null } },
+        { provide: ImageProxyService, useValue: { isRecovered: () => false } },
       ],
     });
     lightbox = TestBed.inject(ArticleLightbox);

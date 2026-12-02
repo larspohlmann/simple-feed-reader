@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { ImageLightbox } from '../../../shared/lightbox/image-lightbox.service';
 import {
+  LightboxBytes,
   LightboxGallery,
   LightboxSession,
   LightboxSlide,
@@ -79,9 +80,7 @@ export class ArticleLightbox extends PostMediaLightbox {
   ): Promise<void> {
     const slides = images
       .slice(0, media.length)
-      .map((image, position) =>
-        postMediumSlide(image, media[position], this.imageProxy.recoveredBytes(image)),
-      );
+      .map((image, position) => postMediumSlide(image, media[position], this.proxiedBytes(image)));
     const gallery = galleryAt(slides, images[index]);
     if (gallery === null) return;
     await this.openGallery(gallery, null);
@@ -102,7 +101,7 @@ export class ArticleLightbox extends PostMediaLightbox {
       ...pictures.map((image) =>
         bodyPictureSlide(image, {
           columnWidth,
-          proxiedBytes: this.imageProxy.recoveredBytes(image),
+          proxiedBytes: this.proxiedBytes(image),
         }),
       ),
     ];
@@ -111,7 +110,13 @@ export class ArticleLightbox extends PostMediaLightbox {
   private buildLeadSlides(): LightboxSlide[] {
     const lead = this.lead;
     if (lead === null || !lead.image.isConnected) return [];
-    return [leadSlide(lead.image, lead.versions, this.imageProxy.recoveredBytes(lead.image))];
+    return [leadSlide(lead.image, lead.versions, this.proxiedBytes(lead.image))];
+  }
+
+  private proxiedBytes(image: HTMLImageElement): LightboxBytes | null {
+    return this.imageProxy.isRecovered(image)
+      ? () => this.imageProxy.fetchRecoveredBytes(image)
+      : null;
   }
 
   private closeOpen(): void {

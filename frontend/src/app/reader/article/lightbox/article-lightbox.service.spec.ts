@@ -41,7 +41,7 @@ function settle(): Promise<void> {
 describe('ArticleLightbox', () => {
   let galleries: LightboxGallery[];
   let sessions: { close: jest.Mock; closed: Promise<void>; destroy: () => void }[];
-  let recoveredBytes: jest.Mock<Blob | null, [HTMLImageElement]>;
+  let recovered: Map<HTMLImageElement, Blob | null>;
   let injector: EnvironmentInjector;
   let lightbox: ArticleLightbox;
   let loadFailure: Error | null;
@@ -50,7 +50,7 @@ describe('ArticleLightbox', () => {
     galleries = [];
     loadFailure = null;
     sessions = [];
-    recoveredBytes = jest.fn<Blob | null, [HTMLImageElement]>(() => null);
+    recovered = new Map();
     TestBed.configureTestingModule({
       providers: [
         {
@@ -67,7 +67,14 @@ describe('ArticleLightbox', () => {
             },
           },
         },
-        { provide: ImageProxyService, useValue: { recoveredBytes } },
+        {
+          provide: ImageProxyService,
+          useValue: {
+            isRecovered: (image: HTMLImageElement) => recovered.has(image),
+            fetchRecoveredBytes: (image: HTMLImageElement) =>
+              Promise.resolve(recovered.get(image) ?? null),
+          },
+        },
       ],
     });
     injector = createEnvironmentInjector(
@@ -139,16 +146,19 @@ describe('ArticleLightbox', () => {
     expect(galleries[0].index).toBe(0);
   });
 
-  it('opens a proxied picture from its bytes', async () => {
+  it('opens a proxied picture from its bytes, fetched at open', async () => {
     const host = loadedBody('<img class="reader-fill" src="blob:https://app.test/1">');
+    const picture = host.querySelector('img')!;
     const bytes = new Blob(['jpeg']);
-    recoveredBytes.mockReturnValue(bytes);
+    recovered.set(picture, bytes);
     lightbox.showBody(host);
 
-    lightbox.openArticleAt(host.querySelector('img')!);
+    lightbox.openArticleAt(picture);
     await settle();
 
-    expect(galleries[0].slides[0].src).toBe(bytes);
+    const { src } = galleries[0].slides[0];
+    expect(typeof src).toBe('function');
+    await expect(typeof src === 'function' ? src() : null).resolves.toBe(bytes);
   });
 
   it('opens nothing for a body picture before a body is shown', async () => {

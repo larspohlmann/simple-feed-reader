@@ -10,7 +10,7 @@ const MAX_IN_FLIGHT = 4;
 
 interface RecoveredImage {
   readonly objectUrl: string;
-  readonly bytes: Blob;
+  readonly source: string;
 }
 
 /** Retries an image the browser could not load direct through the backend proxy (#475). */
@@ -38,16 +38,30 @@ export class ImageProxyService {
     if (!bytes) return 'failed';
     const objectUrl = URL.createObjectURL(bytes);
     swapIn(image, objectUrl);
-    this.recovered.set(image, { objectUrl, bytes });
-    image.addEventListener('error', () => this.recovered.delete(image), { once: true });
+    this.recovered.set(image, { objectUrl, source });
     return 'recovered';
   }
 
-  /** The bytes `recover()` swapped in while the image still shows them; the object URL itself is revoked on load. */
-  recoveredBytes(image: HTMLImageElement): Blob | null {
+  /** True while the image still shows the bytes `recover()` swapped in. */
+  isRecovered(image: HTMLImageElement): boolean {
+    return this.findRecovery(image) !== null;
+  }
+
+  /** The swapped-in bytes, fetched again since their object URL is revoked on load; null when gone or failed. */
+  async fetchRecoveredBytes(image: HTMLImageElement): Promise<Blob | null> {
+    const recovery = this.findRecovery(image);
+    if (recovery === null) return null;
+    try {
+      return await this.fetchProxied(recovery.source);
+    } catch {
+      return null;
+    }
+  }
+
+  private findRecovery(image: HTMLImageElement): RecoveredImage | null {
     const recovered = this.recovered.get(image);
     if (recovered === undefined) return null;
-    if (image.getAttribute('src') === recovered.objectUrl) return recovered.bytes;
+    if (image.getAttribute('src') === recovered.objectUrl) return recovered;
     this.recovered.delete(image);
     return null;
   }
@@ -57,15 +71,19 @@ export class ImageProxyService {
     if (turn) await turn;
     try {
       if (shows(image) !== source) return null;
-      return await firstValueFrom(
-        this.http.get(`${this.base}/api/image-proxy`, {
-          params: { url: source },
-          responseType: 'blob',
-        }),
-      );
+      return await this.fetchProxied(source);
     } finally {
       this.release();
     }
+  }
+
+  private fetchProxied(source: string): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${this.base}/api/image-proxy`, {
+        params: { url: source },
+        responseType: 'blob',
+      }),
+    );
   }
 
   private acquire(): Promise<void> | null {

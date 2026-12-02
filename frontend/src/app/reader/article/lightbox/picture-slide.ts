@@ -1,4 +1,8 @@
-import { LightboxCaption, LightboxSlide } from '../../../shared/lightbox/lightbox-slide';
+import {
+  LightboxBytes,
+  LightboxCaption,
+  LightboxSlide,
+} from '../../../shared/lightbox/lightbox-slide';
 import { LightboxMedium } from '../../../shared/lightbox/post-media-lightbox';
 import { renditionSrcset } from '../../list/preview-image';
 import { ImageRenditionDto } from '../../models';
@@ -8,7 +12,7 @@ import { vetSrcset, vettedCandidates } from './vetted-srcset';
 
 export interface SlideContext {
   readonly columnWidth: number;
-  readonly proxiedBytes: Blob | null;
+  readonly proxiedBytes: LightboxBytes | null;
 }
 
 interface Shape {
@@ -49,7 +53,7 @@ export function bodyPictureSlide(image: HTMLImageElement, context: SlideContext)
 export function leadSlide(
   image: HTMLImageElement,
   versions: readonly ImageRenditionDto[],
-  proxiedBytes: Blob | null,
+  proxiedBytes: LightboxBytes | null,
 ): LightboxSlide {
   const srcset = proxiedBytes ? null : vetSrcset(renditionSrcset(versions));
   const size = buildSize(pictureShape(image, renderedWidth(image)), widestCandidateWidth(srcset));
@@ -69,7 +73,7 @@ export function leadSlide(
 export function postMediumSlide(
   image: HTMLImageElement,
   medium: LightboxMedium,
-  proxiedBytes: Blob | null,
+  proxiedBytes: LightboxBytes | null,
 ): LightboxSlide {
   const size = declaredMediumSize(medium) ?? buildSize(mediumShape(image), null);
   const description = medium.alt?.trim() ?? '';

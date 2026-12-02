@@ -204,7 +204,7 @@ describe('bodyPictureSlide', () => {
   });
 
   it('opens a proxied picture from its recovered bytes without versions', () => {
-    const bytes = new Blob(['png']);
+    const bytes = (): Promise<Blob | null> => Promise.resolve(new Blob(['png']));
     const picture = loaded(
       image(
         `<a href="https://x.test/big.jpg"><img src="blob:${location.origin}/7f3" ` +
@@ -343,7 +343,7 @@ describe('leadSlide', () => {
   });
 
   it('opens a proxied lead from its bytes without renditions', () => {
-    const bytes = new Blob(['png']);
+    const bytes = (): Promise<Blob | null> => Promise.resolve(new Blob(['png']));
     const lead = loaded(image(`<img src="blob:${location.origin}/1">`), 800, 400);
 
     expect(leadSlide(lead, renditions, bytes)).toMatchObject({
@@ -409,7 +409,7 @@ describe('postMediumSlide', () => {
   });
 
   it('opens a proxied medium from its bytes', () => {
-    const bytes = new Blob(['png']);
+    const bytes = (): Promise<Blob | null> => Promise.resolve(new Blob(['png']));
     const shown = image(`<img src="blob:${location.origin}/2">`);
 
     expect(postMediumSlide(shown, medium, bytes).src).toBe(bytes);
