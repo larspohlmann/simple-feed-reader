@@ -36,6 +36,7 @@ describe('registerPositionElement', () => {
 
     expect(position.textContent).toBe('1/3');
     expect(position.getAttribute('aria-label')).toBe('#1 of 3');
+    expect(position.getAttribute('role')).toBe('status');
   });
 
   it('follows the slide that becomes current', () => {

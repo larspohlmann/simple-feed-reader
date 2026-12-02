@@ -20,6 +20,7 @@ export function registerPositionElement(photoSwipe: PhotoSwipe, wording: Positio
       appendTo: 'bar',
       order: 5,
       onInit: (element) => {
+        element.setAttribute('role', 'status');
         photoSwipe.on('change', () => showPlace(element, wording(placeIn(photoSwipe))));
       },
     });
