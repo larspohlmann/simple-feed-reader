@@ -38,7 +38,7 @@ final readonly class ImageVersions
                 && $candidate->findDescriptor() !== null,
         );
 
-        return self::preferWidths(self::dropDuplicateUrls(array_values($candidates)));
+        return Srcset::keepOneDescriptorKind(self::dropDuplicateUrls(array_values($candidates)));
     }
 
     /**
@@ -124,20 +124,6 @@ final readonly class ImageVersions
         }
 
         return array_values($unique);
-    }
-
-    /**
-     * @param list<SrcsetCandidateModel> $candidates
-     * @return list<SrcsetCandidateModel>
-     */
-    private static function preferWidths(array $candidates): array
-    {
-        $widths = array_values(array_filter(
-            $candidates,
-            static fn (SrcsetCandidateModel $candidate): bool => $candidate->width !== null,
-        ));
-
-        return $widths === [] ? $candidates : $widths;
     }
 
     private static function resolveUrl(string $url, ?Url $base): ?string

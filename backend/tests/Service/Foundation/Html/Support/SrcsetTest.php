@@ -200,6 +200,20 @@ final class SrcsetTest extends TestCase
         self::assertSame('a.jpg, b.jpg 2x', Srcset::buildList(Srcset::candidates('a.jpg, b.jpg 2x')));
     }
 
+    public function testKeepsOnlyTheWidthCandidatesOfAMixedList(): void
+    {
+        $kept = Srcset::keepOneDescriptorKind(Srcset::candidates('a.jpg 1x, b.jpg 800w, c.jpg 2x, d.jpg 1600w'));
+
+        self::assertSame('b.jpg 800w, d.jpg 1600w', Srcset::buildList($kept));
+    }
+
+    public function testKeepsADensityListWhole(): void
+    {
+        $kept = Srcset::keepOneDescriptorKind(Srcset::candidates('a.jpg 1x, b.jpg 2x'));
+
+        self::assertSame('a.jpg 1x, b.jpg 2x', Srcset::buildList($kept));
+    }
+
     public function testReplacesACandidatesUrl(): void
     {
         $moved = Srcset::candidates('a.jpg 800w')[0]->withUrl('https://x.test/a.jpg');

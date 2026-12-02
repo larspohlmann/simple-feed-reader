@@ -37,21 +37,6 @@ final readonly class ImageVersionsAttributeSanitizer implements AttributeSanitiz
                 && $candidate->density !== 0.0,
         ));
 
-        return Srcset::buildList($this->pickOneDescriptorKind($usable));
-    }
-
-    /**
-     * @param list<SrcsetCandidateModel> $candidates
-     *
-     * @return list<SrcsetCandidateModel>
-     */
-    private function pickOneDescriptorKind(array $candidates): array
-    {
-        $widths = array_filter(
-            $candidates,
-            static fn (SrcsetCandidateModel $candidate): bool => $candidate->width !== null,
-        );
-
-        return $widths === [] ? $candidates : array_values($widths);
+        return Srcset::buildList(Srcset::keepOneDescriptorKind($usable));
     }
 }

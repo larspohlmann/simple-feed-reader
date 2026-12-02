@@ -55,6 +55,23 @@ final class Srcset
         ));
     }
 
+    /**
+     * Width candidates when there are any: a list that mixes widths and densities is invalid.
+     *
+     * @param list<SrcsetCandidateModel> $candidates
+     *
+     * @return list<SrcsetCandidateModel>
+     */
+    public static function keepOneDescriptorKind(array $candidates): array
+    {
+        $widths = array_values(array_filter(
+            $candidates,
+            static fn (SrcsetCandidateModel $candidate): bool => $candidate->width !== null,
+        ));
+
+        return $widths === [] ? $candidates : $widths;
+    }
+
     /** @return list<SrcsetCandidateModel> */
     public static function candidates(?string $srcset): array
     {
