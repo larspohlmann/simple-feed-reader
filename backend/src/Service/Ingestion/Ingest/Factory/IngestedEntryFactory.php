@@ -14,6 +14,7 @@ use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Foundation\Url\Support\TrackingFreeUrl;
 use App\Service\Ingestion\Ingest\EntryImageWriter;
+use App\Service\Ingestion\Ingest\FeedBodyImageVersions;
 use App\Service\Ingestion\Ingest\Model\IncomingEntryModel;
 use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
 use App\Service\Ingestion\Ingest\Support\EntryEffectiveDate;
@@ -31,6 +32,7 @@ final readonly class IngestedEntryFactory
 
     public function __construct(
         private EntrySanitizer $sanitizer,
+        private FeedBodyImageVersions $feedBodyImageVersions,
         private EntryImageWriter $imageWriter,
         private SocialEntryLanguage $socialLanguage,
     ) {
@@ -69,7 +71,9 @@ final readonly class IngestedEntryFactory
     {
         $written = $entry->getText()
             ->withSummary(EntrySnippet::fromEntryAndBody($entry, $parsed->summary ?? $parsed->contentHtml))
-            ->withContentHtml($this->sanitizer->sanitize($parsed->contentHtml));
+            ->withContentHtml($this->sanitizer->sanitize(
+                $this->feedBodyImageVersions->resolveVersionsIn($parsed->contentHtml, $entry->getUrl()),
+            ));
         if (!SourceFormat::isSocial($feed->getSourceFormat())) {
             return $written;
         }
