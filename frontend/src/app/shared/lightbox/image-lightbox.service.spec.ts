@@ -373,15 +373,14 @@ describe('ImageLightbox', () => {
     expect(document.activeElement).not.toBe(opening);
   });
 
-  it('renders a fragment caption with its link kept', async () => {
-    const caption = document
-      .createRange()
-      .createContextualFragment('<a href="https://x.test/">Credit</a>');
+  it('renders a copy of the caption nodes with their link kept', async () => {
+    const figcaption = document.createElement('figcaption');
+    figcaption.innerHTML = '<a href="https://x.test/">Credit</a>';
 
-    await lightbox.open(galleryOf([slide({ caption })]));
+    await lightbox.open(galleryOf([slide({ caption: Array.from(figcaption.childNodes) })]));
 
     const element = FakePhotoSwipe.latest().uiElement('caption');
     expect(element.querySelector('a[href="https://x.test/"]')?.textContent).toBe('Credit');
-    expect(caption.childNodes).toHaveLength(1);
+    expect(figcaption.childNodes).toHaveLength(1);
   });
 });

@@ -1,4 +1,5 @@
-export type LightboxCaption = string | DocumentFragment;
+/** Text, or the article's own caption nodes, which the lightbox clones and never moves. */
+export type LightboxCaption = string | readonly Node[];
 
 export interface LightboxSlide {
   /** An http(s) URL, or the image proxy's bytes; the lightbox owns the object URL it makes of them. */

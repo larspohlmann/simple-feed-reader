@@ -31,7 +31,7 @@ function image(html: string): HTMLImageElement {
 function markup(caption: LightboxCaption | null): string | null {
   if (caption === null || typeof caption === 'string') return caption;
   const holder = document.createElement('div');
-  holder.append(caption);
+  holder.append(...caption.map((node) => node.cloneNode(true)));
   return holder.innerHTML;
 }
 

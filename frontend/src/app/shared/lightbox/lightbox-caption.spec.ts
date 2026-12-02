@@ -118,7 +118,7 @@ describe('registerCaptionElement', () => {
     expect(caption.classList).not.toContain('hidden');
   });
 
-  it('measures itself unhidden when zooming back to fit', () => {
+  it('measures itself unhidden when resized while zoomed past fit', () => {
     const photoSwipe = openWith(['A cat']);
     const caption = photoSwipe.uiElement('caption');
     Object.defineProperty(caption, 'offsetHeight', {
@@ -126,11 +126,29 @@ describe('registerCaptionElement', () => {
     });
     photoSwipe.currSlide = slideEndingAt(window.innerHeight - 30, 2);
     photoSwipe.dispatch('zoomPanUpdate');
+    photoSwipe.dispatch('resize');
 
     photoSwipe.currSlide = slideEndingAt(window.innerHeight - 30);
     photoSwipe.dispatch('zoomPanUpdate');
 
     expect(caption.classList).toContain('overlay');
+  });
+
+  it('touches neither layout nor classes on a pan frame that changes no placement', () => {
+    const photoSwipe = openWith(['A cat']);
+    const caption = photoSwipe.uiElement('caption');
+    const measured = jest.fn(() => 60);
+    Object.defineProperty(caption, 'offsetHeight', { get: measured });
+    const toggle = jest.spyOn(caption.classList, 'toggle');
+    photoSwipe.currSlide = slideEndingAt(300, 2);
+
+    photoSwipe.dispatch('zoomPanUpdate');
+    photoSwipe.currSlide = slideEndingAt(320, 2);
+    photoSwipe.dispatch('zoomPanUpdate');
+
+    expect(measured).not.toHaveBeenCalled();
+    expect(toggle).toHaveBeenCalledTimes(2);
+    expect(caption.classList).toContain('hidden');
   });
 
   it('moves over the viewport bottom when a resize leaves no room', () => {

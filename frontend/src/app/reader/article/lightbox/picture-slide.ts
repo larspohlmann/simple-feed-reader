@@ -161,14 +161,14 @@ function findSlideshowCaption(image: HTMLImageElement): LightboxCaption | null {
   const slide = image.closest(`${SLIDESHOW} li`);
   if (slide === null) return null;
   const own = findChild(slide, 'p, a');
-  if (own) return buildFragment([own]);
+  if (own) return [own];
   const title = findChild(slide.closest(SLIDESHOW), 'figcaption')?.textContent?.trim();
   return title || null;
 }
 
 function findFigureCaption(image: HTMLImageElement): LightboxCaption | null {
   const figcaption = findChild(image.closest('figure'), 'figcaption');
-  return figcaption ? buildFragment(Array.from(figcaption.childNodes)) : null;
+  return figcaption ? Array.from(figcaption.childNodes) : null;
 }
 
 function findTitle(image: HTMLImageElement): string | null {
@@ -179,10 +179,4 @@ function findTitle(image: HTMLImageElement): string | null {
 function findChild(parent: Element | null, selector: string): Element | null {
   const children = Array.from(parent?.children ?? []);
   return children.find((child) => child.matches(selector) && child.textContent?.trim()) ?? null;
-}
-
-function buildFragment(nodes: readonly Node[]): DocumentFragment {
-  const fragment = document.createDocumentFragment();
-  fragment.append(...nodes.map((node) => node.cloneNode(true)));
-  return fragment;
 }

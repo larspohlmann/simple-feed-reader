@@ -15,7 +15,8 @@ export type CaptionPlacement =
 
 export type CaptionSource = (index: number) => LightboxCaption | null;
 
-const REPOSITION_EVENTS = ['zoomPanUpdate', 'resize', 'loadComplete'] as const;
+const REMEASURE_EVENTS = ['resize', 'loadComplete'] as const;
+const HIDDEN: CaptionPlacement = { kind: 'hidden' };
 
 export function placeCaption(view: CaptionView): CaptionPlacement {
   if (view.zoomedPastFit) {
@@ -34,13 +35,15 @@ export function registerCaptionElement(photoSwipe: PhotoSwipe, captions: Caption
       className: 'app-lightbox-caption',
       appendTo: 'root',
       onInit: (element) => {
+        const position = new CaptionPosition(element, photoSwipe);
         photoSwipe.on('change', () => {
           fillCaption(element, captions(photoSwipe.currIndex));
-          positionCaption(element, photoSwipe);
+          position.measure();
         });
-        for (const event of REPOSITION_EVENTS) {
-          photoSwipe.on(event, () => positionCaption(element, photoSwipe));
+        for (const event of REMEASURE_EVENTS) {
+          photoSwipe.on(event, () => position.measure());
         }
+        photoSwipe.on('zoomPanUpdate', () => position.place());
       },
     });
   });
@@ -51,24 +54,45 @@ function fillCaption(element: HTMLElement, caption: LightboxCaption | null): voi
     element.textContent = caption;
     return;
   }
-  element.replaceChildren(...(caption === null ? [] : [caption.cloneNode(true)]));
+  element.replaceChildren(...(caption ?? []).map((node) => node.cloneNode(true)));
 }
 
-function positionCaption(element: HTMLElement, photoSwipe: PhotoSwipe): void {
-  const slide = photoSwipe.currSlide;
-  if (slide === undefined) {
-    return;
+/** Measures the caption once per slide or size, so a pan or zoom frame only does geometry. */
+class CaptionPosition {
+  private captionHeight = 0;
+  private shown: string | null = null;
+
+  constructor(
+    private readonly element: HTMLElement,
+    private readonly photoSwipe: PhotoSwipe,
+  ) {}
+
+  measure(): void {
+    if (this.photoSwipe.currSlide === undefined) return;
+    // Measured unhidden: a hidden caption has no height, and would claim room it does not fit.
+    this.element.classList.remove('hidden', 'overlay');
+    this.captionHeight = this.element.offsetHeight;
+    this.shown = null;
+    this.place();
   }
-  // Measured unhidden: a hidden caption has no height, and would claim room it does not fit.
-  element.classList.remove('hidden', 'overlay');
-  const placement = placeCaption({
-    // From geometry, not the <img> rect: Safari appends the image only after decode().
-    imageBottom: slide.pan.y + slide.height * slide.currZoomLevel,
-    viewportHeight: window.innerHeight,
-    captionHeight: element.offsetHeight,
-    zoomedPastFit: slide.currZoomLevel > slide.zoomLevels.initial,
-  });
-  element.classList.toggle('overlay', placement.kind === 'overlay');
-  element.classList.toggle('hidden', placement.kind === 'hidden' || !element.hasChildNodes());
-  element.style.top = placement.kind === 'below' ? `${placement.top}px` : '';
+
+  place(): void {
+    const slide = this.photoSwipe.currSlide;
+    if (slide === undefined) return;
+    const placement = this.element.hasChildNodes()
+      ? placeCaption({
+          // From geometry, not the <img> rect: Safari appends the image only after decode().
+          imageBottom: slide.pan.y + slide.height * slide.currZoomLevel,
+          viewportHeight: window.innerHeight,
+          captionHeight: this.captionHeight,
+          zoomedPastFit: slide.currZoomLevel > slide.zoomLevels.initial,
+        })
+      : HIDDEN;
+    const shown = placement.kind === 'below' ? `below ${placement.top}` : placement.kind;
+    if (shown === this.shown) return;
+    this.shown = shown;
+    this.element.classList.toggle('overlay', placement.kind === 'overlay');
+    this.element.classList.toggle('hidden', placement.kind === 'hidden');
+    this.element.style.top = placement.kind === 'below' ? `${placement.top}px` : '';
+  }
 }
