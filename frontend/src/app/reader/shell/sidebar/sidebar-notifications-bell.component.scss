@@ -15,6 +15,6 @@
 }
 
 .badge {
-  @include count-badge.disc(calc(var(--icon-sm) - var(--space-0)), 9px);
+  @include count-badge.disc(calc(var(--icon-sm) - var(--space-0)));
   @include row.chevron-badge;
 }
