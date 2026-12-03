@@ -171,6 +171,55 @@ describe('registerCaptionElement', () => {
     expect(photoSwipe.uiElement('caption').style.top).toBe('420px');
   });
 
+  describe('shows that a long caption scrolls', () => {
+    const openMeasured = (scrollHeight: number): HTMLElement => {
+      const photoSwipe = openWith(['A caption', 'Another caption']);
+      const caption = photoSwipe.uiElement('caption');
+      Object.defineProperty(caption, 'clientHeight', { value: 100 });
+      Object.defineProperty(caption, 'scrollHeight', { value: scrollHeight });
+      caption.scrollTop = 200;
+      photoSwipe.currIndex = 1;
+      photoSwipe.dispatch('change');
+      return caption;
+    };
+
+    it.each([
+      [300, true],
+      [100, false],
+    ])('marks more text below a %ipx tall text in a 100px box: %s', (scrollHeight, marked) => {
+      expect(openMeasured(scrollHeight).classList.contains('more-below')).toBe(marked);
+    });
+
+    it('starts the next slide caption at its top', () => {
+      expect(openMeasured(300).scrollTop).toBe(0);
+    });
+
+    it('drops the mark once scrolled to the end', () => {
+      const caption = openMeasured(300);
+
+      caption.scrollTop = 200;
+      caption.dispatchEvent(new Event('scroll'));
+
+      expect(caption.classList).not.toContain('more-below');
+    });
+
+    it.each([
+      [300, false],
+      [100, true],
+    ])(
+      'over a %ipx tall text in a 100px box, PhotoSwipe gets the wheel to zoom: %s',
+      (scrollHeight, reachesPhotoSwipe) => {
+        const caption = openMeasured(scrollHeight);
+        const rootWheel = jest.fn();
+        caption.parentElement?.addEventListener('wheel', rootWheel);
+
+        caption.dispatchEvent(new Event('wheel', { bubbles: true }));
+
+        expect(rootWheel.mock.calls.length > 0).toBe(reachesPhotoSwipe);
+      },
+    );
+  });
+
   it('stays hidden for a slide without a caption', () => {
     const caption = openWith([null]).uiElement('caption');
 

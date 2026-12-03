@@ -95,10 +95,14 @@
     width: max-content;
     max-width: min(100% - 2 * var(--space-4), 60rem);
     max-height: calc(
-      3 * 1em * var(--lh-normal) + var(--caption-padding-top) + var(--caption-padding-bottom)
+      7 * 1em * var(--lh-normal) + var(--caption-padding-top) + var(--caption-padding-bottom)
     );
     overflow-y: auto;
-    padding: var(--caption-padding-top) var(--space-3) var(--caption-padding-bottom);
+    padding: 0 var(--space-3);
+
+    // Borders, not padding: a scroll box clips at its padding edge, so padding would show part of the next line.
+    border-top: var(--caption-padding-top) solid transparent;
+    border-bottom: var(--caption-padding-bottom) solid transparent;
     color: var(--on-media-scrim);
     line-height: var(--lh-normal);
     text-align: center;
@@ -113,12 +117,37 @@
       left: 0;
       width: auto;
       max-width: none;
-      background: linear-gradient(to top, var(--media-scrim-strong), transparent);
+      background: linear-gradient(to top, var(--media-scrim-strong), transparent) border-box;
       transform: none;
     }
 
     &.hidden {
       display: none;
+    }
+  }
+
+  .app-lightbox-caption {
+    --caption-fade-to: var(--lightbox-scrim);
+
+    &.overlay {
+      --caption-fade-to: var(--media-scrim-strong);
+    }
+
+    &.more-below::after {
+      content: 'expand_more';
+      display: flex;
+      position: sticky;
+      bottom: 0;
+      align-items: flex-end;
+      justify-content: center;
+      height: calc(2 * var(--icon-lg));
+      margin-top: calc(-2 * var(--icon-lg));
+      background: linear-gradient(to bottom, transparent, var(--caption-fade-to) 70%);
+      font-family: 'Material Symbols Outlined', sans-serif;
+      font-size: calc(1.5 * var(--icon-lg));
+      font-feature-settings: 'liga';
+      line-height: 1;
+      pointer-events: none;
     }
   }
 
