@@ -172,36 +172,30 @@ describe('registerCaptionElement', () => {
   });
 
   describe('shows that a long caption scrolls', () => {
-    const scrollBox = (caption: HTMLElement, scrollHeight: number): void => {
+    const openMeasured = (scrollHeight: number): HTMLElement => {
+      const photoSwipe = openWith(['A caption', 'Another caption']);
+      const caption = photoSwipe.uiElement('caption');
       Object.defineProperty(caption, 'clientHeight', { value: 100 });
       Object.defineProperty(caption, 'scrollHeight', { value: scrollHeight });
+      caption.scrollTop = 200;
+      photoSwipe.currIndex = 1;
+      photoSwipe.dispatch('change');
+      return caption;
     };
 
-    it('marks more text below', () => {
-      const photoSwipe = openWith(['A long caption']);
-      const caption = photoSwipe.uiElement('caption');
-      scrollBox(caption, 300);
-
-      photoSwipe.dispatch('change');
-
-      expect(caption.classList).toContain('more-below');
+    it.each([
+      [300, true],
+      [100, false],
+    ])('marks more text below a %ipx tall text in a 100px box: %s', (scrollHeight, marked) => {
+      expect(openMeasured(scrollHeight).classList.contains('more-below')).toBe(marked);
     });
 
-    it('leaves a caption that fits unmarked', () => {
-      const photoSwipe = openWith(['A cat']);
-      const caption = photoSwipe.uiElement('caption');
-      scrollBox(caption, 100);
-
-      photoSwipe.dispatch('change');
-
-      expect(caption.classList).not.toContain('more-below');
+    it('starts the next slide caption at its top', () => {
+      expect(openMeasured(300).scrollTop).toBe(0);
     });
 
     it('drops the mark once scrolled to the end', () => {
-      const photoSwipe = openWith(['A long caption']);
-      const caption = photoSwipe.uiElement('caption');
-      scrollBox(caption, 300);
-      photoSwipe.dispatch('change');
+      const caption = openMeasured(300);
 
       caption.scrollTop = 200;
       caption.dispatchEvent(new Event('scroll'));
@@ -209,42 +203,21 @@ describe('registerCaptionElement', () => {
       expect(caption.classList).not.toContain('more-below');
     });
 
-    it('keeps the wheel for scrolling when it scrolls, which PhotoSwipe would cancel to zoom', () => {
-      const photoSwipe = openWith(['A long caption']);
-      const caption = photoSwipe.uiElement('caption');
-      const rootWheel = jest.fn();
-      caption.parentElement?.addEventListener('wheel', rootWheel);
+    it.each([
+      [300, false],
+      [100, true],
+    ])(
+      'over a %ipx tall text in a 100px box, PhotoSwipe gets the wheel to zoom: %s',
+      (scrollHeight, reachesPhotoSwipe) => {
+        const caption = openMeasured(scrollHeight);
+        const rootWheel = jest.fn();
+        caption.parentElement?.addEventListener('wheel', rootWheel);
 
-      scrollBox(caption, 300);
-      caption.dispatchEvent(new Event('wheel', { bubbles: true }));
+        caption.dispatchEvent(new Event('wheel', { bubbles: true }));
 
-      expect(rootWheel).not.toHaveBeenCalled();
-    });
-
-    it('lets the wheel zoom over a caption that fits', () => {
-      const photoSwipe = openWith(['A cat']);
-      const caption = photoSwipe.uiElement('caption');
-      const rootWheel = jest.fn();
-      caption.parentElement?.addEventListener('wheel', rootWheel);
-
-      scrollBox(caption, 100);
-      caption.dispatchEvent(new Event('wheel', { bubbles: true }));
-
-      expect(rootWheel).toHaveBeenCalled();
-    });
-
-    it('starts the next slide caption at its top', () => {
-      const photoSwipe = openWith(['A long caption', 'Another long caption']);
-      const caption = photoSwipe.uiElement('caption');
-      scrollBox(caption, 300);
-      caption.scrollTop = 200;
-
-      photoSwipe.currIndex = 1;
-      photoSwipe.dispatch('change');
-
-      expect(caption.scrollTop).toBe(0);
-      expect(caption.classList).toContain('more-below');
-    });
+        expect(rootWheel.mock.calls.length > 0).toBe(reachesPhotoSwipe);
+      },
+    );
   });
 
   it('stays hidden for a slide without a caption', () => {

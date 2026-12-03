@@ -45,8 +45,8 @@ export function registerCaptionElement(photoSwipe: PhotoSwipe, captions: Caption
           element.scrollTop = 0;
           position.measure();
         });
-        element.addEventListener('scroll', () => markMoreBelow(element), { passive: true });
-        element.addEventListener('wheel', (event) => keepWheelWhenScrolling(element, event), {
+        element.addEventListener('scroll', () => position.markMoreBelow(), { passive: true });
+        element.addEventListener('wheel', (event) => position.keepWheelWhenScrolling(event), {
           passive: true,
         });
         for (const event of REMEASURE_EVENTS) {
@@ -64,15 +64,6 @@ function fillCaption(element: HTMLElement, caption: LightboxCaption | null): voi
     return;
   }
   element.replaceChildren(...(caption ?? []).map((node) => node.cloneNode(true)));
-}
-
-function markMoreBelow(element: HTMLElement): void {
-  const hiddenBelow = element.scrollHeight - element.clientHeight - element.scrollTop;
-  element.classList.toggle('more-below', hiddenBelow >= 1);
-}
-
-function keepWheelWhenScrolling(element: HTMLElement, event: Event): void {
-  if (element.scrollHeight > element.clientHeight) event.stopPropagation();
 }
 
 /** Fits each picture above its caption: a slide's caption is measured off-screen, once per width. */
@@ -117,9 +108,10 @@ function createMeasurer(root: HTMLElement): HTMLElement {
   return measurer;
 }
 
-/** Measures the caption once per slide or size, so a pan or zoom frame only does geometry. */
+/** Measures the caption once per slide or size, so a pan, zoom, scroll or wheel frame only does geometry. */
 class CaptionPosition {
   private captionHeight = 0;
+  private scrollRoom = 0;
   private shown: string | null = null;
 
   constructor(
@@ -132,9 +124,18 @@ class CaptionPosition {
     // Measured unhidden: a hidden caption has no height, and would claim room it does not fit.
     this.element.classList.remove('hidden', 'overlay');
     this.captionHeight = this.element.offsetHeight;
+    this.scrollRoom = this.element.scrollHeight - this.element.clientHeight;
     this.shown = null;
     this.place();
-    markMoreBelow(this.element);
+    this.markMoreBelow();
+  }
+
+  markMoreBelow(): void {
+    this.element.classList.toggle('more-below', this.scrollRoom - this.element.scrollTop >= 1);
+  }
+
+  keepWheelWhenScrolling(event: Event): void {
+    if (this.scrollRoom > 0) event.stopPropagation();
   }
 
   place(): void {
