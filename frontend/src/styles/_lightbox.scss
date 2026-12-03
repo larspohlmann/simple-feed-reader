@@ -126,6 +126,31 @@
     }
   }
 
+  .app-lightbox-caption {
+    --caption-fade-to: var(--lightbox-scrim);
+
+    &.overlay {
+      --caption-fade-to: var(--media-scrim-strong);
+    }
+
+    &.more-below::after {
+      content: 'expand_more';
+      display: flex;
+      position: sticky;
+      bottom: 0;
+      align-items: flex-end;
+      justify-content: center;
+      height: calc(2 * var(--icon-lg));
+      margin-top: calc(-2 * var(--icon-lg));
+      background: linear-gradient(to bottom, transparent, var(--caption-fade-to) 70%);
+      font-family: 'Material Symbols Outlined', sans-serif;
+      font-size: calc(1.5 * var(--icon-lg));
+      font-feature-settings: 'liga';
+      line-height: 1;
+      pointer-events: none;
+    }
+  }
+
   .app-lightbox-caption-measurer {
     top: 0;
     visibility: hidden;

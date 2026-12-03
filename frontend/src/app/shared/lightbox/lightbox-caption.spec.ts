@@ -171,6 +171,82 @@ describe('registerCaptionElement', () => {
     expect(photoSwipe.uiElement('caption').style.top).toBe('420px');
   });
 
+  describe('shows that a long caption scrolls', () => {
+    const scrollBox = (caption: HTMLElement, scrollHeight: number): void => {
+      Object.defineProperty(caption, 'clientHeight', { value: 100 });
+      Object.defineProperty(caption, 'scrollHeight', { value: scrollHeight });
+    };
+
+    it('marks more text below', () => {
+      const photoSwipe = openWith(['A long caption']);
+      const caption = photoSwipe.uiElement('caption');
+      scrollBox(caption, 300);
+
+      photoSwipe.dispatch('change');
+
+      expect(caption.classList).toContain('more-below');
+    });
+
+    it('leaves a caption that fits unmarked', () => {
+      const photoSwipe = openWith(['A cat']);
+      const caption = photoSwipe.uiElement('caption');
+      scrollBox(caption, 100);
+
+      photoSwipe.dispatch('change');
+
+      expect(caption.classList).not.toContain('more-below');
+    });
+
+    it('drops the mark once scrolled to the end', () => {
+      const photoSwipe = openWith(['A long caption']);
+      const caption = photoSwipe.uiElement('caption');
+      scrollBox(caption, 300);
+      photoSwipe.dispatch('change');
+
+      caption.scrollTop = 200;
+      caption.dispatchEvent(new Event('scroll'));
+
+      expect(caption.classList).not.toContain('more-below');
+    });
+
+    it('keeps the wheel for scrolling when it scrolls, which PhotoSwipe would cancel to zoom', () => {
+      const photoSwipe = openWith(['A long caption']);
+      const caption = photoSwipe.uiElement('caption');
+      const rootWheel = jest.fn();
+      caption.parentElement?.addEventListener('wheel', rootWheel);
+
+      scrollBox(caption, 300);
+      caption.dispatchEvent(new Event('wheel', { bubbles: true }));
+
+      expect(rootWheel).not.toHaveBeenCalled();
+    });
+
+    it('lets the wheel zoom over a caption that fits', () => {
+      const photoSwipe = openWith(['A cat']);
+      const caption = photoSwipe.uiElement('caption');
+      const rootWheel = jest.fn();
+      caption.parentElement?.addEventListener('wheel', rootWheel);
+
+      scrollBox(caption, 100);
+      caption.dispatchEvent(new Event('wheel', { bubbles: true }));
+
+      expect(rootWheel).toHaveBeenCalled();
+    });
+
+    it('starts the next slide caption at its top', () => {
+      const photoSwipe = openWith(['A long caption', 'Another long caption']);
+      const caption = photoSwipe.uiElement('caption');
+      scrollBox(caption, 300);
+      caption.scrollTop = 200;
+
+      photoSwipe.currIndex = 1;
+      photoSwipe.dispatch('change');
+
+      expect(caption.scrollTop).toBe(0);
+      expect(caption.classList).toContain('more-below');
+    });
+  });
+
   it('stays hidden for a slide without a caption', () => {
     const caption = openWith([null]).uiElement('caption');
 

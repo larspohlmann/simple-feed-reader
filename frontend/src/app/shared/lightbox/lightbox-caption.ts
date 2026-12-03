@@ -42,7 +42,12 @@ export function registerCaptionElement(photoSwipe: PhotoSwipe, captions: Caption
         const position = new CaptionPosition(element, photoSwipe);
         photoSwipe.on('change', () => {
           fillCaption(element, captions(photoSwipe.currIndex));
+          element.scrollTop = 0;
           position.measure();
+        });
+        element.addEventListener('scroll', () => markMoreBelow(element), { passive: true });
+        element.addEventListener('wheel', (event) => keepWheelWhenScrolling(element, event), {
+          passive: true,
         });
         for (const event of REMEASURE_EVENTS) {
           photoSwipe.on(event, () => position.measure());
@@ -59,6 +64,15 @@ function fillCaption(element: HTMLElement, caption: LightboxCaption | null): voi
     return;
   }
   element.replaceChildren(...(caption ?? []).map((node) => node.cloneNode(true)));
+}
+
+function markMoreBelow(element: HTMLElement): void {
+  const hiddenBelow = element.scrollHeight - element.clientHeight - element.scrollTop;
+  element.classList.toggle('more-below', hiddenBelow >= 1);
+}
+
+function keepWheelWhenScrolling(element: HTMLElement, event: Event): void {
+  if (element.scrollHeight > element.clientHeight) event.stopPropagation();
 }
 
 /** Fits each picture above its caption: a slide's caption is measured off-screen, once per width. */
@@ -120,6 +134,7 @@ class CaptionPosition {
     this.captionHeight = this.element.offsetHeight;
     this.shown = null;
     this.place();
+    markMoreBelow(this.element);
   }
 
   place(): void {
