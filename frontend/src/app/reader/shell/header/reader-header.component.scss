@@ -324,7 +324,7 @@ header {
 }
 
 .badge {
-  @include count-badge.disc(var(--icon-sm), 10px);
+  @include count-badge.disc(var(--icon-sm));
 
   position: absolute;
   top: calc(var(--space-0) * -1);

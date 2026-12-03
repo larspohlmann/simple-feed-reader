@@ -1,5 +1,5 @@
 // The accent disc carrying an unseen count on an icon's shoulder (header avatar, notifications bell).
-@mixin disc($size, $numeral-size) {
+@mixin disc($size) {
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -14,8 +14,8 @@
 
   /* stylelint-disable-next-line declaration-property-unit-allowed-list --
      the numeral fits the disc in px; --fs-xs overflows it at two digits. */
-  font-size: $numeral-size;
-  font-weight: 700;
+  font-size: 8px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }

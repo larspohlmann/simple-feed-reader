@@ -2,9 +2,12 @@
 @use 'sidebar-row' as row;
 
 :host {
-  @include count-badge.disc(calc(var(--icon-sm) - var(--space-0)), 9px);
+  @include count-badge.disc(calc(var(--icon-sm) - var(--space-0)));
   @include row.chevron-badge;
 
+  top: calc(-1 * var(--space-1));
+  right: calc(-1 * var(--space-1));
+  left: auto;
   padding: 0 var(--space-0);
   background: var(--border);
   box-shadow: none;
@@ -14,7 +17,6 @@
   @media (pointer: coarse) {
     top: calc(var(--chevron-disc-inset) / 2);
     right: calc(var(--chevron-disc-inset) / 2);
-    left: auto;
     background: var(--border-strong);
   }
 }
