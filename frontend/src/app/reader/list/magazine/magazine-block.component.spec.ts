@@ -116,6 +116,16 @@ describe('MagazineBlockComponent', () => {
     it('is not rendered for a plain entry block', () => {
       expect(mount(blockOf('hero', entry())).querySelector('app-story-title')).toBeNull();
     });
+
+    it("cuts the story's synopsis to a line with more beside it (#2721)", () => {
+      const lead = entry();
+      const story = aStory({ synopsis: 'Dockers walked out.', articles: [aStoryArticle(lead)] });
+      const title = mount({ kind: 'hero', entry: lead, story } as MagazineBlock).querySelector(
+        'app-story-title',
+      );
+
+      expect(title?.querySelector('.synopsis-row > p.synopsis.clamped')).not.toBeNull();
+    });
   });
 
   it('renders a quoting block as app-entry-quoting', () => {

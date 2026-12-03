@@ -168,3 +168,95 @@ it('with linked false renders no link, yet the title and the actions', () => {
   expect(element.querySelector('h3.title')?.textContent?.trim()).toBe('Any event');
   expect(element.querySelectorAll('.story-foot .story-actions button')).toHaveLength(2);
 });
+
+describe("the list layout's one-line synopsis (#2721)", () => {
+  const synopsis = 'Dockers walked out at dawn. The port is shut until the talks resume.';
+
+  afterEach(() => jest.restoreAllMocks());
+
+  function mountCollapsible(lines: number, story = aStory({ id: 12, synopsis })): HTMLElement {
+    fakeSynopsisLines(lines);
+    TestBed.configureTestingModule({
+      imports: [StoryTitleComponent, provideTranslocoTesting()],
+      providers: [provideRouter([]), ...provideStoryActions('trending')],
+    });
+    const fixture = TestBed.createComponent(StoryTitleComponent);
+    fixture.componentRef.setInput('story', story);
+    fixture.componentRef.setInput('collapsibleSynopsis', true);
+    fixture.detectChanges();
+    TestBed.tick();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function fakeSynopsisLines(lines: number): void {
+    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+    jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(100 * lines);
+  }
+
+  function toggle(element: HTMLElement): HTMLButtonElement {
+    return element.querySelector<HTMLButtonElement>('button.synopsis-toggle')!;
+  }
+
+  it('puts more on the same row as the synopsis, outside the link', () => {
+    const element = mountCollapsible(3);
+
+    expect(
+      element.querySelector('.synopsis-row > p.synopsis + button.synopsis-toggle'),
+    ).not.toBeNull();
+    expect(element.querySelector('a.story-link .synopsis')).toBeNull();
+    expect(element.querySelectorAll('p.synopsis')).toHaveLength(1);
+  });
+
+  it('still describes the link by the synopsis it moved out of', () => {
+    const element = mountCollapsible(3);
+
+    expect(element.querySelector('a.story-link')!.getAttribute('aria-describedby')).toBe(
+      element.querySelector('p.synopsis')!.id,
+    );
+  });
+
+  it('shows the first line of a wrapping synopsis, with more beside it', () => {
+    const element = mountCollapsible(3);
+
+    expect(element.querySelector('p.synopsis.clamped')).not.toBeNull();
+    expect(toggle(element).textContent?.trim()).toBe('more...');
+    expect(toggle(element).getAttribute('aria-expanded')).toBe('false');
+    expect(toggle(element).getAttribute('aria-controls')).toBe('story-synopsis-12');
+    expect(element.querySelector('a.story-link button')).toBeNull();
+  });
+
+  it('expands the whole synopsis and collapses it again', () => {
+    const element = mountCollapsible(3);
+
+    toggle(element).click();
+    TestBed.tick();
+
+    expect(element.querySelector('p.synopsis.clamped')).toBeNull();
+    expect(toggle(element).textContent?.trim()).toBe('less');
+    expect(element.querySelector('.synopsis-row.expanded > p.synopsis + button')).not.toBeNull();
+    expect(toggle(element).getAttribute('aria-expanded')).toBe('true');
+
+    toggle(element).click();
+    TestBed.tick();
+
+    expect(element.querySelector('p.synopsis.clamped')).not.toBeNull();
+  });
+
+  it('offers no toggle for a synopsis that fits on one line', () => {
+    const element = mountCollapsible(1);
+
+    expect(toggle(element)).toBeNull();
+  });
+
+  it('offers no toggle without a synopsis', () => {
+    expect(toggle(mountCollapsible(3, aStory({ synopsis: null })))).toBeNull();
+  });
+
+  it('leaves the synopsis whole where the card is not collapsible', () => {
+    fakeSynopsisLines(3);
+    const element = mount('Any event', 12, synopsis);
+
+    expect(element.querySelector('p.synopsis.clamped')).toBeNull();
+    expect(toggle(element)).toBeNull();
+  });
+});

@@ -177,7 +177,7 @@
           <div class="row-slot" [class.leaving]="leavingIds().has(e.id)">
             <div class="row-slot-inner">
               @if (storyOf(item); as story) {
-                <app-story-title [story]="story" />
+                <app-story-title [story]="story" collapsibleSynopsis />
               }
               <app-recommendation-strip [entry]="e">
                 <app-entry-row

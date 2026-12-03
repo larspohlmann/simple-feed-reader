@@ -1,6 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  afterRenderEffect,
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  NgZone,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { observeResize } from '../../../shared/observe-resize';
 import { StoryHeadlineComponent } from '../story-headline/story-headline.component';
 import { StoryActionsComponent } from '../story-actions/story-actions.component';
 import { StoryDatesComponent } from '../story-dates/story-dates.component';
@@ -19,17 +35,52 @@ import { StoryCard } from '../trending.models';
     StorySourceCountComponent,
     StoryDatesComponent,
     StoryActionsComponent,
+    TranslocoPipe,
   ],
   templateUrl: './story-title.component.html',
   styleUrl: './story-title.component.scss',
 })
 export class StoryTitleComponent {
+  private readonly zone = inject(NgZone);
+
   readonly story = input.required<StoryCard>();
   readonly linked = input(true);
+  /** Shows the synopsis's first line, with "more" beside it: the list layout's card (#2721). */
+  readonly collapsibleSynopsis = input(false, { transform: booleanAttribute });
   protected readonly storyLink = computed(() => storyListLink(this.story().id));
   protected readonly storyListQueryParams = STORY_LIST_QUERY_PARAMS;
   protected readonly titleId = computed(() => storyTitleId(this.story().id));
   protected readonly synopsisId = computed(() =>
     this.story().synopsis ? storySynopsisId(this.story().id) : null,
   );
+  protected readonly rowSynopsis = computed(() =>
+    this.collapsibleSynopsis() ? this.story().synopsis : null,
+  );
+  protected readonly synopsisExpanded = linkedSignal({
+    source: () => this.story().id,
+    computation: () => false,
+  });
+
+  private readonly synopsisText = viewChild<ElementRef<HTMLElement>>('synopsisText');
+  protected readonly synopsisOverflows = signal(false);
+
+  constructor() {
+    afterRenderEffect({
+      read: () => {
+        this.rowSynopsis();
+        this.measureSynopsisOverflow();
+      },
+    });
+    effect((onCleanup) => {
+      const text = this.synopsisText()?.nativeElement;
+      if (text) onCleanup(observeResize(this.zone, [text], () => this.measureSynopsisOverflow()));
+    });
+  }
+
+  /** Measured only while cut to one line: open, the text never overflows its box. */
+  private measureSynopsisOverflow(): void {
+    if (this.synopsisExpanded()) return;
+    const text = this.synopsisText()?.nativeElement;
+    this.synopsisOverflows.set(!!text && text.scrollWidth > text.clientWidth);
+  }
 }

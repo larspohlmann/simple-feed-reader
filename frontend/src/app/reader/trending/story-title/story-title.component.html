@@ -1,5 +1,9 @@
 <ng-template #headline>
-  <app-story-headline [storyId]="story().id" [title]="story().title" [synopsis]="story().synopsis">
+  <app-story-headline
+    [storyId]="story().id"
+    [title]="story().title"
+    [synopsis]="rowSynopsis() ? null : story().synopsis"
+  >
     <app-story-dates storyMeta [story]="story()" />
   </app-story-headline>
 </ng-template>
@@ -18,6 +22,26 @@
 } @else {
   <div class="story-link">
     <ng-container [ngTemplateOutlet]="headline" />
+  </div>
+}
+@if (rowSynopsis(); as synopsis) {
+  <div class="synopsis-row" [class.expanded]="synopsisExpanded()">
+    <p class="synopsis" [id]="synopsisId()" [class.clamped]="!synopsisExpanded()" #synopsisText>
+      {{ synopsis }}
+    </p>
+    @if (synopsisExpanded() || synopsisOverflows()) {
+      <button
+        class="synopsis-toggle"
+        type="button"
+        [attr.aria-expanded]="synopsisExpanded()"
+        [attr.aria-controls]="synopsisId()"
+        (click)="synopsisExpanded.set(!synopsisExpanded())"
+      >
+        {{
+          (synopsisExpanded() ? 'reader.storySynopsisLess' : 'reader.storySynopsisMore') | transloco
+        }}
+      </button>
+    }
   </div>
 }
 <div class="story-foot">

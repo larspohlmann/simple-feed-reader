@@ -49,3 +49,51 @@ a.story-link::after {
 
   position: relative;
 }
+
+/* The text stays under the link's stretched `::after`, so it opens the story; only the toggle rises above it. */
+.synopsis-row {
+  @include story-card.synopsis;
+  @include story-card.text-column-start;
+
+  display: flex;
+  align-items: last baseline;
+  gap: var(--space-1);
+  padding-block: var(--space-1) 0;
+  padding-inline-end: var(--space-3);
+}
+
+.synopsis-row.expanded {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.synopsis {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+/* Cut mid-word at the edge, not at a word break as line-clamp does, so "more" follows the ellipsis directly. */
+.synopsis.clamped {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.synopsis-toggle {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .synopsis-toggle:hover {
+    text-decoration: underline;
+  }
+}
