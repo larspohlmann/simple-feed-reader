@@ -1454,6 +1454,8 @@
     "trendingSharesOne": "1 partage",
     "storyCreated": "créée {{time}}",
     "storyLastAdded": "dernier article {{time}}",
+    "storySynopsisMore": "plus...",
+    "storySynopsisLess": "moins",
     "trendingWindow": {
       "label": "Période",
       "day": "24 h",

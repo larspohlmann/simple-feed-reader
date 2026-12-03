@@ -1,7 +1,11 @@
 @let current = block();
 @let card = cardOf(current);
 @if (story(); as titled) {
-  <app-story-title [story]="titled" [class.tucked]="current.kind !== 'compact'" />
+  <app-story-title
+    [story]="titled"
+    collapsibleSynopsis
+    [class.tucked]="current.kind !== 'compact'"
+  />
 }
 @switch (current.kind) {
   @case ('hero') {

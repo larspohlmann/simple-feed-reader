@@ -1,5 +1,6 @@
 @use '../../../theme/icon-lead';
 @use '../../../theme/type';
+@use '../story-card';
 
 :host {
   @include icon-lead.first-line('> .icon', null);
@@ -38,9 +39,5 @@
 }
 
 .synopsis {
-  @include type.summary(var(--lh-normal));
-
-  font-size: var(--fs-dense);
-  font-weight: 400;
-  color: var(--text-secondary);
+  @include story-card.synopsis;
 }
