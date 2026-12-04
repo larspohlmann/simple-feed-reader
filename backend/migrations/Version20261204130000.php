@@ -508,6 +508,9 @@ final class Version20261204130000 extends AbstractMigration
         $dropsThreadPosts = $schema->hasTable('thread_post');
         $dropsReplyParent = $schema->getTable('entry')->hasColumn('reply_parent');
         if ($this->isMySql()) {
+            if ($dropsReplyParent) {
+                $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent');
+            }
             if ($cards->hasForeignKey(self::THREAD_POST_KEY)) {
                 $this->addSql('ALTER TABLE link_card DROP FOREIGN KEY ' . self::THREAD_POST_KEY);
             }
@@ -517,21 +520,18 @@ final class Version20261204130000 extends AbstractMigration
             if ($dropsThreadPosts) {
                 $this->addSql('DROP TABLE thread_post');
             }
-            if ($dropsReplyParent) {
-                $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent, ALGORITHM=INSTANT');
-            }
 
             return;
         }
 
+        if ($dropsReplyParent) {
+            $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent');
+        }
         if ($this->cardsNameThreadPosts) {
             $this->rebuildSqliteLinkCards();
         }
         if ($dropsThreadPosts) {
             $this->addSql('DROP TABLE thread_post');
-        }
-        if ($dropsReplyParent) {
-            $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent');
         }
     }
 

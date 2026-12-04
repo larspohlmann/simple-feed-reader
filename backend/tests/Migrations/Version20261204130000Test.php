@@ -319,11 +319,13 @@ final class Version20261204130000Test extends TestCase
             $this->connection->executeStatement($query->getStatement());
         }
         $beforeRerun = $this->readState();
+        self::assertArrayNotHasKey('reply_parent', $this->connection->createSchemaManager()->listTableColumns('entry'));
+        self::assertTrue($this->connection->createSchemaManager()->tablesExist(['thread_post']));
 
         $this->migrateUp();
 
         self::assertSame($beforeRerun, $this->readState());
-        self::assertArrayNotHasKey('reply_parent', $this->connection->createSchemaManager()->listTableColumns('entry'));
+        self::assertFalse($this->connection->createSchemaManager()->tablesExist(['thread_post']));
     }
 
     public function testARunOverAMigratedSchemaIsSkipped(): void
