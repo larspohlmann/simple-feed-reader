@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the classic theme's Newsreader faces: sized and seated like the system face."""
+"""Builds the classic theme's Literata faces: sized and seated like the system face."""
 
 import re
 import shutil
@@ -8,20 +8,20 @@ from pathlib import Path
 
 from fontTools.ttLib import TTFont
 
-SIZE_MATCH = 1.177
-ASCENT = 0.99
-DESCENT = 0.22
+SIZE_MATCH = 0.986
+ASCENT = 0.974
+DESCENT = 0.23
 
 FRONTEND = Path(__file__).resolve().parents[2]
-PACKAGE = FRONTEND / 'node_modules' / '@fontsource-variable' / 'newsreader'
+PACKAGE = FRONTEND / 'node_modules' / '@fontsource-variable' / 'literata'
 OUTPUT = FRONTEND / 'public' / 'fonts'
 FACES = {
-    ('latin', 'normal'): 'newsreader-classic-latin-roman.woff2',
-    ('latin', 'italic'): 'newsreader-classic-latin-italic.woff2',
-    ('latin-ext', 'normal'): 'newsreader-classic-latin-ext-roman.woff2',
-    ('latin-ext', 'italic'): 'newsreader-classic-latin-ext-italic.woff2',
-    ('vietnamese', 'normal'): 'newsreader-classic-vietnamese-roman.woff2',
-    ('vietnamese', 'italic'): 'newsreader-classic-vietnamese-italic.woff2',
+    ('latin', 'normal'): 'literata-classic-latin-roman.woff2',
+    ('latin', 'italic'): 'literata-classic-latin-italic.woff2',
+    ('latin-ext', 'normal'): 'literata-classic-latin-ext-roman.woff2',
+    ('latin-ext', 'italic'): 'literata-classic-latin-ext-italic.woff2',
+    ('vietnamese', 'normal'): 'literata-classic-vietnamese-roman.woff2',
+    ('vietnamese', 'italic'): 'literata-classic-vietnamese-italic.woff2',
 }
 LINE_METRIC_TAGS = {'hasc', 'hdsc', 'hlgp', 'hcla', 'hcld'}
 USE_TYPO_METRICS = 1 << 7
@@ -78,7 +78,7 @@ def main() -> int:
         return 1
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for (subset, style), name in FACES.items():
-        source = PACKAGE / 'files' / f'newsreader-{subset}-opsz-{style}.woff2'
+        source = PACKAGE / 'files' / f'literata-{subset}-opsz-{style}.woff2'
         build_face(source, OUTPUT / name)
         print(f'{name} <- {source.name}')
     shutil.copyfile(PACKAGE / 'LICENSE', OUTPUT / 'OFL.txt')
