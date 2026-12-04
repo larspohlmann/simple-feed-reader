@@ -10,7 +10,7 @@ use App\Entity\Feed;
 use App\Enum\ShareKind;
 use App\Repository\EntryRepository;
 use App\Repository\ThreadChainRepository;
-use App\Service\Foundation\Url\UrlNormalizer;
+use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Library\Search\EntryIndexer;
 
@@ -19,7 +19,7 @@ final readonly class ThreadParents
 {
     public function __construct(
         private ThreadChainRepository $threadChains,
-        private UrlNormalizer $urlNormalizer,
+        private EntryUrlHash $entryUrlHash,
         private EntryIndexer $entryIndexer,
         private EntryRepository $entries,
     ) {
@@ -93,7 +93,7 @@ final readonly class ThreadParents
 
     private function findParent(Entry $entry, string $parentUrl): ?Entry
     {
-        $urlHash = $this->urlNormalizer->hash($parentUrl);
+        $urlHash = $this->entryUrlHash->hashEntryUrl($parentUrl, $parentUrl);
 
         return $urlHash === null ? null : $this->threadChains->findInFeedByUrlHash($entry->getFeed(), $urlHash);
     }
