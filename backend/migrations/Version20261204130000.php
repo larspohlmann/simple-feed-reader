@@ -14,12 +14,7 @@ use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
-/**
- * Thread posts become continuation entries and the reply parent's address becomes a parent id (#2658). The rows
- * are written while up() runs, so the drops queued after them see the moved link cards. MySQL runs it outside a
- * transaction, so every step finds what an earlier, failed run left and finishes it. SQLite rebuilds link_card,
- * which has no trigger, and drops entry.reply_parent in place, so entry keeps its FTS5 triggers.
- */
+/** MySQL runs it outside a transaction, so each step is resumable. */
 final class Version20261204130000 extends AbstractMigration
 {
     private const int BATCH = 500;

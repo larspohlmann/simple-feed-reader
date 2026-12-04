@@ -9,9 +9,6 @@ use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
-/**
- * A self-thread continuation points at its root entry (#2658).
- */
 final class Version20261204120000 extends AbstractMigration
 {
     public function getDescription(): string
