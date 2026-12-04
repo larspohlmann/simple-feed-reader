@@ -25,4 +25,14 @@ final class ThreadPostJsonTest extends TestCase
 
         self::assertSame($words . "\nSecond.", JsonMappers::threadPostJson()->from($reply)['text']);
     }
+
+    public function testServesTheReplyHtmlSanitized(): void
+    {
+        $reply = new ThreadPostModel('https://x/3', null, '<p id="t">ok</p><script>x()</script>', [], null);
+
+        $json = JsonMappers::threadPostJson()->from($reply);
+
+        self::assertSame('<p>ok</p>', $json['html']);
+        self::assertSame('ok', $json['text']);
+    }
 }

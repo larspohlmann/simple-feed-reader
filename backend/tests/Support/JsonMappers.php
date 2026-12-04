@@ -14,6 +14,7 @@ use App\Http\SavedSearchPage;
 use App\Http\SearchPage;
 use App\Http\ThreadPostJson;
 use App\Service\Content\Reader\ReaderUrlSignature;
+use App\Service\Foundation\Sanitize\ServedHtmlSanitizer;
 
 final class JsonMappers
 {
@@ -31,7 +32,7 @@ final class JsonMappers
 
     public static function threadPostJson(): ThreadPostJson
     {
-        return new ThreadPostJson(self::linkCardJson());
+        return new ThreadPostJson(self::linkCardJson(), new ServedHtmlSanitizer());
     }
 
     public static function quotedPostJson(): QuotedPostJson
@@ -41,7 +42,7 @@ final class JsonMappers
 
     public static function commentsJson(): CommentsJson
     {
-        return new CommentsJson(self::linkCardJson(), self::quotedPostJson());
+        return new CommentsJson(self::linkCardJson(), self::quotedPostJson(), new ServedHtmlSanitizer());
     }
 
     public static function entryJson(): EntryJson
@@ -51,6 +52,7 @@ final class JsonMappers
             self::threadPostJson(),
             self::quotedPostJson(),
             AuthorHandlesWiring::build(),
+            new ServedHtmlSanitizer(),
         );
     }
 

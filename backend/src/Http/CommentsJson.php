@@ -10,12 +10,14 @@ use App\Service\Content\Comments\Model\CommentsResultModel;
 use App\Service\Content\Comments\Model\CommentsStatus;
 use App\Service\Content\Comments\Model\CommentVoteModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
+use App\Service\Foundation\Sanitize\ServedHtmlSanitizer;
 
 final readonly class CommentsJson
 {
     public function __construct(
         private LinkCardJson $linkCardJson,
         private QuotedPostJson $quotedPostJson,
+        private ServedHtmlSanitizer $servedHtmlSanitizer,
     ) {
     }
 
@@ -43,7 +45,7 @@ final readonly class CommentsJson
             'authorAvatarUrl' => $comment->author->avatarUrl,
             'url' => $comment->url,
             'publishedAt' => $comment->publishedAt?->format(\DateTimeInterface::ATOM),
-            'html' => $comment->html,
+            'html' => $this->servedHtmlSanitizer->sanitize($comment->html),
             'byEntryAuthor' => $comment->byEntryAuthor,
             'depth' => $comment->depth,
             'media' => EntryMedia::toJsonList($comment->embeds->media),

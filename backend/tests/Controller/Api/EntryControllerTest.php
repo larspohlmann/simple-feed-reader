@@ -24,6 +24,8 @@ use App\Entity\RecommendationRun;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
+use App\Entity\ThreadPost;
+use App\Entity\ThreadPostContent;
 use App\Entity\User;
 use App\Enum\CommentsLoad;
 use App\Enum\RecommendationEngineKind;
@@ -1338,6 +1340,89 @@ final class EntryControllerTest extends ApiTestCase
         self::assertIsArray($body['entry']);
         self::assertSame('<p>The full body of the article.</p>', $body['entry']['contentHtml']);
         self::assertSame('The full body of the article.', $body['entry']['excerpt']);
+    }
+
+    public function testDetailServesAStoredBodySanitized(): void
+    {
+        $body = $this->detailBodyFor('e-san-detail@example.com', '<p id="lead">Body</p><script>alert(1)</script>');
+
+        self::assertSame('<p>Body</p>', $body['entry']['contentHtml']);
+    }
+
+    public function testDetailServesABodyOverTheWriteCapWhole(): void
+    {
+        $body = $this->detailBodyFor('e-san-cap@example.com', '<p>' . str_repeat('a', 160_000) . '</p>');
+
+        self::assertSame(160_007, \strlen((string) $body['entry']['contentHtml']));
+    }
+
+    public function testDetailKeepsANullBodyNull(): void
+    {
+        $body = $this->detailBodyFor('e-san-null@example.com', null);
+
+        self::assertNull($body['entry']['contentHtml']);
+    }
+
+    public function testListRowsServeStoredThreadPostsSanitized(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('e-san-thread@example.com');
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+        $feed = new Feed('https://example.com/san-thread-feed.xml');
+        $feed->setTitle('Seeded');
+        $entityManager->persist($feed);
+        $entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
+        $july1 = new \DateTimeImmutable('2026-07-01T00:00:00Z');
+        $entry = new Entry($feed, 'san-thread-1', 'https://example.com/1', 'Post', $july1, $july1);
+        $entityManager->persist($entry);
+        $entityManager->persist(new ThreadPost($entry, 1, new ThreadPostContent(
+            'https://x.example/2',
+            null,
+            '<p name="n">two</p><script>x()</script>',
+            [],
+        )));
+        $entityManager->flush();
+
+        $client->request('GET', '/api/entries', server: $headers);
+
+        self::assertResponseIsSuccessful();
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        self::assertIsArray($body['entries']);
+        self::assertIsArray($body['entries'][0]);
+        self::assertIsArray($body['entries'][0]['thread']);
+        self::assertIsArray($body['entries'][0]['thread'][0]);
+        self::assertSame('<p>two</p>', $body['entries'][0]['thread'][0]['html']);
+    }
+
+    /** @return array{entry: array{contentHtml: string|null}} */
+    private function detailBodyFor(string $email, ?string $contentHtml): array
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser($email);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+        $feed = new Feed('https://example.com/' . $email . '.xml');
+        $feed->setTitle('Seeded');
+        $entityManager->persist($feed);
+        $entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
+        $july1 = new \DateTimeImmutable('2026-07-01T00:00:00Z');
+        $entry = new Entry($feed, 'detail-' . $email, 'https://example.com/1', 'Post', $july1, $july1);
+        if ($contentHtml !== null) {
+            $entry->recordText($entry->getText()->withContentHtml($contentHtml));
+        }
+        $entityManager->persist($entry);
+        $entityManager->flush();
+
+        $client->request('GET', '/api/entries/' . $entry->requireId(), server: $headers);
+
+        self::assertResponseIsSuccessful();
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        self::assertIsArray($body['entry']);
+        /** @var array{entry: array{contentHtml: string|null}} $body */
+        return $body;
     }
 
     public function testGetReturnsTheDiscussionUrlAndCommentsLoad(): void
