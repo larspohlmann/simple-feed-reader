@@ -219,10 +219,7 @@ test.describe('type under classic', () => {
     const roman = requests.filter((request) => request.url().endsWith(ROMAN_FILE));
     expect(roman, 'the latin roman file is requested exactly once').toHaveLength(1);
     expect((await roman[0].response())?.status(), 'the latin roman file did not load').toBe(200);
-    expect(
-      await isClassicFaceUsable(page),
-      'the family is declared but not usable',
-    ).toBe(true);
+    expect(await isClassicFaceUsable(page), 'the family is declared but not usable').toBe(true);
   });
 });
 
