@@ -13,9 +13,8 @@ use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
 final class MutedTermText
 {
     private const string WORD_CHARACTER = '[\p{L}\p{N}]';
-    private const string FIELD_SEPARATOR = "\u{1F}";
     private const string WILDCARD_PATTERN = '/[*?]/';
-    private const string LETTER_OR_DIGIT_PATTERN = '/[\p{L}\p{N}]/u';
+    private const string LETTER_OR_DIGIT_PATTERN = '/' . self::WORD_CHARACTER . '/u';
     private const int MIN_LETTERS_WITH_WILDCARD = 2;
     private const string PREFILTER_RUN_PATTERN = '/[!#-%(-:=?-~]{2,}/';
     private const string HANDLE_PATTERN = '/^[\p{Ll}\p{N}_][\p{Ll}\p{N}_.\-]*(?:@[\p{Ll}\p{N}][\p{Ll}\p{N}.\-]*)?$/u';
@@ -32,8 +31,8 @@ final class MutedTermText
         if ('' === $normalized) {
             throw new InvalidMutedTermException('A muted term is not blank.');
         }
-        if (MutedTermKind::Account !== $kind) {
-            self::requireSubstance($normalized);
+        if (MutedTermKind::Account !== $kind && self::isTooVague($normalized)) {
+            throw new MutedTermTooVagueException('A term with a wildcard needs at least two letters or digits.');
         }
 
         return $normalized;
@@ -59,34 +58,14 @@ final class MutedTermText
         return self::normalizeWords(PlainText::from($title) ?? '');
     }
 
-    public static function buildEntryWords(string $title, ?string $summary): string
+    public static function buildEntrySummary(?string $summary): string
     {
-        return self::buildEntryTitle($title)
-            . self::FIELD_SEPARATOR
-            . self::normalizeWords(PlainText::fromHtmlBlocks($summary) ?? '');
+        return self::normalizeWords(PlainText::fromHtmlBlocks($summary) ?? '');
     }
 
     public static function isHandle(string $normalizedAccount): bool
     {
         return 1 === preg_match(self::HANDLE_PATTERN, $normalizedAccount);
-    }
-
-    public static function hasWords(string $entryWords, string $needle): bool
-    {
-        return '' !== $needle
-            && str_contains($entryWords, self::findLongestLiteral($needle))
-            && self::hasFieldMatching($entryWords, self::buildWordsPattern($needle));
-    }
-
-    public static function hasFieldMatching(string $entryWords, string $wordsPattern): bool
-    {
-        foreach (explode(self::FIELD_SEPARATOR, $entryWords) as $field) {
-            if (1 === preg_match($wordsPattern, $field)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /** A letter or digit at either end of the needle must meet a word edge; any other end matches anywhere. */
@@ -96,23 +75,12 @@ final class MutedTermText
         $before = 1 === preg_match('/^' . $word . '/u', $needle) ? '(?<!' . $word . ')' : '';
         $after = 1 === preg_match('/' . $word . '$/u', $needle) ? '(?!' . $word . ')' : '';
 
-        return '/' . $before . self::buildBody($needle, $after) . '/u';
+        return '/' . $before . self::buildBody($needle, $after) . '/us';
     }
 
     public static function buildTitlePattern(string $needle): string
     {
-        return '/^' . self::buildBody($needle, '$') . '/u';
-    }
-
-    public static function isTooVague(string $normalizedWords): bool
-    {
-        return self::hasWildcard($normalizedWords)
-            && preg_match_all(self::LETTER_OR_DIGIT_PATTERN, $normalizedWords) < self::MIN_LETTERS_WITH_WILDCARD;
-    }
-
-    public static function hasWildcard(string $needle): bool
-    {
-        return 1 === preg_match(self::WILDCARD_PATTERN, $needle);
+        return '/^' . self::buildBody($needle, '$') . '/us';
     }
 
     public static function findLongestLiteral(string $needle): string
@@ -131,13 +99,10 @@ final class MutedTermText
         return self::pickLongest($runs);
     }
 
-    private static function requireSubstance(string $normalizedWords): void
+    private static function isTooVague(string $normalizedWords): bool
     {
-        if (self::isTooVague($normalizedWords)) {
-            throw new MutedTermTooVagueException(
-                'A term with a wildcard needs at least two letters or digits.',
-            );
-        }
+        return 1 === preg_match(self::WILDCARD_PATTERN, $normalizedWords)
+            && preg_match_all(self::LETTER_OR_DIGIT_PATTERN, $normalizedWords) < self::MIN_LETTERS_WITH_WILDCARD;
     }
 
     private static function buildBody(string $needle, string $closing): string
@@ -152,30 +117,27 @@ final class MutedTermText
     {
         $segments = explode('*', preg_replace('/\*+/', '*', $needle) ?? $needle);
         $last = array_key_last($segments);
-        $any = self::buildSeparatorClass();
-        // Sound only per field (hasFieldMatching): a tail failing from the leftmost start fails from every later one.
-        $body = self::buildSegment($segments[0]) . (0 === $last ? '' : '(*COMMIT)');
+        if (0 === $last) {
+            return self::buildSegment($segments[0]) . $closing;
+        }
+        // A tail failing from the leftmost start fails from every later one, so no later start is tried.
+        $body = self::buildSegment($segments[0]) . '(*COMMIT)';
         for ($index = 1; $index <= $last; ++$index) {
             $tail = $index === $last ? $closing : '';
             $body .= '' === $segments[$index]
-                ? $any . '*' . $tail
-                : '(?>' . $any . '*?' . self::buildSegment($segments[$index]) . $tail . ')';
+                ? '.*' . $tail
+                : '(?>.*?' . self::buildSegment($segments[$index]) . $tail . ')';
         }
 
-        return 0 === $last ? $body . $closing : $body;
+        return $body;
     }
 
     private static function buildSegment(string $segment): string
     {
-        return implode(self::buildSeparatorClass(), array_map(
+        return implode('.', array_map(
             static fn (string $piece): string => preg_quote($piece, '/'),
             explode('?', $segment),
         ));
-    }
-
-    private static function buildSeparatorClass(): string
-    {
-        return '[^' . preg_quote(self::FIELD_SEPARATOR, '/') . ']';
     }
 
     /** @return list<string> */
