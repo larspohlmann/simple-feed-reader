@@ -1,4 +1,4 @@
-import { Injector, NgZone, Signal, effect, inject } from '@angular/core';
+import { NgZone, Signal, effect, inject } from '@angular/core';
 import { LIST_FOCUS_CURVE } from '../../article/reading/reading-focus';
 import { bindReadingFocus } from '../../article/reading/reading-focus-binding';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
@@ -32,7 +32,7 @@ export class ListReadingFocus {
       curve: LIST_FOCUS_CURVE,
       runOutsideZone: (run) => this.zone.runOutsideAngular(run),
     };
-  }, inject(Injector));
+  });
 
   // The input with no geometric signature: the rendered set (a load, a view
   // switch's retained rows (#254, #462), a fully revealed append — the scroll

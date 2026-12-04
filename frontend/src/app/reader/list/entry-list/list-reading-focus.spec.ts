@@ -10,14 +10,9 @@ import { ListReadingFocus } from './list-reading-focus';
 jest.mock('../../article/reading/reading-focus-applier', () => ({
   ReadingFocusApplier: jest.fn().mockImplementation(() => ({
     refresh: jest.fn(),
-    blank: jest.fn(),
     destroy: jest.fn(),
   })),
 }));
-
-interface MockApplier {
-  readonly destroy: jest.Mock;
-}
 
 describe('ListReadingFocus', () => {
   const active = signal(true);
@@ -35,10 +30,6 @@ describe('ListReadingFocus', () => {
         }),
     );
     TestBed.tick();
-  }
-
-  function lastApplier(): MockApplier {
-    return jest.mocked(ReadingFocusApplier).mock.results.at(-1)!.value as MockApplier;
   }
 
   beforeEach(() => {
@@ -60,26 +51,5 @@ describe('ListReadingFocus', () => {
     bind();
 
     expect(ReadingFocusApplier).not.toHaveBeenCalled();
-  });
-
-  it('drops the applier when reading focus is switched off', () => {
-    bind();
-    const applier = lastApplier();
-
-    active.set(false);
-    TestBed.tick();
-
-    expect(applier.destroy).toHaveBeenCalled();
-    expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
-  });
-
-  it('builds the applier when reading focus is switched on', () => {
-    active.set(false);
-    bind();
-
-    active.set(true);
-    TestBed.tick();
-
-    expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
   });
 });

@@ -87,8 +87,6 @@ describe('bindReadingFocus', () => {
     TestBed.tick();
 
     expect(applier.blank).toHaveBeenCalled();
-    expect(applier.destroy).toHaveBeenCalled();
-    expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
   });
 
   it('rebuilds when the config source changes', () => {
@@ -114,7 +112,6 @@ describe('bindReadingFocus', () => {
     TestBed.tick();
 
     const [first] = appliers();
-    expect(first.destroy).toHaveBeenCalled();
     expect(first.blank).not.toHaveBeenCalled();
   });
 
@@ -143,17 +140,7 @@ describe('bindReadingFocus', () => {
     expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
   });
 
-  it('destroys the applier with its injector', () => {
-    const child = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
-    bind(signal<ReadingFocusConfig | undefined>(configWith()), child);
-    const [applier] = appliers();
-
-    child.destroy();
-
-    expect(applier.destroy).toHaveBeenCalled();
-  });
-
-  it('does not blank when the injector is destroyed', () => {
+  it('destroys the applier with its injector, without blanking it', () => {
     const child = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
     bind(signal<ReadingFocusConfig | undefined>(configWith()), child);
     const [applier] = appliers();

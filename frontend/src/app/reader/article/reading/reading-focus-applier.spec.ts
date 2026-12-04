@@ -25,7 +25,7 @@ function scrollerWith(count: number): {
 
 const opacities = (blocks: () => HTMLElement[]): string[] =>
   blocks().map((block) => block.style.opacity);
-const blank = (blocks: () => HTMLElement[]): void =>
+const resetOpacities = (blocks: () => HTMLElement[]): void =>
   blocks().forEach((block) => (block.style.opacity = ''));
 
 let observer: () => MockResizeObserver;
@@ -107,7 +107,7 @@ it('recomputes on a scroll event', async () => {
     curve: LIST_FOCUS_CURVE,
   });
   await frames();
-  blank(blocks);
+  resetOpacities(blocks);
   element.dispatchEvent(new Event('scroll'));
   await frames();
   expect(opacities(blocks)).not.toContain('');
@@ -122,7 +122,7 @@ it('recomputes when the ResizeObserver fires (orientation/reflow)', async () => 
     curve: LIST_FOCUS_CURVE,
   });
   await frames();
-  blank(blocks);
+  resetOpacities(blocks);
   observer().fire();
   await frames();
   expect(opacities(blocks)).not.toContain('');
@@ -183,7 +183,7 @@ it('stops recomputing after destroy()', async () => {
   });
   await frames();
   applier.destroy();
-  blank(blocks);
+  resetOpacities(blocks);
   element.dispatchEvent(new Event('scroll'));
   observer().fire();
   await frames();
