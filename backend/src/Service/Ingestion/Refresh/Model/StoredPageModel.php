@@ -21,4 +21,13 @@ final readonly class StoredPageModel
     {
         return array_map(static fn (Entry $entry): int => $entry->requireId(), $this->linked);
     }
+
+    /** @return list<string> */
+    public function linkedParentGuids(): array
+    {
+        return array_values(array_filter(
+            array_map(static fn (Entry $entry): ?string => $entry->getParent()?->getGuid(), $this->linked),
+            static fn (?string $guid): bool => $guid !== null,
+        ));
+    }
 }

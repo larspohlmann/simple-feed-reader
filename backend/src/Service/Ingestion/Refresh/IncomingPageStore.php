@@ -80,16 +80,16 @@ final readonly class IncomingPageStore
         $createdEntries = $this->ingestor->ingest($feed, $stored->parsed, $context);
         $this->entityManager->flush();
         $linked = $this->threadParents->linkPage($feed, $stored->parsed->entries);
-        $createdRoots = self::collectRoots($createdEntries);
-        $this->scheduler->recordSuccess($feed, \count($createdRoots));
+        $page = new StoredPageModel(self::collectRoots($createdEntries), $linked);
+        $this->scheduler->recordSuccess($feed, \count($page->createdRoots));
         $this->enrichmentQueue->queueWithKnownShares(
             $createdEntries,
-            $stored->knownShares->withoutRepliesFor(self::collectParentGuids($linked)),
+            $stored->knownShares->withoutRepliesFor($page->linkedParentGuids()),
         );
-        $this->threadParents->raiseRootShareKinds($linked);
+        $this->threadParents->raiseRootShareKinds($page->linked);
         $this->entityManager->flush();
 
-        return new StoredPageModel($createdRoots, $linked);
+        return $page;
     }
 
     private function withoutDeletedPosts(Feed $feed, IncomingFeedModel $incoming): IncomingFeedModel
@@ -113,23 +113,5 @@ final readonly class IncomingPageStore
     private static function collectRoots(array $entries): array
     {
         return array_values(array_filter($entries, static fn (Entry $entry): bool => $entry->getParent() === null));
-    }
-
-    /**
-     * @param list<Entry> $linked
-     *
-     * @return list<string>
-     */
-    private static function collectParentGuids(array $linked): array
-    {
-        $guids = [];
-        foreach ($linked as $entry) {
-            $parent = $entry->getParent();
-            if ($parent !== null) {
-                $guids[] = $parent->getGuid();
-            }
-        }
-
-        return $guids;
     }
 }
