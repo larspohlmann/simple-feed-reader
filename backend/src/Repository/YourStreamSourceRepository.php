@@ -68,7 +68,7 @@ final readonly class YourStreamSourceRepository
         }
         /** @var list<array{id: int, entryLanguage: ?FeedLanguage, feedLanguage: ?FeedLanguage, title: string, summary: ?string}> $rows */
         $rows = $this->selectEntries()
-            ->where('entry.id IN (:entryIds)')
+            ->andWhere('entry.id IN (:entryIds)')
             ->setParameter('entryIds', $entryIds)
             ->getQuery()
             ->getArrayResult();
@@ -88,7 +88,7 @@ final readonly class YourStreamSourceRepository
     {
         $qb = $this->selectEntries()
             ->join(Subscription::class, 'subscription', 'ON', 'subscription.feed = feed')
-            ->where('IDENTITY(subscription.user) = :user')
+            ->andWhere('IDENTITY(subscription.user) = :user')
             ->andWhere('entry.dates.effectiveDate >= :since')
             ->andWhere('entry.id > :afterId')
             ->andWhere('entry.id < :beforeId')
@@ -122,7 +122,7 @@ final readonly class YourStreamSourceRepository
 
         $qb = $this->selectEntries()
             ->addSelect('IDENTITY(entry.feed) AS feedId')
-            ->where('entry.id IN (:entryIds)')
+            ->andWhere('entry.id IN (:entryIds)')
             ->andWhere('IDENTITY(entry.feed) IN (:feeds)')
             ->andWhere('entry.dates.effectiveDate >= :since')
             ->orderBy('entry.id', 'ASC')
@@ -180,7 +180,8 @@ final readonly class YourStreamSourceRepository
                 \sprintf('SUBSTRING(entry.text.summary, 1, %d) AS summary', StreamEntryModel::SUMMARY_CHARACTERS),
             )
             ->from(Entry::class, 'entry')
-            ->join('entry.feed', 'feed');
+            ->join('entry.feed', 'feed')
+            ->where(ThreadRootDql::buildRootOnly('entry'));
     }
 
     /** @param array{id: int, entryLanguage: ?FeedLanguage, feedLanguage: ?FeedLanguage, title: string, summary: ?string} $row */

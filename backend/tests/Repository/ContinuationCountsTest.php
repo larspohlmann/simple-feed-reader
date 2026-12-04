@@ -15,6 +15,7 @@ use App\Enum\MutedTermKind;
 use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\MutedEntryRepository;
+use App\Repository\SubscribedEntryCountRepository;
 use App\Repository\SubscriptionActivityRepository;
 use App\Repository\SubscriptionEntryCountRepository;
 use App\Repository\UnreadCountRepository;
@@ -127,5 +128,36 @@ final class ContinuationCountsTest extends DbTestCase
         );
 
         self::assertSame([['feedId' => $this->feed->requireId(), 'day' => '2026-11-29', 'count' => 1]], $rows);
+    }
+
+    public function testTheReadsPerDayCountTheRootOnly(): void
+    {
+        foreach ($this->thread as $entry) {
+            $state = new EntryState($this->user, $entry);
+            $state->markViewed(new \DateTimeImmutable(self::AT));
+            $this->entityManager->persist($state);
+        }
+        $this->entityManager->flush();
+        $activity = self::getContainer()->get(SubscriptionActivityRepository::class);
+        self::assertInstanceOf(SubscriptionActivityRepository::class, $activity);
+
+        $rows = $activity->readCountsSince(
+            [$this->subscription->requireId()],
+            new \DateTimeImmutable('2026-11-29 00:00:00'),
+        );
+
+        self::assertSame(
+            [['subscriptionId' => $this->subscription->requireId(), 'day' => '2026-11-29', 'count' => 1]],
+            $rows,
+        );
+    }
+
+    public function testTheBackupsEntryCeilingCountsTheRootOnly(): void
+    {
+        $this->entityManager->flush();
+        $ceiling = self::getContainer()->get(SubscribedEntryCountRepository::class);
+        self::assertInstanceOf(SubscribedEntryCountRepository::class, $ceiling);
+
+        self::assertSame(1, $ceiling->countSubscribedEntries($this->user->requireId()));
     }
 }

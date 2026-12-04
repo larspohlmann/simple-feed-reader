@@ -201,16 +201,19 @@ final class RecommendationCandidateLoaderTest extends DbTestCase
         self::assertSame([], array_map(static fn ($line) => $line->entryId, $lines));
     }
 
-    public function testAReplyIsNoCandidate(): void
+    public function testAContinuationIsNoCandidateButAReplyToAnotherAuthorIs(): void
     {
-        $this->answering($this->entry('reply', '2026-07-10T00:00:00Z'), 'https://mastodon.example/@bob/100');
-        $this->answering($this->entry('unresolved-reply', '2026-07-10T00:00:00Z'), '117696133683765708');
         $post = $this->entry('post', '2026-07-10T00:00:00Z');
+        $this->entry('continuation', '2026-07-10T00:00:00Z')->setParent($post);
+        $reply = $this->entry('reply', '2026-07-10T00:00:00Z');
+        $this->answering($reply, 'https://mastodon.example/@bob/100');
         $this->entityManager->flush();
 
         $lines = $this->loader()->load($this->userId(), $this->poolRequest());
+        $candidateIds = array_map(static fn ($line) => $line->entryId, $lines);
+        sort($candidateIds);
 
-        self::assertSame([$post->getId()], array_map(static fn ($line) => $line->entryId, $lines));
+        self::assertSame([$post->getId(), $reply->getId()], $candidateIds);
     }
 
     public function testAnUnreadEntryWithNoStateRowIsReturned(): void

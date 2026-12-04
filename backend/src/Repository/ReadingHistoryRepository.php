@@ -172,6 +172,7 @@ final readonly class ReadingHistoryRepository
             ->join('e.feed', 'f')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
             ->andWhere(sprintf('IDENTITY(%s.user) = :user', $rootAlias))
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('user', $userId);
     }
 
@@ -186,6 +187,7 @@ final readonly class ReadingHistoryRepository
             ->join('e.feed', 'f')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
             ->andWhere('IDENTITY(liking.user) = :user')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->andWhere('NOT ' . self::buildFollowedCopyCondition(
                 'copy',
                 'liking.canonicalItem',

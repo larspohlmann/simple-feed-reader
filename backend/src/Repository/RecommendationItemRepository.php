@@ -143,6 +143,7 @@ final class RecommendationItemRepository extends ServiceEntityRepository
             ->setParameter('completed', RunStatus::Completed);
         MutedEntryDql::restrict($qb, EntryAliases::primary());
         InclusionScopeDql::restrict($qb, EntryAliases::primary()->subscription, InclusionSurface::ForYou);
+        ThreadRootDql::restrict($qb, EntryAliases::primary());
 
         return $qb;
     }

@@ -153,6 +153,7 @@ final readonly class SubscriptionActivityRepository
             )
             ->andWhere('subscription.id IN (:subscriptionIds)')
             ->andWhere('state.viewedAt >= :since')
+            ->andWhere(ThreadRootDql::buildRootOnly('entry'))
             ->groupBy('subscriptionId')
             ->addGroupBy('day')
             ->setParameter('subscriptionIds', $subscriptionIds)

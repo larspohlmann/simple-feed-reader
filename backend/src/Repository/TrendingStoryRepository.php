@@ -259,15 +259,18 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                 . ' JOIN trending_story story ON story.id = member.story_id'
                 . ' JOIN entry ON entry.id = member.entry_id'
                 . ' JOIN feed ON feed.id = member.feed_id AND feed.network IS NULL'
-                . ' WHERE member.story_id = :story AND %s AND NOT EXISTS (SELECT 1 FROM trending_story_entry sibling'
+                . ' WHERE member.story_id = :story AND %s AND %s'
+                . ' AND NOT EXISTS (SELECT 1 FROM trending_story_entry sibling'
                 . ' JOIN entry newer ON newer.id = sibling.entry_id'
-                . ' WHERE sibling.story_id = member.story_id AND sibling.feed_id = member.feed_id AND %s'
+                . ' WHERE sibling.story_id = member.story_id AND sibling.feed_id = member.feed_id AND %s AND %s'
                 . ' AND (newer.effective_date > entry.effective_date'
                 . ' OR (newer.effective_date = entry.effective_date AND newer.id > entry.id)))'
                 . ' ORDER BY entry.effective_date DESC, entry.id DESC LIMIT %d',
                 HeadlineBody::SOURCE_CHARACTERS,
                 MutedEntrySql::buildNotMuted('entry', 'story.user_id'),
+                ThreadRootSql::buildRootOnly('entry'),
                 MutedEntrySql::buildNotMuted('newer', 'story.user_id'),
+                ThreadRootSql::buildRootOnly('newer'),
                 $limit,
             ),
             ['story' => $storyId],
@@ -298,11 +301,12 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                 . ' FROM trending_story_entry member JOIN entry ON entry.id = member.entry_id'
                 . ' JOIN trending_story story ON story.id = member.story_id'
                 . ' WHERE member.story_id = :story AND member.article_site IS NOT NULL'
-                . ' AND member.shared_link_id IS NOT NULL AND %s GROUP BY member.shared_link_id) card'
+                . ' AND member.shared_link_id IS NOT NULL AND %s AND %s GROUP BY member.shared_link_id) card'
                 . ' JOIN shared_link link ON link.id = card.shared_link_id'
                 . ' ORDER BY card.newest_share DESC, link.id DESC LIMIT %d',
                 HeadlineBody::SOURCE_CHARACTERS,
                 MutedEntrySql::buildNotMuted('entry', 'story.user_id'),
+                ThreadRootSql::buildRootOnly('entry'),
                 $limit,
             ),
             ['story' => $storyId],
@@ -328,7 +332,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             . " ELSE CONCAT('i', member_entry.canonical_item_id) END))"
             . ' FROM trending_story_entry member JOIN entry member_entry ON member_entry.id = member.entry_id'
             . ' LEFT JOIN canonical_item member_item ON member_item.id = member_entry.canonical_item_id'
-            . ' WHERE member.story_id = ' . $storyId . ')';
+            . ' WHERE member.story_id = ' . $storyId . ' AND ' . ThreadRootSql::buildRootOnly('member_entry') . ')';
     }
 
     /**
@@ -346,6 +350,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                 'story.user_id = :user',
                 'hidden.story_id IS NULL',
                 MutedEntrySql::buildNotMuted('member_entry', 'story.user_id'),
+                ThreadRootSql::buildRootOnly('member_entry'),
                 TrendingPlacementSql::buildPlacedCondition($reader->window, 'story_member'),
                 ...TrendingSourcesSql::noEarlierCopies($reader->window),
                 ...self::notShownInAShorterWindow($reader),
