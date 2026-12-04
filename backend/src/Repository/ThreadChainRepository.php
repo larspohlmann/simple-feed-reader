@@ -55,7 +55,18 @@ final readonly class ThreadChainRepository
      */
     public function deleteWithChains(array $rootIds): array
     {
-        $levels = [...$this->findDescendantLevelsDeepestFirst($rootIds), $rootIds];
+        return $this->deleteWithDescendants($rootIds, $this->findDescendantLevelsDeepestFirst($rootIds));
+    }
+
+    /**
+     * @param list<int>       $rootIds
+     * @param list<list<int>> $descendantLevels the roots' continuations as findDescendantLevelsDeepestFirst lists them
+     *
+     * @return list<int> the deleted ids, the deepest continuations first and the roots last
+     */
+    public function deleteWithDescendants(array $rootIds, array $descendantLevels): array
+    {
+        $levels = [...$descendantLevels, $rootIds];
         $this->deleteLevels($levels);
 
         return array_merge(...$levels);
@@ -70,55 +81,33 @@ final readonly class ThreadChainRepository
     /**
      * @param list<int> $rootIds
      *
-     * @return list<int>
+     * @return list<list<int>>
      */
-    public function findDescendantIdsDeepestFirst(array $rootIds): array
+    public function findDescendantLevelsDeepestFirst(array $rootIds): array
     {
-        return array_merge(...$this->findDescendantLevelsDeepestFirst($rootIds));
+        return $this->findLevelsDeepestFirst($this->findChildIds($rootIds));
     }
 
     /** @return list<?string> */
     public function findDescendantUrlsDeepestFirst(Entry $root): array
     {
-        $descendantIds = $this->findDescendantIdsDeepestFirst([$root->requireId()]);
-        if ([] === $descendantIds) {
-            return [];
-        }
-
+        $descendantIds = array_merge(...$this->findDescendantLevelsDeepestFirst([$root->requireId()]));
         /** @var list<array{id: int|string, url: ?string}> $rows */
-        $rows = $this->entityManager->createQueryBuilder()
-            ->select('e.id AS id', 'e.location.url AS url')
-            ->from(Entry::class, 'e')
-            ->where('e.id IN (:ids)')
-            ->setParameter('ids', $descendantIds)
-            ->getQuery()
-            ->getArrayResult();
+        $rows = $this->findColumnsByIds($descendantIds, 'e.id AS id', 'e.location.url AS url');
         $urlsById = array_column($rows, 'url', 'id');
 
         return array_map(static fn (int $descendantId): ?string => $urlsById[$descendantId], $descendantIds);
     }
 
     /**
-     * @param list<int> $rootIds
+     * @param list<int> $entryIds
      *
      * @return array<int, list<string>> by feed id
      */
-    public function findDescendantGuidsByFeed(array $rootIds): array
+    public function findGuidsByFeed(array $entryIds): array
     {
-        $descendantIds = $this->findDescendantIdsDeepestFirst($rootIds);
-        if ([] === $descendantIds) {
-            return [];
-        }
-
         /** @var list<array{feedId: int|string, guid: string}> $rows */
-        $rows = $this->entityManager->createQueryBuilder()
-            ->select('IDENTITY(e.feed) AS feedId', 'e.guid.value AS guid')
-            ->from(Entry::class, 'e')
-            ->where('e.id IN (:ids)')
-            ->setParameter('ids', $descendantIds)
-            ->getQuery()
-            ->getArrayResult();
-
+        $rows = $this->findColumnsByIds($entryIds, 'IDENTITY(e.feed) AS feedId', 'e.guid.value AS guid');
         $guidsByFeed = [];
         foreach ($rows as $row) {
             $guidsByFeed[(int) $row['feedId']][] = $row['guid'];
@@ -196,13 +185,26 @@ final readonly class ThreadChainRepository
     }
 
     /**
-     * @param list<int> $rootIds
+     * @param list<int> $entryIds
      *
-     * @return list<list<int>>
+     * @return list<array<string, mixed>>
      */
-    private function findDescendantLevelsDeepestFirst(array $rootIds): array
+    private function findColumnsByIds(array $entryIds, string ...$columns): array
     {
-        return $this->findLevelsDeepestFirst($this->findChildIds($rootIds));
+        if ([] === $entryIds) {
+            return [];
+        }
+
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select(...$columns)
+            ->from(Entry::class, 'e')
+            ->where('e.id IN (:ids)')
+            ->setParameter('ids', $entryIds)
+            ->getQuery()
+            ->getArrayResult();
+
+        return $rows;
     }
 
     /**

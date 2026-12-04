@@ -22,7 +22,9 @@ final class PostRemovalRepositoryTest extends DbTestCase
         $rootId = $root->requireId();
         $chainIds = array_map(static fn (Entry $continuation): int => $continuation->requireId(), $chain);
 
-        $deletedIds = $this->repository()->deleteEntries([$rootId]);
+        $descendantLevels = ThreadChains::repository($this->entityManager)->findDescendantLevelsDeepestFirst([$rootId]);
+
+        $deletedIds = $this->repository()->deleteEntries([$rootId], $descendantLevels);
 
         self::assertSame([...array_reverse($chainIds), $rootId], $deletedIds);
         $this->entityManager->clear();
@@ -37,7 +39,7 @@ final class PostRemovalRepositoryTest extends DbTestCase
 
     public function testNoIdsDeleteNothing(): void
     {
-        self::assertSame([], $this->repository()->deleteEntries([]));
+        self::assertSame([], $this->repository()->deleteEntries([], []));
     }
 
     private function repository(): PostRemovalRepository

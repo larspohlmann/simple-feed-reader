@@ -24,9 +24,12 @@ final class ThreadChainRepositoryTest extends DbTestCase
     {
         [$root, $chain] = $this->persistThread($this->persistFeed(), 20);
 
-        $descendantIds = $this->repository()->findDescendantIdsDeepestFirst([$root->requireId()]);
+        $levels = $this->repository()->findDescendantLevelsDeepestFirst([$root->requireId()]);
 
-        self::assertSame(array_reverse(self::idsOf($chain)), $descendantIds);
+        self::assertSame(
+            array_map(static fn (int $continuationId): array => [$continuationId], array_reverse(self::idsOf($chain))),
+            $levels,
+        );
     }
 
     public function testABranchIsListedWithItsLevel(): void
@@ -37,36 +40,34 @@ final class ThreadChainRepositoryTest extends DbTestCase
         $sibling->setParent($root);
         $this->entityManager->flush();
 
-        $descendantIds = $this->repository()->findDescendantIdsDeepestFirst([$root->requireId()]);
+        $levels = $this->repository()->findDescendantLevelsDeepestFirst([$root->requireId()]);
 
-        self::assertSame($chain[1]->requireId(), $descendantIds[0]);
-        self::assertEqualsCanonicalizing(
-            [$chain[0]->requireId(), $sibling->requireId()],
-            \array_slice($descendantIds, 1),
-        );
-        self::assertCount(3, $descendantIds);
+        self::assertCount(2, $levels);
+        self::assertSame([$chain[1]->requireId()], $levels[0]);
+        self::assertEqualsCanonicalizing([$chain[0]->requireId(), $sibling->requireId()], $levels[1]);
     }
 
     public function testARootWithoutContinuationsHasNoDescendants(): void
     {
         $root = $this->persistEntry($this->persistFeed(), 'Lone post');
 
-        self::assertSame([], $this->repository()->findDescendantIdsDeepestFirst([$root->requireId()]));
-        self::assertSame([], $this->repository()->findDescendantIdsDeepestFirst([]));
+        self::assertSame([], $this->repository()->findDescendantLevelsDeepestFirst([$root->requireId()]));
+        self::assertSame([], $this->repository()->findDescendantLevelsDeepestFirst([]));
     }
 
-    public function testItListsTheChainsGuidsByFeed(): void
+    public function testItListsGuidsByFeed(): void
     {
         $feed = $this->persistFeed();
-        [$root, $chain] = $this->persistThread($feed, 2);
+        [, $chain] = $this->persistThread($feed, 2);
 
-        $guidsByFeed = $this->repository()->findDescendantGuidsByFeed([$root->requireId()]);
+        $guidsByFeed = $this->repository()->findGuidsByFeed(self::idsOf($chain));
 
         self::assertSame([$feed->requireId()], array_keys($guidsByFeed));
         self::assertEqualsCanonicalizing(
             array_map(static fn (Entry $continuation): string => $continuation->getGuid(), $chain),
             $guidsByFeed[$feed->requireId()],
         );
+        self::assertSame([], $this->repository()->findGuidsByFeed([]));
     }
 
     public function testItListsTheChainsUrlsDeepestFirstWithAMissingOneAsNull(): void

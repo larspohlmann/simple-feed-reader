@@ -43,12 +43,13 @@ final readonly class PostRemovalRepository
     }
 
     /**
-     * @param list<int> $entryIds
+     * @param list<int>       $entryIds
+     * @param list<list<int>> $descendantLevels the entries' thread continuations, deepest first
      *
      * @return list<int> the deleted ids, each entry's thread continuations included
      */
-    public function deleteEntries(array $entryIds): array
+    public function deleteEntries(array $entryIds, array $descendantLevels): array
     {
-        return $this->threadChains->deleteWithChains($entryIds);
+        return $this->threadChains->deleteWithDescendants($entryIds, $descendantLevels);
     }
 }
