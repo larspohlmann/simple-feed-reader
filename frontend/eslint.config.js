@@ -8,6 +8,27 @@ const boundaries = require("eslint-plugin-boundaries");
 const unicorn = require("eslint-plugin-unicorn").default;
 const sonarjs = require("eslint-plugin-sonarjs");
 
+const DOM_SANITIZER_PATH = {
+  name: "@angular/platform-browser",
+  importNames: ["DomSanitizer"],
+  message: "Render server HTML through [appServerHtml], not DomSanitizer (#2711).",
+};
+
+const HTML_SINK_MESSAGE = "Render server HTML through [appServerHtml] (#2711).";
+
+const HTML_SINK_SELECTORS = [
+  "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]",
+  "CallExpression[callee.property.name='insertAdjacentHTML']",
+  "Property[key.value=/^\\[(innerHTML|outerHTML)\\]$/]",
+];
+
+const HTML_SERVER_SINK_FILES = [
+  "src/app/shared/server-html/server-html.directive.ts",
+  "src/app/reader/article/decorators/code-highlight.ts",
+  "src/app/reader/article/post-media/article-post-media.ts",
+  "src/testing/article-host-testing.ts",
+];
+
 const FEATURE_IMPORTS = {
   core: ["core", "theme"],
   shared: ["core", "shared", "theme"],
@@ -40,6 +61,11 @@ module.exports = defineConfig([
       })),
     },
     rules: {
+      "no-restricted-imports": ["error", { paths: [DOM_SANITIZER_PATH] }],
+      "no-restricted-syntax": [
+        "error",
+        ...HTML_SINK_SELECTORS.map((selector) => ({ selector, message: HTML_SINK_MESSAGE })),
+      ],
       "@angular-eslint/directive-selector": [
         "error",
         { type: "attribute", prefix: "app", style: "camelCase" },
@@ -96,6 +122,7 @@ module.exports = defineConfig([
               importNames: ["HttpClient"],
               message: "Call HTTP through the feature's *-api.ts file (#1300).",
             },
+            DOM_SANITIZER_PATH,
           ],
         },
       ],
@@ -104,6 +131,7 @@ module.exports = defineConfig([
   {
     files: ["**/*.spec.ts"],
     rules: {
+      "no-restricted-syntax": "off",
       "boundaries/dependencies": "off",
       "max-lines": "off",
       "max-lines-per-function": "off",
@@ -130,9 +158,20 @@ module.exports = defineConfig([
     },
   },
   {
+    files: HTML_SERVER_SINK_FILES,
+    rules: { "no-restricted-syntax": "off" },
+  },
+  {
     files: ["**/*.html"],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "BoundAttribute[name=/^(innerHTML|outerHTML)$/]",
+          message: HTML_SINK_MESSAGE,
+        },
+      ],
       "@angular-eslint/template/cyclomatic-complexity": ["error", { maxComplexity: 25 }],
     },
   },
