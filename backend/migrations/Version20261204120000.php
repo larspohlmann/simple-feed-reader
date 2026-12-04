@@ -39,7 +39,9 @@ final class Version20261204120000 extends AbstractMigration
         }
 
         $this->addSql(
-            'ALTER TABLE entry ADD COLUMN parent_id INTEGER DEFAULT NULL REFERENCES entry (id) ON DELETE CASCADE',
+            // Named: a second unnamed key on entry makes DBAL's comparator rebuild the table in every later migration.
+            'ALTER TABLE entry ADD COLUMN parent_id INTEGER DEFAULT NULL CONSTRAINT fk_entry_parent'
+            . ' REFERENCES entry (id) ON DELETE CASCADE',
         );
         $this->addSql('CREATE INDEX idx_entry_parent ON entry (parent_id)');
     }
