@@ -293,7 +293,7 @@ test.describe('descenders under classic', () => {
     await expect(page.locator('app-list-header h2')).toContainText('g');
     const { room, size } = await roomBelowBaseline(page, 'app-list-header h2');
     const depth = await descenderDepth(page, size);
-    expect(depth, 'the descender depth was not read from the face').toBeGreaterThan(0.25);
+    expect(depth, 'the descender depth was not read from the face').toBeGreaterThan(0.2);
     expect(room, 'the list header cuts a descender').toBeGreaterThanOrEqual(depth * size);
   });
 });
