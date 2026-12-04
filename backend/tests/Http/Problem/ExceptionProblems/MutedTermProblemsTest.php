@@ -54,7 +54,7 @@ final class MutedTermProblemsTest extends TestCase
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
         yield 'too vague' => [
-            new MutedTermTooVagueException('A term with a wildcard needs at least two letters or digits besides it.'),
+            new MutedTermTooVagueException('A term with a wildcard needs at least two letters or digits.'),
             'muted_term_too_vague',
             'Muted term too vague',
             Response::HTTP_UNPROCESSABLE_ENTITY,

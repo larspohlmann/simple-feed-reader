@@ -89,7 +89,7 @@ final class MutedTermText
         return false;
     }
 
-    /** Each end of the needle that is a letter or digit must meet a word edge; a punctuated or wildcard end matches anywhere. */
+    /** A letter or digit at either end of the needle must meet a word edge; any other end matches anywhere. */
     public static function buildWordsPattern(string $needle): string
     {
         $word = self::WORD_CHARACTER;
@@ -135,7 +135,7 @@ final class MutedTermText
     {
         if (self::isTooVague($normalizedWords)) {
             throw new MutedTermTooVagueException(
-                'A term with a wildcard needs at least two letters or digits besides it.',
+                'A term with a wildcard needs at least two letters or digits.',
             );
         }
     }
