@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the classic theme's Newsreader faces: sized and seated like the system face."""
+"""Builds the classic theme's Literata faces: a 0.5em x-height, seated against the icons like graphite's text."""
 
 import re
 import shutil
@@ -7,21 +7,23 @@ import sys
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 
-SIZE_MATCH = 1.177
-ASCENT = 0.99
-DESCENT = 0.22
+X_HEIGHT_TARGET = 0.5
+WEIGHTS = (400, 700)
+ASCENT = 0.974
+DESCENT = 0.23
 
 FRONTEND = Path(__file__).resolve().parents[2]
-PACKAGE = FRONTEND / 'node_modules' / '@fontsource-variable' / 'newsreader'
+PACKAGE = FRONTEND / 'node_modules' / '@fontsource-variable' / 'literata'
 OUTPUT = FRONTEND / 'public' / 'fonts'
 FACES = {
-    ('latin', 'normal'): 'newsreader-classic-latin-roman.woff2',
-    ('latin', 'italic'): 'newsreader-classic-latin-italic.woff2',
-    ('latin-ext', 'normal'): 'newsreader-classic-latin-ext-roman.woff2',
-    ('latin-ext', 'italic'): 'newsreader-classic-latin-ext-italic.woff2',
-    ('vietnamese', 'normal'): 'newsreader-classic-vietnamese-roman.woff2',
-    ('vietnamese', 'italic'): 'newsreader-classic-vietnamese-italic.woff2',
+    ('latin', 'normal'): 'literata-classic-latin-roman.woff2',
+    ('latin', 'italic'): 'literata-classic-latin-italic.woff2',
+    ('latin-ext', 'normal'): 'literata-classic-latin-ext-roman.woff2',
+    ('latin-ext', 'italic'): 'literata-classic-latin-ext-italic.woff2',
+    ('vietnamese', 'normal'): 'literata-classic-vietnamese-roman.woff2',
+    ('vietnamese', 'italic'): 'literata-classic-vietnamese-italic.woff2',
 }
 LINE_METRIC_TAGS = {'hasc', 'hdsc', 'hlgp', 'hcla', 'hcld'}
 USE_TYPO_METRICS = 1 << 7
@@ -34,7 +36,7 @@ def read_reserved_font_names(licence: str) -> list[str]:
 
 def scale_em(font: TTFont) -> int:
     head = font['head']
-    head.unitsPerEm = round(head.unitsPerEm / SIZE_MATCH)
+    head.unitsPerEm = round(font['OS/2'].sxHeight / X_HEIGHT_TARGET)
     return head.unitsPerEm
 
 
@@ -60,7 +62,7 @@ def drop_line_metric_variations(font: TTFont) -> None:
 
 
 def build_face(source: Path, target: Path) -> None:
-    font = TTFont(source, recalcTimestamp=False)
+    font = instantiateVariableFont(TTFont(source, recalcTimestamp=False), {'wght': WEIGHTS})
     seat_line(font, scale_em(font))
     drop_line_metric_variations(font)
     font.flavor = 'woff2'
@@ -78,7 +80,7 @@ def main() -> int:
         return 1
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for (subset, style), name in FACES.items():
-        source = PACKAGE / 'files' / f'newsreader-{subset}-opsz-{style}.woff2'
+        source = PACKAGE / 'files' / f'literata-{subset}-opsz-{style}.woff2'
         build_face(source, OUTPUT / name)
         print(f'{name} <- {source.name}')
     shutil.copyfile(PACKAGE / 'LICENSE', OUTPUT / 'OFL.txt')

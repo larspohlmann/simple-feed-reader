@@ -277,7 +277,7 @@ inherited rule is inert there.
 ### Themes
 
 Two themes, named in `theme/themes/registry.ts`: `graphite` (the default) and `classic` (warm paper, set in
-Newsreader). The account's preference `theme` carries the name; `sfr.themeName` caches it per device so the
+Literata). The account's preference `theme` carries the name; `sfr.themeName` caches it per device so the
 first frame is painted before the account answers; `<html>` carries it as `data-theme-name`, absent for
 graphite. `data-theme` and `sfr.theme` keep meaning the mode (light / dark), so a theme is a palette per mode:
 `:root[data-theme-name='classic'][data-theme='light']` and `…='dark'`, and the brightness steps repeat under
@@ -290,21 +290,21 @@ service, and nowhere else.** No component, template or service branches on a the
 Classic sets eight type tokens in `:root[data-theme-name='classic']` (`theme/tokens.scss`). A consumer reads
 `var(--token, literal)` with the literal graphite renders today, so graphite defines none of them and the
 fallback is the only value it ever sees. A new consumer keeps that shape; a token a theme sets is declared in
-no other block. A sidebar count needs no token: Newsreader's default figures are lining, and graphite's
+no other block. A sidebar count needs no token: Literata's default figures are lining, and graphite's
 `tabular-nums` turns on the face's `tnum`, so the counts align in both themes.
 
 | Token | Classic | Fallback | For |
 |---|---|---|---|
 | `--title-weight` | `600` | the weight `type.headline()` is given | entry and article titles, the Trending story headline and the comments heading (`theme/_type.scss:2`) |
-| `--title-tracking` | `-0.006em` | `normal` | the same mixin (`theme/_type.scss:4`) |
-| `--title-lh` | `1.2` | the line height `type.headline()` is given | the same mixin (`theme/_type.scss:3`) |
-| `--summary-lh` | `1.45` | the line height `type.summary()` is given, `1.5` or `1.4` per surface | a summary line, through `type.summary()` (`theme/_type.scss:8`): the row's snippet (`reader/list/entry-row/entry-row.component.scss`), the dek of a magazine card (`_magazine-card.scss`), the hero, split and thumb (`entry-hero`, `entry-split`, `entry-thumb` component styles) |
-| `--read-lh` | `1.62` | `1.75` | the article body (`reader/article/article-content/article-content.component.scss:20`) |
+| `--title-tracking` | `0.004em` | `normal` | the same mixin (`theme/_type.scss:4`) |
+| `--title-lh` | `1.34` | the line height `type.headline()` is given | the same mixin (`theme/_type.scss:3`) and the Trending story headline (`story-headline.component.scss:10`) |
+| `--summary-lh` | `1.55` | the line height `type.summary()` is given, `1.5` or `1.4` per surface | a summary line, through `type.summary()` (`theme/_type.scss:8`): the row's snippet (`reader/list/entry-row/entry-row.component.scss`), the dek of a magazine card (`_magazine-card.scss`), the hero, split and thumb (`entry-hero`, `entry-split`, `entry-thumb` component styles) |
+| `--text-tracking` | `0.014em` | `normal` | the body text's letter spacing (`styles/_base.scss:4`) |
 | `--read-heading-weight` | `650` | `650` | the article's headings (`article-content.component.scss:30`) |
 | `--app-name-weight` | `700` | `700` | the app name in the header (`reader/shell/header/reader-header.component.scss:84`) |
-| `--app-name-size` | `1.2em` | `1em` | the same (`reader-header.component.scss:90`) |
+| `--app-name-size` | `1.2em` | `1em` | the same (`reader-header.component.scss:83`) |
 
-Classic's `--font-text` is `'Newsreader Classic', georgia, serif`. The family is Newsreader, self-hosted
+Classic's `--font-text` is `'Literata Classic', georgia, serif`. The family is Literata, self-hosted
 (OFL-1.1, `public/fonts/OFL.txt`) in six woff2 files in `public/fonts/`: Latin, Latin Extended and Vietnamese, roman
 and italic, declared in `theme/_fonts.scss`. Safari supports neither `size-adjust` nor the `*-override`
 descriptors, so the size and the line metrics are corrected in the files, not in CSS. The files are requested
@@ -317,22 +317,22 @@ files, copied unchanged, and declared in `theme/_fonts.scss`. The inline script 
 whenever classic is not cached. The size and alignment notes below were measured against the system face and
 predate it (#2719).
 
-- **Size.** Classic's text has an x-height equal to the system face's on a 15px line (7.9px, about 0.526em):
-  `SIZE_MATCH = 1.177`, `ASCENT = 0.99`, `DESCENT = 0.22`.
-- **Descenders.** Newsreader's g, j, p, q and y reach 0.312em below the baseline, more than a line height
-  under about 1.33 leaves below it. A one-line box that ellipsises therefore clips sideways only
+- **Size.** Classic's text has an x-height of 0.5em (7.5px on a 15px line; the italic's is about 0.514em),
+  flat across Literata's optical sizes: `X_HEIGHT_TARGET = 0.5`, `ASCENT = 0.974`, `DESCENT = 0.23`.
+- **Descenders.** Literata's g, j, p, q and y reach about 0.227em below the baseline, more than a line height
+  under about 1.2 leaves below it. A one-line box that ellipsises therefore clips sideways only
   (`overflow: clip visible`, as the list header's title does), so the tail is never cut;
   `e2e/classic-theme.spec.ts` checks the room under that title.
 - **Reference platform.** Apple's system face (macOS, iOS). Another platform's system face sits elsewhere
-  against Newsreader, and the alignment below is measured on Apple's only.
+  against Literata, and the alignment below is measured on Apple's only.
 - **Bound.** An icon in front of text sits with its centre on the first line's cap middle (see Icon
   lead), in both themes; the same goes for the tag pill, the vote pill, Reply, "Add comment" and a sidebar
-  row. Newsreader's cap middle sits up to 1px above the line-box centre in Chromium, so the baseline, not
-  the line box, is what icons align to.
-- **Rebuilding.** `frontend/scripts/fonts/README.md` holds the three constants, the build command and the
+  row. Literata's x-height centre sits within 0.1px of graphite's against the icon in Chromium and WebKit
+  (`measure-metrics.mjs`); the icon is seated on the text's baseline, so the face's line metrics set it.
+- **Rebuilding.** `frontend/scripts/fonts/README.md` holds the constants, the build command and the
   measuring script; the files are rebuilt, never edited.
 - **URLs are relative.** `_fonts.scss` and the preload say `fonts/…`, not `/fonts/…`, because the `strato`
-  build runs under the base `/reader/`. One wildcard per family, `fonts/newsreader-classic-*.woff2` and
+  build runs under the base `/reader/`. One wildcard per family, `fonts/literata-classic-*.woff2` and
   `fonts/inrond-soft-*.woff2`, under `externalDependencies` in `angular.json` keeps the bundler off them, so a
   new file under either name needs no edit there.
 

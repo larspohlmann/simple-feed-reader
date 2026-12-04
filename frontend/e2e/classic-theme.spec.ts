@@ -157,7 +157,12 @@ test.describe('palette', () => {
   });
 });
 
-const ROMAN_FILE = 'fonts/newsreader-classic-latin-roman.woff2';
+const ROMAN_FILE = 'fonts/literata-classic-latin-roman.woff2';
+const GRAPHITE_FILE = '/fonts/inrond-soft-latin-roman.woff2';
+
+function isClassicFaceUsable(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.fonts.check("16px 'Literata Classic'"));
+}
 
 const TITLES = {
   hero: 'app-magazine-block app-entry-hero .title',
@@ -181,14 +186,14 @@ function fontRequests(page: Page): Request[] {
 }
 
 test.describe('type under classic', () => {
-  test('the whole app is set in Newsreader, titles in 600, and fonts stay on this origin', async ({
+  test('the whole app is set in Literata, titles in 600, and fonts stay on this origin', async ({
     page,
   }) => {
     const requests = fontRequests(page);
     await openList(page, 'classic');
 
     const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-    expect(family).toMatch(/^"?Newsreader Classic"?, /);
+    expect(family).toMatch(/^"?Literata Classic"?, /);
     expect(family).toMatch(/georgia, serif$/i);
 
     for (const [kind, selector] of Object.entries(TITLES)) {
@@ -204,7 +209,7 @@ test.describe('type under classic', () => {
     const symbols = await page.locator('aside.sidebar .material-symbols-outlined').first();
     const symbolFamily = await symbols.evaluate((node) => getComputedStyle(node).fontFamily);
     expect(symbolFamily).toContain('Material Symbols');
-    expect(symbolFamily).not.toContain('Newsreader');
+    expect(symbolFamily).not.toContain('Literata');
 
     expect(requests.length, 'classic fetched no font file').toBeGreaterThan(0);
     const origin = new URL(page.url()).origin;
@@ -214,10 +219,7 @@ test.describe('type under classic', () => {
     const roman = requests.filter((request) => request.url().endsWith(ROMAN_FILE));
     expect(roman, 'the latin roman file is requested exactly once').toHaveLength(1);
     expect((await roman[0].response())?.status(), 'the latin roman file did not load').toBe(200);
-    expect(
-      await page.evaluate(() => document.fonts.check("16px 'Newsreader Classic'")),
-      'the family is declared but not usable',
-    ).toBe(true);
+    expect(await isClassicFaceUsable(page), 'the family is declared but not usable').toBe(true);
   });
 });
 
@@ -235,7 +237,7 @@ test.describe('the Trending story headline is a title', () => {
   }) => {
     await openTrending(page, 'classic');
     const headline = await styleOf(page, 'app-story-headline .title');
-    const synopsis = await styleOf(page, 'app-story-headline .synopsis');
+    const synopsis = await styleOf(page, 'app-story-title .synopsis');
     expect(parseFloat(synopsis.size)).toBeLessThan(parseFloat(headline.size));
     expect(parseFloat(synopsis.lineHeight)).toBeCloseTo(1.55 * parseFloat(synopsis.size), 2);
   });
@@ -248,18 +250,18 @@ test.describe('the Trending story headline is a title', () => {
       lineHeight: '18.75px',
       letterSpacing: 'normal',
     });
-    expect(await styleOf(page, 'app-story-headline .synopsis')).toMatchObject({
+    expect(await styleOf(page, 'app-story-title .synopsis')).toMatchObject({
       size: '14px',
       lineHeight: '21px',
     });
   });
 });
 
-/** Newsreader's deepest descender among g, j, p, q and y at `size`, in em, read from the served face. */
+/** The deepest descender among g, j, p, q and y at `size`, in em, in the face classic renders in. */
 function descenderDepth(page: Page, size: number): Promise<number> {
   return page.evaluate((pixels) => {
     const context = document.createElement('canvas').getContext('2d')!;
-    context.font = `${pixels}px 'Newsreader Classic'`;
+    context.font = `${pixels}px ${getComputedStyle(document.body).fontFamily}`;
     return context.measureText('gjpqy').actualBoundingBoxDescent / pixels;
   }, size);
 }
@@ -291,17 +293,28 @@ test.describe('descenders under classic', () => {
   }) => {
     await openTrending(page, 'classic');
     await expect(page.locator('app-list-header h2')).toContainText('g');
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await isClassicFaceUsable(page),
+      'Literata did not load, so the depth would be a fallback face',
+    ).toBe(true);
     const { room, size } = await roomBelowBaseline(page, 'app-list-header h2');
     const depth = await descenderDepth(page, size);
-    expect(depth, 'the descender depth was not read from the face').toBeGreaterThan(0.25);
+    expect(depth, 'the descender depth is implausibly shallow').toBeGreaterThan(0.2);
     expect(room, 'the list header cuts a descender').toBeGreaterThanOrEqual(depth * size);
   });
 });
 
+async function expectInrondPreload(page: Page): Promise<void> {
+  const preloads = page.locator('link[rel="preload"][as="font"]');
+  await expect(preloads).toHaveCount(1);
+  const href = new URL(await preloads.evaluate((link) => (link as HTMLLinkElement).href));
+  expect(href.origin).toBe(new URL(page.url()).origin);
+  expect(href.pathname).toBe(GRAPHITE_FILE);
+}
+
 test.describe('type under graphite', () => {
-  test('requests no font file, links no preload, and keeps every recorded literal', async ({
-    page,
-  }) => {
+  test('requests only the Inrond preload, and keeps every recorded literal', async ({ page }) => {
     const requests = fontRequests(page);
     await openList(page, 'graphite');
 
@@ -309,8 +322,8 @@ test.describe('type under graphite', () => {
       requests
         .map((request) => new URL(request.url()).pathname)
         .filter((path) => path.startsWith('/fonts/')),
-    ).toEqual([]);
-    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(0);
+    ).toEqual([GRAPHITE_FILE]);
+    await expectInrondPreload(page);
 
     const literal = async (selector: string, expected: Partial<Style>) =>
       expect(await styleOf(page, selector), selector).toMatchObject(expected);
@@ -390,7 +403,7 @@ test.describe('first paint', () => {
     expect(roman, 'the preload and the stylesheet fetch the file once, not twice').toHaveLength(1);
     expect(roman[0].url(), 'the preload names another URL than the stylesheet').toBe(preloadHref);
     expect((await roman[0].response())?.status()).toBe(200);
-    expect(await page.evaluate(() => document.fonts.check("16px 'Newsreader Classic'"))).toBe(true);
+    expect(await isClassicFaceUsable(page)).toBe(true);
   });
 
   test('a cached name that is not a theme paints graphite', async ({ page }) => {
@@ -399,7 +412,7 @@ test.describe('first paint', () => {
 
     await expect(page.locator('html')).toHaveAttribute('data-theme', /light|dark/);
     await expect(page.locator('html')).not.toHaveAttribute('data-theme-name', /.*/);
-    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(0);
+    await expectInrondPreload(page);
   });
 });
 

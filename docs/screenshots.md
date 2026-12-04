@@ -46,7 +46,7 @@ original. Switch to the feed's own version at any time.
 
 ### The Classic theme
 
-Warm ivory paper, a deep teal accent and the Newsreader serif on everything,
+Warm ivory paper, a deep teal accent and the Literata serif on everything,
 in light and dark. Picked in Settings → Preferences next to the default
 Graphite theme.
 
