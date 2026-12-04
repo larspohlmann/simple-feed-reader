@@ -66,7 +66,6 @@ final readonly class ParsedEntryModel
         return clone($this, ['community' => $community]);
     }
 
-    /** The web address of the post this one answers: the ingest links the entry to it, never stores it. */
     #[\NoDiscard]
     public function withParentUrl(?string $parentUrl): self
     {

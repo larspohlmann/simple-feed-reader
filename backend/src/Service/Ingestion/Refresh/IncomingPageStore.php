@@ -47,13 +47,36 @@ final readonly class IncomingPageStore
     }
 
     /**
-     * A reply is linked before the shares are queued, so a continuation and a root its page threaded await no thread.
+     * One transaction up to the second flush: a page half stored would count as stored on the retry and never settle.
      *
      * @throws \DateMalformedStringException
      */
     public function store(Feed $feed, IncomingFeedModel $incoming, FeedIngestContext $context): FeedRefreshResultModel
     {
-        $stored = $this->withoutDeletedPosts($feed, $incoming);
+        $this->entityManager->beginTransaction();
+        try {
+            $createdRoots = $this->storePage($feed, $this->withoutDeletedPosts($feed, $incoming), $context);
+            $this->entityManager->commit();
+        } catch (\Throwable $exception) {
+            $this->entityManager->rollback();
+
+            throw $exception;
+        }
+        $this->arrived->settle($createdRoots);
+        $this->shareEnrichment->enrich($feed);
+
+        return FeedRefreshResultModel::fetched(\count($createdRoots));
+    }
+
+    /**
+     * A reply is linked before the shares are queued, so a continuation and a root its page threaded await no thread.
+     *
+     * @return list<Entry> the created entries that stayed roots
+     *
+     * @throws \DateMalformedStringException
+     */
+    private function storePage(Feed $feed, IncomingFeedModel $stored, FeedIngestContext $context): array
+    {
         // A backfilled image is not new content, so it stays out of the count.
         $this->storedEntryRefresher->refreshStoredEntries($feed, $stored->parsed);
         $createdEntries = $this->ingestor->ingest($feed, $stored->parsed, $context);
@@ -67,10 +90,8 @@ final readonly class IncomingPageStore
         );
         $this->threadParents->raiseRootShareKinds($linked);
         $this->entityManager->flush();
-        $this->arrived->settle($createdRoots);
-        $this->shareEnrichment->enrich($feed);
 
-        return FeedRefreshResultModel::fetched(\count($createdRoots));
+        return $createdRoots;
     }
 
     private function withoutDeletedPosts(Feed $feed, IncomingFeedModel $incoming): IncomingFeedModel

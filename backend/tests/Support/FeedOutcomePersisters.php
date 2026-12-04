@@ -140,8 +140,8 @@ final class FeedOutcomePersisters
 
     private function threadParents(): ThreadParents
     {
-        /** @var EntryRepository $entries */
         $entries = $this->entityManager->getRepository(Entry::class);
+        Assert::assertInstanceOf(EntryRepository::class, $entries);
 
         return new ThreadParents(
             ThreadChains::repository($this->entityManager),

@@ -49,7 +49,7 @@ final readonly class FeedOutcomePersister
         return $this->guarded($feed, fn (): FeedRefreshResultModel => $this->record($feed, $outcome, $context));
     }
 
-    /** A social timeline's page: stored through the very step a fetched body takes, its self-replies folded. */
+    /** A social timeline's page: stored through the very step a fetched body takes, each reply linked to its parent. */
     public function storeTimeline(Feed $feed, TimelinePageModel $page, \DateTimeImmutable $now): FeedRefreshResultModel
     {
         $context = new FeedIngestContext($now, $feed->getLastSuccessfulFetchAt());

@@ -55,7 +55,6 @@ final readonly class ShareEnrichmentQueue
         }
     }
 
-    /** A continuation's thread is its root's. */
     private static function awaitsOwnThread(Entry $entry, KnownSharesModel $knownShares): bool
     {
         return $entry->getParent() === null && $knownShares->hasRepliesFor($entry->getGuid());

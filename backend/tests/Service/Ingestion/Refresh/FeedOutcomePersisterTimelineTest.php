@@ -34,9 +34,11 @@ use App\Service\Social\Mastodon\Support\MastodonTimelinePage;
 use App\Service\Social\Social\Model\TimelinePageModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\Bluesky;
+use App\Tests\Support\DuplicateKeyViolation;
 use App\Tests\Support\FakeAppView;
 use App\Tests\Support\FakeReplyThreadSource;
 use App\Tests\Support\FeedOutcomePersisters;
+use App\Tests\Support\FlushFailingEntityManager;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\ReadsFixtures;
 use App\Tests\Support\SelfThreadEnrichers;
@@ -325,6 +327,22 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
         self::assertSame(ShareKind::Link, $this->entryOf($feed, self::ROOT)->getShareKind());
         self::assertSame(['https://example.com/story'], $this->cardUrlsOf($feed, self::REPLY_ONE));
         self::assertSame([], $this->cardUrlsOf($feed, self::ROOT));
+    }
+
+    public function testAPageWhoseSecondFlushFailsLeavesNoEntryBehind(): void
+    {
+        $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
+        $failing = new FlushFailingEntityManager(
+            $this->entityManager,
+            failingFlush: 2,
+            thrown: DuplicateKeyViolation::exception(),
+        );
+
+        $result = $this->enriching($this->persisters()->flushingThrough($failing))
+            ->storeTimeline($feed, $this->wholeThread(), $this->clock->now());
+
+        self::assertSame(FeedOutcome::Aborted, $result->outcome);
+        self::assertSame(0, $this->entityManager->getRepository(Entry::class)->count(['feed' => $feed]));
     }
 
     public function testAStoredFailureBacksTheFeedOffAndKeepsTheMessage(): void
