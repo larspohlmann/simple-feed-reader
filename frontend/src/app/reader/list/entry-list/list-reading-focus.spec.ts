@@ -1,9 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ReadingFocusService } from '../../../core/preferences/reading-focus.service';
 import { elementScrollHost } from '../../../../testing/scroll-testing';
 import { ReadingFocusApplier } from '../../article/reading/reading-focus-applier';
-import { LayoutService } from '../../layout.service';
+import { ReadingFocusGate } from '../../article/reading/reading-focus-gate.service';
 import type { Selection } from '../../query/query';
 import type { ListItem } from '../../state/list-item';
 import { ListReadingFocus } from './list-reading-focus';
@@ -22,10 +21,9 @@ interface MockApplier {
 }
 
 describe('ListReadingFocus', () => {
-  const focusEnabled = signal(true);
-  const wide = signal(false);
+  const active = signal(true);
 
-  function bind(reduceMotion = false): void {
+  function bind(): void {
     const scroller = elementScrollHost(document.createElement('div'));
     const items = signal<ListItem[]>([]);
     TestBed.runInInjectionContext(
@@ -35,7 +33,6 @@ describe('ListReadingFocus', () => {
           rendered: items,
           items,
           selection: signal({ kind: 'all' } as Selection),
-          reduceMotion,
         }),
     );
     TestBed.tick();
@@ -47,13 +44,9 @@ describe('ListReadingFocus', () => {
 
   beforeEach(() => {
     jest.mocked(ReadingFocusApplier).mockClear();
-    focusEnabled.set(true);
-    wide.set(false);
+    active.set(true);
     TestBed.configureTestingModule({
-      providers: [
-        { provide: ReadingFocusService, useValue: { enabled: focusEnabled } },
-        { provide: LayoutService, useValue: { isWide: wide } },
-      ],
+      providers: [{ provide: ReadingFocusGate, useValue: { active } }],
     });
   });
 
@@ -64,21 +57,8 @@ describe('ListReadingFocus', () => {
   });
 
   it('builds no applier while reading focus is off', () => {
-    focusEnabled.set(false);
+    active.set(false);
     bind();
-
-    expect(ReadingFocusApplier).not.toHaveBeenCalled();
-  });
-
-  it('builds no applier on a wide screen', () => {
-    wide.set(true);
-    bind();
-
-    expect(ReadingFocusApplier).not.toHaveBeenCalled();
-  });
-
-  it('builds no applier when the reader prefers reduced motion', () => {
-    bind(true);
 
     expect(ReadingFocusApplier).not.toHaveBeenCalled();
   });
@@ -87,7 +67,7 @@ describe('ListReadingFocus', () => {
     bind();
     const applier = lastApplier();
 
-    focusEnabled.set(false);
+    active.set(false);
     TestBed.tick();
 
     expect(applier.clear).toHaveBeenCalled();
@@ -96,10 +76,10 @@ describe('ListReadingFocus', () => {
   });
 
   it('builds the applier when reading focus is switched on', () => {
-    focusEnabled.set(false);
+    active.set(false);
     bind();
 
-    focusEnabled.set(true);
+    active.set(true);
     TestBed.tick();
 
     expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);

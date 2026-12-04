@@ -1,9 +1,8 @@
-import { DestroyRef, NgZone, Signal, computed, effect, inject } from '@angular/core';
+import { DestroyRef, NgZone, Signal, effect, inject } from '@angular/core';
 import { LIST_FOCUS_CURVE } from '../../article/reading/reading-focus';
 import { ReadingFocusApplier } from '../../article/reading/reading-focus-applier';
-import { ReadingFocusService } from '../../../core/preferences/reading-focus.service';
+import { ReadingFocusGate } from '../../article/reading/reading-focus-gate.service';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { LayoutService } from '../../layout.service';
 import { ListItem } from '../../state/list-item';
 import { Selection } from '../../query/query';
 
@@ -12,19 +11,14 @@ export interface ListReadingFocusOptions {
   readonly rendered: Signal<ListItem[]>;
   readonly items: Signal<ListItem[]>;
   readonly selection: Signal<Selection>;
-  readonly reduceMotion: boolean;
 }
 
 /** Binds the reading-focus dimming to the list scroller. Built in a field
  *  initializer, so its effects are created there. */
 export class ListReadingFocus {
-  private readonly readingFocus = inject(ReadingFocusService);
-  private readonly screen = inject(LayoutService);
   private readonly zone = inject(NgZone);
   private applier?: ReadingFocusApplier;
-  private readonly active = computed(
-    () => this.readingFocus.enabled() && !this.screen.isWide() && !this.options.reduceMotion,
-  );
+  private readonly active = inject(ReadingFocusGate).active;
 
   // (Re)build the applier when the scroller element appears or swaps (skeleton ->
   // list, list <-> magazine). Its constructor runs the first pass and starts

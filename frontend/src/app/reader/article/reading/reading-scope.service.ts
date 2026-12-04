@@ -12,12 +12,10 @@ import {
 } from '@angular/core';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { LanguageService } from '../../../core/i18n/language.service';
-import { ReadingFocusService } from '../../../core/preferences/reading-focus.service';
-import { LayoutService } from '../../layout.service';
 import { ARTICLE_FOCUS_CURVE, needsReadingTail, readingBlocks } from './reading-focus';
 import { ReadingFocusApplier } from './reading-focus-applier';
+import { ReadingFocusGate } from './reading-focus-gate.service';
 import { sectionedUnits } from './reading-sections';
-import { prefersReducedMotion } from '../../../core/reduced-motion';
 
 type ElementQuery = Signal<ElementRef<HTMLElement> | undefined>;
 
@@ -46,17 +44,12 @@ function isPresent(element: HTMLElement | undefined): element is HTMLElement {
  *  its own effect order. */
 @Injectable()
 export class ReadingScope {
-  private readonly readingFocus = inject(ReadingFocusService);
-  private readonly screen = inject(LayoutService);
   private readonly language = inject(LanguageService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   // Reading-focus: the paragraphs in the reading band stay fully opaque
   // while the rest dims.
-  private readonly reduceMotion = prefersReducedMotion();
-  private readonly focusActive = computed(
-    () => this.readingFocus.enabled() && !this.screen.isWide() && !this.reduceMotion,
-  );
+  private readonly focusActive = inject(ReadingFocusGate).active;
   private scroller: Signal<ScrollHost | undefined> = signal(undefined);
   private content: ElementQuery = signal(undefined);
   private trailing: Signal<readonly TrailingPart[]> = signal([]);
