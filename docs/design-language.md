@@ -246,7 +246,7 @@ one that must never get tighter.
 
 | Token | Value | For |
 |---|---|---|
-| `--font-text` | `system-ui, -apple-system, 'Segoe UI', roboto, sans-serif` | the app's one family; theme-owned, classic sets its own (see [Themes](#themes)) |
+| `--font-text` | `'Inrond Soft', system-ui, -apple-system, 'Segoe UI', roboto, sans-serif` | the app's one family; theme-owned, classic sets its own (see [Themes](#themes)) |
 | `--fs-xs` | `11px` | badges, counts |
 | `--fs-sm` | `13px` | secondary text, dense rows, `size="sm"` buttons |
 | `--fs-dense` | `14px` | the sidebar's nested rows and its row menu (#1749) |
@@ -311,6 +311,12 @@ descriptors, so the size and the line metrics are corrected in the files, not in
 only when classic is on: nothing else names the family, and the inline script preloads the Latin roman file
 for a cached classic. No request goes to another origin.
 
+Graphite's `--font-text` is `'Inrond Soft'` over the system stack: Inrond 1.0 (Inter 4.1 with a roundness
+axis) frozen at ROND 50, self-hosted (OFL-1.1, `public/fonts/OFL-inrond.txt`) as the release's own six subset
+files, copied unchanged, and declared in `theme/_fonts.scss`. The inline script preloads its Latin roman file
+whenever classic is not cached. The size and alignment notes below were measured against the system face and
+predate it (#2719).
+
 - **Size.** Classic's text has an x-height equal to the system face's on a 15px line (7.9px, about 0.526em):
   `SIZE_MATCH = 1.177`, `ASCENT = 0.99`, `DESCENT = 0.22`.
 - **Descenders.** Newsreader's g, j, p, q and y reach 0.312em below the baseline, more than a line height
@@ -326,9 +332,9 @@ for a cached classic. No request goes to another origin.
 - **Rebuilding.** `frontend/scripts/fonts/README.md` holds the three constants, the build command and the
   measuring script; the files are rebuilt, never edited.
 - **URLs are relative.** `_fonts.scss` and the preload say `fonts/…`, not `/fonts/…`, because the `strato`
-  build runs under the base `/reader/`. One wildcard, `fonts/newsreader-classic-*.woff2`, under
-  `externalDependencies` in `angular.json` keeps the bundler off them, so a new file under that name needs no
-  edit there.
+  build runs under the base `/reader/`. One wildcard per family, `fonts/newsreader-classic-*.woff2` and
+  `fonts/inrond-soft-*.woff2`, under `externalDependencies` in `angular.json` keeps the bundler off them, so a
+  new file under either name needs no edit there.
 
 ### Breakpoints
 

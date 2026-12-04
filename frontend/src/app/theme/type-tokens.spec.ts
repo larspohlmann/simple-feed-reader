@@ -52,3 +52,16 @@ describe('classic type tokens', () => {
     expect(declaring).toEqual([]);
   });
 });
+
+describe('graphite type tokens', () => {
+  const rules = cssRules(compileScssFile(join(__dirname, 'tokens.scss')));
+
+  it('sets --font-text to Inrond Soft over the system stack', () => {
+    const root = rules.find(
+      (rule) => rule.selector === ':root' && '--font-text' in rule.declarations,
+    );
+    expect(root?.declarations['--font-text']).toBe(
+      '"Inrond Soft", system-ui, -apple-system, "Segoe UI", roboto, sans-serif',
+    );
+  });
+});
