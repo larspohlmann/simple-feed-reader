@@ -116,6 +116,26 @@ final class MutedTermTextTest extends TestCase
         self::assertTrue(MutedTermText::hasWords(MutedTermText::buildEntryWords('title', $summary . ' z'), $needle));
     }
 
+    public function testAStarWhoseEndEdgeFailsLateStillFindsTheSummary(): void
+    {
+        $title = str_repeat('a ', 20000) . 'zqx';
+
+        self::assertFalse(MutedTermText::hasWords(MutedTermText::buildEntryWords($title, 'a zqx'), 'a*zq'));
+        self::assertTrue(MutedTermText::hasWords(MutedTermText::buildEntryWords($title, 'a zq'), 'a*zq'));
+        self::assertTrue(MutedTermText::hasWords(MutedTermText::buildEntryWords('elon', 'elon says'), 'elon*says'));
+    }
+
+    public function testAStarCommitsToTheFirstStartOfItsLeadingPiece(): void
+    {
+        // PCRE counts its backtrack limit per start, so only the pattern shows the start retry is gone.
+        self::assertStringStartsWith(
+            '/(?<![\p{L}\p{N}])a(*COMMIT)',
+            MutedTermText::buildWordsPattern('a*zq'),
+        );
+        self::assertStringStartsWith('/(*COMMIT)', MutedTermText::buildWordsPattern('*zq'));
+        self::assertStringNotContainsString('(*COMMIT)', MutedTermText::buildWordsPattern('a?zq'));
+    }
+
     #[DataProvider('longestLiterals')]
     public function testFindLongestLiteral(string $needle, string $expected): void
     {

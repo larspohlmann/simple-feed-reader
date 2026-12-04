@@ -75,7 +75,18 @@ final class MutedTermText
     {
         return '' !== $needle
             && str_contains($entryWords, self::findLongestLiteral($needle))
-            && 1 === preg_match(self::buildWordsPattern($needle), $entryWords);
+            && self::hasFieldMatching($entryWords, self::buildWordsPattern($needle));
+    }
+
+    public static function hasFieldMatching(string $entryWords, string $wordsPattern): bool
+    {
+        foreach (explode(self::FIELD_SEPARATOR, $entryWords) as $field) {
+            if (1 === preg_match($wordsPattern, $field)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Each end of the needle that is a letter or digit must meet a word edge; a punctuated or wildcard end matches anywhere. */
@@ -131,7 +142,8 @@ final class MutedTermText
         $segments = explode('*', preg_replace('/\*+/', '*', $needle) ?? $needle);
         $last = array_key_last($segments);
         $any = self::buildSeparatorClass();
-        $body = self::buildSegment($segments[0]);
+        // Sound only per field (hasFieldMatching): a tail failing from the leftmost start fails from every later one.
+        $body = self::buildSegment($segments[0]) . (0 === $last ? '' : '(*COMMIT)');
         for ($index = 1; $index <= $last; ++$index) {
             $tail = $index === $last ? $closing : '';
             $body .= '' === $segments[$index]

@@ -57,7 +57,9 @@ final readonly class MutedTermModel
 
     private function isWordsIn(string $entryWords): bool
     {
-        return '' !== $this->needle && $this->matchesPattern($entryWords);
+        return '' !== $this->needle
+            && str_contains($entryWords, $this->literal)
+            && MutedTermText::hasFieldMatching($entryWords, $this->pattern);
     }
 
     private function matchesPattern(string $subject): bool

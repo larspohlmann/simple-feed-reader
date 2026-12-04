@@ -77,6 +77,14 @@ final class MutedTermModelTest extends TestCase
         self::assertTrue($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'anzeige: neues auto', '', null)));
     }
 
+    public function testAWordsStarFailingInTheTitleStillMatchesTheSummary(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Words, 'elon*says');
+
+        self::assertTrue($term->isMatchedBy($this->titled('elon', 'elon says')));
+        self::assertFalse($term->isMatchedBy($this->titled('elon', 'elon')));
+    }
+
     public function testATitleTermMatchesAnEntryWhoseWholeTitleIsTheTerm(): void
     {
         $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'weekly roundup');
