@@ -14,6 +14,8 @@ use App\Entity\Tag;
 use App\Enum\SourceFormat;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\ReadingSettingsRepository;
+use App\Repository\RowIds;
+use App\Repository\ThreadChainRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
@@ -125,7 +127,10 @@ final class SubscriptionServiceTest extends DbTestCase
                 PostEnrichers::queue($this->entityManager, $clock),
                 ArrivedEntriesWiring::build($this->entityManager, $clock, new RecordingSearchIndexWriter()),
             ),
-            new OrphanedFeedReclaimer(new OrphanedFeedRepository($this->entityManager)),
+            new OrphanedFeedReclaimer(new OrphanedFeedRepository(
+                $this->entityManager,
+                new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+            )),
             $this->savedPostRescue(),
             $this->entityManager,
             $routes,

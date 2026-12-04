@@ -22,11 +22,15 @@ final readonly class ThreadChainRepository
     public function deleteWithChains(array $rootIds): array
     {
         $levels = [...$this->findDescendantLevelsDeepestFirst($rootIds), $rootIds];
-        foreach ($levels as $level) {
-            $this->rowIds->delete(Entry::class, $level);
-        }
+        $this->deleteLevels($levels);
 
         return array_merge(...$levels);
+    }
+
+    /** @param list<int> $feedIds */
+    public function deleteContinuationsInFeeds(array $feedIds): void
+    {
+        $this->deleteLevels($this->findLevelsDeepestFirst($this->findFirstContinuationIdsInFeeds($feedIds)));
     }
 
     /**
@@ -77,12 +81,51 @@ final readonly class ThreadChainRepository
      */
     private function findDescendantLevelsDeepestFirst(array $rootIds): array
     {
+        return $this->findLevelsDeepestFirst($this->findChildIds($rootIds));
+    }
+
+    /**
+     * @param list<int> $firstLevel
+     *
+     * @return list<list<int>>
+     */
+    private function findLevelsDeepestFirst(array $firstLevel): array
+    {
         $levels = [];
-        for ($level = $this->findChildIds($rootIds); [] !== $level; $level = $this->findChildIds($level)) {
+        for ($level = $firstLevel; [] !== $level; $level = $this->findChildIds($level)) {
             array_unshift($levels, $level);
         }
 
         return $levels;
+    }
+
+    /** @param list<list<int>> $levels */
+    private function deleteLevels(array $levels): void
+    {
+        foreach ($levels as $level) {
+            $this->rowIds->delete(Entry::class, $level);
+        }
+    }
+
+    /**
+     * @param list<int> $feedIds
+     *
+     * @return list<int> the continuations whose parent is a root
+     */
+    private function findFirstContinuationIdsInFeeds(array $feedIds): array
+    {
+        /** @var list<int> $continuationIds */
+        $continuationIds = $this->entityManager->createQueryBuilder()
+            ->select('e.id')
+            ->from(Entry::class, 'e')
+            ->join('e.parent', 'parent')
+            ->where('e.feed IN (:feeds)')
+            ->andWhere(ThreadRootDql::buildRootOnly('parent'))
+            ->setParameter('feeds', $feedIds)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map(intval(...), $continuationIds);
     }
 
     /**

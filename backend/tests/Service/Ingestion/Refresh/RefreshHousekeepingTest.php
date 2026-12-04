@@ -121,7 +121,10 @@ final class RefreshHousekeepingTest extends DbTestCase
     private function housekeeping(): RefreshHousekeeping
     {
         return new RefreshHousekeeping(
-            new OrphanedFeedReclaimer(new OrphanedFeedRepository($this->entityManager)),
+            new OrphanedFeedReclaimer(new OrphanedFeedRepository(
+                $this->entityManager,
+                new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+            )),
             new EntryPruner(
                 new RetentionRepository(
                     $this->entityManager,

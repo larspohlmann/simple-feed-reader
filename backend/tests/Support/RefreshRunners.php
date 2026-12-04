@@ -193,7 +193,10 @@ final readonly class RefreshRunners
                 $this->flushingEntityManager,
             ),
             new RefreshHousekeeping(
-                new OrphanedFeedReclaimer(new OrphanedFeedRepository($this->entityManager)),
+                new OrphanedFeedReclaimer(new OrphanedFeedRepository(
+                    $this->entityManager,
+                    new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+                )),
                 $this->pruner($retentionSettings, $indexer),
                 new SubscriptionHistoryWiring($this->entityManager, $retentionSettings, $this->clock)->recorder(),
                 $this->logger,
