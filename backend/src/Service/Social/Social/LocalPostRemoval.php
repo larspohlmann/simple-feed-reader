@@ -48,25 +48,26 @@ final readonly class LocalPostRemoval
      */
     private function removeCopies(Entry $entry, array $copies, array $replyHashes): void
     {
-        $entryIds = array_map(static fn (StoredPostCopy $copy): int => $copy->entryId, $copies);
-        foreach ($this->guidHashesByFeed($copies, $entryIds) as $feedId => $guidHashes) {
+        foreach ($this->guidHashesByFeed($copies) as $feedId => $guidHashes) {
             $this->tombstones->bury($feedId, [...$guidHashes, ...$replyHashes]);
         }
         $this->countsCache->forget($entry);
+        $entryIds = array_map(static fn (StoredPostCopy $copy): int => $copy->entryId, $copies);
         $this->indexer->forget($this->removals->deleteEntries($entryIds));
     }
 
     /**
      * @param list<StoredPostCopy> $copies
-     * @param list<int>            $entryIds
      *
      * @return array<int, list<string>> by feed id
      */
-    private function guidHashesByFeed(array $copies, array $entryIds): array
+    private function guidHashesByFeed(array $copies): array
     {
         $byFeed = [];
+        $entryIds = [];
         foreach ($copies as $copy) {
             $byFeed[$copy->feedId][] = $copy->guidHash;
+            $entryIds[] = $copy->entryId;
         }
         foreach ($this->threadChains->findDescendantGuidsByFeed($entryIds) as $feedId => $guids) {
             $byFeed[$feedId] = [...$byFeed[$feedId] ?? [], ...array_map(EntryGuid::hashGuid(...), $guids)];
