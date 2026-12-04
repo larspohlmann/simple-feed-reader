@@ -258,8 +258,9 @@ final readonly class ThreadChainRepository
             $this->entityManager->createQueryBuilder()
                 ->from(Entry::class, 'e')
                 ->join('e.parent', 'parent')
-                ->where('e.feed IN (:feeds)')
+                ->where('e.parent IS NOT NULL')
                 ->andWhere(ThreadRootDql::buildRootOnly('parent'))
+                ->andWhere('e.feed IN (:feeds)')
                 ->setParameter('feeds', $feedIds),
         );
     }
