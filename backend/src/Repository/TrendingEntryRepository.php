@@ -154,7 +154,7 @@ final readonly class TrendingEntryRepository
                 . ' FROM entry e JOIN feed f ON f.id = e.feed_id'
                 . ' JOIN subscription included ON included.feed_id = e.feed_id AND ' . self::includedByUser()
                 . ' LEFT JOIN canonical_item item ON item.id = e.canonical_item_id'
-                . ' LEFT JOIN link_card card ON card.entry_id = e.id AND' . LinkLandingSql::FIRST_ROOT_CARD
+                . ' LEFT JOIN link_card card ON card.entry_id = e.id AND' . LinkLandingSql::FIRST_CARD
                 . ' LEFT JOIN shared_link link ON link.id = card.shared_link_id'
                 . LinkLandingSql::JOIN
                 . ' WHERE e.effective_date >= :since AND e.id > :afterId AND ' . ThreadRootSql::buildRootOnly('e')

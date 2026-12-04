@@ -61,19 +61,15 @@ final class ContinuationCurationReadsTest extends DbTestCase
         [$this->root, [$this->continuation]] = $this->persistThread($this->feed, 1);
     }
 
-    public function testThePoolLeavesTheContinuationOutAndTakesAReplyToAnotherAuthor(): void
+    public function testThePoolLeavesTheContinuationOut(): void
     {
-        $reply = $this->persistEntry($this->feed, 'A reply to Bob');
-        $reply->setDiscussion($reply->getDiscussion()->withReplyParent('https://mastodon.example/@bob/100'));
-        $this->entityManager->flush();
-
         $pool = $this->candidates()->newestPool(
             $this->user->requireId(),
             new \DateTimeImmutable('2026-01-01 00:00:00'),
             50,
         );
 
-        self::assertSame($this->sortedIds([$this->root, $reply]), $this->sortedTitledIds($pool));
+        self::assertSame($this->sortedIds([$this->root]), $this->sortedTitledIds($pool));
     }
 
     public function testAResumedRunDropsTheContinuationAndItsSpanCountsTheRootOnly(): void

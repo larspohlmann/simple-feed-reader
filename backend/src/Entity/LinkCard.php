@@ -22,10 +22,6 @@ final class LinkCard
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private Entry $entry;
 
-    #[ORM\ManyToOne(targetEntity: ThreadPost::class)]
-    #[ORM\JoinColumn(name: 'thread_post_id', nullable: true, onDelete: 'CASCADE')]
-    private ?ThreadPost $threadPost;
-
     #[ORM\Column(type: Types::SMALLINT)]
     private int $position;
 
@@ -34,12 +30,11 @@ final class LinkCard
     private SharedLink $link;
 
     /** @noinspection AutowireWrongClass Built with new, never autowired */
-    public function __construct(Entry $entry, int $position, SharedLink $link, ?ThreadPost $threadPost = null)
+    public function __construct(Entry $entry, int $position, SharedLink $link)
     {
         $this->entry = $entry;
         $this->position = $position;
         $this->link = $link;
-        $this->threadPost = $threadPost;
     }
 
     public function getEntry(): Entry

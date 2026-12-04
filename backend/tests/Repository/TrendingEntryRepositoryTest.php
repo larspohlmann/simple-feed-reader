@@ -12,8 +12,6 @@ use App\Entity\LinkCardContent;
 use App\Entity\SharedLink;
 use App\Entity\Subscription;
 use App\Entity\Tag;
-use App\Entity\ThreadPost;
-use App\Entity\ThreadPostContent;
 use App\Enum\FeedLanguage;
 use App\Enum\SocialNetwork;
 use App\Repository\TrendingEntryRepository;
@@ -259,10 +257,10 @@ final class TrendingEntryRepositoryTest extends DbTestCase
         $fixtures->article($outlet, 'Storm floods the harbour', '2031-05-14 08:00:00', 'https://outlet.example/storm');
         $post = $fixtures->entry($timeline, 'Look at this', '2031-05-14 09:00:00');
         $bare = $fixtures->entry($timeline, 'No card here', '2031-05-14 10:00:00');
+        $continuation = $fixtures->entry($timeline, '', '2031-05-14 09:05:00');
+        $continuation->setParent($post);
         $fixtures->flush();
-        $thread = new ThreadPost($post, 0, new ThreadPostContent(null, null, '<p>Thread reply</p>', []));
-        $this->entityManager->persist($thread);
-        $this->entityManager->persist(new LinkCard($post, 0, $this->link('https://thread.example/reply'), $thread));
+        $this->entityManager->persist(new LinkCard($continuation, 0, $this->link('https://thread.example/reply')));
         $this->entityManager->persist(new LinkCard($post, 2, $this->link('https://later.example/second')));
         $storm = $this->sharedLinks()->ensureLink(
             new LinkCardContent(

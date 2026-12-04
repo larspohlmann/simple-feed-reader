@@ -308,7 +308,7 @@ final readonly class TrendingFixtures
     private function firstLinkOf(Entry $entry): ?SharedLink
     {
         $card = $this->entityManager->getRepository(LinkCard::class)
-            ->findOneBy(['entry' => $entry, 'threadPost' => null], ['position' => 'ASC']);
+            ->findOneBy(['entry' => $entry], ['position' => 'ASC']);
 
         return $card?->getLink();
     }

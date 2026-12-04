@@ -49,24 +49,6 @@ final class EntryDiscussionTest extends TestCase
         self::assertSame(CommentsLoad::Auto, $read->commentsLoad);
     }
 
-    public function testRoundTripsTheReplyParent(): void
-    {
-        $stored = new EntryDiscussion();
-        $stored->store(Discussion::none()->withReplyParent('https://mastodon.example/@bob/100'));
-
-        self::assertSame('https://mastodon.example/@bob/100', $stored->read()->replyParent);
-    }
-
-    public function testALaterStoreWithoutAReplyParentKeepsTheOneStored(): void
-    {
-        $stored = new EntryDiscussion();
-        $stored->store(Discussion::none()->withReplyParent('https://mastodon.example/@bob/100'));
-
-        $stored->store(Discussion::platformThread('https://t.example/1'));
-
-        self::assertSame('https://mastodon.example/@bob/100', $stored->read()->replyParent);
-    }
-
     public function testEmptyByDefault(): void
     {
         self::assertEquals(Discussion::none(), (new EntryDiscussion())->read());

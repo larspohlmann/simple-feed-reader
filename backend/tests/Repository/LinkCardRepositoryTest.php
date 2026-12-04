@@ -9,8 +9,6 @@ use App\Entity\Feed;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\SharedLink;
-use App\Entity\ThreadPost;
-use App\Entity\ThreadPostContent;
 use App\Repository\LinkCardRepository;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Tests\DbTestCase;
@@ -113,44 +111,6 @@ final class LinkCardRepositoryTest extends DbTestCase
         self::assertSame(['a', 'b', 'c'], self::titlesOf($stored[$entry->requireId()]));
     }
 
-    public function testAThreadCardTakesTheNextPositionAndStaysOutOfTheRootCards(): void
-    {
-        $cards = $this->repository();
-        $entry = $this->entry('one');
-        $cards->append($entry, [$this->link('root')]);
-        $post = new ThreadPost(
-            $entry,
-            1,
-            new ThreadPostContent('https://bsky.app/profile/a/post/r1', null, '<p>r</p>', []),
-        );
-        $this->entityManager->persist($post);
-        $cards->appendToThreadPost($post, $this->link('reply'));
-        $this->entityManager->flush();
-
-        self::assertSame(['https://example.com/root'], array_map(
-            static fn (LinkCardContent $card): string => $card->url,
-            $cards->contentsByEntryIds([$entry->requireId()])[$entry->requireId()],
-        ));
-        $replyCard = $this->entityManager->getRepository(LinkCard::class)->findOneBy(['threadPost' => $post]);
-        self::assertInstanceOf(LinkCard::class, $replyCard);
-        self::assertSame(1, $replyCard->getPosition());
-    }
-
-    public function testRootCardsAppendedAfterAThreadCardDoNotCollide(): void
-    {
-        $cards = $this->repository();
-        $entry = $this->entry('one');
-        $post = new ThreadPost($entry, 1, new ThreadPostContent(null, null, '<p>r</p>', []));
-        $this->entityManager->persist($post);
-        $cards->appendToThreadPost($post, $this->link('reply'));
-        $this->entityManager->flush();
-
-        $cards->append($entry, [$this->link('a'), $this->link('b')]);
-        $this->entityManager->flush();
-
-        self::assertSame([1, 2], $this->rootPositionsOf($entry));
-    }
-
     public function testUnflushedCardsCountWhenNumberingTheNext(): void
     {
         $cards = $this->repository();
@@ -159,10 +119,10 @@ final class LinkCardRepositoryTest extends DbTestCase
         $cards->append($entry, [$this->link('b')]);
         $this->entityManager->flush();
 
-        self::assertSame([0, 1], $this->rootPositionsOf($entry));
+        self::assertSame([0, 1], $this->positionsOf($entry));
     }
 
-    public function testStoryLinksReadTheFirstRootCard(): void
+    public function testStoryLinksReadTheFirstCard(): void
     {
         $entry = $this->entry('one');
         $this->repository()->append($entry, [$this->storyLink('first'), $this->storyLink('second')]);
@@ -173,17 +133,6 @@ final class LinkCardRepositoryTest extends DbTestCase
         self::assertSame('first', $stories[$entry->requireId()]->title);
         self::assertSame('Example', $stories[$entry->requireId()]->siteName);
         self::assertSame('About first', $stories[$entry->requireId()]->description);
-    }
-
-    public function testStoryLinksSkipThreadCards(): void
-    {
-        $entry = $this->entry('one');
-        $post = new ThreadPost($entry, 1, new ThreadPostContent(null, null, '<p>r</p>', []));
-        $this->entityManager->persist($post);
-        $this->repository()->appendToThreadPost($post, $this->storyLink('reply'));
-        $this->entityManager->flush();
-
-        self::assertSame([], $this->repository()->storyLinksByEntryIds([$entry->requireId()]));
     }
 
     public function testStoryLinksLeaveOutCardsThatNameNoStory(): void
@@ -243,10 +192,10 @@ final class LinkCardRepositoryTest extends DbTestCase
     }
 
     /** @return list<int> */
-    private function rootPositionsOf(Entry $entry): array
+    private function positionsOf(Entry $entry): array
     {
         $cards = $this->entityManager->getRepository(LinkCard::class)
-            ->findBy(['entry' => $entry, 'threadPost' => null], ['position' => 'ASC']);
+            ->findBy(['entry' => $entry], ['position' => 'ASC']);
 
         return array_map(static fn (LinkCard $card): int => $card->getPosition(), $cards);
     }

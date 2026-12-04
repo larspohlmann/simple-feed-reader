@@ -86,7 +86,6 @@ final class IngestedEntryFactoryTest extends TestCase
         $entry = $this->createFrom(self::item()->withParentUrl('https://mastodon.example/@bob/100'));
 
         self::assertNull($entry->getParent());
-        self::assertNull($entry->getDiscussion()->replyParent);
     }
 
     private static function item(): ParsedEntryModel

@@ -201,19 +201,15 @@ final class RecommendationCandidateLoaderTest extends DbTestCase
         self::assertSame([], array_map(static fn ($line) => $line->entryId, $lines));
     }
 
-    public function testAContinuationIsNoCandidateButAReplyToAnotherAuthorIs(): void
+    public function testAContinuationIsNoCandidateButItsRootIs(): void
     {
         $post = $this->entry('post', '2026-07-10T00:00:00Z');
         $this->entry('continuation', '2026-07-10T00:00:00Z')->setParent($post);
-        $reply = $this->entry('reply', '2026-07-10T00:00:00Z');
-        $this->answering($reply, 'https://mastodon.example/@bob/100');
         $this->entityManager->flush();
 
         $lines = $this->loader()->load($this->userId(), $this->poolRequest());
-        $candidateIds = array_map(static fn ($line) => $line->entryId, $lines);
-        sort($candidateIds);
 
-        self::assertSame([$post->getId(), $reply->getId()], $candidateIds);
+        self::assertSame([$post->getId()], array_map(static fn ($line) => $line->entryId, $lines));
     }
 
     public function testAnUnreadEntryWithNoStateRowIsReturned(): void
@@ -681,11 +677,6 @@ final class RecommendationCandidateLoaderTest extends DbTestCase
             poolSize: $poolSize,
             orderSeed: $orderSeed,
         );
-    }
-
-    private function answering(Entry $reply, string $parent): void
-    {
-        $reply->setDiscussion($reply->getDiscussion()->withReplyParent($parent));
     }
 
     private function entry(string $guid, string $published): Entry
