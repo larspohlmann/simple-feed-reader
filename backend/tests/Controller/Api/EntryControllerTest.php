@@ -84,21 +84,26 @@ final class EntryControllerTest extends ApiTestCase
 
     private function seedEntryWithDiscussion(User $user, Discussion $discussion): int
     {
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-        $feed = new Feed('https://example.com/discussion-feed.xml');
+        $entry = $this->persistSubscribedEntry($user, 'discussion-1');
+        $entry->setDiscussion($discussion);
+        $this->entityManager()->flush();
+
+        return $entry->requireId();
+    }
+
+    /** Persists, without flushing, a 1 July entry in a feed of its own that the user subscribes to. */
+    private function persistSubscribedEntry(User $user, string $guid): Entry
+    {
+        $entityManager = $this->entityManager();
+        $july1 = new \DateTimeImmutable('2026-07-01T00:00:00Z');
+        $feed = new Feed('https://example.com/' . $guid . '-feed.xml');
         $feed->setTitle('Seeded');
         $entityManager->persist($feed);
-        $entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
-        $july1 = new \DateTimeImmutable('2026-07-01T00:00:00Z');
-        $entry = new Entry($feed, 'discussion-1', 'https://example.com/1', 'Post', $july1, $july1);
-        $entry->setDiscussion($discussion);
+        $entityManager->persist(new Subscription($user, $feed, $july1));
+        $entry = new Entry($feed, $guid, 'https://example.com/1', 'Post', $july1, $july1);
         $entityManager->persist($entry);
-        $entityManager->flush();
-        $entryId = $entry->getId();
-        self::assertNotNull($entryId);
 
-        return $entryId;
+        return $entry;
     }
 
     private function seedDebugEnabledSettings(User $user): void
@@ -1367,15 +1372,8 @@ final class EntryControllerTest extends ApiTestCase
     {
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('e-san-thread@example.com');
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-        $feed = new Feed('https://example.com/san-thread-feed.xml');
-        $feed->setTitle('Seeded');
-        $entityManager->persist($feed);
-        $entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
-        $july1 = new \DateTimeImmutable('2026-07-01T00:00:00Z');
-        $entry = new Entry($feed, 'san-thread-1', 'https://example.com/1', 'Post', $july1, $july1);
-        $entityManager->persist($entry);
+        $entityManager = $this->entityManager();
+        $entry = $this->persistSubscribedEntry($user, 'san-thread-1');
         $entityManager->persist(new ThreadPost($entry, 1, new ThreadPostContent(
             'https://x.example/2',
             null,
@@ -1387,12 +1385,8 @@ final class EntryControllerTest extends ApiTestCase
         $client->request('GET', '/api/entries', server: $headers);
 
         self::assertResponseIsSuccessful();
+        /** @var array{entries: list<array{thread: list<array{html: string}>}>} $body */
         $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        self::assertIsArray($body);
-        self::assertIsArray($body['entries']);
-        self::assertIsArray($body['entries'][0]);
-        self::assertIsArray($body['entries'][0]['thread']);
-        self::assertIsArray($body['entries'][0]['thread'][0]);
         self::assertSame('<p>two</p>', $body['entries'][0]['thread'][0]['html']);
     }
 
@@ -1401,27 +1395,16 @@ final class EntryControllerTest extends ApiTestCase
     {
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser($email);
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-        $feed = new Feed('https://example.com/' . $email . '.xml');
-        $feed->setTitle('Seeded');
-        $entityManager->persist($feed);
-        $entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
-        $july1 = new \DateTimeImmutable('2026-07-01T00:00:00Z');
-        $entry = new Entry($feed, 'detail-' . $email, 'https://example.com/1', 'Post', $july1, $july1);
-        if ($contentHtml !== null) {
-            $entry->recordText($entry->getText()->withContentHtml($contentHtml));
-        }
-        $entityManager->persist($entry);
-        $entityManager->flush();
+        $entry = $this->persistSubscribedEntry($user, 'detail-' . $email);
+        $entry->recordText($entry->getText()->withContentHtml($contentHtml));
+        $this->entityManager()->flush();
 
         $client->request('GET', '/api/entries/' . $entry->requireId(), server: $headers);
 
         self::assertResponseIsSuccessful();
-        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        self::assertIsArray($body);
-        self::assertIsArray($body['entry']);
         /** @var array{entry: array{contentHtml: string|null}} $body */
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+
         return $body;
     }
 

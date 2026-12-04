@@ -9,7 +9,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 
 /**
- * Sanitizes third-party article HTML before storage, configured in code so tests need no container.
+ * Sanitizes third-party article HTML before storage.
  */
 final readonly class EntrySanitizer
 {

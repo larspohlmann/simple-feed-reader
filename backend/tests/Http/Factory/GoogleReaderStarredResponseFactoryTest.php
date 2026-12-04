@@ -18,40 +18,28 @@ final class GoogleReaderStarredResponseFactoryTest extends TestCase
 {
     public function testServesTheContentSanitized(): void
     {
-        $scope = new SavedListScopeModel(EntryView::Kept, null, null, null, ListOrder::NewestFirst);
-        $response = $this->buildFactory()->stream($scope, $this->batches('<p id="x">kept</p><script>x()</script>'));
-
-        ob_start();
-        $response->sendContent();
-        $body = (string) ob_get_clean();
-
-        $document = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsArray($document);
-        self::assertIsArray($document['items']);
-        self::assertIsArray($document['items'][0]);
-        self::assertIsArray($document['items'][0]['content']);
-        self::assertSame('<p>kept</p>', $document['items'][0]['content']['content']);
+        self::assertSame('<p>kept</p>', $this->exportedContent('<p id="x">kept</p><script>x()</script>'));
     }
 
-    public function testInvalidUtf8InContentIsSubstitutedAndTheDocumentParses(): void
+    public function testAnInvalidUtf8ByteKeepsTheRestOfTheContentAndTheDocumentParses(): void
     {
-        $factory = $this->buildFactory();
+        $content = $this->exportedContent("ok \xB1 end");
+
+        self::assertStringContainsString('ok ', $content);
+        self::assertStringContainsString(' end', $content);
+    }
+
+    private function exportedContent(string $contentHtml): string
+    {
         $scope = new SavedListScopeModel(EntryView::Kept, null, null, null, ListOrder::NewestFirst);
-        $response = $factory->stream($scope, $this->batches("ok \xB1 end"));
+        $response = $this->buildFactory()->stream($scope, $this->batches($contentHtml));
 
         ob_start();
         $response->sendContent();
-        $body = (string) ob_get_clean();
+        /** @var array{items: list<array{content: array{content: string}}>} $document */
+        $document = json_decode((string) ob_get_clean(), true, flags: JSON_THROW_ON_ERROR);
 
-        $document = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsArray($document);
-        self::assertIsArray($document['items']);
-        self::assertIsArray($document['items'][0]);
-        self::assertIsArray($document['items'][0]['content']);
-        $content = $document['items'][0]['content']['content'];
-        self::assertIsString($content);
-        self::assertStringContainsString('ok ', $content);
-        self::assertStringContainsString(' end', $content);
+        return $document['items'][0]['content']['content'];
     }
 
     private function buildFactory(): GoogleReaderStarredResponseFactory
