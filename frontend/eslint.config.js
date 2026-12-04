@@ -19,6 +19,7 @@ const HTML_SINK_MESSAGE = "Render server HTML through [appServerHtml] (#2711).";
 const HTML_SINK_SELECTORS = [
   "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]",
   "CallExpression[callee.property.name='insertAdjacentHTML']",
+  "CallExpression[callee.property.name='setProperty'][arguments.1.value=/^(innerHTML|outerHTML)$/]",
   "Property[key.value=/^\\[(innerHTML|outerHTML)\\]$/]",
 ];
 
@@ -26,7 +27,6 @@ const HTML_SERVER_SINK_FILES = [
   "src/app/shared/server-html/server-html.directive.ts",
   "src/app/reader/article/decorators/code-highlight.ts",
   "src/app/reader/article/post-media/article-post-media.ts",
-  "src/testing/article-host-testing.ts",
 ];
 
 const FEATURE_IMPORTS = {
@@ -156,6 +156,10 @@ module.exports = defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ["src/testing/**/*.ts"],
+    rules: { "no-restricted-syntax": "off" },
   },
   {
     files: HTML_SERVER_SINK_FILES,
