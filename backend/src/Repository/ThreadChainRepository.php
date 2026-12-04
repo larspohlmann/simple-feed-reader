@@ -5,11 +5,22 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Entry;
+use App\Entity\EntryMedia;
 use App\Entity\Feed;
 use App\Service\Social\Social\Model\SelfReplyChainModel;
 use App\Service\Social\Social\Model\ThreadPostModel;
 use Doctrine\ORM\EntityManagerInterface;
 
+/**
+ * @phpstan-type ContinuationRow array{
+ *     id: int,
+ *     parentId: int|string,
+ *     url: ?string,
+ *     publishedAt: ?\DateTimeImmutable,
+ *     contentHtml: ?string,
+ *     media: list<array<string, mixed>>|null,
+ * }
+ */
 final readonly class ThreadChainRepository
 {
     public function __construct(
@@ -27,20 +38,16 @@ final readonly class ThreadChainRepository
     public function findChainsByRootIds(array $rootIds): array
     {
         $chains = $this->findOldestChildChains($rootIds);
-        $continuationIds = array_map(
-            static fn (Entry $continuation): int => $continuation->requireId(),
-            array_merge(...array_values($chains)),
-        );
-        $cards = $this->linkCards->contentsByEntryIds($continuationIds);
+        $cards = $this->linkCards->contentsByEntryIds(array_column(array_merge(...array_values($chains)), 'id'));
 
         return array_map(
             static fn (array $chain): array => array_map(
-                static fn (Entry $continuation): ThreadPostModel => new ThreadPostModel(
-                    $continuation->getUrl(),
-                    $continuation->getPublishedAt(),
-                    $continuation->getText()->getContentHtml() ?? '',
-                    $continuation->getMedia(),
-                    $cards[$continuation->requireId()][0] ?? null,
+                static fn (array $continuation): ThreadPostModel => new ThreadPostModel(
+                    $continuation['url'],
+                    $continuation['publishedAt'],
+                    $continuation['contentHtml'] ?? '',
+                    EntryMedia::readMedia($continuation['media']),
+                    $cards[$continuation['id']][0] ?? null,
                 ),
                 $chain,
             ),
@@ -150,7 +157,7 @@ final readonly class ThreadChainRepository
     /**
      * @param list<int> $rootIds
      *
-     * @return array<int, list<Entry>> by root id
+     * @return array<int, list<ContinuationRow>> by root id
      */
     private function findOldestChildChains(array $rootIds): array
     {
@@ -161,7 +168,7 @@ final readonly class ThreadChainRepository
             foreach ($this->findOldestChildByParentId(array_keys($rootIdsByTipId)) as $parentId => $child) {
                 $rootId = $rootIdsByTipId[$parentId];
                 $chains[$rootId][] = $child;
-                $nextRootIdsByTipId[$child->requireId()] = $rootId;
+                $nextRootIdsByTipId[$child['id']] = $rootId;
             }
             $rootIdsByTipId = $nextRootIdsByTipId;
         }
@@ -172,13 +179,15 @@ final readonly class ThreadChainRepository
     /**
      * @param list<int> $parentIds
      *
-     * @return array<int, Entry> by parent id, the child published first, undated ones last, then the lowest id
+     * @return array<int, ContinuationRow> by parent id, the child published first, undated last, then the lowest id
      */
     private function findOldestChildByParentId(array $parentIds): array
     {
-        /** @var list<array{0: Entry, parentId: int|string}> $rows */
+        /** @var list<ContinuationRow> $rows */
         $rows = $this->entityManager->createQueryBuilder()
-            ->select('e', 'IDENTITY(e.parent) AS parentId')
+            ->select('e.id AS id', 'IDENTITY(e.parent) AS parentId', 'e.location.url AS url')
+            ->addSelect('e.dates.publishedAt AS publishedAt', 'e.text.contentHtml AS contentHtml')
+            ->addSelect('e.mediaSet.media AS media')
             ->addSelect('CASE WHEN e.dates.publishedAt IS NULL THEN 1 ELSE 0 END AS HIDDEN undated')
             ->from(Entry::class, 'e')
             ->where('e.parent IN (:parents)')
@@ -187,11 +196,11 @@ final readonly class ThreadChainRepository
             ->addOrderBy('e.id', 'ASC')
             ->setParameter('parents', $parentIds)
             ->getQuery()
-            ->getResult();
+            ->getArrayResult();
 
         $oldest = [];
         foreach ($rows as $row) {
-            $oldest[(int) $row['parentId']] ??= $row[0];
+            $oldest[(int) $row['parentId']] ??= $row;
         }
 
         return $oldest;

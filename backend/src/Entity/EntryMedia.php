@@ -91,7 +91,17 @@ final class EntryMedia
     /** @return list<EntryMedium> */
     public function getMedia(): array
     {
-        return StoredList::read($this->media, EntryMedium::isComplete(...), EntryMedium::fromStored(...));
+        return self::readMedia($this->media);
+    }
+
+    /**
+     * @param list<array<string, mixed>>|null $stored
+     *
+     * @return list<EntryMedium>
+     */
+    public static function readMedia(?array $stored): array
+    {
+        return StoredList::read($stored, EntryMedium::isComplete(...), EntryMedium::fromStored(...));
     }
 
     /** @return list<EntryAttachment> */
