@@ -81,16 +81,12 @@ final class IngestedEntryFactoryTest extends TestCase
         self::assertSame('2026-09-21 12:00:00', $entry->getEffectiveDate()->format('Y-m-d H:i:s'));
     }
 
-    public function testAReplyKeepsItsParent(): void
+    public function testAParsedParentAddressIsNeverStored(): void
     {
-        $parsed = self::item()->withReplyParent('https://mastodon.example/@bob/100');
+        $entry = $this->createFrom(self::item()->withParentUrl('https://mastodon.example/@bob/100'));
 
-        self::assertSame('https://mastodon.example/@bob/100', $this->createFrom($parsed)->getDiscussion()->replyParent);
-    }
-
-    public function testAnItemThatAnswersNoneKeepsNoParent(): void
-    {
-        self::assertNull($this->createFrom(self::item())->getDiscussion()->replyParent);
+        self::assertNull($entry->getParent());
+        self::assertNull($entry->getDiscussion()->replyParent);
     }
 
     private static function item(): ParsedEntryModel

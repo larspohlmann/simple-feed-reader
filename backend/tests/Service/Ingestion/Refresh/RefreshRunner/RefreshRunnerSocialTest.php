@@ -158,7 +158,7 @@ final class RefreshRunnerSocialTest extends DbTestCase
         ]);
         $failing = new FlushFailingEntityManager(
             $this->entityManager,
-            failingFlush: 2,
+            failingFlush: 3,
             thrown: DuplicateKeyViolation::exception(),
         );
 
@@ -220,7 +220,7 @@ final class RefreshRunnerSocialTest extends DbTestCase
         ]);
         $failing = new FlushFailingEntityManager(
             $this->entityManager,
-            failingFlush: 2,
+            failingFlush: 3,
             thrown: DuplicateKeyViolation::exception(),
         );
 

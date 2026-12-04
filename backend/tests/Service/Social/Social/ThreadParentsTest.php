@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\Feed;
 use App\Enum\ShareKind;
+use App\Repository\EntryRepository;
 use App\Repository\ThreadChainRepository;
 use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Foundation\Url\UrlNormalizer;
@@ -202,6 +203,14 @@ final class ThreadParentsTest extends DbTestCase
         $threadChains = self::getContainer()->get(ThreadChainRepository::class);
         self::assertInstanceOf(ThreadChainRepository::class, $threadChains);
 
-        return new ThreadParents($threadChains, new UrlNormalizer(), EntryIndexers::with($this->searchIndex));
+        $entries = $this->entityManager->getRepository(Entry::class);
+        self::assertInstanceOf(EntryRepository::class, $entries);
+
+        return new ThreadParents(
+            $threadChains,
+            new UrlNormalizer(),
+            EntryIndexers::with($this->searchIndex),
+            $entries,
+        );
     }
 }

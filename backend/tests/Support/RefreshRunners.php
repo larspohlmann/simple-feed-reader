@@ -66,7 +66,6 @@ final readonly class RefreshRunners
                 $entityManager,
                 $clock,
                 self::bodyParser($container),
-                FeedOutcomePersisters::timelineSelfThreads($container),
             ),
             $entityManager,
             new LockFactory(new InMemoryStore()),

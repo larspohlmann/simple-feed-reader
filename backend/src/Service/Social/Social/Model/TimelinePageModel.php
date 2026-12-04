@@ -14,10 +14,8 @@ final readonly class TimelinePageModel
         public ParsedFeedModel $parsed,
         public KnownSharesModel $knownShares,
         public ?string $newestId,
-        /** @var list<TimelineSelfReplyModel> */
-        public array $selfReplies = [],
         /** @var array<string, string> the answering server's id of each reply's parent the page lacks, by entry guid */
-        public array $unresolvedReplyParents = [],
+        public array $unresolvedParentIds = [],
     ) {
     }
 
@@ -31,38 +29,31 @@ final readonly class TimelinePageModel
         return new self(new ParsedFeedModel(null, null, null, null, $entries), $knownShares, $newestId);
     }
 
-    /** @param list<TimelineSelfReplyModel> $selfReplies */
+    /** @param array<string, string> $unresolvedParentIds */
     #[\NoDiscard]
-    public function withSelfReplies(array $selfReplies): self
+    public function withUnresolvedParentIds(array $unresolvedParentIds): self
     {
-        return clone($this, ['selfReplies' => $selfReplies]);
-    }
-
-    /** @param array<string, string> $unresolvedReplyParents */
-    #[\NoDiscard]
-    public function withUnresolvedReplyParents(array $unresolvedReplyParents): self
-    {
-        return clone($this, ['unresolvedReplyParents' => $unresolvedReplyParents]);
+        return clone($this, ['unresolvedParentIds' => $unresolvedParentIds]);
     }
 
     /**
-     * Each entry named keeps its parent's web address in place of the server's id, and is resolved.
+     * Each entry named gains its parent's web address, and is resolved.
      *
-     * @param array<string, string> $replyParents by entry guid
+     * @param array<string, string> $parentUrls by entry guid
      */
     #[\NoDiscard]
-    public function withReplyParents(array $replyParents): self
+    public function withParentUrls(array $parentUrls): self
     {
         $entries = array_map(
-            static fn (ParsedEntryModel $entry): ParsedEntryModel => isset($replyParents[$entry->guid])
-                ? $entry->withReplyParent($replyParents[$entry->guid])
+            static fn (ParsedEntryModel $entry): ParsedEntryModel => isset($parentUrls[$entry->guid])
+                ? $entry->withParentUrl($parentUrls[$entry->guid])
                 : $entry,
             $this->parsed->entries,
         );
 
         return clone($this, [
             'parsed' => $this->parsed->withEntries($entries),
-            'unresolvedReplyParents' => array_diff_key($this->unresolvedReplyParents, $replyParents),
+            'unresolvedParentIds' => array_diff_key($this->unresolvedParentIds, $parentUrls),
         ]);
     }
 }

@@ -49,6 +49,13 @@ final readonly class KnownSharesModel
         return new self([], $cardsByGuid, $quotesByGuid, array_fill_keys($repliedGuids, true));
     }
 
+    /** @param list<string> $guids the posts whose replies are known already */
+    #[\NoDiscard]
+    public function withoutRepliesFor(array $guids): self
+    {
+        return clone($this, ['repliedGuids' => array_diff_key($this->repliedGuids, array_flip($guids))]);
+    }
+
     public function hasRepliesFor(string $guid): bool
     {
         return isset($this->repliedGuids[$guid]);

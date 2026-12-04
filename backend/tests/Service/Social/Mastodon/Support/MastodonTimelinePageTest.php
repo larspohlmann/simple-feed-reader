@@ -6,13 +6,12 @@ namespace App\Tests\Service\Social\Mastodon\Support;
 
 use App\Entity\LinkCardContent;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
-use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Parser\Model\ParsedMediumModel;
 use App\Service\Ingestion\Parser\Model\VisualMediaKind;
 use App\Service\Ingestion\Parser\Support\EntryTitle;
 use App\Service\Outbound\Image\Model\DeclaredImageModel;
 use App\Service\Social\Mastodon\Support\MastodonTimelinePage;
-use App\Service\Social\Social\Model\TimelineSelfReplyModel;
+use App\Service\Social\Social\Model\TimelinePageModel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -402,7 +401,7 @@ final class MastodonTimelinePageTest extends TestCase
         self::assertSame(6, $page->parsed->entries[0]->discussionCounts->likeCount);
     }
 
-    public function testAThreadOnThePageFoldsIntoItsRoot(): void
+    public function testAThreadOnThePageStaysEntriesEachNamingItsParent(): void
     {
         $root = self::timelineStatus([
             'id' => '100',
@@ -414,70 +413,18 @@ final class MastodonTimelinePageTest extends TestCase
 
         $page = MastodonTimelinePage::fromStatuses([$second, $first, $root]);
 
-        self::assertSame(['https://mastodon.example/users/bob/statuses/100'], array_map(
-            static fn (ParsedEntryModel $entry): string => $entry->guid,
-            $page->parsed->entries,
-        ));
         self::assertSame(
             [
-                ['https://mastodon.example/users/bob/statuses/100', 'https://mastodon.example/@bob/101'],
-                ['https://mastodon.example/users/bob/statuses/100', 'https://mastodon.example/@bob/100'],
+                'https://mastodon.example/users/bob/statuses/102' => 'https://mastodon.example/@bob/101',
+                'https://mastodon.example/users/bob/statuses/101' => 'https://mastodon.example/@bob/100',
+                'https://mastodon.example/users/bob/statuses/100' => null,
             ],
-            array_map(
-                static fn (TimelineSelfReplyModel $reply): array => [$reply->rootGuid, $reply->parentUrl],
-                $page->selfReplies,
-            ),
+            self::parentUrlsOf($page),
         );
+        self::assertSame([], $page->unresolvedParentIds);
     }
 
-    public function testASelfReplyWhoseParentIsNotOnThePageStaysAnEntry(): void
-    {
-        $page = MastodonTimelinePage::fromStatuses([self::selfReply('101', '99')]);
-
-        self::assertCount(1, $page->parsed->entries);
-        self::assertSame([], $page->selfReplies);
-    }
-
-    public function testAReplyToSomeoneElseStaysAnEntry(): void
-    {
-        $root = self::timelineStatus(['id' => '100']);
-        $reply = self::timelineStatus([
-            'id' => '101',
-            'uri' => 'https://mastodon.example/users/bob/statuses/101',
-            'in_reply_to_id' => '100',
-            'in_reply_to_account_id' => '8',
-        ]);
-
-        self::assertSame([], MastodonTimelinePage::fromStatuses([$reply, $root])->selfReplies);
-    }
-
-    public function testAStatusRepliedToItselfStaysAnEntry(): void
-    {
-        $page = MastodonTimelinePage::fromStatuses([self::selfReply('101', '101')]);
-
-        self::assertCount(1, $page->parsed->entries);
-        self::assertSame([], $page->selfReplies);
-    }
-
-    public function testStatusesRepliedToEachOtherStayEntries(): void
-    {
-        $page = MastodonTimelinePage::fromStatuses([self::selfReply('101', '102'), self::selfReply('102', '101')]);
-
-        self::assertCount(2, $page->parsed->entries);
-        self::assertSame([], $page->selfReplies);
-    }
-
-    public function testASelfReplyUnderARootThatRepliesToSomeoneElseStaysAnEntry(): void
-    {
-        $root = self::timelineStatus(['id' => '100', 'in_reply_to_id' => '50', 'in_reply_to_account_id' => '8']);
-
-        $page = MastodonTimelinePage::fromStatuses([self::selfReply('101', '100'), $root]);
-
-        self::assertCount(2, $page->parsed->entries);
-        self::assertSame([], $page->selfReplies);
-    }
-
-    public function testAReplyWhoseParentIsOnThePageNamesTheParentsWebAddress(): void
+    public function testAReplyToSomeoneElseIsListedNamingItsParent(): void
     {
         $root = self::timelineStatus(['id' => '100', 'url' => 'https://mastodon.example/@bob/100']);
         $reply = self::timelineStatus([
@@ -489,27 +436,65 @@ final class MastodonTimelinePageTest extends TestCase
 
         $page = MastodonTimelinePage::fromStatuses([$reply, $root]);
 
-        self::assertSame('https://mastodon.example/@bob/100', $page->parsed->entries[0]->discussion->replyParent);
-        self::assertSame([], $page->unresolvedReplyParents);
+        self::assertCount(2, $page->parsed->entries);
+        self::assertSame('https://mastodon.example/@bob/100', $page->parsed->entries[0]->parentUrl);
+        self::assertSame([], $page->unresolvedParentIds);
     }
 
-    public function testAReplyWhoseParentIsOffThePageKeepsTheServersIdAndIsLeftToResolve(): void
+    public function testAStatusRepliedToItselfIsListedNamingItself(): void
+    {
+        $page = MastodonTimelinePage::fromStatuses([self::selfReply('101', '101')]);
+
+        self::assertCount(1, $page->parsed->entries);
+        self::assertSame('https://mastodon.example/@bob/101', $page->parsed->entries[0]->parentUrl);
+    }
+
+    public function testStatusesRepliedToEachOtherAreBothListed(): void
+    {
+        $page = MastodonTimelinePage::fromStatuses([self::selfReply('101', '102'), self::selfReply('102', '101')]);
+
+        self::assertSame(
+            [
+                'https://mastodon.example/users/bob/statuses/101' => 'https://mastodon.example/@bob/102',
+                'https://mastodon.example/users/bob/statuses/102' => 'https://mastodon.example/@bob/101',
+            ],
+            self::parentUrlsOf($page),
+        );
+    }
+
+    public function testASelfReplyUnderARootThatRepliesToSomeoneElseNamesThatRoot(): void
+    {
+        $root = self::timelineStatus([
+            'id' => '100',
+            'url' => 'https://mastodon.example/@bob/100',
+            'in_reply_to_id' => '50',
+            'in_reply_to_account_id' => '8',
+        ]);
+
+        $page = MastodonTimelinePage::fromStatuses([self::selfReply('101', '100'), $root]);
+
+        self::assertSame('https://mastodon.example/@bob/100', $page->parsed->entries[0]->parentUrl);
+        self::assertSame([self::URI => '50'], $page->unresolvedParentIds);
+    }
+
+    public function testAReplyWhoseParentIsOffThePageNamesNoParentAndLeavesTheServersIdToResolve(): void
     {
         $page = MastodonTimelinePage::fromStatuses([self::selfReply('101', '99')]);
 
-        self::assertSame('99', $page->parsed->entries[0]->discussion->replyParent);
-        self::assertSame(['https://mastodon.example/users/bob/statuses/101' => '99'], $page->unresolvedReplyParents);
+        self::assertCount(1, $page->parsed->entries);
+        self::assertNull($page->parsed->entries[0]->parentUrl);
+        self::assertSame(['https://mastodon.example/users/bob/statuses/101' => '99'], $page->unresolvedParentIds);
     }
 
     public function testAStatusThatAnswersNoneNamesNoParent(): void
     {
         $page = MastodonTimelinePage::fromStatuses([self::timelineStatus()]);
 
-        self::assertNull($page->parsed->entries[0]->discussion->replyParent);
-        self::assertSame([], $page->unresolvedReplyParents);
+        self::assertNull($page->parsed->entries[0]->parentUrl);
+        self::assertSame([], $page->unresolvedParentIds);
     }
 
-    public function testABoostOfAReplyNamesTheOriginalsParent(): void
+    public function testABoostOfAReplyNamesNoParentAndLeavesNoneToResolve(): void
     {
         $boost = self::timelineStatus([
             'id' => '103',
@@ -519,12 +504,13 @@ final class MastodonTimelinePageTest extends TestCase
             'reblog' => self::selfReplyFields('101', '99'),
         ]);
 
-        $entry = MastodonTimelinePage::fromStatuses([$boost])->parsed->entries[0];
+        $page = MastodonTimelinePage::fromStatuses([$boost]);
 
-        self::assertSame('99', $entry->discussion->replyParent);
+        self::assertNull($page->parsed->entries[0]->parentUrl);
+        self::assertSame([], $page->unresolvedParentIds);
     }
 
-    public function testABoostedSelfReplyStaysAnEntry(): void
+    public function testABoostedSelfReplyWhoseParentIsOnThePageNamesNoParent(): void
     {
         $boost = self::timelineStatus([
             'id' => '103',
@@ -536,11 +522,10 @@ final class MastodonTimelinePageTest extends TestCase
 
         $page = MastodonTimelinePage::fromStatuses([$boost, self::timelineStatus(['id' => '100'])]);
 
-        self::assertCount(2, $page->parsed->entries);
-        self::assertSame([], $page->selfReplies);
+        self::assertSame([null, null], array_values(self::parentUrlsOf($page)));
     }
 
-    public function testASelfRepliesCardIsStillKnown(): void
+    public function testASelfRepliesCardIsKnown(): void
     {
         $withCard = self::timelineStatus(
             ['card' => ['url' => 'https://example.com/story', 'title' => 'The story']]
@@ -549,7 +534,6 @@ final class MastodonTimelinePageTest extends TestCase
 
         $page = MastodonTimelinePage::fromStatuses([$withCard, self::timelineStatus(['id' => '100'])]);
 
-        self::assertCount(1, $page->selfReplies);
         self::assertInstanceOf(
             LinkCardContent::class,
             $page->knownShares->findLinkCard('https://mastodon.example/users/bob/statuses/101'),
@@ -624,6 +608,17 @@ final class MastodonTimelinePageTest extends TestCase
             'replies_count' => 0,
             'reblog' => self::statusFields(['replies_count' => $replies]),
         ]);
+    }
+
+    /** @return array<string, ?string> by entry guid */
+    private static function parentUrlsOf(TimelinePageModel $page): array
+    {
+        $parentUrls = [];
+        foreach ($page->parsed->entries as $entry) {
+            $parentUrls[$entry->guid] = $entry->parentUrl;
+        }
+
+        return $parentUrls;
     }
 
     private static function selfReply(string $id, string $parentId): JsonNodeModel

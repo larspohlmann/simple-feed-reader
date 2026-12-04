@@ -7,16 +7,22 @@ namespace App\Tests\Service\Ingestion\Refresh;
 use App\Entity\Entry;
 use App\Entity\EntryGuid;
 use App\Entity\Feed;
+use App\Entity\LinkCardContent;
 use App\Entity\ShareEnrichment;
-use App\Entity\ThreadPost;
+use App\Entity\Subscription;
+use App\Entity\User;
 use App\Enum\ShareKind;
 use App\Enum\SourceFormat;
-use App\Repository\ThreadPostRepository;
+use App\Http\EntryJson;
+use App\Repository\EntryListRepository;
+use App\Repository\EntryListRow;
+use App\Repository\EntryQuery;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Ingestion\Parser\Model\ParsedFeedModel;
 use App\Service\Ingestion\Refresh\FeedBodyParser;
 use App\Service\Ingestion\Refresh\FeedOutcomePersister;
 use App\Service\Ingestion\Refresh\Model\FeedOutcome;
+use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
@@ -24,7 +30,7 @@ use App\Service\Social\Bluesky\Support\BlueskyTimelinePage;
 use App\Service\Social\BlueskyPost\AppViewClient;
 use App\Service\Social\BlueskyPost\Support\AtPostUri;
 use App\Service\Social\Completion\Model\KnownSharesModel;
-use App\Service\Social\Social\Model\ThreadPostModel;
+use App\Service\Social\Mastodon\Support\MastodonTimelinePage;
 use App\Service\Social\Social\Model\TimelinePageModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\Bluesky;
@@ -38,6 +44,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 
+/** @phpstan-import-type CompletedEntryRow from EntryJson */
 final class FeedOutcomePersisterTimelineTest extends DbTestCase
 {
     use ReadsFixtures;
@@ -51,10 +58,16 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
     private const string ROOT = 'at://did:plc:bob/app.bsky.feed.post/3root';
     private const string REPLY_ONE = 'at://did:plc:bob/app.bsky.feed.post/3replyone';
     private const string REPLY_TWO = 'at://did:plc:bob/app.bsky.feed.post/3replytwo';
+    private const string REPLY_THREE = 'at://did:plc:bob/app.bsky.feed.post/3replythree';
+    private const string REPLY_FOUR = 'at://did:plc:bob/app.bsky.feed.post/3replyfour';
+    private const string REPLY_FIVE = 'at://did:plc:bob/app.bsky.feed.post/3replyfive';
     private const array POSTED_AT = [
         self::ROOT => '2026-10-10T16:00:00Z',
         self::REPLY_ONE => '2026-10-10T16:01:00Z',
         self::REPLY_TWO => '2026-10-10T16:02:00Z',
+        self::REPLY_THREE => '2026-10-10T16:03:00Z',
+        self::REPLY_FOUR => '2026-10-10T16:04:00Z',
+        self::REPLY_FIVE => '2026-10-10T16:05:00Z',
     ];
 
     private MockClock $clock;
@@ -111,18 +124,48 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
         }
     }
 
-    public function testARootAndItsRepliesOnOnePageBecomeOneThreadedEntry(): void
+    public function testAPageThreadIsStoredAsLinkedEntries(): void
     {
         $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
 
         $result = $this->persister()->storeTimeline($feed, $this->wholeThread(), $this->clock->now());
 
         self::assertSame(1, $result->entriesCreated);
-        self::assertSame([self::ROOT], $this->guidsOf($feed));
         self::assertSame(
-            [self::webUrl(self::REPLY_ONE) => 1, self::webUrl(self::REPLY_TWO) => 2],
-            $this->positionsOf($feed),
+            [self::REPLY_ONE => self::ROOT, self::REPLY_TWO => self::REPLY_ONE, self::ROOT => null],
+            $this->parentsOf($feed),
         );
+        self::assertSame(
+            [[[self::webUrl(self::REPLY_ONE), self::webUrl(self::REPLY_TWO)], 3]],
+            $this->listedThreadsOf($feed),
+        );
+    }
+
+    public function testAMastodonPageThreadIsListedWithEachPostsContent(): void
+    {
+        $feed = $this->feed('social:mastodon:1:home', SourceFormat::MASTODON_API);
+
+        $result = $this->persister()->storeTimeline($feed, MastodonTimelinePage::fromStatuses([
+            self::mastodonStatus('102', '101'),
+            self::mastodonStatus('101', '100'),
+            self::mastodonStatus('100'),
+        ]), $this->clock->now());
+
+        self::assertSame(1, $result->entriesCreated);
+        self::assertSame([['<p>Status 101</p>', '<p>Status 102</p>']], $this->listedThreadHtmlOf($feed));
+    }
+
+    public function testOfTwoRepliesToTheSamePostTheOlderIsListed(): void
+    {
+        $feed = $this->feed('social:mastodon:1:home', SourceFormat::MASTODON_API);
+
+        $this->persister()->storeTimeline($feed, MastodonTimelinePage::fromStatuses([
+            self::mastodonStatus('102', '100'),
+            self::mastodonStatus('101', '100'),
+            self::mastodonStatus('100'),
+        ]), $this->clock->now());
+
+        self::assertSame([['<p>Status 101</p>']], $this->listedThreadHtmlOf($feed));
     }
 
     public function testARootWhoseRepliesAreNotOnThePageIsHandedToTheSelfThreadPass(): void
@@ -138,42 +181,58 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
         }
     }
 
-    public function testARootWhoseRepliesFoldFromThePageIsNotReadAgain(): void
+    public function testAThreadLinkedFromThePageIsNotReadAgain(): void
     {
         $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
 
         $this->persister()->storeTimeline($feed, self::page([
             self::item(self::REPLY_TWO, self::ROOT, self::REPLY_ONE),
-            self::item(self::REPLY_ONE, self::ROOT, self::ROOT),
+            JsonNodeModel::fromValue(self::itemFields(self::REPLY_ONE, self::ROOT, self::ROOT, 1)),
             JsonNodeModel::fromValue(self::itemFields(self::ROOT, null, null, 2)),
         ]), $this->clock->now());
 
         self::assertSame([], $this->threadSource->calls);
         self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count());
         self::assertSame(
-            [self::webUrl(self::REPLY_ONE) => 1, self::webUrl(self::REPLY_TWO) => 2],
-            $this->positionsOf($feed),
+            [self::REPLY_ONE => self::ROOT, self::REPLY_TWO => self::REPLY_ONE, self::ROOT => null],
+            $this->parentsOf($feed),
         );
     }
 
-    public function testRepliesInALaterRefreshFoldIntoTheStoredRoot(): void
+    public function testAContinuationWhoseRepliesAreOffThePageIsNotReadForAThreadOfItsOwn(): void
+    {
+        $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
+
+        $this->persister()->storeTimeline($feed, self::page([
+            JsonNodeModel::fromValue(self::itemFields(self::REPLY_ONE, self::ROOT, self::ROOT, 1)),
+            JsonNodeModel::fromValue(self::itemFields(self::ROOT, null, null, 2)),
+        ]), $this->clock->now());
+
+        self::assertSame([], $this->threadSource->calls);
+        self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count());
+    }
+
+    public function testAReplyToAStoredRootIsLinkedOnALaterPage(): void
     {
         $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
         $persister = $this->persister();
 
         $persister->storeTimeline($feed, self::page([self::item(self::ROOT)]), $this->clock->now());
-        $persister->storeTimeline($feed, self::page([
+        $result = $persister->storeTimeline($feed, self::page([
             self::item(self::REPLY_ONE, self::ROOT, self::ROOT),
             self::item(self::ROOT),
         ]), $this->clock->now());
         $persister->storeTimeline($feed, $this->wholeThread(), $this->clock->now());
 
-        self::assertSame([self::ROOT], $this->guidsOf($feed));
+        self::assertSame(0, $result->entriesCreated);
         self::assertSame(
-            [self::webUrl(self::REPLY_ONE) => 1, self::webUrl(self::REPLY_TWO) => 2],
-            $this->positionsOf($feed),
+            [self::REPLY_ONE => self::ROOT, self::REPLY_TWO => self::REPLY_ONE, self::ROOT => null],
+            $this->parentsOf($feed),
         );
-        self::assertSame(2, $this->entityManager->getRepository(ThreadPost::class)->count());
+        self::assertSame(
+            [[[self::webUrl(self::REPLY_ONE), self::webUrl(self::REPLY_TWO)], 3]],
+            $this->listedThreadsOf($feed),
+        );
     }
 
     public function testASelfReplyWhoseRootIsNotStoredStaysItsOwnEntry(): void
@@ -187,8 +246,7 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
         );
 
         self::assertSame(1, $result->entriesCreated);
-        self::assertSame([self::REPLY_ONE], $this->guidsOf($feed));
-        self::assertSame(0, $this->entityManager->getRepository(ThreadPost::class)->count());
+        self::assertSame([self::REPLY_ONE => null], $this->parentsOf($feed));
     }
 
     public function testALaggingPageServingADeletedReplyWithoutItsRootStoresNothing(): void
@@ -204,27 +262,51 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
         );
 
         self::assertSame(0, $result->entriesCreated);
-        self::assertSame([], $this->guidsOf($feed));
+        self::assertSame([], $this->parentsOf($feed));
     }
 
-    public function testASelfReplyAlreadyStoredAsAnEntryIsLeftAlone(): void
+    public function testARedeliveredStoredReplyIsLinkedToItsParent(): void
     {
         $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
         $persister = $this->persister();
-        $plainReply = self::page([self::item(self::REPLY_ONE)])->parsed->entries;
-        $persister->storeTimeline(
-            $feed,
-            TimelinePageModel::fromEntries($plainReply, KnownSharesModel::none(), null),
-            $this->clock->now(),
-        );
+        $persister->storeTimeline($feed, self::page([self::item(self::REPLY_ONE)]), $this->clock->now());
 
         $persister->storeTimeline($feed, $this->wholeThread(), $this->clock->now());
 
-        self::assertSame([self::REPLY_ONE, self::REPLY_TWO, self::ROOT], $this->guidsOf($feed));
-        self::assertSame(0, $this->entityManager->getRepository(ThreadPost::class)->count());
+        self::assertSame(
+            [self::REPLY_ONE => self::ROOT, self::REPLY_TWO => self::REPLY_ONE, self::ROOT => null],
+            $this->parentsOf($feed),
+        );
+        self::assertSame(
+            [[[self::webUrl(self::REPLY_ONE), self::webUrl(self::REPLY_TWO)], 3]],
+            $this->listedThreadsOf($feed),
+        );
     }
 
-    public function testASelfRepliesLinkCardSurvivesTheRootsShareSettling(): void
+    public function testAFifthContinuationIsStoredButNotRendered(): void
+    {
+        $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
+
+        $this->persister()->storeTimeline($feed, self::page([
+            self::item(self::REPLY_FIVE, self::ROOT, self::REPLY_FOUR),
+            self::item(self::REPLY_FOUR, self::ROOT, self::REPLY_THREE),
+            self::item(self::REPLY_THREE, self::ROOT, self::REPLY_TWO),
+            self::item(self::REPLY_TWO, self::ROOT, self::REPLY_ONE),
+            self::item(self::REPLY_ONE, self::ROOT, self::ROOT),
+            self::item(self::ROOT),
+        ]), $this->clock->now());
+
+        self::assertCount(6, $this->parentsOf($feed));
+        self::assertSame(
+            [[
+                array_map(self::webUrl(...), [self::REPLY_ONE, self::REPLY_TWO, self::REPLY_THREE, self::REPLY_FOUR]),
+                6,
+            ]],
+            $this->listedThreadsOf($feed),
+        );
+    }
+
+    public function testAContinuationsCardIsItsOwnAndRaisesTheRoot(): void
     {
         $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
         $linkEmbed = ['post' => ['embed' => [
@@ -232,17 +314,17 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
             'external' => ['uri' => 'https://example.com/story', 'title' => 'The story', 'description' => 'What.'],
         ]]];
 
-        $replyWithCard = array_replace_recursive(self::itemFields(self::REPLY_ONE, self::ROOT, self::ROOT), $linkEmbed);
+        $replyFields = self::itemFields(self::REPLY_ONE, self::ROOT, self::ROOT);
+        $replyWithCard = array_replace_recursive($replyFields, $linkEmbed);
 
         $this->persister()->storeTimeline($feed, self::page([
             JsonNodeModel::fromValue($replyWithCard),
             self::item(self::ROOT),
         ]), $this->clock->now());
 
-        self::assertSame(ShareKind::Link, $this->rootOf($feed)->getShareKind());
-        $posts = $this->threadPostsOf($feed);
-        self::assertCount(1, $posts);
-        self::assertNotNull($posts[0]->linkCard);
+        self::assertSame(ShareKind::Link, $this->entryOf($feed, self::ROOT)->getShareKind());
+        self::assertSame(['https://example.com/story'], $this->cardUrlsOf($feed, self::REPLY_ONE));
+        self::assertSame([], $this->cardUrlsOf($feed, self::ROOT));
     }
 
     public function testAStoredFailureBacksTheFeedOffAndKeepsTheMessage(): void
@@ -326,10 +408,14 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
         ?int $replyCount = null,
     ): array {
         $author = ['did' => self::BOB, 'viewer' => ['following' => 'at://did:plc:alice/app.bsky.graph.follow/1']];
-        $reply = $replyRoot === null || $replyParent === null ? [] : ['reply' => [
+        $isReply = $replyRoot !== null && $replyParent !== null;
+        $reply = $isReply ? ['reply' => [
             'root' => ['uri' => $replyRoot, 'author' => $author],
             'parent' => ['uri' => $replyParent, 'author' => $author],
-        ]];
+        ]] : [];
+        $recordReply = $isReply
+            ? ['reply' => ['root' => ['uri' => $replyRoot], 'parent' => ['uri' => $replyParent]]]
+            : [];
 
         return $reply + [
             'post' => [
@@ -339,10 +425,33 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
                     '$type' => 'app.bsky.feed.post',
                     'text' => 'Post ' . $uri,
                     'createdAt' => self::POSTED_AT[$uri],
-                ],
+                ] + $recordReply,
                 'indexedAt' => self::POSTED_AT[$uri],
             ] + ($replyCount === null ? [] : ['replyCount' => $replyCount]),
         ];
+    }
+
+    private static function mastodonStatus(string $id, ?string $parentId = null): JsonNodeModel
+    {
+        return JsonNodeModel::fromValue([
+            'id' => $id,
+            'uri' => 'https://mastodon.example/users/bob/statuses/' . $id,
+            'url' => 'https://mastodon.example/@bob/' . $id,
+            'created_at' => sprintf('2026-10-10T16:%02d:00.000Z', (int) $id - 100),
+            'content' => '<p>Status ' . $id . '</p>',
+            'spoiler_text' => '',
+            'in_reply_to_id' => $parentId,
+            'in_reply_to_account_id' => $parentId === null ? null : '7',
+            'account' => [
+                'id' => '7',
+                'acct' => 'bob',
+                'display_name' => 'Bob',
+                'url' => 'https://mastodon.example/@bob',
+            ],
+            'media_attachments' => [],
+            'reblog' => null,
+            'card' => null,
+        ]);
     }
 
     private static function webUrl(string $uri): string
@@ -350,51 +459,79 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
         return (string) AtPostUri::webUrl($uri);
     }
 
-    /** @return list<string> */
-    private function guidsOf(Feed $feed): array
+    /** @return array<string, ?string> each entry's parent guid, by guid */
+    private function parentsOf(Feed $feed): array
     {
-        $guids = array_map(
-            static fn (Entry $entry): string => $entry->getGuid(),
-            $this->entityManager->getRepository(Entry::class)->findBy(['feed' => $feed]),
+        $parents = [];
+        foreach ($this->entityManager->getRepository(Entry::class)->findBy(['feed' => $feed]) as $entry) {
+            $parents[$entry->getGuid()] = $entry->getParent()?->getGuid();
+        }
+        ksort($parents);
+
+        return $parents;
+    }
+
+    /** @return list<array{list<?string>, int}> each listed entry's thread urls and length */
+    private function listedThreadsOf(Feed $feed): array
+    {
+        return array_map(
+            static fn (array $row): array => [
+                array_map(static fn (array $post): ?string => $post['url'], $row['thread']),
+                $row['threadLength'],
+            ],
+            $this->listedRowsOf($feed),
         );
-        sort($guids);
-
-        return $guids;
     }
 
-    /** @return array<string, int> */
-    private function positionsOf(Feed $feed): array
+    /** @return list<list<string>> each listed entry's thread html */
+    private function listedThreadHtmlOf(Feed $feed): array
     {
-        $root = $this->rootOf($feed);
-        $positions = $this->threadPostRepository()->positionsByEntryIds([$root->requireId()])[$root->requireId()] ?? [];
-        asort($positions);
-
-        return $positions;
+        return array_map(
+            static fn (array $row): array => array_map(
+                static fn (array $post): string => $post['html'],
+                $row['thread'],
+            ),
+            $this->listedRowsOf($feed),
+        );
     }
 
-    private function rootOf(Feed $feed): Entry
+    /** @return list<CompletedEntryRow> */
+    private function listedRowsOf(Feed $feed): array
     {
-        $root = $this->entityManager->getRepository(Entry::class)
-            ->findOneBy(['feed' => $feed, 'guid.value' => self::ROOT]);
-        self::assertInstanceOf(Entry::class, $root);
+        $reader = new User('timeline-reader@example.com', $this->clock->now());
+        $this->entityManager->persist($reader);
+        $this->entityManager->persist(new Subscription($reader, $feed, $this->clock->now()));
+        $this->entityManager->flush();
 
-        return $root;
+        $entryLists = self::getContainer()->get(EntryListRepository::class);
+        $enricher = self::getContainer()->get(EntryListRowEnricher::class);
+        $entryJson = self::getContainer()->get(EntryJson::class);
+        self::assertInstanceOf(EntryListRepository::class, $entryLists);
+        self::assertInstanceOf(EntryListRowEnricher::class, $enricher);
+        self::assertInstanceOf(EntryJson::class, $entryJson);
+        $rows = $entryLists->listForUser(new EntryQuery($reader->requireId()));
+
+        return array_map(
+            static fn (EntryListRow $row): array => $entryJson->completed($row),
+            $enricher->enrich($rows, $reader->requireId()),
+        );
     }
 
-    /** @return list<ThreadPostModel> */
-    private function threadPostsOf(Feed $feed): array
+    private function entryOf(Feed $feed, string $guid): Entry
     {
-        $rootId = $this->rootOf($feed)->requireId();
+        $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $feed, 'guid.value' => $guid]);
+        self::assertInstanceOf(Entry::class, $entry);
 
-        return $this->threadPostRepository()->byEntryIds([$rootId])[$rootId] ?? [];
+        return $entry;
     }
 
-    private function threadPostRepository(): ThreadPostRepository
+    /** @return list<string> */
+    private function cardUrlsOf(Feed $feed, string $guid): array
     {
-        $threadPosts = self::getContainer()->get(ThreadPostRepository::class);
-        self::assertInstanceOf(ThreadPostRepository::class, $threadPosts);
+        $entryId = $this->entryOf($feed, $guid)->requireId();
+        $cards = PostEnrichers::linkCards($this->entityManager)->contentsByEntryIds([$entryId])[$entryId] ?? [];
 
-        return $threadPosts;
+        return array_map(static fn (LinkCardContent $card): string => $card->url, $cards);
     }
 
     private function parsedMotherJones(Feed $rssFeed): ParsedFeedModel

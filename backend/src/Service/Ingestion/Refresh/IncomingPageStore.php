@@ -18,7 +18,7 @@ use App\Service\Ingestion\Refresh\Model\IncomingFeedModel;
 use App\Service\Social\Completion\ShareEnrichmentQueue;
 use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\Model\TimelinePageModel;
-use App\Service\Social\Social\TimelineSelfThreads;
+use App\Service\Social\Social\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Stores a page of a feed's entries, whether a fetched body or a social timeline brought it. */
@@ -31,7 +31,7 @@ final readonly class IncomingPageStore
         private FeedScheduler $scheduler,
         private FeedShareEnrichment $shareEnrichment,
         private ShareEnrichmentQueue $enrichmentQueue,
-        private TimelineSelfThreads $selfThreads,
+        private ThreadParents $threadParents,
         private DeletedPostTombstones $tombstones,
         private ArrivedEntries $arrived,
     ) {
@@ -43,25 +43,34 @@ final readonly class IncomingPageStore
         TimelinePageModel $page,
         FeedIngestContext $context,
     ): FeedRefreshResultModel {
-        $plan = $this->selfThreads->plan($feed, $page);
-
-        return $this->store($feed, new IncomingFeedModel($plan->parsed, $page->knownShares, $plan->threads), $context);
+        return $this->store($feed, new IncomingFeedModel($page->parsed, $page->knownShares), $context);
     }
 
-    /** @throws \DateMalformedStringException */
+    /**
+     * A reply is linked before the shares are queued, so a continuation and a root its page threaded await no thread.
+     *
+     * @throws \DateMalformedStringException
+     */
     public function store(Feed $feed, IncomingFeedModel $incoming, FeedIngestContext $context): FeedRefreshResultModel
     {
         $stored = $this->withoutDeletedPosts($feed, $incoming);
         // A backfilled image is not new content, so it stays out of the count.
         $this->storedEntryRefresher->refreshStoredEntries($feed, $stored->parsed);
         $createdEntries = $this->ingestor->ingest($feed, $stored->parsed, $context);
-        $this->scheduler->recordSuccess($feed, \count($createdEntries));
-        $this->settle($feed, $stored, $createdEntries);
         $this->entityManager->flush();
-        $this->arrived->settle($createdEntries);
+        $linked = $this->threadParents->linkPage($feed, $stored->parsed->entries);
+        $createdRoots = self::collectRoots($createdEntries);
+        $this->scheduler->recordSuccess($feed, \count($createdRoots));
+        $this->enrichmentQueue->queueWithKnownShares(
+            $createdEntries,
+            $stored->knownShares->withoutRepliesFor(self::collectParentGuids($linked)),
+        );
+        $this->threadParents->raiseRootShareKinds($linked);
+        $this->entityManager->flush();
+        $this->arrived->settle($createdRoots);
         $this->shareEnrichment->enrich($feed);
 
-        return FeedRefreshResultModel::fetched(\count($createdEntries));
+        return FeedRefreshResultModel::fetched(\count($createdRoots));
     }
 
     private function withoutDeletedPosts(Feed $feed, IncomingFeedModel $incoming): IncomingFeedModel
@@ -78,13 +87,30 @@ final readonly class IncomingPageStore
     }
 
     /**
-     * Queued first: settling the shares may reset a new root's share kind, which a folded reply's card then raises.
+     * @param list<Entry> $entries
      *
-     * @param list<Entry> $createdEntries persisted, not yet flushed
+     * @return list<Entry>
      */
-    private function settle(Feed $feed, IncomingFeedModel $incoming, array $createdEntries): void
+    private static function collectRoots(array $entries): array
     {
-        $this->enrichmentQueue->queueWithKnownShares($createdEntries, $incoming->knownShares);
-        $this->selfThreads->fold($feed, $incoming->threads, $createdEntries);
+        return array_values(array_filter($entries, static fn (Entry $entry): bool => $entry->getParent() === null));
+    }
+
+    /**
+     * @param list<Entry> $linked
+     *
+     * @return list<string>
+     */
+    private static function collectParentGuids(array $linked): array
+    {
+        $guids = [];
+        foreach ($linked as $entry) {
+            $parent = $entry->getParent();
+            if ($parent !== null) {
+                $guids[] = $parent->getGuid();
+            }
+        }
+
+        return $guids;
     }
 }

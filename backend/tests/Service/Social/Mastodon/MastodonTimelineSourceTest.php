@@ -315,7 +315,7 @@ final class MastodonTimelineSourceTest extends TestCase
         $page = $this->homePageOf($http, [self::selfReplyStatus('101', '99'), self::selfReplyStatus('102', '98')]);
 
         self::assertSame(['https://other.example/@carol/9', 'https://other.example/@carol/8'], self::parentsOf($page));
-        self::assertSame([], $page->unresolvedReplyParents);
+        self::assertSame([], $page->unresolvedParentIds);
         self::assertCount(1, $http->requests);
     }
 
@@ -347,8 +347,8 @@ final class MastodonTimelineSourceTest extends TestCase
 
         $page = $this->homePageOf($http, [self::selfReplyStatus('101', '99'), self::selfReplyStatus('102', '98')]);
 
-        self::assertSame(['99', 'https://other.example/@carol/8'], self::parentsOf($page));
-        self::assertSame(['https://mastodon.example/users/bob/statuses/101' => '99'], $page->unresolvedReplyParents);
+        self::assertSame([null, 'https://other.example/@carol/8'], self::parentsOf($page));
+        self::assertSame(['https://mastodon.example/users/bob/statuses/101' => '99'], $page->unresolvedParentIds);
     }
 
     public function testAThrottledLookupKeepsEveryId(): void
@@ -359,7 +359,8 @@ final class MastodonTimelineSourceTest extends TestCase
 
         $page = $this->homePageOf($http, [self::selfReplyStatus('101', '99')]);
 
-        self::assertSame(['99'], self::parentsOf($page));
+        self::assertSame([null], self::parentsOf($page));
+        self::assertSame(['https://mastodon.example/users/bob/statuses/101' => '99'], $page->unresolvedParentIds);
     }
 
     public function testAParentOnThePageIsNotAskedFor(): void
@@ -368,7 +369,7 @@ final class MastodonTimelineSourceTest extends TestCase
 
         $page = $this->homePageOf($http, [self::selfReplyStatus('101', '100'), self::selfReplyStatus('100', '50')]);
 
-        self::assertSame('https://mastodon.example/@bob/100', $page->parsed->entries[0]->discussion->replyParent);
+        self::assertSame('https://mastodon.example/@bob/100', $page->parsed->entries[0]->parentUrl);
         self::assertSame(['https://mastodon.example/api/v1/statuses?id[]=50'], $http->requestedUrls());
     }
 
@@ -376,7 +377,7 @@ final class MastodonTimelineSourceTest extends TestCase
     private static function parentsOf(TimelinePageModel $page): array
     {
         return array_map(
-            static fn (ParsedEntryModel $entry): ?string => $entry->discussion->replyParent,
+            static fn (ParsedEntryModel $entry): ?string => $entry->parentUrl,
             $page->parsed->entries,
         );
     }

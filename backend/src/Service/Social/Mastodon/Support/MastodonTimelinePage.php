@@ -7,12 +7,10 @@ namespace App\Service\Social\Mastodon\Support;
 use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
-use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Social\Completion\Model\KnownSharesModel;
 use App\Service\Social\Social\Model\TimelinePageModel;
-use App\Service\Social\Social\Model\TimelineSelfReplyModel;
 
-/** A home or list timeline answer as entries; a thread of the author's own replies on the page is handed on. */
+/** A home or list timeline answer as entries, each reply naming its parent; a boost names none, so it stays listed. */
 final class MastodonTimelinePage
 {
     /** @param list<JsonNodeModel> $statuses */
@@ -40,22 +38,20 @@ final class MastodonTimelinePage
      */
     private static function buildPage(array $statuses, \Closure $isShown): TimelinePageModel
     {
-        $byId = self::ownStatusesById($statuses);
         $entries = [];
-        $selfReplies = [];
         $postsByGuid = [];
+        $parentIds = [];
         foreach ($statuses as $status) {
             $entry = $isShown($status) ? MastodonStatusEntry::parse($status) : null;
             if (null === $entry) {
                 continue;
             }
+            $entries[] = $entry;
             $postsByGuid[$entry->guid] = MastodonStatusEntry::resolveOriginal($status);
-            $selfReply = self::detectSelfReply($status, $entry, $byId);
-            if (null === $selfReply) {
-                $entries[] = $entry;
-                continue;
+            $parentId = MastodonStatusEntry::isBoost($status) ? null : $status->string('in_reply_to_id');
+            if (null !== $parentId) {
+                $parentIds[$entry->guid] = $parentId;
             }
-            $selfReplies[] = $selfReply;
         }
 
         return TimelinePageModel::fromEntries(
@@ -63,40 +59,22 @@ final class MastodonTimelinePage
             self::buildKnownShares($postsByGuid),
             self::pickNewestId($statuses),
         )
-            ->withSelfReplies($selfReplies)
-            ->withUnresolvedReplyParents(self::collectReplyParentIds($entries))
-            ->withReplyParents(self::collectParentUrlsOnPage($entries, $byId));
+            ->withUnresolvedParentIds($parentIds)
+            ->withParentUrls(self::collectParentUrlsOnPage($parentIds, self::ownStatusesById($statuses)));
     }
 
     /**
-     * @param list<ParsedEntryModel> $entries
-     *
-     * @return array<string, string> the server's id of each reply's parent, by entry guid
-     */
-    private static function collectReplyParentIds(array $entries): array
-    {
-        $parentIds = [];
-        foreach ($entries as $entry) {
-            if (null !== $entry->discussion->replyParent) {
-                $parentIds[$entry->guid] = $entry->discussion->replyParent;
-            }
-        }
-
-        return $parentIds;
-    }
-
-    /**
-     * @param list<ParsedEntryModel>       $entries
+     * @param array<string, string>        $parentIds by entry guid
      * @param array<string, JsonNodeModel> $byId
      *
      * @return array<string, string> each reply's parent web address, by entry guid, where the page holds the parent
      */
-    private static function collectParentUrlsOnPage(array $entries, array $byId): array
+    private static function collectParentUrlsOnPage(array $parentIds, array $byId): array
     {
         return array_filter(array_map(
             static fn (string $parentId): ?string
                 => isset($byId[$parentId]) ? MastodonStatusUrl::resolveUrl($byId[$parentId]) : null,
-            self::collectReplyParentIds($entries),
+            $parentIds,
         ));
     }
 
@@ -131,57 +109,6 @@ final class MastodonTimelinePage
         }
 
         return false;
-    }
-
-    /** @param array<string, JsonNodeModel> $byId */
-    private static function detectSelfReply(
-        JsonNodeModel $status,
-        ParsedEntryModel $entry,
-        array $byId,
-    ): ?TimelineSelfReplyModel {
-        $parent = self::findOwnParent($status, $byId);
-        if (null === $parent) {
-            return null;
-        }
-        $root = self::findRoot($parent, $byId);
-        $rootUri = $root?->string('uri');
-        $parentUrl = MastodonStatusUrl::resolveUrl($parent);
-        if (null === $root || null === $rootUri || null === $parentUrl || null !== $root->string('in_reply_to_id')) {
-            return null;
-        }
-
-        return new TimelineSelfReplyModel($rootUri, $parentUrl, $entry, $status);
-    }
-
-    /** @param array<string, JsonNodeModel> $byId */
-    private static function findRoot(JsonNodeModel $status, array $byId): ?JsonNodeModel
-    {
-        $visited = [];
-        while (null !== $parent = self::findOwnParent($status, $byId)) {
-            $id = $status->string('id') ?? '';
-            if (isset($visited[$id])) {
-                return null;
-            }
-            $visited[$id] = true;
-            $status = $parent;
-        }
-
-        return $status;
-    }
-
-    /**
-     * The post a status answers when its author answers themself and the post is on the page.
-     *
-     * @param array<string, JsonNodeModel> $byId
-     */
-    private static function findOwnParent(JsonNodeModel $status, array $byId): ?JsonNodeModel
-    {
-        $accountId = $status->node('account')->string('id');
-        if (null === $accountId || $accountId !== $status->string('in_reply_to_account_id')) {
-            return null;
-        }
-
-        return $byId[$status->string('in_reply_to_id') ?? ''] ?? null;
     }
 
     /** @param array<string, JsonNodeModel> $postsByGuid */

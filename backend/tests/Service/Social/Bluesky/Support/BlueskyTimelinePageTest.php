@@ -188,7 +188,6 @@ final class BlueskyTimelinePageTest extends TestCase
         $page = BlueskyTimelinePage::fromItems([self::item(['reply' => $reply])], self::ALICE);
 
         self::assertCount($listed, $page->parsed->entries);
-        self::assertSame([], $page->selfReplies);
     }
 
     /** @return iterable<string, array{array<string, mixed>, int}> */
@@ -232,7 +231,7 @@ final class BlueskyTimelinePageTest extends TestCase
 
         self::assertSame(
             'https://bsky.app/profile/did:plc:bob/post/3parent',
-            BlueskyTimelinePage::fromItems([$item], self::ALICE)->parsed->entries[0]->discussion->replyParent,
+            BlueskyTimelinePage::fromItems([$item], self::ALICE)->parsed->entries[0]->parentUrl,
         );
     }
 
@@ -240,7 +239,7 @@ final class BlueskyTimelinePageTest extends TestCase
     {
         $entry = BlueskyTimelinePage::fromItems([self::item()], self::ALICE)->parsed->entries[0];
 
-        self::assertNull($entry->discussion->replyParent);
+        self::assertNull($entry->parentUrl);
     }
 
     public function testAnItemWithoutAPostUriIsSkipped(): void
@@ -296,56 +295,37 @@ final class BlueskyTimelinePageTest extends TestCase
         yield 'a reply to a deleted post' => [['reply' => ['parent' => ['notFound' => true]]], 0];
     }
 
-    public function testAnAuthorsReplyToTheirOwnThreadIsHandedOnNotListed(): void
+    public function testAnAuthorsReplyToTheirOwnThreadIsListedNamingItsParent(): void
     {
-        $item = self::item(['reply' => self::reply(self::BOB, self::BOB, self::PARENT_URI)]);
+        $item = self::selfReplyItem(self::PARENT_URI);
 
         $page = BlueskyTimelinePage::fromItems([$item], self::ALICE);
 
-        self::assertSame([], $page->parsed->entries);
-        $selfReply = $page->selfReplies[0];
-        self::assertSame(self::ROOT_URI, $selfReply->rootGuid);
-        self::assertSame('https://bsky.app/profile/did:plc:bob/post/3parent', $selfReply->parentUrl);
-        self::assertSame(self::POST_URI, $selfReply->entry->guid);
-        self::assertSame(self::POST_URI, $selfReply->post->string('uri'));
+        self::assertCount(1, $page->parsed->entries);
+        self::assertSame(self::POST_URI, $page->parsed->entries[0]->guid);
+        self::assertSame('https://bsky.app/profile/did:plc:bob/post/3parent', $page->parsed->entries[0]->parentUrl);
         self::assertSame(self::POST_URI, $page->knownShares->findBlueskyPost(self::POST_URI)?->string('uri'));
     }
 
-    public function testTheAuthorsOwnFeedHandsItsSelfRepliesOnToo(): void
+    public function testTheAuthorsOwnFeedListsItsSelfRepliesNamingTheirParentsToo(): void
     {
-        $item = self::item(['reply' => self::reply(self::BOB, self::BOB, self::ROOT_URI)]);
+        $page = BlueskyTimelinePage::fromAuthorItems([self::selfReplyItem(self::ROOT_URI)], self::BOB);
 
-        $page = BlueskyTimelinePage::fromAuthorItems([$item], self::BOB);
-
-        self::assertSame([], $page->parsed->entries);
-        self::assertSame('https://bsky.app/profile/did:plc:bob/post/3root', $page->selfReplies[0]->parentUrl);
+        self::assertSame('https://bsky.app/profile/did:plc:bob/post/3root', $page->parsed->entries[0]->parentUrl);
     }
 
-    /** @param array<string, mixed> $item */
-    #[DataProvider('notSelfReplies')]
-    public function testAnythingButASelfReplyStaysAnEntry(array $item): void
+    public function testARepostOfASelfReplyNamesNoParent(): void
     {
-        $page = BlueskyTimelinePage::fromItems([self::item($item)], self::ALICE);
+        $repost = self::selfReplyItem(self::PARENT_URI, ['reason' => [
+            '$type' => 'app.bsky.feed.defs#reasonRepost',
+            'by' => ['did' => self::ALICE],
+            'indexedAt' => '2026-10-12T09:30:00Z',
+        ]]);
+
+        $page = BlueskyTimelinePage::fromItems([$repost], self::ALICE);
 
         self::assertCount(1, $page->parsed->entries);
-        self::assertSame([], $page->selfReplies);
-    }
-
-    /** @return iterable<string, array{array<string, mixed>}> */
-    public static function notSelfReplies(): iterable
-    {
-        yield 'a reply to the account' => [['reply' => self::reply(self::ALICE, self::ALICE, self::PARENT_URI)]];
-        yield 'a repost of a self-reply' => [[
-            'reply' => self::reply(self::BOB, self::BOB, self::PARENT_URI),
-            'reason' => [
-                '$type' => 'app.bsky.feed.defs#reasonRepost',
-                'by' => ['did' => self::ALICE],
-                'indexedAt' => '2026-10-12T09:30:00Z',
-            ],
-        ]];
-        yield 'a reply to the account without its root' => [[
-            'reply' => ['parent' => ['uri' => self::PARENT_URI, 'author' => ['did' => self::ALICE]]],
-        ]];
+        self::assertNull($page->parsed->entries[0]->parentUrl);
     }
 
     /**
@@ -371,6 +351,17 @@ final class BlueskyTimelinePageTest extends TestCase
             'root' => ['uri' => self::ROOT_URI, 'author' => ['did' => $rootAuthor, 'viewer' => $followed]],
             'parent' => ['uri' => $parentUri, 'author' => ['did' => $parentAuthor, 'viewer' => $followed]],
         ];
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private static function selfReplyItem(string $parentUri, array $overrides = []): JsonNodeModel
+    {
+        return self::item(['reply' => self::reply(self::BOB, self::BOB, $parentUri)] + $overrides, ['record' => [
+            '$type' => 'app.bsky.feed.post',
+            'text' => 'Hello world. More text',
+            'createdAt' => '2026-10-12T10:00:00+02:00',
+            'reply' => ['root' => ['uri' => self::ROOT_URI], 'parent' => ['uri' => $parentUri]],
+        ]]);
     }
 
     /**

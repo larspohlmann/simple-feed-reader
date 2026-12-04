@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Service\Social\Social;
 
 use App\Entity\Entry;
+use App\Entity\EntryGuid;
+use App\Entity\Feed;
 use App\Enum\ShareKind;
+use App\Repository\EntryRepository;
 use App\Repository\ThreadChainRepository;
 use App\Service\Foundation\Url\UrlNormalizer;
+use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Library\Search\EntryIndexer;
 
 /** A parent link keeps chains acyclic: ThreadChainRepository walks them without a guard. */
@@ -17,7 +21,48 @@ final readonly class ThreadParents
         private ThreadChainRepository $threadChains,
         private UrlNormalizer $urlNormalizer,
         private EntryIndexer $entryIndexer,
+        private EntryRepository $entries,
     ) {
+    }
+
+    /**
+     * Links each stored entry of the page that names a parent, whether this page or an earlier one stored it.
+     *
+     * @param list<ParsedEntryModel> $page
+     *
+     * @return list<Entry> the entries linked
+     */
+    public function linkPage(Feed $feed, array $page): array
+    {
+        $parentUrls = [];
+        foreach ($page as $parsed) {
+            if ($parsed->parentUrl !== null) {
+                $parentUrls[EntryGuid::hashGuid($parsed->guid)] = $parsed->parentUrl;
+            }
+        }
+        $linked = [];
+        foreach ($this->entries->findByFeedIndexedByGuidHash($feed, array_keys($parentUrls)) as $guidHash => $entry) {
+            if ($this->linkToParent($entry, $parentUrls[$guidHash])) {
+                $linked[] = $entry;
+            }
+        }
+
+        return $linked;
+    }
+
+    /**
+     * A linked entry's card raises its root, once the shares were settled that may have reset the root's kind.
+     *
+     * @param list<Entry> $linked
+     */
+    public function raiseRootShareKinds(array $linked): void
+    {
+        foreach ($linked as $entry) {
+            $parent = $entry->getParent();
+            if ($parent !== null) {
+                self::raiseShareKind($entry, self::findRoot($parent));
+            }
+        }
     }
 
     public function linkToParent(Entry $entry, string $parentUrl): bool
@@ -58,9 +103,21 @@ final readonly class ThreadParents
         return $ancestors;
     }
 
+    private static function findRoot(Entry $parent): Entry
+    {
+        $ancestors = self::collectAncestors($parent);
+
+        return $ancestors[array_key_last($ancestors)];
+    }
+
     private static function recordOnRoot(Entry $entry, Entry $root, int $depth): void
     {
         $root->selectDiscussionCounts()->recordSelfReplyCount($depth);
+        self::raiseShareKind($entry, $root);
+    }
+
+    private static function raiseShareKind(Entry $entry, Entry $root): void
+    {
         if ($entry->getShareKind() === ShareKind::Link && $root->getShareKind() === null) {
             $root->setShareKind(ShareKind::Link);
         }
