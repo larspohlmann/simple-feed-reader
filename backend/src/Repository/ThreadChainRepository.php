@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Entity\Entry;
+use Doctrine\ORM\EntityManagerInterface;
+
+/** A thread root's continuations, which have to go before it: MySQL cascades a delete no deeper than 15 levels. */
+final readonly class ThreadChainRepository
+{
+    public function __construct(private EntityManagerInterface $entityManager, private RowIds $rowIds)
+    {
+    }
+
+    /**
+     * @param list<int> $rootIds
+     *
+     * @return list<int> the deleted ids, the deepest continuations first and the roots last
+     */
+    public function deleteWithChains(array $rootIds): array
+    {
+        $levels = [...$this->findDescendantLevelsDeepestFirst($rootIds), $rootIds];
+        foreach ($levels as $level) {
+            $this->rowIds->delete(Entry::class, $level);
+        }
+
+        return array_merge(...$levels);
+    }
+
+    /**
+     * @param list<int> $rootIds
+     *
+     * @return list<int>
+     */
+    public function findDescendantIdsDeepestFirst(array $rootIds): array
+    {
+        return array_merge(...$this->findDescendantLevelsDeepestFirst($rootIds));
+    }
+
+    /**
+     * @param list<int> $rootIds
+     *
+     * @return array<int, list<string>> by feed id
+     */
+    public function findDescendantGuidsByFeed(array $rootIds): array
+    {
+        $descendantIds = $this->findDescendantIdsDeepestFirst($rootIds);
+        if ([] === $descendantIds) {
+            return [];
+        }
+
+        /** @var list<array{feedId: int|string, guid: string}> $rows */
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('IDENTITY(e.feed) AS feedId', 'e.guid.value AS guid')
+            ->from(Entry::class, 'e')
+            ->where('e.id IN (:ids)')
+            ->setParameter('ids', $descendantIds)
+            ->getQuery()
+            ->getArrayResult();
+
+        $guidsByFeed = [];
+        foreach ($rows as $row) {
+            $guidsByFeed[(int) $row['feedId']][] = $row['guid'];
+        }
+
+        return $guidsByFeed;
+    }
+
+    /**
+     * One statement per level: a single DELETE may remove a parent before its child and cascade past the limit.
+     *
+     * @param list<int> $rootIds
+     *
+     * @return list<list<int>>
+     */
+    private function findDescendantLevelsDeepestFirst(array $rootIds): array
+    {
+        $levels = [];
+        for ($level = $this->findChildIds($rootIds); [] !== $level; $level = $this->findChildIds($level)) {
+            array_unshift($levels, $level);
+        }
+
+        return $levels;
+    }
+
+    /**
+     * @param list<int> $parentIds
+     *
+     * @return list<int>
+     */
+    private function findChildIds(array $parentIds): array
+    {
+        if ([] === $parentIds) {
+            return [];
+        }
+
+        /** @var list<int> $childIds */
+        $childIds = $this->entityManager->createQueryBuilder()
+            ->select('e.id')
+            ->from(Entry::class, 'e')
+            ->where('e.parent IN (:parents)')
+            ->setParameter('parents', $parentIds)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map(intval(...), $childIds);
+    }
+}

@@ -17,8 +17,10 @@ final readonly class RetentionRepository
 {
     private const int ID_CHUNK_SIZE = 500;
 
-    public function __construct(private EntityManagerInterface $entityManager, private RowIds $rowIds)
-    {
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private ThreadChainRepository $threadChains,
+    ) {
     }
 
     /** @return list<int> */
@@ -38,8 +40,9 @@ final readonly class RetentionRepository
     {
         /** @var list<int> $feedIds */
         $feedIds = $this->entityManager->createQuery(sprintf(
-            'SELECT IDENTITY(e.feed) FROM %s e GROUP BY e.feed HAVING COUNT(e.id) > :cap',
+            'SELECT IDENTITY(e.feed) FROM %s e WHERE %s GROUP BY e.feed HAVING COUNT(e.id) > :cap',
             Entry::class,
+            ThreadRootDql::buildRootOnly('e'),
         ))
             ->setParameter('cap', $cap)
             ->getSingleColumnResult();
@@ -78,6 +81,7 @@ final readonly class RetentionRepository
             ->select('e.id')
             ->from(Entry::class, 'e')
             ->where('e.feed = :feed')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('feed', $feedId);
         ProtectedEntryDql::exclude($qb, 'e');
 
@@ -95,9 +99,7 @@ final readonly class RetentionRepository
     {
         $deleted = [];
         foreach (array_chunk($ids, self::ID_CHUNK_SIZE) as $chunk) {
-            $unprotected = $this->findUnprotectedIds($chunk);
-            $this->rowIds->delete(Entry::class, $unprotected);
-            $deleted = [...$deleted, ...$unprotected];
+            $deleted = [...$deleted, ...$this->threadChains->deleteWithChains($this->findUnprotectedIds($chunk))];
         }
 
         return $deleted;
@@ -126,6 +128,7 @@ final readonly class RetentionRepository
             ->select('e.id')
             ->from(Entry::class, 'e')
             ->where('e.id IN (:ids)')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('ids', $ids);
         ProtectedEntryDql::exclude($qb, 'e');
 
@@ -160,6 +163,7 @@ final readonly class RetentionRepository
             ->from(Entry::class, 'e')
             ->where('e.feed = :feed')
             ->andWhere($this->pastBoundaryDql())
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('feed', $feedId)
             ->setParameter('boundaryCreatedAt', $boundary->createdAt)
             ->setParameter('boundaryId', $boundary->id);
@@ -177,9 +181,10 @@ final readonly class RetentionRepository
         /** @var list<array{createdAt: \DateTimeImmutable, id: int}> $rows */
         $rows = $this->entityManager->createQuery(sprintf(
             'SELECT e.dates.createdAt AS createdAt, e.id AS id FROM %s e
-             WHERE e.feed = :feed
+             WHERE e.feed = :feed AND %s
              ORDER BY e.dates.createdAt DESC, e.id DESC',
             Entry::class,
+            ThreadRootDql::buildRootOnly('e'),
         ))
             ->setParameter('feed', $feedId)
             ->setFirstResult($keep - 1)

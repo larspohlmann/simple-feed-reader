@@ -10,6 +10,7 @@ use App\Repository\FeedRepository;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\RetentionRepository;
 use App\Repository\RowIds;
+use App\Repository\ThreadChainRepository;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Service\Ingestion\Parser\Factory\FeedParserFactory;
 use App\Service\Ingestion\Parser\FeedParser;
@@ -206,7 +207,10 @@ final readonly class RefreshRunners
 
     private function pruner(RetentionSettings $settings, EntryIndexer $indexer): EntryPruner
     {
-        $retention = new RetentionRepository($this->entityManager, new RowIds($this->entityManager));
+        $retention = new RetentionRepository(
+            $this->entityManager,
+            new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+        );
         if ($this->maxEntriesPerFeed === null) {
             return new EntryPruner(
                 $retention,

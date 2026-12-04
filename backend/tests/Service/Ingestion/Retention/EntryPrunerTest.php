@@ -26,6 +26,7 @@ use App\Enum\SourceFormat;
 use App\Enum\VoteScore;
 use App\Repository\RetentionRepository;
 use App\Repository\RowIds;
+use App\Repository\ThreadChainRepository;
 use App\Service\Ingestion\Retention\EntryPruner;
 use App\Service\Ingestion\Retention\RetentionSettings;
 use App\Service\Library\Search\EntryIndexer;
@@ -92,7 +93,10 @@ final class EntryPrunerTest extends DbTestCase
 
     private function retention(): RetentionRepository
     {
-        return new RetentionRepository($this->entityManager, new RowIds($this->entityManager));
+        return new RetentionRepository(
+            $this->entityManager,
+            new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+        );
     }
 
     private function daysAgo(int $days): \DateTimeImmutable
@@ -296,6 +300,21 @@ final class EntryPrunerTest extends DbTestCase
         $this->pruner->prune();
 
         self::assertEqualsCanonicalizing($expectedForgottenIds, array_merge(...$this->indexWriter->forgets));
+    }
+
+    public function testAPrunedThreadRootTakesItsChainAndTheIndexForgetsIt(): void
+    {
+        $feed = $this->feedWithEntries(self::FLOOR, $this->daysAgo(1));
+        $root = $this->seedEntry($feed, 'root', $this->daysAgo(100));
+        $continuation = $this->seedEntry($feed, 'continuation', $this->daysAgo(100));
+        $continuation->setParent($root);
+        $this->entityManager->flush();
+        $expectedForgottenIds = [$continuation->requireId(), $root->requireId()];
+
+        self::assertSame(2, $this->pruner->prune());
+
+        self::assertSame($expectedForgottenIds, array_merge(...$this->indexWriter->forgets));
+        self::assertEqualsCanonicalizing(self::entryGuids(0, self::FLOOR - 1), $this->remainingGuids($feed));
     }
 
     /**

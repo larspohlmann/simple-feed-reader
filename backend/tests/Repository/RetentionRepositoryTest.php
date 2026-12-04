@@ -11,13 +11,17 @@ use App\Entity\Feed;
 use App\Entity\User;
 use App\Repository\RetentionRepository;
 use App\Repository\RowIds;
+use App\Repository\ThreadChainRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\StateMarks;
+use App\Tests\Support\StoresThreads;
 use App\Tests\Support\UserFactory;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class RetentionRepositoryTest extends DbTestCase
 {
+    use StoresThreads;
+
     private const string FETCHED_AT = '2026-11-07 10:00:00';
 
     private User $user;
@@ -69,6 +73,42 @@ final class RetentionRepositoryTest extends DbTestCase
         self::assertSame([], $this->remainingGuids());
     }
 
+    public function testARootGoesWithItsChainAndAContinuationNeverGoesOnItsOwn(): void
+    {
+        [$root, $chain] = $this->persistThread($this->feed, 2);
+        $chainIds = $this->idsOf($chain);
+
+        self::assertSame([], $this->repository()->deleteUnprotectedEntries([$chainIds[0]]));
+        self::assertSame(
+            [$chainIds[1], $chainIds[0], $root->requireId()],
+            $this->repository()->deleteUnprotectedEntries([$root->requireId()]),
+        );
+        self::assertSame([], $this->remainingGuids());
+    }
+
+    public function testAContinuationNeitherCountsTowardTheKeepNorIsSelected(): void
+    {
+        [$root] = $this->persistThread($this->feed, 2);
+        $this->entry('newer', '2026-11-30 10:00:00');
+        $feedId = $this->feed->requireId();
+        $cutoff = new \DateTimeImmutable('2026-12-01 00:00:00');
+
+        self::assertSame([], $this->repository()->idsPastBoundary($feedId, 2));
+        self::assertSame([$root->requireId()], $this->repository()->idsPastBoundary($feedId, 1));
+        self::assertSame([$root->requireId()], $this->repository()->staleIdsPastBoundary($feedId, 1, $cutoff));
+        self::assertSame([], $this->repository()->feedIdsOverCap(2));
+    }
+
+    public function testASavedFeedsContinuationIsNoUnsavedEntryOfItsOwn(): void
+    {
+        [$root] = $this->persistThread($this->feed, 2);
+
+        self::assertSame(
+            [$root->requireId()],
+            $this->repository()->unsavedIdsInSavedFeed($this->feed->requireId()),
+        );
+    }
+
     public function testNoIdsDeleteNothing(): void
     {
         self::assertSame([], $this->repository()->deleteUnprotectedEntries([]));
@@ -76,12 +116,15 @@ final class RetentionRepositoryTest extends DbTestCase
 
     private function repository(): RetentionRepository
     {
-        return new RetentionRepository($this->entityManager, new RowIds($this->entityManager));
+        return new RetentionRepository(
+            $this->entityManager,
+            new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+        );
     }
 
-    private function entry(string $guid): Entry
+    private function entry(string $guid, string $fetched = self::FETCHED_AT): Entry
     {
-        $fetchedAt = new \DateTimeImmutable(self::FETCHED_AT);
+        $fetchedAt = new \DateTimeImmutable($fetched);
         $entry = new Entry($this->feed, $guid, null, $guid, $fetchedAt, $fetchedAt);
         $this->entityManager->persist($entry);
         $this->entityManager->flush();

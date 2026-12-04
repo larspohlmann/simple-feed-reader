@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\EntryGuid;
 use App\Repository\PostRemovalRepository;
 use App\Repository\StoredPostCopy;
+use App\Repository\ThreadChainRepository;
 use App\Service\Library\Search\EntryIndexer;
 
 /** Removes a post its network no longer has: every stored copy, each kept with its replies from being stored again. */
@@ -15,6 +16,7 @@ final readonly class LocalPostRemoval
 {
     public function __construct(
         private PostRemovalRepository $removals,
+        private ThreadChainRepository $threadChains,
         private DeletedPostTombstones $tombstones,
         private EntryIndexer $indexer,
         private SocialCountsCache $countsCache,
@@ -46,25 +48,28 @@ final readonly class LocalPostRemoval
      */
     private function removeCopies(Entry $entry, array $copies, array $replyHashes): void
     {
-        foreach (self::guidHashesByFeed($copies) as $feedId => $guidHashes) {
+        $entryIds = array_map(static fn (StoredPostCopy $copy): int => $copy->entryId, $copies);
+        foreach ($this->guidHashesByFeed($copies, $entryIds) as $feedId => $guidHashes) {
             $this->tombstones->bury($feedId, [...$guidHashes, ...$replyHashes]);
         }
         $this->countsCache->forget($entry);
-        $entryIds = array_map(static fn (StoredPostCopy $copy): int => $copy->entryId, $copies);
-        $this->removals->deleteEntries($entryIds);
-        $this->indexer->forget($entryIds);
+        $this->indexer->forget($this->removals->deleteEntries($entryIds));
     }
 
     /**
      * @param list<StoredPostCopy> $copies
+     * @param list<int>            $entryIds
      *
      * @return array<int, list<string>> by feed id
      */
-    private static function guidHashesByFeed(array $copies): array
+    private function guidHashesByFeed(array $copies, array $entryIds): array
     {
         $byFeed = [];
         foreach ($copies as $copy) {
             $byFeed[$copy->feedId][] = $copy->guidHash;
+        }
+        foreach ($this->threadChains->findDescendantGuidsByFeed($entryIds) as $feedId => $guids) {
+            $byFeed[$feedId] = [...$byFeed[$feedId] ?? [], ...array_map(EntryGuid::hashGuid(...), $guids)];
         }
 
         return $byFeed;

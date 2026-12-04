@@ -9,6 +9,7 @@ use App\Entity\Subscription;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\RetentionRepository;
 use App\Repository\RowIds;
+use App\Repository\ThreadChainRepository;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
 use App\Service\Ingestion\Refresh\Model\RefreshTarget\EveryFeedTargetModel;
@@ -122,7 +123,10 @@ final class RefreshHousekeepingTest extends DbTestCase
         return new RefreshHousekeeping(
             new OrphanedFeedReclaimer(new OrphanedFeedRepository($this->entityManager)),
             new EntryPruner(
-                new RetentionRepository($this->entityManager, new RowIds($this->entityManager)),
+                new RetentionRepository(
+                    $this->entityManager,
+                    new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+                ),
                 $this->retentionSettings(),
                 new MockClock(self::NOW, 'UTC'),
                 EntryIndexers::with(new RecordingSearchIndexWriter()),

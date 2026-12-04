@@ -16,6 +16,7 @@ use App\Enum\SocialFeedKind;
 use App\Repository\RetentionRepository;
 use App\Repository\RowIds;
 use App\Repository\SubscriptionDisplayTitle;
+use App\Repository\ThreadChainRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
 use App\Service\Social\Social\Exception\NotASearchFeedException;
@@ -274,7 +275,10 @@ final class SearchFeedEditorTest extends DbTestCase
     {
         return new SearchFeedEditor(
             SocialFeeds::repository($this->entityManager),
-            new RetentionRepository($this->entityManager, new RowIds($this->entityManager)),
+            new RetentionRepository(
+                $this->entityManager,
+                new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+            ),
             EntryIndexers::with($this->indexWriter),
             $this->entityManager,
             new NaiveUtcClock($this->clock),
