@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Entity\Entry;
+use App\Repository\EntryRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
 use App\Service\Social\Bluesky\BlueskyReplyThreadSource;
@@ -74,13 +76,15 @@ final class SelfThreadEnrichers
 
     public static function folder(EntityManagerInterface $entityManager, ClockInterface $clock): SelfThreadFolder
     {
+        /** @var EntryRepository $entries */
+        $entries = $entityManager->getRepository(Entry::class);
+
         return new SelfThreadFolder(
             $entityManager,
             new ContinuationEntryFactory(new NaiveUtcClock($clock), EntryUrlHashes::production()),
             PostEnrichers::entryLinks($entityManager),
             ThreadChains::parents($entityManager),
-            ThreadChains::repository($entityManager),
-            EntryUrlHashes::production(),
+            $entries,
         );
     }
 }

@@ -7,10 +7,9 @@ namespace App\Service\Social\Social;
 use App\Entity\Entry;
 use App\Entity\EntryGuid;
 use App\Enum\ShareKind;
-use App\Repository\ThreadChainRepository;
+use App\Repository\EntryRepository;
 use App\Service\Content\Comments\Model\EntryCommentModel;
 use App\Service\Content\LinkCard\EntryLinks;
-use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Social\Social\Factory\ContinuationEntryFactory;
 use App\Service\Social\Social\Model\SelfReplyChainModel;
 use App\Service\Social\Thread\ThreadParents;
@@ -23,8 +22,7 @@ final readonly class SelfThreadFolder
         private ContinuationEntryFactory $continuationFactory,
         private EntryLinks $entryLinks,
         private ThreadParents $threadParents,
-        private ThreadChainRepository $threadChains,
-        private EntryUrlHash $entryUrlHash,
+        private EntryRepository $entries,
     ) {
     }
 
@@ -65,13 +63,10 @@ final readonly class SelfThreadFolder
     private function findStored(Entry $root, string $url): ?Entry
     {
         $feed = $root->getFeed();
-        $stored = $this->threadChains->findInFeedByGuidHash($feed, EntryGuid::hashGuid($url));
-        if ($stored !== null) {
-            return $stored;
-        }
-        $urlHash = $this->entryUrlHash->hashEntryUrl($url, $url);
+        $guidHash = EntryGuid::hashGuid($url);
 
-        return $urlHash === null ? null : $this->threadChains->findInFeedByUrlHash($feed, $urlHash);
+        return $this->entries->findByFeedIndexedByGuidHash($feed, [$guidHash])[$guidHash]
+            ?? $this->threadParents->findInFeedByUrl($feed, $url);
     }
 
     private function createContinuation(Entry $root, Entry $parent, EntryCommentModel $reply): Entry
