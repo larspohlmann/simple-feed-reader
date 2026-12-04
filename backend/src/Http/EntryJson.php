@@ -89,6 +89,7 @@ final readonly class EntryJson
     public function listRow(EntryListRow $row): array
     {
         $entry = $row->entry;
+        $author = $entry->getAuthor();
         $shortPlayerUrl = YouTubeUrl::shortPlayerUrl($entry->getUrl());
 
         return $this->completed($row) + [
@@ -96,9 +97,9 @@ final readonly class EntryJson
             'title' => $entry->getTitle(),
             'url' => $entry->getUrl(),
         ] + self::buildDiscussionRow($row) + [
-            'author' => $entry->getAuthor()->getName(),
+            'author' => $author->getName(),
             'authorHandle' => $this->authorHandles
-                ->findHandle($entry->getFeed()->getNetwork(), $entry->getAuthor()->getProfileUrl())
+                ->findHandle($entry->getFeed()->getNetwork(), $author->getProfileUrl())
                 ?->full,
             'imageAspectRatio' => $shortPlayerUrl === null ? null : self::SHORT_COVER_ASPECT_RATIO,
             'attachments' => EntryMedia::toJsonList($entry->getAttachments()),
@@ -278,14 +279,13 @@ final readonly class EntryJson
     /** @return array{name: string, url: string|null, imageUrl: string|null}|null */
     private static function buildAuthorPosterRow(Entry $entry): ?array
     {
-        $author = $entry->getAuthor()->getName();
-        if (null === $author || '' === $author) {
+        $author = $entry->getAuthor();
+        $name = $author->getName();
+        if (null === $name || '' === $name) {
             return null;
         }
 
-        $details = $entry->getAuthor();
-
-        return ['name' => $author, 'url' => $details->getProfileUrl(), 'imageUrl' => $details->getAvatarUrl()];
+        return ['name' => $name, 'url' => $author->getProfileUrl(), 'imageUrl' => $author->getAvatarUrl()];
     }
 
     /** @return array{name: string, url: null, imageUrl: null}|null */
