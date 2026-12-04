@@ -326,8 +326,8 @@ predate it (#2719).
   against Literata, and the alignment below is measured on Apple's only.
 - **Bound.** An icon in front of text sits with its centre on the first line's cap middle (see Icon
   lead), in both themes; the same goes for the tag pill, the vote pill, Reply, "Add comment" and a sidebar
-  row. Literata's cap middle sits within 0.1px of graphite's in Chromium and WebKit, so the baseline, not
-  the line box, is what icons align to.
+  row. Literata's x-height centre sits within 0.1px of graphite's against the icon in Chromium and WebKit
+  (`measure-metrics.mjs`); the icon is seated on the text's baseline, so the face's line metrics set it.
 - **Rebuilding.** `frontend/scripts/fonts/README.md` holds the three constants, the build command and the
   measuring script; the files are rebuilt, never edited.
 - **URLs are relative.** `_fonts.scss` and the preload say `fonts/…`, not `/fonts/…`, because the `strato`

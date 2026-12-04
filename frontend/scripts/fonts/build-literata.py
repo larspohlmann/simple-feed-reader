@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the classic theme's Literata faces: sized and seated like the system face."""
+"""Builds the classic theme's Literata faces: sized to a 0.5em x-height and seated against the icons as graphite's text is."""
 
 import re
 import shutil
