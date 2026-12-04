@@ -150,6 +150,7 @@ final class MutedTermControllerTest extends ApiTestCase
         yield 'too long' => [['kind' => 'words', 'term' => str_repeat('a', 101)], 'validation_error'];
         yield 'unknown kind' => [['kind' => 'regex', 'term' => 'x+'], 'validation_error'];
         yield 'not a handle' => [['kind' => 'account', 'term' => 'did:plc:x'], 'muted_term_not_a_handle'];
+        yield 'too vague' => [['kind' => 'words', 'term' => 'a*'], 'muted_term_too_vague'];
         yield 'control character' => [['kind' => 'words', 'term' => "a\x07b"], 'invalid_muted_term'];
     }
 

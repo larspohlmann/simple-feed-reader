@@ -8,12 +8,15 @@ use App\Enum\MutedTermKind;
 use App\Service\Foundation\Text\Support\PlainText;
 use App\Service\Foundation\Text\Support\Whitespace;
 use App\Service\Library\Mute\Exception\InvalidMutedTermException;
+use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
 
 final class MutedTermText
 {
     private const string WORD_CHARACTER = '[\p{L}\p{N}]';
     private const string FIELD_SEPARATOR = "\u{1F}";
     private const string WILDCARD_PATTERN = '/[*?]/';
+    private const string LETTER_OR_DIGIT_PATTERN = '/[\p{L}\p{N}]/u';
+    private const int MIN_LETTERS_BESIDE_WILDCARD = 2;
     private const string PREFILTER_RUN_PATTERN = '/[!#-%(-:=?-~]{2,}/';
     private const string HANDLE_PATTERN = '/^[\p{Ll}\p{N}_][\p{Ll}\p{N}_.\-]*(?:@[\p{Ll}\p{N}][\p{Ll}\p{N}.\-]*)?$/u';
 
@@ -28,6 +31,9 @@ final class MutedTermText
         };
         if ('' === $normalized) {
             throw new InvalidMutedTermException('A muted term is not blank.');
+        }
+        if (MutedTermKind::Account !== $kind) {
+            self::requireSubstance($normalized);
         }
 
         return $normalized;
@@ -106,6 +112,18 @@ final class MutedTermText
         }
 
         return self::pickLongest($runs);
+    }
+
+    private static function requireSubstance(string $normalizedWords): void
+    {
+        if (
+            self::hasWildcard($normalizedWords)
+            && preg_match_all(self::LETTER_OR_DIGIT_PATTERN, $normalizedWords) < self::MIN_LETTERS_BESIDE_WILDCARD
+        ) {
+            throw new MutedTermTooVagueException(
+                'A term with a wildcard needs at least two letters or digits besides it.',
+            );
+        }
     }
 
     private static function buildWildcardBody(string $needle, string $closing): string

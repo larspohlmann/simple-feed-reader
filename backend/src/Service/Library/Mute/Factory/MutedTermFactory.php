@@ -10,6 +10,7 @@ use App\Enum\MutedTermKind;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Mute\Exception\InvalidMutedTermException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
+use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Mute\Support\MutedTermText;
 
@@ -22,6 +23,7 @@ final readonly class MutedTermFactory
 
     /**
      * @throws InvalidMutedTermException blank, over TERM_MAX_LENGTH or holding a control character
+     * @throws MutedTermTooVagueException a words or title wildcard with under two letters or digits
      * @throws MutedTermNotAHandleException
      */
     public function create(User $user, MutedTermDefinitionModel $definition): MutedTerm

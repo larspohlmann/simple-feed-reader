@@ -6,6 +6,7 @@ namespace App\Tests\Service\Library\Mute\Support;
 
 use App\Enum\MutedTermKind;
 use App\Service\Library\Mute\Exception\InvalidMutedTermException;
+use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
 use App\Service\Library\Mute\Support\MutedTermText;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -241,5 +242,45 @@ final class MutedTermTextTest extends TestCase
         yield 'nul' => [MutedTermKind::Words, "a\u{0}b"];
         yield 'tab' => [MutedTermKind::Words, "a\tb"];
         yield 'delete' => [MutedTermKind::Account, "al\u{7F}ice"];
+    }
+
+    #[DataProvider('vagueTerms')]
+    public function testRequireNormalizedRefusesAWildcardWithoutTwoLettersOrDigits(
+        MutedTermKind $kind,
+        string $term,
+    ): void {
+        $this->expectException(MutedTermTooVagueException::class);
+
+        MutedTermText::requireNormalized($kind, $term);
+    }
+
+    /** @return iterable<string, array{MutedTermKind, string}> */
+    public static function vagueTerms(): iterable
+    {
+        yield 'a lone star' => [MutedTermKind::Words, '*'];
+        yield 'a star between spaces' => [MutedTermKind::Title, '* *'];
+        yield 'only wildcards' => [MutedTermKind::Words, '?*'];
+        yield 'one letter' => [MutedTermKind::Words, 'a*'];
+        yield 'one digit between marks' => [MutedTermKind::Title, '?1?'];
+    }
+
+    #[DataProvider('acceptedTerms')]
+    public function testRequireNormalizedAcceptsWhatIsNotAVagueWildcard(
+        MutedTermKind $kind,
+        string $term,
+        string $expected,
+    ): void {
+        self::assertSame($expected, MutedTermText::requireNormalized($kind, $term));
+    }
+
+    /** @return iterable<string, array{MutedTermKind, string, string}> */
+    public static function acceptedTerms(): iterable
+    {
+        yield 'two letters and a star' => [MutedTermKind::Words, 'ab*', 'ab*'];
+        yield 'a digit and a letter around a mark' => [MutedTermKind::Words, '5?g', '5?g'];
+        yield 'a phrase with a star' => [MutedTermKind::Title, 'Breaking: *', 'breaking: *'];
+        yield 'punctuation without a wildcard' => [MutedTermKind::Words, '(g+)', '(g+)'];
+        yield 'one letter without a wildcard' => [MutedTermKind::Words, 'x', 'x'];
+        yield 'an account is not checked' => [MutedTermKind::Account, '*a', '*a'];
     }
 }

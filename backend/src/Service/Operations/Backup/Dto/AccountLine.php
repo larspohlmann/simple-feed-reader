@@ -9,6 +9,7 @@ use App\Enum\InclusionSurface;
 use App\Enum\MutedTermKind;
 use App\Enum\SocialNetwork;
 use App\Service\Library\Mute\Exception\InvalidMutedTermException;
+use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Mute\MutedTermEditor;
 use App\Service\Library\Mute\Support\MutedTermText;
@@ -177,7 +178,7 @@ final readonly class AccountLine
     {
         try {
             return MutedTermText::requireNormalized($definition->kind, $definition->term);
-        } catch (InvalidMutedTermException) {
+        } catch (InvalidMutedTermException | MutedTermTooVagueException) {
             return null;
         }
     }
