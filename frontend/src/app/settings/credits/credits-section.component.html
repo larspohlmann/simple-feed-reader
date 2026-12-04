@@ -5,7 +5,7 @@
     <app-settings-group [icon]="group.icon" [title]="group.titleKey | transloco">
       @for (credit of group.credits; track credit.name) {
         <app-settings-row>
-          <a rowTitleTip class="link" [href]="credit.url" target="_blank" rel="noopener noreferrer">
+          <a rowTitle class="link" [href]="credit.url" target="_blank" rel="noopener noreferrer">
             {{ credit.name }} <app-icon name="open_in_new" size="xs" />
           </a>
           <span class="license">{{ credit.license }}</span>

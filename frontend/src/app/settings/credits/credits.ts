@@ -1,10 +1,10 @@
-export interface Credit {
+interface Credit {
   readonly name: string;
   readonly license: string;
   readonly url: string;
 }
 
-export interface CreditGroup {
+interface CreditGroup {
   readonly icon: string;
   readonly titleKey: string;
   readonly credits: readonly Credit[];

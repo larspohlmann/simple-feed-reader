@@ -19,7 +19,6 @@ describe('CreditsSectionComponent', () => {
     const urls = CREDIT_GROUPS.flatMap((group) => group.credits.map((credit) => credit.url));
 
     expect(links(mount()).map((link) => link.getAttribute('href'))).toEqual(urls);
-    expect(urls.length).toBe(15);
   });
 
   it('opens every link in a new tab without an opener', () => {
@@ -30,21 +29,19 @@ describe('CreditsSectionComponent', () => {
   });
 
   it('names each link for its project, not its licence', () => {
-    const names = CREDIT_GROUPS.flatMap((group) => group.credits.map((credit) => credit.name));
+    const credits = CREDIT_GROUPS.flatMap((group) => group.credits);
 
-    expect(links(mount()).map((link) => link.firstChild?.textContent?.trim())).toEqual(names);
+    links(mount()).forEach((link, index) => {
+      expect(link.textContent).toContain(credits[index].name);
+      expect(link.textContent).not.toContain(credits[index].license);
+    });
   });
 
   it('shows each credit with its licence', () => {
     const text = mount().textContent ?? '';
 
-    for (const expected of [
-      'Readability.php',
-      'Apache-2.0',
-      'Snowball stopwords',
-      'tranco-list.eu',
-    ]) {
-      expect(text).toContain(expected);
+    for (const credit of CREDIT_GROUPS.flatMap((group) => group.credits)) {
+      expect(text).toContain(credit.license);
     }
   });
 

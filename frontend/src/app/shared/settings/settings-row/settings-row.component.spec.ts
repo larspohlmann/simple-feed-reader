@@ -36,6 +36,17 @@ class TitleTipHostComponent {}
 @Component({
   imports: [SettingsRowComponent],
   template: `
+    <app-settings-row title="fallback">
+      <a rowTitle href="/project" class="named">Project</a>
+      <span class="ctl">MIT</span>
+    </app-settings-row>
+  `,
+})
+class TitleSlotHostComponent {}
+
+@Component({
+  imports: [SettingsRowComponent],
+  template: `
     <app-settings-row title="T">
       <a rowDescription href="/x" class="described">3 hidden</a>
       <button class="ctl">x</button>
@@ -144,6 +155,16 @@ describe('SettingsRowComponent', () => {
   it('does not apply the stackable class by default', async () => {
     const { el } = await renderNoDescription();
     expect(el.querySelector('.row')?.classList.contains('stackable')).toBe(false);
+  });
+
+  it('takes projected title content in place of the title text', async () => {
+    await TestBed.configureTestingModule({ imports: [TitleSlotHostComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(TitleSlotHostComponent);
+    fixture.detectChanges();
+    const title = (fixture.nativeElement as HTMLElement).querySelector('.row-title');
+
+    expect(title?.querySelector('a.named')?.textContent).toBe('Project');
+    expect(title?.textContent).not.toContain('fallback');
   });
 
   it('projects a title info-tip next to the title', async () => {

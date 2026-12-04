@@ -4,7 +4,7 @@
       @if (labelFor()) {
         <label class="row-label" [attr.for]="labelFor()">{{ title() }}</label>
       } @else {
-        {{ title() }}
+        <ng-content select="[rowTitle]">{{ title() }}</ng-content>
       }
       <ng-content select="[rowTitleTip]" />
     </div>
