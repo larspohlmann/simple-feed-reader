@@ -5,169 +5,188 @@ declare(strict_types=1);
 namespace App\Tests\Service\Social\Social;
 
 use App\Entity\Entry;
+use App\Entity\EntryAuthor;
 use App\Entity\EntryMedium;
 use App\Entity\Feed;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
-use App\Entity\SharedLink;
 use App\Enum\ShareKind;
-use App\Repository\ThreadPostRepository;
 use App\Service\Content\Comments\Model\CommentAuthorModel;
 use App\Service\Content\Comments\Model\CommentEmbedsModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
-use App\Service\Social\Social\Factory\ThreadPostFactory;
 use App\Service\Social\Social\Model\SelfReplyChainModel;
-use App\Service\Social\Social\Model\ThreadPostModel;
 use App\Service\Social\Social\SelfThreadFolder;
 use App\Tests\DbTestCase;
-use App\Tests\Support\PostEnrichers;
+use App\Tests\Support\EntryUrlHashes;
+use App\Tests\Support\SelfThreadEnrichers;
 use App\Tests\Support\SharedLinks;
+use Symfony\Component\Clock\MockClock;
 
 final class SelfThreadFolderTest extends DbTestCase
 {
-    public function testEachReplyBecomesAThreadPostWithItsCard(): void
+    private const string AUTHOR = 'https://mastodon.example/@a';
+    private const string ROOT = self::AUTHOR . '/1';
+
+    public function testEachReplyBecomesAContinuationOfThePreviousOne(): void
     {
-        $entry = $this->entry();
-        $cardUrl = 'https://www.macrumors.com/2026/10/16/app-store-rules-deepfakes/';
-        $this->folder()->fold($entry, self::chain(
-            self::reply('<p>The rule extends…</p>', null),
-            self::reply('', new LinkCardContent($cardUrl, 'New App Store Rules', null, null, 'www.macrumors.com')),
+        $root = $this->root();
+
+        $this->folder()->fold($root, self::chain(
+            self::reply('2', '<p>The rule extends…</p>'),
+            self::reply('3', '<p>And more.</p>'),
         ));
         $this->entityManager->flush();
 
-        $posts = $this->threadPosts()->byEntryIds([$entry->requireId()])[$entry->requireId()];
-        self::assertSame(
-            ['<p>The rule extends…</p>', ''],
-            array_map(static fn (ThreadPostModel $post): string => $post->html, $posts),
-        );
-        self::assertSame($cardUrl, $posts[1]->linkCard?->url);
-        self::assertSame(ShareKind::Link, $entry->getShareKind());
+        $first = $this->storedAt('2');
+        $second = $this->storedAt('3');
+        self::assertSame($root, $first->getParent());
+        self::assertSame($first, $second->getParent());
+        self::assertSame('<p>The rule extends…</p>', $first->getText()->getContentHtml());
+        self::assertSame('<p>And more.</p>', $second->getText()->getContentHtml());
     }
 
-    public function testTheChainsLengthIsStoredOnTheEntry(): void
+    public function testAReplyWithoutAnAddressEndsTheFold(): void
     {
-        $entry = $this->entry();
+        $root = $this->root();
 
-        $this->folder()->fold($entry, new SelfReplyChainModel([self::reply('<p>one</p>', null)], 6));
-
-        self::assertSame(6, $entry->selectDiscussionCounts()->getSelfReplyCount());
-    }
-
-    public function testAShorterReadKeepsTheLongerCount(): void
-    {
-        $entry = $this->entry();
-        $entry->selectDiscussionCounts()->recordSelfReplyCount(6);
-
-        $this->folder()->fold($entry, self::chain(self::reply('<p>one</p>', null)));
-
-        self::assertSame(6, $entry->selectDiscussionCounts()->getSelfReplyCount());
-    }
-
-    public function testFoldAtAppendsAtTheGivenPosition(): void
-    {
-        $entry = $this->entry();
-        $this->folder()->fold($entry, self::chain(self::reply('<p>one</p>', null)));
-        $card = self::card('https://two.example/');
-
-        $this->folder()->foldAt($entry, 2, self::reply('<p>two</p>', $card));
+        $this->folder()->fold($root, self::chain(
+            self::reply('2', '<p>one</p>'),
+            self::replyAt(null, '<p>no address</p>'),
+            self::reply('4', '<p>three</p>'),
+        ));
         $this->entityManager->flush();
 
-        $posts = $this->threadPosts()->byEntryIds([$entry->requireId()])[$entry->requireId()];
-        self::assertSame(
-            ['<p>one</p>', '<p>two</p>'],
-            array_map(static fn (ThreadPostModel $post): string => $post->html, $posts),
-        );
-        self::assertNull($posts[0]->linkCard);
-        self::assertSame('https://two.example/', $posts[1]->linkCard?->url);
-        self::assertSame(ShareKind::Link, $entry->getShareKind());
+        self::assertSame([self::AUTHOR . '/2'], $this->continuationUrls());
     }
 
-    public function testAnEntryThatSharesSomethingKeepsItsKind(): void
+    public function testAReplysCardLandsOnItsContinuationAndRaisesTheRoot(): void
     {
-        $entry = $this->entry();
-        $entry->setShareKind(ShareKind::Media);
-        $card = new LinkCardContent('https://a.example/', 'A', null, null, 'a.example');
+        $root = $this->root();
+        $this->entityManager->persist(new LinkCard($root, 0, SharedLinks::of(
+            $this->entityManager,
+            self::card('https://root.example/'),
+        )));
+        $this->entityManager->flush();
 
-        $this->folder()->fold($entry, self::chain(self::reply('', $card)));
+        $this->folder()->fold($root, self::chain(
+            self::reply('2', '<p>one</p>', self::card('https://one.example/')),
+            self::reply('3', '<p>two</p>', self::card('https://two.example/')),
+        ));
+        $this->entityManager->flush();
 
-        self::assertSame(ShareKind::Media, $entry->getShareKind());
+        self::assertSame(ShareKind::Link, $root->getShareKind());
+        self::assertSame(['https://root.example/'], $this->cardUrlsOf($root));
+        self::assertSame(['https://one.example/'], $this->cardUrlsOf($this->storedAt('2')));
+        self::assertSame(['https://two.example/'], $this->cardUrlsOf($this->storedAt('3')));
+    }
+
+    public function testARootThatSharesSomethingKeepsItsKind(): void
+    {
+        $root = $this->root();
+        $root->setShareKind(ShareKind::Media);
+
+        $this->folder()->fold($root, self::chain(self::reply('2', '', self::card('https://a.example/'))));
+
+        self::assertSame(ShareKind::Media, $root->getShareKind());
     }
 
     public function testATextOnlyChainLeavesTheKindAlone(): void
     {
-        $entry = $this->entry();
+        $root = $this->root();
 
-        $this->folder()->fold($entry, self::chain(self::reply('<p>more</p>', null)));
+        $this->folder()->fold($root, self::chain(self::reply('2', '<p>more</p>')));
 
-        self::assertNull($entry->getShareKind());
+        self::assertNull($root->getShareKind());
     }
 
-    public function testThePublishedTimeIsStoredInUtc(): void
+    public function testTheChainsLengthIsStoredOnTheRoot(): void
     {
-        $entry = $this->entry();
-        $publishedAt = new \DateTimeImmutable('2026-10-17T10:15:31+02:00');
+        $root = $this->root();
 
-        $this->folder()->fold($entry, self::chain(self::reply('<p>x</p>', null, $publishedAt)));
-        $this->entityManager->flush();
+        $this->folder()->fold($root, new SelfReplyChainModel([self::reply('2', '<p>one</p>')], 6));
 
-        $posts = $this->threadPosts()->byEntryIds([$entry->requireId()])[$entry->requireId()];
-        self::assertSame('2026-10-17 08:15:31', $posts[0]->publishedAt?->format('Y-m-d H:i:s'));
+        self::assertSame(6, $root->selectDiscussionCounts()->getSelfReplyCount());
     }
 
-    public function testReplyCardsNumberAfterTheRootCardsAndBelongToTheirReply(): void
+    public function testAShorterReadKeepsTheLongerCount(): void
     {
-        $entry = $this->entry();
-        $this->entityManager->persist(new LinkCard($entry, 0, $this->link('https://root.example/')));
-        $this->entityManager->flush();
+        $root = $this->root();
+        $root->selectDiscussionCounts()->recordSelfReplyCount(6);
 
-        $this->folder()->fold($entry, self::chain(
-            self::reply('<p>one</p>', self::card('https://one.example/')),
-            self::reply('<p>two</p>', self::card('https://two.example/')),
-        ));
-        $this->entityManager->flush();
+        $this->folder()->fold($root, self::chain(self::reply('2', '<p>one</p>')));
 
-        $rows = $this->entityManager->getConnection()->fetchAllAssociative(
-            'SELECT c.position, l.url, p.position AS reply_position FROM link_card c '
-            . 'JOIN shared_link l ON l.id = c.shared_link_id '
-            . 'LEFT JOIN thread_post p ON p.id = c.thread_post_id WHERE c.entry_id = ? ORDER BY c.position',
-            [$entry->requireId()],
-        );
-        self::assertEquals(
-            [[0, 'https://root.example/', null], [1, 'https://one.example/', 1], [2, 'https://two.example/', 2]],
-            array_map(
-                static fn (array $row): array => [$row['position'], $row['url'], $row['reply_position']],
-                $rows,
-            ),
-        );
+        self::assertSame(6, $root->selectDiscussionCounts()->getSelfReplyCount());
     }
 
-    public function testAReplysMediaIsStored(): void
+    public function testAReplysMediaIsStoredOnItsContinuation(): void
     {
-        $entry = $this->entry();
+        $root = $this->root();
         $medium = new EntryMedium('https://cdn.example/a.jpg', 'image', 640, 480, null, 'A photo');
 
-        $this->folder()->fold($entry, self::chain(
-            new EntryCommentModel(
-                new CommentAuthorModel('A', null, null, null),
-                'https://bsky.app/profile/a/post/media',
-                null,
-                '<p>look</p>',
-                true,
-                new CommentEmbedsModel([$medium]),
-            ),
+        $this->folder()->fold($root, self::chain(new EntryCommentModel(
+            new CommentAuthorModel('A', null, null, null),
+            self::AUTHOR . '/2',
+            null,
+            '<p>look</p>',
+            true,
+            new CommentEmbedsModel([$medium]),
+        )));
+        $this->entityManager->flush();
+
+        self::assertEquals([$medium], $this->storedAt('2')->getMedia());
+    }
+
+    public function testAStoredReplyIsLinkedInsteadOfCopied(): void
+    {
+        $root = $this->root();
+        $stored = $this->persistEntry(self::AUTHOR . '/2');
+
+        $this->folder()->fold($root, self::chain(
+            self::reply('2', '<p>one</p>'),
+            self::reply('3', '<p>two</p>'),
         ));
         $this->entityManager->flush();
 
-        $stored = $this->entityManager->getConnection()->fetchOne(
-            'SELECT media FROM thread_post WHERE entry_id = ?',
-            [$entry->requireId()],
+        self::assertSame($root, $stored->getParent());
+        self::assertSame($stored, $this->storedAt('3')->getParent());
+        self::assertSame(3, $this->entryCount());
+    }
+
+    public function testFoldingTheSameThreadAgainStoresNothingNew(): void
+    {
+        $root = $this->root();
+        $chain = self::chain(self::reply('2', '<p>one</p>'), self::reply('3', '<p>two</p>'));
+        $this->folder()->fold($root, $chain);
+        $this->entityManager->flush();
+
+        $this->folder()->fold($root, $chain);
+        $this->entityManager->flush();
+
+        self::assertSame(3, $this->entryCount());
+        self::assertSame($this->storedAt('2'), $this->storedAt('3')->getParent());
+    }
+
+    public function testAStoredReplyThatCannotBeLinkedEndsTheFold(): void
+    {
+        $root = $this->root();
+        $stranger = $this->persistEntry(
+            self::AUTHOR . '/2',
+            new EntryAuthor('Stranger', 'https://mastodon.example/@b'),
         );
-        self::assertIsString($stored);
-        self::assertEquals(
-            [['url' => 'https://cdn.example/a.jpg', 'kind' => 'image', 'width' => 640, 'height' => 480,
-                'alt' => 'A photo']],
-            json_decode($stored, true),
-        );
+
+        $this->folder()->fold($root, self::chain(
+            self::reply('2', '<p>one</p>'),
+            self::reply('3', '<p>two</p>'),
+        ));
+        $this->entityManager->flush();
+
+        self::assertNull($stranger->getParent());
+        self::assertSame(2, $this->entryCount());
+    }
+
+    private function folder(): SelfThreadFolder
+    {
+        return SelfThreadEnrichers::folder($this->entityManager, new MockClock('2026-10-17 12:00:00', 'UTC'));
     }
 
     private static function chain(EntryCommentModel ...$replies): SelfReplyChainModel
@@ -175,63 +194,93 @@ final class SelfThreadFolderTest extends DbTestCase
         return new SelfReplyChainModel(array_values($replies), \count($replies));
     }
 
-    private function link(string $url): SharedLink
-    {
-        return SharedLinks::of($this->entityManager, self::card($url));
-    }
-
     private static function card(string $url): LinkCardContent
     {
         return new LinkCardContent($url, 'Title', null, null, 'site.example');
     }
 
-    private static function reply(
-        string $html,
-        ?LinkCardContent $card,
-        ?\DateTimeImmutable $at = null,
-    ): EntryCommentModel {
+    private static function reply(string $status, string $html, ?LinkCardContent $card = null): EntryCommentModel
+    {
+        return self::replyAt(self::AUTHOR . '/' . $status, $html, $card);
+    }
+
+    private static function replyAt(?string $url, string $html, ?LinkCardContent $card = null): EntryCommentModel
+    {
         return new EntryCommentModel(
             new CommentAuthorModel('A', null, null, null),
-            'https://bsky.app/profile/a/post/' . md5($html),
-            $at,
+            $url,
+            new \DateTimeImmutable('2026-10-17 10:00:00'),
             $html,
             true,
             new CommentEmbedsModel([], $card),
         );
     }
 
-    private function folder(): SelfThreadFolder
+    private function root(): Entry
     {
-        return new SelfThreadFolder(
-            $this->entityManager,
-            new ThreadPostFactory(),
-            PostEnrichers::entryLinks($this->entityManager),
-        );
+        return $this->persistEntry(self::ROOT);
     }
 
-    private function threadPosts(): ThreadPostRepository
+    private function persistEntry(string $url, ?EntryAuthor $author = null): Entry
     {
-        $repository = self::getContainer()->get(ThreadPostRepository::class);
-        self::assertInstanceOf(ThreadPostRepository::class, $repository);
-
-        return $repository;
-    }
-
-    private function entry(): Entry
-    {
-        $feed = new Feed('https://example.com/fold/rss');
-        $entry = new Entry(
-            $feed,
-            'fold-guid',
-            null,
-            'Post',
-            new \DateTimeImmutable('2026-10-10 08:00:00'),
-            new \DateTimeImmutable('2026-10-10 08:00:00'),
-        );
-        $this->entityManager->persist($feed);
+        $feed = $this->feed();
+        $at = new \DateTimeImmutable('2026-10-10 08:00:00');
+        $entry = new Entry($feed, $url, $url, 'Post', $at, $at, EntryUrlHashes::production()->hashEntryUrl($url, $url));
+        $entry->setAuthor($author ?? new EntryAuthor('A', self::AUTHOR));
         $this->entityManager->persist($entry);
         $this->entityManager->flush();
 
         return $entry;
+    }
+
+    private function feed(): Feed
+    {
+        $feed = $this->entityManager->getRepository(Feed::class)->findOneBy([]);
+        if ($feed instanceof Feed) {
+            return $feed;
+        }
+        $feed = new Feed('https://mastodon.example/@a.rss');
+        $this->entityManager->persist($feed);
+
+        return $feed;
+    }
+
+    private function storedAt(string $status): Entry
+    {
+        $entry = $this->entityManager->getRepository(Entry::class)->findOneBy([
+            'location.url' => self::AUTHOR . '/' . $status,
+        ]);
+        self::assertInstanceOf(Entry::class, $entry);
+
+        return $entry;
+    }
+
+    /** @return list<string> */
+    private function continuationUrls(): array
+    {
+        /** @var list<string> $urls */
+        $urls = $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT url FROM entry WHERE parent_id IS NOT NULL ORDER BY id',
+        );
+
+        return $urls;
+    }
+
+    private function entryCount(): int
+    {
+        return $this->entityManager->getRepository(Entry::class)->count([]);
+    }
+
+    /** @return list<string> */
+    private function cardUrlsOf(Entry $entry): array
+    {
+        /** @var list<string> $urls */
+        $urls = $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT l.url FROM link_card c JOIN shared_link l ON l.id = c.shared_link_id'
+            . ' WHERE c.entry_id = ? ORDER BY c.position',
+            [$entry->requireId()],
+        );
+
+        return $urls;
     }
 }

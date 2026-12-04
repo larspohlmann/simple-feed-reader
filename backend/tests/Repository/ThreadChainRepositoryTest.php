@@ -69,6 +69,23 @@ final class ThreadChainRepositoryTest extends DbTestCase
         );
     }
 
+    public function testItListsTheChainsUrlsDeepestFirstWithAMissingOneAsNull(): void
+    {
+        $root = $this->persistEntry($this->persistFeed(), 'Thread root');
+        $first = $this->persistContinuation($root, 'https://m.example/@a/2', '2026-11-29 10:01:00');
+        $second = $this->persistEntry($root->getFeed(), 'No address');
+        $second->setParent($first);
+        $this->entityManager->flush();
+        $this->persistContinuation($second, 'https://m.example/@a/4', '2026-11-29 10:03:00');
+
+        self::assertSame(
+            ['https://m.example/@a/4', null, 'https://m.example/@a/2'],
+            $this->repository()->findDescendantUrlsDeepestFirst($root),
+        );
+        $lone = $this->persistEntry($root->getFeed(), 'Lone');
+        self::assertSame([], $this->repository()->findDescendantUrlsDeepestFirst($lone));
+    }
+
     public function testAChainReadsOldestChildPerLevel(): void
     {
         $feed = $this->persistFeed();

@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
-use App\Entity\Entry;
 use App\Entity\Feed;
-use App\Repository\EntryRepository;
 use App\Repository\FeedRepository;
-use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Ingestion\Ingest\PlatformEntryRules;
 use App\Service\Ingestion\Refresh\FeedBodyParser;
 use App\Service\Ingestion\Refresh\FeedOutcomePersister;
@@ -19,7 +16,6 @@ use App\Service\Social\BlueskyPost\BlueskyEntryRule;
 use App\Service\Social\BlueskyPost\PostEnricher;
 use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\SelfThreadEnricher;
-use App\Service\Social\Social\ThreadParents;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Assert;
@@ -129,25 +125,12 @@ final class FeedOutcomePersisters
                 $scheduler,
                 $shareEnrichment,
                 PostEnrichers::queue($this->entityManager, $this->clock),
-                $this->threadParents(),
+                ThreadChains::parents($this->entityManager, $this->indexWriter),
                 $this->tombstones,
                 ArrivedEntriesWiring::build($this->entityManager, $this->clock, $this->indexWriter),
             ),
             $shareEnrichment,
             $this->logger,
-        );
-    }
-
-    private function threadParents(): ThreadParents
-    {
-        $entries = $this->entityManager->getRepository(Entry::class);
-        Assert::assertInstanceOf(EntryRepository::class, $entries);
-
-        return new ThreadParents(
-            ThreadChains::repository($this->entityManager),
-            new UrlNormalizer(),
-            EntryIndexers::with($this->indexWriter),
-            $entries,
         );
     }
 }

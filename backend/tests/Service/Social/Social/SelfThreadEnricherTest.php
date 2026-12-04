@@ -6,21 +6,31 @@ namespace App\Tests\Service\Social\Social;
 
 use App\Entity\Entry;
 use App\Entity\Feed;
+use App\Entity\Headline;
 use App\Entity\LinkCardContent;
 use App\Entity\ShareEnrichment;
+use App\Entity\Subscription;
+use App\Entity\User;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\ShareKind;
 use App\Enum\SocialNetwork;
+use App\Repository\SubscriptionEntryCountRepository;
 use App\Service\Content\Comments\Exception\CommentsUnavailableException;
 use App\Service\Content\Comments\Model\CommentAuthorModel;
 use App\Service\Content\Comments\Model\CommentEmbedsModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
+use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
+use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
+use App\Service\Ingestion\Parser\Model\ParsedFeedModel;
+use App\Service\Social\BlueskyPost\Support\AtPostUri;
 use App\Service\Social\Social\Exception\SocialNetworkThrottledException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostNotFoundException;
 use App\Service\Social\Social\Pass\ReplyNode;
 use App\Service\Social\Social\SelfThreadEnricher;
 use App\Tests\DbTestCase;
+use App\Tests\Support\EntryIngestors;
+use App\Tests\Support\EntryUrlHashes;
 use App\Tests\Support\FakeReplyThreadSource;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\QueryRecorder;
@@ -28,6 +38,7 @@ use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\SelfThreadEnrichers;
 use App\Tests\Support\SharedLinks;
+use App\Tests\Support\ThreadChains;
 use Symfony\Component\Clock\MockClock;
 
 final class SelfThreadEnricherTest extends DbTestCase
@@ -35,6 +46,8 @@ final class SelfThreadEnricherTest extends DbTestCase
     use ReloadsEntities;
 
     private const string POST = 'at://did:plc:test/app.bsky.feed.post/root';
+    private const string FIRST_REPLY = 'at://did:plc:test/app.bsky.feed.post/c1';
+    private const string SECOND_REPLY = 'at://did:plc:test/app.bsky.feed.post/c2';
     private const string LINKED_PAGE = 'https://example.com/story';
     private const string LINKED_TEXT = '<p>Read this. ' . self::LINKED_PAGE . '</p>';
 
@@ -71,45 +84,113 @@ final class SelfThreadEnricherTest extends DbTestCase
 
         $this->enricher()->enrich($this->feed);
 
-        $posts = SelfThreadEnrichers::threadPosts($this->entityManager)->byEntryIds([$entry->requireId()]);
+        $posts = ThreadChains::repository($this->entityManager)->findChainsByRootIds([$entry->requireId()]);
         self::assertCount(2, $posts[$entry->requireId()]);
         self::assertSame(2, $entry->selectDiscussionCounts()->getSelfReplyCount());
         self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count([]));
         self::assertContains('inPublic ' . self::POST, $this->thread->calls);
     }
 
-    public function testAPostThatAnswersAnotherKeepsItsParent(): void
+    public function testAPostAnsweringOneNotStoredStaysARootAndFoldsItsThread(): void
     {
-        $entryId = $this->queuedEntry()->requireId();
+        $entry = $this->queuedEntry();
         $this->thread->readsParent('https://mastodon.example/@bob/100');
+        $this->thread->readsReplies([self::ownReply('<p>one</p>', '2026-10-17 10:00:00')]);
 
         $this->enricher()->enrich($this->feed);
 
-        $this->entityManager->clear();
-        self::assertSame(
-            'https://mastodon.example/@bob/100',
-            $this->entityManager->find(Entry::class, $entryId)?->getDiscussion()->replyParent,
+        self::assertNull($entry->getParent());
+        self::assertSame([$entry->requireId()], $this->foldedEntryIds());
+    }
+
+    public function testAStoredReplyIsLinkedInsteadOfCopied(): void
+    {
+        $user = new User('self-thread-list@example.com', $this->clock->now());
+        $this->entityManager->persist($user);
+        $subscription = new Subscription($user, $this->feed, $this->clock->now());
+        $this->entityManager->persist($subscription);
+        $root = $this->queuedPost(self::POST);
+        $first = $this->storedPost(self::FIRST_REPLY);
+        $this->thread->readsReplies([
+            self::ownReplyAt(self::FIRST_REPLY, '<p>one</p>', [self::ownReplyAt(self::SECOND_REPLY, '<p>two</p>')]),
+        ]);
+
+        $this->enricher()->enrich($this->feed);
+
+        self::assertSame($root, $first->getParent());
+        self::assertSame($first, $this->storedAt(self::SECOND_REPLY)->getParent());
+        self::assertSame(3, $this->entityManager->getRepository(Entry::class)->count(['feed' => $this->feed]));
+        $entryCounts = self::getContainer()->get(SubscriptionEntryCountRepository::class);
+        self::assertInstanceOf(SubscriptionEntryCountRepository::class, $entryCounts);
+        self::assertSame([$subscription->requireId() => 1], $entryCounts->forUser($user->requireId()));
+    }
+
+    public function testAReplyProcessedFirstLinksToItsStoredParentAndFoldsNothing(): void
+    {
+        $root = $this->storedPost(self::POST);
+        $first = $this->queuedPost(self::FIRST_REPLY);
+        $this->thread->readsParent(self::webUrl(self::POST));
+        $this->thread->readsReplies([self::ownReplyAt(self::SECOND_REPLY, '<p>two</p>')]);
+
+        $this->enricher()->enrich($this->feed);
+
+        self::assertSame($root, $first->getParent());
+        self::assertSame(2, $this->entityManager->getRepository(Entry::class)->count([]));
+        self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count([]));
+    }
+
+    public function testARootFoldedAfterItsReplyWasLinkedStillGetsTheRestOfItsThread(): void
+    {
+        $root = $this->queuedPost(self::POST, '-1 minute');
+        $first = $this->queuedPost(self::FIRST_REPLY, '-2 minutes');
+        $this->thread->readsParent(self::webUrl(self::POST));
+        $this->thread->readsRepliesOf(self::FIRST_REPLY, []);
+        $this->thread->readsRepliesOf(self::POST, [
+            self::ownReplyAt(self::FIRST_REPLY, '<p>one</p>', [self::ownReplyAt(self::SECOND_REPLY, '<p>two</p>')]),
+        ]);
+
+        $this->enricher()->enrich($this->feed);
+
+        self::assertSame($root, $first->getParent());
+        self::assertSame($first, $this->storedAt(self::SECOND_REPLY)->getParent());
+    }
+
+    public function testAContinuationsRowIsDroppedUnread(): void
+    {
+        $root = $this->storedPost(self::POST);
+        $first = $this->queuedPost(self::FIRST_REPLY);
+        $first->setParent($root);
+        $this->entityManager->flush();
+
+        $this->enricher()->enrich($this->feed);
+
+        self::assertSame([], $this->thread->calls);
+        self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count([]));
+    }
+
+    public function testALaterRssArrivalOfACreatedContinuationIsSkipped(): void
+    {
+        $this->queuedPost(self::POST);
+        $this->thread->readsReplies([self::ownReplyAt(self::FIRST_REPLY, '<p>one</p>')]);
+        $this->enricher()->enrich($this->feed);
+        $created = $this->storedAt(self::FIRST_REPLY);
+
+        $arrived = EntryIngestors::build($this->entityManager, $this->clock)->ingest(
+            $this->feed,
+            new ParsedFeedModel(null, null, null, null, [new ParsedEntryModel(
+                guid: self::FIRST_REPLY,
+                url: 'https://bsky.app/profile/test.example/post/c1',
+                headline: Headline::fromFeed(''),
+                author: null,
+                summary: null,
+                contentHtml: '<p>one</p>',
+                publishedAt: null,
+            )]),
+            new FeedIngestContext($this->clock->now(), null),
         );
-    }
 
-    public function testAPostThatAnswersNoneKeepsNoParent(): void
-    {
-        $entry = $this->queuedEntry();
-
-        $this->enricher()->enrich($this->feed);
-
-        self::assertNull($entry->getDiscussion()->replyParent);
-    }
-
-    public function testAnUnreadableThreadStillKeepsTheParent(): void
-    {
-        $entry = $this->queuedEntry();
-        $this->thread->readsParent('https://mastodon.example/@bob/100');
-        $this->thread->failRepliesWith(new CommentsUnavailableException('no descendants'));
-
-        $this->enricher()->enrich($this->feed);
-
-        self::assertSame('https://mastodon.example/@bob/100', $entry->getDiscussion()->replyParent);
+        self::assertSame([], $arrived);
+        self::assertNotSame(self::FIRST_REPLY, $created->getGuid());
     }
 
     public function testARootThatSharesALinkMovesOnToLinkCards(): void
@@ -136,7 +217,7 @@ final class SelfThreadEnricherTest extends DbTestCase
         $this->enricher()->enrich($this->feed);
 
         self::assertSame(ShareEnrichmentKind::LinkCards, $this->onlyRow()->getKind());
-        $posts = SelfThreadEnrichers::threadPosts($this->entityManager)->byEntryIds([$entry->requireId()]);
+        $posts = ThreadChains::repository($this->entityManager)->findChainsByRootIds([$entry->requireId()]);
         self::assertCount(1, $posts[$entry->requireId()]);
     }
 
@@ -260,7 +341,7 @@ final class SelfThreadEnricherTest extends DbTestCase
 
         $this->enricher()->enrich($this->feed);
 
-        $posts = SelfThreadEnrichers::threadPosts($this->entityManager)->byEntryIds([$entry->requireId()]);
+        $posts = ThreadChains::repository($this->entityManager)->findChainsByRootIds([$entry->requireId()]);
         self::assertSame([], $posts);
         self::assertSame(0, $entry->selectDiscussionCounts()->getSelfReplyCount());
         self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count([]));
@@ -297,7 +378,7 @@ final class SelfThreadEnricherTest extends DbTestCase
         $row = $this->onlyRow();
         self::assertSame(ShareEnrichmentKind::SelfThread, $row->getKind());
         self::assertNull($this->claimedAtOf($row));
-        $posts = SelfThreadEnrichers::threadPosts($this->entityManager)->byEntryIds([$entry->requireId()]);
+        $posts = ThreadChains::repository($this->entityManager)->findChainsByRootIds([$entry->requireId()]);
         self::assertSame([], $posts);
         self::assertSame([], $this->logger->records);
     }
@@ -335,7 +416,7 @@ final class SelfThreadEnricherTest extends DbTestCase
         self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count([]));
     }
 
-    public function testAnEntryAlreadyFoldedIsNotFoldedAgain(): void
+    public function testFoldingAnEntryAgainStoresNoSecondContinuation(): void
     {
         $entry = $this->queuedEntry();
         $this->thread->readsReplies([self::ownReply('<p>one</p>', '2026-10-17 10:00:00')]);
@@ -347,7 +428,7 @@ final class SelfThreadEnricherTest extends DbTestCase
 
         $this->enricher()->enrich($this->feed);
 
-        $posts = SelfThreadEnrichers::threadPosts($this->entityManager)->byEntryIds([$entry->requireId()]);
+        $posts = ThreadChains::repository($this->entityManager)->findChainsByRootIds([$entry->requireId()]);
         self::assertCount(1, $posts[$entry->requireId()]);
         self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count([]));
         self::assertSame([], $this->logger->records);
@@ -387,6 +468,7 @@ final class SelfThreadEnricherTest extends DbTestCase
         $second = $this->queuedEntry('-2 minutes', self::POST . '-2');
         $this->queuedEntry('-1 minute', self::POST . '-3');
         $this->thread->readsReplies([self::ownReply('<p>one</p>', '2026-10-17 10:00:00')]);
+        $this->thread->readsRepliesOf(self::POST . '-2', [self::ownReply('<p>two</p>', '2026-10-17 10:00:00')]);
 
         $queued = PostEnrichers::enrichments($this->entityManager)->findBy([], ['queuedAt' => 'ASC']);
 
@@ -447,9 +529,57 @@ final class SelfThreadEnricherTest extends DbTestCase
         return $entry;
     }
 
+    private function storedPost(string $guid): Entry
+    {
+        $now = $this->clock->now();
+        $url = self::webUrl($guid);
+        $entry = new Entry(
+            $this->feed,
+            $guid,
+            $url,
+            'Post',
+            $now,
+            $now,
+            EntryUrlHashes::production()->hashEntryUrl($guid, $url),
+        );
+        $this->entityManager->persist($entry);
+        $this->entityManager->flush();
+
+        return $entry;
+    }
+
+    private function queuedPost(string $guid, string $queuedAt = 'now'): Entry
+    {
+        $entry = $this->storedPost($guid);
+        $this->entityManager->persist(new ShareEnrichment(
+            $entry,
+            ShareEnrichmentKind::SelfThread,
+            $this->clock->now()->modify($queuedAt),
+        ));
+        $this->entityManager->flush();
+
+        return $entry;
+    }
+
+    private function storedAt(string $guid): Entry
+    {
+        $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['location.url' => self::webUrl($guid)]);
+        self::assertInstanceOf(Entry::class, $entry);
+
+        return $entry;
+    }
+
+    private static function webUrl(string $guid): string
+    {
+        $url = AtPostUri::webUrl($guid);
+        self::assertNotNull($url);
+
+        return $url;
+    }
+
     private function assertDequeuedUnfoldedWithAWarning(Entry $entry): void
     {
-        $posts = SelfThreadEnrichers::threadPosts($this->entityManager)->byEntryIds([$entry->requireId()]);
+        $posts = ThreadChains::repository($this->entityManager)->findChainsByRootIds([$entry->requireId()]);
         self::assertSame([], $posts);
         self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count([]));
         self::assertSame(['warning'], array_column($this->logger->records, 'level'));
@@ -473,7 +603,9 @@ final class SelfThreadEnricherTest extends DbTestCase
         return array_map(
             static fn (mixed $entryId): int => \is_numeric($entryId) ? (int) $entryId : 0,
             $this->entityManager->getConnection()->fetchFirstColumn(
-                'SELECT DISTINCT entry_id FROM thread_post ORDER BY entry_id',
+                'SELECT DISTINCT continuation.parent_id FROM entry continuation'
+                . ' JOIN entry root ON root.id = continuation.parent_id WHERE root.parent_id IS NULL'
+                . ' ORDER BY continuation.parent_id',
             ),
         );
     }
@@ -504,6 +636,25 @@ final class SelfThreadEnricherTest extends DbTestCase
             'SELECT claimed_at FROM share_enrichment WHERE id = ?',
             [$row->requireId()],
         ) ?: null;
+    }
+
+    /** @param list<ReplyNode> $replies */
+    private static function ownReplyAt(string $guid, string $html, array $replies = []): ReplyNode
+    {
+        return new ReplyNode(
+            new \DateTimeImmutable('2026-10-17 10:00:00'),
+            static fn (?\DateTimeImmutable $at): EntryCommentModel => new EntryCommentModel(
+                new CommentAuthorModel('A', null, null, null),
+                self::webUrl($guid),
+                $at,
+                $html,
+                true,
+            ),
+            $replies,
+            null,
+            true,
+            null,
+        );
     }
 
     /** @param list<ReplyNode> $replies */

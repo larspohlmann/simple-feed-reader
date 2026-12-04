@@ -68,7 +68,13 @@ final readonly class ThreadParents
     public function linkToParent(Entry $entry, string $parentUrl): bool
     {
         $parent = $this->findParent($entry, $parentUrl);
-        if ($parent === null || $entry->getParent() !== null) {
+
+        return $parent !== null && $this->linkUnder($entry, $parent);
+    }
+
+    public function linkUnder(Entry $entry, Entry $parent): bool
+    {
+        if ($entry->getParent() !== null || $entry->getFeed() !== $parent->getFeed()) {
             return false;
         }
 
@@ -89,7 +95,7 @@ final readonly class ThreadParents
     {
         $urlHash = $this->urlNormalizer->hash($parentUrl);
 
-        return $urlHash === null ? null : $this->threadChains->findParentInFeedByUrlHash($entry->getFeed(), $urlHash);
+        return $urlHash === null ? null : $this->threadChains->findInFeedByUrlHash($entry->getFeed(), $urlHash);
     }
 
     /** @return non-empty-list<Entry> the parent first, the root last */

@@ -8,16 +8,14 @@ use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\Feed;
 use App\Enum\ShareKind;
-use App\Repository\EntryRepository;
-use App\Repository\ThreadChainRepository;
 use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Social\BlueskyPost\Support\AtPostUri;
 use App\Service\Social\Social\ThreadParents;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
-use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\StoresThreads;
+use App\Tests\Support\ThreadChains;
 
 final class ThreadParentsTest extends DbTestCase
 {
@@ -152,6 +150,31 @@ final class ThreadParentsTest extends DbTestCase
         self::assertSame($parent, $reply->getParent());
     }
 
+    public function testLinkingUnderAStoredEntryTakesItAsTheParent(): void
+    {
+        $feed = $this->persistFeed();
+        $parent = $this->persistPost($feed, self::POST . '1', self::AUTHOR);
+        $reply = $this->persistPost($feed, self::POST . '2', self::AUTHOR);
+
+        self::assertTrue($this->threadParents()->linkUnder($reply, $parent));
+        self::assertSame($parent, $reply->getParent());
+        self::assertSame(1, $parent->selectDiscussionCounts()->getSelfReplyCount());
+        self::assertSame([[$reply->requireId()]], $this->searchIndex->forgets);
+    }
+
+    public function testLinkingUnderAnEntryOfAnotherFeedIsRefused(): void
+    {
+        $parent = $this->persistPost($this->persistFeed(), self::POST . '1', self::AUTHOR);
+        $reply = $this->persistPost(
+            $this->persistFeed('https://example.com/other.xml'),
+            self::POST . '2',
+            self::AUTHOR,
+        );
+
+        self::assertFalse($this->threadParents()->linkUnder($reply, $parent));
+        self::assertNull($reply->getParent());
+    }
+
     public function testALinkedCardRaisesTheRootsShareKind(): void
     {
         $feed = $this->persistFeed();
@@ -200,17 +223,6 @@ final class ThreadParentsTest extends DbTestCase
 
     private function threadParents(): ThreadParents
     {
-        $threadChains = self::getContainer()->get(ThreadChainRepository::class);
-        self::assertInstanceOf(ThreadChainRepository::class, $threadChains);
-
-        $entries = $this->entityManager->getRepository(Entry::class);
-        self::assertInstanceOf(EntryRepository::class, $entries);
-
-        return new ThreadParents(
-            $threadChains,
-            new UrlNormalizer(),
-            EntryIndexers::with($this->searchIndex),
-            $entries,
-        );
+        return ThreadChains::parents($this->entityManager, $this->searchIndex);
     }
 }

@@ -30,6 +30,9 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
     /** @var list<ReplyNode> */
     private array $replies = [];
 
+    /** @var array<string, list<ReplyNode>> */
+    private array $repliesByAddress = [];
+
     private int $publicThrottleSeconds = 0;
 
     private ?\Throwable $repliesFailure = null;
@@ -94,6 +97,12 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
         $this->replies = $replies;
     }
 
+    /** @param list<ReplyNode> $replies what the thread of this one post reads, over the replies every other reads */
+    public function readsRepliesOf(string $address, array $replies): void
+    {
+        $this->repliesByAddress[$address] = $replies;
+    }
+
     public function readsParent(string $parent): void
     {
         $this->parent = $parent;
@@ -132,7 +141,7 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
             throw $this->repliesFailure;
         }
 
-        return $this->replies;
+        return $this->repliesByAddress[$address] ?? $this->replies;
     }
 
     public function parseParent(string $answer): ?string

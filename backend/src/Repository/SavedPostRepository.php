@@ -206,18 +206,9 @@ final readonly class SavedPostRepository
      */
     public function copyInto(SavedCopyModel $copy, array $entryIds): array
     {
-        if ([] === $entryIds) {
-            return [];
-        }
-        $held = $this->findCopies($copy->savedFeedId, $entryIds);
         [$posterOverrides, $posterParameters] = $this->posterColumns($copy->poster);
-        $this->entityManager->getConnection()->executeStatement(
-            $this->copySql($posterOverrides),
-            ['savedFeedId' => $copy->savedFeedId, 'entryIds' => $entryIds] + $posterParameters,
-            ['entryIds' => ArrayParameterType::INTEGER],
-        );
 
-        return array_diff_key($this->findCopies($copy->savedFeedId, $entryIds), $held);
+        return $this->copyWith($copy->savedFeedId, $entryIds, $posterOverrides, $posterParameters);
     }
 
     public function copyRenamed(SavedCopyModel $copy, int $entryId, EntryGuid $guid): int
@@ -248,33 +239,108 @@ final readonly class SavedPostRepository
             ->getSingleScalarResult();
     }
 
-    /** @param array<int, int> $copyByEntryId */
-    public function copyCompanions(array $copyByEntryId, ?EntryOrigin $origin): void
+    /**
+     * A copy's continuations are copied under it, level by level, each with its cards; one the saved feed holds already
+     * is skipped with the chain below it.
+     *
+     * @param array<int, int> $copyByEntryId
+     */
+    public function copyCompanions(int $savedFeedId, array $copyByEntryId, ?EntryOrigin $origin): void
     {
-        $connection = $this->entityManager->getConnection();
+        $this->copyCards($copyByEntryId);
         foreach ($copyByEntryId as $entryId => $copyId) {
-            $pair = ['copy' => $copyId, 'original' => $entryId];
-            $connection->executeStatement(
-                'INSERT INTO thread_post (entry_id, position, url, published_at, content_html, media)'
-                . ' SELECT :copy, position, url, published_at, content_html, media FROM thread_post'
-                . ' WHERE entry_id = :original',
-                $pair,
-            );
-            $connection->executeStatement(
-                'INSERT INTO link_card (entry_id, thread_post_id, position, shared_link_id)'
-                . ' SELECT :copy, copied.id, card.position, card.shared_link_id FROM link_card card'
-                . ' LEFT JOIN thread_post reply ON reply.id = card.thread_post_id'
-                . ' LEFT JOIN thread_post copied ON copied.entry_id = :copy AND copied.position = reply.position'
-                . ' WHERE card.entry_id = :original',
-                $pair,
-            );
-            $connection->executeStatement(
+            $this->entityManager->getConnection()->executeStatement(
                 'INSERT INTO entry_category (entry_id, category_id, position, label)'
                 . ' SELECT :copy, category_id, position, label FROM entry_category WHERE entry_id = :original',
-                $pair,
+                ['copy' => $copyId, 'original' => $entryId],
             );
             $this->recordOrigin($copyId, $origin);
         }
+        for ($copyByParentId = $copyByEntryId; [] !== $copyByParentId;) {
+            $copyByParentId = $this->copyChildren($savedFeedId, $copyByParentId);
+            $this->copyCards($copyByParentId);
+        }
+    }
+
+    /**
+     * @param array<int, int> $copyByParentId
+     *
+     * @return array<int, int> the copies made, by child id
+     */
+    private function copyChildren(int $savedFeedId, array $copyByParentId): array
+    {
+        /** @var list<int|string> $childIds */
+        $childIds = $this->entityManager->createQueryBuilder()
+            ->select('e.id')
+            ->from(Entry::class, 'e')
+            ->andWhere('e.parent IN (:parents)')
+            ->setParameter('parents', array_keys($copyByParentId))
+            ->getQuery()
+            ->getSingleColumnResult();
+        [$parentCopy, $parameters] = self::buildMapping('e.parent_id', $copyByParentId);
+        $parent = $this->entityManager->getClassMetadata(Entry::class)->getSingleAssociationJoinColumnName('parent');
+
+        return $this->copyWith($savedFeedId, array_map(intval(...), $childIds), [$parent => $parentCopy], $parameters);
+    }
+
+    /** @param array<int, int> $copyByEntryId */
+    private function copyCards(array $copyByEntryId): void
+    {
+        if ([] === $copyByEntryId) {
+            return;
+        }
+        [$copy, $parameters] = self::buildMapping('card.entry_id', $copyByEntryId);
+        $this->entityManager->getConnection()->executeStatement(
+            sprintf(
+                'INSERT INTO link_card (entry_id, position, shared_link_id)'
+                . ' SELECT %s, card.position, card.shared_link_id FROM link_card card'
+                . ' WHERE card.entry_id IN (:originals)',
+                $copy,
+            ),
+            ['originals' => array_keys($copyByEntryId)] + $parameters,
+            ['originals' => ArrayParameterType::INTEGER],
+        );
+    }
+
+    /**
+     * @param list<int>                      $entryIds
+     * @param array<string, string>          $overrides
+     * @param array<string, int|string|null> $parameters
+     *
+     * @return array<int, int> the copies made, by original id
+     */
+    private function copyWith(int $savedFeedId, array $entryIds, array $overrides, array $parameters): array
+    {
+        if ([] === $entryIds) {
+            return [];
+        }
+        $held = $this->findCopies($savedFeedId, $entryIds);
+        $this->entityManager->getConnection()->executeStatement(
+            $this->copySql($overrides),
+            ['savedFeedId' => $savedFeedId, 'entryIds' => $entryIds] + $parameters,
+            ['entryIds' => ArrayParameterType::INTEGER],
+        );
+
+        return array_diff_key($this->findCopies($savedFeedId, $entryIds), $held);
+    }
+
+    /**
+     * @param array<int, int> $valueByKey
+     *
+     * @return array{string, array<string, int>} an SQL CASE mapping the column's value, and its parameters
+     */
+    private static function buildMapping(string $column, array $valueByKey): array
+    {
+        $arms = [];
+        $parameters = [];
+        foreach ($valueByKey as $key => $value) {
+            $index = \count($arms);
+            $arms[] = sprintf('WHEN :mappedKey%1$d THEN :mappedValue%1$d', $index);
+            $parameters['mappedKey' . $index] = $key;
+            $parameters['mappedValue' . $index] = $value;
+        }
+
+        return [sprintf('CASE %s %s END', $column, implode(' ', $arms)), $parameters];
     }
 
     private function recordOrigin(int $copyId, ?EntryOrigin $origin): void

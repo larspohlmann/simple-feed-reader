@@ -17,6 +17,7 @@ use App\Service\Social\BlueskyPost\EntryEmbedWriter\EntryEmbedWriterInterface;
 use App\Service\Social\BlueskyPost\Exception\AppViewAnswerException;
 use App\Service\Social\BlueskyPost\Model\FillOutcome;
 use App\Service\Social\BlueskyPost\Support\BlueskyPostView;
+use App\Service\Social\Social\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -32,6 +33,7 @@ final readonly class PostEnricher
         private AppViewClient $appView,
         private EntryEmbedWriterInterface $embedWriter,
         private RewrittenEntries $rewrittenEntries,
+        private ThreadParents $threadParents,
         private NaiveUtcClock $clock,
         private LoggerInterface $logger,
     ) {
@@ -176,29 +178,44 @@ final readonly class PostEnricher
         foreach ($chunk as $pending) {
             $entry = $pending->getEntry();
             $post = $posts[$entry->getGuid()] ?? null;
-            $outcome = $post === null ? FillOutcome::Unfilled : $this->filled($entry, $post);
-            $parent = $post === null ? null : BlueskyPostView::parseParentUrl($post);
-            if ($parent !== null) {
-                $entry->setDiscussion($entry->getDiscussion()->withReplyParent($parent));
-            }
-            if ($outcome !== FillOutcome::Unfilled) {
+            $outcome = $this->fillFrom($entry, $post);
+            if ($outcome !== FillOutcome::Unfilled && $entry->getParent() === null) {
                 $filled[] = $entry;
             }
-            if ($outcome === FillOutcome::Unfilled) {
-                $entry->setShareKind(null);
-            }
-            if ($post !== null && BlueskyPostView::hasReplies($post)) {
-                $pending->awaitSelfThread();
-                continue;
-            }
-            if ($outcome === FillOutcome::AwaitingLinkCards) {
-                $pending->awaitLinkCards();
-                continue;
-            }
-            $this->entityManager->remove($pending);
+            $this->handOnOrDrop($pending, $post, $outcome);
         }
 
         return $filled;
+    }
+
+    /** A reply is linked once its share kind is settled, so its card can raise its thread's root. */
+    private function fillFrom(Entry $entry, ?JsonNodeModel $post): FillOutcome
+    {
+        $outcome = $post === null ? FillOutcome::Unfilled : $this->filled($entry, $post);
+        if ($outcome === FillOutcome::Unfilled) {
+            $entry->setShareKind(null);
+        }
+        $parent = $post === null ? null : BlueskyPostView::parseParentUrl($post);
+        if ($parent !== null) {
+            $this->threadParents->linkToParent($entry, $parent);
+        }
+
+        return $outcome;
+    }
+
+    private function handOnOrDrop(ShareEnrichment $pending, ?JsonNodeModel $post, FillOutcome $outcome): void
+    {
+        if ($post !== null && BlueskyPostView::hasReplies($post)) {
+            $pending->awaitSelfThread();
+
+            return;
+        }
+        if ($outcome === FillOutcome::AwaitingLinkCards) {
+            $pending->awaitLinkCards();
+
+            return;
+        }
+        $this->entityManager->remove($pending);
     }
 
     private function filled(Entry $entry, JsonNodeModel $post): FillOutcome

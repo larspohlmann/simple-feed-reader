@@ -11,7 +11,6 @@ use App\Entity\ShareEnrichment;
 use App\Enum\ShareEnrichmentKind;
 use App\Repository\LinkCardRepository;
 use App\Repository\ShareEnrichmentRepository;
-use App\Repository\ThreadPostRepository;
 use App\Service\Content\Comments\Exception\CommentsUnavailableException;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Clock\Support\ElapsedSeconds;
@@ -44,7 +43,7 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         private ContainerInterface $threads,
         private SelfReplyChain $chain,
         private SelfThreadFolder $folder,
-        private ThreadPostRepository $threadPosts,
+        private ThreadParents $threadParents,
         private LinkCardRepository $linkCards,
         private NaiveUtcClock $clock,
         private LoggerInterface $logger,
@@ -160,8 +159,8 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         $address = $this->postAddresses->findPost($row->getEntry());
         if (
             $address === null
+            || $row->getEntry()->getParent() !== null
             || $row->isQueuedBefore(ShareEnrichment::giveUpCutoff($claimedAt))
-            || $this->threadPosts->hasAnyFor($row->getEntry())
         ) {
             $this->handOnOrDrop($row);
 
@@ -195,18 +194,20 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         }
 
         $entry = $row->getEntry();
-        if (null !== $answer) {
-            $entry->setDiscussion($entry->getDiscussion()->withReplyParent($thread->parseParent($answer)));
-        }
-        if (!$this->threadPosts->hasAnyFor($entry)) {
-            $this->folder->fold(
-                $entry,
-                null === $answer ? SelfReplyChainModel::none() : $this->buildChainOrEmpty($thread, $address, $answer),
-            );
+        if (null === $answer) {
+            $this->folder->fold($entry, SelfReplyChainModel::none());
+        } elseif (!$this->linkToStoredParent($entry, $thread->parseParent($answer))) {
+            $this->folder->fold($entry, $this->buildChainOrEmpty($thread, $address, $answer));
         }
         $this->handOnOrDrop($row);
 
         return true;
+    }
+
+    /** A reply whose parent is stored is that thread's continuation: the parent's own fold stores the rest. */
+    private function linkToStoredParent(Entry $entry, ?string $parentUrl): bool
+    {
+        return $parentUrl !== null && $this->threadParents->linkToParent($entry, $parentUrl);
     }
 
     /** A shared root still linking an uncarded page goes to the link-card pass; the fold stored the replies' cards. */

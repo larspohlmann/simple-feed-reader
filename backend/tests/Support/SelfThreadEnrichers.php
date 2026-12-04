@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
-use App\Entity\ThreadPost;
-use App\Repository\ThreadPostRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Social\Bluesky\BlueskyReplyThreadSource;
 use App\Service\Social\Bluesky\BlueskyThreadReplies;
 use App\Service\Social\BlueskyPost\AppViewClient;
 use App\Service\Social\BlueskyPost\PostEmbedRenderer;
-use App\Service\Social\Social\Factory\ThreadPostFactory;
+use App\Service\Social\Social\Factory\ContinuationEntryFactory;
 use App\Service\Social\Social\ReplyThreadSource\ReplyThreadSourceInterface;
 use App\Service\Social\Social\SelfReplyChain;
 use App\Service\Social\Social\SelfThreadEnricher;
 use App\Service\Social\Social\SelfThreadFolder;
+use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -40,12 +39,8 @@ final class SelfThreadEnrichers
             PostEnrichers::enrichments($entityManager),
             new ServiceLocator(['bluesky' => static fn () => $source, 'mastodon' => static fn () => $source]),
             new SelfReplyChain(),
-            new SelfThreadFolder(
-                $entityManager,
-                new ThreadPostFactory(),
-                PostEnrichers::entryLinks($entityManager),
-            ),
-            self::threadPosts($entityManager),
+            self::folder($entityManager, $clock),
+            ThreadChains::parents($entityManager, new RecordingSearchIndexWriter()),
             PostEnrichers::linkCards($entityManager),
             new NaiveUtcClock($clock),
             $logger,
@@ -75,11 +70,15 @@ final class SelfThreadEnrichers
         return self::build($entityManager, $clock, $source, new NullLogger());
     }
 
-    public static function threadPosts(EntityManagerInterface $entityManager): ThreadPostRepository
+    public static function folder(EntityManagerInterface $entityManager, ClockInterface $clock): SelfThreadFolder
     {
-        /** @var ThreadPostRepository $threadPosts */
-        $threadPosts = $entityManager->getRepository(ThreadPost::class);
-
-        return $threadPosts;
+        return new SelfThreadFolder(
+            $entityManager,
+            new ContinuationEntryFactory(new NaiveUtcClock($clock), EntryUrlHashes::production()),
+            PostEnrichers::entryLinks($entityManager),
+            ThreadChains::parents($entityManager, new RecordingSearchIndexWriter()),
+            ThreadChains::repository($entityManager),
+            EntryUrlHashes::production(),
+        );
     }
 }

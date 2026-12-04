@@ -38,6 +38,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\Bluesky;
+use App\Tests\Support\EntryUrlHashes;
 use App\Tests\Support\FailingEmbedWriter;
 use App\Tests\Support\FakeAppView;
 use App\Tests\Support\FakeReplyThreadSource;
@@ -50,6 +51,7 @@ use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SelfThreadEnrichers;
 use App\Tests\Support\ShareLinkCardsWiring;
 use App\Tests\Support\StubFeedFetcher;
+use App\Tests\Support\ThreadChains;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -149,35 +151,30 @@ final class PostEnricherTest extends DbTestCase
         self::assertSame([], $this->rowsOf([$entry]));
     }
 
-    public function testAReplyKeepsTheWebAddressOfThePostItAnswers(): void
+    public function testAReplyWhoseParentIsStoredInTheFeedByTheSameAuthorIsLinked(): void
     {
-        $post = self::postView('self-thread', 0);
-        \assert(\is_array($post['record']));
-        $post['record']['reply'] = [
-            'root' => ['uri' => 'at://did:plc:bob/app.bsky.feed.post/root'],
-            'parent' => ['uri' => 'at://did:plc:bob/app.bsky.feed.post/parent'],
-        ];
-        $this->appView->knowsPost($post);
+        $parent = $this->entry($this->feed, 'at://did:plc:bob/app.bsky.feed.post/parent', '<p>Root.</p>');
+        $parentUrl = 'https://bsky.app/profile/did:plc:bob/post/parent';
+        $parent->getLocation()->store($parentUrl, EntryUrlHashes::production()->hashEntryUrl($parent->getGuid(), null));
+        $this->appView->knowsPost(self::replyView('at://did:plc:bob/app.bsky.feed.post/parent'));
         $entry = $this->queuedEntry(self::TECHPRESSO, '<p>Apple has updated.</p>');
         $this->entityManager->flush();
 
         $this->enricher()->enrich($this->feed);
 
-        self::assertSame(
-            'https://bsky.app/profile/did:plc:bob/post/parent',
-            $this->reload($entry)->getDiscussion()->replyParent,
-        );
+        self::assertSame($parent->requireId(), $this->reload($entry)->getParent()?->requireId());
     }
 
-    public function testAPostThatAnswersNoneKeepsNoParent(): void
+    public function testAReplyWhoseParentIsNotStoredStaysARoot(): void
     {
-        $this->appView->knowsPost(self::postView('self-thread', 0));
+        $this->appView->knowsPost(self::replyView('at://did:plc:bob/app.bsky.feed.post/parent'));
         $entry = $this->queuedEntry(self::TECHPRESSO, '<p>Apple has updated.</p>');
         $this->entityManager->flush();
 
         $this->enricher()->enrich($this->feed);
 
-        self::assertNull($this->reload($entry)->getDiscussion()->replyParent);
+        self::assertNull($this->reload($entry)->getParent());
+        self::assertSame([], $this->rowsOf([$entry]));
     }
 
     public function testACardedPostWithRepliesStillGetsItsCardFirst(): void
@@ -225,7 +222,7 @@ final class PostEnricherTest extends DbTestCase
         $rows = $this->rowsOf([$quote]);
         self::assertCount(1, $rows);
         self::assertSame(ShareEnrichmentKind::LinkCards, $rows[0]->getKind());
-        $posts = SelfThreadEnrichers::threadPosts($this->entityManager)->byEntryIds([$quote->requireId()]);
+        $posts = ThreadChains::repository($this->entityManager)->findChainsByRootIds([$quote->requireId()]);
         self::assertCount(1, $posts[$quote->requireId()]);
     }
 
@@ -788,6 +785,7 @@ final class PostEnricherTest extends DbTestCase
             new AppViewClient($this->appView, $this->throttle),
             $embedWriter,
             ArrivedEntriesWiring::buildRewritten($this->entityManager, $this->clock, $this->indexWriter),
+            ThreadChains::parents($this->entityManager, $this->indexWriter),
             $naiveUtcClock,
             $this->logger,
         );
@@ -817,6 +815,16 @@ final class PostEnricherTest extends DbTestCase
     private function rowsOf(array $entries): array
     {
         return PostEnrichers::enrichments($this->entityManager)->findBy(['entry' => $entries], ['queuedAt' => 'ASC']);
+    }
+
+    /** @return array<mixed> */
+    private static function replyView(string $parentUri): array
+    {
+        $post = self::postView('self-thread', 0);
+        \assert(\is_array($post['record']));
+        $post['record']['reply'] = ['root' => ['uri' => $parentUri], 'parent' => ['uri' => $parentUri]];
+
+        return $post;
     }
 
     private function feed(string $url): Feed

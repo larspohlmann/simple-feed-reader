@@ -78,6 +78,27 @@ final readonly class ThreadChainRepository
         return array_merge(...$this->findDescendantLevelsDeepestFirst($rootIds));
     }
 
+    /** @return list<?string> */
+    public function findDescendantUrlsDeepestFirst(Entry $root): array
+    {
+        $descendantIds = $this->findDescendantIdsDeepestFirst([$root->requireId()]);
+        if ([] === $descendantIds) {
+            return [];
+        }
+
+        /** @var list<array{id: int|string, url: ?string}> $rows */
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('e.id AS id', 'e.location.url AS url')
+            ->from(Entry::class, 'e')
+            ->where('e.id IN (:ids)')
+            ->setParameter('ids', $descendantIds)
+            ->getQuery()
+            ->getArrayResult();
+        $urlsById = array_column($rows, 'url', 'id');
+
+        return array_map(static fn (int $descendantId): ?string => $urlsById[$descendantId], $descendantIds);
+    }
+
     /**
      * @param list<int> $rootIds
      *
@@ -107,10 +128,10 @@ final readonly class ThreadChainRepository
         return $guidsByFeed;
     }
 
-    public function findParentInFeedByUrlHash(Feed $feed, string $urlHash): ?Entry
+    public function findInFeedByUrlHash(Feed $feed, string $urlHash): ?Entry
     {
-        /** @var ?Entry $parent */
-        $parent = $this->entityManager->createQueryBuilder()
+        /** @var ?Entry $entry */
+        $entry = $this->entityManager->createQueryBuilder()
             ->select('e')
             ->from(Entry::class, 'e')
             ->where('e.feed = :feed')
@@ -122,7 +143,7 @@ final readonly class ThreadChainRepository
             ->getQuery()
             ->getOneOrNullResult();
 
-        return $parent;
+        return $entry;
     }
 
     /**

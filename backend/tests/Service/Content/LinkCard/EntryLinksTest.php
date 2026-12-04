@@ -8,8 +8,6 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
-use App\Entity\ThreadPost;
-use App\Entity\ThreadPostContent;
 use App\Enum\FeedLanguage;
 use App\Enum\SocialNetwork;
 use App\Service\Content\LinkCard\EntryLinks;
@@ -54,18 +52,6 @@ final class EntryLinksTest extends DbTestCase
         $this->entityManager->flush();
 
         self::assertSame(0, $this->rowCount('SELECT COUNT(*) FROM link_card'));
-    }
-
-    public function testAThreadPostCardIsAttachedToItsPost(): void
-    {
-        $entry = $this->entry('thread');
-        $post = new ThreadPost($entry, 1, new ThreadPostContent(null, null, '<p>reply</p>', []));
-        $this->entityManager->persist($post);
-
-        $this->links()->attachToThreadPost($post, self::card('https://example.com/reply'));
-        $this->entityManager->flush();
-
-        self::assertSame(1, $this->rowCount('SELECT COUNT(*) FROM link_card WHERE thread_post_id IS NOT NULL'));
     }
 
     public function testAQuoteKeepsItsCardThroughItsLink(): void
