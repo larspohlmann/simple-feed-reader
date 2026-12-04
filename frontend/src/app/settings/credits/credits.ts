@@ -36,9 +36,9 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
     titleKey: 'settings.credits.fonts',
     credits: [
       {
-        name: 'Newsreader',
+        name: 'Literata',
         license: 'OFL-1.1',
-        url: 'https://www.productiontype.com/family/newsreader',
+        url: 'https://github.com/googlefonts/literata',
       },
       { name: 'Inrond Soft', license: 'OFL-1.1', url: 'https://inrond.hairlineui.com' },
     ],

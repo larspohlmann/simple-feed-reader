@@ -233,7 +233,7 @@ screenshots; the [gallery](screenshots.md) has more.
   pull-to-refresh, and touch-friendly controls. The floating buttons sit
   together in one bottom corner, on the side you choose.
 - Two themes, Graphite and Classic (ivory paper, a deep teal accent and the
-  Newsreader serif), each in light and dark, following your system setting if
+  Literata serif), each in light and dark, following your system setting if
   you want. The theme is kept with your account.
 - The magazine and the sidebar each come boxed or airy: framed cards, or one open
   sheet with faint rules.
