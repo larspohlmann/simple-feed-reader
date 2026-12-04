@@ -10,7 +10,6 @@ use App\Service\Social\Social\Model\SelfReplyChainModel;
 use App\Service\Social\Social\Model\ThreadPostModel;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** A thread's parent links: a root's continuations have to go before it, MySQL cascades no deeper than 15 levels. */
 final readonly class ThreadChainRepository
 {
     public function __construct(
@@ -213,8 +212,6 @@ final readonly class ThreadChainRepository
     }
 
     /**
-     * One statement per level: a single DELETE may remove a parent before its child and cascade past the limit.
-     *
      * @param list<int> $rootIds
      *
      * @return list<list<int>>
@@ -239,7 +236,11 @@ final readonly class ThreadChainRepository
         return $levels;
     }
 
-    /** @param list<list<int>> $levels */
+    /**
+     * One statement per level, deepest first: MySQL cascades no deeper than 15 levels.
+     *
+     * @param list<list<int>> $levels
+     */
     private function deleteLevels(array $levels): void
     {
         foreach ($levels as $level) {
