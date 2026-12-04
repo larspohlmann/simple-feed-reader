@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Entry;
+use App\Entity\Feed;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** A thread root's continuations, which have to go before it: MySQL cascades a delete no deeper than 15 levels. */
+/** A thread's parent links: a root's continuations have to go before it, MySQL cascades no deeper than 15 levels. */
 final readonly class ThreadChainRepository
 {
     public function __construct(private EntityManagerInterface $entityManager, private RowIds $rowIds)
@@ -70,6 +71,24 @@ final readonly class ThreadChainRepository
         }
 
         return $guidsByFeed;
+    }
+
+    public function findParentInFeedByUrlHash(Feed $feed, string $urlHash): ?Entry
+    {
+        /** @var ?Entry $parent */
+        $parent = $this->entityManager->createQueryBuilder()
+            ->select('e')
+            ->from(Entry::class, 'e')
+            ->where('e.feed = :feed')
+            ->andWhere('e.location.urlHash = :urlHash')
+            ->orderBy('e.id', 'ASC')
+            ->setMaxResults(1)
+            ->setParameter('feed', $feed)
+            ->setParameter('urlHash', $urlHash)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $parent;
     }
 
     /**
