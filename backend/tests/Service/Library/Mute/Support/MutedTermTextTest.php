@@ -34,6 +34,21 @@ final class MutedTermTextTest extends TestCase
         self::assertStringNotContainsString('(*COMMIT)', MutedTermText::buildWordsPattern('a?zq'));
     }
 
+    public function testARunOfStarsIsOneStar(): void
+    {
+        self::assertSame(MutedTermText::buildWordsPattern('ab*cd'), MutedTermText::buildWordsPattern('ab**cd'));
+        self::assertSame(MutedTermText::buildTitlePattern('ab*cd'), MutedTermText::buildTitlePattern('ab***cd'));
+    }
+
+    public function testATrailingStarImposesNothing(): void
+    {
+        self::assertSame(1, preg_match(MutedTermText::buildTitlePattern('breaking: *'), 'breaking: storm'));
+        self::assertSame(1, preg_match(MutedTermText::buildTitlePattern('breaking: *'), 'breaking: '));
+        self::assertSame(0, preg_match(MutedTermText::buildTitlePattern('breaking: *'), 'not breaking: storm'));
+        self::assertSame(1, preg_match(MutedTermText::buildWordsPattern('trump*'), 'trumpism'));
+        self::assertSame(0, preg_match(MutedTermText::buildWordsPattern('trump*'), 'antitrumpism'));
+    }
+
     #[DataProvider('longestLiterals')]
     public function testFindLongestLiteral(string $needle, string $expected): void
     {

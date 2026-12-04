@@ -115,7 +115,7 @@ final class MutedTermText
 
     private static function buildWildcardBody(string $needle, string $closing): string
     {
-        $segments = explode('*', preg_replace('/\*+/', '*', $needle) ?? $needle);
+        $segments = explode('*', $needle);
         $last = array_key_last($segments);
         if (0 === $last) {
             return self::buildSegment($segments[0]) . $closing;
@@ -123,10 +123,11 @@ final class MutedTermText
         // A tail failing from the leftmost start fails from every later one, so no later start is tried.
         $body = self::buildSegment($segments[0]) . '(*COMMIT)';
         for ($index = 1; $index <= $last; ++$index) {
+            if ('' === $segments[$index]) {
+                continue;
+            }
             $tail = $index === $last ? $closing : '';
-            $body .= '' === $segments[$index]
-                ? '.*' . $tail
-                : '(?>.*?' . self::buildSegment($segments[$index]) . $tail . ')';
+            $body .= '(?>.*?' . self::buildSegment($segments[$index]) . $tail . ')';
         }
 
         return $body;
