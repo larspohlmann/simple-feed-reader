@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Entity\Entry;
+use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
@@ -25,6 +26,7 @@ use App\Service\Social\Mastodon\Support\MastodonTimelinePage;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\FeedOutcomePersisters;
 use App\Tests\Support\SharedLinks;
+use App\Tests\Support\StateMarks;
 use App\Tests\Support\TrendingFixtures;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\Clock\MockClock;
@@ -199,17 +201,24 @@ final class EntryControllerThreadTest extends ApiTestCase
         $this->assertNoContinuationIn(self::collectIds($storyPage));
     }
 
-    public function testTheLikedListHoldsTheLikedRootAndNoContinuation(): void
+    public function testTheHistoryViewsHoldTheRootAndNoActedOnContinuation(): void
     {
-        $this->client->request(
-            'PUT',
-            \sprintf('/api/entries/%d/like', $this->root->requireId()),
-            server: $this->headers,
-        );
-        self::assertResponseIsSuccessful();
+        $actedOnAt = new \DateTimeImmutable('2026-10-10 18:00:00');
+        foreach ([$this->root, ...$this->continuations] as $entry) {
+            $state = StateMarks::markLiked(StateMarks::markFavorite(new EntryState($this->user, $entry)), $actedOnAt);
+            $state->markViewed($actedOnAt);
+            $this->entityManager()->persist($state);
+        }
+        $this->entityManager()->flush();
 
-        self::assertSame([$this->root->requireId()], self::collectIds($this->fetchPage('/api/entries?view=liked')));
-        self::assertSame([$this->root->requireId()], self::collectIds($this->fetchPage('/api/entries?view=all')));
+        foreach (['liked' => 'isLiked', 'favorites' => 'isFavorite', 'viewed' => 'isViewed'] as $view => $flag) {
+            $page = $this->fetchPage('/api/entries?view=' . $view);
+
+            self::assertSame([$this->root->requireId()], self::collectIds($page), $view);
+            self::assertIsArray($page['entries']);
+            self::assertIsArray($page['entries'][0]);
+            self::assertTrue($page['entries'][0][$flag], $view);
+        }
     }
 
     public function testAContinuationIdAnswersNotFound(): void
