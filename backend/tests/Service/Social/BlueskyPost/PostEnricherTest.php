@@ -38,6 +38,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\ArrivedEntriesWiring;
 use App\Tests\Support\Bluesky;
+use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\EntryUrlHashes;
 use App\Tests\Support\FailingEmbedWriter;
 use App\Tests\Support\FakeAppView;
@@ -163,6 +164,7 @@ final class PostEnricherTest extends DbTestCase
         $this->enricher()->enrich($this->feed);
 
         self::assertSame($parent->requireId(), $this->reload($entry)->getParent()?->requireId());
+        self::assertSame([[$entry->requireId()]], $this->indexWriter->forgets);
     }
 
     public function testAReplyWhoseParentIsNotStoredStaysARoot(): void
@@ -175,6 +177,7 @@ final class PostEnricherTest extends DbTestCase
 
         self::assertNull($this->reload($entry)->getParent());
         self::assertSame([], $this->rowsOf([$entry]));
+        self::assertSame([], $this->indexWriter->forgets);
     }
 
     public function testACardedPostWithRepliesStillGetsItsCardFirst(): void
@@ -785,9 +788,10 @@ final class PostEnricherTest extends DbTestCase
             new AppViewClient($this->appView, $this->throttle),
             $embedWriter,
             ArrivedEntriesWiring::buildRewritten($this->entityManager, $this->clock, $this->indexWriter),
-            ThreadChains::parents($this->entityManager, $this->indexWriter),
+            ThreadChains::parents($this->entityManager),
             $naiveUtcClock,
             $this->logger,
+            EntryIndexers::with($this->indexWriter),
         );
     }
 

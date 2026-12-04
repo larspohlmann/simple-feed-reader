@@ -15,6 +15,8 @@ use App\Service\Ingestion\Ingest\StoredEntryRefresher;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Refresh\Model\FeedRefreshResultModel;
 use App\Service\Ingestion\Refresh\Model\IncomingFeedModel;
+use App\Service\Ingestion\Refresh\Model\StoredPageModel;
+use App\Service\Library\Search\EntryIndexer;
 use App\Service\Social\Completion\ShareEnrichmentQueue;
 use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\Model\TimelinePageModel;
@@ -34,6 +36,7 @@ final readonly class IncomingPageStore
         private ThreadParents $threadParents,
         private DeletedPostTombstones $tombstones,
         private ArrivedEntries $arrived,
+        private EntryIndexer $entryIndexer,
     ) {
     }
 
@@ -51,27 +54,26 @@ final readonly class IncomingPageStore
     {
         $this->entityManager->beginTransaction();
         try {
-            $createdRoots = $this->storePage($feed, $this->withoutDeletedPosts($feed, $incoming), $context);
+            $page = $this->storePage($feed, $this->withoutDeletedPosts($feed, $incoming), $context);
             $this->entityManager->commit();
         } catch (\Throwable $exception) {
             $this->entityManager->rollback();
 
             throw $exception;
         }
-        $this->arrived->settle($createdRoots);
+        $this->arrived->settle($page->createdRoots);
+        $this->entryIndexer->forget($page->linkedIds());
         $this->shareEnrichment->enrich($feed);
 
-        return FeedRefreshResultModel::fetched(\count($createdRoots));
+        return FeedRefreshResultModel::fetched(\count($page->createdRoots));
     }
 
     /**
      * A reply is linked before the shares are queued, so a continuation and a root its page threaded await no thread.
      *
-     * @return list<Entry> the created entries that stayed roots
-     *
      * @throws \DateMalformedStringException
      */
-    private function storePage(Feed $feed, IncomingFeedModel $stored, FeedIngestContext $context): array
+    private function storePage(Feed $feed, IncomingFeedModel $stored, FeedIngestContext $context): StoredPageModel
     {
         // A backfilled image is not new content, so it stays out of the count.
         $this->storedEntryRefresher->refreshStoredEntries($feed, $stored->parsed);
@@ -87,7 +89,7 @@ final readonly class IncomingPageStore
         $this->threadParents->raiseRootShareKinds($linked);
         $this->entityManager->flush();
 
-        return $createdRoots;
+        return new StoredPageModel($createdRoots, $linked);
     }
 
     private function withoutDeletedPosts(Feed $feed, IncomingFeedModel $incoming): IncomingFeedModel

@@ -29,6 +29,7 @@ use App\Service\Social\Social\Exception\SocialPostNotFoundException;
 use App\Service\Social\Social\Pass\ReplyNode;
 use App\Service\Social\Social\SelfThreadEnricher;
 use App\Tests\DbTestCase;
+use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\EntryIngestors;
 use App\Tests\Support\EntryUrlHashes;
 use App\Tests\Support\FakeReplyThreadSource;
@@ -54,6 +55,7 @@ final class SelfThreadEnricherTest extends DbTestCase
     private MockClock $clock;
     private FakeReplyThreadSource $thread;
     private RecordingLogger $logger;
+    private RecordingSearchIndexWriter $index;
     private Feed $feed;
 
     protected function setUp(): void
@@ -62,6 +64,7 @@ final class SelfThreadEnricherTest extends DbTestCase
         $this->clock = new MockClock('2026-10-17 12:00:00', 'UTC');
         $this->thread = new FakeReplyThreadSource();
         $this->logger = new RecordingLogger();
+        $this->index = new RecordingSearchIndexWriter();
         $this->feed = new Feed('https://bsky.app/profile/test/rss');
         $this->feed->classifyAs(SocialNetwork::Bluesky);
         $this->entityManager->persist($this->feed);
@@ -119,6 +122,7 @@ final class SelfThreadEnricherTest extends DbTestCase
 
         self::assertSame($root, $first->getParent());
         self::assertSame($first, $this->storedAt(self::SECOND_REPLY)->getParent());
+        self::assertSame([[$first->requireId()]], $this->index->forgets);
         self::assertSame(3, $this->entityManager->getRepository(Entry::class)->count(['feed' => $this->feed]));
         $entryCounts = self::getContainer()->get(SubscriptionEntryCountRepository::class);
         self::assertInstanceOf(SubscriptionEntryCountRepository::class, $entryCounts);
@@ -135,6 +139,7 @@ final class SelfThreadEnricherTest extends DbTestCase
         $this->enricher()->enrich($this->feed);
 
         self::assertSame($root, $first->getParent());
+        self::assertSame([[$first->requireId()]], $this->index->forgets);
         self::assertSame(2, $this->entityManager->getRepository(Entry::class)->count([]));
         self::assertSame(0, $this->entityManager->getRepository(ShareEnrichment::class)->count([]));
     }
@@ -511,7 +516,13 @@ final class SelfThreadEnricherTest extends DbTestCase
 
     private function enricher(): SelfThreadEnricher
     {
-        return SelfThreadEnrichers::build($this->entityManager, $this->clock, $this->thread, $this->logger);
+        return SelfThreadEnrichers::build(
+            $this->entityManager,
+            $this->clock,
+            $this->thread,
+            $this->logger,
+            $this->index,
+        );
     }
 
     private function queuedEntry(string $queuedAt = 'now', string $guid = self::POST): Entry

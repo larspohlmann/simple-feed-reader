@@ -12,7 +12,6 @@ use App\Repository\EntryRepository;
 use App\Repository\ThreadChainRepository;
 use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
-use App\Service\Library\Search\EntryIndexer;
 
 /** A parent link keeps chains acyclic: ThreadChainRepository walks them without a guard. */
 final readonly class ThreadParents
@@ -20,7 +19,6 @@ final readonly class ThreadParents
     public function __construct(
         private ThreadChainRepository $threadChains,
         private EntryUrlHash $entryUrlHash,
-        private EntryIndexer $entryIndexer,
         private EntryRepository $entries,
     ) {
     }
@@ -86,7 +84,6 @@ final readonly class ThreadParents
         $entry->setParent($parent);
         $depth = \count($ancestors) + $entry->selectDiscussionCounts()->getSelfReplyCount();
         self::recordOnRoot($entry, $ancestors[array_key_last($ancestors)], $depth);
-        $this->entryIndexer->forget([$entry->requireId()]);
 
         return true;
     }

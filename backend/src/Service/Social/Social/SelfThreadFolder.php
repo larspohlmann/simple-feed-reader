@@ -28,30 +28,38 @@ final readonly class SelfThreadFolder
     ) {
     }
 
-    public function fold(Entry $root, SelfReplyChainModel $chain): void
+    /** @return list<int> the stored entries it linked: the caller forgets them in the index once it flushed */
+    public function fold(Entry $root, SelfReplyChainModel $chain): array
     {
+        $linkedIds = [];
         $parent = $root;
         foreach ($chain->replies as $reply) {
-            $parent = $this->storeUnder($root, $parent, $reply);
-            if ($parent === null) {
+            if ($reply->url === null) {
                 break;
             }
+            $stored = $this->findStored($root, $reply->url);
+            if ($stored === null) {
+                $parent = $this->createContinuation($root, $parent, $reply);
+                continue;
+            }
+            $wasUnder = $stored->getParent() === $parent;
+            if (!$wasUnder && !$this->threadParents->linkUnder($stored, $parent)) {
+                break;
+            }
+            if (!$wasUnder) {
+                $linkedIds[] = $stored->requireId();
+            }
+            $parent = $stored;
         }
         $root->selectDiscussionCounts()->recordSelfReplyCount($chain->replyCount);
+
+        return $linkedIds;
     }
 
-    /** @return ?Entry the reply's entry, or null when the thread cannot go on below it */
-    private function storeUnder(Entry $root, Entry $parent, EntryCommentModel $reply): ?Entry
+    /** A reply whose parent is stored is that thread's continuation: the parent's own fold stores the rest. */
+    public function linkToStoredParent(Entry $entry, ?string $parentUrl): bool
     {
-        if ($reply->url === null) {
-            return null;
-        }
-        $stored = $this->findStored($root, $reply->url);
-        if ($stored === null) {
-            return $this->createContinuation($root, $parent, $reply);
-        }
-
-        return $stored->getParent() === $parent || $this->threadParents->linkUnder($stored, $parent) ? $stored : null;
+        return $parentUrl !== null && $this->threadParents->linkToParent($entry, $parentUrl);
     }
 
     private function findStored(Entry $root, string $url): ?Entry

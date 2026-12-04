@@ -10,7 +10,6 @@ use App\Repository\EntryRepository;
 use App\Repository\LinkCardRepository;
 use App\Repository\RowIds;
 use App\Repository\ThreadChainRepository;
-use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
 use App\Service\Social\Thread\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -28,17 +27,14 @@ final class ThreadChains
         return new ThreadChainRepository($entityManager, new RowIds($entityManager), $linkCards);
     }
 
-    public static function parents(
-        EntityManagerInterface $entityManager,
-        SearchIndexWriterInterface $indexWriter,
-    ): ThreadParents {
+    public static function parents(EntityManagerInterface $entityManager): ThreadParents
+    {
         /** @var EntryRepository $entries */
         $entries = $entityManager->getRepository(Entry::class);
 
         return new ThreadParents(
             self::repository($entityManager),
             EntryUrlHashes::production(),
-            EntryIndexers::with($indexWriter),
             $entries,
         );
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
 use App\Service\Social\Bluesky\BlueskyReplyThreadSource;
 use App\Service\Social\Bluesky\BlueskyThreadReplies;
 use App\Service\Social\BlueskyPost\AppViewClient;
@@ -33,6 +34,7 @@ final class SelfThreadEnrichers
         ClockInterface $clock,
         ReplyThreadSourceInterface $source,
         LoggerInterface $logger,
+        SearchIndexWriterInterface $indexWriter = new RecordingSearchIndexWriter(),
     ): SelfThreadEnricher {
         return new SelfThreadEnricher(
             $entityManager,
@@ -40,11 +42,11 @@ final class SelfThreadEnrichers
             new ServiceLocator(['bluesky' => static fn () => $source, 'mastodon' => static fn () => $source]),
             new SelfReplyChain(),
             self::folder($entityManager, $clock),
-            ThreadChains::parents($entityManager, new RecordingSearchIndexWriter()),
             PostEnrichers::linkCards($entityManager),
             new NaiveUtcClock($clock),
             $logger,
             SocialRuleWiring::postAddresses(),
+            EntryIndexers::with($indexWriter),
         );
     }
 
@@ -76,7 +78,7 @@ final class SelfThreadEnrichers
             $entityManager,
             new ContinuationEntryFactory(new NaiveUtcClock($clock), EntryUrlHashes::production()),
             PostEnrichers::entryLinks($entityManager),
-            ThreadChains::parents($entityManager, new RecordingSearchIndexWriter()),
+            ThreadChains::parents($entityManager),
             ThreadChains::repository($entityManager),
             EntryUrlHashes::production(),
         );

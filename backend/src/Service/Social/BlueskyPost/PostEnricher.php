@@ -12,6 +12,7 @@ use App\Repository\ShareEnrichmentRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Ingestion\Ingest\RewrittenEntries;
+use App\Service\Library\Search\EntryIndexer;
 use App\Service\Outbound\Fetch\Exception\FetchException;
 use App\Service\Social\BlueskyPost\EntryEmbedWriter\EntryEmbedWriterInterface;
 use App\Service\Social\BlueskyPost\Exception\AppViewAnswerException;
@@ -36,6 +37,7 @@ final readonly class PostEnricher
         private ThreadParents $threadParents,
         private NaiveUtcClock $clock,
         private LoggerInterface $logger,
+        private EntryIndexer $entryIndexer,
     ) {
     }
 
@@ -121,6 +123,7 @@ final readonly class PostEnricher
             return;
         }
 
+        $roots = self::collectRoots($claimed);
         $filled = [];
         $unsettled = [];
         foreach (array_chunk($claimed, AppViewClient::URIS_PER_CALL) as $chunk) {
@@ -142,6 +145,41 @@ final readonly class PostEnricher
         $this->entityManager->flush();
         $this->enrichments->release([...$unsettled, ...self::handedOn($claimed)], $claimedAt);
         $this->rewrittenEntries->settle($filled);
+        $this->entryIndexer->forget(self::collectLinkedIds($roots));
+    }
+
+    /**
+     * @param list<ShareEnrichment> $claimed
+     *
+     * @return list<Entry>
+     */
+    private static function collectRoots(array $claimed): array
+    {
+        $roots = [];
+        foreach ($claimed as $row) {
+            if ($row->getEntry()->getParent() === null) {
+                $roots[] = $row->getEntry();
+            }
+        }
+
+        return $roots;
+    }
+
+    /**
+     * @param list<Entry> $roots the claimed entries that were roots before the pass
+     *
+     * @return list<int> those the pass linked under a parent
+     */
+    private static function collectLinkedIds(array $roots): array
+    {
+        $linkedIds = [];
+        foreach ($roots as $entry) {
+            if ($entry->getParent() !== null) {
+                $linkedIds[] = $entry->requireId();
+            }
+        }
+
+        return $linkedIds;
     }
 
     /**

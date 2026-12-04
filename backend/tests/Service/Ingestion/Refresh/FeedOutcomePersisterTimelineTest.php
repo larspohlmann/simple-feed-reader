@@ -346,20 +346,33 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
         self::assertSame(0, $this->entityManager->getRepository(Entry::class)->count(['feed' => $feed]));
     }
 
-    public function testAPageWhoseLinkStepFailsAfterTheFirstFlushLeavesNoEntryBehind(): void
+    public function testACommittedPageForgetsItsLinkedEntriesInOneCall(): void
     {
         $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
-        $failure = new \RuntimeException('The search engine broke mid-link.');
-        $persister = $this->enriching($this->persisters()->indexingInto(new RecordingSearchIndexWriter($failure)));
+        $index = new RecordingSearchIndexWriter();
 
-        try {
-            $persister->storeTimeline($feed, $this->wholeThread(), $this->clock->now());
-            self::fail('The link step was expected to fail.');
-        } catch (\RuntimeException $exception) {
-            self::assertSame($failure, $exception);
-        }
+        $this->enriching($this->persisters()->indexingInto($index))
+            ->storeTimeline($feed, $this->wholeThread(), $this->clock->now());
 
-        self::assertSame(0, $this->entityManager->getRepository(Entry::class)->count(['feed' => $feed]));
+        self::assertCount(1, $index->forgets);
+        self::assertCount(2, $index->forgets[0]);
+    }
+
+    public function testARolledBackPageForgetsNothing(): void
+    {
+        $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
+        $index = new RecordingSearchIndexWriter();
+        $failing = new FlushFailingEntityManager(
+            $this->entityManager,
+            failingFlush: 2,
+            thrown: DuplicateKeyViolation::exception(),
+        );
+
+        $result = $this->enriching($this->persisters()->flushingThrough($failing)->indexingInto($index))
+            ->storeTimeline($feed, $this->wholeThread(), $this->clock->now());
+
+        self::assertSame(FeedOutcome::Aborted, $result->outcome);
+        self::assertSame([], $index->forgets);
     }
 
     public function testAStoredFailureBacksTheFeedOffAndKeepsTheMessage(): void

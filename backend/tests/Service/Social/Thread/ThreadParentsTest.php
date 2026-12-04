@@ -13,7 +13,6 @@ use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Social\BlueskyPost\Support\AtPostUri;
 use App\Service\Social\Thread\ThreadParents;
 use App\Tests\DbTestCase;
-use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\StoresThreads;
 use App\Tests\Support\ThreadChains;
 
@@ -25,14 +24,6 @@ final class ThreadParentsTest extends DbTestCase
     private const string POST = self::AUTHOR . '/post/';
     private const string OTHER_AUTHOR = 'https://bsky.app/profile/did:plc:other';
 
-    private RecordingSearchIndexWriter $searchIndex;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->searchIndex = new RecordingSearchIndexWriter();
-    }
-
     public function testItLinksAReplyToItsParentInTheSameFeed(): void
     {
         $feed = $this->persistFeed();
@@ -43,7 +34,6 @@ final class ThreadParentsTest extends DbTestCase
 
         self::assertTrue($linked);
         self::assertSame($parent, $reply->getParent());
-        self::assertSame([[$reply->requireId()]], $this->searchIndex->forgets);
     }
 
     public function testAParentInAnotherFeedIsNotTaken(): void
@@ -57,7 +47,6 @@ final class ThreadParentsTest extends DbTestCase
 
         self::assertFalse($this->threadParents()->linkToParent($reply, self::POST . '1'));
         self::assertNull($reply->getParent());
-        self::assertSame([], $this->searchIndex->forgets);
     }
 
     public function testAnotherAuthorsReplyStaysARoot(): void
@@ -159,7 +148,6 @@ final class ThreadParentsTest extends DbTestCase
         self::assertTrue($this->threadParents()->linkUnder($reply, $parent));
         self::assertSame($parent, $reply->getParent());
         self::assertSame(1, $parent->selectDiscussionCounts()->getSelfReplyCount());
-        self::assertSame([[$reply->requireId()]], $this->searchIndex->forgets);
     }
 
     public function testLinkingUnderAnEntryOfAnotherFeedIsRefused(): void
@@ -223,6 +211,6 @@ final class ThreadParentsTest extends DbTestCase
 
     private function threadParents(): ThreadParents
     {
-        return ThreadChains::parents($this->entityManager, $this->searchIndex);
+        return ThreadChains::parents($this->entityManager);
     }
 }

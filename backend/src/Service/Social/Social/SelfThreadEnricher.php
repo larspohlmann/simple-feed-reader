@@ -14,6 +14,7 @@ use App\Repository\ShareEnrichmentRepository;
 use App\Service\Content\Comments\Exception\CommentsUnavailableException;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Clock\Support\ElapsedSeconds;
+use App\Service\Library\Search\EntryIndexer;
 use App\Service\Social\Completion\SelfThreadPass\SelfThreadPassInterface;
 use App\Service\Social\Share\Support\ShareTargets;
 use App\Service\Social\Social\Exception\SocialNetworkThrottledException;
@@ -23,7 +24,6 @@ use App\Service\Social\Social\Model\SelfReplyChainModel;
 use App\Service\Social\Social\Model\SelfThreadBudgetModel;
 use App\Service\Social\Social\Model\SocialPostAddressModel;
 use App\Service\Social\Social\ReplyThreadSource\ReplyThreadSourceInterface;
-use App\Service\Social\Thread\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -44,11 +44,11 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         private ContainerInterface $threads,
         private SelfReplyChain $chain,
         private SelfThreadFolder $folder,
-        private ThreadParents $threadParents,
         private LinkCardRepository $linkCards,
         private NaiveUtcClock $clock,
         private LoggerInterface $logger,
         private SocialPostAddresses $postAddresses,
+        private EntryIndexer $entryIndexer,
     ) {
     }
 
@@ -147,9 +147,7 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
             }
             if (!$this->settle($row, $claimedAt)) {
                 $unsettled[] = $row;
-                continue;
             }
-            $this->entityManager->flush();
         }
         $this->enrichments->release([...$unsettled, ...self::awaitingLinkCards($claimed)], $claimedAt);
     }
@@ -164,6 +162,7 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
             || $row->isQueuedBefore(ShareEnrichment::giveUpCutoff($claimedAt))
         ) {
             $this->handOnOrDrop($row);
+            $this->entityManager->flush();
 
             return true;
         }
@@ -195,20 +194,19 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         }
 
         $entry = $row->getEntry();
+        $linkedIds = [];
         if (null === $answer) {
             $this->folder->fold($entry, SelfReplyChainModel::none());
-        } elseif (!$this->linkToStoredParent($entry, $thread->parseParent($answer))) {
-            $this->folder->fold($entry, $this->buildChainOrEmpty($thread, $address, $answer));
+        } elseif ($this->folder->linkToStoredParent($entry, $thread->parseParent($answer))) {
+            $linkedIds = [$entry->requireId()];
+        } else {
+            $linkedIds = $this->folder->fold($entry, $this->buildChainOrEmpty($thread, $address, $answer));
         }
         $this->handOnOrDrop($row);
+        $this->entityManager->flush();
+        $this->entryIndexer->forget($linkedIds);
 
         return true;
-    }
-
-    /** A reply whose parent is stored is that thread's continuation: the parent's own fold stores the rest. */
-    private function linkToStoredParent(Entry $entry, ?string $parentUrl): bool
-    {
-        return $parentUrl !== null && $this->threadParents->linkToParent($entry, $parentUrl);
     }
 
     /** A shared root still linking an uncarded page goes to the link-card pass; the fold stored the replies' cards. */
