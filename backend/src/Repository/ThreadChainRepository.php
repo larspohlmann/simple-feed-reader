@@ -255,18 +255,14 @@ final readonly class ThreadChainRepository
      */
     private function findFirstContinuationIdsInFeeds(array $feedIds): array
     {
-        /** @var list<int> $continuationIds */
-        $continuationIds = $this->entityManager->createQueryBuilder()
-            ->select('e.id')
-            ->from(Entry::class, 'e')
-            ->join('e.parent', 'parent')
-            ->where('e.feed IN (:feeds)')
-            ->andWhere(ThreadRootDql::buildRootOnly('parent'))
-            ->setParameter('feeds', $feedIds)
-            ->getQuery()
-            ->getSingleColumnResult();
-
-        return array_map(intval(...), $continuationIds);
+        return $this->rowIds->selectedBy(
+            $this->entityManager->createQueryBuilder()
+                ->from(Entry::class, 'e')
+                ->join('e.parent', 'parent')
+                ->where('e.feed IN (:feeds)')
+                ->andWhere(ThreadRootDql::buildRootOnly('parent'))
+                ->setParameter('feeds', $feedIds),
+        );
     }
 
     /**
@@ -280,15 +276,11 @@ final readonly class ThreadChainRepository
             return [];
         }
 
-        /** @var list<int> $childIds */
-        $childIds = $this->entityManager->createQueryBuilder()
-            ->select('e.id')
-            ->from(Entry::class, 'e')
-            ->where('e.parent IN (:parents)')
-            ->setParameter('parents', $parentIds)
-            ->getQuery()
-            ->getSingleColumnResult();
-
-        return array_map(intval(...), $childIds);
+        return $this->rowIds->selectedBy(
+            $this->entityManager->createQueryBuilder()
+                ->from(Entry::class, 'e')
+                ->where('e.parent IN (:parents)')
+                ->setParameter('parents', $parentIds),
+        );
     }
 }
