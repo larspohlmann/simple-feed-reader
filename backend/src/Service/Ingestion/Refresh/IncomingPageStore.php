@@ -46,11 +46,7 @@ final readonly class IncomingPageStore
         return $this->store($feed, new IncomingFeedModel($page->parsed, $page->knownShares), $context);
     }
 
-    /**
-     * One transaction up to the second flush: a page half stored would count as stored on the retry and never settle.
-     *
-     * @throws \DateMalformedStringException
-     */
+    /** @throws \DateMalformedStringException */
     public function store(Feed $feed, IncomingFeedModel $incoming, FeedIngestContext $context): FeedRefreshResultModel
     {
         $this->entityManager->beginTransaction();

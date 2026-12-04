@@ -33,6 +33,7 @@ use App\Service\Social\Completion\Model\KnownSharesModel;
 use App\Service\Social\Mastodon\Support\MastodonTimelinePage;
 use App\Service\Social\Social\Model\TimelinePageModel;
 use App\Tests\DbTestCase;
+use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\Bluesky;
 use App\Tests\Support\DuplicateKeyViolation;
 use App\Tests\Support\FakeAppView;
@@ -342,6 +343,22 @@ final class FeedOutcomePersisterTimelineTest extends DbTestCase
             ->storeTimeline($feed, $this->wholeThread(), $this->clock->now());
 
         self::assertSame(FeedOutcome::Aborted, $result->outcome);
+        self::assertSame(0, $this->entityManager->getRepository(Entry::class)->count(['feed' => $feed]));
+    }
+
+    public function testAPageWhoseLinkStepFailsAfterTheFirstFlushLeavesNoEntryBehind(): void
+    {
+        $feed = $this->feed(self::HOME, SourceFormat::BLUESKY_API);
+        $failure = new \RuntimeException('The search engine broke mid-link.');
+        $persister = $this->enriching($this->persisters()->indexingInto(new RecordingSearchIndexWriter($failure)));
+
+        try {
+            $persister->storeTimeline($feed, $this->wholeThread(), $this->clock->now());
+            self::fail('The link step was expected to fail.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame($failure, $exception);
+        }
+
         self::assertSame(0, $this->entityManager->getRepository(Entry::class)->count(['feed' => $feed]));
     }
 

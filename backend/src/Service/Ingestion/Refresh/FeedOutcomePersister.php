@@ -103,10 +103,6 @@ final readonly class FeedOutcomePersister
             }
 
             $parsed = $this->bodyParser->parse($feed, $response->modifiedBody());
-            $feed->recordCacheValidators($response->etag, $response->lastModified);
-            $this->applyPermanentRedirect($feed, $response);
-
-            return $this->pageStore->store($feed, IncomingFeedModel::parsed($parsed), $context);
         } catch (FeedThrottledException $exception) {
             return $this->recordThrottled($feed, $exception->retryAfterSeconds);
         } catch (FeedGoneException $exception) {
@@ -114,6 +110,11 @@ final readonly class FeedOutcomePersister
         } catch (FetchException | FeedParseException $exception) {
             return $this->recordFailure($feed, $exception);
         }
+        $feed->recordCacheValidators($response->etag, $response->lastModified);
+        $this->applyPermanentRedirect($feed, $response);
+
+        // Outside the try: recording a failure flushes, which would bring a rolled-back page back.
+        return $this->pageStore->store($feed, IncomingFeedModel::parsed($parsed), $context);
     }
 
     /** @throws \DateMalformedStringException */
