@@ -259,7 +259,7 @@ may run either way (`Ingest → Reader` and `LinkCard → Ingest` both cross `In
 | `Ingestion` (feed to entries) | Feed, Parser, Category, Language, Scraper, Ingest, Refresh, Retention |
 | `Content` (what an entry shows) | Reader, ReaderAudit, LinkCard, LinkResolution, Comments, Transcript, Chapter |
 | `Library` (the user's own state) | Subscription, SubscriptionHistory, Tag, Label, Mute, Reading, SavedPosts, SavedListExport, Search, Opml, EntryList |
-| `Social` | Social, Publishing, Notification, Completion, Share, BlueskyPost, AuthorHandle, Bluesky, Mastodon, Lemmy |
+| `Social` | Social, Publishing, Notification, Completion, Share, BlueskyPost, AuthorHandle, Thread, Bluesky, Mastodon, Lemmy |
 | `Curation` | Recommendation, Ai, StoryAi, Trending, YourStream |
 | `Identity` | Account, Auth, OAuth, Passkey |
 | `Operations` | Admin, Backup, Maintenance, SelfUpdate, Version, Grafana, Logging, ClientError, Settings, Worker, Queue |
@@ -299,6 +299,8 @@ So `Service/Curation/Recommendation/Llm` holds the LLM engine, which depends on 
   `Social/Social` (`PostDeleterInterface`).
 - **A network user's handle is its own leaf** (#2667): muting, the network modules and `src/Http` depend on
   `Social/AuthorHandle`, which names none of them. In `Social/Social` it would close `Social → Subscription → Mute`.
+- **Linking a self-thread's continuations is its own module** (#2658): `Social/Thread` (`ThreadParents`) would close
+  `BlueskyPost → Social → Subscription → Completion → BlueskyPost` in `Social/Social`.
 
 Enforced by `ServiceModuleCycleRule` and `ServiceModuleBoundaryRule`, both in `backend/tests/PhpStan/` and run by
 `composer stan`. A collector records every `App\Service` name a module's code mentions (imports, class names and
