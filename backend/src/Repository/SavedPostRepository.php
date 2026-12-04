@@ -22,8 +22,10 @@ final readonly class SavedPostRepository
 {
     private const array POSTER_FIELDS = ['author.name', 'author.profileUrl', 'author.avatarUrl'];
 
-    public function __construct(private EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private ThreadChainRepository $threadChains,
+    ) {
     }
 
     /** @return array<int, ?string> */
@@ -269,18 +271,11 @@ final readonly class SavedPostRepository
      */
     private function copyChildren(int $savedFeedId, array $copyByParentId): array
     {
-        /** @var list<int|string> $childIds */
-        $childIds = $this->entityManager->createQueryBuilder()
-            ->select('e.id')
-            ->from(Entry::class, 'e')
-            ->andWhere('e.parent IN (:parents)')
-            ->setParameter('parents', array_keys($copyByParentId))
-            ->getQuery()
-            ->getSingleColumnResult();
+        $childIds = $this->threadChains->findChildIds(array_keys($copyByParentId));
         [$parentCopy, $parameters] = self::buildMapping('e.parent_id', $copyByParentId);
         $parent = $this->entityManager->getClassMetadata(Entry::class)->getSingleAssociationJoinColumnName('parent');
 
-        return $this->copyWith($savedFeedId, array_map(intval(...), $childIds), [$parent => $parentCopy], $parameters);
+        return $this->copyWith($savedFeedId, $childIds, [$parent => $parentCopy], $parameters);
     }
 
     /** @param array<int, int> $copyByEntryId */

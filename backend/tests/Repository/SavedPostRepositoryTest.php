@@ -32,6 +32,7 @@ use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\StateMarks;
+use App\Tests\Support\ThreadChains;
 use App\Tests\Support\UserFactory;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -539,6 +540,6 @@ final class SavedPostRepositoryTest extends DbTestCase
 
     private function repository(): SavedPostRepository
     {
-        return new SavedPostRepository($this->entityManager);
+        return new SavedPostRepository($this->entityManager, ThreadChains::repository($this->entityManager));
     }
 }

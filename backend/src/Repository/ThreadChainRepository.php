@@ -270,7 +270,7 @@ final readonly class ThreadChainRepository
      *
      * @return list<int>
      */
-    private function findChildIds(array $parentIds): array
+    public function findChildIds(array $parentIds): array
     {
         if ([] === $parentIds) {
             return [];
