@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the classic theme's Literata faces: sized to a 0.5em x-height and seated against the icons as graphite's text is."""
+"""Builds the classic theme's Literata faces: a 0.5em x-height, seated against the icons like graphite's text."""
 
 import re
 import shutil
@@ -7,8 +7,10 @@ import sys
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 
-SIZE_MATCH = 0.986
+X_HEIGHT_TARGET = 0.5
+WEIGHTS = (400, 700)
 ASCENT = 0.974
 DESCENT = 0.23
 
@@ -34,7 +36,7 @@ def read_reserved_font_names(licence: str) -> list[str]:
 
 def scale_em(font: TTFont) -> int:
     head = font['head']
-    head.unitsPerEm = round(head.unitsPerEm / SIZE_MATCH)
+    head.unitsPerEm = round(font['OS/2'].sxHeight / X_HEIGHT_TARGET)
     return head.unitsPerEm
 
 
@@ -60,7 +62,7 @@ def drop_line_metric_variations(font: TTFont) -> None:
 
 
 def build_face(source: Path, target: Path) -> None:
-    font = TTFont(source, recalcTimestamp=False)
+    font = instantiateVariableFont(TTFont(source, recalcTimestamp=False), {'wght': WEIGHTS})
     seat_line(font, scale_em(font))
     drop_line_metric_variations(font)
     font.flavor = 'woff2'

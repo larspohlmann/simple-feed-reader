@@ -23,19 +23,21 @@ every URL in `theme/_fonts.scss`, on the preload in `index.html` and on the wild
 `externalDependencies` in `angular.json`, or new file names in the first two and in `FACES` that still match
 that wildcard (`fonts/literata-classic-*.woff2`).
 
-## The three constants
+## The constants
 
 At the top of `build-literata.py`:
 
-- `SIZE_MATCH` (0.986): the files' `unitsPerEm` is divided by it, so glyphs scale by it: about 1.4% smaller at the same
-  CSS size, Literata's 0.507em x-height becoming 0.5em. The target is an x-height of 0.5em, which the roman reaches (the italic's is about 0.514em).
+- `X_HEIGHT_TARGET` (0.5): the files' `unitsPerEm` is set to the face's own x-height (OS/2 `sxHeight`) divided
+  by it, so Literata's 0.507em x-height draws at 0.5em, about 1.4% smaller (the italic's at about 0.514em).
   Literata's x-height is flat at 0.507 across optical sizes 11 to 24, so one scale holds at every size; the
-  script prints 11, 13 and 24px beside the 15px line.
-- `ASCENT` (0.974), `DESCENT` (0.23): the line metrics (hhea, OS/2 typo and win), as fractions of the CSS font size, line gap
-  0 and `USE_TYPO_METRICS` on. They decide where the baseline sits in a line box, so where the x-height's
-  centre sits against an icon centred beside it. In a line box of height L the baseline sits at L/2 + (ascent - descent)/2
-  from the top: Literata's own 1.177 / 0.308 put it at L/2 + 0.4345em, these at L/2 + 0.372em, about 0.06em
-  lower (about 0.9px on a 15px line).
+  measuring script prints 11, 13 and 24px beside the 15px line.
+- `WEIGHTS` (400 to 700): the weight axis is cut to the weights the app sets, about a quarter off each file;
+  `_fonts.scss` declares the same range.
+- `ASCENT` (0.974), `DESCENT` (0.23): the line metrics (hhea, OS/2 typo and win), as fractions of the CSS font
+  size, line gap 0 and `USE_TYPO_METRICS` on. They decide where the baseline sits in a line box, so where the
+  x-height's centre sits against an icon centred beside it. In a line box of height L the baseline sits
+  L/2 + (ascent − descent)/2 from the top: these put it at L/2 + 0.372em, Literata's own 1.177 / 0.308 at
+  L/2 + 0.4345em, about 0.06em (0.9px on a 15px line) lower.
 
 Variation deltas for the line metrics (MVAR) are dropped, the x-height's kept. The licence declares no Reserved
 Font Name; if a new version does, the script stops, as the faces must then be renamed inside the files.

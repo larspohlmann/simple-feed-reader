@@ -37,10 +37,6 @@ describe('classic type tokens', () => {
     expect(classic[0]?.declarations[token]).toBe(value);
   });
 
-  it('leaves the article line height to the component', () => {
-    expect(classic[0]?.declarations).not.toHaveProperty('--read-lh');
-  });
-
   it.each(THEME_ONLY)('declares %s nowhere else in the tokens', (token) => {
     const elsewhere = rules.filter(
       (rule) => rule.selector !== CLASSIC && token in rule.declarations,

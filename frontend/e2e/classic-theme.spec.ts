@@ -158,6 +158,11 @@ test.describe('palette', () => {
 });
 
 const ROMAN_FILE = 'fonts/literata-classic-latin-roman.woff2';
+const GRAPHITE_FILE = '/fonts/inrond-soft-latin-roman.woff2';
+
+function isClassicFaceUsable(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.fonts.check("16px 'Literata Classic'"));
+}
 
 const TITLES = {
   hero: 'app-magazine-block app-entry-hero .title',
@@ -215,7 +220,7 @@ test.describe('type under classic', () => {
     expect(roman, 'the latin roman file is requested exactly once').toHaveLength(1);
     expect((await roman[0].response())?.status(), 'the latin roman file did not load').toBe(200);
     expect(
-      await page.evaluate(() => document.fonts.check("16px 'Literata Classic'")),
+      await isClassicFaceUsable(page),
       'the family is declared but not usable',
     ).toBe(true);
   });
@@ -293,7 +298,7 @@ test.describe('descenders under classic', () => {
     await expect(page.locator('app-list-header h2')).toContainText('g');
     await page.evaluate(() => document.fonts.ready);
     expect(
-      await page.evaluate(() => document.fonts.check("16px 'Literata Classic'")),
+      await isClassicFaceUsable(page),
       'Literata did not load, so the depth would be a fallback face',
     ).toBe(true);
     const { room, size } = await roomBelowBaseline(page, 'app-list-header h2');
@@ -308,7 +313,7 @@ async function expectInrondPreload(page: Page): Promise<void> {
   await expect(preloads).toHaveCount(1);
   const href = new URL(await preloads.evaluate((link) => (link as HTMLLinkElement).href));
   expect(href.origin).toBe(new URL(page.url()).origin);
-  expect(href.pathname).toBe('/fonts/inrond-soft-latin-roman.woff2');
+  expect(href.pathname).toBe(GRAPHITE_FILE);
 }
 
 test.describe('type under graphite', () => {
@@ -320,7 +325,7 @@ test.describe('type under graphite', () => {
       requests
         .map((request) => new URL(request.url()).pathname)
         .filter((path) => path.startsWith('/fonts/')),
-    ).toEqual(['/fonts/inrond-soft-latin-roman.woff2']);
+    ).toEqual([GRAPHITE_FILE]);
     await expectInrondPreload(page);
 
     const literal = async (selector: string, expected: Partial<Style>) =>
@@ -401,7 +406,7 @@ test.describe('first paint', () => {
     expect(roman, 'the preload and the stylesheet fetch the file once, not twice').toHaveLength(1);
     expect(roman[0].url(), 'the preload names another URL than the stylesheet').toBe(preloadHref);
     expect((await roman[0].response())?.status()).toBe(200);
-    expect(await page.evaluate(() => document.fonts.check("16px 'Literata Classic'"))).toBe(true);
+    expect(await isClassicFaceUsable(page)).toBe(true);
   });
 
   test('a cached name that is not a theme paints graphite', async ({ page }) => {

@@ -279,13 +279,12 @@ async function main() {
       `${name.padEnd(12)}  ${format(graphite.offset).padStart(8)}  ${format(classic.offset).padStart(7)}  ${format(difference).padStart(10)}${verdict}`,
     );
   }
-  const xHeightTarget = X_HEIGHT_TARGET * JUDGED_LINE;
   console.log(
-    `x-height, px (${JUDGED_LINE}px judged: classic against ${X_HEIGHT_TARGET}em = ${xHeightTarget.toFixed(2)}px; graphite and the other sizes for information)`,
+    `x-height, px (${JUDGED_LINE}px judged: classic against ${X_HEIGHT_TARGET}em = ${(X_HEIGHT_TARGET * JUDGED_LINE).toFixed(2)}px; graphite and the other sizes for information)`,
   );
   for (const size of LINE_SIZES) {
     const judged = size === JUDGED_LINE;
-    const difference = lines.classic[size] - xHeightTarget * (size / JUDGED_LINE);
+    const difference = lines.classic[size] - X_HEIGHT_TARGET * size;
     const verdict = judged && Math.abs(difference) > X_HEIGHT_TOLERANCE ? '  FAIL' : '';
     failed ||= verdict !== '';
     console.log(

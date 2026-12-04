@@ -318,7 +318,7 @@ whenever classic is not cached. The size and alignment notes below were measured
 predate it (#2719).
 
 - **Size.** Classic's text has an x-height of 0.5em (7.5px on a 15px line; the italic's is about 0.514em),
-  flat across Literata's optical sizes: `SIZE_MATCH = 0.986`, `ASCENT = 0.974`, `DESCENT = 0.23`.
+  flat across Literata's optical sizes: `X_HEIGHT_TARGET = 0.5`, `ASCENT = 0.974`, `DESCENT = 0.23`.
 - **Descenders.** Literata's g, j, p, q and y reach about 0.227em below the baseline, more than a line height
   under about 1.2 leaves below it. A one-line box that ellipsises therefore clips sideways only
   (`overflow: clip visible`, as the list header's title does), so the tail is never cut;
@@ -329,7 +329,7 @@ predate it (#2719).
   lead), in both themes; the same goes for the tag pill, the vote pill, Reply, "Add comment" and a sidebar
   row. Literata's x-height centre sits within 0.1px of graphite's against the icon in Chromium and WebKit
   (`measure-metrics.mjs`); the icon is seated on the text's baseline, so the face's line metrics set it.
-- **Rebuilding.** `frontend/scripts/fonts/README.md` holds the three constants, the build command and the
+- **Rebuilding.** `frontend/scripts/fonts/README.md` holds the constants, the build command and the
   measuring script; the files are rebuilt, never edited.
 - **URLs are relative.** `_fonts.scss` and the preload say `fonts/…`, not `/fonts/…`, because the `strato`
   build runs under the base `/reader/`. One wildcard per family, `fonts/literata-classic-*.woff2` and
