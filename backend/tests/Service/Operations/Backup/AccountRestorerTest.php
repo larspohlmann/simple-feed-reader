@@ -697,11 +697,17 @@ final class AccountRestorerTest extends DbTestCase
             $targetRows['entry']->getLocation()->getArticleHash(),
         );
         self::assertSame($sourceRows['entry']->getTitle(), $targetRows['entry']->getTitle());
-        self::assertSame($sourceRows['entry']->getAuthor(), $targetRows['entry']->getAuthor());
-        self::assertNotNull($sourceRows['entry']->getAuthorUrl());
-        self::assertSame($sourceRows['entry']->getAuthorUrl(), $targetRows['entry']->getAuthorUrl());
-        self::assertNotNull($sourceRows['entry']->getAuthorAvatarUrl());
-        self::assertSame($sourceRows['entry']->getAuthorAvatarUrl(), $targetRows['entry']->getAuthorAvatarUrl());
+        self::assertSame($sourceRows['entry']->getAuthor()->getName(), $targetRows['entry']->getAuthor()->getName());
+        self::assertNotNull($sourceRows['entry']->getAuthor()->getProfileUrl());
+        self::assertSame(
+            $sourceRows['entry']->getAuthor()->getProfileUrl(),
+            $targetRows['entry']->getAuthor()->getProfileUrl(),
+        );
+        self::assertNotNull($sourceRows['entry']->getAuthor()->getAvatarUrl());
+        self::assertSame(
+            $sourceRows['entry']->getAuthor()->getAvatarUrl(),
+            $targetRows['entry']->getAuthor()->getAvatarUrl(),
+        );
         self::assertTrue($sourceRows['entry']->isTitleDerived());
         self::assertTrue($targetRows['entry']->isTitleDerived());
         self::assertEquals($sourceRows['entry']->getDiscussion(), $targetRows['entry']->getDiscussion());

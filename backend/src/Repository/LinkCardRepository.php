@@ -8,7 +8,6 @@ use App\Entity\Entry;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\SharedLink;
-use App\Entity\ThreadPost;
 use App\Service\Content\LinkCard\Model\StoryLinkModel;
 use App\Service\Content\LinkCard\Support\StoryLinkRule;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -32,16 +31,10 @@ final class LinkCardRepository extends ServiceEntityRepository
         }
     }
 
-    public function appendToThreadPost(ThreadPost $post, SharedLink $link): void
-    {
-        $entry = $post->getEntry();
-        $this->getEntityManager()->persist(new LinkCard($entry, $this->computeNextPosition($entry), $link, $post));
-    }
-
     /**
      * @param list<int> $entryIds
      *
-     * @return array<int, list<LinkCardContent>> the root cards in post order, by entry id
+     * @return array<int, list<LinkCardContent>> the cards in post order, by entry id
      */
     public function contentsByEntryIds(array $entryIds): array
     {
@@ -66,7 +59,6 @@ final class LinkCardRepository extends ServiceEntityRepository
             )
             ->join('card.link', 'link')
             ->andWhere('card.entry IN (:entryIds)')
-            ->andWhere('card.threadPost IS NULL')
             ->setParameter('entryIds', $entryIds)
             ->orderBy('card.position', 'ASC')
             ->getQuery()
@@ -83,7 +75,7 @@ final class LinkCardRepository extends ServiceEntityRepository
     /**
      * @param list<int> $entryIds
      *
-     * @return array<int, StoryLinkModel> each entry's first root card that names a story, by entry id
+     * @return array<int, StoryLinkModel> each entry's first card that names a story, by entry id
      */
     public function storyLinksByEntryIds(array $entryIds): array
     {
@@ -102,7 +94,7 @@ final class LinkCardRepository extends ServiceEntityRepository
             . ' link.title, link.description, link.site_name'
             . ' FROM link_card card JOIN shared_link link ON link.id = card.shared_link_id'
             . LinkLandingSql::JOIN
-            . ' WHERE card.entry_id IN (:entryIds) AND' . LinkLandingSql::FIRST_ROOT_CARD,
+            . ' WHERE card.entry_id IN (:entryIds) AND' . LinkLandingSql::FIRST_CARD,
             ['entryIds' => $entryIds],
             ['entryIds' => ArrayParameterType::INTEGER],
         );
@@ -122,7 +114,7 @@ final class LinkCardRepository extends ServiceEntityRepository
         return $stories;
     }
 
-    /** An entry's root and reply cards share one numbering, cards still waiting for the flush included. */
+    /** Cards still waiting for the flush hold their positions too. */
     private function computeNextPosition(Entry $entry): int
     {
         $highest = -1;

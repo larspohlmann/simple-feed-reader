@@ -48,6 +48,7 @@ use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\RecordingFeedDiscovery;
 use App\Tests\Support\RecordingSubscribeRoute;
 use App\Tests\Support\StoredUserSettings;
+use App\Tests\Support\ThreadChains;
 use App\Tests\Support\ThrottledFeedDiscovery;
 use App\Tests\Support\UserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -125,7 +126,10 @@ final class SubscriptionServiceTest extends DbTestCase
                 PostEnrichers::queue($this->entityManager, $clock),
                 ArrivedEntriesWiring::build($this->entityManager, $clock, new RecordingSearchIndexWriter()),
             ),
-            new OrphanedFeedReclaimer(new OrphanedFeedRepository($this->entityManager)),
+            new OrphanedFeedReclaimer(new OrphanedFeedRepository(
+                $this->entityManager,
+                ThreadChains::repository($this->entityManager),
+            )),
             $this->savedPostRescue(),
             $this->entityManager,
             $routes,

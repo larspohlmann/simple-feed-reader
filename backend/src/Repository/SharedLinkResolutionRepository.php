@@ -110,7 +110,7 @@ final class SharedLinkResolutionRepository extends ServiceEntityRepository
             'UPDATE entry SET article_hash = ? WHERE article_hash IS NOT NULL AND article_hash <> ?'
             . ' AND feed_id IN (SELECT id FROM feed WHERE network IS NOT NULL)'
             . ' AND id IN (SELECT card.entry_id FROM link_card card WHERE card.shared_link_id = ? AND'
-            . LinkLandingSql::FIRST_ROOT_CARD . ')',
+            . LinkLandingSql::FIRST_CARD . ')',
             [$landingHash, $landingHash, $linkId],
         );
     }

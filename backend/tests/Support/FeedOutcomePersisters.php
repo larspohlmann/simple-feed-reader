@@ -16,7 +16,6 @@ use App\Service\Social\BlueskyPost\BlueskyEntryRule;
 use App\Service\Social\BlueskyPost\PostEnricher;
 use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\SelfThreadEnricher;
-use App\Service\Social\Social\TimelineSelfThreads;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Assert;
@@ -39,7 +38,6 @@ final class FeedOutcomePersisters
         private readonly EntityManagerInterface $entityManager,
         private readonly ClockInterface $clock,
         private readonly FeedBodyParser $bodyParser,
-        private readonly TimelineSelfThreads $timelineSelfThreads,
     ) {
         $this->flushingEntityManager = $entityManager;
         $this->indexWriter = new RecordingSearchIndexWriter();
@@ -55,15 +53,7 @@ final class FeedOutcomePersisters
         $bodyParser = $container->get(FeedBodyParser::class);
         Assert::assertInstanceOf(FeedBodyParser::class, $bodyParser);
 
-        return new self($entityManager, $clock, $bodyParser, self::timelineSelfThreads($container));
-    }
-
-    public static function timelineSelfThreads(ContainerInterface $container): TimelineSelfThreads
-    {
-        $timelineSelfThreads = $container->get(TimelineSelfThreads::class);
-        Assert::assertInstanceOf(TimelineSelfThreads::class, $timelineSelfThreads);
-
-        return $timelineSelfThreads;
+        return new self($entityManager, $clock, $bodyParser);
     }
 
     /** Only the outcome flushes go through this EntityManager; the repositories keep the real one. */
@@ -135,9 +125,10 @@ final class FeedOutcomePersisters
                 $scheduler,
                 $shareEnrichment,
                 PostEnrichers::queue($this->entityManager, $this->clock),
-                $this->timelineSelfThreads,
+                ThreadChains::parents($this->entityManager),
                 $this->tombstones,
                 ArrivedEntriesWiring::build($this->entityManager, $this->clock, $this->indexWriter),
+                EntryIndexers::with($this->indexWriter),
             ),
             $shareEnrichment,
             $this->logger,

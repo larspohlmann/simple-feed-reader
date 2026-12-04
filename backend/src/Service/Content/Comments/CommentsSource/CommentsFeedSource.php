@@ -80,7 +80,7 @@ final readonly class CommentsFeedSource implements CommentsSourceInterface
                 $item->url,
                 $item->publishedAt,
                 (string) $this->bodies->buildHtml(CommentBodyModel::fromHtml($item->contentHtml ?? '')),
-                $item->author !== null && $item->author === $entry->getAuthor(),
+                $item->author !== null && $item->author === $entry->getAuthor()->getName(),
             );
         }
 

@@ -201,11 +201,10 @@ final class RecommendationCandidateLoaderTest extends DbTestCase
         self::assertSame([], array_map(static fn ($line) => $line->entryId, $lines));
     }
 
-    public function testAReplyIsNoCandidate(): void
+    public function testAContinuationIsNoCandidateButItsRootIs(): void
     {
-        $this->answering($this->entry('reply', '2026-07-10T00:00:00Z'), 'https://mastodon.example/@bob/100');
-        $this->answering($this->entry('unresolved-reply', '2026-07-10T00:00:00Z'), '117696133683765708');
         $post = $this->entry('post', '2026-07-10T00:00:00Z');
+        $this->entry('continuation', '2026-07-10T00:00:00Z')->setParent($post);
         $this->entityManager->flush();
 
         $lines = $this->loader()->load($this->userId(), $this->poolRequest());
@@ -678,11 +677,6 @@ final class RecommendationCandidateLoaderTest extends DbTestCase
             poolSize: $poolSize,
             orderSeed: $orderSeed,
         );
-    }
-
-    private function answering(Entry $reply, string $parent): void
-    {
-        $reply->setDiscussion($reply->getDiscussion()->withReplyParent($parent));
     }
 
     private function entry(string $guid, string $published): Entry

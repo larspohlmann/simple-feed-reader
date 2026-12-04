@@ -18,12 +18,12 @@ use App\Repository\LinkCardRepository;
 use App\Repository\SavedEntryOriginRepository;
 use App\Repository\SavedSearchEntryRepository;
 use App\Repository\ShareEnrichmentRepository;
-use App\Repository\ThreadPostRepository;
+use App\Repository\ThreadChainRepository;
 use App\Service\Content\Comments\Support\SubstackPostAddress;
 
 /**
  * Gives a page of rows their categories, saved searches, labels, link cards, thread posts, pending flag, social state,
- * discussion and saved origin: one query per lookup, two for the thread posts and their cards.
+ * discussion and saved origin: one query per lookup, one per thread level and one for the thread posts' cards.
  */
 final readonly class EntryListRowEnricher
 {
@@ -32,7 +32,7 @@ final readonly class EntryListRowEnricher
         private SavedSearchEntryRepository $memberships,
         private LinkCardRepository $linkCards,
         private ShareEnrichmentRepository $shareEnrichments,
-        private ThreadPostRepository $threadPosts,
+        private ThreadChainRepository $threadChains,
         private SavedEntryOriginRepository $savedOrigins,
         private ConnectedAccountStates $connectedAccountStates,
         private EntryLabelRepository $entryLabels,
@@ -64,7 +64,7 @@ final readonly class EntryListRowEnricher
         $savedSearches = $this->memberships->savedSearchesByEntry($userId, $entryIds);
         $labels = $this->entryLabels->findLabelsByEntryIds($userId, $entryIds);
         $linkCards = $this->linkCards->contentsByEntryIds($entryIds);
-        $threads = $this->threadPosts->byEntryIds($entryIds);
+        $threads = $this->threadChains->findChainsByRootIds(self::collectSelfRepliedIds($entries));
         $pendingIds = array_flip($this->shareEnrichments->findPendingEntryIds(self::collectTopLevelEntryIds($rows)));
         $states = $this->connectedAccountStates->buildStates($entries, $userId);
         $origins = $this->savedOrigins->originsByEntryIds(self::collectSavedEntryIds($entries));
@@ -97,6 +97,19 @@ final readonly class EntryListRowEnricher
         return array_keys(array_filter(
             $entries,
             static fn (Entry $entry): bool => SourceFormat::isSaved($entry->getFeed()->getSourceFormat()),
+        ));
+    }
+
+    /**
+     * @param array<int, Entry> $entries
+     *
+     * @return list<int> the entries counting replies by their author: only those continue in a chain
+     */
+    private static function collectSelfRepliedIds(array $entries): array
+    {
+        return array_keys(array_filter(
+            $entries,
+            static fn (Entry $entry): bool => $entry->selectDiscussionCounts()->getSelfReplyCount() > 0,
         ));
     }
 

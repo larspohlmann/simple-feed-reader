@@ -87,7 +87,7 @@ final readonly class SavedPostRescue
         while ([] !== $entryIds) {
             $plan = $this->loadPlan($copy->savedFeedId, $entryIds);
             $made = $this->copyEntries($copy, $plan);
-            $this->savedPosts->copyCompanions($made, $origin);
+            $this->savedPosts->copyCompanions($copy->savedFeedId, $made, $origin);
             $held += $plan->merged();
             $created += $made;
             $entryIds = $plan->deferred();

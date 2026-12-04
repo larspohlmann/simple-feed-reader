@@ -46,7 +46,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
     {
         /** @var array{title: string|null, synopsis: string|null}|false $row */
         $row = $this->getEntityManager()->getConnection()->fetchAssociative(
-            'SELECT ' . TrendingStoryTitleSql::TITLE . ' AS title, story.llm_synopsis AS synopsis'
+            'SELECT ' . TrendingStoryTitleSql::title() . ' AS title, story.llm_synopsis AS synopsis'
             . ' FROM trending_story story WHERE story.id = ? AND story.user_id = ?',
             [$query->storyId, $query->userId],
             [ParameterType::INTEGER, ParameterType::INTEGER],
@@ -87,7 +87,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         $qb = $this->projection->orderedBy($this->projection->rowQueryBuilder($query->userId), $ordering)
             ->setMaxResults($query->page->limit)
             ->setParameter('story', $query->storyId);
-        $this->applyMembership($qb, EntryAliases::primary());
+        $this->restrictToRootMembers($qb);
         $this->collapse->apply($qb, CollapseScope::fromScope($this->applyMembership(...)), $query->userId);
         if ($query->page->onlyUnread) {
             $this->scopes->unread($qb, EntryAliases::primary());
@@ -109,7 +109,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
             ->leftJoin(EntryState::class, 'es', 'ON', 'es.entry = e AND es.user = :user')
             ->setParameter('notHidden', false, Types::BOOLEAN)
             ->setParameter('story', $query->storyId);
-        $this->applyMembership($qb, EntryAliases::primary());
+        $this->restrictToRootMembers($qb);
         $this->collapse->apply($qb, CollapseScope::fromScope($this->applyMembership(...)), $query->userId);
 
         /** @var array{memberCount: int|string, unreadCount: int|string|null} $row */
@@ -128,6 +128,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
             . ' WHERE ' . implode(' AND ', [
                 'story.id = ?',
                 MutedEntrySql::buildNotMuted('member_entry', 'story.user_id'),
+                ThreadRootSql::buildRootOnly('member_entry'),
                 ...TrendingSourcesSql::noEarlierCopies(null),
             ]),
             [$query->storyId],
@@ -145,7 +146,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
             ->andWhere('e.dates.effectiveDate <= :until')
             ->setParameter('until', $until)
             ->setParameter('story', $query->storyId);
-        $this->applyMembership($qb, EntryAliases::primary());
+        $this->restrictToRootMembers($qb);
 
         return $this->projection->scalarIds($qb);
     }
@@ -204,6 +205,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
             ->leftJoin('e.canonicalItem', 'item')
             ->andWhere('joined.story = :story')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('user', $query->userId)
             ->setParameter('story', $query->storyId)
             ->getQuery()
@@ -250,6 +252,12 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         }
 
         return $keys;
+    }
+
+    private function restrictToRootMembers(QueryBuilder $qb): void
+    {
+        $this->applyMembership($qb, EntryAliases::primary());
+        ThreadRootDql::restrict($qb, EntryAliases::primary());
     }
 
     /** On the primary alias and inside the collapse subquery alike, or a collapsed copy punches a hole in the page. */

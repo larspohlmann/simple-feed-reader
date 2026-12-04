@@ -8,15 +8,18 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\ShareEnrichment;
 use App\Enum\ShareEnrichmentKind;
+use App\Enum\SourceFormat;
 use App\Repository\ShareEnrichmentRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Ingestion\Ingest\RewrittenEntries;
+use App\Service\Library\Search\EntryIndexer;
 use App\Service\Outbound\Fetch\Exception\FetchException;
 use App\Service\Social\BlueskyPost\EntryEmbedWriter\EntryEmbedWriterInterface;
 use App\Service\Social\BlueskyPost\Exception\AppViewAnswerException;
 use App\Service\Social\BlueskyPost\Model\FillOutcome;
 use App\Service\Social\BlueskyPost\Support\BlueskyPostView;
+use App\Service\Social\Thread\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -32,8 +35,10 @@ final readonly class PostEnricher
         private AppViewClient $appView,
         private EntryEmbedWriterInterface $embedWriter,
         private RewrittenEntries $rewrittenEntries,
+        private ThreadParents $threadParents,
         private NaiveUtcClock $clock,
         private LoggerInterface $logger,
+        private EntryIndexer $entryIndexer,
     ) {
     }
 
@@ -120,6 +125,7 @@ final readonly class PostEnricher
         }
 
         $filled = [];
+        $linkedIds = [];
         $unsettled = [];
         foreach (array_chunk($claimed, AppViewClient::URIS_PER_CALL) as $chunk) {
             $held = $this->enrichments->stillHeld($chunk, $claimedAt);
@@ -131,7 +137,9 @@ final readonly class PostEnricher
                 continue;
             }
             try {
-                array_push($filled, ...$this->settle($held));
+                [$filledInChunk, $linkedInChunk] = $this->settle($held);
+                array_push($filled, ...$filledInChunk);
+                array_push($linkedIds, ...$linkedInChunk);
             } catch (FetchException | AppViewAnswerException $exception) {
                 $this->logger->warning('Bluesky AppView gave no usable answer', ['exception' => $exception]);
                 array_push($unsettled, ...$held);
@@ -140,6 +148,7 @@ final readonly class PostEnricher
         $this->entityManager->flush();
         $this->enrichments->release([...$unsettled, ...self::handedOn($claimed)], $claimedAt);
         $this->rewrittenEntries->settle($filled);
+        $this->entryIndexer->forget($linkedIds);
     }
 
     /**
@@ -161,7 +170,7 @@ final readonly class PostEnricher
      *
      * @param list<ShareEnrichment> $chunk
      *
-     * @return list<Entry> the entries it filled
+     * @return array{list<Entry>, list<int>} the entries it filled, and the ids of those it linked under a parent
      *
      * @throws FetchException|AppViewAnswerException when the AppView gave no usable answer
      */
@@ -173,32 +182,56 @@ final readonly class PostEnricher
         ));
 
         $filled = [];
+        $linkedIds = [];
         foreach ($chunk as $pending) {
             $entry = $pending->getEntry();
             $post = $posts[$entry->getGuid()] ?? null;
-            $outcome = $post === null ? FillOutcome::Unfilled : $this->filled($entry, $post);
-            $parent = $post === null ? null : BlueskyPostView::parseParentUrl($post);
-            if ($parent !== null) {
-                $entry->setDiscussion($entry->getDiscussion()->withReplyParent($parent));
+            $outcome = $this->fillFrom($entry, $post);
+            if ($this->linkToParentPost($entry, $post)) {
+                $linkedIds[] = $entry->requireId();
             }
-            if ($outcome !== FillOutcome::Unfilled) {
+            if ($outcome !== FillOutcome::Unfilled && $entry->getParent() === null) {
                 $filled[] = $entry;
             }
-            if ($outcome === FillOutcome::Unfilled) {
-                $entry->setShareKind(null);
-            }
-            if ($post !== null && BlueskyPostView::hasReplies($post)) {
-                $pending->awaitSelfThread();
-                continue;
-            }
-            if ($outcome === FillOutcome::AwaitingLinkCards) {
-                $pending->awaitLinkCards();
-                continue;
-            }
-            $this->entityManager->remove($pending);
+            $this->handOnOrDrop($pending, $post, $outcome);
         }
 
-        return $filled;
+        return [$filled, $linkedIds];
+    }
+
+    private function fillFrom(Entry $entry, ?JsonNodeModel $post): FillOutcome
+    {
+        $outcome = $post === null ? FillOutcome::Unfilled : $this->filled($entry, $post);
+        if ($outcome === FillOutcome::Unfilled) {
+            $entry->setShareKind(null);
+        }
+
+        return $outcome;
+    }
+
+    /** Runs once the share kind is settled, so a linked card raises its root; timeline entries link at ingest. */
+    private function linkToParentPost(Entry $entry, ?JsonNodeModel $post): bool
+    {
+        $parentUrl = $post === null ? null : BlueskyPostView::parseParentUrl($post);
+
+        return $parentUrl !== null
+            && !SourceFormat::isSocial($entry->getFeed()->getSourceFormat())
+            && $this->threadParents->linkToParent($entry, $parentUrl);
+    }
+
+    private function handOnOrDrop(ShareEnrichment $pending, ?JsonNodeModel $post, FillOutcome $outcome): void
+    {
+        if ($post !== null && BlueskyPostView::hasReplies($post)) {
+            $pending->awaitSelfThread();
+
+            return;
+        }
+        if ($outcome === FillOutcome::AwaitingLinkCards) {
+            $pending->awaitLinkCards();
+
+            return;
+        }
+        $this->entityManager->remove($pending);
     }
 
     private function filled(Entry $entry, JsonNodeModel $post): FillOutcome

@@ -15,7 +15,6 @@ use App\Entity\User;
 use App\Enum\CommentsLoad;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\ShareKind;
-use App\Repository\ThreadPostRepository;
 use App\Service\Content\Comments\Model\CommentAuthorModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
 use App\Service\Content\LinkCard\ShareLinkCards;
@@ -147,9 +146,9 @@ final class EntryCompletionControllerTest extends ApiTestCase
             ['Card for https://example.com/story'],
             array_column($this->cardsOf($entries, $root), 'title'),
         );
-        $threadPosts = self::getContainer()->get(ThreadPostRepository::class);
-        self::assertInstanceOf(ThreadPostRepository::class, $threadPosts);
-        self::assertTrue($threadPosts->hasAnyFor($root));
+        $thread = $this->rowOf($entries, $root)['thread'] ?? null;
+        self::assertIsArray($thread);
+        self::assertSame(['<p>more</p>'], array_column($thread, 'html'));
         self::assertSame(1, $this->pages->getRequestsCount());
     }
 

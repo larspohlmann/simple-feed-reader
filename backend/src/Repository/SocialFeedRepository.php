@@ -154,6 +154,7 @@ final class SocialFeedRepository extends ServiceEntityRepository
             ->from(Entry::class, 'e')
             ->where('e.feed = :feed')
             ->andWhere('e.id > :lastEntryId')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->orderBy('e.id')
             ->setMaxResults(self::POST_BATCH_SIZE)
             ->setParameter('feed', $socialFeed->getFeed())

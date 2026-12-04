@@ -24,7 +24,6 @@ use App\Entity\InstanceSetting;
 use App\Entity\KnownSocialCollection;
 use App\Entity\Label;
 use App\Entity\LemmyPost;
-use App\Entity\LinkCard;
 use App\Entity\MailSendFailure;
 use App\Entity\MailServerSettings;
 use App\Entity\MutedEntry;
@@ -57,7 +56,6 @@ use App\Entity\Subscription;
 use App\Entity\SubscriptionDay;
 use App\Entity\SubscriptionTag;
 use App\Entity\Tag;
-use App\Entity\ThreadPost;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\TrendingStoryEntry;
@@ -168,8 +166,6 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'cleared on the next successful send.',
         ShareEnrichment::class => 'The instance\'s queue of entries whose embed or link cards are still to come '
             . '(#1499, #1502, #1524); instance data, not the reader\'s.',
-        ThreadPost::class => 'A post\'s self-reply continuation, read from the network at ingest (#1668); a '
-            . 'restored entry shows its root post alone.',
         CanonicalItem::class => 'The row every copy of a social post shares, with its score and counts (#2404); '
             . 'a restore, like ingest, finds or creates it again for each copy it writes.',
         LemmyPost::class => 'A Lemmy post\'s community (#2347), rewritten on every fetch while its feed '
@@ -363,15 +359,11 @@ final class BackupSchemaCoverageTest extends DbTestCase
                 . 'while its feed still lists the post; a restored one would be stale before the reader saw it.',
             'discussion.homeUrl' => 'A Lemmy post\'s address on the instance of the account that fetched it (#2496); '
                 . 'the next timeline refresh writes it again.',
-            'discussion.replyParent' => 'The post a social post answers (#2657), which keeps it out of For you; '
-                . 'a timeline refresh writes it again, and For you reads only recent entries.',
-            'discussion.selfReplyCount' => 'The length of the thread whose replies, ThreadPost rows, stay out of '
-                . 'the file (#2269); a restored article shows its root post alone.',
+            'discussion.selfReplyCount' => 'The length of the thread whose replies, continuation entries, stay out '
+                . 'of the file (#2269); a restored article shows its root post alone.',
             'canonicalItem' => 'The shared row of a social post\'s copies (#2404), which the file does not carry; '
                 . 'a restore links each restored copy to it again.',
-        ],
-        LinkCard::class => [
-            'threadPost' => 'A reply\'s card stays out of the file with its reply (#1668).',
+            'parent' => 'A continuation stays out of the file; a restored article shows its root post alone (#2658).',
         ],
         EntryState::class => [
             'user' => self::OWNER_IS_THE_RESTORING_ACCOUNT,

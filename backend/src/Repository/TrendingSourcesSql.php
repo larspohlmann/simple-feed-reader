@@ -104,6 +104,7 @@ final class TrendingSourcesSql
                 'earlier_member.story_id = story.id',
                 ...$placed,
                 'earlier_member.entry_id < story_member.entry_id',
+                ThreadRootSql::buildRootOnly('earlier_entry'),
                 $sameCopy,
             ]) . '))';
     }

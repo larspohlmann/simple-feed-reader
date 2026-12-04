@@ -26,7 +26,7 @@ final readonly class MatchableEntryModel
             $entry->getTitle(),
             $entry->getText()->getSummary(),
             $entry->getFeed()->getNetwork(),
-            $entry->getAuthorUrl(),
+            $entry->getAuthor()->getProfileUrl(),
         );
     }
 }

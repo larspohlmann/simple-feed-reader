@@ -6,10 +6,7 @@ namespace App\Tests\Support;
 
 use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
-use App\Service\Content\Comments\Model\CommentAuthorModel;
 use App\Service\Content\Comments\Model\CommentsAnswerModel;
-use App\Service\Content\Comments\Model\EntryCommentModel;
-use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Social\Social\Pass\ReplyNode;
 use App\Service\Social\Social\ReplyThreadSource\ReplyThreadSourceInterface;
 
@@ -29,6 +26,9 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
 
     /** @var list<ReplyNode> */
     private array $replies = [];
+
+    /** @var array<string, list<ReplyNode>> */
+    private array $repliesByAddress = [];
 
     private int $publicThrottleSeconds = 0;
 
@@ -94,6 +94,12 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
         $this->replies = $replies;
     }
 
+    /** @param list<ReplyNode> $replies what the thread of this one post reads, over the replies every other reads */
+    public function readsRepliesOf(string $address, array $replies): void
+    {
+        $this->repliesByAddress[$address] = $replies;
+    }
+
     public function readsParent(string $parent): void
     {
         $this->parent = $parent;
@@ -132,22 +138,11 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
             throw $this->repliesFailure;
         }
 
-        return $this->replies;
+        return $this->repliesByAddress[$address] ?? $this->replies;
     }
 
     public function parseParent(string $answer): ?string
     {
         return $this->parent;
-    }
-
-    public function buildSelfReply(JsonNodeModel $post): EntryCommentModel
-    {
-        return new EntryCommentModel(
-            new CommentAuthorModel('Fake'),
-            $post->string('uri'),
-            null,
-            '<p>' . $post->string('uri') . '</p>',
-            true,
-        );
     }
 }

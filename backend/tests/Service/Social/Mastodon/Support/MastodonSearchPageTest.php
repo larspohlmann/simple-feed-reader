@@ -26,7 +26,6 @@ final class MastodonSearchPageTest extends TestCase
             static fn (ParsedEntryModel $entry): ?string => $entry->url,
             $page->parsed->entries,
         ));
-        self::assertSame([], $page->selfReplies);
     }
 
     public function testThePageNamesTheNewestStatusItKept(): void

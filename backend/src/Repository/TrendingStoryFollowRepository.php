@@ -107,7 +107,7 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
          */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             'SELECT follow.story_id, story.last_joined_at,'
-            . ' ' . TrendingStoryTitleSql::TITLE . ' AS headline,'
+            . ' ' . TrendingStoryTitleSql::title() . ' AS headline,'
             . ' ' . self::newCount() . ' AS new_count'
             . ' FROM trending_story_follow follow'
             . ' JOIN trending_story story ON story.id = follow.story_id'
@@ -146,7 +146,8 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
             . ' JOIN feed new_feed ON new_feed.id = new_member.feed_id'
             . self::subscribedTo('new_member')
             . ' WHERE new_member.story_id = follow.story_id AND new_member.joined_at > follow.last_opened_at'
-            . ' AND ' . MutedEntrySql::buildNotMuted('new_entry', 'follow.user_id') . ')';
+            . ' AND ' . MutedEntrySql::buildNotMuted('new_entry', 'follow.user_id')
+            . ' AND ' . ThreadRootSql::buildRootOnly('new_entry') . ')';
     }
 
     /** Inclusion rules apply at build time only; like the story's entries listing, this asks only for a subscription. */

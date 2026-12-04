@@ -11,7 +11,7 @@ use App\Entity\Feed;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
 use App\Repository\PostRemovalRepository;
-use App\Repository\RowIds;
+use App\Repository\ThreadChainRepository;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\LocalPostRemoval;
@@ -22,6 +22,7 @@ use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialRuleWiring;
+use App\Tests\Support\ThreadChains;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 
@@ -112,6 +113,26 @@ final class LocalPostRemovalTest extends DbTestCase
         self::assertSame([], $this->tombstones->findBuriedHashes($saved->requireId()));
     }
 
+    public function testAThreadGoesWithItsRootAndEachContinuationIsBuried(): void
+    {
+        $feed = $this->feed('https://mastodon.example/@alice.rss');
+        $post = $this->copy($feed, self::STATUS_URL, 'hash-120');
+        $continuation = $this->copy($feed, self::REPLY_URI, 'hash-121');
+        $continuation->setParent($post);
+        $this->entityManager->flush();
+        $ids = [$post->requireId(), $continuation->requireId()];
+
+        $this->removal()->remove($post, []);
+
+        $this->entityManager->clear();
+        self::assertNull($this->entityManager->find(Entry::class, $ids[1]));
+        self::assertSame(
+            [EntryGuid::hashGuid(self::STATUS_URL), EntryGuid::hashGuid(self::REPLY_URI)],
+            $this->tombstones->findBuriedHashes($feed->requireId()),
+        );
+        self::assertSame([[$ids[1], $ids[0]]], $this->index->forgets);
+    }
+
     public function testOnlyThisCopyLeavesTheOthersUnburied(): void
     {
         $home = $this->feed('social:mastodon:1:home', SourceFormat::MASTODON_API);
@@ -151,11 +172,17 @@ final class LocalPostRemovalTest extends DbTestCase
     private function removal(): LocalPostRemoval
     {
         return new LocalPostRemoval(
-            new PostRemovalRepository($this->entityManager, new RowIds($this->entityManager)),
+            new PostRemovalRepository($this->entityManager, $this->threadChains()),
+            $this->threadChains(),
             $this->tombstones,
             EntryIndexers::with($this->index),
             $this->countsCache,
         );
+    }
+
+    private function threadChains(): ThreadChainRepository
+    {
+        return ThreadChains::repository($this->entityManager);
     }
 
     private function feed(string $url, string $sourceFormat = SourceFormat::XML): Feed

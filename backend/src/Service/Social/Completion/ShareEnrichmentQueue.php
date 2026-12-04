@@ -49,10 +49,15 @@ final readonly class ShareEnrichmentQueue
     private function queueOne(Entry $entry, KnownSharesModel $knownShares, \DateTimeImmutable $queuedAt): void
     {
         $awaited = $this->settle($entry, $knownShares);
-        $queued = $knownShares->hasRepliesFor($entry->getGuid()) ? ShareEnrichmentKind::SelfThread : $awaited;
+        $queued = self::awaitsOwnThread($entry, $knownShares) ? ShareEnrichmentKind::SelfThread : $awaited;
         if ($queued !== null) {
             $this->entityManager->persist(new ShareEnrichment($entry, $queued, $queuedAt));
         }
+    }
+
+    private static function awaitsOwnThread(Entry $entry, KnownSharesModel $knownShares): bool
+    {
+        return $entry->getParent() === null && $knownShares->hasRepliesFor($entry->getGuid());
     }
 
     /** @return ShareEnrichmentKind|null what the entry still waits for once its known shares are written */

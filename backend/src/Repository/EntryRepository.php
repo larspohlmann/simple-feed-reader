@@ -128,6 +128,7 @@ final class EntryRepository extends ServiceEntityRepository implements RestoreEn
         $entries = QuotedLinkJoin::onto($this->createQueryBuilder('e'), 'e')
             ->andWhere('e.feed = :feed')
             ->andWhere('e.id > :afterId')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('feed', $feedId)
             ->setParameter('afterId', $afterId)
             ->orderBy('e.id', 'ASC')

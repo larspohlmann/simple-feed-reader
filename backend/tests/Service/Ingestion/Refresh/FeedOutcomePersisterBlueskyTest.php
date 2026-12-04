@@ -25,6 +25,7 @@ use App\Tests\Support\FeedOutcomePersisters;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\ReadsFixtures;
 use App\Tests\Support\SelfThreadEnrichers;
+use App\Tests\Support\ThreadChains;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
@@ -142,7 +143,7 @@ final class FeedOutcomePersisterBlueskyTest extends DbTestCase
         $this->persisterFolding()->persist($feed, $this->fetchedRss($feed, self::techpressoRss()), $this->clock->now());
 
         $techpresso = $this->entry(self::TECHPRESSO);
-        $thread = SelfThreadEnrichers::threadPosts($this->entityManager)->byEntryIds([$techpresso->requireId()]);
+        $thread = ThreadChains::repository($this->entityManager)->findChainsByRootIds([$techpresso->requireId()]);
         $posts = $thread[$techpresso->requireId()] ?? [];
         self::assertCount(2, $posts);
         self::assertSame(

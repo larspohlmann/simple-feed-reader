@@ -9,7 +9,6 @@ use App\Entity\RetentionSetting;
 use App\Repository\FeedRepository;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\RetentionRepository;
-use App\Repository\RowIds;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Service\Ingestion\Parser\Factory\FeedParserFactory;
 use App\Service\Ingestion\Parser\FeedParser;
@@ -67,7 +66,6 @@ final readonly class RefreshRunners
                 $entityManager,
                 $clock,
                 self::bodyParser($container),
-                FeedOutcomePersisters::timelineSelfThreads($container),
             ),
             $entityManager,
             new LockFactory(new InMemoryStore()),
@@ -192,7 +190,10 @@ final readonly class RefreshRunners
                 $this->flushingEntityManager,
             ),
             new RefreshHousekeeping(
-                new OrphanedFeedReclaimer(new OrphanedFeedRepository($this->entityManager)),
+                new OrphanedFeedReclaimer(new OrphanedFeedRepository(
+                    $this->entityManager,
+                    ThreadChains::repository($this->entityManager),
+                )),
                 $this->pruner($retentionSettings, $indexer),
                 new SubscriptionHistoryWiring($this->entityManager, $retentionSettings, $this->clock)->recorder(),
                 $this->logger,
@@ -206,7 +207,10 @@ final readonly class RefreshRunners
 
     private function pruner(RetentionSettings $settings, EntryIndexer $indexer): EntryPruner
     {
-        $retention = new RetentionRepository($this->entityManager, new RowIds($this->entityManager));
+        $retention = new RetentionRepository(
+            $this->entityManager,
+            ThreadChains::repository($this->entityManager),
+        );
         if ($this->maxEntriesPerFeed === null) {
             return new EntryPruner(
                 $retention,

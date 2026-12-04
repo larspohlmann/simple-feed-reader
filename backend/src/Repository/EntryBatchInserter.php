@@ -123,7 +123,7 @@ final readonly class EntryBatchInserter
         $this->connection->executeStatement(
             'UPDATE entry SET article_hash = (SELECT ' . LinkLandingSql::URL_HASH . ' FROM link_card card'
             . ' JOIN shared_link link ON link.id = card.shared_link_id' . LinkLandingSql::JOIN
-            . ' WHERE card.entry_id = entry.id AND' . LinkLandingSql::FIRST_ROOT_CARD . ')'
+            . ' WHERE card.entry_id = entry.id AND' . LinkLandingSql::FIRST_CARD . ')'
             . ' WHERE id IN (?) AND feed_id IN (SELECT id FROM feed WHERE network IS NOT NULL)',
             [$entryIds],
             [ArrayParameterType::INTEGER],

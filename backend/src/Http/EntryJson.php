@@ -89,6 +89,7 @@ final readonly class EntryJson
     public function listRow(EntryListRow $row): array
     {
         $entry = $row->entry;
+        $author = $entry->getAuthor();
         $shortPlayerUrl = YouTubeUrl::shortPlayerUrl($entry->getUrl());
 
         return $this->completed($row) + [
@@ -96,8 +97,9 @@ final readonly class EntryJson
             'title' => $entry->getTitle(),
             'url' => $entry->getUrl(),
         ] + self::buildDiscussionRow($row) + [
-            'author' => $entry->getAuthor(),
-            'authorHandle' => $this->authorHandles->findHandle($entry->getFeed()->getNetwork(), $entry->getAuthorUrl())
+            'author' => $author->getName(),
+            'authorHandle' => $this->authorHandles
+                ->findHandle($entry->getFeed()->getNetwork(), $author->getProfileUrl())
                 ?->full,
             'imageAspectRatio' => $shortPlayerUrl === null ? null : self::SHORT_COVER_ASPECT_RATIO,
             'attachments' => EntryMedia::toJsonList($entry->getAttachments()),
@@ -267,7 +269,7 @@ final readonly class EntryJson
                 'url' => AbsoluteHttpUrl::keepIfAbsolute(
                     FeedWebsite::resolveWebsite($feed->getUrl(), $feed->getSiteUrl()),
                 ),
-                'imageUrl' => $entry->getAuthorAvatarUrl() ?? $feed->getImageUrl(),
+                'imageUrl' => $entry->getAuthor()->getAvatarUrl() ?? $feed->getImageUrl(),
             ];
         }
 
@@ -278,11 +280,12 @@ final readonly class EntryJson
     private static function buildAuthorPosterRow(Entry $entry): ?array
     {
         $author = $entry->getAuthor();
-        if (null === $author || '' === $author) {
+        $name = $author->getName();
+        if (null === $name || '' === $name) {
             return null;
         }
 
-        return ['name' => $author, 'url' => $entry->getAuthorUrl(), 'imageUrl' => $entry->getAuthorAvatarUrl()];
+        return ['name' => $name, 'url' => $author->getProfileUrl(), 'imageUrl' => $author->getAvatarUrl()];
     }
 
     /** @return array{name: string, url: null, imageUrl: null}|null */

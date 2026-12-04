@@ -8,12 +8,11 @@ use App\Entity\Entry;
 use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
 use App\Entity\SharedLink;
-use App\Entity\ThreadPost;
 use App\Enum\FeedLanguage;
 use App\Repository\LinkCardRepository;
 use App\Repository\SharedLinkResolutionRepository;
 
-/** Puts cards on an entry, a reply or a quote as references to their shared links, which it finds or creates. */
+/** Puts cards on an entry or a quote as references to their shared links, which it finds or creates. */
 final readonly class EntryLinks
 {
     public function __construct(
@@ -35,11 +34,6 @@ final readonly class EntryLinks
         $links = $this->linkWriter->ensureLinks($cards, $statedByUrl);
         $this->linkCards->append($entry, array_map(static fn (LinkCardContent $card) => $links[$card->url], $cards));
         $this->keyPost($entry, $links[$cards[0]->url]);
-    }
-
-    public function attachToThreadPost(ThreadPost $post, LinkCardContent $card): void
-    {
-        $this->linkCards->appendToThreadPost($post, $this->linkWriter->ensureLink($card, null));
     }
 
     public function quote(Entry $entry, QuotedPostContent $quote): void

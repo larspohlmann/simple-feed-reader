@@ -18,8 +18,6 @@ use App\Entity\QuotedPostContent;
 use App\Entity\SavedEntryOrigin;
 use App\Entity\SharedLink;
 use App\Entity\Subscription;
-use App\Entity\ThreadPost;
-use App\Entity\ThreadPostContent;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
 use App\Enum\SourceFormat;
@@ -27,7 +25,6 @@ use App\Repository\EntryRepository;
 use App\Repository\LinkCardRepository;
 use App\Repository\SavedEntryOriginRepository;
 use App\Repository\SavedPostRepository;
-use App\Repository\ThreadPostRepository;
 use App\Service\Library\SavedPosts\Model\SavedCopyModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
@@ -35,6 +32,7 @@ use App\Tests\Support\EntryShareFixtures;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\StateMarks;
+use App\Tests\Support\ThreadChains;
 use App\Tests\Support\UserFactory;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -147,7 +145,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         self::assertSame('https://copied.example/1', $copy->getUrl());
         self::assertSame('Summary', $copy->getText()->getSummary());
         self::assertSame('<p>Body</p>', $copy->getText()->getContentHtml());
-        self::assertSame('Jane', $copy->getAuthor());
+        self::assertSame('Jane', $copy->getAuthor()->getName());
         self::assertEquals($entry->getEffectiveDate(), $copy->getEffectiveDate());
         self::assertSame(
             [$entry->requireId() => $copy->requireId()],
@@ -219,10 +217,10 @@ final class SavedPostRepositoryTest extends DbTestCase
 
         $plainCopy = $this->entityManager->find(Entry::class, $copies[$plain->requireId()]);
         $repostCopy = $this->entityManager->find(Entry::class, $copies[$repost->requireId()]);
-        self::assertSame('Bob', $plainCopy?->getAuthor());
-        self::assertSame('https://bsky.app/profile/did:plc:bob', $plainCopy->getAuthorUrl());
-        self::assertSame('https://cdn.example/bob.jpg', $plainCopy->getAuthorAvatarUrl());
-        self::assertSame('https://cdn.example/reposted.jpg', $repostCopy?->getAuthorAvatarUrl());
+        self::assertSame('Bob', $plainCopy?->getAuthor()?->getName());
+        self::assertSame('https://bsky.app/profile/did:plc:bob', $plainCopy->getAuthor()->getProfileUrl());
+        self::assertSame('https://cdn.example/bob.jpg', $plainCopy->getAuthor()->getAvatarUrl());
+        self::assertSame('https://cdn.example/reposted.jpg', $repostCopy?->getAuthor()->getAvatarUrl());
     }
 
     public function testCompanionsFollowTheCopyAndAnOriginIsRecordedWhenGiven(): void
@@ -241,6 +239,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$entry->requireId()]);
 
         $this->repository()->copyCompanions(
+            $saved->requireId(),
             $copies,
             new EntryOrigin('Companions', 'https://companions.example/favicon.ico'),
         );
@@ -269,7 +268,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         $this->entityManager->flush();
         $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$entry->requireId()]);
 
-        $this->repository()->copyCompanions($copies, null);
+        $this->repository()->copyCompanions($saved->requireId(), $copies, null);
 
         self::assertEquals(
             [$link->requireId()],
@@ -304,40 +303,45 @@ final class SavedPostRepositoryTest extends DbTestCase
         );
     }
 
-    public function testACopyCarriesItsSelfReplyThreadWithEachReplysCard(): void
+    public function testACopyCarriesItsContinuationsUnderTheCopyEachWithItsCard(): void
     {
         $source = $this->subscribedFeed('https://thread.example/feed.xml');
         $saved = $this->savedFeed();
-        $entry = $this->entry($source, 'with-thread', 'https://thread.example/1');
-        $this->entityManager->persist(new LinkCard($entry, 0, $this->link('https://root.example/')));
-        $reply = new ThreadPost(
-            $entry,
-            1,
-            new ThreadPostContent('https://thread.example/1/reply', null, '<p>more</p>', []),
-        );
-        $this->entityManager->persist($reply);
-        $this->entityManager->persist(new LinkCard($entry, 1, $this->link('https://reply.example/'), $reply));
-        $this->entityManager->flush();
-        $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$entry->requireId()]);
+        $root = $this->entry($source, 'with-thread', 'https://thread.example/1');
+        $this->entityManager->persist(new LinkCard($root, 0, $this->link('https://root.example/')));
+        $first = $this->continuation($root, 'https://thread.example/2', 'https://first.example/');
+        $second = $this->continuation($first, 'https://thread.example/3', 'https://second.example/');
+        $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$root->requireId()]);
 
-        $this->repository()->copyCompanions($copies, null);
+        $this->repository()->copyCompanions($saved->requireId(), $copies, null);
 
-        $copyId = $copies[$entry->requireId()];
-        /** @var LinkCardRepository $cards */
-        $cards = $this->entityManager->getRepository(LinkCard::class);
-        $rootCards = $cards->contentsByEntryIds([$copyId])[$copyId] ?? [];
-        self::assertSame(
-            ['https://root.example/'],
-            array_map(static fn (LinkCardContent $card): string => $card->url, $rootCards),
-        );
-        /** @var ThreadPostRepository $threadPosts */
-        $threadPosts = $this->entityManager->getRepository(ThreadPost::class);
-        $thread = $threadPosts->byEntryIds([$copyId])[$copyId] ?? [];
-        self::assertCount(1, $thread);
-        self::assertSame('<p>more</p>', $thread[0]->html);
-        $replyCard = $thread[0]->linkCard;
-        self::assertNotNull($replyCard);
-        self::assertSame('https://reply.example/', $replyCard->url);
+        $rootCopyId = $copies[$root->requireId()];
+        $firstCopy = $this->heldCopy($saved, $first);
+        $secondCopy = $this->heldCopy($saved, $second);
+        self::assertSame($rootCopyId, $firstCopy->getParent()?->requireId());
+        self::assertSame($firstCopy->requireId(), $secondCopy->getParent()?->requireId());
+        self::assertSame('<p>more</p>', $secondCopy->getText()->getContentHtml());
+        self::assertSame(['https://root.example/'], $this->cardUrlsOf($rootCopyId));
+        self::assertSame(['https://first.example/'], $this->cardUrlsOf($firstCopy->requireId()));
+        self::assertSame(['https://second.example/'], $this->cardUrlsOf($secondCopy->requireId()));
+        self::assertSame(6, $this->entityManager->getRepository(Entry::class)->count([]));
+    }
+
+    public function testAContinuationAlreadyHeldInTheSavedFeedIsNotCopiedAgain(): void
+    {
+        $source = $this->subscribedFeed('https://thread-held.example/feed.xml');
+        $saved = $this->savedFeed();
+        $root = $this->entry($source, 'held-root', 'https://thread-held.example/1');
+        $first = $this->continuation($root, 'https://thread-held.example/2', 'https://first.example/');
+        $this->continuation($first, 'https://thread-held.example/3', 'https://second.example/');
+        $held = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$first->requireId()]);
+        $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$root->requireId()]);
+
+        $this->repository()->copyCompanions($saved->requireId(), $copies, null);
+
+        self::assertNull($this->heldCopy($saved, $first)->getParent());
+        self::assertSame($held[$first->requireId()], $this->heldCopy($saved, $first)->requireId());
+        self::assertSame(5, $this->entityManager->getRepository(Entry::class)->count([]));
     }
 
     public function testACopySharesTheCanonicalItemOfItsSource(): void
@@ -386,7 +390,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         $this->entityManager->flush();
         $copies = $this->repository()->copyInto(new SavedCopyModel($saved->requireId(), null), [$entry->requireId()]);
 
-        $this->repository()->copyCompanions($copies, null);
+        $this->repository()->copyCompanions($saved->requireId(), $copies, null);
         $this->entityManager->clear();
 
         $copyCategories = $this->entityManager->getRepository(EntryCategory::class)
@@ -437,11 +441,11 @@ final class SavedPostRepositoryTest extends DbTestCase
         $repostedCopy = $this->entityManager->find(Entry::class, $repostedCopyId);
         self::assertNotNull($plainCopy);
         self::assertNotNull($repostedCopy);
-        self::assertSame('Eve', $plainCopy->getAuthor());
-        self::assertSame('https://bsky.app/profile/did:plc:eve', $plainCopy->getAuthorUrl());
-        self::assertSame('https://cdn.example/eve.jpg', $plainCopy->getAuthorAvatarUrl());
-        self::assertSame('Eve', $repostedCopy->getAuthor());
-        self::assertSame('https://cdn.example/own.jpg', $repostedCopy->getAuthorAvatarUrl());
+        self::assertSame('Eve', $plainCopy->getAuthor()->getName());
+        self::assertSame('https://bsky.app/profile/did:plc:eve', $plainCopy->getAuthor()->getProfileUrl());
+        self::assertSame('https://cdn.example/eve.jpg', $plainCopy->getAuthor()->getAvatarUrl());
+        self::assertSame('Eve', $repostedCopy->getAuthor()->getName());
+        self::assertSame('https://cdn.example/own.jpg', $repostedCopy->getAuthor()->getAvatarUrl());
     }
 
     public function testWithNoLeavingFeedNothingIsExcludedFromTwins(): void
@@ -483,6 +487,41 @@ final class SavedPostRepositoryTest extends DbTestCase
         return SavedPostFixtures::entry($this->entityManager, $feed, $guid, $url);
     }
 
+    private function continuation(Entry $parent, string $url, string $cardUrl): Entry
+    {
+        $continuation = $this->entry($parent->getFeed(), $url, $url);
+        $continuation->recordText($continuation->getText()->withContentHtml('<p>more</p>'));
+        $continuation->setParent($parent);
+        $this->entityManager->persist(new LinkCard($continuation, 0, $this->link($cardUrl)));
+        $this->entityManager->flush();
+
+        return $continuation;
+    }
+
+    private function heldCopy(Feed $saved, Entry $original): Entry
+    {
+        $this->entityManager->clear();
+        $copy = $this->entityManager->getRepository(Entry::class)->findOneBy([
+            'feed' => $saved->requireId(),
+            'guid.hash' => $original->getGuidHash(),
+        ]);
+        self::assertInstanceOf(Entry::class, $copy);
+
+        return $copy;
+    }
+
+    /** @return list<string> */
+    private function cardUrlsOf(int $entryId): array
+    {
+        /** @var LinkCardRepository $cards */
+        $cards = $this->entityManager->getRepository(LinkCard::class);
+
+        return array_map(
+            static fn (LinkCardContent $card): string => $card->url,
+            $cards->contentsByEntryIds([$entryId])[$entryId] ?? [],
+        );
+    }
+
     private function state(Entry $entry): EntryState
     {
         return SavedPostFixtures::state($this->entityManager, $this->user, $entry);
@@ -501,6 +540,6 @@ final class SavedPostRepositoryTest extends DbTestCase
 
     private function repository(): SavedPostRepository
     {
-        return new SavedPostRepository($this->entityManager);
+        return new SavedPostRepository($this->entityManager, ThreadChains::repository($this->entityManager));
     }
 }

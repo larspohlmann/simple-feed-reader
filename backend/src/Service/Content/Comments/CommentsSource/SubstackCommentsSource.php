@@ -59,7 +59,7 @@ final readonly class SubstackCommentsSource implements CommentsSourceInterface
         $nodes = JsonNodeModel::fromValue(json_decode($answer, true))->listAt('comments')
             ?? throw new CommentsUnavailableException('Substack answered without a comment list.');
 
-        $thread = new SubstackThread(self::requirePost($entry), $entry->getAuthor(), $this->bodies);
+        $thread = new SubstackThread(self::requirePost($entry), $entry->getAuthor()->getName(), $this->bodies);
 
         return new CommentsPageModel($thread->comments($nodes));
     }

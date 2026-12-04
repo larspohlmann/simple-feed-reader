@@ -7,8 +7,6 @@ namespace App\Tests\Service\Social\Social;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\SocialAccount;
-use App\Entity\ThreadPost;
-use App\Entity\ThreadPostContent;
 use App\Entity\User;
 use App\Repository\SocialAccountRepository;
 use App\Service\Content\Comments\Exception\CommentsThrottledException;
@@ -288,12 +286,6 @@ final class SocialRepliesSourceTest extends DbTestCase
     public function testAFoldedReplyStillShowsWithItsChildren(): void
     {
         $entry = $this->post();
-        $this->entityManager->persist(new ThreadPost(
-            $entry,
-            1,
-            new ThreadPostContent(self::FOLDED_REPLY_URL, null, '<p>folded</p>', []),
-        ));
-        $this->entityManager->flush();
         $this->threads->readsReplies([
             self::reply(
                 'folded',

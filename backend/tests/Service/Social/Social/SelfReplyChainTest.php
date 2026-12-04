@@ -6,6 +6,7 @@ namespace App\Tests\Service\Social\Social;
 
 use App\Service\Content\Comments\Model\CommentAuthorModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
+use App\Service\Social\Social\Model\SelfReplyChainModel;
 use App\Service\Social\Social\Pass\ReplyNode;
 use App\Service\Social\Social\SelfReplyChain;
 use PHPUnit\Framework\TestCase;
@@ -47,7 +48,7 @@ final class SelfReplyChainTest extends TestCase
             ]),
         ]);
 
-        self::assertCount(SelfReplyChain::MAX_REPLIES, $chain->replies);
+        self::assertCount(SelfReplyChainModel::MAX_REPLIES, $chain->replies);
         self::assertSame(5, $chain->replyCount);
     }
 

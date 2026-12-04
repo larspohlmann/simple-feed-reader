@@ -118,7 +118,7 @@ final class EntryBatchInserterTest extends DbTestCase
         self::assertSame('one-guid', $entry->getGuid());
         self::assertSame('https://batch.example/one-guid', $entry->getUrl());
         self::assertSame('One', $entry->getTitle());
-        self::assertSame('Ann Author', $entry->getAuthor());
+        self::assertSame('Ann Author', $entry->getAuthor()->getName());
         self::assertSame('sum', $entry->getText()->getSummary());
         self::assertSame('<p>body</p>', $entry->getText()->getContentHtml());
         self::assertNull($entry->getImageUrl());

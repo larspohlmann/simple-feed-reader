@@ -53,7 +53,7 @@ final readonly class EntryArticleReader
     {
         return new EntryHintsModel(
             title: $entry->getTitle(),
-            author: $entry->getAuthor(),
+            author: $entry->getAuthor()->getName(),
             feedMedia: FeedMediaModel::fromEntry($entry),
         );
     }

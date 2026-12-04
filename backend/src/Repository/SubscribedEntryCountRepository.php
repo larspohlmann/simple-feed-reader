@@ -21,6 +21,7 @@ final readonly class SubscribedEntryCountRepository
             ->from(Entry::class, 'e')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed')
             ->andWhere('s.user = :userId')->setParameter('userId', $userId)
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->getQuery()
             ->getSingleScalarResult();
     }

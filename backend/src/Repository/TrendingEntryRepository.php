@@ -108,6 +108,7 @@ final readonly class TrendingEntryRepository
             'SELECT COUNT(*) FROM subscription included WHERE ' . self::includedByUser()
             . ' AND EXISTS (SELECT 1 FROM entry recent'
             . ' WHERE recent.feed_id = included.feed_id AND recent.effective_date >= :since'
+            . ' AND ' . ThreadRootSql::buildRootOnly('recent')
             . ' AND NOT EXISTS (SELECT 1 FROM trending_story_entry hidden_member JOIN trending_story_hide hidden'
             . ' ON hidden.story_id = hidden_member.story_id AND hidden.user_id = :user'
             . ' WHERE hidden_member.entry_id = recent.id))',
@@ -153,10 +154,11 @@ final readonly class TrendingEntryRepository
                 . ' FROM entry e JOIN feed f ON f.id = e.feed_id'
                 . ' JOIN subscription included ON included.feed_id = e.feed_id AND ' . self::includedByUser()
                 . ' LEFT JOIN canonical_item item ON item.id = e.canonical_item_id'
-                . ' LEFT JOIN link_card card ON card.entry_id = e.id AND' . LinkLandingSql::FIRST_ROOT_CARD
+                . ' LEFT JOIN link_card card ON card.entry_id = e.id AND' . LinkLandingSql::FIRST_CARD
                 . ' LEFT JOIN shared_link link ON link.id = card.shared_link_id'
                 . LinkLandingSql::JOIN
-                . ' WHERE e.effective_date >= :since AND e.id > :afterId ORDER BY e.id LIMIT %d',
+                . ' WHERE e.effective_date >= :since AND e.id > :afterId AND ' . ThreadRootSql::buildRootOnly('e')
+                . ' ORDER BY e.id LIMIT %d',
                 HeadlineBody::SOURCE_CHARACTERS,
                 self::CARD_DESCRIPTION_CHARACTERS,
                 self::CHUNK_ROWS,

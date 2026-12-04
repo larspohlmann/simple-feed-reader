@@ -12,10 +12,13 @@ use App\Repository\OrphanedFeedRepository;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\StoresThreads;
+use App\Tests\Support\ThreadChains;
 
 final class OrphanedFeedReclaimerTest extends DbTestCase
 {
     use SeedsUsers;
+    use StoresThreads;
 
     private const string NOW = '2026-07-01 10:00:00';
 
@@ -25,7 +28,10 @@ final class OrphanedFeedReclaimerTest extends DbTestCase
     {
         parent::setUp();
 
-        $this->reclaimer = new OrphanedFeedReclaimer(new OrphanedFeedRepository($this->entityManager));
+        $this->reclaimer = new OrphanedFeedReclaimer(new OrphanedFeedRepository(
+            $this->entityManager,
+            ThreadChains::repository($this->entityManager),
+        ));
     }
 
     public function testReclaimDeletesAFeedNobodySubscribesTo(): void
@@ -69,6 +75,31 @@ final class OrphanedFeedReclaimerTest extends DbTestCase
         self::assertSame(0, (int) $this->entityManager->createQuery(
             'SELECT COUNT(e.id) FROM App\Entity\Entry e',
         )->getSingleScalarResult());
+    }
+
+    public function testReclaimTakesATwentyDeepThreadWithIt(): void
+    {
+        $feed = $this->persistFeed('https://thread.example.com/rss');
+        $this->persistThread($feed, 20);
+
+        self::assertTrue($this->reclaimer->reclaim($feed->requireId()));
+
+        $this->entityManager->clear();
+        self::assertSame([], $this->entityManager->getRepository(Entry::class)->findAll());
+    }
+
+    public function testAFeedSubscribedBeforeTheReclaimKeepsItsThread(): void
+    {
+        $feed = $this->persistFeed('https://subscribed-thread.example.com/rss');
+        [$root, $chain] = $this->persistThread($feed, 20);
+        $this->subscribe($this->user('thread-reader@example.com'), $feed);
+        $entryIds = array_map(static fn (Entry $entry): int => $entry->requireId(), [$root, ...$chain]);
+
+        self::assertFalse($this->reclaimer->reclaim($feed->requireId()));
+
+        $this->entityManager->clear();
+        $entries = $this->entityManager->getRepository(Entry::class)->findBy(['id' => $entryIds]);
+        self::assertCount(\count($entryIds), $entries);
     }
 
     public function testReclaimAllDeletesOnlyTheOrphans(): void

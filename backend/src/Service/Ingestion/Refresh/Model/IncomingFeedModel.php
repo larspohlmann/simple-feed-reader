@@ -6,20 +6,16 @@ namespace App\Service\Ingestion\Refresh\Model;
 
 use App\Service\Ingestion\Parser\Model\ParsedFeedModel;
 use App\Service\Social\Completion\Model\KnownSharesModel;
-use App\Service\Social\Social\Model\TimelineThreadsModel;
 
 final readonly class IncomingFeedModel
 {
-    public function __construct(
-        public ParsedFeedModel $parsed,
-        public KnownSharesModel $knownShares,
-        public TimelineThreadsModel $threads,
-    ) {
+    public function __construct(public ParsedFeedModel $parsed, public KnownSharesModel $knownShares)
+    {
     }
 
     public static function parsed(ParsedFeedModel $parsed): self
     {
-        return new self($parsed, KnownSharesModel::none(), TimelineThreadsModel::none());
+        return new self($parsed, KnownSharesModel::none());
     }
 
     #[\NoDiscard]

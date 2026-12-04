@@ -11,8 +11,6 @@ use App\Service\Social\Social\Support\OldestFirstUndatedLast;
 
 final readonly class SelfReplyChain
 {
-    public const int MAX_REPLIES = 4;
-
     /** @param list<ReplyNode> $replies the post's direct replies */
     public function buildChain(array $replies): SelfReplyChainModel
     {
@@ -26,7 +24,7 @@ final readonly class SelfReplyChain
         return new SelfReplyChainModel(
             array_map(
                 static fn (ReplyNode $node): EntryCommentModel => $node->comment(),
-                \array_slice($chain, 0, self::MAX_REPLIES),
+                \array_slice($chain, 0, SelfReplyChainModel::MAX_REPLIES),
             ),
             \count($chain),
         );

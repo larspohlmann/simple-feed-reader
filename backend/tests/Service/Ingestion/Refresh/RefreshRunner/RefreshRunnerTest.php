@@ -1427,7 +1427,7 @@ final class RefreshRunnerTest extends DbTestCase
 
         $failingEntityManager = new FlushFailingEntityManager(
             $this->entityManager,
-            failingFlush: 2,
+            failingFlush: 3,
             thrown: DuplicateKeyViolation::exception(),
         );
 
@@ -1437,7 +1437,7 @@ final class RefreshRunnerTest extends DbTestCase
         // The run stopped: the third feed's outcome was never processed.
         self::assertCount(2, $this->fetcher->fetchedUrls());
         self::assertNotContains('https://three.example.com/feed', $this->fetcher->fetchedUrls());
-        // The first feed's entries were committed before the second flush failed.
+        // The first feed's entries were committed before the second feed's flush failed.
         self::assertSame(1, $this->changeMarker->marks);
     }
 
@@ -1464,9 +1464,9 @@ final class RefreshRunnerTest extends DbTestCase
             FetchResponseModel::fetched($feed->getUrl(), false, $this->rss('F', 'g-1'), null, null),
         );
 
-        // Flush 1 is the feed's own fetch outcome; flush 2 is the favicon
+        // Flushes 1 and 2 store the feed's page; flush 3 is the favicon
         // phase's — the one this test targets.
-        $failingEntityManager = new FlushFailingEntityManager($this->entityManager, failingFlush: 2, thrown: $thrown);
+        $failingEntityManager = new FlushFailingEntityManager($this->entityManager, failingFlush: 3, thrown: $thrown);
 
         $report = $this->runner($failingEntityManager)->run(RefreshRequestModel::allDue(300));
 

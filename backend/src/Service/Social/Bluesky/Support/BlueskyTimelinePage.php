@@ -14,10 +14,9 @@ use App\Service\Social\BlueskyPost\Support\BlueskyPostView;
 use App\Service\Social\BlueskyPost\Support\BlueskyRichText;
 use App\Service\Social\Completion\Model\KnownSharesModel;
 use App\Service\Social\Social\Model\TimelinePageModel;
-use App\Service\Social\Social\Model\TimelineSelfReplyModel;
 use App\Service\Social\Social\Support\ShareAttribution;
 
-/** A timeline, list, feed or author-feed answer as entries and self-replies, post views kept for embeds. */
+/** A timeline, list, feed or author-feed answer as entries naming their parents, post views kept for embeds. */
 final class BlueskyTimelinePage
 {
     private const string REPOST = 'app.bsky.feed.defs#reasonRepost';
@@ -45,36 +44,17 @@ final class BlueskyTimelinePage
     private static function buildPage(array $items, \Closure $isShown): TimelinePageModel
     {
         $entries = [];
-        $selfReplies = [];
         $posts = [];
         foreach ($items as $item) {
             $entry = $isShown($item) ? self::parseEntry($item) : null;
             if (null === $entry) {
                 continue;
             }
+            $entries[] = $entry;
             $posts[$entry->guid] = $item->node('post');
-            $selfReply = self::detectSelfReply($item, $entry);
-            if (null === $selfReply) {
-                $entries[] = $entry;
-                continue;
-            }
-            $selfReplies[] = $selfReply;
         }
 
-        return TimelinePageModel::fromEntries($entries, KnownSharesModel::fromBlueskyPosts($posts), null)
-            ->withSelfReplies($selfReplies);
-    }
-
-    private static function detectSelfReply(JsonNodeModel $item, ParsedEntryModel $entry): ?TimelineSelfReplyModel
-    {
-        $reply = $item->node('reply');
-        $rootUri = $reply->node('root')->string('uri');
-        $parentUrl = AtPostUri::webUrl($reply->node('parent')->string('uri') ?? '');
-        if (null === $rootUri || null === $parentUrl || !self::continuesOwnThread($item)) {
-            return null;
-        }
-
-        return new TimelineSelfReplyModel($rootUri, $parentUrl, $entry, $item->node('post'));
+        return TimelinePageModel::fromEntries($entries, KnownSharesModel::fromBlueskyPosts($posts), null);
     }
 
     /** A reply to its author's own post, under a root they wrote, and not a repost of one. */
@@ -84,14 +64,14 @@ final class BlueskyTimelinePage
         $reply = $item->node('reply');
 
         return null !== $author
-            && self::REPOST !== $item->node('reason')->type()
+            && !self::isRepost($item)
             && $author === $reply->node('parent')->node('author')->string('did')
             && $author === $reply->node('root')->node('author')->string('did');
     }
 
     private static function isAuthorsOwn(JsonNodeModel $item, string $authorDid): bool
     {
-        if (self::REPOST === $item->node('reason')->type()) {
+        if (self::isRepost($item)) {
             return false;
         }
 
@@ -99,10 +79,10 @@ final class BlueskyTimelinePage
             || $authorDid === $item->node('reply')->node('parent')->node('author')->string('did');
     }
 
-    /** A reply is listed alone, so it is kept only when it answers the account; a self-thread is folded. */
+    /** A reply is listed alone, so it is kept only when it answers the account or continues its author's thread. */
     private static function isShown(JsonNodeModel $item, string $accountDid): bool
     {
-        if (!$item->has('reply') || self::REPOST === $item->node('reason')->type()) {
+        if (!$item->has('reply') || self::isRepost($item)) {
             return true;
         }
 
@@ -128,34 +108,43 @@ final class BlueskyTimelinePage
             headline: EntryTitle::buildHeadline(null, $text),
             author: BlueskyAuthor::name($author),
             summary: null,
-            contentHtml: self::withRepostAttribution($text, $item->node('reason')),
+            contentHtml: self::withRepostAttribution($text, $item),
             publishedAt: DateParser::parse(self::resolvePostedAt($item)),
             authorUrl: BlueskyAuthor::profile($author),
             authorAvatarUrl: BlueskyAuthor::avatar($author),
             statedLanguage: $record->node('langs')->string('0'),
         ))->withDiscussionCounts(
             DiscussionCounts::fromCommentsAndLikes($post->int('replyCount'), $post->int('likeCount')),
-        )->withReplyParent(BlueskyPostView::parseParentUrl($post));
+        )->withParentUrl(self::parseParentUrl($item));
+    }
+
+    /** A repost names no parent, so it stays listed apart from the thread it reposts. */
+    private static function parseParentUrl(JsonNodeModel $item): ?string
+    {
+        if (self::isRepost($item)) {
+            return null;
+        }
+
+        return BlueskyPostView::parseParentUrl($item->node('post'));
     }
 
     /** A repost lands in the timeline when it was reposted, not when the original was written. */
     private static function resolvePostedAt(JsonNodeModel $item): ?string
     {
-        $reason = $item->node('reason');
-        if (self::REPOST === $reason->type()) {
-            return $reason->string('indexedAt');
+        if (self::isRepost($item)) {
+            return $item->node('reason')->string('indexedAt');
         }
         $post = $item->node('post');
 
         return $post->node('record')->string('createdAt') ?? $post->string('indexedAt');
     }
 
-    private static function withRepostAttribution(?string $html, JsonNodeModel $reason): ?string
+    private static function withRepostAttribution(?string $html, JsonNodeModel $item): ?string
     {
-        if (self::REPOST !== $reason->type()) {
+        if (!self::isRepost($item)) {
             return $html;
         }
-        $reposter = $reason->node('by');
+        $reposter = $item->node('reason')->node('by');
 
         $attribution = ShareAttribution::line(
             'Reposted by',
@@ -164,6 +153,11 @@ final class BlueskyTimelinePage
         );
 
         return ($html ?? '') . $attribution;
+    }
+
+    private static function isRepost(JsonNodeModel $item): bool
+    {
+        return self::REPOST === $item->node('reason')->type();
     }
 
     private function __construct()

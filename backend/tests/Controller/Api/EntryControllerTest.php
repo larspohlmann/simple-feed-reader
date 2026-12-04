@@ -10,6 +10,7 @@ use App\Entity\DiscussionCounts;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\EntryState;
+use App\Entity\EntryText;
 use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\ImageRendition;
@@ -24,8 +25,6 @@ use App\Entity\RecommendationRun;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
-use App\Entity\ThreadPost;
-use App\Entity\ThreadPostContent;
 use App\Entity\User;
 use App\Enum\CommentsLoad;
 use App\Enum\RecommendationEngineKind;
@@ -1373,12 +1372,13 @@ final class EntryControllerTest extends ApiTestCase
         [$headers, $user] = $this->bearerAndUser('e-san-thread@example.com');
         $entityManager = $this->entityManager();
         $entry = $this->persistSubscribedEntry($user, 'san-thread-1');
-        $entityManager->persist(new ThreadPost($entry, 1, new ThreadPostContent(
-            'https://x.example/2',
-            null,
-            '<p name="n">two</p><script>x()</script>',
-            [],
-        )));
+        $postedAt = new \DateTimeImmutable('2026-07-01T00:05:00Z');
+        $feed = $entry->getFeed();
+        $continuation = new Entry($feed, 'san-thread-2', 'https://x.example/2', 'Two', $postedAt, $postedAt);
+        $continuation->recordText(new EntryText(null, '<p name="n">two</p><script>x()</script>'));
+        $continuation->setParent($entry);
+        $entry->selectDiscussionCounts()->recordSelfReplyCount(1);
+        $entityManager->persist($continuation);
         $entityManager->flush();
 
         $client->request('GET', '/api/entries', server: $headers);

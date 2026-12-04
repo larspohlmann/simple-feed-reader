@@ -49,7 +49,7 @@ final readonly class FeedOutcomePersister
         return $this->guarded($feed, fn (): FeedRefreshResultModel => $this->record($feed, $outcome, $context));
     }
 
-    /** A social timeline's page: stored through the very step a fetched body takes, its self-replies folded. */
+    /** A social timeline's page: stored through the very step a fetched body takes, each reply linked to its parent. */
     public function storeTimeline(Feed $feed, TimelinePageModel $page, \DateTimeImmutable $now): FeedRefreshResultModel
     {
         $context = new FeedIngestContext($now, $feed->getLastSuccessfulFetchAt());
@@ -103,10 +103,6 @@ final readonly class FeedOutcomePersister
             }
 
             $parsed = $this->bodyParser->parse($feed, $response->modifiedBody());
-            $feed->recordCacheValidators($response->etag, $response->lastModified);
-            $this->applyPermanentRedirect($feed, $response);
-
-            return $this->pageStore->store($feed, IncomingFeedModel::parsed($parsed), $context);
         } catch (FeedThrottledException $exception) {
             return $this->recordThrottled($feed, $exception->retryAfterSeconds);
         } catch (FeedGoneException $exception) {
@@ -114,6 +110,11 @@ final readonly class FeedOutcomePersister
         } catch (FetchException | FeedParseException $exception) {
             return $this->recordFailure($feed, $exception);
         }
+        $feed->recordCacheValidators($response->etag, $response->lastModified);
+        $this->applyPermanentRedirect($feed, $response);
+
+        // Outside the try: recording a failure flushes, which would bring a rolled-back page back.
+        return $this->pageStore->store($feed, IncomingFeedModel::parsed($parsed), $context);
     }
 
     /** @throws \DateMalformedStringException */

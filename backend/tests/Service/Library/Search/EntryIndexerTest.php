@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Service\Library\Search\EntryIndexer;
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
+use App\Service\Library\Search\Index\Model\IndexedEntryModel;
 use App\Service\Library\Search\TranscriptText\TranscriptTextInterface;
 use App\Tests\DbTestCase;
 use App\Tests\Support\EntryIndexers;
@@ -45,6 +46,36 @@ final class EntryIndexerTest extends DbTestCase
         $this->entityManager->flush();
 
         return $entry;
+    }
+
+    public function testIndexingSendsTheThreadRootOnly(): void
+    {
+        $writer = new RecordingSearchIndexWriter();
+        $feed = $this->feed();
+        $root = $this->entry($feed, 'g1');
+        $continuation = $this->entry($feed, 'g2');
+        $continuation->setParent($root);
+        $this->entityManager->flush();
+
+        EntryIndexers::with($writer)->index([$root, $continuation]);
+
+        self::assertSame(
+            [$root->requireId()],
+            array_map(static fn (IndexedEntryModel $document): int => $document->id, $writer->upserted()),
+        );
+    }
+
+    public function testIndexingOnlyContinuationsCallsNoEngine(): void
+    {
+        $writer = new RecordingSearchIndexWriter();
+        $feed = $this->feed();
+        $continuation = $this->entry($feed, 'g2');
+        $continuation->setParent($this->entry($feed, 'g1'));
+        $this->entityManager->flush();
+
+        EntryIndexers::with($writer)->index([$continuation]);
+
+        self::assertSame([], $writer->calls);
     }
 
     public function testIndexingConfiguresTheWriterBeforeUpserting(): void

@@ -7,8 +7,6 @@ namespace App\Service\Social\Mastodon;
 use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
 use App\Service\Content\Comments\Model\CommentsAnswerModel;
-use App\Service\Content\Comments\Model\EntryCommentModel;
-use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\MastodonApiClient;
@@ -67,10 +65,5 @@ final readonly class MastodonReplyThreadSource implements ReplyThreadSourceInter
     public function parseParent(string $answer): ?string
     {
         return $this->replies->parseParent($answer);
-    }
-
-    public function buildSelfReply(JsonNodeModel $post): EntryCommentModel
-    {
-        return $this->replies->buildSelfReply($post);
     }
 }

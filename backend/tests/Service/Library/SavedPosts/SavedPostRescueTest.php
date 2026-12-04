@@ -99,9 +99,9 @@ final class SavedPostRescueTest extends DbTestCase
         $this->entityManager->clear();
 
         $copy = $this->entriesOf($this->savedFeed(SocialNetwork::Bluesky))[0];
-        self::assertSame('Bob', $copy->getAuthor());
-        self::assertSame('https://bsky.app/profile/did:plc:bob', $copy->getAuthorUrl());
-        self::assertSame('https://cdn.example/bob.jpg', $copy->getAuthorAvatarUrl());
+        self::assertSame('Bob', $copy->getAuthor()->getName());
+        self::assertSame('https://bsky.app/profile/did:plc:bob', $copy->getAuthor()->getProfileUrl());
+        self::assertSame('https://cdn.example/bob.jpg', $copy->getAuthor()->getAvatarUrl());
         self::assertTrue($this->stateOf($copy)->isKept());
         self::assertSame($itemId, $copy->getCanonicalItem()?->requireId());
         self::assertSame(1, $this->entityManager->getRepository(SocialLike::class)->count([]));
@@ -140,7 +140,7 @@ final class SavedPostRescueTest extends DbTestCase
         $this->entityManager->clear();
 
         $copy = $this->entriesOf($this->savedFeed(SocialNetwork::Bluesky))[0];
-        self::assertSame(str_repeat('é', 255), $copy->getAuthor());
+        self::assertSame(str_repeat('é', 255), $copy->getAuthor()->getName());
     }
 
     public function testAnRssTitleLongerThan255CharactersIsCutInTheOrigin(): void

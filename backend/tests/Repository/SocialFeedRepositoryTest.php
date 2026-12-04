@@ -345,6 +345,22 @@ final class SocialFeedRepositoryTest extends DbTestCase
         );
     }
 
+    public function testAThreadContinuationIsNoPostOfItsOwn(): void
+    {
+        $search = $this->socialFeed($this->account, SocialFeedKind::Search, 'rss');
+        $root = $this->post($search->getFeed(), 'root', null, null);
+        $continuation = $this->post($search->getFeed(), 'continuation', null, null);
+        $continuation->setParent($root);
+        $this->entityManager->flush();
+
+        $posts = SocialFeeds::repository($this->entityManager)->unprotectedPostsAfter($search, 0);
+
+        self::assertSame(
+            [$root->requireId()],
+            array_map(static fn (StoredPostModel $post): int => $post->entryId, $posts),
+        );
+    }
+
     public function testTheUnprotectedPostsComeAtMostFiveHundredAtATime(): void
     {
         $search = $this->socialFeed($this->account, SocialFeedKind::Search, 'rss');

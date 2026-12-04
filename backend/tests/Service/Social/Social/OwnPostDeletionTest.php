@@ -8,13 +8,9 @@ use App\Entity\Entry;
 use App\Entity\EntryGuid;
 use App\Entity\Feed;
 use App\Entity\SocialAccount;
-use App\Entity\ThreadPost;
-use App\Entity\ThreadPostContent;
 use App\Entity\User;
 use App\Repository\PostRemovalRepository;
-use App\Repository\RowIds;
 use App\Repository\SocialAccountRepository;
-use App\Repository\ThreadPostRepository;
 use App\Service\Social\Social\ActingAccountGuard;
 use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
@@ -33,6 +29,7 @@ use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\SocialRuleWiring;
+use App\Tests\Support\ThreadChains;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -57,11 +54,11 @@ final class OwnPostDeletionTest extends DbTestCase
         SocialFeeds::persistedAccount($this->entityManager, SocialAccounts::mastodonOf($this->owner));
     }
 
-    public function testTheRepliesGoNewestFirstThenThePostThenItsEntryHere(): void
+    public function testTheChainGoesDeepestFirstThenThePostThenItsEntryHere(): void
     {
         $post = $this->post('https://mastodon.example/@alice.rss', self::STATUS_URL);
-        $this->reply($post, 1, 'https://mastodon.example/@alice/121');
-        $this->reply($post, 2, 'https://mastodon.example/@alice/122');
+        $first = $this->reply($post, 'https://mastodon.example/@alice/121');
+        $this->reply($first, 'https://mastodon.example/@alice/122');
         $postId = $post->requireId();
         $feedId = $post->getFeed()->requireId();
 
@@ -78,7 +75,7 @@ final class OwnPostDeletionTest extends DbTestCase
     {
         SocialFeeds::persistedAccount($this->entityManager, SocialAccounts::blueskyOf($this->owner));
         $post = $this->post('https://bsky.app/profile/did:plc:alice/rss', 'at://did:plc:alice/app.bsky.feed.post/3own');
-        $this->reply($post, 1, 'https://bsky.app/profile/alice.bsky.social/post/3rep');
+        $this->reply($post, 'https://bsky.app/profile/alice.bsky.social/post/3rep');
 
         $this->deletion()->delete($this->owner, $post);
 
@@ -91,12 +88,12 @@ final class OwnPostDeletionTest extends DbTestCase
     public function testEachDeletedReplyIsBuriedUnderTheGuidsAFeedCouldBringItBackUnder(): void
     {
         $post = $this->post('https://mastodon.example/@alice.rss', self::STATUS_URL);
-        $this->reply($post, 1, 'https://mastodon.example/@alice/121');
+        $this->reply($post, 'https://mastodon.example/@alice/121');
         $feedId = $post->getFeed()->requireId();
 
         $this->deletion()->delete($this->owner, $post);
 
-        self::assertSame(
+        self::assertEqualsCanonicalizing(
             array_map(EntryGuid::hashGuid(...), [
                 self::STATUS_URL,
                 'https://mastodon.example/users/alice/statuses/121',
@@ -120,7 +117,7 @@ final class OwnPostDeletionTest extends DbTestCase
     public function testAReplyAlreadyGoneStillLetsThePostAndItsEntryGo(): void
     {
         $post = $this->post('https://mastodon.example/@alice.rss', self::STATUS_URL);
-        $this->reply($post, 1, 'https://mastodon.example/@alice/121');
+        $this->reply($post, 'https://mastodon.example/@alice/121');
         $postId = $post->requireId();
         $this->mastodon->knowsGone('121');
 
@@ -133,7 +130,7 @@ final class OwnPostDeletionTest extends DbTestCase
     public function testAFailedReplyStopsBeforeThePostAndKeepsTheEntry(): void
     {
         $post = $this->post('https://mastodon.example/@alice.rss', self::STATUS_URL);
-        $this->reply($post, 1, 'https://mastodon.example/@alice/121');
+        $this->reply($post, 'https://mastodon.example/@alice/121');
         $postId = $post->requireId();
         $this->mastodon->failWith(new SocialNetworkUnreachableException('The instance is down.'));
 
@@ -163,7 +160,7 @@ final class OwnPostDeletionTest extends DbTestCase
     public function testAReplyOffTheAccountsServerRefusesTheWholeDeleteBeforeAnyCall(): void
     {
         $post = $this->post('https://mastodon.example/@alice.rss', self::STATUS_URL);
-        $this->reply($post, 1, 'https://elsewhere.example/@alice/9');
+        $this->reply($post, 'https://elsewhere.example/@alice/9');
 
         $this->assertRefused(
             fn () => $this->deletion()->delete($this->owner, $post),
@@ -176,8 +173,8 @@ final class OwnPostDeletionTest extends DbTestCase
     public function testAReplyWithoutAnAddressRefusesTheWholeDeleteBeforeAnyCall(): void
     {
         $post = $this->post('https://mastodon.example/@alice.rss', self::STATUS_URL);
-        $this->reply($post, 1, 'https://mastodon.example/@alice/121');
-        $this->reply($post, 2, null);
+        $first = $this->reply($post, 'https://mastodon.example/@alice/121');
+        $this->reply($first, null);
 
         $this->assertRefused(
             fn () => $this->deletion()->delete($this->owner, $post),
@@ -189,15 +186,14 @@ final class OwnPostDeletionTest extends DbTestCase
 
     private function deletion(): OwnPostDeletion
     {
+        $threadChains = ThreadChains::repository($this->entityManager);
         /** @var SocialAccountRepository $accounts */
         $accounts = $this->entityManager->getRepository(SocialAccount::class);
-        /** @var ThreadPostRepository $threadPosts */
-        $threadPosts = $this->entityManager->getRepository(ThreadPost::class);
         $mastodon = $this->mastodon;
 
         return new OwnPostDeletion(
             $accounts,
-            $threadPosts,
+            $threadChains,
             new PostDeletions(
                 new ActingAccountGuard($this->entityManager),
                 new ServiceLocator([
@@ -206,7 +202,8 @@ final class OwnPostDeletionTest extends DbTestCase
                 ]),
             ),
             new LocalPostRemoval(
-                new PostRemovalRepository($this->entityManager, new RowIds($this->entityManager)),
+                new PostRemovalRepository($this->entityManager, $threadChains),
+                $threadChains,
                 $this->tombstones,
                 EntryIndexers::with(new RecordingSearchIndexWriter()),
                 new SocialCountsCache(new ArrayAdapter(), SocialRuleWiring::postAddresses()),
@@ -227,10 +224,14 @@ final class OwnPostDeletionTest extends DbTestCase
         return $entry;
     }
 
-    private function reply(Entry $post, int $position, ?string $url): void
+    private function reply(Entry $parent, ?string $url): Entry
     {
-        $content = new ThreadPostContent($url, null, '<p>…</p>', []);
-        $this->entityManager->persist(new ThreadPost($post, $position, $content));
+        $published = new \DateTimeImmutable('2026-11-01 10:05:00');
+        $reply = new Entry($parent->getFeed(), $url ?? 'reply-without-address', $url, '', $published, $published);
+        $reply->setParent($parent);
+        $this->entityManager->persist($reply);
         $this->entityManager->flush();
+
+        return $reply;
     }
 }

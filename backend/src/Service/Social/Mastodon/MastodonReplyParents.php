@@ -19,14 +19,14 @@ final readonly class MastodonReplyParents
 
     public function resolve(SocialAccount $account, TimelinePageModel $page): TimelinePageModel
     {
-        $unresolved = $page->unresolvedReplyParents;
+        $unresolved = $page->unresolvedParentIds;
         try {
             $parents = $this->statusLookup->findStatuses($account, array_values(array_unique($unresolved)));
         } catch (SocialCredentialsRejectedException) {
             return $page;
         }
 
-        return $page->withReplyParents(array_filter(array_map(
+        return $page->withParentUrls(array_filter(array_map(
             static fn (string $statusId): ?string => self::findParentUrl($parents[$statusId] ?? null),
             $unresolved,
         )));

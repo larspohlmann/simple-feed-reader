@@ -26,6 +26,7 @@ final readonly class EntryScopePredicates
     /** Leaves out the feed group: the list resolves it to subscription ids first, see inSubscriptions(). */
     public function applyList(QueryBuilder $qb, EntryAliases $aliases, EntryQuery $query): void
     {
+        ThreadRootDql::restrict($qb, $aliases);
         if ($query->subscriptionId !== null) {
             $qb->andWhere($aliases->subscriptionKey() . ' = :sid')->setParameter('sid', $query->subscriptionId);
         }
@@ -89,6 +90,7 @@ final readonly class EntryScopePredicates
         $feed = 'searchFeed' . ucfirst($aliases->entry);
         $inclusion = 'networkInclusion' . ucfirst($aliases->entry);
 
+        ThreadRootDql::restrict($qb, $aliases);
         InclusionScopeDql::restrict($qb, $aliases->subscription, InclusionSurface::SavedSearches);
         $qb->andWhere(\sprintf(
             'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s = %3$s.feed AND '
@@ -127,6 +129,7 @@ final readonly class EntryScopePredicates
     public function applySearch(QueryBuilder $qb, EntryAliases $aliases, EntrySearchQuery $query): void
     {
         $qb->andWhere($this->terms->build($qb, $query->terms, 'term', $aliases->entry));
+        ThreadRootDql::restrict($qb, $aliases);
         $this->applyNotMuted($qb, $aliases);
         if ($query->unread) {
             $this->unread($qb, $aliases);
@@ -139,6 +142,7 @@ final readonly class EntryScopePredicates
     public function applyIds(QueryBuilder $qb, EntryAliases $aliases, array $entryIds): void
     {
         $qb->andWhere(\sprintf('%s.id IN (:ids)', $aliases->entry))->setParameter('ids', $entryIds);
+        ThreadRootDql::restrict($qb, $aliases);
     }
 
     private function applyView(QueryBuilder $qb, EntryAliases $aliases, EntryView $view): void

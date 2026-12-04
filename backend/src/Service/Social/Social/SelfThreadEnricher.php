@@ -11,10 +11,10 @@ use App\Entity\ShareEnrichment;
 use App\Enum\ShareEnrichmentKind;
 use App\Repository\LinkCardRepository;
 use App\Repository\ShareEnrichmentRepository;
-use App\Repository\ThreadPostRepository;
 use App\Service\Content\Comments\Exception\CommentsUnavailableException;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Clock\Support\ElapsedSeconds;
+use App\Service\Library\Search\EntryIndexer;
 use App\Service\Social\Completion\SelfThreadPass\SelfThreadPassInterface;
 use App\Service\Social\Share\Support\ShareTargets;
 use App\Service\Social\Social\Exception\SocialNetworkThrottledException;
@@ -44,11 +44,11 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         private ContainerInterface $threads,
         private SelfReplyChain $chain,
         private SelfThreadFolder $folder,
-        private ThreadPostRepository $threadPosts,
         private LinkCardRepository $linkCards,
         private NaiveUtcClock $clock,
         private LoggerInterface $logger,
         private SocialPostAddresses $postAddresses,
+        private EntryIndexer $entryIndexer,
     ) {
     }
 
@@ -147,9 +147,7 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
             }
             if (!$this->settle($row, $claimedAt)) {
                 $unsettled[] = $row;
-                continue;
             }
-            $this->entityManager->flush();
         }
         $this->enrichments->release([...$unsettled, ...self::awaitingLinkCards($claimed)], $claimedAt);
     }
@@ -160,10 +158,11 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         $address = $this->postAddresses->findPost($row->getEntry());
         if (
             $address === null
+            || $row->getEntry()->getParent() !== null
             || $row->isQueuedBefore(ShareEnrichment::giveUpCutoff($claimedAt))
-            || $this->threadPosts->hasAnyFor($row->getEntry())
         ) {
             $this->handOnOrDrop($row);
+            $this->entityManager->flush();
 
             return true;
         }
@@ -195,16 +194,17 @@ final readonly class SelfThreadEnricher implements SelfThreadPassInterface
         }
 
         $entry = $row->getEntry();
-        if (null !== $answer) {
-            $entry->setDiscussion($entry->getDiscussion()->withReplyParent($thread->parseParent($answer)));
-        }
-        if (!$this->threadPosts->hasAnyFor($entry)) {
-            $this->folder->fold(
-                $entry,
-                null === $answer ? SelfReplyChainModel::none() : $this->buildChainOrEmpty($thread, $address, $answer),
-            );
+        $linkedIds = [];
+        if (null === $answer) {
+            $this->folder->fold($entry, SelfReplyChainModel::none());
+        } elseif ($this->folder->linkToStoredParent($entry, $thread->parseParent($answer))) {
+            $linkedIds = [$entry->requireId()];
+        } else {
+            $linkedIds = $this->folder->fold($entry, $this->buildChainOrEmpty($thread, $address, $answer));
         }
         $this->handOnOrDrop($row);
+        $this->entityManager->flush();
+        $this->entryIndexer->forget($linkedIds);
 
         return true;
     }

@@ -25,7 +25,6 @@ final class BlueskySearchPageTest extends TestCase
             ['at://did:plc:amy/app.bsky.feed.post/1'],
             array_map(static fn (ParsedEntryModel $entry): string => $entry->guid, $page->parsed->entries),
         );
-        self::assertSame([], $page->selfReplies);
     }
 
     public function testAPostKeepsItsWebUrlAndItsPostViewForItsEmbed(): void

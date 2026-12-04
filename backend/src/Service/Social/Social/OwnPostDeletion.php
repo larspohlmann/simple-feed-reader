@@ -9,7 +9,7 @@ use App\Entity\SocialAccount;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
 use App\Repository\SocialAccountRepository;
-use App\Repository\ThreadPostRepository;
+use App\Repository\ThreadChainRepository;
 use App\Service\Social\Social\Exception\NotASocialPostException;
 use App\Service\Social\Social\Exception\SocialAccountNeedsReconnectException;
 use App\Service\Social\Social\Exception\SocialCredentialsRejectedException;
@@ -19,12 +19,12 @@ use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialTokenScopeMissingException;
 use App\Service\Social\Social\Model\PostDeletion;
 
-/** Deletes one of the user's own posts on its network, its folded replies newest first, then every copy here. */
+/** Deletes one of the user's own posts on its network, its thread deepest first, then every copy here. */
 final readonly class OwnPostDeletion
 {
     public function __construct(
         private SocialAccountRepository $socialAccounts,
-        private ThreadPostRepository $threadPosts,
+        private ThreadChainRepository $threadChains,
         private PostDeletions $deletions,
         private LocalPostRemoval $localRemoval,
         private SocialPostAddresses $postAddresses,
@@ -72,7 +72,7 @@ final readonly class OwnPostDeletion
         return array_map(
             static fn (?string $url): string => $url
                 ?? throw new SocialPostRefusedException('A reply in the thread has no address.'),
-            $this->threadPosts->urlsNewestFirst($entry),
+            $this->threadChains->findDescendantUrlsDeepestFirst($entry),
         );
     }
 

@@ -35,4 +35,13 @@ final readonly class EntryAuthor
     {
         return $this->avatarUrl;
     }
+
+    public function isSameAs(self $other): bool
+    {
+        if ($this->profileUrl !== null && $other->profileUrl !== null) {
+            return $this->profileUrl === $other->profileUrl;
+        }
+
+        return $this->name === $other->name;
+    }
 }

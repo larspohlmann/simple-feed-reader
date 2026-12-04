@@ -119,6 +119,7 @@ final class MutedEntryRepository extends ServiceEntityRepository
             ->join(Subscription::class, 's', 'WITH', 's.feed = e.feed AND s.user = mutedEntry.user')
             ->where('IDENTITY(mutedEntry.user) = :user')
             ->andWhere(MutedEntryDql::buildMutedOnly('e'))
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->groupBy('mutedEntry.mutedTerm')
             ->setParameter('user', $userId)
             ->getQuery()

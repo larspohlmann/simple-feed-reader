@@ -104,9 +104,10 @@ final class SearchReindexCommand extends Command
                 return $indexed;
             }
 
-            $this->writer->upsert($this->indexer->toIndexedEntries($batch));
+            $documents = $this->indexer->toIndexedEntries($batch);
+            $this->writer->upsert($documents);
 
-            $indexed += \count($batch);
+            $indexed += \count($documents);
             $lastId = array_last($batch)->requireId();
             $io->writeln(\sprintf('  %d indexed', $indexed));
 

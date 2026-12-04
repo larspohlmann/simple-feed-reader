@@ -11,8 +11,10 @@ use Doctrine\ORM\EntityManagerInterface;
 /** Every stored copy of a post its network no longer has, and their deletion. */
 final readonly class PostRemovalRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager, private RowIds $rowIds)
-    {
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private ThreadChainRepository $threadChains,
+    ) {
     }
 
     /** @return list<StoredPostCopy> the entry, and each copy of its post outside a saved feed, which is an archive */
@@ -40,9 +42,14 @@ final readonly class PostRemovalRepository
         );
     }
 
-    /** @param list<int> $entryIds */
-    public function deleteEntries(array $entryIds): void
+    /**
+     * @param list<int>       $entryIds
+     * @param list<list<int>> $descendantLevels the entries' thread continuations, deepest first
+     *
+     * @return list<int> the deleted ids, each entry's thread continuations included
+     */
+    public function deleteEntries(array $entryIds, array $descendantLevels): array
     {
-        $this->rowIds->delete(Entry::class, $entryIds);
+        return $this->threadChains->deleteWithDescendants($entryIds, $descendantLevels);
     }
 }

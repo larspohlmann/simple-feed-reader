@@ -39,13 +39,14 @@ final class EntryIndexer
      */
     public function index(array $entries): void
     {
-        if ($entries === []) {
+        $documents = $this->toIndexedEntries($entries);
+        if ($documents === []) {
             return;
         }
 
         try {
             $this->configureOnce();
-            $this->index->upsert($this->toIndexedEntries($entries));
+            $this->index->upsert($documents);
         } catch (SearchEngineUnavailableException $exception) {
             $this->logger->error('Failed to index entries', ['exception' => $exception]);
         }
@@ -77,8 +78,9 @@ final class EntryIndexer
      */
     public function toIndexedEntries(array $entries): array
     {
+        $roots = array_values(array_filter($entries, static fn (Entry $entry): bool => $entry->getParent() === null));
         $texts = $this->transcriptTexts->findSearchTexts(
-            array_map(static fn (Entry $entry): int => $entry->requireId(), $entries),
+            array_map(static fn (Entry $entry): int => $entry->requireId(), $roots),
         );
 
         return array_map(
@@ -86,7 +88,7 @@ final class EntryIndexer
                 $entry,
                 $texts[$entry->requireId()] ?? null,
             ),
-            $entries,
+            $roots,
         );
     }
 

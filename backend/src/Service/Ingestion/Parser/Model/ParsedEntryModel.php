@@ -17,6 +17,7 @@ final readonly class ParsedEntryModel
     public DiscussionCounts $discussionCounts;
     public ?PostCommunity $community;
     public ?string $linkedUrl;
+    public ?string $parentUrl;
 
     public function __construct(
         public string $guid,
@@ -38,6 +39,7 @@ final readonly class ParsedEntryModel
         $this->discussionCounts = DiscussionCounts::unknown();
         $this->community = null;
         $this->linkedUrl = null;
+        $this->parentUrl = null;
     }
 
     #[\NoDiscard]
@@ -65,9 +67,9 @@ final readonly class ParsedEntryModel
     }
 
     #[\NoDiscard]
-    public function withReplyParent(?string $replyParent): self
+    public function withParentUrl(?string $parentUrl): self
     {
-        return clone($this, ['discussion' => $this->discussion->withReplyParent($replyParent)]);
+        return clone($this, ['parentUrl' => $parentUrl]);
     }
 
     #[\NoDiscard]

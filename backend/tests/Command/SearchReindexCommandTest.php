@@ -151,6 +151,19 @@ final class SearchReindexCommandTest extends DbTestCase
         self::assertStringContainsString('Reindexed 3 entries.', $tester->getDisplay());
     }
 
+    public function testTheIndexedCountLeavesAContinuationOut(): void
+    {
+        $feed = $this->feed('Example Feed');
+        $root = $this->entry($feed, 'root');
+        $this->entry($feed, 'continuation')->setParent($root);
+        $this->entityManager->flush();
+
+        $tester = $this->tester(new RecordingSearchIndexWriter());
+        $tester->execute([]);
+
+        self::assertStringContainsString('Reindexed 1 entries.', $tester->getDisplay());
+    }
+
     public function testNoEngineConfiguredExitsNonZeroWithAReadableMessageAndTouchesNothing(): void
     {
         $this->persistEntries(1);
