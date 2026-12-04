@@ -55,6 +55,17 @@ final class MutedTermTextTest extends TestCase
         yield 'leading punctuation leaves the start open' => ['#php', 'Neu in x#php', true];
         yield 'a term starting with a letter needs that word edge' => ['C++', 'Abc++ kompiliert', false];
         yield 'a term starting with a letter matches at a word edge' => ['C++', 'C++26 kommt', true];
+        yield 'a leading star matches a prefix' => ['*coin', 'Bitcoin fällt', true];
+        yield 'no star keeps the word edge' => ['coin', 'Bitcoin fällt', false];
+        yield 'a trailing star matches a suffix' => ['trump*', 'Trumpism rises', true];
+        yield 'a literal letter before a star keeps its edge' => ['trump*', 'Antitrumpism', false];
+        yield 'a question mark is exactly one character' => ['colo?r', 'Colour me', true];
+        yield 'a question mark is not optional' => ['colo?r', 'Color me', false];
+        yield 'a star after punctuation matches the rest' => ['(g+)*', '(g+)Tablet', true];
+        yield 'punctuation before a star stays literal' => ['(g+)*', 'ggg Tablet', false];
+        yield 'a star between words matches a word' => ['elon * says', 'Elon Musk says', true];
+        yield 'a star spans spaces' => ['a*z', 'abc xyz', true];
+        yield 'a slash and a backslash stay literal' => ['a/b\\c*', 'x a/b\\cd', true];
     }
 
     public function testSummaryHtmlIsReadAsText(): void
@@ -84,6 +95,33 @@ final class MutedTermTextTest extends TestCase
 
         self::assertFalse(MutedTermText::hasWords($words, 'elon musk'));
         self::assertTrue(MutedTermText::hasWords($words, 'musk'));
+    }
+
+    public function testAWildcardNeverSpansTheTitleAndTheSummary(): void
+    {
+        self::assertFalse(MutedTermText::hasWords(MutedTermText::buildEntryWords('Elon', 'says hello'), 'elon*says'));
+        self::assertFalse(MutedTermText::hasWords(MutedTermText::buildEntryWords('Elon', 'says'), 'elon?says'));
+    }
+
+    #[DataProvider('longestLiterals')]
+    public function testFindLongestLiteral(string $needle, string $expected): void
+    {
+        self::assertSame($expected, MutedTermText::findLongestLiteral($needle));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function longestLiterals(): iterable
+    {
+        yield 'the longest piece wins' => ['elon * reports', ' reports'];
+        yield 'a lone star has none' => ['*', ''];
+        yield 'no wildcard is the whole needle' => ['fc bayern', 'fc bayern'];
+    }
+
+    public function testHasWildcard(): void
+    {
+        self::assertTrue(MutedTermText::hasWildcard('a*'));
+        self::assertTrue(MutedTermText::hasWildcard('colo?r'));
+        self::assertFalse(MutedTermText::hasWildcard('fc bayern'));
     }
 
     public function testNormalizeAccountDropsOneLeadingAtAndLowercases(): void
@@ -129,6 +167,10 @@ final class MutedTermTextTest extends TestCase
         yield 'phrase keeps its longest word' => ['new in symfony', 'symfony'];
         yield 'longest run wins' => ['ab cdef gh', 'cdef'];
         yield 'a tie keeps the first run' => ['ab cd', 'ab'];
+        yield 'a leading star is not part of the run' => ['*coin', 'coin'];
+        yield 'a star splits the runs' => ['bitc*oin', 'bitc'];
+        yield 'only wildcards have no run' => ['??', null];
+        yield 'a star after punctuation is cut' => ['(g+)*', '(g+)'];
     }
 
     public function testRequireNormalizedFoldsEachKindThroughItsOwnNormaliser(): void

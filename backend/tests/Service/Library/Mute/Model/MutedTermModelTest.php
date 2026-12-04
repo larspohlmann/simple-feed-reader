@@ -92,6 +92,30 @@ final class MutedTermModelTest extends TestCase
         self::assertFalse($term->isMatchedBy($this->titled('weekly roundup #12', 'x')));
     }
 
+    public function testATitleTermWithAWildcardMatchesThePrefixedTitles(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'breaking: *');
+
+        self::assertTrue($term->isMatchedBy($this->titled('breaking: storm', 'x')));
+        self::assertFalse($term->isMatchedBy($this->titled('not breaking: storm', 'x')));
+    }
+
+    public function testATitleTermEndingInAQuestionMarkStillMatchesItsOwnTitle(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'is this the end?');
+
+        self::assertTrue($term->isMatchedBy($this->titled('is this the end?', 'x')));
+        self::assertTrue($term->isMatchedBy($this->titled('is this the end!', 'x')));
+        self::assertFalse($term->isMatchedBy($this->titled('is this the end', 'x')));
+    }
+
+    public function testATitleWildcardNeverReadsTheSummary(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'a*z');
+
+        self::assertFalse($term->isMatchedBy($this->titled('a', 'z')));
+    }
+
     public function testATitleTermIgnoresASummaryThatEqualsIt(): void
     {
         $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'weekly roundup');
@@ -111,6 +135,7 @@ final class MutedTermModelTest extends TestCase
         $words = new MutedTermModel(1, 1, MutedTermKind::Words, 'überwachung');
 
         self::assertSame('berwachung', $words->findPrefilterFragment());
+        self::assertSame('coin', (new MutedTermModel(1, 1, MutedTermKind::Words, '*coin'))->findPrefilterFragment());
         self::assertSame('alice', $this->account('alice@a.social')->findPrefilterFragment());
         self::assertSame('alice', $this->account('alice')->findPrefilterFragment());
         self::assertSame('roundup', (new MutedTermModel(1, 1, MutedTermKind::Title, 'weekly roundup'))
