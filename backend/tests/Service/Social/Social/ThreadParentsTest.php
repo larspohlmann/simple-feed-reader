@@ -9,7 +9,9 @@ use App\Entity\EntryAuthor;
 use App\Entity\Feed;
 use App\Enum\ShareKind;
 use App\Repository\ThreadChainRepository;
+use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Foundation\Url\UrlNormalizer;
+use App\Service\Social\BlueskyPost\Support\AtPostUri;
 use App\Service\Social\Social\ThreadParents;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
@@ -116,6 +118,39 @@ final class ThreadParentsTest extends DbTestCase
         self::assertSame(5, $longer->selectDiscussionCounts()->getSelfReplyCount());
     }
 
+    public function testLinkingNewestFirstGivesTheRootTheWholeChain(): void
+    {
+        $feed = $this->persistFeed();
+        $root = $this->persistPost($feed, self::POST . '1', self::AUTHOR);
+        $first = $this->persistPost($feed, self::POST . '2', self::AUTHOR);
+        $second = $this->persistPost($feed, self::POST . '3', self::AUTHOR);
+        $second->setShareKind(ShareKind::Link);
+
+        self::assertTrue($this->threadParents()->linkToParent($second, self::POST . '2'));
+        self::assertTrue($this->threadParents()->linkToParent($first, self::POST . '1'));
+
+        self::assertSame(2, $root->selectDiscussionCounts()->getSelfReplyCount());
+        self::assertSame(ShareKind::Link, $root->getShareKind());
+    }
+
+    public function testABlueskyParentIsFoundByTheHashIngestStored(): void
+    {
+        $feed = $this->persistFeed();
+        $guid = 'at://did:plc:author/app.bsky.feed.post/3parent';
+        $handleUrl = 'https://bsky.app/profile/author.bsky.social/post/3parent';
+        $urlHash = $this->entryUrlHash()->hashEntryUrlInFeed($guid, $handleUrl, $feed->getSiteUrl());
+        $published = new \DateTimeImmutable('2026-12-04 10:00:00');
+        $parent = new Entry($feed, $guid, $handleUrl, 'Parent', $published, $published, $urlHash);
+        $parent->setAuthor(new EntryAuthor(null, self::AUTHOR));
+        $this->entityManager->persist($parent);
+        $reply = $this->persistPost($feed, self::POST . '3reply', self::AUTHOR);
+        $parentUrl = AtPostUri::webUrl($guid);
+        self::assertNotNull($parentUrl);
+
+        self::assertTrue($this->threadParents()->linkToParent($reply, $parentUrl));
+        self::assertSame($parent, $reply->getParent());
+    }
+
     public function testALinkedCardRaisesTheRootsShareKind(): void
     {
         $feed = $this->persistFeed();
@@ -152,6 +187,14 @@ final class ThreadParentsTest extends DbTestCase
         $this->entityManager->flush();
 
         return $entry;
+    }
+
+    private function entryUrlHash(): EntryUrlHash
+    {
+        $entryUrlHash = self::getContainer()->get(EntryUrlHash::class);
+        self::assertInstanceOf(EntryUrlHash::class, $entryUrlHash);
+
+        return $entryUrlHash;
     }
 
     private function threadParents(): ThreadParents

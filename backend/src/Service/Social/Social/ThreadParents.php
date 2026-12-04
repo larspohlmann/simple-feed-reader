@@ -10,7 +10,7 @@ use App\Repository\ThreadChainRepository;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Library\Search\EntryIndexer;
 
-/** The one writer of an entry's parent: ThreadChainRepository walks the chains without a cycle guard. */
+/** A parent link keeps chains acyclic: ThreadChainRepository walks them without a guard. */
 final readonly class ThreadParents
 {
     public function __construct(
@@ -33,7 +33,8 @@ final readonly class ThreadParents
         }
 
         $entry->setParent($parent);
-        self::recordOnRoot($entry, $ancestors[array_key_last($ancestors)], \count($ancestors));
+        $depth = \count($ancestors) + $entry->selectDiscussionCounts()->getSelfReplyCount();
+        self::recordOnRoot($entry, $ancestors[array_key_last($ancestors)], $depth);
         $this->entryIndexer->forget([$entry->requireId()]);
 
         return true;
