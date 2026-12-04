@@ -23,6 +23,15 @@ final class ServedHtmlSanitizerTest extends TestCase
         $this->assertStringNotContainsString('name=', $served);
     }
 
+    public function testServesTheValidTextOfABodyWithAnInvalidByte(): void
+    {
+        $served = new ServedHtmlSanitizer()->sanitize("<p>ok \xB1 end</p>");
+
+        $this->assertStringContainsString('ok ', $served);
+        $this->assertStringContainsString(' end', $served);
+        $this->assertTrue(mb_check_encoding($served, 'UTF-8'));
+    }
+
     public function testKeepsWhatTheWriteTimeAllowListKeeps(): void
     {
         $html = '<figure class="figure"><img src="https://i.example/a.jpg" data-srcset="https://i.example/a.jpg 640w"'

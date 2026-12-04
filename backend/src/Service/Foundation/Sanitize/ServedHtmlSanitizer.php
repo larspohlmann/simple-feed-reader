@@ -22,6 +22,6 @@ final readonly class ServedHtmlSanitizer
 
     public function sanitize(string $html): string
     {
-        return $this->sanitizer->sanitize($html);
+        return $this->sanitizer->sanitize(mb_scrub($html, 'UTF-8'));
     }
 }

@@ -48,7 +48,10 @@ final class GoogleReaderStarredResponseFactoryTest extends TestCase
         self::assertIsArray($document['items']);
         self::assertIsArray($document['items'][0]);
         self::assertIsArray($document['items'][0]['content']);
-        self::assertSame('', $document['items'][0]['content']['content']);
+        $content = $document['items'][0]['content']['content'];
+        self::assertIsString($content);
+        self::assertStringContainsString('ok ', $content);
+        self::assertStringContainsString(' end', $content);
     }
 
     private function buildFactory(): GoogleReaderStarredResponseFactory
