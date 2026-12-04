@@ -47,6 +47,14 @@ describe('ThreadRepliesComponent', () => {
     expect(counts).toEqual(['2/3', '3/3']);
   });
 
+  it("keeps a reply's data-* attribute, which Angular's sanitizer stripped", () => {
+    const element = mount(anEntry({ thread: [aThreadPost({ html: '<p data-mark="m">r</p>' })] }));
+
+    expect(element.querySelector('app-thread-line-post .body p')?.getAttribute('data-mark')).toBe(
+      'm',
+    );
+  });
+
   it('counts the replies past the folded ones in the total', () => {
     const element = mount(anEntry({ thread: [aThreadPost({}), aThreadPost({})], threadLength: 6 }));
 

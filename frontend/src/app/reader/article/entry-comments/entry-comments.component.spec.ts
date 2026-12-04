@@ -305,6 +305,14 @@ describe('EntryCommentsComponent', () => {
     expect(element.querySelector('a.all')?.getAttribute('href')).toBe(DISCUSSION);
   });
 
+  it("keeps a comment's data-* attribute, which Angular's sanitizer stripped", () => {
+    show('auto');
+    const element = settleComments([anEntryComment({ html: '<p data-mark="m">c</p>' })]);
+
+    expect(element.querySelectorAll('.body p').length).toBe(1);
+    expect(element.querySelector('.body p')?.getAttribute('data-mark')).toBe('m');
+  });
+
   it('counts the stored comments in the heading before they load (#2414)', () => {
     fixture.componentRef.setInput('entry', {
       id: 5,

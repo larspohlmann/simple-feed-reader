@@ -89,7 +89,7 @@ export class ArticleBody {
     this.openLinksOnOwnInstance(parts);
   }
 
-  /** Body media arrive through [innerHTML], so one capturing listener gives images the proxy
+  /** Body media arrive as server HTML, so one capturing listener gives images the proxy
    *  fallback and failed videos a link out (error events do not bubble). */
   private recoverFailedMedia(parts: ArticleBodyParts): void {
     effect(
