@@ -124,8 +124,8 @@ final readonly class PostEnricher
             return;
         }
 
-        $roots = self::collectRoots($claimed);
         $filled = [];
+        $linkedIds = [];
         $unsettled = [];
         foreach (array_chunk($claimed, AppViewClient::URIS_PER_CALL) as $chunk) {
             $held = $this->enrichments->stillHeld($chunk, $claimedAt);
@@ -137,7 +137,9 @@ final readonly class PostEnricher
                 continue;
             }
             try {
-                array_push($filled, ...$this->settle($held));
+                [$filledInChunk, $linkedInChunk] = $this->settle($held);
+                array_push($filled, ...$filledInChunk);
+                array_push($linkedIds, ...$linkedInChunk);
             } catch (FetchException | AppViewAnswerException $exception) {
                 $this->logger->warning('Bluesky AppView gave no usable answer', ['exception' => $exception]);
                 array_push($unsettled, ...$held);
@@ -146,41 +148,7 @@ final readonly class PostEnricher
         $this->entityManager->flush();
         $this->enrichments->release([...$unsettled, ...self::handedOn($claimed)], $claimedAt);
         $this->rewrittenEntries->settle($filled);
-        $this->entryIndexer->forget(self::collectLinkedIds($roots));
-    }
-
-    /**
-     * @param list<ShareEnrichment> $claimed
-     *
-     * @return list<Entry>
-     */
-    private static function collectRoots(array $claimed): array
-    {
-        $roots = [];
-        foreach ($claimed as $row) {
-            if ($row->getEntry()->getParent() === null) {
-                $roots[] = $row->getEntry();
-            }
-        }
-
-        return $roots;
-    }
-
-    /**
-     * @param list<Entry> $roots the claimed entries that were roots before the pass
-     *
-     * @return list<int> those the pass linked under a parent
-     */
-    private static function collectLinkedIds(array $roots): array
-    {
-        $linkedIds = [];
-        foreach ($roots as $entry) {
-            if ($entry->getParent() !== null) {
-                $linkedIds[] = $entry->requireId();
-            }
-        }
-
-        return $linkedIds;
+        $this->entryIndexer->forget($linkedIds);
     }
 
     /**
@@ -202,7 +170,7 @@ final readonly class PostEnricher
      *
      * @param list<ShareEnrichment> $chunk
      *
-     * @return list<Entry> the entries it filled
+     * @return array{list<Entry>, list<int>} the entries it filled, and the ids of those it linked under a parent
      *
      * @throws FetchException|AppViewAnswerException when the AppView gave no usable answer
      */
@@ -214,18 +182,21 @@ final readonly class PostEnricher
         ));
 
         $filled = [];
+        $linkedIds = [];
         foreach ($chunk as $pending) {
             $entry = $pending->getEntry();
             $post = $posts[$entry->getGuid()] ?? null;
             $outcome = $this->fillFrom($entry, $post);
-            $this->linkToParentPost($entry, $post);
+            if ($this->linkToParentPost($entry, $post)) {
+                $linkedIds[] = $entry->requireId();
+            }
             if ($outcome !== FillOutcome::Unfilled && $entry->getParent() === null) {
                 $filled[] = $entry;
             }
             $this->handOnOrDrop($pending, $post, $outcome);
         }
 
-        return $filled;
+        return [$filled, $linkedIds];
     }
 
     private function fillFrom(Entry $entry, ?JsonNodeModel $post): FillOutcome
@@ -238,16 +209,14 @@ final readonly class PostEnricher
         return $outcome;
     }
 
-    /**
-     * Called once the entry's share kind is settled, so a linked reply's card can raise its thread's root. A timeline
-     * entry got its parent at ingest, and a repost there names the original's parent, never its own.
-     */
-    private function linkToParentPost(Entry $entry, ?JsonNodeModel $post): void
+    /** Runs once the share kind is settled, so a linked card raises its root; timeline entries link at ingest. */
+    private function linkToParentPost(Entry $entry, ?JsonNodeModel $post): bool
     {
         $parentUrl = $post === null ? null : BlueskyPostView::parseParentUrl($post);
-        if ($parentUrl !== null && !SourceFormat::isSocial($entry->getFeed()->getSourceFormat())) {
-            $this->threadParents->linkToParent($entry, $parentUrl);
-        }
+
+        return $parentUrl !== null
+            && !SourceFormat::isSocial($entry->getFeed()->getSourceFormat())
+            && $this->threadParents->linkToParent($entry, $parentUrl);
     }
 
     private function handOnOrDrop(ShareEnrichment $pending, ?JsonNodeModel $post, FillOutcome $outcome): void
