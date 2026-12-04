@@ -18,6 +18,12 @@ describe('SETTINGS_ROUTES', () => {
     expect(about?.canActivate).toEqual([adminGuard]);
   });
 
+  it('opens Credits to every user (#2731)', () => {
+    const credits = sections.find((route) => route.path === 'credits');
+    expect(credits).toBeDefined();
+    expect(credits?.canActivate).toBeUndefined();
+  });
+
   it('leaves the hub to the title of the settings area itself', () => {
     expect(sections.find((route) => route.path === '')?.title).toBeUndefined();
   });

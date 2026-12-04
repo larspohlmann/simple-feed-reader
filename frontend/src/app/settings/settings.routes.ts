@@ -129,6 +129,14 @@ export const SETTINGS_ROUTES: Routes = [
             (module) => module.StatisticsSectionComponent,
           ),
       },
+      {
+        path: 'credits',
+        title: sectionLabelKey('credits'),
+        loadComponent: () =>
+          import('./credits/credits-section.component').then(
+            (module) => module.CreditsSectionComponent,
+          ),
+      },
       { path: 'about', redirectTo: 'statistics', pathMatch: 'full' },
       {
         path: 'admin/users',
