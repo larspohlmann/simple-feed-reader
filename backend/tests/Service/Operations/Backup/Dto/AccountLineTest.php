@@ -408,6 +408,8 @@ final class AccountLineTest extends TestCase
                 ['kind' => 'words', 'term' => str_repeat('x', MutedTerm::TERM_MAX_LENGTH + 1)],
                 ['kind' => 'words', 'term' => "tab\tinside"],
                 ['kind' => 'words', 'term' => '(G+)'],
+                ['kind' => 'words', 'term' => '*'],
+                ['kind' => 'title', 'term' => 'a?'],
                 ['kind' => 'account', 'term' => '(g+)'],
                 ['kind' => 'words'],
                 ['kind' => 5, 'term' => 'not a kind'],

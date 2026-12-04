@@ -16,7 +16,11 @@
         (pick)="pickKind($event)"
       />
       <div class="add-line">
-        <app-field class="add-field" [label]="'settings.mutedTerms.kind.' + kind() | transloco">
+        <app-field
+          class="add-field"
+          [label]="'settings.mutedTerms.kind.' + kind() | transloco"
+          [hint]="kind() === 'account' ? null : ('settings.mutedTerms.wildcardHint' | transloco)"
+        >
           <input
             type="text"
             data-testid="muted-term-input"

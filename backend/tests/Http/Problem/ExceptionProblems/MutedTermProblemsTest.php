@@ -9,6 +9,7 @@ use App\Service\Library\Mute\Exception\InvalidMutedTermException;
 use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
+use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -50,6 +51,12 @@ final class MutedTermProblemsTest extends TestCase
             new MutedTermNotAHandleException('An account term is a handle.'),
             'muted_term_not_a_handle',
             'Not an account handle',
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+        ];
+        yield 'too vague' => [
+            new MutedTermTooVagueException('A term with a wildcard needs at least two letters or digits.'),
+            'muted_term_too_vague',
+            'Muted term too vague',
             Response::HTTP_UNPROCESSABLE_ENTITY,
         ];
         yield 'invalid' => [

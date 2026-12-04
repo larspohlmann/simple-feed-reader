@@ -136,6 +136,19 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertSame([$literal->requireId()], $this->findMutedEntryIds());
     }
 
+    public function testBackfillMutesAWildcardTermAndKeepsItsLiteralWordEdge(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $entry = $this->persistEntry($feed, 'Bitcoin fällt');
+        $this->persistEntry($feed, 'Coinbase news');
+        $this->startBackfill($alice, MutedTermKind::Words, '*coin');
+
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$entry->requireId()], $this->findMutedEntryIds());
+    }
+
     public function testBackfillStillMutesATermWithoutAPrefilterFragment(): void
     {
         $feed = $this->persistFeed();

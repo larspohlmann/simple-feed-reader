@@ -13,6 +13,7 @@ use App\Service\Library\Mute\Exception\InvalidMutedTermException;
 use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
+use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -42,6 +43,7 @@ final readonly class MutedTermEditor
      * @throws InvalidMutedTermException
      * @throws MutedTermNotAHandleException
      * @throws MutedTermTakenException
+     * @throws MutedTermTooVagueException
      */
     public function add(User $user, MutedTermDefinitionModel $definition): MutedTerm
     {

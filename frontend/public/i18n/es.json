@@ -220,6 +220,7 @@
         "account": "p. ej. nombre@mastodon.social",
         "title": "p. ej. Resumen semanal"
       },
+      "wildcardHint": "* sustituye cualquier secuencia de caracteres; ?, exactamente uno.",
       "add": "Silenciar",
       "remove": "Quitar",
       "hiddenCount": "Ocultos: {{count}}",
@@ -1199,6 +1200,7 @@
     "muted_term_taken": "Ese término ya está silenciado.",
     "muted_term_limit_reached": "Puedes silenciar hasta 100 términos.",
     "muted_term_not_a_handle": "Eso no es un identificador de cuenta, como nombre@mastodon.social.",
+    "muted_term_too_vague": "Un término con * o ? necesita al menos dos letras o cifras.",
     "not_a_feed": "No se pudo leer ningún feed en esa dirección.",
     "feed_throttled": "Este sitio está limitando las solicitudes ahora mismo; espera un momento y vuelve a intentarlo.",
     "label_name_taken": "Ya tienes un rótulo con ese nombre."

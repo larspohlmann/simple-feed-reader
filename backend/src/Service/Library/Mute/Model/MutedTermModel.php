@@ -11,7 +11,8 @@ use App\Service\Social\AuthorHandle\Model\AuthorHandleModel;
 
 final readonly class MutedTermModel
 {
-    private string $wordsPattern;
+    private string $pattern;
+    private string $literal;
 
     public function __construct(
         public int $id,
@@ -19,7 +20,12 @@ final readonly class MutedTermModel
         public MutedTermKind $kind,
         public string $needle,
     ) {
-        $this->wordsPattern = MutedTermText::buildWordsPattern($needle);
+        $this->pattern = match ($kind) {
+            MutedTermKind::Words => MutedTermText::buildWordsPattern($needle),
+            MutedTermKind::Title => MutedTermText::buildTitlePattern($needle),
+            MutedTermKind::Account => '',
+        };
+        $this->literal = MutedTermText::findLongestLiteral($needle);
     }
 
     public static function fromTerm(MutedTerm $term): self
@@ -35,8 +41,9 @@ final readonly class MutedTermModel
     public function isMatchedBy(MutedEntryTextModel $text): bool
     {
         return match ($this->kind) {
-            MutedTermKind::Words => $this->isWordsIn($text->words),
-            MutedTermKind::Title => $this->needle === $text->title,
+            MutedTermKind::Words => '' !== $this->needle
+                && ($this->isFoundIn($text->title) || $this->isFoundIn($text->summary)),
+            MutedTermKind::Title => $this->isFoundIn($text->title),
             MutedTermKind::Account => $this->isAccountOf($text->handle),
         };
     }
@@ -49,11 +56,9 @@ final readonly class MutedTermModel
         };
     }
 
-    private function isWordsIn(string $entryWords): bool
+    private function isFoundIn(string $field): bool
     {
-        return '' !== $this->needle
-            && str_contains($entryWords, $this->needle)
-            && 1 === preg_match($this->wordsPattern, $entryWords);
+        return str_contains($field, $this->literal) && 1 === preg_match($this->pattern, $field);
     }
 
     private function accountName(): string

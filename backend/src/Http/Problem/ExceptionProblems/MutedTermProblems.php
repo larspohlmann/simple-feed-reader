@@ -10,6 +10,7 @@ use App\Service\Library\Mute\Exception\InvalidMutedTermException;
 use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
+use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class MutedTermProblems implements ExceptionProblemsInterface
@@ -33,6 +34,12 @@ final readonly class MutedTermProblems implements ExceptionProblemsInterface
                 $exception,
                 'muted_term_not_a_handle',
                 'Not an account handle',
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            ),
+            $exception instanceof MutedTermTooVagueException => $this->problem(
+                $exception,
+                'muted_term_too_vague',
+                'Muted term too vague',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
             ),
             $exception instanceof InvalidMutedTermException => $this->problem(
