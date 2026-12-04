@@ -150,16 +150,18 @@ final readonly class ThreadChainRepository
     /**
      * @param list<int> $parentIds
      *
-     * @return array<int, Entry> by parent id, the child published first, then the lowest id
+     * @return array<int, Entry> by parent id, the child published first, undated ones last, then the lowest id
      */
     private function findOldestChildByParentId(array $parentIds): array
     {
         /** @var list<array{0: Entry, parentId: int|string}> $rows */
         $rows = $this->entityManager->createQueryBuilder()
             ->select('e', 'IDENTITY(e.parent) AS parentId')
+            ->addSelect('CASE WHEN e.dates.publishedAt IS NULL THEN 1 ELSE 0 END AS HIDDEN undated')
             ->from(Entry::class, 'e')
             ->where('e.parent IN (:parents)')
-            ->orderBy('e.dates.publishedAt', 'ASC')
+            ->orderBy('undated', 'ASC')
+            ->addOrderBy('e.dates.publishedAt', 'ASC')
             ->addOrderBy('e.id', 'ASC')
             ->setParameter('parents', $parentIds)
             ->getQuery()

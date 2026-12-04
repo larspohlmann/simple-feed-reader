@@ -84,6 +84,30 @@ final class ThreadChainRepositoryTest extends DbTestCase
         self::assertSame(['https://x.test/c1', 'https://x.test/c2'], self::urlsOf($chains[$root->requireId()]));
     }
 
+    public function testAnUndatedChildLosesToADatedOne(): void
+    {
+        $root = $this->persistEntry($this->persistFeed(), 'Thread root');
+        $undated = $this->persistContinuation($root, 'https://x.test/undated', '2026-11-29 10:00:00');
+        $undated->setPublishedAt(null);
+        $this->entityManager->flush();
+        $this->persistContinuation($root, 'https://x.test/dated', '2026-11-29 11:00:00');
+
+        $chains = $this->repository()->findChainsByRootIds([$root->requireId()]);
+
+        self::assertSame(['https://x.test/dated'], self::urlsOf($chains[$root->requireId()]));
+    }
+
+    public function testChildrenPublishedTogetherShowTheLowerId(): void
+    {
+        $root = $this->persistEntry($this->persistFeed(), 'Thread root');
+        $this->persistContinuation($root, 'https://x.test/first', '2026-11-29 10:00:00');
+        $this->persistContinuation($root, 'https://x.test/second', '2026-11-29 10:00:00');
+
+        $chains = $this->repository()->findChainsByRootIds([$root->requireId()]);
+
+        self::assertSame(['https://x.test/first'], self::urlsOf($chains[$root->requireId()]));
+    }
+
     public function testTheChainStopsAtFourRows(): void
     {
         [$root] = $this->persistThread($this->persistFeed(), 6);
