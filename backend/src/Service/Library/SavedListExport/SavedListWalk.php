@@ -93,7 +93,7 @@ final readonly class SavedListWalk
             $entry->getGuid(),
             $entry->getUrl(),
             $entry->getTitle(),
-            $entry->getAuthor(),
+            $entry->getAuthor()->getName(),
             $text->getContentHtml() ?? $text->getSummary() ?? '',
             $entry->getEffectiveDate(),
             new SavedListOriginModel($row->subscription->title, $feed->getUrl(), $feed->getSiteUrl()),

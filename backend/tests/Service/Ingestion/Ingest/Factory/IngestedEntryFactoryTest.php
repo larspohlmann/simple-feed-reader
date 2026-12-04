@@ -54,7 +54,7 @@ final class IngestedEntryFactoryTest extends TestCase
         self::assertSame('https://example.com/' . str_repeat('u', 2028), $entry->getUrl());
         self::assertSame('url-hash', $entry->getLocation()->getUrlHash());
         self::assertSame('T' . str_repeat('t', 1023), $entry->getTitle());
-        self::assertSame('A' . str_repeat('a', 254), $entry->getAuthor());
+        self::assertSame('A' . str_repeat('a', 254), $entry->getAuthor()->getName());
         self::assertSame('A & B summary', $entry->getText()->getSummary());
         self::assertStringContainsString('<p>Body</p>', (string) $entry->getText()->getContentHtml());
         self::assertStringNotContainsString('script', (string) $entry->getText()->getContentHtml());
@@ -76,7 +76,7 @@ final class IngestedEntryFactoryTest extends TestCase
 
         self::assertNull($entry->getUrl());
         self::assertNull($entry->getLocation()->getUrlHash());
-        self::assertNull($entry->getAuthor());
+        self::assertNull($entry->getAuthor()->getName());
         self::assertSame('Only a body', $entry->getText()->getSummary());
         self::assertSame('2026-09-21 12:00:00', $entry->getEffectiveDate()->format('Y-m-d H:i:s'));
     }
@@ -231,33 +231,33 @@ final class IngestedEntryFactoryTest extends TestCase
 
         self::assertSame('https://example.com/' . str_repeat('ä', 2028), $entry->getUrl());
         self::assertSame(str_repeat('é', 1024), $entry->getTitle());
-        self::assertSame(str_repeat('ü', 255), $entry->getAuthor());
+        self::assertSame(str_repeat('ü', 255), $entry->getAuthor()->getName());
     }
 
     public function testStoresAnAbsoluteHttpAuthorUrl(): void
     {
         $entry = $this->createWithAuthorUrl('https://bsky.app/profile/politico.eu');
 
-        self::assertSame('https://bsky.app/profile/politico.eu', $entry->getAuthorUrl());
+        self::assertSame('https://bsky.app/profile/politico.eu', $entry->getAuthor()->getProfileUrl());
     }
 
     public function testNeverStoresAnAuthorUrlThatIsNotHttp(): void
     {
-        self::assertNull($this->createWithAuthorUrl('javascript:alert(1)')->getAuthorUrl());
+        self::assertNull($this->createWithAuthorUrl('javascript:alert(1)')->getAuthor()->getProfileUrl());
     }
 
     public function testStoresAnAbsoluteHttpAuthorAvatarUrl(): void
     {
         $entry = $this->createWithAuthorUrl('https://bsky.app/profile/a', 'https://cdn.example/a.jpg');
 
-        self::assertSame('https://cdn.example/a.jpg', $entry->getAuthorAvatarUrl());
+        self::assertSame('https://cdn.example/a.jpg', $entry->getAuthor()->getAvatarUrl());
     }
 
     public function testNeverStoresAnAuthorAvatarUrlThatIsNotHttp(): void
     {
         $entry = $this->createWithAuthorUrl('https://bsky.app/profile/a', 'javascript:alert(1)');
 
-        self::assertNull($entry->getAuthorAvatarUrl());
+        self::assertNull($entry->getAuthor()->getAvatarUrl());
     }
 
     public function testAnAuthorUrlLongerThanItsColumnIsDroppedNotCut(): void
@@ -267,15 +267,15 @@ final class IngestedEntryFactoryTest extends TestCase
 
         $entry = $this->createWithAuthorUrl($tooLong, $tooLong);
 
-        self::assertNull($entry->getAuthorUrl());
-        self::assertNull($entry->getAuthorAvatarUrl());
+        self::assertNull($entry->getAuthor()->getProfileUrl());
+        self::assertNull($entry->getAuthor()->getAvatarUrl());
     }
 
     public function testAnAuthorUrlThatFillsItsColumnIsKept(): void
     {
         $fits = 'https://example.com/' . str_repeat('a', 2028);
 
-        self::assertSame($fits, $this->createWithAuthorUrl($fits)->getAuthorUrl());
+        self::assertSame($fits, $this->createWithAuthorUrl($fits)->getAuthor()->getProfileUrl());
     }
 
     private function createWithAuthorUrl(string $authorUrl, ?string $authorAvatarUrl = null): Entry

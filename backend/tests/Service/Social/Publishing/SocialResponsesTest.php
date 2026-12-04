@@ -233,7 +233,7 @@ final class SocialResponsesTest extends DbTestCase
         $this->responses()->respond($this->owner, new ResponseTargetModel($entry), ComposerKind::Reply, self::hi());
 
         self::assertEquals(
-            new EntryThreadModel(self::STATUS_URL, $entry->getAuthorUrl()),
+            new EntryThreadModel(self::STATUS_URL, $entry->getAuthor()->getProfileUrl()),
             $this->mastodon->lastPublication?->thread,
         );
     }

@@ -77,7 +77,7 @@ final readonly class LemmyCommentsSource implements CommentsSourceInterface
         $nodes = JsonNodeModel::fromValue(json_decode($answer, true))->listAt('comments')
             ?? throw new CommentsUnavailableException('The Lemmy instance answered without a comment list.');
         $thread = new LemmyThread(
-            $request->entry->getAuthorUrl(),
+            $request->entry->getAuthor()->getProfileUrl(),
             $this->bodies,
             null !== $request->audience->actingAccount,
         );

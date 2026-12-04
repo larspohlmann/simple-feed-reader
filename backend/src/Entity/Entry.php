@@ -144,24 +144,14 @@ final class Entry
         $this->headline->store($headline);
     }
 
-    public function getAuthor(): ?string
+    public function getAuthor(): EntryAuthor
     {
-        return $this->author->getName();
+        return $this->author;
     }
 
     public function setAuthor(EntryAuthor $author): void
     {
         $this->author = $author;
-    }
-
-    public function getAuthorUrl(): ?string
-    {
-        return $this->author->getProfileUrl();
-    }
-
-    public function getAuthorAvatarUrl(): ?string
-    {
-        return $this->author->getAvatarUrl();
     }
 
     public function getText(): EntryText

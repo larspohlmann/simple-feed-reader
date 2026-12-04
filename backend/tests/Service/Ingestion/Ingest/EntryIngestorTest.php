@@ -648,7 +648,7 @@ final class EntryIngestorTest extends DbTestCase
         $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $feed]);
         self::assertNotNull($entry);
         self::assertSame(1024, mb_strlen($entry->getTitle()));
-        self::assertSame(255, mb_strlen((string) $entry->getAuthor()));
+        self::assertSame(255, mb_strlen((string) $entry->getAuthor()->getName()));
         self::assertSame(2048, mb_strlen((string) $entry->getUrl()));
         self::assertLessThanOrEqual(500, mb_strlen((string) $entry->getText()->getSummary()));
         self::assertSame(512, mb_strlen((string) $feed->getTitle()));
@@ -713,7 +713,7 @@ final class EntryIngestorTest extends DbTestCase
 
         self::assertNull($entry->getUrl());
         self::assertNull($entry->getLocation()->getUrlHash());
-        self::assertNull($entry->getAuthor());
+        self::assertNull($entry->getAuthor()->getName());
     }
 
     public function testPersistsTheFeedSuppliedImage(): void

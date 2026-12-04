@@ -120,7 +120,10 @@ final readonly class SocialResponses
 
     private function buildThread(Entry $entry): EntryThreadModel
     {
-        return new EntryThreadModel($this->postAddresses->findPost($entry)?->address, $entry->getAuthorUrl());
+        return new EntryThreadModel(
+            $this->postAddresses->findPost($entry)?->address,
+            $entry->getAuthor()->getProfileUrl(),
+        );
     }
 
     private static function withOwnComment(PublishedPostModel $published, SocialAccount $account): PublishedPostModel

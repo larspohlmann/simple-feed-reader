@@ -147,7 +147,7 @@ final class SavedPostRepositoryTest extends DbTestCase
         self::assertSame('https://copied.example/1', $copy->getUrl());
         self::assertSame('Summary', $copy->getText()->getSummary());
         self::assertSame('<p>Body</p>', $copy->getText()->getContentHtml());
-        self::assertSame('Jane', $copy->getAuthor());
+        self::assertSame('Jane', $copy->getAuthor()->getName());
         self::assertEquals($entry->getEffectiveDate(), $copy->getEffectiveDate());
         self::assertSame(
             [$entry->requireId() => $copy->requireId()],
@@ -219,10 +219,10 @@ final class SavedPostRepositoryTest extends DbTestCase
 
         $plainCopy = $this->entityManager->find(Entry::class, $copies[$plain->requireId()]);
         $repostCopy = $this->entityManager->find(Entry::class, $copies[$repost->requireId()]);
-        self::assertSame('Bob', $plainCopy?->getAuthor());
-        self::assertSame('https://bsky.app/profile/did:plc:bob', $plainCopy->getAuthorUrl());
-        self::assertSame('https://cdn.example/bob.jpg', $plainCopy->getAuthorAvatarUrl());
-        self::assertSame('https://cdn.example/reposted.jpg', $repostCopy?->getAuthorAvatarUrl());
+        self::assertSame('Bob', $plainCopy?->getAuthor()?->getName());
+        self::assertSame('https://bsky.app/profile/did:plc:bob', $plainCopy->getAuthor()->getProfileUrl());
+        self::assertSame('https://cdn.example/bob.jpg', $plainCopy->getAuthor()->getAvatarUrl());
+        self::assertSame('https://cdn.example/reposted.jpg', $repostCopy?->getAuthor()->getAvatarUrl());
     }
 
     public function testCompanionsFollowTheCopyAndAnOriginIsRecordedWhenGiven(): void
@@ -437,11 +437,11 @@ final class SavedPostRepositoryTest extends DbTestCase
         $repostedCopy = $this->entityManager->find(Entry::class, $repostedCopyId);
         self::assertNotNull($plainCopy);
         self::assertNotNull($repostedCopy);
-        self::assertSame('Eve', $plainCopy->getAuthor());
-        self::assertSame('https://bsky.app/profile/did:plc:eve', $plainCopy->getAuthorUrl());
-        self::assertSame('https://cdn.example/eve.jpg', $plainCopy->getAuthorAvatarUrl());
-        self::assertSame('Eve', $repostedCopy->getAuthor());
-        self::assertSame('https://cdn.example/own.jpg', $repostedCopy->getAuthorAvatarUrl());
+        self::assertSame('Eve', $plainCopy->getAuthor()->getName());
+        self::assertSame('https://bsky.app/profile/did:plc:eve', $plainCopy->getAuthor()->getProfileUrl());
+        self::assertSame('https://cdn.example/eve.jpg', $plainCopy->getAuthor()->getAvatarUrl());
+        self::assertSame('Eve', $repostedCopy->getAuthor()->getName());
+        self::assertSame('https://cdn.example/own.jpg', $repostedCopy->getAuthor()->getAvatarUrl());
     }
 
     public function testWithNoLeavingFeedNothingIsExcludedFromTwins(): void

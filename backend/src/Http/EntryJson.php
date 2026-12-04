@@ -96,8 +96,9 @@ final readonly class EntryJson
             'title' => $entry->getTitle(),
             'url' => $entry->getUrl(),
         ] + self::buildDiscussionRow($row) + [
-            'author' => $entry->getAuthor(),
-            'authorHandle' => $this->authorHandles->findHandle($entry->getFeed()->getNetwork(), $entry->getAuthorUrl())
+            'author' => $entry->getAuthor()->getName(),
+            'authorHandle' => $this->authorHandles
+                ->findHandle($entry->getFeed()->getNetwork(), $entry->getAuthor()->getProfileUrl())
                 ?->full,
             'imageAspectRatio' => $shortPlayerUrl === null ? null : self::SHORT_COVER_ASPECT_RATIO,
             'attachments' => EntryMedia::toJsonList($entry->getAttachments()),
@@ -267,7 +268,7 @@ final readonly class EntryJson
                 'url' => AbsoluteHttpUrl::keepIfAbsolute(
                     FeedWebsite::resolveWebsite($feed->getUrl(), $feed->getSiteUrl()),
                 ),
-                'imageUrl' => $entry->getAuthorAvatarUrl() ?? $feed->getImageUrl(),
+                'imageUrl' => $entry->getAuthor()->getAvatarUrl() ?? $feed->getImageUrl(),
             ];
         }
 
@@ -277,12 +278,14 @@ final readonly class EntryJson
     /** @return array{name: string, url: string|null, imageUrl: string|null}|null */
     private static function buildAuthorPosterRow(Entry $entry): ?array
     {
-        $author = $entry->getAuthor();
+        $author = $entry->getAuthor()->getName();
         if (null === $author || '' === $author) {
             return null;
         }
 
-        return ['name' => $author, 'url' => $entry->getAuthorUrl(), 'imageUrl' => $entry->getAuthorAvatarUrl()];
+        $details = $entry->getAuthor();
+
+        return ['name' => $author, 'url' => $details->getProfileUrl(), 'imageUrl' => $details->getAvatarUrl()];
     }
 
     /** @return array{name: string, url: null, imageUrl: null}|null */
