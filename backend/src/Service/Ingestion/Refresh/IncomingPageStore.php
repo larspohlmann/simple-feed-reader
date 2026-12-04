@@ -18,7 +18,7 @@ use App\Service\Ingestion\Refresh\Model\IncomingFeedModel;
 use App\Service\Social\Completion\ShareEnrichmentQueue;
 use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\Model\TimelinePageModel;
-use App\Service\Social\Social\ThreadParents;
+use App\Service\Social\Thread\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Stores a page of a feed's entries, whether a fetched body or a social timeline brought it. */

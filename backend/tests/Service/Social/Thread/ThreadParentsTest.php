@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Social\Social;
+namespace App\Tests\Service\Social\Thread;
 
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
@@ -11,7 +11,7 @@ use App\Enum\ShareKind;
 use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Social\BlueskyPost\Support\AtPostUri;
-use App\Service\Social\Social\ThreadParents;
+use App\Service\Social\Thread\ThreadParents;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\StoresThreads;

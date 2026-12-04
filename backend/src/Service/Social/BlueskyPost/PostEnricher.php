@@ -17,7 +17,7 @@ use App\Service\Social\BlueskyPost\EntryEmbedWriter\EntryEmbedWriterInterface;
 use App\Service\Social\BlueskyPost\Exception\AppViewAnswerException;
 use App\Service\Social\BlueskyPost\Model\FillOutcome;
 use App\Service\Social\BlueskyPost\Support\BlueskyPostView;
-use App\Service\Social\Social\ThreadParents;
+use App\Service\Social\Thread\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 

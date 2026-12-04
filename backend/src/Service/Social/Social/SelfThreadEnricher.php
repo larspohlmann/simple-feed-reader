@@ -23,6 +23,7 @@ use App\Service\Social\Social\Model\SelfReplyChainModel;
 use App\Service\Social\Social\Model\SelfThreadBudgetModel;
 use App\Service\Social\Social\Model\SocialPostAddressModel;
 use App\Service\Social\Social\ReplyThreadSource\ReplyThreadSourceInterface;
+use App\Service\Social\Thread\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;

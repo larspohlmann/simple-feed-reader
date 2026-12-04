@@ -12,7 +12,7 @@ use App\Repository\RowIds;
 use App\Repository\ThreadChainRepository;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Library\Search\Index\SearchIndexWriter\SearchIndexWriterInterface;
-use App\Service\Social\Social\ThreadParents;
+use App\Service\Social\Thread\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class ThreadChains

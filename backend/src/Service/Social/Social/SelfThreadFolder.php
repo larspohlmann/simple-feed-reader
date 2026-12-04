@@ -13,6 +13,7 @@ use App\Service\Content\LinkCard\EntryLinks;
 use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Social\Social\Factory\ContinuationEntryFactory;
 use App\Service\Social\Social\Model\SelfReplyChainModel;
+use App\Service\Social\Thread\ThreadParents;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class SelfThreadFolder

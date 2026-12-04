@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Social\Social;
+namespace App\Service\Social\Thread;
 
 use App\Entity\Entry;
 use App\Entity\EntryGuid;
