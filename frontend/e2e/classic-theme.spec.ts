@@ -291,9 +291,14 @@ test.describe('descenders under classic', () => {
   }) => {
     await openTrending(page, 'classic');
     await expect(page.locator('app-list-header h2')).toContainText('g');
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await page.evaluate(() => document.fonts.check("16px 'Literata Classic'")),
+      'Literata did not load, so the depth would be a fallback face',
+    ).toBe(true);
     const { room, size } = await roomBelowBaseline(page, 'app-list-header h2');
     const depth = await descenderDepth(page, size);
-    expect(depth, 'the descender depth was not read from the face').toBeGreaterThan(0.2);
+    expect(depth, 'the descender depth is implausibly shallow').toBeGreaterThan(0.2);
     expect(room, 'the list header cuts a descender').toBeGreaterThanOrEqual(depth * size);
   });
 });
