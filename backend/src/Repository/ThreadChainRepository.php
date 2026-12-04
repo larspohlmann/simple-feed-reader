@@ -116,22 +116,35 @@ final readonly class ThreadChainRepository
         return $guidsByFeed;
     }
 
-    public function findInFeedByUrlHash(Feed $feed, string $urlHash): ?Entry
+    /**
+     * @param list<string> $urlHashes
+     *
+     * @return array<string, Entry> by url hash, the lowest id where several share one
+     */
+    public function findInFeedByUrlHashes(Feed $feed, array $urlHashes): array
     {
-        /** @var ?Entry $entry */
-        $entry = $this->entityManager->createQueryBuilder()
-            ->select('e')
+        if ([] === $urlHashes) {
+            return [];
+        }
+
+        /** @var list<array{0: Entry, urlHash: string}> $rows */
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('e', 'e.location.urlHash AS urlHash')
             ->from(Entry::class, 'e')
             ->where('e.feed = :feed')
-            ->andWhere('e.location.urlHash = :urlHash')
+            ->andWhere('e.location.urlHash IN (:urlHashes)')
             ->orderBy('e.id', 'ASC')
-            ->setMaxResults(1)
             ->setParameter('feed', $feed)
-            ->setParameter('urlHash', $urlHash)
+            ->setParameter('urlHashes', $urlHashes)
             ->getQuery()
-            ->getOneOrNullResult();
+            ->getResult();
 
-        return $entry;
+        $byUrlHash = [];
+        foreach ($rows as $row) {
+            $byUrlHash[$row['urlHash']] ??= $row[0];
+        }
+
+        return $byUrlHash;
     }
 
     /**

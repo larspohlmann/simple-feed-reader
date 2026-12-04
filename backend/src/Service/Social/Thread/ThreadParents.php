@@ -32,15 +32,13 @@ final readonly class ThreadParents
      */
     public function linkPage(Feed $feed, array $page): array
     {
-        $parentUrls = [];
-        foreach ($page as $parsed) {
-            if ($parsed->parentUrl !== null) {
-                $parentUrls[EntryGuid::hashGuid($parsed->guid)] = $parsed->parentUrl;
-            }
-        }
+        $parentUrlHashes = $this->collectParentUrlHashes($page);
+        $parents = $this->threadChains->findInFeedByUrlHashes($feed, array_values(array_unique($parentUrlHashes)));
         $linked = [];
-        foreach ($this->entries->findByFeedIndexedByGuidHash($feed, array_keys($parentUrls)) as $guidHash => $entry) {
-            if ($this->linkToParent($entry, $parentUrls[$guidHash])) {
+        $storedByGuidHash = $this->entries->findByFeedIndexedByGuidHash($feed, array_keys($parentUrlHashes));
+        foreach ($storedByGuidHash as $guidHash => $entry) {
+            $parent = $parents[$parentUrlHashes[$guidHash]] ?? null;
+            if ($parent !== null && $this->linkUnder($entry, $parent)) {
                 $linked[] = $entry;
             }
         }
@@ -95,7 +93,30 @@ final readonly class ThreadParents
     {
         $urlHash = $this->entryUrlHash->hashEntryUrl($url, $url);
 
-        return $urlHash === null ? null : $this->threadChains->findInFeedByUrlHash($feed, $urlHash);
+        if ($urlHash === null) {
+            return null;
+        }
+
+        return $this->threadChains->findInFeedByUrlHashes($feed, [$urlHash])[$urlHash] ?? null;
+    }
+
+    /**
+     * @param list<ParsedEntryModel> $page
+     *
+     * @return array<string, string> each parent's url hash, by the guid hash of the entry naming it
+     */
+    private function collectParentUrlHashes(array $page): array
+    {
+        $parentUrlHashes = [];
+        foreach ($page as $parsed) {
+            $parentUrl = $parsed->parentUrl;
+            $urlHash = $parentUrl === null ? null : $this->entryUrlHash->hashEntryUrl($parentUrl, $parentUrl);
+            if ($urlHash !== null) {
+                $parentUrlHashes[EntryGuid::hashGuid($parsed->guid)] = $urlHash;
+            }
+        }
+
+        return $parentUrlHashes;
     }
 
     /** @return non-empty-list<Entry> the parent first, the root last */

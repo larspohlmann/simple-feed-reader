@@ -7,6 +7,7 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryMedium;
 use App\Entity\EntryText;
+use App\Entity\Feed;
 use App\Entity\LinkCardContent;
 use App\Repository\LinkCardRepository;
 use App\Repository\ThreadChainRepository;
@@ -175,6 +176,20 @@ final class ThreadChainRepositoryTest extends DbTestCase
         self::assertSame([], $this->repository()->findChainsByRootIds([]));
     }
 
+    public function testItFindsTheLowestIdPerUrlHashInTheFeed(): void
+    {
+        $feed = $this->persistFeed();
+        $first = $this->persistUrlEntry($feed, 'https://x.test/a');
+        $this->persistUrlEntry($feed, 'https://x.test/a');
+        $other = $this->persistUrlEntry($feed, 'https://x.test/b');
+        $this->persistUrlEntry($this->persistFeed('https://elsewhere.test/feed'), 'https://x.test/c');
+
+        $found = $this->repository()->findInFeedByUrlHashes($feed, ['hash-a', 'hash-b', 'hash-c', 'hash-none']);
+
+        self::assertSame(['hash-a' => $first, 'hash-b' => $other], $found);
+        self::assertSame([], $this->repository()->findInFeedByUrlHashes($feed, []));
+    }
+
     private function repository(): ThreadChainRepository
     {
         return ThreadChains::repository($this->entityManager);
@@ -198,6 +213,17 @@ final class ThreadChainRepositoryTest extends DbTestCase
         $this->entityManager->flush();
 
         return $continuation;
+    }
+
+    private function persistUrlEntry(Feed $feed, string $url): Entry
+    {
+        $published = new \DateTimeImmutable('2026-11-29 10:00:00');
+        $urlHash = 'hash-' . substr($url, -1);
+        $entry = new Entry($feed, uniqid('guid-', true), $url, 'Linked', $published, $published, $urlHash);
+        $this->entityManager->persist($entry);
+        $this->entityManager->flush();
+
+        return $entry;
     }
 
     /**
