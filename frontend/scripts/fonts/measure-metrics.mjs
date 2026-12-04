@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Measures where classic's text sits against its icons, compared with graphite's.
+// Measures where classic's text sits against its icons, compared with graphite's, and classic's x-height against 0.5em.
 // Usage: node scripts/fonts/measure-metrics.mjs --browser chromium|webkit
 import { chromium, webkit } from '@playwright/test';
 import { build } from 'esbuild';
@@ -7,10 +7,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const BASE_URL = 'http://localhost:4200';
+const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4200';
 const VIEWPORT = { width: 1280, height: 900 };
 const OFFSET_TOLERANCE = 0.25;
 const X_HEIGHT_TOLERANCE = 0.2;
+const X_HEIGHT_TARGET = 0.5;
 const JUDGED_LINE = 15;
 const LINE_SIZES = [11, 13, JUDGED_LINE, 24];
 const FONT_TIMEOUT = 10_000;
@@ -52,8 +53,8 @@ const CONTROLS = [
   {
     name: 'sidebar row',
     surface: 'magazine',
-    control: 'aside.sidebar a.nav.all',
-    text: '.name',
+    control: 'aside.sidebar .all-head a.section-link',
+    text: '.label',
     icon: '.material-symbols-outlined',
   },
 ];
@@ -278,16 +279,17 @@ async function main() {
       `${name.padEnd(12)}  ${format(graphite.offset).padStart(8)}  ${format(classic.offset).padStart(7)}  ${format(difference).padStart(10)}${verdict}`,
     );
   }
+  const target = X_HEIGHT_TARGET * JUDGED_LINE;
   console.log(
-    `x-height, px, classic against graphite (${JUDGED_LINE}px judged, the rest for information)`,
+    `x-height, px (${JUDGED_LINE}px judged: classic against ${X_HEIGHT_TARGET}em = ${target.toFixed(2)}px; graphite and the other sizes for information)`,
   );
   for (const size of LINE_SIZES) {
-    const difference = lines.classic[size] - lines.graphite[size];
     const judged = size === JUDGED_LINE;
+    const difference = lines.classic[size] - target * (size / JUDGED_LINE);
     const verdict = judged && Math.abs(difference) > X_HEIGHT_TOLERANCE ? '  FAIL' : '';
     failed ||= verdict !== '';
     console.log(
-      `${String(size).padStart(2)}px line: graphite ${lines.graphite[size].toFixed(2)}, classic ${lines.classic[size].toFixed(2)}, difference ${format(difference)}${judged ? ' (judged)' : ''}${verdict}`,
+      `${String(size).padStart(2)}px line: graphite ${lines.graphite[size].toFixed(2)}, classic ${lines.classic[size].toFixed(2)}, classic minus ${X_HEIGHT_TARGET}em ${format(difference)}${judged ? ' (judged)' : ''}${verdict}`,
     );
   }
   console.log(`classic family: ${rows[0].classic.family}`);
@@ -296,7 +298,7 @@ async function main() {
   }
   if (failed) {
     console.error(
-      `FAIL: an offset difference exceeds ${OFFSET_TOLERANCE}px, or a ${JUDGED_LINE}px line's x-height is more than ${X_HEIGHT_TOLERANCE}px from graphite's`,
+      `FAIL: an offset difference exceeds ${OFFSET_TOLERANCE}px, or classic's ${JUDGED_LINE}px x-height is more than ${X_HEIGHT_TOLERANCE}px from ${X_HEIGHT_TARGET}em`,
     );
     process.exitCode = 1;
   }
