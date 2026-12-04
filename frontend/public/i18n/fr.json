@@ -668,6 +668,8 @@
       "issuesValue": "Tickets GitHub",
       "changelog": "Journal des modifications",
       "changelogValue": "Voir",
+      "credits": "Crédits",
+      "creditsValue": "Voir",
       "app": "Application",
       "api": "API",
       "loading": "vérification…",
@@ -1110,6 +1112,14 @@
       "removeConfirm": "Supprimer la clé d'accès",
       "alreadyEnrolled": "Cet appareil est déjà enregistré comme clé d'accès pour ce compte.",
       "addFailed": "La clé d'accès n'a pas pu être ajoutée."
+    },
+    "credits": {
+      "title": "Crédits",
+      "intro": "Les projets et données ouverts sur lesquels repose cette application.",
+      "libraries": "Bibliothèques",
+      "fonts": "Polices",
+      "icons": "Icônes",
+      "data": "Données"
     }
   },
   "dialog": {

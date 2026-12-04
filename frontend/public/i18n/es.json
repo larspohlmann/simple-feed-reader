@@ -668,6 +668,8 @@
       "issuesValue": "Issues de GitHub",
       "changelog": "Registro de cambios",
       "changelogValue": "Ver",
+      "credits": "Créditos",
+      "creditsValue": "Ver",
       "app": "Aplicación",
       "api": "API",
       "loading": "comprobando…",
@@ -1110,6 +1112,14 @@
       "removeConfirm": "Quitar llave de acceso",
       "alreadyEnrolled": "Este dispositivo ya está registrado como llave de acceso para esta cuenta.",
       "addFailed": "No se pudo añadir la llave de acceso."
+    },
+    "credits": {
+      "title": "Créditos",
+      "intro": "Los proyectos y datos abiertos en los que se basa esta aplicación.",
+      "libraries": "Bibliotecas",
+      "fonts": "Fuentes",
+      "icons": "Iconos",
+      "data": "Datos"
     }
   },
   "dialog": {

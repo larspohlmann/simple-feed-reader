@@ -17,6 +17,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
  * declares it -- projected content carries that component's style scope, not
  * this one's -- so a stackable row alone does not stretch the field.
  *
+ * A `[rowTitle]` element replaces the title text, for a title that is itself a
+ * link (the Credits rows); without one, `title` renders as plain text.
+ *
  * The control projects into the default `<ng-content>` slot. A named
  * `[rowTitleTip]` slot places an inline adornment immediately after the
  * title text inside `.row-title` -- an `<app-info-tip>`, which was its first

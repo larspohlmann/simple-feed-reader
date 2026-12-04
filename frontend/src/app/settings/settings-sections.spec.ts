@@ -42,6 +42,13 @@ describe('SETTINGS_SECTIONS', () => {
     expect(paths[paths.indexOf('ai') - 1]).toBe('your-stream');
   });
 
+  it('lists Credits right after Statistics, for every user (#2731)', () => {
+    const paths = SETTINGS_SECTIONS.map((section) => section.path);
+    const credits = SETTINGS_SECTIONS[paths.indexOf('statistics') + 1];
+    expect(credits.path).toBe('credits');
+    expect(credits.group).toBe('general');
+  });
+
   it('rejects a path no section owns rather than titling a page with nothing', () => {
     // The parameter type keeps a caller from asking in the first place; the
     // cast is how a spec reaches the guard behind it.

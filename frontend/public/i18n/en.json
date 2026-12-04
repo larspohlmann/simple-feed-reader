@@ -668,6 +668,8 @@
       "issuesValue": "GitHub issues",
       "changelog": "Changelog",
       "changelogValue": "View",
+      "credits": "Credits",
+      "creditsValue": "View",
       "app": "App",
       "api": "API",
       "loading": "checking…",
@@ -1110,6 +1112,14 @@
       "removeConfirm": "Remove passkey",
       "alreadyEnrolled": "This device is already registered as a passkey for this account.",
       "addFailed": "The passkey could not be added."
+    },
+    "credits": {
+      "title": "Credits",
+      "intro": "The open projects and data this app is built on.",
+      "libraries": "Libraries",
+      "fonts": "Fonts",
+      "icons": "Icons",
+      "data": "Data"
     }
   },
   "dialog": {

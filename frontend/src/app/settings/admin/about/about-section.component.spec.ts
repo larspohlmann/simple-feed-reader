@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { NEVER } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -16,6 +17,7 @@ describe('AboutSectionComponent', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        provideRouter([]),
         {
           provide: VersionService,
           useValue: {
@@ -46,6 +48,16 @@ describe('AboutSectionComponent', () => {
   it('leaves the version check to the settings nav that frames it', () => {
     mount(null);
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('links to the credits section (#2731)', () => {
+    const link = (mount(null).nativeElement as HTMLElement).querySelector(
+      'a[href="/settings/credits"]',
+    );
+
+    expect(link).not.toBeNull();
+    expect(link?.hasAttribute('target')).toBe(false);
+    expect(link?.textContent).toContain('View');
   });
 
   it('shows the version and commit of both halves', () => {

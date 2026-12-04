@@ -1,0 +1,16 @@
+<app-settings-stack>
+  <p class="intro">{{ 'settings.credits.intro' | transloco }}</p>
+
+  @for (group of groups; track group.titleKey) {
+    <app-settings-group [icon]="group.icon" [title]="group.titleKey | transloco">
+      @for (credit of group.credits; track credit.name) {
+        <app-settings-row>
+          <a rowTitle class="link" [href]="credit.url" target="_blank" rel="noopener noreferrer">
+            {{ credit.name }} <app-icon name="open_in_new" size="xs" />
+          </a>
+          <span class="license">{{ credit.license }}</span>
+        </app-settings-row>
+      }
+    </app-settings-group>
+  }
+</app-settings-stack>
