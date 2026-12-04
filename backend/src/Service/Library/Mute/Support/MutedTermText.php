@@ -13,8 +13,7 @@ final class MutedTermText
 {
     private const string WORD_CHARACTER = '[\p{L}\p{N}]';
     private const string FIELD_SEPARATOR = "\u{1F}";
-    private const string FIELD_SEPARATOR_CLASS = '\x{1F}';
-    private const string WILDCARD_PATTERN = '/([*?])/';
+    private const string WILDCARD_PATTERN = '/[*?]/';
     private const string PREFILTER_RUN_PATTERN = '/[!#-%(-:=?-~]{2,}/';
     private const string HANDLE_PATTERN = '/^[\p{Ll}\p{N}_][\p{Ll}\p{N}_.\-]*(?:@[\p{Ll}\p{N}][\p{Ll}\p{N}.\-]*)?$/u';
 
@@ -80,12 +79,12 @@ final class MutedTermText
         $before = 1 === preg_match('/^' . $word . '/u', $needle) ? '(?<!' . $word . ')' : '';
         $after = 1 === preg_match('/' . $word . '$/u', $needle) ? '(?!' . $word . ')' : '';
 
-        return '/' . $before . self::buildWildcardBody($needle) . $after . '/u';
+        return '/' . $before . self::buildWildcardBody($needle, $after) . '/u';
     }
 
     public static function buildTitlePattern(string $needle): string
     {
-        return '/^' . self::buildWildcardBody($needle) . '$/u';
+        return '/^' . self::buildWildcardBody($needle, '$') . '/u';
     }
 
     public static function hasWildcard(string $needle): bool
@@ -109,24 +108,39 @@ final class MutedTermText
         return self::pickLongest($runs);
     }
 
-    private static function buildWildcardBody(string $needle): string
+    private static function buildWildcardBody(string $needle, string $closing): string
     {
-        $body = '';
-        foreach (preg_split(self::WILDCARD_PATTERN, $needle, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$needle] as $piece) {
-            $body .= match ($piece) {
-                '*' => '[^' . self::FIELD_SEPARATOR_CLASS . ']*',
-                '?' => '[^' . self::FIELD_SEPARATOR_CLASS . ']',
-                default => preg_quote($piece, '/'),
-            };
+        $segments = explode('*', preg_replace('/\*+/', '*', $needle) ?? $needle);
+        $last = array_key_last($segments);
+        $any = self::buildSeparatorClass();
+        $body = self::buildSegment($segments[0]);
+        for ($index = 1; $index <= $last; ++$index) {
+            $tail = $index === $last ? $closing : '';
+            $body .= '' === $segments[$index]
+                ? $any . '*' . $tail
+                : '(?>' . $any . '*?' . self::buildSegment($segments[$index]) . $tail . ')';
         }
 
-        return $body;
+        return 0 === $last ? $body . $closing : $body;
+    }
+
+    private static function buildSegment(string $segment): string
+    {
+        return implode(self::buildSeparatorClass(), array_map(
+            static fn (string $piece): string => preg_quote($piece, '/'),
+            explode('?', $segment),
+        ));
+    }
+
+    private static function buildSeparatorClass(): string
+    {
+        return '[^' . preg_quote(self::FIELD_SEPARATOR, '/') . ']';
     }
 
     /** @return list<string> */
     private static function splitLiterals(string $needle): array
     {
-        return preg_split('/[*?]/', $needle) ?: [$needle];
+        return preg_split(self::WILDCARD_PATTERN, $needle) ?: [$needle];
     }
 
     /** @param list<string> $candidates */

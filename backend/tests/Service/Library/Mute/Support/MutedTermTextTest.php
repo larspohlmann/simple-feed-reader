@@ -64,6 +64,9 @@ final class MutedTermTextTest extends TestCase
         yield 'a star after punctuation matches the rest' => ['(g+)*', '(g+)Tablet', true];
         yield 'punctuation before a star stays literal' => ['(g+)*', 'ggg Tablet', false];
         yield 'a star between words matches a word' => ['elon * says', 'Elon Musk says', true];
+        yield 'a star retries until the end edge holds' => ['a*z', 'a zz z', true];
+        yield 'a star retries past a failing edge for good' => ['a*z', 'a zzy zy', false];
+        yield 'a star between stars collapses' => ['a**z', 'abc z', true];
         yield 'a star spans spaces' => ['a*z', 'abc xyz', true];
         yield 'a slash and a backslash stay literal' => ['a/b\\c*', 'x a/b\\cd', true];
     }
@@ -101,6 +104,15 @@ final class MutedTermTextTest extends TestCase
     {
         self::assertFalse(MutedTermText::hasWords(MutedTermText::buildEntryWords('Elon', 'says hello'), 'elon*says'));
         self::assertFalse(MutedTermText::hasWords(MutedTermText::buildEntryWords('Elon', 'says'), 'elon?says'));
+    }
+
+    public function testAWildcardTermOnALongSummaryAnswersCorrectly(): void
+    {
+        $needle = '*a*a*a*a*a*a*a*a*z';
+        $summary = 'z ' . str_repeat('abcdefghij ', 1000);
+
+        self::assertFalse(MutedTermText::hasWords(MutedTermText::buildEntryWords('title', $summary), $needle));
+        self::assertTrue(MutedTermText::hasWords(MutedTermText::buildEntryWords('title', $summary . ' z'), $needle));
     }
 
     #[DataProvider('longestLiterals')]
