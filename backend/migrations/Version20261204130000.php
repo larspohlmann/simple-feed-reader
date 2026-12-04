@@ -30,7 +30,11 @@ final class Version20261204130000 extends AbstractMigration
     /** @var array<int, int> the parent id, by child id, as stored plus every link this run writes */
     private array $parents = [];
 
+    private bool $hasThreadPosts = false;
+
     private bool $cardsNameThreadPosts = false;
+
+    private bool $hasReplyParents = false;
 
     public function getDescription(): string
     {
@@ -40,20 +44,20 @@ final class Version20261204130000 extends AbstractMigration
     public function up(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform();
-        $hasThreadPosts = $schema->hasTable('thread_post');
+        $this->hasThreadPosts = $schema->hasTable('thread_post');
         $this->cardsNameThreadPosts = $schema->getTable('link_card')->hasColumn('thread_post_id');
-        $hasReplyParents = $schema->getTable('entry')->hasColumn('reply_parent');
+        $this->hasReplyParents = $schema->getTable('entry')->hasColumn('reply_parent');
         $this->skipIf(
-            !$hasThreadPosts && !$this->cardsNameThreadPosts && !$hasReplyParents,
+            !$this->hasThreadPosts && !$this->cardsNameThreadPosts && !$this->hasReplyParents,
             'The thread posts are already migrated.',
         );
 
         $this->entryUrlHash = new EntryUrlHash(new UrlNormalizer(), [new BlueskyEntryIdentityUrl()]);
         $this->parents = $this->readParents();
-        if ($hasThreadPosts) {
+        if ($this->hasThreadPosts) {
             $this->foldThreadPosts();
         }
-        if ($hasReplyParents) {
+        if ($this->hasReplyParents) {
             $this->linkReplyParents();
         }
         $this->raiseSelfReplyCounts();
@@ -504,33 +508,18 @@ final class Version20261204130000 extends AbstractMigration
 
     private function queueDrops(Schema $schema): void
     {
-        $cards = $schema->getTable('link_card');
-        $dropsThreadPosts = $schema->hasTable('thread_post');
-        $dropsReplyParent = $schema->getTable('entry')->hasColumn('reply_parent');
-        if ($this->isMySql()) {
-            if ($dropsReplyParent) {
-                $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent');
-            }
-            if ($cards->hasForeignKey(self::THREAD_POST_KEY)) {
-                $this->addSql('ALTER TABLE link_card DROP FOREIGN KEY ' . self::THREAD_POST_KEY);
-            }
-            if ($this->cardsNameThreadPosts) {
-                $this->addSql('ALTER TABLE link_card DROP COLUMN thread_post_id');
-            }
-            if ($dropsThreadPosts) {
-                $this->addSql('DROP TABLE thread_post');
-            }
-
-            return;
-        }
-
-        if ($dropsReplyParent) {
+        if ($this->hasReplyParents) {
             $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent');
         }
-        if ($this->cardsNameThreadPosts) {
+        if ($this->isMySql() && $schema->getTable('link_card')->hasForeignKey(self::THREAD_POST_KEY)) {
+            $this->addSql('ALTER TABLE link_card DROP FOREIGN KEY ' . self::THREAD_POST_KEY);
+        }
+        if ($this->cardsNameThreadPosts && $this->isMySql()) {
+            $this->addSql('ALTER TABLE link_card DROP COLUMN thread_post_id');
+        } elseif ($this->cardsNameThreadPosts) {
             $this->rebuildSqliteLinkCards();
         }
-        if ($dropsThreadPosts) {
+        if ($this->hasThreadPosts) {
             $this->addSql('DROP TABLE thread_post');
         }
     }
