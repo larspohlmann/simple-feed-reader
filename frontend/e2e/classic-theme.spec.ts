@@ -235,7 +235,7 @@ test.describe('the Trending story headline is a title', () => {
   }) => {
     await openTrending(page, 'classic');
     const headline = await styleOf(page, 'app-story-headline .title');
-    const synopsis = await styleOf(page, 'app-story-headline .synopsis');
+    const synopsis = await styleOf(page, 'app-story-title .synopsis');
     expect(parseFloat(synopsis.size)).toBeLessThan(parseFloat(headline.size));
     expect(parseFloat(synopsis.lineHeight)).toBeCloseTo(1.55 * parseFloat(synopsis.size), 2);
   });
@@ -248,7 +248,7 @@ test.describe('the Trending story headline is a title', () => {
       lineHeight: '18.75px',
       letterSpacing: 'normal',
     });
-    expect(await styleOf(page, 'app-story-headline .synopsis')).toMatchObject({
+    expect(await styleOf(page, 'app-story-title .synopsis')).toMatchObject({
       size: '14px',
       lineHeight: '21px',
     });
