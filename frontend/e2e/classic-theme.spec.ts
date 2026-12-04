@@ -157,7 +157,7 @@ test.describe('palette', () => {
   });
 });
 
-const ROMAN_FILE = 'fonts/newsreader-classic-latin-roman.woff2';
+const ROMAN_FILE = 'fonts/literata-classic-latin-roman.woff2';
 
 const TITLES = {
   hero: 'app-magazine-block app-entry-hero .title',
@@ -181,14 +181,14 @@ function fontRequests(page: Page): Request[] {
 }
 
 test.describe('type under classic', () => {
-  test('the whole app is set in Newsreader, titles in 600, and fonts stay on this origin', async ({
+  test('the whole app is set in Literata, titles in 600, and fonts stay on this origin', async ({
     page,
   }) => {
     const requests = fontRequests(page);
     await openList(page, 'classic');
 
     const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
-    expect(family).toMatch(/^"?Newsreader Classic"?, /);
+    expect(family).toMatch(/^"?Literata Classic"?, /);
     expect(family).toMatch(/georgia, serif$/i);
 
     for (const [kind, selector] of Object.entries(TITLES)) {
@@ -204,7 +204,7 @@ test.describe('type under classic', () => {
     const symbols = await page.locator('aside.sidebar .material-symbols-outlined').first();
     const symbolFamily = await symbols.evaluate((node) => getComputedStyle(node).fontFamily);
     expect(symbolFamily).toContain('Material Symbols');
-    expect(symbolFamily).not.toContain('Newsreader');
+    expect(symbolFamily).not.toContain('Literata');
 
     expect(requests.length, 'classic fetched no font file').toBeGreaterThan(0);
     const origin = new URL(page.url()).origin;
@@ -215,7 +215,7 @@ test.describe('type under classic', () => {
     expect(roman, 'the latin roman file is requested exactly once').toHaveLength(1);
     expect((await roman[0].response())?.status(), 'the latin roman file did not load').toBe(200);
     expect(
-      await page.evaluate(() => document.fonts.check("16px 'Newsreader Classic'")),
+      await page.evaluate(() => document.fonts.check("16px 'Literata Classic'")),
       'the family is declared but not usable',
     ).toBe(true);
   });
@@ -255,11 +255,11 @@ test.describe('the Trending story headline is a title', () => {
   });
 });
 
-/** Newsreader's deepest descender among g, j, p, q and y at `size`, in em, read from the served face. */
+/** The deepest descender among g, j, p, q and y at `size`, in em, in the face classic renders in. */
 function descenderDepth(page: Page, size: number): Promise<number> {
   return page.evaluate((pixels) => {
     const context = document.createElement('canvas').getContext('2d')!;
-    context.font = `${pixels}px 'Newsreader Classic'`;
+    context.font = `${pixels}px ${getComputedStyle(document.body).fontFamily}`;
     return context.measureText('gjpqy').actualBoundingBoxDescent / pixels;
   }, size);
 }
@@ -390,7 +390,7 @@ test.describe('first paint', () => {
     expect(roman, 'the preload and the stylesheet fetch the file once, not twice').toHaveLength(1);
     expect(roman[0].url(), 'the preload names another URL than the stylesheet').toBe(preloadHref);
     expect((await roman[0].response())?.status()).toBe(200);
-    expect(await page.evaluate(() => document.fonts.check("16px 'Newsreader Classic'"))).toBe(true);
+    expect(await page.evaluate(() => document.fonts.check("16px 'Literata Classic'"))).toBe(true);
   });
 
   test('a cached name that is not a theme paints graphite', async ({ page }) => {

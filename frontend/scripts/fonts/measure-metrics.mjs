@@ -14,7 +14,7 @@ const X_HEIGHT_TOLERANCE = 0.2;
 const JUDGED_LINE = 15;
 const LINE_SIZES = [11, 13, JUDGED_LINE, 24];
 const FONT_TIMEOUT = 10_000;
-const CLASSIC_FACE = "16px 'Newsreader Classic'";
+const CLASSIC_FACE = "16px 'Literata Classic'";
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BROWSERS = { chromium, webkit };
 

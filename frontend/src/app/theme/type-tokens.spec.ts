@@ -6,7 +6,7 @@ import { compileScssFile, cssRules } from './sass-testing';
 const CLASSIC = ':root[data-theme-name=classic]';
 
 const CLASSIC_TYPE = {
-  '--font-text': '"Newsreader Classic", georgia, serif',
+  '--font-text': '"Literata Classic", georgia, serif',
   '--title-weight': '600',
   '--text-tracking': '0.014em',
   '--title-tracking': '0.004em',
