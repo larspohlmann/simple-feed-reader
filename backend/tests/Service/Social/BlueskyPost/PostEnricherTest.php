@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Social\BlueskyPost;
 
 use App\Entity\Entry;
+use App\Entity\EntryAuthor;
 use App\Entity\Feed;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
@@ -14,6 +15,7 @@ use App\Enum\MutedTermKind;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\ShareKind;
 use App\Enum\SocialNetwork;
+use App\Enum\SourceFormat;
 use App\Service\Content\Comments\Model\CommentAuthorModel;
 use App\Service\Content\Comments\Model\CommentEmbedsModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
@@ -165,6 +167,19 @@ final class PostEnricherTest extends DbTestCase
 
         self::assertSame($parent->requireId(), $this->reload($entry)->getParent()?->requireId());
         self::assertSame([[$entry->requireId()]], $this->indexWriter->forgets);
+    }
+
+    public function testATimelineRepostStaysUnlinkedThoughItsOriginalsParentIsStoredByTheSameAuthor(): void
+    {
+        $timeline = $this->feed('social:bluesky:1:home');
+        $timeline->setSourceFormat(SourceFormat::BLUESKY_API);
+
+        self::assertNull($this->findParentIdAfterTheAppViewPass($timeline));
+    }
+
+    public function testABlueskyRssReplyIsStillLinkedByTheAppView(): void
+    {
+        self::assertNotNull($this->findParentIdAfterTheAppViewPass($this->feed));
     }
 
     public function testAReplyWhoseParentIsNotStoredStaysARoot(): void
@@ -829,6 +844,24 @@ final class PostEnricherTest extends DbTestCase
         $post['record']['reply'] = ['root' => ['uri' => $parentUri], 'parent' => ['uri' => $parentUri]];
 
         return $post;
+    }
+
+    private function findParentIdAfterTheAppViewPass(Feed $feed): ?int
+    {
+        $author = new EntryAuthor(null, 'https://bsky.app/profile/did:plc:bob');
+        $parent = $this->entry($feed, 'at://did:plc:bob/app.bsky.feed.post/parent', '<p>Root.</p>');
+        $parent->setAuthor($author);
+        $parentUrl = 'https://bsky.app/profile/did:plc:bob/post/parent';
+        $parent->getLocation()->store($parentUrl, EntryUrlHashes::production()->hashEntryUrl($parent->getGuid(), null));
+        $this->appView->knowsPost(self::replyView($parent->getGuid()));
+        $entry = $this->entry($feed, self::TECHPRESSO, '<p>Apple has updated.</p>');
+        $entry->setAuthor($author);
+        $this->entityManager->persist(new ShareEnrichment($entry, ShareEnrichmentKind::AppView, $this->clock->now()));
+        $this->entityManager->flush();
+
+        $this->enricher()->enrich($feed);
+
+        return $this->reload($entry)->getParent()?->requireId();
     }
 
     private function feed(string $url): Feed

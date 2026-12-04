@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\ShareEnrichment;
 use App\Enum\ShareEnrichmentKind;
+use App\Enum\SourceFormat;
 use App\Repository\ShareEnrichmentRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
@@ -237,11 +238,14 @@ final readonly class PostEnricher
         return $outcome;
     }
 
-    /** Called once the entry's share kind is settled, so a linked reply's card can raise its thread's root. */
+    /**
+     * Called once the entry's share kind is settled, so a linked reply's card can raise its thread's root. A timeline
+     * entry got its parent at ingest, and a repost there names the original's parent, never its own.
+     */
     private function linkToParentPost(Entry $entry, ?JsonNodeModel $post): void
     {
         $parentUrl = $post === null ? null : BlueskyPostView::parseParentUrl($post);
-        if ($parentUrl !== null) {
+        if ($parentUrl !== null && !SourceFormat::isSocial($entry->getFeed()->getSourceFormat())) {
             $this->threadParents->linkToParent($entry, $parentUrl);
         }
     }
