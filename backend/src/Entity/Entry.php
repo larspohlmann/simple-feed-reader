@@ -20,6 +20,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_entry_image_url_hash', columns: ['image_url_hash'])]
 #[ORM\Index(name: 'idx_entry_canonical_item', columns: ['canonical_item_id', 'id'])]
 #[ORM\Index(name: 'idx_entry_item_feed_date', columns: ['canonical_item_id', 'feed_id', 'effective_date'])]
+#[ORM\Index(name: 'idx_entry_parent', columns: ['parent_id'])]
 final class Entry
 {
     use PersistedId;
@@ -67,6 +68,10 @@ final class Entry
     #[ORM\ManyToOne(targetEntity: SharedLink::class)]
     #[ORM\JoinColumn(name: 'quoted_shared_link_id', nullable: true)]
     private ?SharedLink $quotedLink = null;
+
+    #[ORM\ManyToOne(targetEntity: self::class)]
+    #[ORM\JoinColumn(name: 'parent_id', nullable: true, onDelete: 'CASCADE')]
+    private ?self $parent = null;
 
     #[ORM\Embedded(class: EntryDates::class, columnPrefix: false)]
     private EntryDates $dates;
@@ -266,6 +271,16 @@ final class Entry
     public function setDiscussion(Discussion $discussion): void
     {
         $this->discussion->store($discussion);
+    }
+
+    public function getParent(): ?self
+    {
+        return $this->parent;
+    }
+
+    public function setParent(self $parent): void
+    {
+        $this->parent = $parent;
     }
 
     public function getCanonicalItem(): ?CanonicalItem

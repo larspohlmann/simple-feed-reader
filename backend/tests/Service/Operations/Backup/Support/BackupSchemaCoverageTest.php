@@ -369,6 +369,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
                 . 'the file (#2269); a restored article shows its root post alone.',
             'canonicalItem' => 'The shared row of a social post\'s copies (#2404), which the file does not carry; '
                 . 'a restore links each restored copy to it again.',
+            'parent' => 'The root entry a self-thread continuation hangs from (#2658); the file carries no '
+                . 'continuations, so a restored article shows its root post alone.',
         ],
         LinkCard::class => [
             'threadPost' => 'A reply\'s card stays out of the file with its reply (#1668).',

@@ -348,6 +348,7 @@ article mark, each label, each included social network, each social network kept
 | `discussion.replyParent` | The post a social post answers, which keeps it out of For you. A timeline refresh writes it again; until then, or until it is older than For you's look-back window, a restored reply can still be recommended. |
 | `discussion.selfReplyCount` | How many replies the author continued the post with. The replies themselves stay out of the file, so a restored article shows its root post alone. |
 | `canonicalItem` | The shared row of a social post's copies, which the file does not carry. A restore links each restored copy to it again. |
+| `parent` | The root entry a self-thread continuation hangs from. The file carries no continuations, so a restored article shows its root post alone. |
 
 **On a link card.**
 
