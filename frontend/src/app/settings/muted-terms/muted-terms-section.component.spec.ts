@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { TranslocoService } from '@jsverse/transloco';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { EntriesStore } from '../../reader/state/entries.store';
@@ -200,6 +201,7 @@ describe('MutedTermsSectionComponent', () => {
   it.each([
     ['muted_term_limit_reached', 'You can mute up to 100 terms.'],
     ['muted_term_not_a_handle', 'That is not an account handle, like name@mastodon.social.'],
+    ['muted_term_too_vague', 'A term with * or ? needs at least two letters or digits.'],
   ])('shows the pinned copy for %s', (type422, copy) => {
     mount([]);
     type('x');
@@ -212,6 +214,39 @@ describe('MutedTermsSectionComponent', () => {
       );
     fixture.detectChanges();
     expect(root().querySelector('[role="alert"]')?.textContent).toContain(copy);
+  });
+
+  describe('wildcard hint', () => {
+    const HINT = '* stands for any characters, ? for exactly one.';
+    const hint = (): string | undefined =>
+      root().querySelector('.add-field .hint')?.textContent?.trim();
+    const pick = (label: string): void => {
+      Array.from(root().querySelectorAll<HTMLElement>('app-segmented-choice button'))
+        .find((button) => button.textContent?.trim() === label)!
+        .click();
+      fixture.detectChanges();
+    };
+
+    it.each(['Words', 'Title'])('is shown for the %s kind', (label) => {
+      mount([]);
+      pick(label);
+      expect(hint()).toBe(HINT);
+    });
+
+    it('is hidden for the account kind and returns on switching back', () => {
+      mount([]);
+      pick('Account');
+      expect(hint()).toBeUndefined();
+      pick('Words');
+      expect(hint()).toBe(HINT);
+    });
+
+    it('follows a language switch at runtime', () => {
+      mount([]);
+      TestBed.inject(TranslocoService).setActiveLang('de');
+      fixture.detectChanges();
+      expect(hint()).toBe('* steht für beliebige Zeichen, ? für genau eines.');
+    });
   });
 
   it('shows the server message for a problem it has no copy for', () => {

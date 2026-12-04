@@ -220,6 +220,7 @@
         "account": "e.g. name@mastodon.social",
         "title": "e.g. Weekly roundup"
       },
+      "wildcardHint": "* stands for any characters, ? for exactly one.",
       "add": "Mute",
       "remove": "Remove",
       "hiddenCount": "{{count}} hidden",
@@ -1199,6 +1200,7 @@
     "muted_term_taken": "That term is already muted.",
     "muted_term_limit_reached": "You can mute up to 100 terms.",
     "muted_term_not_a_handle": "That is not an account handle, like name@mastodon.social.",
+    "muted_term_too_vague": "A term with * or ? needs at least two letters or digits.",
     "not_a_feed": "No feed could be read at that address.",
     "feed_throttled": "This site is limiting requests right now — wait a moment and try again.",
     "label_name_taken": "You already have a label with that name."
