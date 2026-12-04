@@ -47,7 +47,7 @@ it('runs an initial pass on construction', async () => {
   applier.destroy();
 });
 
-it('destroy() blanks synchronously', () => {
+it('blank() blanks synchronously', () => {
   const { scroller, blocks } = scrollerWith(2);
   const applier = new ReadingFocusApplier({
     scroller,
@@ -55,8 +55,36 @@ it('destroy() blanks synchronously', () => {
     curve: LIST_FOCUS_CURVE,
   });
   blocks().forEach((block) => (block.style.opacity = '1'));
-  applier.destroy();
+  applier.blank();
   expect(opacities(blocks)).toEqual(['', '']);
+  applier.destroy();
+});
+
+it('blank() drops a pending pass', async () => {
+  const { scroller, blocks } = scrollerWith(2);
+  const applier = new ReadingFocusApplier({
+    scroller,
+    blocks,
+    curve: LIST_FOCUS_CURVE,
+  });
+  applier.blank();
+  await frames();
+  expect(opacities(blocks)).toEqual(['', '']);
+  applier.destroy();
+});
+
+it('destroy() leaves the opacities as they are', async () => {
+  const { scroller, blocks } = scrollerWith(2);
+  const applier = new ReadingFocusApplier({
+    scroller,
+    blocks,
+    curve: LIST_FOCUS_CURVE,
+  });
+  await frames();
+  const dimmed = opacities(blocks);
+  applier.destroy();
+  expect(dimmed).not.toContain('');
+  expect(opacities(blocks)).toEqual(dimmed);
 });
 
 it('destroy() drops a pending pass', async () => {
@@ -235,7 +263,7 @@ describe('splitting a tall block into sections', () => {
     applier.destroy();
   });
 
-  it('destroy() blanks the sentence spans too', async () => {
+  it('blank() blanks the sentence spans too', async () => {
     const { scroller, block, blocks } = tallArticle();
     const applier = articleApplier(scroller, blocks);
     await frames();
@@ -244,9 +272,10 @@ describe('splitting a tall block into sections', () => {
     observer().fire();
     await frames();
 
-    applier.destroy();
+    applier.blank();
     expect(spans.map((span) => span.style.opacity)).toEqual(['', '', '', '']);
     expect(block.style.opacity).toBe('');
+    applier.destroy();
   });
 });
 

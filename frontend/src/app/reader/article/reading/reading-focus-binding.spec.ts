@@ -15,12 +15,14 @@ import { ReadingFocusGate } from './reading-focus-gate.service';
 jest.mock('./reading-focus-applier', () => ({
   ReadingFocusApplier: jest.fn().mockImplementation(() => ({
     refresh: jest.fn(),
+    blank: jest.fn(),
     destroy: jest.fn(),
   })),
 }));
 
 interface MockApplier {
   readonly refresh: jest.Mock;
+  readonly blank: jest.Mock;
   readonly destroy: jest.Mock;
 }
 
@@ -77,13 +79,14 @@ describe('bindReadingFocus', () => {
     expect(ReadingFocusApplier).not.toHaveBeenCalled();
   });
 
-  it('destroys the applier when it turns inactive', () => {
+  it('blanks the applier when it turns inactive', () => {
     bind(signal<ReadingFocusConfig | undefined>(configWith()));
     const [applier] = appliers();
 
     active.set(false);
     TestBed.tick();
 
+    expect(applier.blank).toHaveBeenCalled();
     expect(applier.destroy).toHaveBeenCalled();
     expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
   });
@@ -103,11 +106,27 @@ describe('bindReadingFocus', () => {
     expect(second.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('does not blank on a rebuild after a swap', () => {
+    const source = signal<ReadingFocusConfig | undefined>(configWith());
+    bind(source);
+
+    source.set(configWith());
+    TestBed.tick();
+
+    const [first] = appliers();
+    expect(first.destroy).toHaveBeenCalled();
+    expect(first.blank).not.toHaveBeenCalled();
+  });
+
   it('builds the applier untracked', () => {
     const tracked = signal(0);
     jest.mocked(ReadingFocusApplier).mockImplementationOnce((config: ReadingFocusConfig) => {
       config.blocks();
-      return { refresh: jest.fn(), destroy: jest.fn() } as unknown as ReadingFocusApplier;
+      return {
+        refresh: jest.fn(),
+        blank: jest.fn(),
+        destroy: jest.fn(),
+      } as unknown as ReadingFocusApplier;
     });
     bind(
       signal<ReadingFocusConfig | undefined>(
@@ -134,11 +153,25 @@ describe('bindReadingFocus', () => {
     expect(applier.destroy).toHaveBeenCalled();
   });
 
-  it('refresh() is a no-op while inactive', () => {
-    active.set(false);
-    const binding = bind(signal<ReadingFocusConfig | undefined>(configWith()));
+  it('does not blank when the injector is destroyed', () => {
+    const child = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    bind(signal<ReadingFocusConfig | undefined>(configWith()), child);
+    const [applier] = appliers();
 
-    expect(() => binding.refresh()).not.toThrow();
-    expect(ReadingFocusApplier).not.toHaveBeenCalled();
+    child.destroy();
+
+    expect(applier.destroy).toHaveBeenCalled();
+    expect(applier.blank).not.toHaveBeenCalled();
+  });
+
+  it('refresh() reaches no applier once it turns inactive', () => {
+    const binding = bind(signal<ReadingFocusConfig | undefined>(configWith()));
+    const [applier] = appliers();
+
+    active.set(false);
+    TestBed.tick();
+    binding.refresh();
+
+    expect(applier.refresh).not.toHaveBeenCalled();
   });
 });

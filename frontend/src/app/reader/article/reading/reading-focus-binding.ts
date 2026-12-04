@@ -12,14 +12,20 @@ export function bindReadingFocus(
 ): ReadingFocusBinding {
   const active = injector.get(ReadingFocusGate).active;
   let applier: ReadingFocusApplier | undefined;
+  let retired: ReadingFocusApplier | undefined;
   effect(
     (onCleanup) => {
       const current = config();
-      if (!active() || !current) return;
+      const isActive = active();
+      // Never blank on teardown: a host leaving with an animation must stay dimmed while it slides out.
+      if (!isActive) untracked(() => retired?.blank());
+      retired = undefined;
+      if (!isActive || !current) return;
       const built = untracked(() => new ReadingFocusApplier(current));
       applier = built;
       onCleanup(() => {
         built.destroy();
+        retired = built;
         applier = undefined;
       });
     },

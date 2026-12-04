@@ -15,6 +15,7 @@ import {
 jest.mock('./reading-focus-applier', () => ({
   ReadingFocusApplier: jest.fn().mockImplementation(() => ({
     refresh: jest.fn(),
+    blank: jest.fn(),
     destroy: jest.fn(),
   })),
 }));

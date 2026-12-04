@@ -43,10 +43,14 @@ export class ReadingFocusApplier {
     this.scheduleRegroup();
   }
 
+  blank(): void {
+    this.cancel();
+    this.blankAll();
+  }
+
   destroy(): void {
     this.destroyed = true;
     this.cancel();
-    this.blankAll();
     this.observer?.disconnect();
     this.stopWatchingResize();
     this.stopListening();
