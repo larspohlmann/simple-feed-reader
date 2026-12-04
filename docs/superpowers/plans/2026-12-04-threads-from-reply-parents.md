@@ -28,6 +28,9 @@ change. Delete paths remove a chain deepest first; a migration turns `thread_pos
 - All actions happen on the root; a continuation id answers 404 on every entry endpoint.
 - MySQL stops cascading after 15 levels: every delete path removes a chain explicitly, deepest first.
 - Continuations stay out of the backup.
+- Migrations are performant on production MySQL (`entry` ~123k rows with large text columns, 3,071 thread posts,
+  752 of their cards): no statement makes MySQL copy `entry`, and data moves set-based or in batches, never one
+  query per entry row (Lars, 2026-12-04).
 - House rules from `CLAUDE.md` apply: method verbs, no comments unless a reader would get the code wrong, PHPMD-clean
   touched files, queries only in `src/Repository`, `Response::HTTP_*`, `declare(strict_types=1)`.
 - Gate cadence (#2525): per task, the tests covering the touched code plus `composer cs`/`composer stan` on the
@@ -72,9 +75,11 @@ change. Delete paths remove a chain deepest first; a migration turns `thread_pos
 - [ ] **Step 2: Run** `php bin/phpunit tests/Entity/EntryParentTest.php` — FAIL (undefined method).
 - [ ] **Step 3: Implement** the mapping and the three methods on `Entry`. Entry has 14 fields; this makes 15,
   PHPMD's limit. `isBySameAuthorAs` compares `getAuthorUrl()` when both are non-null, else `getAuthor()`.
-- [ ] **Step 4: Write the migration** (`Version20261204120000`, shape of `Version20261129210000`): MySQL
-  `ALTER TABLE entry ADD parent_id INT DEFAULT NULL`, FK `fk_entry_parent` → `entry(id)` `ON DELETE CASCADE`,
-  `CREATE INDEX idx_entry_parent ON entry (parent_id)`; SQLite `ALTER TABLE entry ADD COLUMN parent_id INTEGER
+- [ ] **Step 4: Write the migration** (`Version20261204120000`, shape of `Version20261129210000`): MySQL, as
+  separate statements so none copies the table: `ALTER TABLE entry ADD parent_id INT DEFAULT NULL` (instant),
+  `CREATE INDEX idx_entry_parent ON entry (parent_id)` (in place), then FK `fk_entry_parent` → `entry(id)`
+  `ON DELETE CASCADE` between `SET foreign_key_checks = 0` and `= 1`, as `Version20261120120000` adds
+  `canonical_item_id`'s key (in place; the column holds only NULLs); SQLite `ALTER TABLE entry ADD COLUMN parent_id INTEGER
   DEFAULT NULL REFERENCES entry (id) ON DELETE CASCADE` plus the index (no table rebuild, so the FTS triggers stay).
   `down()` drops index, FK and column. Check MySQL's FK/index names against `doctrine:schema:validate` output.
 - [ ] **Step 5: Run** the test (PASS), then on the SQLite dev db
@@ -354,8 +359,17 @@ change. Delete paths remove a chain deepest first; a migration turns `thread_pos
     same feed (same author) gets that `parent_id`; one in another feed does not.
   - `testANullUrlThreadPostEndsItsChain`: positions after it are dropped with it.
   - `testDownIsRefused`: `down()` throws (irreversible: the copies are gone).
+  - `testItLinksAndCreatesInBatches`: 50 roots × 4 thread posts migrate with a bounded number of statements
+    (count the `addSql`/executed queries; the bound must not grow with the row count).
 - [ ] **Step 2: Run** `php bin/phpunit tests/Migrations/Version20261204130000Test.php` — FAIL.
-- [ ] **Step 3: Implement** the migration: (1) backfill from `reply_parent`; (2) per `thread_post` row in
+- [ ] **Step 3: Implement** the migration, set-based: read the `thread_post` rows (3k) and the entries with a
+  `reply_parent` once, compute url hashes in PHP with the same normalizer ingest uses, then write in batches —
+  one pass per position (at most 4): a multi-row `UPDATE … SET parent_id = CASE id …` for matched entries, a
+  multi-row `INSERT` for new ones, then one `UPDATE link_card … JOIN` per position for their cards. Every lookup
+  hits an index (`uniq_entry_feed_guid`, `idx_entry_url_hash`); drops use one `ALTER TABLE` per table, and
+  dropping `entry.reply_parent` must not copy the table (`ALGORITHM=INSTANT` on MySQL 8.0.29+; check the
+  server version Docker and Strato run, and if INSTANT is unavailable leave the column dropped by a later
+  deploy's migration instead of copying 123k rows now — record which). Steps: (1) backfill from `reply_parent`; (2) per `thread_post` row in
   `entry_id, position` order: link the matching entry in the root's feed by `url_hash`, else insert one (guid =
   url, title `''`, the root's author and feed, created/effective = `published_at` or the root's), its parent the
   previous position's entry or the root, and move its `link_card` rows (`entry_id` = new entry, position from 1);
