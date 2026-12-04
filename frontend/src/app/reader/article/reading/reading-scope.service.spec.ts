@@ -15,7 +15,6 @@ import {
 jest.mock('./reading-focus-applier', () => ({
   ReadingFocusApplier: jest.fn().mockImplementation(() => ({
     refresh: jest.fn(),
-    clear: jest.fn(),
     destroy: jest.fn(),
   })),
 }));
@@ -175,17 +174,15 @@ describe('ReadingScope', () => {
     expect(ReadingFocusApplier).not.toHaveBeenCalled();
   });
 
-  it('clears and drops the applier when reading focus is switched off', () => {
+  it('drops the applier when reading focus is switched off', () => {
     connectScope({ content: partEndingAt(400) });
     const applier = jest.mocked(ReadingFocusApplier).mock.results.at(-1)!.value as {
-      clear: jest.Mock;
       destroy: jest.Mock;
     };
 
     active.set(false);
     TestBed.tick();
 
-    expect(applier.clear).toHaveBeenCalled();
     expect(applier.destroy).toHaveBeenCalled();
     expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
   });

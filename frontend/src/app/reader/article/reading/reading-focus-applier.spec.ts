@@ -35,45 +35,40 @@ beforeEach(() => {
   observer = () => MockResizeObserver.instances[MockResizeObserver.instances.length - 1];
 });
 
-it('runs an initial pass on construction when active', async () => {
+it('runs an initial pass on construction', async () => {
   const { scroller, blocks } = scrollerWith(3);
   const applier = new ReadingFocusApplier({
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
   expect(opacities(blocks)).not.toContain('');
   applier.destroy();
 });
 
-it('clears every block when inactive', async () => {
-  const { scroller, blocks } = scrollerWith(3);
-  blocks().forEach((block) => (block.style.opacity = '0.5'));
-  const applier = new ReadingFocusApplier({
-    scroller,
-    blocks,
-    curve: LIST_FOCUS_CURVE,
-    isActive: () => false,
-  });
-  await frames();
-  expect(opacities(blocks)).toEqual(['', '', '']);
-  applier.destroy();
-});
-
-it('clear() blanks synchronously', () => {
+it('destroy() blanks synchronously', () => {
   const { scroller, blocks } = scrollerWith(2);
   const applier = new ReadingFocusApplier({
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   blocks().forEach((block) => (block.style.opacity = '1'));
-  applier.clear();
-  expect(opacities(blocks)).toEqual(['', '']);
   applier.destroy();
+  expect(opacities(blocks)).toEqual(['', '']);
+});
+
+it('destroy() drops a pending pass', async () => {
+  const { scroller, blocks } = scrollerWith(2);
+  const applier = new ReadingFocusApplier({
+    scroller,
+    blocks,
+    curve: LIST_FOCUS_CURVE,
+  });
+  applier.destroy();
+  await frames();
+  expect(opacities(blocks)).toEqual(['', '']);
 });
 
 it('recomputes on a scroll event', async () => {
@@ -82,7 +77,6 @@ it('recomputes on a scroll event', async () => {
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
   blank(blocks);
@@ -98,7 +92,6 @@ it('recomputes when the ResizeObserver fires (orientation/reflow)', async () => 
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
   blank(blocks);
@@ -114,7 +107,6 @@ it('watches the scroller and observes the content and every block (#2066)', () =
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   expect(MockResizeObserver.instances[0].targets.has(element)).toBe(true);
   expect(observer().targets.has(scroller.content)).toBe(true);
@@ -128,7 +120,6 @@ it('refresh() re-observes newly added blocks', async () => {
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   const added = document.createElement('article');
   element.appendChild(added);
@@ -145,7 +136,6 @@ it('picks up a row revealed between two refreshes on the next scroll', async () 
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
   const revealed = document.createElement('article');
@@ -162,7 +152,6 @@ it('stops recomputing after destroy()', async () => {
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
   applier.destroy();
@@ -207,7 +196,6 @@ describe('splitting a tall block into sections', () => {
       scroller,
       blocks,
       curve: LIST_FOCUS_CURVE,
-      isActive: () => true,
       units: sectionedUnits(() => 'en'),
     });
   }
@@ -247,7 +235,7 @@ describe('splitting a tall block into sections', () => {
     applier.destroy();
   });
 
-  it('clear() blanks the sentence spans too', async () => {
+  it('destroy() blanks the sentence spans too', async () => {
     const { scroller, block, blocks } = tallArticle();
     const applier = articleApplier(scroller, blocks);
     await frames();
@@ -256,10 +244,9 @@ describe('splitting a tall block into sections', () => {
     observer().fire();
     await frames();
 
-    applier.clear();
+    applier.destroy();
     expect(spans.map((span) => span.style.opacity)).toEqual(['', '', '', '']);
     expect(block.style.opacity).toBe('');
-    applier.destroy();
   });
 });
 
@@ -302,7 +289,6 @@ describe('geometry reads and style writes', () => {
       scroller,
       blocks,
       curve: LIST_FOCUS_CURVE,
-      isActive: () => true,
     });
     await frames();
     expect(log).toEqual(['read', 'read', 'read', 'write', 'write', 'write']);
@@ -315,7 +301,6 @@ describe('geometry reads and style writes', () => {
       scroller,
       blocks,
       curve: LIST_FOCUS_CURVE,
-      isActive: () => true,
     });
     await frames();
     log.length = 0;
