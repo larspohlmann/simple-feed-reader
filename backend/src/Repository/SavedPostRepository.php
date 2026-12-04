@@ -249,7 +249,6 @@ final readonly class SavedPostRepository
      */
     public function copyCompanions(int $savedFeedId, array $copyByEntryId, ?EntryOrigin $origin): void
     {
-        $this->copyCards($copyByEntryId);
         foreach ($copyByEntryId as $entryId => $copyId) {
             $this->entityManager->getConnection()->executeStatement(
                 'INSERT INTO entry_category (entry_id, category_id, position, label)'
@@ -258,9 +257,8 @@ final readonly class SavedPostRepository
             );
             $this->recordOrigin($copyId, $origin);
         }
-        for ($copyByParentId = $copyByEntryId; [] !== $copyByParentId;) {
-            $copyByParentId = $this->copyChildren($savedFeedId, $copyByParentId);
-            $this->copyCards($copyByParentId);
+        for ($level = $copyByEntryId; [] !== $level; $level = $this->copyChildren($savedFeedId, $level)) {
+            $this->copyCards($level);
         }
     }
 
