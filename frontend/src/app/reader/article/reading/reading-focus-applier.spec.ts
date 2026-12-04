@@ -25,7 +25,7 @@ function scrollerWith(count: number): {
 
 const opacities = (blocks: () => HTMLElement[]): string[] =>
   blocks().map((block) => block.style.opacity);
-const blank = (blocks: () => HTMLElement[]): void =>
+const resetOpacities = (blocks: () => HTMLElement[]): void =>
   blocks().forEach((block) => (block.style.opacity = ''));
 
 let observer: () => MockResizeObserver;
@@ -35,45 +35,68 @@ beforeEach(() => {
   observer = () => MockResizeObserver.instances[MockResizeObserver.instances.length - 1];
 });
 
-it('runs an initial pass on construction when active', async () => {
+it('runs an initial pass on construction', async () => {
   const { scroller, blocks } = scrollerWith(3);
   const applier = new ReadingFocusApplier({
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
   expect(opacities(blocks)).not.toContain('');
   applier.destroy();
 });
 
-it('clears every block when inactive', async () => {
-  const { scroller, blocks } = scrollerWith(3);
-  blocks().forEach((block) => (block.style.opacity = '0.5'));
-  const applier = new ReadingFocusApplier({
-    scroller,
-    blocks,
-    curve: LIST_FOCUS_CURVE,
-    isActive: () => false,
-  });
-  await frames();
-  expect(opacities(blocks)).toEqual(['', '', '']);
-  applier.destroy();
-});
-
-it('clear() blanks synchronously', () => {
+it('blank() blanks synchronously', () => {
   const { scroller, blocks } = scrollerWith(2);
   const applier = new ReadingFocusApplier({
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   blocks().forEach((block) => (block.style.opacity = '1'));
-  applier.clear();
+  applier.blank();
   expect(opacities(blocks)).toEqual(['', '']);
   applier.destroy();
+});
+
+it('blank() drops a pending pass', async () => {
+  const { scroller, blocks } = scrollerWith(2);
+  const applier = new ReadingFocusApplier({
+    scroller,
+    blocks,
+    curve: LIST_FOCUS_CURVE,
+  });
+  applier.blank();
+  await frames();
+  expect(opacities(blocks)).toEqual(['', '']);
+  applier.destroy();
+});
+
+it('destroy() leaves the opacities as they are', async () => {
+  const { scroller, blocks } = scrollerWith(2);
+  const applier = new ReadingFocusApplier({
+    scroller,
+    blocks,
+    curve: LIST_FOCUS_CURVE,
+  });
+  await frames();
+  const dimmed = opacities(blocks);
+  applier.destroy();
+  expect(dimmed).not.toContain('');
+  expect(opacities(blocks)).toEqual(dimmed);
+});
+
+it('destroy() drops a pending pass', async () => {
+  const { scroller, blocks } = scrollerWith(2);
+  const applier = new ReadingFocusApplier({
+    scroller,
+    blocks,
+    curve: LIST_FOCUS_CURVE,
+  });
+  applier.destroy();
+  await frames();
+  expect(opacities(blocks)).toEqual(['', '']);
 });
 
 it('recomputes on a scroll event', async () => {
@@ -82,10 +105,9 @@ it('recomputes on a scroll event', async () => {
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
-  blank(blocks);
+  resetOpacities(blocks);
   element.dispatchEvent(new Event('scroll'));
   await frames();
   expect(opacities(blocks)).not.toContain('');
@@ -98,10 +120,9 @@ it('recomputes when the ResizeObserver fires (orientation/reflow)', async () => 
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
-  blank(blocks);
+  resetOpacities(blocks);
   observer().fire();
   await frames();
   expect(opacities(blocks)).not.toContain('');
@@ -114,7 +135,6 @@ it('watches the scroller and observes the content and every block (#2066)', () =
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   expect(MockResizeObserver.instances[0].targets.has(element)).toBe(true);
   expect(observer().targets.has(scroller.content)).toBe(true);
@@ -128,7 +148,6 @@ it('refresh() re-observes newly added blocks', async () => {
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   const added = document.createElement('article');
   element.appendChild(added);
@@ -145,7 +164,6 @@ it('picks up a row revealed between two refreshes on the next scroll', async () 
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
   const revealed = document.createElement('article');
@@ -162,11 +180,10 @@ it('stops recomputing after destroy()', async () => {
     scroller,
     blocks,
     curve: LIST_FOCUS_CURVE,
-    isActive: () => true,
   });
   await frames();
   applier.destroy();
-  blank(blocks);
+  resetOpacities(blocks);
   element.dispatchEvent(new Event('scroll'));
   observer().fire();
   await frames();
@@ -207,7 +224,6 @@ describe('splitting a tall block into sections', () => {
       scroller,
       blocks,
       curve: LIST_FOCUS_CURVE,
-      isActive: () => true,
       units: sectionedUnits(() => 'en'),
     });
   }
@@ -247,7 +263,7 @@ describe('splitting a tall block into sections', () => {
     applier.destroy();
   });
 
-  it('clear() blanks the sentence spans too', async () => {
+  it('blank() blanks the sentence spans too', async () => {
     const { scroller, block, blocks } = tallArticle();
     const applier = articleApplier(scroller, blocks);
     await frames();
@@ -256,7 +272,7 @@ describe('splitting a tall block into sections', () => {
     observer().fire();
     await frames();
 
-    applier.clear();
+    applier.blank();
     expect(spans.map((span) => span.style.opacity)).toEqual(['', '', '', '']);
     expect(block.style.opacity).toBe('');
     applier.destroy();
@@ -302,7 +318,6 @@ describe('geometry reads and style writes', () => {
       scroller,
       blocks,
       curve: LIST_FOCUS_CURVE,
-      isActive: () => true,
     });
     await frames();
     expect(log).toEqual(['read', 'read', 'read', 'write', 'write', 'write']);
@@ -315,7 +330,6 @@ describe('geometry reads and style writes', () => {
       scroller,
       blocks,
       curve: LIST_FOCUS_CURVE,
-      isActive: () => true,
     });
     await frames();
     log.length = 0;

@@ -6,8 +6,6 @@ export interface ReadingFocusConfig {
   readonly scroller: ScrollHost;
   readonly blocks: () => HTMLElement[];
   readonly curve: FocusCurve;
-  /** enabled && !isWide && !reduceMotion — read live, off the reactive graph. */
-  readonly isActive: () => boolean;
   readonly runOutsideZone?: <T>(run: () => T) => T;
   /** Divides the blocks into focus units; without one, each block is its own. */
   readonly units?: UnitStrategy;
@@ -45,9 +43,7 @@ export class ReadingFocusApplier {
     this.scheduleRegroup();
   }
 
-  /** Blank every target now and drop a pending pass — a disable must clear the
-   *  same tick, not a frame later. */
-  clear(): void {
+  blank(): void {
     this.cancel();
     this.blankAll();
   }
@@ -88,10 +84,6 @@ export class ReadingFocusApplier {
   }
 
   private recompute(): void {
-    if (!this.config.isActive()) {
-      this.blankAll();
-      return;
-    }
     const dropped = this.regroup();
     this.applyOpacities(this.measureOpacities());
     for (const element of dropped) element.style.opacity = '';

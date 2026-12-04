@@ -3,10 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { elementScrollHost } from '../../../../testing/scroll-testing';
 import { LanguageService } from '../../../core/i18n/language.service';
-import { ReadingFocusService } from '../../../core/preferences/reading-focus.service';
 import { articleHost } from '../../../../testing/article-host-testing';
-import { LayoutService } from '../../layout.service';
 import { ReadingFocusApplier, type ReadingFocusConfig } from './reading-focus-applier';
+import { ReadingFocusGate } from './reading-focus-gate.service';
 import { ReadingScope, type TrailingPart } from './reading-scope.service';
 import {
   MockResizeObserver,
@@ -16,7 +15,6 @@ import {
 jest.mock('./reading-focus-applier', () => ({
   ReadingFocusApplier: jest.fn().mockImplementation(() => ({
     refresh: jest.fn(),
-    clear: jest.fn(),
     destroy: jest.fn(),
   })),
 }));
@@ -73,19 +71,16 @@ function focusBlocks(): HTMLElement[] {
 }
 
 describe('ReadingScope', () => {
-  const focusEnabled = signal(true);
-  const wide = signal(false);
+  const active = signal(true);
 
   beforeEach(() => {
     jest.mocked(ReadingFocusApplier).mockClear();
-    focusEnabled.set(true);
-    wide.set(false);
+    active.set(true);
     installMockResizeObserver();
     TestBed.configureTestingModule({
       providers: [
         ReadingScope,
-        { provide: ReadingFocusService, useValue: { enabled: focusEnabled } },
-        { provide: LayoutService, useValue: { isWide: wide } },
+        { provide: ReadingFocusGate, useValue: { active } },
         { provide: LanguageService, useValue: { lang: signal('en') } },
       ],
     });
@@ -173,41 +168,9 @@ describe('ReadingScope', () => {
   });
 
   it('builds no reading-focus applier while reading focus is off', () => {
-    focusEnabled.set(false);
+    active.set(false);
     connectScope({ content: partEndingAt(400) });
 
     expect(ReadingFocusApplier).not.toHaveBeenCalled();
-  });
-
-  it('builds no reading-focus applier on a wide screen', () => {
-    wide.set(true);
-    connectScope({ content: partEndingAt(400) });
-
-    expect(ReadingFocusApplier).not.toHaveBeenCalled();
-  });
-
-  it('clears and drops the applier when reading focus is switched off', () => {
-    connectScope({ content: partEndingAt(400) });
-    const applier = jest.mocked(ReadingFocusApplier).mock.results.at(-1)!.value as {
-      clear: jest.Mock;
-      destroy: jest.Mock;
-    };
-
-    focusEnabled.set(false);
-    TestBed.tick();
-
-    expect(applier.clear).toHaveBeenCalled();
-    expect(applier.destroy).toHaveBeenCalled();
-    expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
-  });
-
-  it('builds the applier when reading focus is switched on', () => {
-    focusEnabled.set(false);
-    connectScope({ content: partEndingAt(400) });
-
-    focusEnabled.set(true);
-    TestBed.tick();
-
-    expect(ReadingFocusApplier).toHaveBeenCalledTimes(1);
   });
 });

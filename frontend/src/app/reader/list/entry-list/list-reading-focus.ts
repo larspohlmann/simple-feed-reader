@@ -1,9 +1,7 @@
-import { DestroyRef, NgZone, Signal, computed, effect, inject } from '@angular/core';
+import { NgZone, Signal, effect, inject } from '@angular/core';
 import { LIST_FOCUS_CURVE } from '../../article/reading/reading-focus';
-import { ReadingFocusApplier } from '../../article/reading/reading-focus-applier';
-import { ReadingFocusService } from '../../../core/preferences/reading-focus.service';
+import { bindReadingFocus } from '../../article/reading/reading-focus-binding';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { LayoutService } from '../../layout.service';
 import { ListItem } from '../../state/list-item';
 import { Selection } from '../../query/query';
 
@@ -12,40 +10,28 @@ export interface ListReadingFocusOptions {
   readonly rendered: Signal<ListItem[]>;
   readonly items: Signal<ListItem[]>;
   readonly selection: Signal<Selection>;
-  readonly reduceMotion: boolean;
 }
 
 /** Binds the reading-focus dimming to the list scroller. Built in a field
  *  initializer, so its effects are created there. */
 export class ListReadingFocus {
-  private readonly readingFocus = inject(ReadingFocusService);
-  private readonly screen = inject(LayoutService);
   private readonly zone = inject(NgZone);
-  private applier?: ReadingFocusApplier;
-  private readonly active = computed(
-    () => this.readingFocus.enabled() && !this.screen.isWide() && !this.options.reduceMotion,
-  );
 
   // (Re)build the applier when the scroller element appears or swaps (skeleton ->
   // list, list <-> magazine). Its constructor runs the first pass and starts
   // observing; nothing here enumerates the causes of a later geometry change.
-  private readonly _bindReadingFocus = effect(() => {
+  private readonly focus = bindReadingFocus(() => {
     const scroller = this.options.scroller();
-    const active = this.active();
-    if (!active) this.applier?.clear();
-    this.applier?.destroy();
-    this.applier = undefined;
-    if (!scroller || !active) return;
-    this.applier = new ReadingFocusApplier({
+    if (!scroller) return undefined;
+    return {
       scroller,
       blocks: () =>
         (Array.from(scroller.content.children) as HTMLElement[]).filter(
           (child) => !child.classList.contains('foot'),
         ),
       curve: LIST_FOCUS_CURVE,
-      isActive: this.active,
       runOutsideZone: (run) => this.zone.runOutsideAngular(run),
-    });
+    };
   });
 
   // The input with no geometric signature: the rendered set (a load, a view
@@ -54,10 +40,8 @@ export class ListReadingFocus {
   private readonly _pushReadingFocus = effect(() => {
     const rendered = this.options.rendered();
     this.options.selection();
-    if (rendered === this.options.items()) this.applier?.refresh();
+    if (rendered === this.options.items()) this.focus.refresh();
   });
 
-  constructor(private readonly options: ListReadingFocusOptions) {
-    inject(DestroyRef).onDestroy(() => this.applier?.destroy());
-  }
+  constructor(private readonly options: ListReadingFocusOptions) {}
 }

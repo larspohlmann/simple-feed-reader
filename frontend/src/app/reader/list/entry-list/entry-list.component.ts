@@ -266,7 +266,6 @@ export class EntryListComponent {
     rendered: this.content.rendered,
     items: this.items,
     selection: this.selection,
-    reduceMotion: this.reduceMotion,
   });
 
   readonly pull = new PullToRefresh({

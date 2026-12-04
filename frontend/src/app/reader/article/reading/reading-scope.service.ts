@@ -12,12 +12,9 @@ import {
 } from '@angular/core';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { LanguageService } from '../../../core/i18n/language.service';
-import { ReadingFocusService } from '../../../core/preferences/reading-focus.service';
-import { LayoutService } from '../../layout.service';
 import { ARTICLE_FOCUS_CURVE, needsReadingTail, readingBlocks } from './reading-focus';
-import { ReadingFocusApplier } from './reading-focus-applier';
+import { type ReadingFocusBinding, bindReadingFocus } from './reading-focus-binding';
 import { sectionedUnits } from './reading-sections';
-import { prefersReducedMotion } from '../../../core/reduced-motion';
 
 type ElementQuery = Signal<ElementRef<HTMLElement> | undefined>;
 
@@ -46,21 +43,13 @@ function isPresent(element: HTMLElement | undefined): element is HTMLElement {
  *  its own effect order. */
 @Injectable()
 export class ReadingScope {
-  private readonly readingFocus = inject(ReadingFocusService);
-  private readonly screen = inject(LayoutService);
   private readonly language = inject(LanguageService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-  // Reading-focus: the paragraphs in the reading band stay fully opaque
-  // while the rest dims.
-  private readonly reduceMotion = prefersReducedMotion();
-  private readonly focusActive = computed(
-    () => this.readingFocus.enabled() && !this.screen.isWide() && !this.reduceMotion,
-  );
   private scroller: Signal<ScrollHost | undefined> = signal(undefined);
   private content: ElementQuery = signal(undefined);
   private trailing: Signal<readonly TrailingPart[]> = signal([]);
-  private applier?: ReadingFocusApplier;
+  private focus?: ReadingFocusBinding;
   private scopeObserver?: ResizeObserver;
 
   // The tail keys on what is on screen; the progress rail also counts what is still on the way.
@@ -74,10 +63,7 @@ export class ReadingScope {
   readonly hasTail = computed(() => needsReadingTail(this.readingBottom(), this.viewportHeight()));
 
   constructor() {
-    this.destroyRef.onDestroy(() => {
-      this.scopeObserver?.disconnect();
-      this.applier?.destroy();
-    });
+    this.destroyRef.onDestroy(() => this.scopeObserver?.disconnect());
   }
 
   /** Bind the scope's parts, and create the focus effects. */
@@ -88,28 +74,20 @@ export class ReadingScope {
     const focusTrailing = computed(() => this.trailing().filter((part) => part.joinsFocus));
     // The applier is rebuilt whenever `content` itself is (re)created — per
     // article and on the reader/original swap — destroying the old one first.
-    effect(
-      () => {
-        const scroller = this.scroller();
-        const element = this.content()?.nativeElement;
-        const active = this.focusActive();
-        if (!active) this.applier?.clear();
-        this.applier?.destroy();
-        this.applier = undefined;
-        if (!scroller || !element || !active) return;
-        this.applier = new ReadingFocusApplier({
-          scroller,
-          blocks: () =>
-            [element, ...this.presentElements(focusTrailing())].flatMap((root) =>
-              readingBlocks(root),
-            ),
-          curve: ARTICLE_FOCUS_CURVE,
-          isActive: this.focusActive,
-          units: sectionedUnits(() => this.language.lang()),
-        });
-      },
-      { injector: this.injector },
-    );
+    this.focus = bindReadingFocus(() => {
+      const scroller = this.scroller();
+      const element = this.content()?.nativeElement;
+      if (!scroller || !element) return undefined;
+      return {
+        scroller,
+        blocks: () =>
+          [element, ...this.presentElements(focusTrailing())].flatMap((root) =>
+            readingBlocks(root),
+          ),
+        curve: ARTICLE_FOCUS_CURVE,
+        units: sectionedUnits(() => this.language.lang()),
+      };
+    }, this.injector);
   }
 
   /** Re-measure as the scope's size settles: a viewport resize, and any part
@@ -144,7 +122,7 @@ export class ReadingScope {
 
   /** The content re-rendered: re-seat the focus and re-measure. */
   refresh(): void {
-    this.applier?.refresh();
+    this.focus?.refresh();
     this.measureScrollRange();
   }
 
