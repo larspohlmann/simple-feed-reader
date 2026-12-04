@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Social\Social;
 
 use App\Entity\Entry;
+use App\Entity\EntryGuid;
 use App\Enum\ShareKind;
 use App\Repository\ThreadChainRepository;
 use App\Service\Content\Comments\Model\EntryCommentModel;
@@ -54,9 +55,14 @@ final readonly class SelfThreadFolder
 
     private function findStored(Entry $root, string $url): ?Entry
     {
+        $feed = $root->getFeed();
+        $stored = $this->threadChains->findInFeedByGuidHash($feed, EntryGuid::hashGuid($url));
+        if ($stored !== null) {
+            return $stored;
+        }
         $urlHash = $this->entryUrlHash->hashEntryUrl($url, $url);
 
-        return $urlHash === null ? null : $this->threadChains->findInFeedByUrlHash($root->getFeed(), $urlHash);
+        return $urlHash === null ? null : $this->threadChains->findInFeedByUrlHash($feed, $urlHash);
     }
 
     private function createContinuation(Entry $root, Entry $parent, EntryCommentModel $reply): Entry

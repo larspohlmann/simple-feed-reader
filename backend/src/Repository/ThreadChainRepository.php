@@ -128,6 +128,22 @@ final readonly class ThreadChainRepository
         return $guidsByFeed;
     }
 
+    public function findInFeedByGuidHash(Feed $feed, string $guidHash): ?Entry
+    {
+        /** @var ?Entry $entry */
+        $entry = $this->entityManager->createQueryBuilder()
+            ->select('e')
+            ->from(Entry::class, 'e')
+            ->where('e.feed = :feed')
+            ->andWhere('e.guid.hash = :guidHash')
+            ->setParameter('feed', $feed)
+            ->setParameter('guidHash', $guidHash)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $entry;
+    }
+
     public function findInFeedByUrlHash(Feed $feed, string $urlHash): ?Entry
     {
         /** @var ?Entry $entry */

@@ -179,6 +179,7 @@ final readonly class PostEnricher
             $entry = $pending->getEntry();
             $post = $posts[$entry->getGuid()] ?? null;
             $outcome = $this->fillFrom($entry, $post);
+            $this->linkToParentPost($entry, $post);
             if ($outcome !== FillOutcome::Unfilled && $entry->getParent() === null) {
                 $filled[] = $entry;
             }
@@ -188,19 +189,23 @@ final readonly class PostEnricher
         return $filled;
     }
 
-    /** A reply is linked once its share kind is settled, so its card can raise its thread's root. */
     private function fillFrom(Entry $entry, ?JsonNodeModel $post): FillOutcome
     {
         $outcome = $post === null ? FillOutcome::Unfilled : $this->filled($entry, $post);
         if ($outcome === FillOutcome::Unfilled) {
             $entry->setShareKind(null);
         }
-        $parent = $post === null ? null : BlueskyPostView::parseParentUrl($post);
-        if ($parent !== null) {
-            $this->threadParents->linkToParent($entry, $parent);
-        }
 
         return $outcome;
+    }
+
+    /** Called once the entry's share kind is settled, so a linked reply's card can raise its thread's root. */
+    private function linkToParentPost(Entry $entry, ?JsonNodeModel $post): void
+    {
+        $parentUrl = $post === null ? null : BlueskyPostView::parseParentUrl($post);
+        if ($parentUrl !== null) {
+            $this->threadParents->linkToParent($entry, $parentUrl);
+        }
     }
 
     private function handOnOrDrop(ShareEnrichment $pending, ?JsonNodeModel $post, FillOutcome $outcome): void

@@ -152,6 +152,22 @@ final class SelfThreadFolderTest extends DbTestCase
         self::assertSame(3, $this->entryCount());
     }
 
+    public function testAStoredReplyWithoutAUrlHashIsFoundByItsGuid(): void
+    {
+        $root = $this->root();
+        $at = new \DateTimeImmutable('2026-10-10 08:00:00');
+        $stored = new Entry($this->feed(), self::AUTHOR . '/2', null, 'Post', $at, $at);
+        $stored->setAuthor(new EntryAuthor('A', self::AUTHOR));
+        $this->entityManager->persist($stored);
+        $this->entityManager->flush();
+
+        $this->folder()->fold($root, self::chain(self::reply('2', '<p>one</p>')));
+        $this->entityManager->flush();
+
+        self::assertSame($root, $stored->getParent());
+        self::assertSame(2, $this->entryCount());
+    }
+
     public function testFoldingTheSameThreadAgainStoresNothingNew(): void
     {
         $root = $this->root();
