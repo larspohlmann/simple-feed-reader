@@ -64,14 +64,14 @@ final class BlueskyTimelinePage
         $reply = $item->node('reply');
 
         return null !== $author
-            && self::REPOST !== $item->node('reason')->type()
+            && !self::isRepost($item)
             && $author === $reply->node('parent')->node('author')->string('did')
             && $author === $reply->node('root')->node('author')->string('did');
     }
 
     private static function isAuthorsOwn(JsonNodeModel $item, string $authorDid): bool
     {
-        if (self::REPOST === $item->node('reason')->type()) {
+        if (self::isRepost($item)) {
             return false;
         }
 
@@ -82,7 +82,7 @@ final class BlueskyTimelinePage
     /** A reply is listed alone, so it is kept only when it answers the account or continues its author's thread. */
     private static function isShown(JsonNodeModel $item, string $accountDid): bool
     {
-        if (!$item->has('reply') || self::REPOST === $item->node('reason')->type()) {
+        if (!$item->has('reply') || self::isRepost($item)) {
             return true;
         }
 
@@ -108,7 +108,7 @@ final class BlueskyTimelinePage
             headline: EntryTitle::buildHeadline(null, $text),
             author: BlueskyAuthor::name($author),
             summary: null,
-            contentHtml: self::withRepostAttribution($text, $item->node('reason')),
+            contentHtml: self::withRepostAttribution($text, $item),
             publishedAt: DateParser::parse(self::resolvePostedAt($item)),
             authorUrl: BlueskyAuthor::profile($author),
             authorAvatarUrl: BlueskyAuthor::avatar($author),
@@ -121,7 +121,7 @@ final class BlueskyTimelinePage
     /** A repost names no parent, so it stays listed apart from the thread it reposts. */
     private static function parseParentUrl(JsonNodeModel $item): ?string
     {
-        if (self::REPOST === $item->node('reason')->type()) {
+        if (self::isRepost($item)) {
             return null;
         }
 
@@ -131,21 +131,20 @@ final class BlueskyTimelinePage
     /** A repost lands in the timeline when it was reposted, not when the original was written. */
     private static function resolvePostedAt(JsonNodeModel $item): ?string
     {
-        $reason = $item->node('reason');
-        if (self::REPOST === $reason->type()) {
-            return $reason->string('indexedAt');
+        if (self::isRepost($item)) {
+            return $item->node('reason')->string('indexedAt');
         }
         $post = $item->node('post');
 
         return $post->node('record')->string('createdAt') ?? $post->string('indexedAt');
     }
 
-    private static function withRepostAttribution(?string $html, JsonNodeModel $reason): ?string
+    private static function withRepostAttribution(?string $html, JsonNodeModel $item): ?string
     {
-        if (self::REPOST !== $reason->type()) {
+        if (!self::isRepost($item)) {
             return $html;
         }
-        $reposter = $reason->node('by');
+        $reposter = $item->node('reason')->node('by');
 
         $attribution = ShareAttribution::line(
             'Reposted by',
@@ -154,6 +153,11 @@ final class BlueskyTimelinePage
         );
 
         return ($html ?? '') . $attribution;
+    }
+
+    private static function isRepost(JsonNodeModel $item): bool
+    {
+        return self::REPOST === $item->node('reason')->type();
     }
 
     private function __construct()
