@@ -27,6 +27,14 @@ and a poster each) are a screen recording, not screenshots.
 writes the scene start times into the page's scene list
 ([its README](../../frontend/scripts/screenshots/README.md#tour-video)).
 
+## The font has one source
+
+The page is set in Inrond Soft, the app's Graphite font. `fonts/` holds symlinks to
+the app's files in `frontend/public/fonts/` (the six `inrond-soft-*.woff2` and
+`OFL-inrond.txt`), which `cp -RL` turns into real files at deploy time like the
+screenshots. `base.css` declares them, both pages preload the Latin roman file, and
+the footer credits the typeface.
+
 ## The changelog page has one source
 
 `changelog.html` is not in this folder: the deploy generates it from
