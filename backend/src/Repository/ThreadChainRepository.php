@@ -6,13 +6,47 @@ namespace App\Repository;
 
 use App\Entity\Entry;
 use App\Entity\Feed;
+use App\Service\Social\Social\Model\SelfReplyChainModel;
+use App\Service\Social\Social\Model\ThreadPostModel;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** A thread's parent links: a root's continuations have to go before it, MySQL cascades no deeper than 15 levels. */
 final readonly class ThreadChainRepository
 {
-    public function __construct(private EntityManagerInterface $entityManager, private RowIds $rowIds)
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private RowIds $rowIds,
+        private LinkCardRepository $linkCards,
+    ) {
+    }
+
+    /**
+     * @param list<int> $rootIds
+     *
+     * @return array<int, list<ThreadPostModel>> by root id, only roots with a chain: each level's oldest child
+     */
+    public function findChainsByRootIds(array $rootIds): array
     {
+        $chains = $this->findOldestChildChains($rootIds);
+        $continuationIds = array_map(
+            static fn (Entry $continuation): int => $continuation->requireId(),
+            array_merge(...array_values($chains)),
+        );
+        $cards = $this->linkCards->contentsByEntryIds($continuationIds);
+
+        return array_map(
+            static fn (array $chain): array => array_map(
+                static fn (Entry $continuation): ThreadPostModel => new ThreadPostModel(
+                    $continuation->getUrl(),
+                    $continuation->getPublishedAt(),
+                    $continuation->getText()->getContentHtml() ?? '',
+                    $continuation->getMedia(),
+                    $cards[$continuation->requireId()][0] ?? null,
+                ),
+                $chain,
+            ),
+            $chains,
+        );
     }
 
     /**
@@ -89,6 +123,54 @@ final readonly class ThreadChainRepository
             ->getOneOrNullResult();
 
         return $parent;
+    }
+
+    /**
+     * @param list<int> $rootIds
+     *
+     * @return array<int, list<Entry>> by root id
+     */
+    private function findOldestChildChains(array $rootIds): array
+    {
+        $rootIdsByTipId = array_combine($rootIds, $rootIds);
+        $chains = [];
+        for ($depth = 0; $depth < SelfReplyChainModel::MAX_REPLIES && [] !== $rootIdsByTipId; ++$depth) {
+            $nextRootIdsByTipId = [];
+            foreach ($this->findOldestChildByParentId(array_keys($rootIdsByTipId)) as $parentId => $child) {
+                $rootId = $rootIdsByTipId[$parentId];
+                $chains[$rootId][] = $child;
+                $nextRootIdsByTipId[$child->requireId()] = $rootId;
+            }
+            $rootIdsByTipId = $nextRootIdsByTipId;
+        }
+
+        return $chains;
+    }
+
+    /**
+     * @param list<int> $parentIds
+     *
+     * @return array<int, Entry> by parent id, the child published first, then the lowest id
+     */
+    private function findOldestChildByParentId(array $parentIds): array
+    {
+        /** @var list<array{0: Entry, parentId: int|string}> $rows */
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('e', 'IDENTITY(e.parent) AS parentId')
+            ->from(Entry::class, 'e')
+            ->where('e.parent IN (:parents)')
+            ->orderBy('e.dates.publishedAt', 'ASC')
+            ->addOrderBy('e.id', 'ASC')
+            ->setParameter('parents', $parentIds)
+            ->getQuery()
+            ->getResult();
+
+        $oldest = [];
+        foreach ($rows as $row) {
+            $oldest[(int) $row['parentId']] ??= $row[0];
+        }
+
+        return $oldest;
     }
 
     /**

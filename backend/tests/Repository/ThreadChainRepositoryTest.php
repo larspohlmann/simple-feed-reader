@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
-use App\Repository\RowIds;
+use App\Entity\EntryMedium;
+use App\Entity\EntryText;
+use App\Entity\LinkCardContent;
+use App\Repository\LinkCardRepository;
 use App\Repository\ThreadChainRepository;
+use App\Service\Social\Social\Model\ThreadPostModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\SharedLinks;
 use App\Tests\Support\StoresThreads;
+use App\Tests\Support\ThreadChains;
 
 final class ThreadChainRepositoryTest extends DbTestCase
 {
@@ -63,9 +69,103 @@ final class ThreadChainRepositoryTest extends DbTestCase
         );
     }
 
+    public function testAChainReadsOldestChildPerLevel(): void
+    {
+        $feed = $this->persistFeed();
+        $root = $this->persistEntry($feed, 'Thread root');
+        $newer = $this->persistContinuation($root, 'https://x.test/b1', '2026-11-29 11:00:00');
+        $older = $this->persistContinuation($root, 'https://x.test/c1', '2026-11-29 10:30:00');
+        $this->persistContinuation($older, 'https://x.test/c2', '2026-11-29 12:00:00');
+        $this->persistContinuation($newer, 'https://x.test/b2', '2026-11-29 11:30:00');
+
+        $chains = $this->repository()->findChainsByRootIds([$root->requireId()]);
+
+        self::assertSame([$root->requireId()], array_keys($chains));
+        self::assertSame(['https://x.test/c1', 'https://x.test/c2'], self::urlsOf($chains[$root->requireId()]));
+    }
+
+    public function testTheChainStopsAtFourRows(): void
+    {
+        [$root] = $this->persistThread($this->persistFeed(), 6);
+
+        $chains = $this->repository()->findChainsByRootIds([$root->requireId()]);
+
+        self::assertCount(4, $chains[$root->requireId()]);
+    }
+
+    public function testEachRowCarriesItsOwnCard(): void
+    {
+        [$root, $chain] = $this->persistThread($this->persistFeed(), 2);
+        $this->linkCards()->append(
+            $chain[0],
+            [SharedLinks::of($this->entityManager, new LinkCardContent('https://card.test/', 'C', null, null, 'S'))],
+        );
+        $this->entityManager->flush();
+
+        $rows = $this->repository()->findChainsByRootIds([$root->requireId()])[$root->requireId()];
+
+        self::assertSame('https://card.test/', $rows[0]->linkCard?->url);
+        self::assertNull($rows[1]->linkCard);
+    }
+
+    public function testARowCarriesUrlDateHtmlAndMedia(): void
+    {
+        $root = $this->persistEntry($this->persistFeed(), 'Thread root');
+        $continuation = $this->persistContinuation($root, 'https://x.test/c1', '2026-11-29 10:30:00');
+        $continuation->recordText(new EntryText(null, '<p>Second</p>'));
+        $continuation->setMedia([new EntryMedium('https://x.test/c1.jpg', 'image', 640, 480)], []);
+        $this->entityManager->flush();
+
+        $row = $this->repository()->findChainsByRootIds([$root->requireId()])[$root->requireId()][0];
+
+        self::assertSame('https://x.test/c1', $row->url);
+        self::assertEquals(new \DateTimeImmutable('2026-11-29 10:30:00'), $row->publishedAt);
+        self::assertSame('<p>Second</p>', $row->html);
+        self::assertEquals([new EntryMedium('https://x.test/c1.jpg', 'image', 640, 480)], $row->media);
+        self::assertNull($row->linkCard);
+    }
+
+    public function testARootWithoutContinuationsHasNoChain(): void
+    {
+        $root = $this->persistEntry($this->persistFeed(), 'Lone post');
+
+        self::assertSame([], $this->repository()->findChainsByRootIds([$root->requireId()]));
+        self::assertSame([], $this->repository()->findChainsByRootIds([]));
+    }
+
     private function repository(): ThreadChainRepository
     {
-        return new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager));
+        return ThreadChains::repository($this->entityManager);
+    }
+
+    private function linkCards(): LinkCardRepository
+    {
+        $repository = self::getContainer()->get(LinkCardRepository::class);
+        self::assertInstanceOf(LinkCardRepository::class, $repository);
+
+        return $repository;
+    }
+
+    private function persistContinuation(Entry $parent, string $url, string $publishedAt): Entry
+    {
+        $published = new \DateTimeImmutable($publishedAt);
+        $continuation = new Entry($parent->getFeed(), $url, $url, $url, $published, $published);
+        $continuation->setPublishedAt($published);
+        $continuation->setParent($parent);
+        $this->entityManager->persist($continuation);
+        $this->entityManager->flush();
+
+        return $continuation;
+    }
+
+    /**
+     * @param list<ThreadPostModel> $rows
+     *
+     * @return list<?string>
+     */
+    private static function urlsOf(array $rows): array
+    {
+        return array_map(static fn (ThreadPostModel $row): ?string => $row->url, $rows);
     }
 
     /**

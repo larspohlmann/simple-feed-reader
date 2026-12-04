@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Repository\PostRemovalRepository;
-use App\Repository\RowIds;
-use App\Repository\ThreadChainRepository;
 use App\Service\Social\Social\ConfirmedDeletion;
 use App\Service\Social\Social\DeletedPostTombstones;
 use App\Service\Social\Social\HomeServerCheck\HomeServerCheckInterface;
@@ -25,7 +23,7 @@ final class ConfirmedDeletions
         HomeServerCheckInterface $homeServer,
     ): ConfirmedDeletion {
         $askHomeServer = static fn (): HomeServerCheckInterface => $homeServer;
-        $threadChains = new ThreadChainRepository($entityManager, new RowIds($entityManager));
+        $threadChains = ThreadChains::repository($entityManager);
 
         return new ConfirmedDeletion(
             new LocalPostRemoval(

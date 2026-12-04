@@ -11,7 +11,6 @@ use App\Entity\Feed;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
 use App\Repository\PostRemovalRepository;
-use App\Repository\RowIds;
 use App\Repository\ThreadChainRepository;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Social\Social\DeletedPostTombstones;
@@ -23,6 +22,7 @@ use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialRuleWiring;
+use App\Tests\Support\ThreadChains;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 
@@ -182,7 +182,7 @@ final class LocalPostRemovalTest extends DbTestCase
 
     private function threadChains(): ThreadChainRepository
     {
-        return new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager));
+        return ThreadChains::repository($this->entityManager);
     }
 
     private function feed(string $url, string $sourceFormat = SourceFormat::XML): Feed

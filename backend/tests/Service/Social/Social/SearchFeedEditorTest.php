@@ -14,9 +14,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\SocialFeedKind;
 use App\Repository\RetentionRepository;
-use App\Repository\RowIds;
 use App\Repository\SubscriptionDisplayTitle;
-use App\Repository\ThreadChainRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
 use App\Service\Social\Social\Exception\NotASearchFeedException;
@@ -31,6 +29,7 @@ use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\SocialRuleWiring;
 use App\Tests\Support\StateMarks;
+use App\Tests\Support\ThreadChains;
 use App\Tests\Support\UserFactory;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -277,7 +276,7 @@ final class SearchFeedEditorTest extends DbTestCase
             SocialFeeds::repository($this->entityManager),
             new RetentionRepository(
                 $this->entityManager,
-                new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+                ThreadChains::repository($this->entityManager),
             ),
             EntryIndexers::with($this->indexWriter),
             $this->entityManager,

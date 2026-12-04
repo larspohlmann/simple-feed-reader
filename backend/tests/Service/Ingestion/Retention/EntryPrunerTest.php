@@ -25,8 +25,6 @@ use App\Enum\RecommendationEngineKind;
 use App\Enum\SourceFormat;
 use App\Enum\VoteScore;
 use App\Repository\RetentionRepository;
-use App\Repository\RowIds;
-use App\Repository\ThreadChainRepository;
 use App\Service\Ingestion\Retention\EntryPruner;
 use App\Service\Ingestion\Retention\RetentionSettings;
 use App\Service\Library\Search\EntryIndexer;
@@ -39,6 +37,7 @@ use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\StateMarks;
+use App\Tests\Support\ThreadChains;
 use Symfony\Component\Clock\MockClock;
 
 final class EntryPrunerTest extends DbTestCase
@@ -95,7 +94,7 @@ final class EntryPrunerTest extends DbTestCase
     {
         return new RetentionRepository(
             $this->entityManager,
-            new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+            ThreadChains::repository($this->entityManager),
         );
     }
 

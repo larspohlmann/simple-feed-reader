@@ -12,9 +12,7 @@ use App\Entity\ThreadPost;
 use App\Entity\ThreadPostContent;
 use App\Entity\User;
 use App\Repository\PostRemovalRepository;
-use App\Repository\RowIds;
 use App\Repository\SocialAccountRepository;
-use App\Repository\ThreadChainRepository;
 use App\Repository\ThreadPostRepository;
 use App\Service\Social\Social\ActingAccountGuard;
 use App\Service\Social\Social\DeletedPostTombstones;
@@ -34,6 +32,7 @@ use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\SocialRuleWiring;
+use App\Tests\Support\ThreadChains;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -190,7 +189,7 @@ final class OwnPostDeletionTest extends DbTestCase
 
     private function deletion(): OwnPostDeletion
     {
-        $threadChains = new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager));
+        $threadChains = ThreadChains::repository($this->entityManager);
         /** @var SocialAccountRepository $accounts */
         $accounts = $this->entityManager->getRepository(SocialAccount::class);
         /** @var ThreadPostRepository $threadPosts */

@@ -6,10 +6,9 @@ namespace App\Tests\Repository;
 
 use App\Entity\Entry;
 use App\Repository\PostRemovalRepository;
-use App\Repository\RowIds;
-use App\Repository\ThreadChainRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\StoresThreads;
+use App\Tests\Support\ThreadChains;
 
 final class PostRemovalRepositoryTest extends DbTestCase
 {
@@ -45,7 +44,7 @@ final class PostRemovalRepositoryTest extends DbTestCase
     {
         return new PostRemovalRepository(
             $this->entityManager,
-            new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+            ThreadChains::repository($this->entityManager),
         );
     }
 }

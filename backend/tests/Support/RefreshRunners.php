@@ -9,8 +9,6 @@ use App\Entity\RetentionSetting;
 use App\Repository\FeedRepository;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\RetentionRepository;
-use App\Repository\RowIds;
-use App\Repository\ThreadChainRepository;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Service\Ingestion\Parser\Factory\FeedParserFactory;
 use App\Service\Ingestion\Parser\FeedParser;
@@ -195,7 +193,7 @@ final readonly class RefreshRunners
             new RefreshHousekeeping(
                 new OrphanedFeedReclaimer(new OrphanedFeedRepository(
                     $this->entityManager,
-                    new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+                    ThreadChains::repository($this->entityManager),
                 )),
                 $this->pruner($retentionSettings, $indexer),
                 new SubscriptionHistoryWiring($this->entityManager, $retentionSettings, $this->clock)->recorder(),
@@ -212,7 +210,7 @@ final readonly class RefreshRunners
     {
         $retention = new RetentionRepository(
             $this->entityManager,
-            new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+            ThreadChains::repository($this->entityManager),
         );
         if ($this->maxEntriesPerFeed === null) {
             return new EntryPruner(

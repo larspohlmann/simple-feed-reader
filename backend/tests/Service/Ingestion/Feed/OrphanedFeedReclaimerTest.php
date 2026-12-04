@@ -9,12 +9,11 @@ use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\OrphanedFeedRepository;
-use App\Repository\RowIds;
-use App\Repository\ThreadChainRepository;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\StoresThreads;
+use App\Tests\Support\ThreadChains;
 
 final class OrphanedFeedReclaimerTest extends DbTestCase
 {
@@ -31,7 +30,7 @@ final class OrphanedFeedReclaimerTest extends DbTestCase
 
         $this->reclaimer = new OrphanedFeedReclaimer(new OrphanedFeedRepository(
             $this->entityManager,
-            new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+            ThreadChains::repository($this->entityManager),
         ));
     }
 

@@ -24,8 +24,6 @@ use App\Entity\ShareEnrichment;
 use App\Entity\SocialAccount;
 use App\Entity\SocialLike;
 use App\Entity\Subscription;
-use App\Entity\ThreadPost;
-use App\Entity\ThreadPostContent;
 use App\Entity\User;
 use App\Enum\CommentsLoad;
 use App\Enum\FeedPlatform;
@@ -97,23 +95,26 @@ final class EntryListRowEnricherTest extends DbTestCase
         self::assertSame(['https://a.test/', 'https://b.test/'], $this->urlsOf($enrichment->linkCards));
     }
 
-    public function testARowGainsItsThreadPostsWithTheirCardsAndKeepsRootCardsApart(): void
+    public function testARootGainsItsChainAndARootWithoutOneGainsNone(): void
     {
-        $entry = $this->entry('threaded');
-        $this->card($entry, 0, 'https://root.test/');
-        $reply = new ThreadPost($entry, 1, new ThreadPostContent('https://x/1', null, '<p>one</p>', []));
-        $this->entityManager->persist($reply);
-        $this->linkCards()->appendToThreadPost(
-            $reply,
-            SharedLinks::of($this->entityManager, new LinkCardContent('https://reply.test/', 'R', null, null, 'S')),
+        $threaded = $this->entry('threaded');
+        $this->card($threaded, 0, 'https://root.test/');
+        $continuation = $this->entry('continuation');
+        $continuation->setParent($threaded);
+        $this->linkCards()->append(
+            $continuation,
+            [SharedLinks::of($this->entityManager, new LinkCardContent('https://reply.test/', 'R', null, null, 'S'))],
         );
         $this->entityManager->flush();
+        $lone = $this->entry('lone');
 
-        $enrichment = $this->enrich([$this->row($entry)])[0]->enrichment;
+        $rows = $this->enrich([$this->row($threaded), $this->row($lone)]);
 
-        self::assertSame(['https://root.test/'], $this->urlsOf($enrichment->linkCards));
-        self::assertCount(1, $enrichment->threadPosts);
-        self::assertSame('https://reply.test/', $enrichment->threadPosts[0]->linkCard?->url);
+        self::assertSame(['https://root.test/'], $this->urlsOf($rows[0]->enrichment->linkCards));
+        self::assertCount(1, $rows[0]->enrichment->threadPosts);
+        self::assertSame('https://x.test/continuation', $rows[0]->enrichment->threadPosts[0]->url);
+        self::assertSame('https://reply.test/', $rows[0]->enrichment->threadPosts[0]->linkCard?->url);
+        self::assertSame([], $rows[1]->enrichment->threadPosts);
     }
 
     private function linkCards(): LinkCardRepository
@@ -269,7 +270,7 @@ final class EntryListRowEnricherTest extends DbTestCase
             'entry_label',
             'saved_search_entry',
             'link_card',
-            'thread_post',
+            'entry',
             'share_enrichment',
             'saved_entry_origin',
             'social_account',

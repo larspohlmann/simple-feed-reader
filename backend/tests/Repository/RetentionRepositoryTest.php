@@ -10,11 +10,10 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\User;
 use App\Repository\RetentionRepository;
-use App\Repository\RowIds;
-use App\Repository\ThreadChainRepository;
 use App\Tests\DbTestCase;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\StoresThreads;
+use App\Tests\Support\ThreadChains;
 use App\Tests\Support\UserFactory;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -118,7 +117,7 @@ final class RetentionRepositoryTest extends DbTestCase
     {
         return new RetentionRepository(
             $this->entityManager,
-            new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+            ThreadChains::repository($this->entityManager),
         );
     }
 

@@ -14,8 +14,6 @@ use App\Entity\Tag;
 use App\Enum\SourceFormat;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\ReadingSettingsRepository;
-use App\Repository\RowIds;
-use App\Repository\ThreadChainRepository;
 use App\Service\Ingestion\Feed\Factory\FeedFactory;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
@@ -50,6 +48,7 @@ use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\RecordingFeedDiscovery;
 use App\Tests\Support\RecordingSubscribeRoute;
 use App\Tests\Support\StoredUserSettings;
+use App\Tests\Support\ThreadChains;
 use App\Tests\Support\ThrottledFeedDiscovery;
 use App\Tests\Support\UserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -129,7 +128,7 @@ final class SubscriptionServiceTest extends DbTestCase
             ),
             new OrphanedFeedReclaimer(new OrphanedFeedRepository(
                 $this->entityManager,
-                new ThreadChainRepository($this->entityManager, new RowIds($this->entityManager)),
+                ThreadChains::repository($this->entityManager),
             )),
             $this->savedPostRescue(),
             $this->entityManager,

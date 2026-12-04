@@ -6,10 +6,10 @@ namespace App\Service\Social\Social\Pass;
 
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Social\Social\Model\PlacedSelfReplyModel;
+use App\Service\Social\Social\Model\SelfReplyChainModel;
 use App\Service\Social\Social\Model\TimelineSelfReplyModel;
-use App\Service\Social\Social\SelfReplyChain;
 
-/** Puts a root's self-replies on its chain: one per position, the first SelfReplyChain::MAX_REPLIES placed. */
+/** Puts a root's self-replies on its chain: one per position, the first SelfReplyChainModel::MAX_REPLIES placed. */
 final class SelfThreadPlacement
 {
     /** @var array<int, true> */
@@ -85,7 +85,7 @@ final class SelfThreadPlacement
             return;
         }
         $this->taken[$position] = true;
-        if ($position <= SelfReplyChain::MAX_REPLIES) {
+        if ($position <= SelfReplyChainModel::MAX_REPLIES) {
             $this->placed[] = new PlacedSelfReplyModel($this->rootGuid, $position, $reply->post);
         }
     }
