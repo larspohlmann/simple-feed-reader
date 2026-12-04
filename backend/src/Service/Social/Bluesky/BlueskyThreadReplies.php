@@ -80,11 +80,6 @@ final readonly class BlueskyThreadReplies
         return $nodes;
     }
 
-    public function buildSelfReply(JsonNodeModel $post): EntryCommentModel
-    {
-        return $this->buildComment($post, self::parsePublishedAt($post), $post->node('author')->string('did'));
-    }
-
     public function buildPublishedReply(JsonNodeModel $post, ?string $entryPostAddress): EntryCommentModel
     {
         $entryAuthor = null === $entryPostAddress ? null : AtPostUri::parseAuthority($entryPostAddress);

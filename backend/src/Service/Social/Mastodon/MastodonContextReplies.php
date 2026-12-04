@@ -112,11 +112,6 @@ final readonly class MastodonContextReplies
         );
     }
 
-    public function buildSelfReply(JsonNodeModel $status): EntryCommentModel
-    {
-        return $this->buildComment($status, self::parsePublishedAt($status), true);
-    }
-
     public function buildPublishedReply(JsonNodeModel $status, ?string $entryPostAddress): EntryCommentModel
     {
         $entryAuthor = null === $entryPostAddress

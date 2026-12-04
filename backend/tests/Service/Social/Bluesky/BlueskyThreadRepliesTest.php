@@ -60,19 +60,6 @@ final class BlueskyThreadRepliesTest extends TestCase
         self::assertSame([self::WEB . 'did:plc:shown/post/reply'], self::urlsOf($this->replies($answer)));
     }
 
-    public function testASelfReplyRendersLikeItsThreadComment(): void
-    {
-        $contents = $this->fixture('Bluesky/self-thread-replies.json');
-        $thread = JsonNodeModel::fromValue(json_decode($contents, true))->node('thread');
-        $reader = new BlueskyThreadReplies(new PostEmbedRenderer(), SocialApiWiring::commentBodyRenderer());
-        $node = $reader->parseReplies($thread->node('post')->string('uri') ?? '', $contents)[0];
-
-        $selfReply = $reader->buildSelfReply($thread->nodes('replies')[0]->node('post'));
-
-        self::assertEquals($node->comment(), $selfReply);
-        self::assertTrue($selfReply->byEntryAuthor);
-    }
-
     public function testAPublishedReplyRendersLikeItsThreadComment(): void
     {
         $contents = $this->fixture('Bluesky/self-thread-replies.json');

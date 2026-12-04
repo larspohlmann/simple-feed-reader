@@ -7,8 +7,6 @@ namespace App\Service\Social\Social\ReplyThreadSource;
 use App\Entity\SocialAccount;
 use App\Service\Content\Comments\Exception\CommentsUnavailableException;
 use App\Service\Content\Comments\Model\CommentsAnswerModel;
-use App\Service\Content\Comments\Model\EntryCommentModel;
-use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Social\Social\Exception\SocialCredentialsRejectedException;
 use App\Service\Social\Social\Exception\SocialNetworkThrottledException;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
@@ -54,7 +52,4 @@ interface ReplyThreadSourceInterface
 
     /** The web address of the post the thread's post answers; null when it answers none. */
     public function parseParent(string $answer): ?string;
-
-    /** The author's own reply, from a timeline's post view, as a thread fold stores it. */
-    public function buildSelfReply(JsonNodeModel $post): EntryCommentModel;
 }

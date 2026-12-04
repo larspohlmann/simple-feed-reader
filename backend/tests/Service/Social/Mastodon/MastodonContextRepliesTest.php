@@ -34,18 +34,6 @@ final class MastodonContextRepliesTest extends TestCase
         self::assertSame([], $replies[1]->replies);
     }
 
-    public function testASelfReplyRendersLikeItsThreadComment(): void
-    {
-        $status = $this->contextStatus('201');
-        $reader = new MastodonContextReplies(SocialApiWiring::commentBodyRenderer());
-        $node = $this->replies()[0]->replies[0];
-
-        $selfReply = $reader->buildSelfReply($status);
-
-        self::assertEquals($node->comment(), $selfReply);
-        self::assertTrue($selfReply->byEntryAuthor);
-    }
-
     public function testAPublishedReplyRendersLikeItsThreadComment(): void
     {
         $reader = new MastodonContextReplies(SocialApiWiring::commentBodyRenderer());

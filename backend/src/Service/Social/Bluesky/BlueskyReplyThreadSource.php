@@ -7,7 +7,6 @@ namespace App\Service\Social\Bluesky;
 use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
 use App\Service\Content\Comments\Model\CommentsAnswerModel;
-use App\Service\Content\Comments\Model\EntryCommentModel;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Outbound\Fetch\Model\ApiResponseModel;
 use App\Service\Social\Bluesky\BlueskySessions;
@@ -65,11 +64,6 @@ final readonly class BlueskyReplyThreadSource implements ReplyThreadSourceInterf
     public function parseParent(string $answer): ?string
     {
         return $this->replies->parseParent($answer);
-    }
-
-    public function buildSelfReply(JsonNodeModel $post): EntryCommentModel
-    {
-        return $this->replies->buildSelfReply($post);
     }
 
     private static function isMissingPost(ApiResponseModel $answer): bool

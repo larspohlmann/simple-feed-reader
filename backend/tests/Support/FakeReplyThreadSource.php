@@ -6,10 +6,7 @@ namespace App\Tests\Support;
 
 use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
-use App\Service\Content\Comments\Model\CommentAuthorModel;
 use App\Service\Content\Comments\Model\CommentsAnswerModel;
-use App\Service\Content\Comments\Model\EntryCommentModel;
-use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Social\Social\Pass\ReplyNode;
 use App\Service\Social\Social\ReplyThreadSource\ReplyThreadSourceInterface;
 
@@ -147,16 +144,5 @@ final class FakeReplyThreadSource implements ReplyThreadSourceInterface
     public function parseParent(string $answer): ?string
     {
         return $this->parent;
-    }
-
-    public function buildSelfReply(JsonNodeModel $post): EntryCommentModel
-    {
-        return new EntryCommentModel(
-            new CommentAuthorModel('Fake'),
-            $post->string('uri'),
-            null,
-            '<p>' . $post->string('uri') . '</p>',
-            true,
-        );
     }
 }
