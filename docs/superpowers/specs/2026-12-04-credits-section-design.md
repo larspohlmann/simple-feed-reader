@@ -30,15 +30,15 @@ the people using the data can see.
 | Libraries | highlight.js | BSD-3-Clause | https://highlightjs.org |
 | Libraries | hls.js | Apache-2.0 | https://github.com/video-dev/hls.js |
 | Libraries | PhotoSwipe | MIT | https://photoswipe.com |
-| Fonts | Newsreader | OFL-1.1 | https://github.com/productiontype/Newsreader |
+| Fonts | Newsreader | OFL-1.1 | https://www.productiontype.com/family/newsreader |
 | Fonts | Inrond Soft | OFL-1.1 | https://inrond.hairlineui.com |
 | Icons | Material Symbols | Apache-2.0 | https://fonts.google.com/icons |
 | Icons | Simple Icons | CC0-1.0 | https://simpleicons.org |
-| Data | InfoBubble World RSS Database | ODbL-1.0 | https://github.com/infobubble/infobubble-support |
+| Data | InfoBubble World RSS Database | ODbL-1.0 | https://infobubble.github.io/infobubble-support/ |
 | Data | The GDELT Project | citation | https://www.gdeltproject.org |
 | Data | Tranco | citation | https://tranco-list.eu |
 | Data | Majestic Million | CC BY 3.0 | https://majestic.com/reports/majestic-million |
-| Data | Google Books Ngram | CC BY 3.0 | https://storage.googleapis.com/books/ngrams/books/datasetsv3.html |
+| Data | Google Books Ngram | CC BY 3.0 | https://books.google.com/ngrams |
 | Data | Snowball stopwords | BSD-3-Clause | https://snowballstem.org |
 
 Licences and links were checked against each package's manifest and the NOTICE/ABOUT/OFL files in

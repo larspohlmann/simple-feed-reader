@@ -38,7 +38,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
       {
         name: 'Newsreader',
         license: 'OFL-1.1',
-        url: 'https://github.com/productiontype/Newsreader',
+        url: 'https://www.productiontype.com/family/newsreader',
       },
       { name: 'Inrond Soft', license: 'OFL-1.1', url: 'https://inrond.hairlineui.com' },
     ],
@@ -58,7 +58,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
       {
         name: 'InfoBubble World RSS Database',
         license: 'ODbL-1.0',
-        url: 'https://github.com/infobubble/infobubble-support',
+        url: 'https://infobubble.github.io/infobubble-support/',
       },
       {
         name: 'The GDELT Project',
@@ -74,7 +74,7 @@ export const CREDIT_GROUPS: readonly CreditGroup[] = [
       {
         name: 'Google Books Ngram',
         license: 'CC BY 3.0',
-        url: 'https://storage.googleapis.com/books/ngrams/books/datasetsv3.html',
+        url: 'https://books.google.com/ngrams',
       },
       { name: 'Snowball stopwords', license: 'BSD-3-Clause', url: 'https://snowballstem.org' },
     ],
