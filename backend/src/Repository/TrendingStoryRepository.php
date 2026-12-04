@@ -206,10 +206,12 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             'SELECT shown.story_id, shown.entry_id, ' . LinkLandingSql::URL_HASH . ' AS url_hash'
             . ' FROM trending_story_entry shown'
             . ' JOIN feed shown_feed ON shown_feed.id = shown.feed_id'
+            . ' JOIN entry shown_entry ON shown_entry.id = shown.entry_id'
             . ' LEFT JOIN shared_link link ON link.id = shown.shared_link_id'
             . LinkLandingSql::JOIN
             . ' WHERE shown.story_id IN (:storyIds) AND ' . TrendingPlacementSql::buildPlacedCondition($window, 'shown')
-            . ' AND (shown_feed.network IS NULL OR shown.article_site IS NOT NULL)',
+            . ' AND (shown_feed.network IS NULL OR shown.article_site IS NOT NULL)'
+            . ' AND ' . ThreadRootSql::buildRootOnly('shown_entry'),
             ['storyIds' => $storyIds],
             ['storyIds' => ArrayParameterType::INTEGER],
         );
@@ -236,10 +238,11 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         /** @var list<int|string> $viewed */
         $viewed = $this->getEntityManager()->getConnection()->fetchFirstColumn(
             'SELECT DISTINCT opened.story_id FROM trending_story_entry opened'
+            . ' JOIN entry opened_entry ON opened_entry.id = opened.entry_id'
             . ' JOIN entry_state reading ON reading.entry_id = opened.entry_id'
             . ' AND reading.user_id = :user AND reading.is_viewed = 1'
-            . ' WHERE opened.story_id IN (:storyIds) AND '
-            . TrendingPlacementSql::buildPlacedCondition($window, 'opened'),
+            . ' WHERE opened.story_id IN (:storyIds) AND ' . ThreadRootSql::buildRootOnly('opened_entry')
+            . ' AND ' . TrendingPlacementSql::buildPlacedCondition($window, 'opened'),
             ['user' => $userId, 'storyIds' => $storyIds],
             ['user' => ParameterType::INTEGER, 'storyIds' => ArrayParameterType::INTEGER],
         );

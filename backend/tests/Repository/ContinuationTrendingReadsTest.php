@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
+use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\LinkCardContent;
 use App\Entity\TrendingStory;
@@ -182,6 +183,23 @@ final class ContinuationTrendingReadsTest extends DbTestCase
         self::assertEquals(
             [$delta->requireId() => new \DateTimeImmutable('2031-05-14 10:00:00')],
             $this->entries()->joinedAtByEntry($query, [$delta->requireId()]),
+        );
+    }
+
+    public function testAViewedContinuationMemberNeitherOpensNorShowsInItsStory(): void
+    {
+        $story = $this->persistStoryWithTheContinuation();
+        $state = new EntryState($this->reader, $this->gammaContinuation);
+        $state->markViewed(new \DateTimeImmutable(self::AT));
+        $this->entityManager->persist($state);
+        $this->entityManager->flush();
+        $storyIds = [$story->requireId()];
+        $readerId = $this->reader->requireId();
+
+        self::assertSame([], $this->stories()->viewedStoryIds($readerId, TrendingWindow::Day, $storyIds));
+        self::assertSame(
+            [$story->requireId() => $this->sortedIds([$this->alpha, $this->beta])],
+            $this->stories()->shownEntriesByStory(TrendingWindow::Day, $storyIds)->entryIdsByStory(),
         );
     }
 
