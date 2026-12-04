@@ -29,6 +29,12 @@ describe('CreditsSectionComponent', () => {
     }
   });
 
+  it('names each link for its project, not its licence', () => {
+    const names = CREDIT_GROUPS.flatMap((group) => group.credits.map((credit) => credit.name));
+
+    expect(links(mount()).map((link) => link.firstChild?.textContent?.trim())).toEqual(names);
+  });
+
   it('shows each credit with its licence', () => {
     const text = mount().textContent ?? '';
 

@@ -4,10 +4,11 @@
   @for (group of groups; track group.titleKey) {
     <app-settings-group [icon]="group.icon" [title]="group.titleKey | transloco">
       @for (credit of group.credits; track credit.name) {
-        <app-settings-row [title]="credit.name">
-          <a class="link" [href]="credit.url" target="_blank" rel="noopener noreferrer">
-            {{ credit.license }} <app-icon name="open_in_new" size="xs" />
+        <app-settings-row>
+          <a rowTitleTip class="link" [href]="credit.url" target="_blank" rel="noopener noreferrer">
+            {{ credit.name }} <app-icon name="open_in_new" size="xs" />
           </a>
+          <span class="license">{{ credit.license }}</span>
         </app-settings-row>
       }
     </app-settings-group>

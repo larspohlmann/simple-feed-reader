@@ -10,8 +10,8 @@ the people using the data can see.
 
 - A new **Credits** section in the user (`general`) settings group, at `/settings/credits`, after
   Statistics. Every signed-in user sees it.
-- Four groups, each entry a row with the name on the left. On the right, the licence links to the
-  project and opens in a new tab, styled like the About links.
+- Four groups, each entry a row. The name on the left links to the project's homepage (its GitHub
+  page when it has none) and opens in a new tab. The licence on the right is plain muted text (Lars).
 - The admin About page gets one row, "Credits", that routes to the new section.
 
 ## Non-goals
