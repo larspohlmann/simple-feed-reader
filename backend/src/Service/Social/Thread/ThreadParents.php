@@ -58,7 +58,7 @@ final readonly class ThreadParents
         foreach ($linked as $entry) {
             $parent = $entry->getParent();
             if ($parent !== null) {
-                self::raiseShareKind($entry, self::findRoot($parent));
+                self::raiseShareKind($entry, array_last(self::collectAncestors($parent)));
             }
         }
     }
@@ -82,8 +82,11 @@ final readonly class ThreadParents
         }
 
         $entry->setParent($parent);
-        $depth = \count($ancestors) + $entry->selectDiscussionCounts()->getSelfReplyCount();
-        self::recordOnRoot($entry, $ancestors[array_key_last($ancestors)], $depth);
+        $root = array_last($ancestors);
+        $root->selectDiscussionCounts()->recordSelfReplyCount(
+            \count($ancestors) + $entry->selectDiscussionCounts()->getSelfReplyCount(),
+        );
+        self::raiseShareKind($entry, $root);
 
         return true;
     }
@@ -104,19 +107,6 @@ final readonly class ThreadParents
         }
 
         return $ancestors;
-    }
-
-    private static function findRoot(Entry $parent): Entry
-    {
-        $ancestors = self::collectAncestors($parent);
-
-        return $ancestors[array_key_last($ancestors)];
-    }
-
-    private static function recordOnRoot(Entry $entry, Entry $root, int $depth): void
-    {
-        $root->selectDiscussionCounts()->recordSelfReplyCount($depth);
-        self::raiseShareKind($entry, $root);
     }
 
     private static function raiseShareKind(Entry $entry, Entry $root): void
