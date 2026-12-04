@@ -8,19 +8,24 @@ const boundaries = require("eslint-plugin-boundaries");
 const unicorn = require("eslint-plugin-unicorn").default;
 const sonarjs = require("eslint-plugin-sonarjs");
 
+const HTML_SINK_MESSAGE = "Render server HTML through [appServerHtml] (#2711).";
+
 const DOM_SANITIZER_PATH = {
   name: "@angular/platform-browser",
   importNames: ["DomSanitizer"],
-  message: "Render server HTML through [appServerHtml], not DomSanitizer (#2711).",
+  message: HTML_SINK_MESSAGE,
 };
-
-const HTML_SINK_MESSAGE = "Render server HTML through [appServerHtml] (#2711).";
 
 const HTML_SINK_SELECTORS = [
   "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]",
   "CallExpression[callee.property.name='insertAdjacentHTML']",
   "CallExpression[callee.property.name='setProperty'][arguments.1.value=/^(innerHTML|outerHTML)$/]",
-  "Property[key.value=/^\\[(innerHTML|outerHTML)\\]$/]",
+  "Property[key.value=/^\\[(innerHTML|outerHTML)\\]$/i]",
+  "Decorator[expression.callee.name='HostBinding'][expression.arguments.0.value=/^(innerHTML|outerHTML)$/i]",
+  "AssignmentExpression > MemberExpression.left[computed=true][property.value=/^(innerHTML|outerHTML)$/]",
+  "AssignmentExpression > MemberExpression.left[property.name='srcdoc']",
+  "CallExpression[callee.property.name=/^(setHTMLUnsafe|createContextualFragment)$/]",
+  "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
 ];
 
 const HTML_SERVER_SINK_FILES = [
@@ -131,7 +136,6 @@ module.exports = defineConfig([
   {
     files: ["**/*.spec.ts"],
     rules: {
-      "no-restricted-syntax": "off",
       "boundaries/dependencies": "off",
       "max-lines": "off",
       "max-lines-per-function": "off",
@@ -158,11 +162,7 @@ module.exports = defineConfig([
     },
   },
   {
-    files: ["src/testing/**/*.ts"],
-    rules: { "no-restricted-syntax": "off" },
-  },
-  {
-    files: HTML_SERVER_SINK_FILES,
+    files: ["**/*.spec.ts", "src/testing/**/*.ts", ...HTML_SERVER_SINK_FILES],
     rules: { "no-restricted-syntax": "off" },
   },
   {
@@ -172,7 +172,7 @@ module.exports = defineConfig([
       "no-restricted-syntax": [
         "error",
         {
-          selector: "BoundAttribute[name=/^(innerHTML|outerHTML)$/]",
+          selector: "BoundAttribute[name=/^(innerHTML|outerHTML)$/i]",
           message: HTML_SINK_MESSAGE,
         },
       ],

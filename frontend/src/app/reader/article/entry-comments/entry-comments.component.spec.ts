@@ -307,14 +307,7 @@ describe('EntryCommentsComponent', () => {
 
   it("keeps a comment's data-* attribute, which Angular's sanitizer stripped", () => {
     show('auto');
-    const element = settle({
-      status: 'ok',
-      omitted: 0,
-      fetchedAt: FETCHED_AT,
-      loadedAt: Date.now(),
-      comments: [anEntryComment({ html: '<p data-mark="m">c</p>' })],
-    });
-    fixture.detectChanges();
+    const element = settleComments([anEntryComment({ html: '<p data-mark="m">c</p>' })]);
 
     expect(element.querySelectorAll('.body p').length).toBe(1);
     expect(element.querySelector('.body p')?.getAttribute('data-mark')).toBe('m');
