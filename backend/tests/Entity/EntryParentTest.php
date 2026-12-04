@@ -28,7 +28,8 @@ final class EntryParentTest extends TestCase
     private function buildEntry(string $guid): Entry
     {
         $now = new \DateTimeImmutable('2026-12-04 10:00:00');
-        $entry = new Entry(
+
+        return new Entry(
             new Feed('https://example.com/feed.xml'),
             $guid,
             'https://m.example/' . $guid,
@@ -36,7 +37,5 @@ final class EntryParentTest extends TestCase
             $now,
             $now,
         );
-
-        return $entry;
     }
 }
