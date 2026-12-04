@@ -91,7 +91,6 @@ final class EntryControllerTest extends ApiTestCase
         return $entry->requireId();
     }
 
-    /** Persists, without flushing, a 1 July entry in a feed of its own that the user subscribes to. */
     private function persistSubscribedEntry(User $user, string $guid): Entry
     {
         $entityManager = $this->entityManager();
