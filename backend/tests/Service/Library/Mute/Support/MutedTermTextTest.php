@@ -62,8 +62,8 @@ final class MutedTermTextTest extends TestCase
         yield 'a literal letter before a star keeps its edge' => ['trump*', 'Antitrumpism', false];
         yield 'a question mark is exactly one character' => ['colo?r', 'Colour me', true];
         yield 'a question mark is not optional' => ['colo?r', 'Color me', false];
-        yield 'a star after punctuation matches the rest' => ['(g+)*', '(g+)Tablet', true];
-        yield 'punctuation before a star stays literal' => ['(g+)*', 'ggg Tablet', false];
+        yield 'a star after punctuation matches the rest' => ['(5g+)*', '(5g+)Tablet', true];
+        yield 'punctuation before a star stays literal' => ['(5g+)*', '5gg Tablet', false];
         yield 'a star between words matches a word' => ['elon * says', 'Elon Musk says', true];
         yield 'a star retries until the end edge holds' => ['a*z', 'a zz z', true];
         yield 'a star retries past a failing edge for good' => ['a*z', 'a zzy zy', false];

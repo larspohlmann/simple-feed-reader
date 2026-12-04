@@ -16,7 +16,7 @@ final class MutedTermText
     private const string FIELD_SEPARATOR = "\u{1F}";
     private const string WILDCARD_PATTERN = '/[*?]/';
     private const string LETTER_OR_DIGIT_PATTERN = '/[\p{L}\p{N}]/u';
-    private const int MIN_LETTERS_BESIDE_WILDCARD = 2;
+    private const int MIN_LETTERS_WITH_WILDCARD = 2;
     private const string PREFILTER_RUN_PATTERN = '/[!#-%(-:=?-~]{2,}/';
     private const string HANDLE_PATTERN = '/^[\p{Ll}\p{N}_][\p{Ll}\p{N}_.\-]*(?:@[\p{Ll}\p{N}][\p{Ll}\p{N}.\-]*)?$/u';
 
@@ -96,12 +96,18 @@ final class MutedTermText
         $before = 1 === preg_match('/^' . $word . '/u', $needle) ? '(?<!' . $word . ')' : '';
         $after = 1 === preg_match('/' . $word . '$/u', $needle) ? '(?!' . $word . ')' : '';
 
-        return '/' . $before . self::buildWildcardBody($needle, $after) . '/u';
+        return '/' . $before . self::buildBody($needle, $after) . '/u';
     }
 
     public static function buildTitlePattern(string $needle): string
     {
-        return '/^' . self::buildWildcardBody($needle, '$') . '/u';
+        return '/^' . self::buildBody($needle, '$') . '/u';
+    }
+
+    public static function isTooVague(string $normalizedWords): bool
+    {
+        return self::hasWildcard($normalizedWords)
+            && preg_match_all(self::LETTER_OR_DIGIT_PATTERN, $normalizedWords) < self::MIN_LETTERS_WITH_WILDCARD;
     }
 
     public static function hasWildcard(string $needle): bool
@@ -127,14 +133,19 @@ final class MutedTermText
 
     private static function requireSubstance(string $normalizedWords): void
     {
-        if (
-            self::hasWildcard($normalizedWords)
-            && preg_match_all(self::LETTER_OR_DIGIT_PATTERN, $normalizedWords) < self::MIN_LETTERS_BESIDE_WILDCARD
-        ) {
+        if (self::isTooVague($normalizedWords)) {
             throw new MutedTermTooVagueException(
                 'A term with a wildcard needs at least two letters or digits besides it.',
             );
         }
+    }
+
+    private static function buildBody(string $needle, string $closing): string
+    {
+        // A vague term stored before wildcards existed keeps matching literally rather than muting everything.
+        return self::isTooVague($needle)
+            ? preg_quote($needle, '/') . $closing
+            : self::buildWildcardBody($needle, $closing);
     }
 
     private static function buildWildcardBody(string $needle, string $closing): string

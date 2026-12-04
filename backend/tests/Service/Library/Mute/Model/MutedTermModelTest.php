@@ -85,6 +85,30 @@ final class MutedTermModelTest extends TestCase
         self::assertFalse($term->isMatchedBy($this->titled('elon', 'elon')));
     }
 
+    public function testAStoredVagueWordsTermMatchesItsWildcardsLiterally(): void
+    {
+        $star = new MutedTermModel(1, 1, MutedTermKind::Words, '*');
+        $marks = new MutedTermModel(1, 1, MutedTermKind::Words, '?!');
+        $letter = new MutedTermModel(1, 1, MutedTermKind::Words, 'a*');
+
+        self::assertTrue($star->isMatchedBy($this->titled('rated 5 *', 'x')));
+        self::assertFalse($star->isMatchedBy($this->titled('anything at all', 'x')));
+        self::assertTrue($marks->isMatchedBy($this->titled('really?!', 'x')));
+        self::assertFalse($marks->isMatchedBy($this->titled('really?', 'x!')));
+        self::assertTrue($letter->isMatchedBy($this->titled('plan a* wins', 'x')));
+        self::assertFalse($letter->isMatchedBy($this->titled('plan ab wins', 'x')));
+        self::assertFalse($letter->isMatchedBy($this->titled('plan ba* wins', 'x')));
+    }
+
+    public function testAStoredVagueTitleTermMatchesOnlyItsLiteralTitle(): void
+    {
+        $term = new MutedTermModel(1, 1, MutedTermKind::Title, '?');
+
+        self::assertTrue($term->isMatchedBy($this->titled('?', 'x')));
+        self::assertFalse($term->isMatchedBy($this->titled('a', 'x')));
+        self::assertFalse($term->isMatchedBy($this->titled('??', 'x')));
+    }
+
     public function testATitleTermMatchesAnEntryWhoseWholeTitleIsTheTerm(): void
     {
         $term = new MutedTermModel(1, 1, MutedTermKind::Title, 'weekly roundup');
