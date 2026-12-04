@@ -107,7 +107,7 @@ final class TrendingStoryFollowRepository extends ServiceEntityRepository
          */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             'SELECT follow.story_id, story.last_joined_at,'
-            . ' ' . TrendingStoryTitleSql::TITLE . ' AS headline,'
+            . ' ' . TrendingStoryTitleSql::title() . ' AS headline,'
             . ' ' . self::newCount() . ' AS new_count'
             . ' FROM trending_story_follow follow'
             . ' JOIN trending_story story ON story.id = follow.story_id'

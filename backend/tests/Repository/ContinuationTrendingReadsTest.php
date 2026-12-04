@@ -99,6 +99,19 @@ final class ContinuationTrendingReadsTest extends DbTestCase
         self::assertSame(['Beta: Hafenstreik', 'Alpha: Hafenstreik'], $this->findHeadlines($story));
     }
 
+    public function testANewerContinuationNeverBecomesTheStorysFallbackTitle(): void
+    {
+        $alphaContinuation = $this->continuing(
+            $this->alpha,
+            $this->fixtures->entry($this->alpha->getFeed(), 'Alpha: continuation', '2031-05-14 11:00:00'),
+        );
+        $story = $this->fixtures->story(TrendingWindow::Day, self::AT, $this->alpha, $alphaContinuation);
+        $this->fixtures->follow($this->reader, $story, self::AT);
+
+        self::assertSame('Alpha: Hafenstreik', $this->entries()->findHeading($this->queryFor($story))?->title);
+        self::assertSame(['Alpha: Hafenstreik'], $this->followedHeadlines());
+    }
+
     public function testCardHeadlinesLeaveAContinuationsCardOut(): void
     {
         $shown = $this->shareCard(
@@ -256,16 +269,30 @@ final class ContinuationTrendingReadsTest extends DbTestCase
         );
     }
 
+    /** @return list<?string> */
+    private function followedHeadlines(): array
+    {
+        return array_map(
+            static fn (FollowedStoryRowModel $row): ?string => $row->headline,
+            $this->follows()->followedBy($this->reader->requireId()),
+        );
+    }
+
     /** @return list<int> */
     private function followedNewCounts(): array
+    {
+        return array_map(
+            static fn (FollowedStoryRowModel $row): int => $row->newCount,
+            $this->follows()->followedBy($this->reader->requireId()),
+        );
+    }
+
+    private function follows(): TrendingStoryFollowRepository
     {
         $follows = self::getContainer()->get(TrendingStoryFollowRepository::class);
         self::assertInstanceOf(TrendingStoryFollowRepository::class, $follows);
 
-        return array_map(
-            static fn (FollowedStoryRowModel $row): int => $row->newCount,
-            $follows->followedBy($this->reader->requireId()),
-        );
+        return $follows;
     }
 
     /** @return list<int> */
