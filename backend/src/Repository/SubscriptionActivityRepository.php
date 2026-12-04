@@ -121,6 +121,7 @@ final readonly class SubscriptionActivityRepository
             ->from(Entry::class, 'entry')
             ->andWhere('IDENTITY(entry.feed) IN (:feedIds)')
             ->andWhere('entry.dates.createdAt >= :since')
+            ->andWhere(ThreadRootDql::buildRootOnly('entry'))
             ->groupBy('feedId')
             ->addGroupBy('day')
             ->setParameter('feedIds', $feedIds)

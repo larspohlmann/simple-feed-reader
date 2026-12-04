@@ -36,6 +36,7 @@ final readonly class UnreadCountRepository
             ->leftJoin(EntryState::class, 'es', 'ON', 'es.entry = e AND es.user = s.user')
             ->groupBy('s.id');
         $this->scope->unread($qb, EntryAliases::primary());
+        ThreadRootDql::restrict($qb, EntryAliases::primary());
         $this->scope->applyNotMuted($qb, EntryAliases::primary());
 
         /** @var list<array{subscriptionId: int, unreadCount: int}> $rows */

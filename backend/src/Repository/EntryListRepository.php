@@ -288,6 +288,7 @@ final class EntryListRepository extends ServiceEntityRepository
         /** @var array<array-key, mixed>|null $row */
         $row = $this->projection->rowQueryBuilder($userId)
             ->andWhere('e.id = :id')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('id', $entryId)
             ->getQuery()
             ->getOneOrNullResult();
@@ -306,6 +307,7 @@ final class EntryListRepository extends ServiceEntityRepository
         $entry = $this->createQueryBuilder('e')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
             ->andWhere('e.id = :id')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('id', $entryId)
             ->setParameter('user', $userId)
             ->getQuery()
@@ -333,6 +335,7 @@ final class EntryListRepository extends ServiceEntityRepository
     {
         $qb = $this->projection->unreadEntriesQueryBuilder($query->userId);
         $qb->andWhere($this->termsPredicateBuilder->build($qb, $query->terms, 'term'));
+        ThreadRootDql::restrict($qb, EntryAliases::primary());
         $this->scope->applyNotMuted($qb, EntryAliases::primary());
 
         return $qb;

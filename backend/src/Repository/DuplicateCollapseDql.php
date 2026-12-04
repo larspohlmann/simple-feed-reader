@@ -145,6 +145,7 @@ final readonly class DuplicateCollapseDql
                 '%1$s.entry = %2$s AND %1$s.user = :user',
                 $aliases->share,
                 $entry,
-            ));
+            ))
+            ->andWhere(ThreadRootDql::buildRootOnly($entry));
     }
 }

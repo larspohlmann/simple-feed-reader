@@ -91,6 +91,7 @@ final class EntryShareRepository extends ServiceEntityRepository implements
             ->join('share.entry', 'e')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
             ->andWhere('IDENTITY(share.user) = :user')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('user', $userId)
             ->getQuery()
             ->getSingleScalarResult();

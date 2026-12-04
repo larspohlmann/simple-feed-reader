@@ -56,6 +56,7 @@ final readonly class DatabaseSavedSearchMatcher implements SavedSearchMatcherInt
             ->select('e.id')
             ->from(Entry::class, 'e')
             ->andWhere('e.id IN (:candidates)')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('candidates', $candidateEntryIds)
             ->orderBy('e.id', 'ASC');
 

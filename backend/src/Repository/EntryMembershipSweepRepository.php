@@ -50,6 +50,7 @@ final class EntryMembershipSweepRepository extends ServiceEntityRepository
             ->select('e.id')
             ->andWhere('e.id > :afterId')
             ->andWhere('e.id <= :upToId')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('afterId', $afterId)
             ->setParameter('upToId', $upToId)
             ->orderBy('e.id', 'ASC')

@@ -152,6 +152,7 @@ final class EntryStateRepository extends ServiceEntityRepository implements Rest
             ->andWhere('IDENTITY(es.user) = :user')
             ->andWhere('es.isViewed = :viewed')
             ->andWhere('f.network IS NULL')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('user', $userId)
             ->setParameter('viewed', true, Types::BOOLEAN)
             ->groupBy('f.id')
@@ -203,6 +204,7 @@ final class EntryStateRepository extends ServiceEntityRepository implements Rest
             ->join('es.entry', 'e')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
             ->andWhere('IDENTITY(es.user) = :user')
+            ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('user', $userId)
             ->setParameter('true', true, Types::BOOLEAN);
     }
