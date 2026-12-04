@@ -1,11 +1,10 @@
-import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
-import { DomSanitizer } from '@angular/platform-browser';
+import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
 import { ArticleBody } from './article-body.service';
 import { AudioTrack } from '../../audio-player.service';
 import { EmbedTrackOrigin } from '../../audio/embed-track';
 import { SocialNetworkName } from '../../../core/social-network';
 import { ChapterDto } from '../../models';
-import { trustSanitizedBody } from './trusted-body';
+import { ServerHtmlDirective } from '../../../shared/server-html/server-html.directive';
 
 /** The article body: its typography and every decoration `ArticleBody` gives it. */
 @Component({
@@ -13,7 +12,8 @@ import { trustSanitizedBody } from './trusted-body';
   template: '',
   styleUrls: ['./article-content.component.scss'],
   providers: [ArticleBody],
-  host: { class: 'content', '[innerHTML]': 'body()' },
+  hostDirectives: [{ directive: ServerHtmlDirective, inputs: ['appServerHtml: html'] }],
+  host: { class: 'content' },
 })
 export class ArticleContentComponent {
   readonly html = input.required<string>();
@@ -24,9 +24,6 @@ export class ArticleContentComponent {
   readonly audioTrack = input<AudioTrack | null>(null);
   readonly origin = input<EmbedTrackOrigin | null>(null);
   readonly decorated = output<HTMLElement>();
-
-  private readonly sanitizer = inject(DomSanitizer);
-  protected readonly body = computed(() => trustSanitizedBody(this.sanitizer, this.html()));
 
   readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 

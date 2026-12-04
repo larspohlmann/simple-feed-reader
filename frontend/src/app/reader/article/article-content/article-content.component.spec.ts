@@ -116,6 +116,27 @@ describe('ArticleContentComponent', () => {
     );
   });
 
+  it('re-renders and re-decorates when the html changes', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.html.set('<p>one</p>');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await Promise.resolve();
+
+    fixture.componentInstance.html.set(
+      '<p>two <a href="https://bsky.app/hashtag/rust">#rust</a></p>',
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await Promise.resolve();
+
+    const content = fixture.nativeElement.querySelector('.content') as HTMLElement;
+    expect(content.textContent).toContain('two');
+    const link = content.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe('https://bsky.app/hashtag/rust');
+    expect(link.target).toBe('_blank');
+  });
+
   it('leaves a Bluesky hashtag alone', async () => {
     const fixture = TestBed.createComponent(MentionHostComponent);
     fixture.componentInstance.html = '<a href="https://bsky.app/hashtag/rust">#rust</a>';
@@ -127,7 +148,7 @@ describe('ArticleContentComponent', () => {
     expect(link.getAttribute('href')).toBe('https://bsky.app/hashtag/rust');
   });
 
-  describe('rendering without a frontend sanitizer (EntrySanitizer is the only barrier)', () => {
+  describe('rendering without a frontend sanitizer (the backend sanitizer is the barrier)', () => {
     async function renderedBody(html: string): Promise<HTMLElement> {
       const fixture = TestBed.createComponent(HostComponent);
       fixture.componentInstance.html.set(html);

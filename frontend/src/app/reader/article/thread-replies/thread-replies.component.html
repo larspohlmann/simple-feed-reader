@@ -1,7 +1,7 @@
 <app-thread-line>
   @for (reply of entry().thread; track $index; let index = $index) {
     <app-thread-line-post>
-      <div class="body" [innerHTML]="reply.html"></div>
+      <div class="body" [appServerHtml]="reply.html"></div>
       @if (reply.media.length) {
         <app-post-media
           [media]="reply.media"

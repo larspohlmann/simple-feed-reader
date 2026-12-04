@@ -37,6 +37,7 @@ import { QuotedPostComponent } from '../../quoted-post/quoted-post.component';
 import { LinkCardComponent } from '../../link-card/link-card.component';
 import { CommentActionsComponent } from './comment-actions.component';
 import { SocialCountsRowComponent } from '../social-counts/social-counts-row.component';
+import { ServerHtmlDirective } from '../../../shared/server-html/server-html.directive';
 
 type CommentsEntry = Pick<
   EntryDto,
@@ -69,6 +70,7 @@ const DEEPEST_INDENT = 5;
     LinkCardComponent,
     SocialCountsRowComponent,
     CommentActionsComponent,
+    ServerHtmlDirective,
   ],
   templateUrl: './entry-comments.component.html',
   styleUrl: './entry-comments.component.scss',

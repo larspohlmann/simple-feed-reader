@@ -7,6 +7,7 @@ import { PostMediaComponent } from '../../media/post-media/post-media.component'
 import { ThreadLineComponent } from '../../../shared/thread-line/thread-line.component';
 import { ThreadLinePostComponent } from '../../../shared/thread-line/thread-line-post.component';
 import { ThreadCountComponent } from '../../../shared/thread-line/thread-count.component';
+import { ServerHtmlDirective } from '../../../shared/server-html/server-html.directive';
 
 @Component({
   selector: 'app-thread-replies',
@@ -18,6 +19,7 @@ import { ThreadCountComponent } from '../../../shared/thread-line/thread-count.c
     ThreadLineComponent,
     ThreadLinePostComponent,
     ThreadCountComponent,
+    ServerHtmlDirective,
   ],
   templateUrl: './thread-replies.component.html',
   styleUrl: './thread-replies.component.scss',
