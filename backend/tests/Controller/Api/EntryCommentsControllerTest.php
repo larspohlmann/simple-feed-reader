@@ -12,15 +12,19 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\CommentsLoad;
 use App\Enum\FeedPlatform;
+use App\Service\Content\Comments\CommentsCache;
+use App\Service\Content\Comments\CommentsLoader;
 use App\Service\Outbound\Fetch\Exception\FeedThrottledException;
 use App\Service\Outbound\Fetch\Exception\FeedUnreachableException;
 use App\Service\Outbound\Fetch\FeedFetcher\FeedFetcherInterface;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\FakeCommentsSource;
 use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SignsReaderUrls;
 use App\Tests\Support\StubFeedFetcher;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -204,6 +208,34 @@ final class EntryCommentsControllerTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertSame($first, $this->payload($client));
         self::assertCount(1, $fetcher->fetchedUrls);
+    }
+
+    public function testServesStoredCommentHtmlSanitized(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        [$headers, $user] = $this->bearerAndUser('comments-dirty@example.com');
+        $this->serveDirtyComments();
+        $entry = $this->seedEntry($user, self::redditThread());
+
+        $client->request('GET', '/api/entries/' . $entry->getId() . '/comments', server: $headers);
+
+        self::assertResponseIsSuccessful();
+        $comments = $this->payload($client)['comments'];
+        self::assertIsArray($comments);
+        $comment = $comments[0];
+        self::assertIsArray($comment);
+        self::assertSame('<p>hi</p>-1', $comment['html']);
+    }
+
+    private function serveDirtyComments(): void
+    {
+        $source = new FakeCommentsSource('<p id="x">hi</p><script>x()</script>');
+        $cache = self::getContainer()->get(CommentsCache::class);
+        $clock = self::getContainer()->get(ClockInterface::class);
+        self::assertInstanceOf(CommentsCache::class, $cache);
+        self::assertInstanceOf(ClockInterface::class, $clock);
+        self::getContainer()->set(CommentsLoader::class, new CommentsLoader([$source], $cache, $clock));
     }
 
     public function testRefreshFetchesAgain(): void

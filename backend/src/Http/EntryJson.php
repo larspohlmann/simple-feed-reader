@@ -13,6 +13,7 @@ use App\Enum\SourceFormat;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListRowDiscussion;
 use App\Service\Content\Chapter\Model\ServedChaptersModel;
+use App\Service\Foundation\Sanitize\ServedHtmlSanitizer;
 use App\Service\Foundation\Text\Support\EntryExcerpt;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Foundation\Url\Support\FeedWebsite;
@@ -78,6 +79,7 @@ final readonly class EntryJson
         private ThreadPostJson $threadPostJson,
         private QuotedPostJson $quotedPostJson,
         private AuthorHandles $authorHandles,
+        private ServedHtmlSanitizer $servedHtmlSanitizer,
     ) {
     }
 
@@ -165,8 +167,10 @@ final readonly class EntryJson
      */
     public function detail(EntryListRow $row, ServedChaptersModel $served, ?EntryTranscript $transcript): array
     {
+        $contentHtml = $served->contentHtml;
+
         return $this->listRow($row) + [
-            'contentHtml' => $served->contentHtml,
+            'contentHtml' => $contentHtml === null ? null : $this->servedHtmlSanitizer->sanitize($contentHtml),
             'chapters' => ChaptersJson::from($served->chapters),
             'transcript' => EntryTranscriptJson::from($transcript),
         ];

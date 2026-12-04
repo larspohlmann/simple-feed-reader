@@ -153,6 +153,18 @@ final class SavedListExportGoogleReaderTest extends ApiTestCase
         self::assertSame("ok \u{1} end", $items[0]['content']['content']);
     }
 
+    public function testItExportsAStoredBodySanitized(): void
+    {
+        [$headers, $user] = $this->bearerAndUser('export-gr-sanitized@example.com');
+        $entry = $this->keptEntry($user, $this->subscribe($user), 'Unsafe', 'https://export.example/u');
+        $entry->recordText(new EntryText(null, '<p id="x">kept</p><script>x()</script>'));
+        $this->entityManager()->flush();
+
+        $items = $this->downloadDocument($headers, 'view=kept')['items'];
+
+        self::assertSame('<p>kept</p>', $items[0]['content']['content']);
+    }
+
     public function testAnEntryWithoutAUrlHasNoAlternate(): void
     {
         [$headers, $user] = $this->bearerAndUser('export-gr-nourl@example.com');

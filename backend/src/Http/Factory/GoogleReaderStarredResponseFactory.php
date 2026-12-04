@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Factory;
 
+use App\Service\Foundation\Sanitize\ServedHtmlSanitizer;
 use App\Service\Library\SavedListExport\Model\SavedListEntryModel;
 use App\Service\Library\SavedListExport\Model\SavedListFilenameModel;
 use App\Service\Library\SavedListExport\Model\SavedListOriginModel;
@@ -18,8 +19,10 @@ final readonly class GoogleReaderStarredResponseFactory
     private const int JSON_FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
         | JSON_INVALID_UTF8_SUBSTITUTE;
 
-    public function __construct(private ClockInterface $clock)
-    {
+    public function __construct(
+        private ClockInterface $clock,
+        private ServedHtmlSanitizer $servedHtmlSanitizer,
+    ) {
     }
 
     /** @param \Generator<int, list<SavedListEntryModel>> $batches */
@@ -35,12 +38,12 @@ final readonly class GoogleReaderStarredResponseFactory
         );
 
         return new StreamedResponse(
-            static function () use ($header, $batches): void {
+            function () use ($header, $batches): void {
                 echo $header;
                 $separator = '';
                 foreach ($batches as $batch) {
                     foreach ($batch as $entry) {
-                        echo $separator . self::encoded(self::buildItem($entry));
+                        echo $separator . self::encoded($this->buildItem($entry));
                         $separator = ',';
                     }
                     flush();
@@ -55,7 +58,7 @@ final readonly class GoogleReaderStarredResponseFactory
     }
 
     /** @return array<string, mixed> */
-    private static function buildItem(SavedListEntryModel $entry): array
+    private function buildItem(SavedListEntryModel $entry): array
     {
         $timestamp = $entry->effectiveDate->getTimestamp();
         $item = [
@@ -70,7 +73,8 @@ final readonly class GoogleReaderStarredResponseFactory
         if ($entry->url !== null) {
             $item['alternate'] = [['href' => $entry->url, 'type' => 'text/html']];
         }
-        $item['content'] = ['direction' => 'ltr', 'content' => $entry->contentHtml];
+        $content = $this->servedHtmlSanitizer->sanitize($entry->contentHtml);
+        $item['content'] = ['direction' => 'ltr', 'content' => $content];
         $item['origin'] = self::buildOrigin($entry->origin);
         $item['categories'] = [
             self::STARRED,

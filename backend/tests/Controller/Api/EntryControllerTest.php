@@ -24,6 +24,8 @@ use App\Entity\RecommendationRun;
 use App\Entity\SavedSearch;
 use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
+use App\Entity\ThreadPost;
+use App\Entity\ThreadPostContent;
 use App\Entity\User;
 use App\Enum\CommentsLoad;
 use App\Enum\RecommendationEngineKind;
@@ -82,21 +84,25 @@ final class EntryControllerTest extends ApiTestCase
 
     private function seedEntryWithDiscussion(User $user, Discussion $discussion): int
     {
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-        $feed = new Feed('https://example.com/discussion-feed.xml');
+        $entry = $this->persistSubscribedEntry($user, 'discussion-1');
+        $entry->setDiscussion($discussion);
+        $this->entityManager()->flush();
+
+        return $entry->requireId();
+    }
+
+    private function persistSubscribedEntry(User $user, string $guid): Entry
+    {
+        $entityManager = $this->entityManager();
+        $july1 = new \DateTimeImmutable('2026-07-01T00:00:00Z');
+        $feed = new Feed('https://example.com/' . $guid . '-feed.xml');
         $feed->setTitle('Seeded');
         $entityManager->persist($feed);
-        $entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
-        $july1 = new \DateTimeImmutable('2026-07-01T00:00:00Z');
-        $entry = new Entry($feed, 'discussion-1', 'https://example.com/1', 'Post', $july1, $july1);
-        $entry->setDiscussion($discussion);
+        $entityManager->persist(new Subscription($user, $feed, $july1));
+        $entry = new Entry($feed, $guid, 'https://example.com/1', 'Post', $july1, $july1);
         $entityManager->persist($entry);
-        $entityManager->flush();
-        $entryId = $entry->getId();
-        self::assertNotNull($entryId);
 
-        return $entryId;
+        return $entry;
     }
 
     private function seedDebugEnabledSettings(User $user): void
@@ -1338,6 +1344,67 @@ final class EntryControllerTest extends ApiTestCase
         self::assertIsArray($body['entry']);
         self::assertSame('<p>The full body of the article.</p>', $body['entry']['contentHtml']);
         self::assertSame('The full body of the article.', $body['entry']['excerpt']);
+    }
+
+    public function testDetailServesAStoredBodySanitized(): void
+    {
+        $body = $this->detailBodyFor('e-san-detail@example.com', '<p id="lead">Body</p><script>alert(1)</script>');
+
+        self::assertSame('<p>Body</p>', $body['entry']['contentHtml']);
+    }
+
+    public function testDetailServesABodyOverTheWriteCapWhole(): void
+    {
+        $body = $this->detailBodyFor('e-san-cap@example.com', '<p>' . str_repeat('a', 160_000) . '</p>');
+
+        self::assertSame(160_007, \strlen((string) $body['entry']['contentHtml']));
+    }
+
+    public function testDetailKeepsANullBodyNull(): void
+    {
+        $body = $this->detailBodyFor('e-san-null@example.com', null);
+
+        self::assertNull($body['entry']['contentHtml']);
+    }
+
+    public function testListRowsServeStoredThreadPostsSanitized(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('e-san-thread@example.com');
+        $entityManager = $this->entityManager();
+        $entry = $this->persistSubscribedEntry($user, 'san-thread-1');
+        $entityManager->persist(new ThreadPost($entry, 1, new ThreadPostContent(
+            'https://x.example/2',
+            null,
+            '<p name="n">two</p><script>x()</script>',
+            [],
+        )));
+        $entityManager->flush();
+
+        $client->request('GET', '/api/entries', server: $headers);
+
+        self::assertResponseIsSuccessful();
+        /** @var array{entries: list<array{thread: list<array{html: string}>}>} $body */
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame('<p>two</p>', $body['entries'][0]['thread'][0]['html']);
+    }
+
+    /** @return array{entry: array{contentHtml: string|null}} */
+    private function detailBodyFor(string $email, ?string $contentHtml): array
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser($email);
+        $entry = $this->persistSubscribedEntry($user, 'detail-' . $email);
+        $entry->recordText($entry->getText()->withContentHtml($contentHtml));
+        $this->entityManager()->flush();
+
+        $client->request('GET', '/api/entries/' . $entry->requireId(), server: $headers);
+
+        self::assertResponseIsSuccessful();
+        /** @var array{entry: array{contentHtml: string|null}} $body */
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+
+        return $body;
     }
 
     public function testGetReturnsTheDiscussionUrlAndCommentsLoad(): void

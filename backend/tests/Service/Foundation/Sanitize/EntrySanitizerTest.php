@@ -31,6 +31,15 @@ final class EntrySanitizerTest extends TestCase
         self::assertStringContainsString('<p>Hi</p>', $clean);
     }
 
+    public function testKeepsTheValidTextOfABodyWithAnInvalidByte(): void
+    {
+        $clean = (string) $this->sanitizer->sanitize("<p>ok \xB1 end</p>");
+
+        self::assertStringContainsString('ok ', $clean);
+        self::assertStringContainsString(' end', $clean);
+        self::assertTrue(mb_check_encoding($clean, 'UTF-8'));
+    }
+
     public function testStripsJavascriptUrls(): void
     {
         $clean = (string) $this->sanitizer->sanitize('<a href="javascript:alert(1)">x</a>');

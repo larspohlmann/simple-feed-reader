@@ -7,6 +7,7 @@ namespace App\Tests\Http\Factory;
 use App\Enum\EntryView;
 use App\Enum\ListOrder;
 use App\Http\Factory\GoogleReaderStarredResponseFactory;
+use App\Service\Foundation\Sanitize\ServedHtmlSanitizer;
 use App\Service\Library\SavedListExport\Model\SavedListEntryModel;
 use App\Service\Library\SavedListExport\Model\SavedListOriginModel;
 use App\Service\Library\SavedListExport\Model\SavedListScopeModel;
@@ -15,22 +16,35 @@ use Symfony\Component\Clock\MockClock;
 
 final class GoogleReaderStarredResponseFactoryTest extends TestCase
 {
-    public function testInvalidUtf8InContentIsSubstitutedAndTheDocumentParses(): void
+    public function testServesTheContentSanitized(): void
     {
-        $factory = new GoogleReaderStarredResponseFactory(new MockClock('2026-07-01 12:00:00'));
+        self::assertSame('<p>kept</p>', $this->exportedContent('<p id="x">kept</p><script>x()</script>'));
+    }
+
+    public function testAnInvalidUtf8ByteKeepsTheRestOfTheContentAndTheDocumentParses(): void
+    {
+        $content = $this->exportedContent("ok \xB1 end");
+
+        self::assertStringContainsString('ok ', $content);
+        self::assertStringContainsString(' end', $content);
+    }
+
+    private function exportedContent(string $contentHtml): string
+    {
         $scope = new SavedListScopeModel(EntryView::Kept, null, null, null, ListOrder::NewestFirst);
-        $response = $factory->stream($scope, $this->batches("ok \xB1 end"));
+        $response = $this->buildFactory()->stream($scope, $this->batches($contentHtml));
 
         ob_start();
         $response->sendContent();
-        $body = (string) ob_get_clean();
+        /** @var array{items: list<array{content: array{content: string}}>} $document */
+        $document = json_decode((string) ob_get_clean(), true, flags: JSON_THROW_ON_ERROR);
 
-        $document = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsArray($document);
-        self::assertIsArray($document['items']);
-        self::assertIsArray($document['items'][0]);
-        self::assertIsArray($document['items'][0]['content']);
-        self::assertSame("ok \u{FFFD} end", $document['items'][0]['content']['content']);
+        return $document['items'][0]['content']['content'];
+    }
+
+    private function buildFactory(): GoogleReaderStarredResponseFactory
+    {
+        return new GoogleReaderStarredResponseFactory(new MockClock('2026-07-01 12:00:00'), new ServedHtmlSanitizer());
     }
 
     /** @return \Generator<int, list<SavedListEntryModel>> */

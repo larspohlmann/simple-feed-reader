@@ -96,6 +96,21 @@ final class CommentsJsonTest extends TestCase
         ], self::firstComment($json));
     }
 
+    public function testServesTheCommentHtmlSanitized(): void
+    {
+        $comment = new EntryCommentModel(
+            new CommentAuthorModel(null),
+            null,
+            null,
+            '<p id="t">ok</p><script>x()</script>',
+            false,
+        );
+
+        $json = JsonMappers::commentsJson()->comment($comment);
+
+        self::assertSame('<p>ok</p>', $json['html']);
+    }
+
     public function testACommentThatIsNoNetworkPostHasNoPost(): void
     {
         $comment = new EntryCommentModel(new CommentAuthorModel(null), null, null, '', false);
