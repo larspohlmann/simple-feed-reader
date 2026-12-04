@@ -30,7 +30,7 @@ final readonly class EntrySanitizer
 
         // Trim the tail AFTER sanitising, so blanks the sanitiser itself leaves
         // behind — the whitespace around a stripped <script>, say — go with it.
-        $clean = $this->blankTail->removeFrom(trim($this->sanitizer->sanitize($html)));
+        $clean = $this->blankTail->removeFrom(trim($this->sanitizer->sanitize(mb_scrub($html, 'UTF-8'))));
 
         return $clean === '' ? null : $clean;
     }
