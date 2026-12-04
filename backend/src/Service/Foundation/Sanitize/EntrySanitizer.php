@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service\Foundation\Sanitize;
 
+use App\Service\Foundation\Sanitize\Support\EntryHtmlPolicy;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
-use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 
 /**
@@ -20,25 +20,7 @@ final readonly class EntrySanitizer
 
     public function __construct(private TrailingBlankRemover $blankTail)
     {
-        $config = new HtmlSanitizerConfig()
-            ->allowSafeElements()
-            ->allowElement('img', ['src', 'alt', 'title', 'width', 'height', 'loading', 'data-srcset'])
-            // The narration mark on <audio> and the slideshow mark on <figure> must cross this barrier; class
-            // carries no script, so no styling or XSS hole opens.
-            ->allowAttribute('class', ['audio', 'figure'])
-            // The SPA renders bodies unfiltered: an id or name would become a window global (DOM clobbering).
-            ->dropAttribute('id', '*')
-            ->dropAttribute('name', '*')
-            ->blockElement('xmp')
-            ->blockElement('plaintext')
-            ->forceAttribute('a', 'rel', 'noopener noreferrer')
-            ->forceAttribute('a', 'target', '_blank')
-            ->allowLinkSchemes(['http', 'https', 'mailto'])
-            ->allowMediaSchemes(['http', 'https'])
-            ->withAttributeSanitizer(new ImageVersionsAttributeSanitizer())
-            ->withMaxInputLength(self::MAX_INPUT_LENGTH);
-
-        $this->sanitizer = new HtmlSanitizer($config);
+        $this->sanitizer = new HtmlSanitizer(EntryHtmlPolicy::buildConfig(self::MAX_INPUT_LENGTH));
     }
 
     public function sanitize(?string $html): ?string

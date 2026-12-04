@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Foundation\Sanitize;
+namespace App\Service\Foundation\Sanitize\Pass;
 
 use App\Service\Foundation\Html\Model\SrcsetCandidateModel;
 use App\Service\Foundation\Html\Support\Srcset;

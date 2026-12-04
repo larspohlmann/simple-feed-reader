@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Service\Foundation\Sanitize;
+
+use App\Service\Foundation\Sanitize\EntrySanitizer;
+use App\Service\Foundation\Sanitize\ServedHtmlSanitizer;
+use App\Service\Foundation\Sanitize\TrailingBlankRemover;
+use PHPUnit\Framework\TestCase;
+
+final class ServedHtmlSanitizerTest extends TestCase
+{
+    public function testStripsScriptsEventHandlersAndClobberingAttributes(): void
+    {
+        $served = new ServedHtmlSanitizer()
+            ->sanitize('<p id="a" name="b" onclick="x()">Hi</p><script>alert(1)</script>');
+
+        $this->assertStringContainsString('<p>Hi</p>', $served);
+        $this->assertStringNotContainsString('script', $served);
+        $this->assertStringNotContainsString('onclick', $served);
+        $this->assertStringNotContainsString('id=', $served);
+        $this->assertStringNotContainsString('name=', $served);
+    }
+
+    public function testKeepsWhatTheWriteTimeAllowListKeeps(): void
+    {
+        $html = '<figure class="figure"><img src="https://i.example/a.jpg" data-srcset="https://i.example/a.jpg 640w"'
+            . ' loading="lazy"></figure><audio class="audio" src="https://a.example/a.mp3"></audio>';
+
+        $this->assertSame(
+            (string) new EntrySanitizer(new TrailingBlankRemover())->sanitize($html),
+            new ServedHtmlSanitizer()->sanitize($html),
+        );
+    }
+
+    public function testServesABodyLongerThanTheWriteCapWhole(): void
+    {
+        $html = '<p>' . str_repeat('a', 200_000) . '</p>';
+
+        $this->assertSame($html, new ServedHtmlSanitizer()->sanitize($html));
+    }
+
+    public function testForcesSafeLinkAttributes(): void
+    {
+        $served = new ServedHtmlSanitizer()->sanitize('<a href="https://x.example/">x</a>');
+
+        $this->assertStringContainsString('rel="noopener noreferrer"', $served);
+        $this->assertStringContainsString('target="_blank"', $served);
+    }
+}
