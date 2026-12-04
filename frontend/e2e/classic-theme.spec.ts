@@ -298,10 +298,16 @@ test.describe('descenders under classic', () => {
   });
 });
 
+async function expectInrondPreload(page: Page): Promise<void> {
+  const preloads = page.locator('link[rel="preload"][as="font"]');
+  await expect(preloads).toHaveCount(1);
+  const href = new URL(await preloads.evaluate((link) => (link as HTMLLinkElement).href));
+  expect(href.origin).toBe(new URL(page.url()).origin);
+  expect(href.pathname).toBe('/fonts/inrond-soft-latin-roman.woff2');
+}
+
 test.describe('type under graphite', () => {
-  test('requests no font file, links no preload, and keeps every recorded literal', async ({
-    page,
-  }) => {
+  test('requests only the Inrond preload, and keeps every recorded literal', async ({ page }) => {
     const requests = fontRequests(page);
     await openList(page, 'graphite');
 
@@ -309,8 +315,8 @@ test.describe('type under graphite', () => {
       requests
         .map((request) => new URL(request.url()).pathname)
         .filter((path) => path.startsWith('/fonts/')),
-    ).toEqual([]);
-    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(0);
+    ).toEqual(['/fonts/inrond-soft-latin-roman.woff2']);
+    await expectInrondPreload(page);
 
     const literal = async (selector: string, expected: Partial<Style>) =>
       expect(await styleOf(page, selector), selector).toMatchObject(expected);
@@ -399,7 +405,7 @@ test.describe('first paint', () => {
 
     await expect(page.locator('html')).toHaveAttribute('data-theme', /light|dark/);
     await expect(page.locator('html')).not.toHaveAttribute('data-theme-name', /.*/);
-    await expect(page.locator('link[rel="preload"][as="font"]')).toHaveCount(0);
+    await expectInrondPreload(page);
   });
 });
 
