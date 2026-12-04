@@ -7,6 +7,10 @@ namespace App\Service\Foundation\Sanitize\Support;
 use App\Service\Foundation\Sanitize\Pass\ImageVersionsAttributeSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
+/**
+ * SECURITY: this allow-list is the XSS barrier on the write and response paths; a stored XSS is account takeover, as
+ * the SPA holds its JWT in localStorage.
+ */
 final class EntryHtmlPolicy
 {
     private function __construct()

@@ -9,8 +9,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 
 /**
- * Sanitizes third-party article HTML before storage, configured in code so tests need no container. SECURITY: the
- * only barrier between feed HTML and an SPA holding its JWT in localStorage; a stored XSS here is account takeover.
+ * Sanitizes third-party article HTML before storage, configured in code so tests need no container.
  */
 final readonly class EntrySanitizer
 {

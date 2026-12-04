@@ -37,10 +37,19 @@ final class ServedHtmlSanitizerTest extends TestCase
         $html = '<figure class="figure"><img src="https://i.example/a.jpg" data-srcset="https://i.example/a.jpg 640w"'
             . ' loading="lazy"></figure><audio class="audio" src="https://a.example/a.mp3"></audio>';
 
-        $this->assertSame(
-            (string) new EntrySanitizer(new TrailingBlankRemover())->sanitize($html),
-            new ServedHtmlSanitizer()->sanitize($html),
-        );
+        $served = new ServedHtmlSanitizer()->sanitize($html);
+
+        $this->assertSame((string) new EntrySanitizer(new TrailingBlankRemover())->sanitize($html), $served);
+        $this->assertStringContainsString('class="figure"', $served);
+        $this->assertStringContainsString('data-srcset=', $served);
+        $this->assertStringContainsString('class="audio"', $served);
+    }
+
+    public function testStripsJavascriptUrls(): void
+    {
+        $served = new ServedHtmlSanitizer()->sanitize('<a href="javascript:alert(1)">x</a>');
+
+        $this->assertStringNotContainsString('javascript:', $served);
     }
 
     public function testServesABodyLongerThanTheWriteCapWhole(): void
