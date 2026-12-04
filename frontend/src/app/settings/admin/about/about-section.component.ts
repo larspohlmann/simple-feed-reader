@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ReleaseVersion, VersionService } from '../../../core/version.service';
 import { LanguageService } from '../../../core/i18n/language.service';
@@ -26,6 +27,7 @@ interface VersionRow {
     SpinnerComponent,
     IconComponent,
     SelfUpdateComponent,
+    RouterLink,
     TranslocoPipe,
   ],
   templateUrl: './about-section.component.html',

@@ -28,6 +28,11 @@
         {{ 'settings.about.changelogValue' | transloco }} <app-icon name="open_in_new" size="xs" />
       </a>
     </app-settings-row>
+    <app-settings-row [title]="'settings.about.credits' | transloco">
+      <a class="value link" routerLink="/settings/credits">
+        {{ 'settings.about.creditsValue' | transloco }}
+      </a>
+    </app-settings-row>
 
     @if (loading()) {
       <div class="loading">

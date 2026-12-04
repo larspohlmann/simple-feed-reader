@@ -668,6 +668,8 @@
       "issuesValue": "Tickets GitHub",
       "changelog": "Journal des modifications",
       "changelogValue": "Voir",
+      "credits": "Crédits",
+      "creditsValue": "Voir",
       "app": "Application",
       "api": "API",
       "loading": "vérification…",

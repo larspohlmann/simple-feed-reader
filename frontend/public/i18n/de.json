@@ -668,6 +668,8 @@
       "issuesValue": "GitHub Issues",
       "changelog": "Änderungsprotokoll",
       "changelogValue": "Ansehen",
+      "credits": "Credits",
+      "creditsValue": "Ansehen",
       "app": "App",
       "api": "API",
       "loading": "wird geprüft…",
