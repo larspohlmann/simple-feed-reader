@@ -12,6 +12,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Logging\Middleware;
 use Doctrine\Migrations\Exception\IrreversibleMigration;
+use Doctrine\Migrations\Exception\SkipMigration;
 use DoctrineMigrations\Version20261204130000;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -42,7 +43,7 @@ final class Version20261204130000Test extends TestCase
         }
         $this->connection->executeStatement(
             "INSERT INTO feed (id, site_url, network) VALUES (1, 'https://mastodon.example/@lars', 'mastodon'),"
-            . " (2, 'https://other.example/', 'mastodon')",
+            . " (2, 'https://other.example/', 'mastodon'), (3, 'https://blog.example/', NULL)",
         );
         $this->connection->executeStatement("INSERT INTO shared_link (id) VALUES (1), (2), (3), (4)");
         $this->insertEntry(self::ROOT, self::FEED, self::ROOT_URL);
@@ -65,8 +66,8 @@ final class Version20261204130000Test extends TestCase
     public function testAStoredDuplicateIsFoundByItsGuidToo(): void
     {
         $this->connection->executeStatement(
-            'INSERT INTO entry (id, feed_id, guid, guid_hash, url, title, created_at) VALUES (20, 1, ?, ?, NULL, ?, ?)',
-            [self::FIRST_REPLY, EntryGuid::hashGuid(self::FIRST_REPLY), 'Stored', '2026-12-01 10:00:00'],
+            'INSERT INTO entry (id, feed_id, guid, guid_hash, url, title, author, created_at) VALUES (20, 1, ?, ?, NULL, ?, ?, ?)',
+            [self::FIRST_REPLY, EntryGuid::hashGuid(self::FIRST_REPLY), 'Stored', 'Lars', '2026-12-01 10:00:00'],
         );
         $this->insertThreadPost(1, self::ROOT, 1, self::FIRST_REPLY);
 
@@ -184,6 +185,155 @@ final class Version20261204130000Test extends TestCase
         );
     }
 
+    public function testAReplyParentLoopLinksOneWayOnly(): void
+    {
+        $this->insertEntry(20, self::FEED, self::FIRST_REPLY, replyParent: self::SECOND_REPLY);
+        $this->insertEntry(21, self::FEED, self::SECOND_REPLY, replyParent: self::FIRST_REPLY);
+        $this->insertEntry(22, self::FEED, self::THIRD_REPLY, replyParent: self::THIRD_REPLY);
+
+        $this->migrateUp();
+
+        self::assertSame(
+            [self::ROOT => null, 20 => 21, 21 => null, 22 => null],
+            $this->connection->fetchAllKeyValue('SELECT id, parent_id FROM entry ORDER BY id'),
+        );
+    }
+
+    public function testAThreadPostNamingItsOwnRootLinksNothing(): void
+    {
+        $this->insertThreadPost(1, self::ROOT, 1, self::ROOT_URL);
+        $this->insertThreadPost(2, self::ROOT, 2, self::SECOND_REPLY);
+
+        $this->migrateUp();
+
+        self::assertSame(
+            [self::ROOT => null],
+            $this->connection->fetchAllKeyValue('SELECT id, parent_id FROM entry ORDER BY id'),
+        );
+    }
+
+    public function testAStoredEntryAnsweringAThreadPostHangsUnderItsContinuation(): void
+    {
+        $this->insertThreadPost(1, self::ROOT, 1, self::FIRST_REPLY);
+        $this->insertEntry(20, self::FEED, self::SECOND_REPLY, replyParent: self::FIRST_REPLY);
+
+        $this->migrateUp();
+
+        $continuation = $this->findEntryId(self::FIRST_REPLY);
+        self::assertSame(self::ROOT, $this->findParentId($continuation));
+        self::assertSame($continuation, $this->findParentId(20));
+    }
+
+    public function testAStoredEntryByAnotherAuthorIsLeftAloneAndNotCopied(): void
+    {
+        $this->insertEntry(20, self::FEED, self::FIRST_REPLY, 'Someone else');
+        $this->insertThreadPost(1, self::ROOT, 1, self::FIRST_REPLY);
+        $this->insertThreadPost(2, self::ROOT, 2, self::SECOND_REPLY);
+
+        $this->migrateUp();
+
+        self::assertSame(
+            [self::ROOT => null, 20 => null],
+            $this->connection->fetchAllKeyValue('SELECT id, parent_id FROM entry ORDER BY id'),
+        );
+    }
+
+    public function testARootCountsAtLeastItsChain(): void
+    {
+        $this->connection->executeStatement('INSERT INTO canonical_item (id, self_reply_count) VALUES (7, 1), (8, 9)');
+        $this->insertEntry(11, self::FEED, 'https://mastodon.example/@lars/200');
+        $this->insertEntry(12, self::FEED, 'https://mastodon.example/@lars/300');
+        $this->connection->executeStatement('UPDATE entry SET canonical_item_id = 7 WHERE id = 11');
+        $this->connection->executeStatement('UPDATE entry SET canonical_item_id = 8 WHERE id = 12');
+        $this->insertThreadPost(1, self::ROOT, 1, self::FIRST_REPLY);
+        $this->insertThreadPost(2, self::ROOT, 2, self::SECOND_REPLY);
+        foreach ([3, 4, 5] as $position) {
+            $this->insertThreadPost($position, 11, $position, 'https://mastodon.example/@lars/200/' . $position);
+        }
+        $this->insertThreadPost(6, 12, 1, 'https://mastodon.example/@lars/300/1');
+
+        $this->migrateUp();
+
+        self::assertSame(
+            [self::ROOT => 2, 11 => 0, 12 => 0],
+            $this->connection->fetchAllKeyValue('SELECT id, self_reply_count FROM entry WHERE parent_id IS NULL ORDER BY id'),
+        );
+        self::assertSame(
+            [7 => 3, 8 => 9],
+            $this->connection->fetchAllKeyValue('SELECT id, self_reply_count FROM canonical_item ORDER BY id'),
+        );
+    }
+
+    public function testAnOutletsContinuationKeysItsArticle(): void
+    {
+        $blogPost = 'https://blog.example/posts/1';
+        $this->insertEntry(11, 3, 'https://blog.example/posts/0');
+        $this->insertThreadPost(1, 11, 1, $blogPost);
+
+        $this->migrateUp();
+
+        $urlHash = EntryUrlHashes::production()->hashEntryUrlInFeed($blogPost, $blogPost, 'https://blog.example/');
+        self::assertNotNull($urlHash);
+        self::assertSame(
+            [$urlHash, $urlHash],
+            $this->connection->fetchNumeric('SELECT url_hash, article_hash FROM entry WHERE guid = ?', [$blogPost]),
+        );
+    }
+
+    public function testCardsStillMoveOntoAContinuationAnEarlierRunInserted(): void
+    {
+        $this->insertEntry(20, self::FEED, self::FIRST_REPLY);
+        $this->connection->executeStatement('UPDATE entry SET parent_id = ? WHERE id = 20', [self::ROOT]);
+        $this->insertThreadPost(1, self::ROOT, 1, self::FIRST_REPLY);
+        $this->insertCard(1, self::ROOT, 0, 1, null);
+        $this->insertCard(2, self::ROOT, 1, 2, 1);
+
+        $this->migrateUp();
+
+        self::assertSame(
+            [[self::ROOT, 0, 1], [20, 0, 2]],
+            $this->connection->fetchAllNumeric('SELECT entry_id, position, shared_link_id FROM link_card ORDER BY id'),
+        );
+    }
+
+    public function testARunThatStoppedBeforeItsDropsFinishesTheSameOnRerun(): void
+    {
+        $this->seedThreadWithCards();
+        $this->runDataPassOnly();
+        $afterDataPass = $this->readState();
+
+        $this->migrateUp();
+
+        self::assertSame($afterDataPass, $this->readState());
+        self::assertFalse($this->connection->createSchemaManager()->tablesExist(['thread_post']));
+    }
+
+    public function testARunThatStoppedAtTheLastDropFinishesOnRerun(): void
+    {
+        $this->seedThreadWithCards();
+        $migration = new Version20261204130000($this->connection, new NullLogger());
+        $migration->up($this->connection->createSchemaManager()->introspectSchema());
+        $queries = $migration->getSql();
+        array_pop($queries);
+        foreach ($queries as $query) {
+            $this->connection->executeStatement($query->getStatement());
+        }
+        $beforeRerun = $this->readState();
+
+        $this->migrateUp();
+
+        self::assertSame($beforeRerun, $this->readState());
+        self::assertArrayNotHasKey('reply_parent', $this->connection->createSchemaManager()->listTableColumns('entry'));
+    }
+
+    public function testARunOverAMigratedSchemaIsSkipped(): void
+    {
+        $this->migrateUp();
+
+        $this->expectException(SkipMigration::class);
+        $this->migrateUp();
+    }
+
     public function testTheLinkCardTableLosesItsThreadPostColumn(): void
     {
         $this->migrateUp();
@@ -244,7 +394,7 @@ final class Version20261204130000Test extends TestCase
             [
                 $id, $feed, $url, EntryGuid::hashGuid($url), $url,
                 EntryUrlHashes::production()->hashEntryUrl($url, $url), 'Post ' . $id, $author,
-                'https://mastodon.example/@lars', 'https://mastodon.example/lars.png',
+                'https://mastodon.example/@' . strtolower(str_replace(' ', '', $author)), 'https://mastodon.example/lars.png',
                 '2026-12-01 09:00:00', '2026-12-01 09:30:00', $replyParent,
             ],
         );
@@ -300,6 +450,31 @@ final class Version20261204130000Test extends TestCase
         return $names;
     }
 
+    private function seedThreadWithCards(): void
+    {
+        $this->insertThreadPost(1, self::ROOT, 1, self::FIRST_REPLY);
+        $this->insertThreadPost(2, self::ROOT, 2, self::SECOND_REPLY);
+        $this->insertEntry(20, self::FEED, self::THIRD_REPLY, replyParent: self::SECOND_REPLY);
+        $this->insertCard(1, self::ROOT, 0, 1, null);
+        $this->insertCard(2, self::ROOT, 1, 2, 1);
+        $this->insertCard(3, self::ROOT, 2, 3, 2);
+    }
+
+    private function runDataPassOnly(): void
+    {
+        new Version20261204130000($this->connection, new NullLogger())
+            ->up($this->connection->createSchemaManager()->introspectSchema());
+    }
+
+    /** @return list<list<list<mixed>>> */
+    private function readState(): array
+    {
+        return [
+            $this->connection->fetchAllNumeric('SELECT id, guid, parent_id, self_reply_count FROM entry ORDER BY id'),
+            $this->connection->fetchAllNumeric('SELECT id, entry_id, position, shared_link_id FROM link_card ORDER BY id'),
+        ];
+    }
+
     private function migrateUp(): void
     {
         $migration = new Version20261204130000($this->connection, new NullLogger());
@@ -316,6 +491,8 @@ final class Version20261204130000Test extends TestCase
             'CREATE TABLE feed (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, site_url VARCHAR(2048) DEFAULT NULL,'
             . ' network VARCHAR(16) DEFAULT NULL)',
             'CREATE TABLE shared_link (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL)',
+            'CREATE TABLE canonical_item (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,'
+            . ' self_reply_count SMALLINT DEFAULT 0 NOT NULL)',
             'CREATE TABLE entry (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, guid CLOB NOT NULL, guid_hash VARCHAR(64) NOT NULL,'
             . ' url VARCHAR(2048) DEFAULT NULL, title VARCHAR(1024) NOT NULL, author VARCHAR(255) DEFAULT NULL,'
             . ' summary CLOB DEFAULT NULL, content_html CLOB DEFAULT NULL, published_at DATETIME DEFAULT NULL,'
@@ -324,7 +501,8 @@ final class Version20261204130000Test extends TestCase
             . ' media CLOB DEFAULT NULL, title_derived BOOLEAN DEFAULT 0 NOT NULL, author_url VARCHAR(2048) DEFAULT NULL,'
             . ' author_avatar_url VARCHAR(2048) DEFAULT NULL, self_reply_count SMALLINT DEFAULT 0 NOT NULL,'
             . ' reply_parent CLOB DEFAULT NULL, article_hash VARCHAR(64) DEFAULT NULL,'
-            . ' parent_id INTEGER DEFAULT NULL REFERENCES entry (id) ON DELETE CASCADE,'
+            . ' canonical_item_id INTEGER DEFAULT NULL REFERENCES canonical_item (id) ON DELETE SET NULL,'
+            . ' parent_id INTEGER DEFAULT NULL CONSTRAINT fk_entry_parent REFERENCES entry (id) ON DELETE CASCADE,'
             . ' CONSTRAINT FK_2B219D7051A5BC03 FOREIGN KEY (feed_id) REFERENCES feed (id) ON DELETE CASCADE'
             . ' NOT DEFERRABLE INITIALLY IMMEDIATE)',
             'CREATE UNIQUE INDEX uniq_entry_feed_guid ON entry (feed_id, guid_hash)',

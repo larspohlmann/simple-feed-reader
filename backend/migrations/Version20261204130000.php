@@ -9,7 +9,6 @@ use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Social\BlueskyPost\BlueskyEntryIdentityUrl;
 use Doctrine\DBAL\ArrayParameterType;
-use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Schema\Schema;
@@ -17,7 +16,8 @@ use Doctrine\Migrations\AbstractMigration;
 
 /**
  * Thread posts become continuation entries and the reply parent's address becomes a parent id (#2658). The rows
- * are written while up() runs, so the drops queued after them see the moved link cards. SQLite rebuilds link_card,
+ * are written while up() runs, so the drops queued after them see the moved link cards. MySQL runs it outside a
+ * transaction, so every step finds what an earlier, failed run left and finishes it. SQLite rebuilds link_card,
  * which has no trigger, and drops entry.reply_parent in place, so entry keeps its FTS5 triggers.
  */
 final class Version20261204130000 extends AbstractMigration
@@ -27,6 +27,11 @@ final class Version20261204130000 extends AbstractMigration
 
     private EntryUrlHash $entryUrlHash;
 
+    /** @var array<int, int> the parent id, by child id, as stored plus every link this run writes */
+    private array $parents = [];
+
+    private bool $cardsNameThreadPosts = false;
+
     public function getDescription(): string
     {
         return 'Thread posts become continuation entries; drop thread_post and entry.reply_parent (#2658).';
@@ -34,26 +39,28 @@ final class Version20261204130000 extends AbstractMigration
 
     public function up(Schema $schema): void
     {
-        $this->skipIf(!$schema->hasTable('thread_post'), 'thread_post is already gone.');
         $this->abortIfUnsupportedPlatform();
+        $hasThreadPosts = $schema->hasTable('thread_post');
+        $this->cardsNameThreadPosts = $schema->getTable('link_card')->hasColumn('thread_post_id');
+        $hasReplyParents = $schema->getTable('entry')->hasColumn('reply_parent');
+        $this->skipIf(
+            !$hasThreadPosts && !$this->cardsNameThreadPosts && !$hasReplyParents,
+            'The thread posts are already migrated.',
+        );
 
         $this->entryUrlHash = new EntryUrlHash(new UrlNormalizer(), [new BlueskyEntryIdentityUrl()]);
-        $this->linkReplyParents();
-        $this->foldThreadPosts();
-        $this->connection->executeStatement('DELETE FROM link_card WHERE thread_post_id IS NOT NULL');
-
-        if ($this->isMySql()) {
-            $this->addSql('ALTER TABLE link_card DROP FOREIGN KEY ' . self::THREAD_POST_KEY);
-            $this->addSql('ALTER TABLE link_card DROP COLUMN thread_post_id');
-            $this->addSql('DROP TABLE thread_post');
-            $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent, ALGORITHM=INSTANT');
-
-            return;
+        $this->parents = $this->readParents();
+        if ($hasThreadPosts) {
+            $this->foldThreadPosts();
         }
-
-        $this->rebuildSqliteLinkCards();
-        $this->addSql('DROP TABLE thread_post');
-        $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent');
+        if ($hasReplyParents) {
+            $this->linkReplyParents();
+        }
+        $this->raiseSelfReplyCounts();
+        if ($this->cardsNameThreadPosts) {
+            $this->connection->executeStatement('DELETE FROM link_card WHERE thread_post_id IS NOT NULL');
+        }
+        $this->queueDrops($schema);
     }
 
     public function down(Schema $schema): void
@@ -66,52 +73,12 @@ final class Version20261204130000 extends AbstractMigration
         return !$this->isMySql();
     }
 
-    private function linkReplyParents(): void
+    /** @return array<int, int> */
+    private function readParents(): array
     {
-        $lastId = 0;
-        do {
-            $replies = $this->connection->fetchAllAssociative(
-                'SELECT id, feed_id, author, reply_parent FROM entry'
-                . ' WHERE reply_parent IS NOT NULL AND parent_id IS NULL AND id > ? ORDER BY id LIMIT ' . self::BATCH,
-                [$lastId],
-            );
-            $wanted = [];
-            foreach ($replies as $reply) {
-                $lastId = (int) $reply['id'];
-                $hash = $this->entryUrlHash->hashEntryUrl($reply['reply_parent'], $reply['reply_parent']);
-                if ($hash !== null) {
-                    $wanted[$lastId] = self::buildAuthorKey($reply['feed_id'], $reply['author'], $hash);
-                }
-            }
-            $this->updateParents($this->findReplyParents($wanted));
-        } while (\count($replies) === self::BATCH);
-    }
-
-    /**
-     * @param array<int, string> $wanted the feed, author and parent hash key, by reply id
-     *
-     * @return array<int, int> the parent id, by reply id
-     */
-    private function findReplyParents(array $wanted): array
-    {
-        if ($wanted === []) {
-            return [];
-        }
-        $hashes = array_values(array_unique(array_map(
-            static fn (string $key): string => substr($key, strrpos($key, '|') + 1),
-            $wanted,
-        )));
-        $candidates = [];
-        foreach ($this->fetchByUrlHash($hashes) as $candidate) {
-            $candidates[self::buildAuthorKey($candidate['feed_id'], $candidate['author'], $candidate['url_hash'])]
-                ??= (int) $candidate['id'];
-        }
         $parents = [];
-        foreach ($wanted as $replyId => $key) {
-            $parentId = $candidates[$key] ?? null;
-            if ($parentId !== null && $parentId !== $replyId) {
-                $parents[$replyId] = $parentId;
-            }
+        foreach ($this->connection->fetchAllNumeric('SELECT id, parent_id FROM entry WHERE parent_id IS NOT NULL') as $row) {
+            $parents[(int) $row[0]] = (int) $row[1];
         }
 
         return $parents;
@@ -120,23 +87,25 @@ final class Version20261204130000 extends AbstractMigration
     private function foldThreadPosts(): void
     {
         $posts = $this->connection->fetchAllAssociative(
-            'SELECT tp.id, tp.entry_id, tp.url, root.feed_id, feed.site_url FROM thread_post tp'
-            . ' JOIN entry root ON root.id = tp.entry_id JOIN feed ON feed.id = root.feed_id'
+            'SELECT tp.id, tp.entry_id, tp.url, root.feed_id, root.author, root.author_url, feed.site_url'
+            . ' FROM thread_post tp JOIN entry root ON root.id = tp.entry_id JOIN feed ON feed.id = root.feed_id'
             . ' ORDER BY tp.entry_id, tp.position',
         );
         $hashed = $this->hashThreadPosts($posts);
         $stored = $this->findStoredEntries($hashed);
-        $chains = $this->buildChains($posts, $hashed, $stored);
+        $chains = self::buildChains($posts, $hashed, $stored);
         $this->insertContinuations($chains['created'], $hashed);
         $ids = $stored['ids'] + $this->findCreatedIds($chains['created'], $hashed);
-        $this->updateParents(self::resolveLinks($chains['links'], $ids));
-        $this->moveLinkCards($chains['created'], $ids);
+        $this->writeParents(self::resolveLinks($chains['links'], $ids));
+        if ($this->cardsNameThreadPosts) {
+            $this->moveLinkCards(self::resolveTargets($chains['targets'], $ids));
+        }
     }
 
     /**
      * @param list<array<string, mixed>> $posts
      *
-     * @return array<int, array{feedId: int, guidHash: string, urlHash: ?string}> by thread post id, the posts with an address
+     * @return array<int, array{feedId: int, guidHash: string, urlHash: ?string}> the posts with an address, by id
      */
     private function hashThreadPosts(array $posts): array
     {
@@ -157,23 +126,25 @@ final class Version20261204130000 extends AbstractMigration
     /**
      * @param array<int, array{feedId: int, guidHash: string, urlHash: ?string}> $hashed
      *
-     * @return array{byGuid: array<string, string>, byUrl: array<string, string>, ids: array<string, int>}
-     *   entry keys by feed and hash, and the id of each key
+     * @return array{byGuid: array<string, string>, byUrl: array<string, string>, ids: array<string, int>,
+     *   authors: array<string, array{?string, ?string}>} entry keys by feed and hash, each key's id and author
      */
     private function findStoredEntries(array $hashed): array
     {
-        $stored = ['byGuid' => [], 'byUrl' => [], 'ids' => []];
+        $stored = ['byGuid' => [], 'byUrl' => [], 'ids' => [], 'authors' => []];
         foreach (array_chunk($hashed, self::BATCH, true) as $batch) {
             foreach ($this->fetchByGuidHash($batch) as $entry) {
                 $key = 'e' . $entry['id'];
                 $stored['byGuid'][$entry['feed_id'] . '|' . $entry['guid_hash']] = $key;
                 $stored['ids'][$key] = (int) $entry['id'];
+                $stored['authors'][$key] = [$entry['author'], $entry['author_url']];
             }
             $urlHashes = array_values(array_filter(array_column($batch, 'urlHash')));
             foreach ($this->fetchByUrlHash($urlHashes) as $entry) {
                 $key = 'e' . $entry['id'];
                 $stored['byUrl'][$entry['feed_id'] . '|' . $entry['url_hash']] ??= $key;
                 $stored['ids'][$key] = (int) $entry['id'];
+                $stored['authors'][$key] = [$entry['author'], $entry['author_url']];
             }
         }
 
@@ -181,21 +152,23 @@ final class Version20261204130000 extends AbstractMigration
     }
 
     /**
-     * Walks each root's posts in order: a post without an address ends its chain, and so does one that names its
-     * own root or the post before it.
+     * Walks each root's posts in order. A post ends its chain when it has no address, names its own root or the
+     * post before it, or names a stored entry by another author: that entry is left alone, and no copy is made.
      *
-     * @param list<array<string, mixed>>                                                         $posts
-     * @param array<int, array{feedId: int, guidHash: string, urlHash: ?string}>                  $hashed
-     * @param array{byGuid: array<string, string>, byUrl: array<string, string>, ids: array<string, int>} $stored
+     * @param list<array<string, mixed>>                                                 $posts
+     * @param array<int, array{feedId: int, guidHash: string, urlHash: ?string}>          $hashed
+     * @param array{byGuid: array<string, string>, byUrl: array<string, string>, ids: array<string, int>,
+     *   authors: array<string, array{?string, ?string}>} $stored
      *
-     * @return array{created: array<int, string>, links: array<string, string>} the entry key each creating post
-     *   inserts, and each entry key's parent key
+     * @return array{created: array<int, string>, links: array<string, string>, targets: array<int, string>} the key
+     *   each creating post inserts, each key's parent key, and the key each linked post resolved to
      */
-    private function buildChains(array $posts, array $hashed, array $stored): array
+    private static function buildChains(array $posts, array $hashed, array $stored): array
     {
-        ['byGuid' => $byGuid, 'byUrl' => $byUrl] = $stored;
+        ['byGuid' => $byGuid, 'byUrl' => $byUrl, 'authors' => $authors] = $stored;
         $created = [];
         $links = [];
+        $targets = [];
         $rootId = null;
         $previous = null;
         foreach ($posts as $post) {
@@ -208,27 +181,33 @@ final class Version20261204130000 extends AbstractMigration
                 $previous = null;
                 continue;
             }
-            ['guidHash' => $guidHash, 'urlHash' => $urlHash] = $hashed[$postId];
-            $guidKey = $post['feed_id'] . '|' . $guidHash;
-            $urlKey = $urlHash === null ? null : $post['feed_id'] . '|' . $urlHash;
+            $rootAuthor = [$post['author'], $post['author_url']];
+            $guidKey = $post['feed_id'] . '|' . $hashed[$postId]['guidHash'];
+            $urlKey = $hashed[$postId]['urlHash'] === null ? null : $post['feed_id'] . '|' . $hashed[$postId]['urlHash'];
             $key = $byGuid[$guidKey] ?? ($urlKey === null ? null : $byUrl[$urlKey] ?? null);
             if ($key === 'e' . $rootId || $key === $previous) {
+                $previous = null;
+                continue;
+            }
+            if ($key !== null && !self::isSameAuthor($authors[$key], $rootAuthor)) {
                 $previous = null;
                 continue;
             }
             if ($key === null) {
                 $key = 'n' . $guidKey;
                 $created[$postId] = $key;
+                $authors[$key] = $rootAuthor;
                 $byGuid[$guidKey] = $key;
                 if ($urlKey !== null) {
                     $byUrl[$urlKey] = $key;
                 }
             }
             $links[$key] ??= $previous;
+            $targets[$postId] = $key;
             $previous = $key;
         }
 
-        return ['created' => $created, 'links' => $links];
+        return ['created' => $created, 'links' => $links, 'targets' => $targets];
     }
 
     /**
@@ -275,8 +254,7 @@ final class Version20261204130000 extends AbstractMigration
     {
         $ids = [];
         foreach (array_chunk(array_keys($created), self::BATCH) as $postIds) {
-            $batch = array_intersect_key($hashed, array_flip($postIds));
-            foreach ($this->fetchByGuidHash($batch) as $entry) {
+            foreach ($this->fetchByGuidHash(array_intersect_key($hashed, array_flip($postIds))) as $entry) {
                 $ids['n' . $entry['feed_id'] . '|' . $entry['guid_hash']] = (int) $entry['id'];
             }
         }
@@ -301,43 +279,259 @@ final class Version20261204130000 extends AbstractMigration
     }
 
     /**
-     * Moves the cards of each creating post onto its new entry, renumbered from 0 as LinkCardRepository::append
-     * numbers a fresh entry's cards.
-     *
-     * @param array<int, string> $created
+     * @param array<int, string> $targets
      * @param array<string, int> $ids
+     *
+     * @return array<int, int> the entry id, by thread post id
      */
-    private function moveLinkCards(array $created, array $ids): void
+    private static function resolveTargets(array $targets, array $ids): array
     {
-        foreach (array_chunk(array_keys($created), self::BATCH) as $postIds) {
+        return array_map(static fn (string $key): int => $ids[$key], $targets);
+    }
+
+    /**
+     * A post's cards move onto its entry when that entry holds none, renumbered from 0 as LinkCardRepository::append
+     * numbers a fresh entry's cards; an entry two roots share takes the first post's. Cards left behind are dropped.
+     *
+     * @param array<int, int> $targets the entry id, by thread post id
+     */
+    private function moveLinkCards(array $targets): void
+    {
+        $carded = $this->findCardedEntries(array_values(array_unique($targets)));
+        $receiving = [];
+        foreach ($targets as $postId => $entryId) {
+            if (!isset($carded[$entryId])) {
+                $receiving[$entryId] ??= $postId;
+            }
+        }
+        $movers = array_flip($receiving);
+        foreach (array_chunk(array_keys($movers), self::BATCH) as $postIds) {
             $cards = $this->connection->fetchAllAssociative(
                 'SELECT id, thread_post_id FROM link_card WHERE thread_post_id IN (?) ORDER BY thread_post_id, position',
                 [$postIds],
                 [ArrayParameterType::INTEGER],
             );
-            if ($cards === []) {
-                continue;
-            }
-            $entryCases = [];
-            $positionCases = [];
-            $entryParameters = [];
-            $positionParameters = [];
+            $entries = [];
             $positions = [];
+            $next = [];
             foreach ($cards as $card) {
                 $postId = (int) $card['thread_post_id'];
-                $positions[$postId] = ($positions[$postId] ?? -1) + 1;
-                $entryCases[] = 'WHEN ? THEN ?';
-                $positionCases[] = 'WHEN ? THEN ?';
-                array_push($entryParameters, (int) $card['id'], $ids[$created[$postId]]);
-                array_push($positionParameters, (int) $card['id'], $positions[$postId]);
+                $next[$postId] = ($next[$postId] ?? -1) + 1;
+                $entries[(int) $card['id']] = $movers[$postId];
+                $positions[(int) $card['id']] = $next[$postId];
             }
-            $cardIds = array_map(static fn (array $card): int => (int) $card['id'], $cards);
-            $this->connection->executeStatement(
-                'UPDATE link_card SET entry_id = CASE id ' . implode(' ', $entryCases) . ' END,'
-                . ' position = CASE id ' . implode(' ', $positionCases) . ' END, thread_post_id = NULL'
-                . ' WHERE id IN (' . self::buildPlaceholders($cardIds) . ')',
-                [...$entryParameters, ...$positionParameters, ...$cardIds],
+            $this->updateCards($entries, $positions);
+        }
+    }
+
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return array<int, true> the entries among them that hold a card
+     */
+    private function findCardedEntries(array $entryIds): array
+    {
+        $carded = [];
+        foreach (array_chunk($entryIds, self::BATCH) as $batch) {
+            foreach ($this->connection->fetchFirstColumn(
+                'SELECT DISTINCT entry_id FROM link_card WHERE entry_id IN (?)',
+                [$batch],
+                [ArrayParameterType::INTEGER],
+            ) as $entryId) {
+                $carded[(int) $entryId] = true;
+            }
+        }
+
+        return $carded;
+    }
+
+    /**
+     * @param array<int, int> $entries   the entry id, by card id
+     * @param array<int, int> $positions the position, by card id
+     */
+    private function updateCards(array $entries, array $positions): void
+    {
+        if ($entries === []) {
+            return;
+        }
+        $this->connection->executeStatement(
+            'UPDATE link_card SET entry_id = ' . self::buildCase('id', $entries) . ', position = '
+            . self::buildCase('id', $positions) . ', thread_post_id = NULL WHERE id IN ('
+            . self::buildPlaceholders(array_keys($entries)) . ')',
+            [...self::buildCaseParameters($entries), ...self::buildCaseParameters($positions), ...array_keys($entries)],
+        );
+    }
+
+    private function linkReplyParents(): void
+    {
+        $lastId = 0;
+        do {
+            $replies = $this->connection->fetchAllAssociative(
+                'SELECT id, feed_id, author, author_url, reply_parent FROM entry'
+                . ' WHERE reply_parent IS NOT NULL AND parent_id IS NULL AND id > ? ORDER BY id LIMIT ' . self::BATCH,
+                [$lastId],
             );
+            $wanted = [];
+            foreach ($replies as $reply) {
+                $lastId = (int) $reply['id'];
+                $hash = $this->entryUrlHash->hashEntryUrl($reply['reply_parent'], $reply['reply_parent']);
+                if ($hash !== null) {
+                    $wanted[$lastId] = $reply + ['hash' => $hash];
+                }
+            }
+            $this->writeParents($this->findReplyParents($wanted));
+        } while (\count($replies) === self::BATCH);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $wanted each reply's row and parent hash, by reply id
+     *
+     * @return array<int, int> the parent id, by reply id
+     */
+    private function findReplyParents(array $wanted): array
+    {
+        $candidates = [];
+        foreach ($this->fetchByUrlHash(array_column($wanted, 'hash')) as $candidate) {
+            $candidates[$candidate['feed_id'] . '|' . $candidate['url_hash']][] = $candidate;
+        }
+        $parents = [];
+        foreach ($wanted as $replyId => $reply) {
+            foreach ($candidates[$reply['feed_id'] . '|' . $reply['hash']] ?? [] as $candidate) {
+                $sameAuthor = self::isSameAuthor(
+                    [$candidate['author'], $candidate['author_url']],
+                    [$reply['author'], $reply['author_url']],
+                );
+                if ($sameAuthor && (int) $candidate['id'] !== $replyId) {
+                    $parents[$replyId] = (int) $candidate['id'];
+                    break;
+                }
+            }
+        }
+
+        return $parents;
+    }
+
+    /**
+     * Writes the links that keep every chain open: a child that already has a parent, or one that would become its
+     * own ancestor, keeps what it has.
+     *
+     * @param array<int, int> $proposed the parent id, by child id
+     */
+    private function writeParents(array $proposed): void
+    {
+        $accepted = array_filter($proposed, $this->acceptParent(...), ARRAY_FILTER_USE_BOTH);
+        foreach (array_chunk($accepted, self::BATCH, true) as $batch) {
+            $this->connection->executeStatement(
+                'UPDATE entry SET parent_id = ' . self::buildCase('id', $batch)
+                . ' WHERE parent_id IS NULL AND id IN (' . self::buildPlaceholders(array_keys($batch)) . ')',
+                [...self::buildCaseParameters($batch), ...array_keys($batch)],
+            );
+        }
+    }
+
+    private function acceptParent(int $parentId, int $childId): bool
+    {
+        if (isset($this->parents[$childId])) {
+            return false;
+        }
+        $seen = [];
+        for ($ancestor = $parentId; $ancestor !== null; $ancestor = $this->parents[$ancestor] ?? null) {
+            if ($ancestor === $childId || isset($seen[$ancestor])) {
+                return false;
+            }
+            $seen[$ancestor] = true;
+        }
+        $this->parents[$childId] = $parentId;
+
+        return true;
+    }
+
+    /** A root counts at least the replies its chain holds, on the canonical item when it has one, as the API reads it. */
+    private function raiseSelfReplyCounts(): void
+    {
+        $depths = $this->computeRootDepths();
+        foreach (array_chunk($depths, self::BATCH, true) as $batch) {
+            $roots = $this->connection->fetchAllAssociative(
+                'SELECT e.id, e.canonical_item_id, e.self_reply_count, item.self_reply_count AS item_count FROM entry e'
+                . ' LEFT JOIN canonical_item item ON item.id = e.canonical_item_id WHERE e.id IN (?)',
+                [array_keys($batch)],
+                [ArrayParameterType::INTEGER],
+            );
+            $items = [];
+            $entries = [];
+            foreach ($roots as $root) {
+                $depth = $batch[(int) $root['id']];
+                if ($root['canonical_item_id'] !== null && (int) $root['item_count'] < $depth) {
+                    $items[(int) $root['canonical_item_id']] = max($items[(int) $root['canonical_item_id']] ?? 0, $depth);
+                } elseif ($root['canonical_item_id'] === null && (int) $root['self_reply_count'] < $depth) {
+                    $entries[(int) $root['id']] = $depth;
+                }
+            }
+            $this->updateSelfReplyCounts('canonical_item', $items);
+            $this->updateSelfReplyCounts('entry', $entries);
+        }
+    }
+
+    /** @return array<int, int> the deepest chain under each root, by root id */
+    private function computeRootDepths(): array
+    {
+        $depths = [];
+        foreach (array_keys($this->parents) as $childId) {
+            $depth = 0;
+            $seen = [];
+            for ($node = $childId; isset($this->parents[$node]) && !isset($seen[$node]); $node = $this->parents[$node]) {
+                $seen[$node] = true;
+                ++$depth;
+            }
+            $depths[$node] = max($depths[$node] ?? 0, $depth);
+        }
+
+        return $depths;
+    }
+
+    /** @param array<int, int> $counts the count, by row id */
+    private function updateSelfReplyCounts(string $table, array $counts): void
+    {
+        if ($counts === []) {
+            return;
+        }
+        $this->connection->executeStatement(
+            'UPDATE ' . $table . ' SET self_reply_count = ' . self::buildCase('id', $counts)
+            . ' WHERE id IN (' . self::buildPlaceholders(array_keys($counts)) . ')',
+            [...self::buildCaseParameters($counts), ...array_keys($counts)],
+        );
+    }
+
+    private function queueDrops(Schema $schema): void
+    {
+        $cards = $schema->getTable('link_card');
+        $dropsThreadPosts = $schema->hasTable('thread_post');
+        $dropsReplyParent = $schema->getTable('entry')->hasColumn('reply_parent');
+        if ($this->isMySql()) {
+            if ($cards->hasForeignKey(self::THREAD_POST_KEY)) {
+                $this->addSql('ALTER TABLE link_card DROP FOREIGN KEY ' . self::THREAD_POST_KEY);
+            }
+            if ($this->cardsNameThreadPosts) {
+                $this->addSql('ALTER TABLE link_card DROP COLUMN thread_post_id');
+            }
+            if ($dropsThreadPosts) {
+                $this->addSql('DROP TABLE thread_post');
+            }
+            if ($dropsReplyParent) {
+                $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent, ALGORITHM=INSTANT');
+            }
+
+            return;
+        }
+
+        if ($this->cardsNameThreadPosts) {
+            $this->rebuildSqliteLinkCards();
+        }
+        if ($dropsThreadPosts) {
+            $this->addSql('DROP TABLE thread_post');
+        }
+        if ($dropsReplyParent) {
+            $this->addSql('ALTER TABLE entry DROP COLUMN reply_parent');
         }
     }
 
@@ -349,8 +543,11 @@ final class Version20261204130000 extends AbstractMigration
     private function fetchByGuidHash(array $batch): array
     {
         return $this->connection->fetchAllAssociative(
-            'SELECT id, feed_id, guid_hash FROM entry WHERE feed_id IN (?) AND guid_hash IN (?)',
-            [array_values(array_unique(array_column($batch, 'feedId'))), array_values(array_unique(array_column($batch, 'guidHash')))],
+            'SELECT id, feed_id, guid_hash, author, author_url FROM entry WHERE feed_id IN (?) AND guid_hash IN (?)',
+            [
+                array_values(array_unique(array_column($batch, 'feedId'))),
+                array_values(array_unique(array_column($batch, 'guidHash'))),
+            ],
             [ArrayParameterType::INTEGER, ArrayParameterType::STRING],
         );
     }
@@ -367,7 +564,7 @@ final class Version20261204130000 extends AbstractMigration
         }
 
         return $this->connection->fetchAllAssociative(
-            'SELECT id, feed_id, author, url_hash FROM entry WHERE url_hash IN (?) ORDER BY id',
+            'SELECT id, feed_id, author, author_url, url_hash FROM entry WHERE url_hash IN (?) ORDER BY id',
             [array_values(array_unique($hashes))],
             [ArrayParameterType::STRING],
         );
@@ -396,37 +593,41 @@ final class Version20261204130000 extends AbstractMigration
         $this->addSql('CREATE INDEX IDX_A7530A7A8C730EC6 ON link_card (shared_link_id)');
     }
 
-    /** @param array<int, int> $parents the parent id, by child id */
-    private function updateParents(array $parents): void
+    /** As EntryAuthor::isSameAs: profile addresses when both are known, else the names. */
+    private static function isSameAuthor(array $one, array $other): bool
     {
-        foreach (array_chunk($parents, self::BATCH, true) as $batch) {
-            $cases = [];
-            $parameters = [];
-            $types = [];
-            foreach ($batch as $childId => $parentId) {
-                $cases[] = 'WHEN ? THEN ?';
-                array_push($parameters, $childId, $parentId);
-                array_push($types, ParameterType::INTEGER, ParameterType::INTEGER);
-            }
-            $ids = array_keys($batch);
-            $this->connection->executeStatement(
-                'UPDATE entry SET parent_id = CASE id ' . implode(' ', $cases) . ' END'
-                . ' WHERE parent_id IS NULL AND id IN (' . self::buildPlaceholders($ids) . ')',
-                [...$parameters, ...$ids],
-                [...$types, ...array_fill(0, \count($ids), ParameterType::INTEGER)],
-            );
+        if ($one[1] !== null && $other[1] !== null) {
+            return $one[1] === $other[1];
         }
+
+        return $one[0] === $other[0];
+    }
+
+    /** @param array<int, int> $values the value, by id */
+    private static function buildCase(string $column, array $values): string
+    {
+        return 'CASE ' . $column . ' ' . implode(' ', array_fill(0, \count($values), 'WHEN ? THEN ?')) . ' END';
+    }
+
+    /**
+     * @param array<int, int> $values
+     *
+     * @return list<int>
+     */
+    private static function buildCaseParameters(array $values): array
+    {
+        $parameters = [];
+        foreach ($values as $id => $value) {
+            array_push($parameters, $id, $value);
+        }
+
+        return $parameters;
     }
 
     /** @param list<int> $values */
     private static function buildPlaceholders(array $values): string
     {
         return implode(', ', array_fill(0, \count($values), '?'));
-    }
-
-    private static function buildAuthorKey(mixed $feedId, mixed $author, string $hash): string
-    {
-        return $feedId . '|' . $author . '|' . $hash;
     }
 
     private function isMySql(): bool
