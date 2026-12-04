@@ -64,7 +64,7 @@ final readonly class EntryListRowEnricher
         $savedSearches = $this->memberships->savedSearchesByEntry($userId, $entryIds);
         $labels = $this->entryLabels->findLabelsByEntryIds($userId, $entryIds);
         $linkCards = $this->linkCards->contentsByEntryIds($entryIds);
-        $threads = $this->threadChains->findChainsByRootIds($entryIds);
+        $threads = $this->threadChains->findChainsByRootIds(self::collectSelfRepliedIds($entries));
         $pendingIds = array_flip($this->shareEnrichments->findPendingEntryIds(self::collectTopLevelEntryIds($rows)));
         $states = $this->connectedAccountStates->buildStates($entries, $userId);
         $origins = $this->savedOrigins->originsByEntryIds(self::collectSavedEntryIds($entries));
@@ -97,6 +97,19 @@ final readonly class EntryListRowEnricher
         return array_keys(array_filter(
             $entries,
             static fn (Entry $entry): bool => SourceFormat::isSaved($entry->getFeed()->getSourceFormat()),
+        ));
+    }
+
+    /**
+     * @param array<int, Entry> $entries
+     *
+     * @return list<int> the entries counting replies by their author: only those continue in a chain
+     */
+    private static function collectSelfRepliedIds(array $entries): array
+    {
+        return array_keys(array_filter(
+            $entries,
+            static fn (Entry $entry): bool => $entry->selectDiscussionCounts()->getSelfReplyCount() > 0,
         ));
     }
 

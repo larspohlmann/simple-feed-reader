@@ -1377,6 +1377,7 @@ final class EntryControllerTest extends ApiTestCase
         $continuation = new Entry($feed, 'san-thread-2', 'https://x.example/2', 'Two', $postedAt, $postedAt);
         $continuation->recordText(new EntryText(null, '<p name="n">two</p><script>x()</script>'));
         $continuation->setParent($entry);
+        $entry->selectDiscussionCounts()->recordSelfReplyCount(1);
         $entityManager->persist($continuation);
         $entityManager->flush();
 
