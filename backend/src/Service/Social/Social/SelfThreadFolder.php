@@ -40,11 +40,10 @@ final readonly class SelfThreadFolder
                 $parent = $this->createContinuation($root, $parent, $reply);
                 continue;
             }
-            $wasUnder = $stored->getParent() === $parent;
-            if (!$wasUnder && !$this->threadParents->linkUnder($stored, $parent)) {
-                break;
-            }
-            if (!$wasUnder) {
+            if ($stored->getParent() !== $parent) {
+                if (!$this->threadParents->linkUnder($stored, $parent)) {
+                    break;
+                }
                 $linkedIds[] = $stored->requireId();
             }
             $parent = $stored;
