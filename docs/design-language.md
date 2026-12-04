@@ -287,7 +287,7 @@ the same selector.
 service, and nowhere else.** No component, template or service branches on a theme's name, and no rule uses
 `!important` to win against one. A surface that differs per theme reads a token.
 
-Classic sets eight type tokens in `:root[data-theme-name='classic']` (`theme/tokens.scss`). A consumer reads
+Classic sets seven type tokens in `:root[data-theme-name='classic']` (`theme/tokens.scss`). A consumer reads
 `var(--token, literal)` with the literal graphite renders today, so graphite defines none of them and the
 fallback is the only value it ever sees. A new consumer keeps that shape; a token a theme sets is declared in
 no other block. A sidebar count needs no token: Literata's default figures are lining, and graphite's
@@ -299,7 +299,6 @@ no other block. A sidebar count needs no token: Literata's default figures are l
 | `--title-tracking` | `-0.006em` | `normal` | the same mixin (`theme/_type.scss:4`) |
 | `--title-lh` | `1.2` | the line height `type.headline()` is given | the same mixin (`theme/_type.scss:3`) |
 | `--summary-lh` | `1.45` | the line height `type.summary()` is given, `1.5` or `1.4` per surface | a summary line, through `type.summary()` (`theme/_type.scss:8`): the row's snippet (`reader/list/entry-row/entry-row.component.scss`), the dek of a magazine card (`_magazine-card.scss`), the hero, split and thumb (`entry-hero`, `entry-split`, `entry-thumb` component styles) |
-| `--read-lh` | `1.62` | `1.75` | the article body (`reader/article/article-content/article-content.component.scss:20`) |
 | `--read-heading-weight` | `650` | `650` | the article's headings (`article-content.component.scss:30`) |
 | `--app-name-weight` | `700` | `700` | the app name in the header (`reader/shell/header/reader-header.component.scss:84`) |
 | `--app-name-size` | `1.2em` | `1em` | the same (`reader-header.component.scss:90`) |

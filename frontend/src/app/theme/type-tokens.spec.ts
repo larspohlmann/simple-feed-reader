@@ -12,7 +12,6 @@ const CLASSIC_TYPE = {
   '--title-tracking': '0.004em',
   '--title-lh': '1.34',
   '--summary-lh': '1.55',
-  '--read-lh': '1.62',
   '--read-heading-weight': '650',
   '--app-name-weight': '700',
   '--app-name-size': '1.2em',
@@ -36,6 +35,10 @@ describe('classic type tokens', () => {
 
   it.each(Object.entries(CLASSIC_TYPE))('sets %s to %s under classic', (token, value) => {
     expect(classic[0]?.declarations[token]).toBe(value);
+  });
+
+  it('leaves the article line height to the component', () => {
+    expect(classic[0]?.declarations).not.toHaveProperty('--read-lh');
   });
 
   it.each(THEME_ONLY)('declares %s nowhere else in the tokens', (token) => {

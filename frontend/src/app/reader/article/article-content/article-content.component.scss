@@ -17,7 +17,7 @@ $prose: ':where(:not(.reader-island *))';
   display: block;
   color: var(--text-primary);
   font-size: var(--fs-read);
-  line-height: var(--read-lh, 1.75);
+  line-height: 1.75;
 }
 
 :host ::ng-deep p#{$prose} {
