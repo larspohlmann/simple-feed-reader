@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.5] - 2026-12-05
+
 ### Highlights
 
 This release adds new fonts for the Graphite and Classic themes and wildcards in muted terms.
@@ -22,6 +24,27 @@ installation and look the same on every platform.
 **Wildcards in muted terms.** Words and Title terms accept `*` for any
 run of characters and `?` for exactly one. Terms you already have keep
 matching what they matched before.
+
+## What's Changed
+* feat(#2717): show a tag's subtag count as a badge on its chevron by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2718
+* feat(#2721): one-line trending story synopsis with more... in the entry list by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2722
+* fix(#2723): count disc numeral at 8px regular; subtag badge off its chevron by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2724
+* fix(#2725): show up to seven lightbox caption lines and a chevron while more scrolls by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2726
+* feat(#2719): set Graphite and the homepage in Inrond Soft by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2727
+* Sanitize body HTML in the response mappers (#2728) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2729
+* Render server HTML through one directive; remove Angular's sanitizer (#2711) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2730
+* Settings: Credits section with attribution links by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2732
+* refactor(#2696): one reading-focus active signal and one shared binding by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2733
+* Classic theme: set text in Literata by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2735
+* Wildcards * and ? in Words and Title muted terms by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2737
+* Build self-threads from entries' reply parents instead of copied thread posts by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2738
+* An empty list view reloads itself when its count rises by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2740
+* test(#2555): bring the Playwright specs back in step with the app by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2741
+* fix(#2692): take a covered page layer out of the render tree by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2742
+* docs(#2743): v1.11.5 highlights by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2744
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.4...v1.11.5
 
 ## [v1.11.4] - 2026-12-02
 
