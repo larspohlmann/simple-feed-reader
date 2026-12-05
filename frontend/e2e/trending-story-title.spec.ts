@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { nextFrames, settleAnimations } from './support/animations';
 import { signInWithLayout } from './support/auth';
-import { entryDetailJson, entryWire, readerFailedJson } from './support/reader';
+import { entryDetailJson, entryWire, oneFeedJson, readerFailedJson } from './support/reader';
 import { liftTouch, touchDrag } from './support/scroll';
 import type { EntryDto } from '../src/app/reader/models';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
@@ -102,6 +102,14 @@ interface Stubbed {
 
 async function stubStories(page: Page, followed: boolean): Promise<Stubbed> {
   let trendingRequests = 0;
+  // The lead rows name their subscription; the seeded one's long title wraps on a phone, late.
+  await page.route(
+    (url) => url.pathname === '/api/subscriptions',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: oneFeedJson('Fixture feed') })
+        : route.fallback(),
+  );
   await page.route(
     (url) => url.pathname === '/api/trending',
     (route) => {
