@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { signInAsAdmin } from './support/auth';
+import { signInAsAdmin, stubMePreferences } from './support/auth';
 
 /** A tablet in landscape: wide enough that the sidebar is a permanent column,
  *  not the swipe-in drawer, so the manual hide/show control applies. */
@@ -18,8 +18,10 @@ async function stubEntries(page: Page): Promise<void> {
   );
 }
 
+/** The boxed sidebar the width below measures: a fresh account starts airy (#2565). */
 async function signInWithEmptyList(page: Page): Promise<boolean> {
   await stubEntries(page);
+  await stubMePreferences(page, () => ({ sidebarStyle: 'boxed' }));
   return signInAsAdmin(page);
 }
 

@@ -91,12 +91,17 @@ export async function stubMePreferences(
     (url) => url.pathname === '/api/me',
     async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
-      const response = await route.fetch();
-      const profile = await response.json();
-      await route.fulfill({
-        response,
-        json: { ...profile, preferences: { ...profile.preferences, ...preferences() } },
-      });
+      try {
+        const response = await route.fetch();
+        const profile = await response.json();
+        await route.fulfill({
+          response,
+          json: { ...profile, preferences: { ...profile.preferences, ...preferences() } },
+        });
+      } catch (error) {
+        // A fetch the test ended under fails late, and Playwright charges it to the worker's next test.
+        if (!page.isClosed()) throw error;
+      }
     },
   );
 }
