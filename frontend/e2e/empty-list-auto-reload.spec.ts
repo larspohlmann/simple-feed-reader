@@ -16,6 +16,9 @@ async function stubFillingFeed(page: Page): Promise<{ fill: () => void }> {
   let markerReads = 0;
 
   await stubOneFeedReader(page, FEED_TITLE);
+  await page.route(/\/api\/subscriptions(?:[?#]|$)/, (route) =>
+    route.fulfill({ json: oneFeedJson(FEED_TITLE, { unreadCount: 0 }) }),
+  );
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {

@@ -12,7 +12,6 @@ export function onTabVisibilityChange(onChange: (hidden: boolean) => void): void
   inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', listener));
 }
 
-/** Whether the tab is hidden, as a signal. Call it in an injection context. */
 export function injectTabHidden(): Signal<boolean> {
   const zone = inject(NgZone);
   const hidden = signal(isTabHidden());

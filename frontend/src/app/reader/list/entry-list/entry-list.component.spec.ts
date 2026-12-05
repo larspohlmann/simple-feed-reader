@@ -19,7 +19,7 @@ import { SocialPostApi } from '../../social-post-api';
 import { EntriesStore } from '../../state/entries.store';
 import { ListContext } from '../../state/list-context';
 import { ListHeading } from '../../shell/list-heading.service';
-import { TestListContext } from '../../../../testing/list-context-testing';
+import { provideRouteListForTest, TestListContext } from '../../../../testing/list-context-testing';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { FollowedStoryVisit } from '../../state/followed-story-visit';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
@@ -110,10 +110,7 @@ function mount(
       { provide: PREFERENCES_WRITER, useValue: { write: () => of(true) } },
       { provide: ScrollHosts, useClass: ElementBackedScrollHosts },
       { provide: ListHeading, useValue: { titleCount: signal({ value: 0, counts: 'items' }) } },
-      {
-        provide: ListContext,
-        useValue: new TestListContext({ loading: signal(false) } as unknown as EntriesStore),
-      },
+      ...provideRouteListForTest({ loading: signal(false) }),
       ...providers,
     ],
   });
