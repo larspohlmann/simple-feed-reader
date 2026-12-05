@@ -29,6 +29,8 @@ const WIDE = { width: 1440, height: 900 };
 const MEDIUM = { width: 820, height: 900 };
 const LIST_OFFSET = 1200;
 const ARTICLE_OFFSET = 600;
+/** Short of ARTICLE_OFFSET: an article scrolled back up to it shows its toolbar. */
+const SHEET_OFFSET = 400;
 const LAYER = 'app-reader-view app-article-layer';
 const LAST_PARAGRAPH = 'Paragraph 39 of filler text';
 const FEED_TITLE = 'Fixture feed';
@@ -350,6 +352,9 @@ test.describe('An action sheet over a full-screen article', () => {
     await scrollPageTo(page, ARTICLE_OFFSET);
     const bar = page.locator(`${LAYER} .bar`);
     await expect(bar).toHaveClass(/hidden/);
+    // Scrolling back up brings the toolbar and the corner actions, share among them, back (#2684).
+    await scrollPageTo(page, SHEET_OFFSET);
+    await expect(bar).not.toHaveClass(/hidden/);
     const rail = page.locator(`${LAYER} app-progress-rail`);
     const fill = (): Promise<number> =>
       rail.evaluate((el) => parseFloat(el.style.getPropertyValue('--rail-fill')));
@@ -364,15 +369,15 @@ test.describe('An action sheet over a full-screen article', () => {
     expect(await pageScrollHeight(page)).toBe(height);
     await page.mouse.wheel(0, 600);
     await nextFrames(page);
-    expect(await pageScrollY(page)).toBe(ARTICLE_OFFSET);
-    await expect(bar).toHaveClass(/hidden/);
+    expect(await pageScrollY(page)).toBe(SHEET_OFFSET);
+    await expect(bar).not.toHaveClass(/hidden/);
     expect(await fill()).toBeCloseTo(fillBefore, 1);
 
     await page.keyboard.press('Escape');
     await expect(page.locator('.app-action-sheet')).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveClass(/page-held/);
-    expect(await pageScrollY(page)).toBe(ARTICLE_OFFSET);
-    await expect(bar).toHaveClass(/hidden/);
+    expect(await pageScrollY(page)).toBe(SHEET_OFFSET);
+    await expect(bar).not.toHaveClass(/hidden/);
     expect(await fill()).toBeCloseTo(fillBefore, 1);
     await expect(page.locator('section.list')).toHaveClass(/page-pinned/);
   });

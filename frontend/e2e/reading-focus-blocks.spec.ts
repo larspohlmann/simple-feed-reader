@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { signInWithLayout } from './support/auth';
+import { presetLocalStorage, signInWithLayout } from './support/auth';
 import { entryDetailJson, entryWire, readerFailedJson } from './support/reader';
 
 const PHONE = { width: 375, height: 667 };
@@ -53,6 +53,7 @@ test.describe('Reading focus block detection', () => {
   test.use({ viewport: PHONE });
 
   test('fades each paragraph on its own, not the section around them', async ({ page }) => {
+    await presetLocalStorage(page, { 'sfr.readingFocus': 'true' });
     const signedIn = await signInWithLayout(page, 'list');
     test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin)');
     await stubArticle(page);

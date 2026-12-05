@@ -20,8 +20,9 @@ async function openList(page: Page, layout: 'list' | 'magazine'): Promise<void> 
   await expect(page.locator('app-entry-actions app-entry-like')).toBeVisible();
 }
 
-async function iconHeight(page: Page, selector: string): Promise<number> {
-  const box = await page.locator(`app-entry-actions ${selector}`).first().boundingBox();
+/** The glyph's own box: a lead slot's host takes no height in its line (#2563). */
+async function glyphHeight(page: Page, icon: string): Promise<number> {
+  const box = await page.locator(`app-entry-actions ${icon} > span`).first().boundingBox();
   return box!.height;
 }
 
@@ -29,8 +30,8 @@ for (const layout of ['list', 'magazine'] as const) {
   test(`the thumb draws at 90% of the star in the ${layout} layout`, async ({ page }) => {
     await openList(page, layout);
 
-    const thumb = await iconHeight(page, 'app-entry-like app-icon');
-    const star = await iconHeight(page, 'button:has(app-icon[name="star"]) app-icon');
+    const thumb = await glyphHeight(page, 'app-entry-like app-icon');
+    const star = await glyphHeight(page, 'button:has(app-icon[name="star"]) app-icon');
 
     expect(thumb / star).toBeCloseTo(0.9, 2);
   });

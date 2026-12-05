@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { nextFrames, settleAnimations } from './support/animations';
 import { signInWithLayout } from './support/auth';
-import { entryDetailJson, entryWire, readerFailedJson } from './support/reader';
+import { entryDetailJson, entryWire, oneFeedJson, readerFailedJson } from './support/reader';
 import { liftTouch, touchDrag } from './support/scroll';
 import type { EntryDto } from '../src/app/reader/models';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
@@ -102,6 +102,14 @@ interface Stubbed {
 
 async function stubStories(page: Page, followed: boolean): Promise<Stubbed> {
   let trendingRequests = 0;
+  // The lead rows name their subscription; the seeded one's long title wraps on a phone, late.
+  await page.route(
+    (url) => url.pathname === '/api/subscriptions',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: oneFeedJson('Fixture feed') })
+        : route.fallback(),
+  );
   await page.route(
     (url) => url.pathname === '/api/trending',
     (route) => {
@@ -244,7 +252,7 @@ for (const [device, viewport] of [
       await closeStory(page);
       await expect(layer(page)).toHaveCount(0);
       const card = page.locator('app-story-title', { hasText: TITLE });
-      await expect(card.locator('h3.title ~ p.synopsis')).toHaveText(SYNOPSIS);
+      await expect(card.locator('.synopsis-row p.synopsis')).toHaveText(SYNOPSIS);
     });
 
     test('a story without one shows none, on its card or in its list', async ({ page }) => {
@@ -785,6 +793,8 @@ test.describe("a story's list is a list of its own (desktop)", () => {
         })),
       )
       .toEqual({ inStory: true, label: 'Show sidebar' });
-    await page.getByRole('button', { name: 'Show sidebar' }).first().click();
+    // Three buttons share the label, the list's beneath among them; the focused one is the story's.
+    await page.locator(':focus').click();
+    await expect(page.getByRole('navigation', { name: 'Feeds' })).toBeVisible();
   });
 });
