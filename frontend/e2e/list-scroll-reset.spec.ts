@@ -37,7 +37,9 @@ function entry(id: number, title: string) {
 
 /** Long enough that both lists scroll well past SCROLLED_TO. */
 function entriesFor(list: { rowPrefix: string }) {
-  return Array.from({ length: 60 }, (_, i) => entry(i + 1, `${list.rowPrefix} ${i + 1}`));
+  return Array.from({ length: 60 }, (_, index) =>
+    entry(index + 1, `${list.rowPrefix} ${index + 1}`),
+  );
 }
 
 const SUBSCRIPTIONS = oneFeedJson('Scroll fixture feed', {
