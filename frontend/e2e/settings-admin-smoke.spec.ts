@@ -8,15 +8,18 @@ test('settings shell navigates sections; admin pages live inside it', async ({ p
   test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin against the stack)');
 
   // Open Settings from the account menu. On the desktop viewport the bare
-  // /settings url forwards to the first section.
+  // /settings url forwards to the first section, Preferences (#2529).
   await page.getByRole('button', { name: 'Account' }).click();
   await page.getByRole('menuitem', { name: 'Settings' }).click();
-  await expect(page).toHaveURL(/\/settings\/organise$/);
+  await expect(page).toHaveURL(/\/settings\/preferences$/);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Organise' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Preferences' })).toBeVisible();
 
   // The rail navigates between sections.
   const nav = page.getByRole('navigation', { name: 'Settings' });
+  await nav.getByRole('link', { name: 'Organise' }).click();
+  await expect(page).toHaveURL(/\/settings\/organise$/);
+  await expect(page.getByRole('heading', { name: 'Organise' })).toBeVisible();
   await nav.getByRole('link', { name: 'Import & export' }).click();
   await expect(page).toHaveURL(/\/settings\/import$/);
   await expect(page.getByRole('heading', { name: 'Import & export' })).toBeVisible();
