@@ -10,6 +10,19 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds new fonts for the Graphite and Classic themes and wildcards in muted terms.
+
+**New fonts for Graphite and Classic.** Graphite, the default theme,
+now sets its text in Inrond Soft instead of the system font, and
+Classic moves to Literata. Both fonts are served by your own
+installation and look the same on every platform.
+
+**Wildcards in muted terms.** Words and Title terms accept `*` for any
+run of characters and `?` for exactly one. Terms you already have keep
+matching what they matched before.
+
 ## [v1.11.4] - 2026-12-02
 
 ### Highlights
