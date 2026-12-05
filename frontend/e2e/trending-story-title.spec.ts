@@ -188,7 +188,6 @@ for (const layout of ['magazine', 'list'] as const) {
           top: (await card.boundingBox())!.y,
         };
         const requests = stubbed.trendingRequests();
-        console.log('DIAG2555 before', test.info().title, test.info().project.name, await page.evaluate(() => JSON.stringify({ y: window.scrollY, h: document.documentElement.scrollHeight, html: document.documentElement.className, main: [...document.querySelectorAll('main *')].filter((e) => e.parentElement?.closest('main') && (e.matches('app-story-title, app-entry-row, .story-card, [class*=card], app-trending-list > *, section > *, .rows > *'))).slice(0, 40).map((e) => { const r = e.getBoundingClientRect(); return `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 40)}@${Math.round(r.top)}+${Math.round(r.height)}`; }) })));
 
         await card.locator('a').click();
         await expect(page).toHaveURL(/\/trending\/stories\/606\?view=trending&window=day$/);
@@ -198,7 +197,6 @@ for (const layout of ['magazine', 'list'] as const) {
         await expect(layer(page)).toHaveCount(0);
         await nextFrames(page);
 
-        console.log('DIAG2555 after', await page.evaluate(() => JSON.stringify({ y: window.scrollY, h: document.documentElement.scrollHeight, html: document.documentElement.className, main: [...document.querySelectorAll('main *')].filter((e) => e.parentElement?.closest('main') && (e.matches('app-story-title, app-entry-row, .story-card, [class*=card], app-trending-list > *, section > *, .rows > *'))).slice(0, 40).map((e) => { const r = e.getBoundingClientRect(); return `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 40)}@${Math.round(r.top)}+${Math.round(r.height)}`; }) })));
         expect(stubbed.trendingRequests()).toBe(requests);
         expect(await page.locator('app-loading-overlay.shown').count()).toBe(0);
         expect(
