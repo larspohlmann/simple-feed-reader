@@ -190,6 +190,17 @@ export function oneFeedJson(
   return subscriptionsJson([aSubscription({ title, unreadCount: 1, entryCount: 1, ...overrides })]);
 }
 
+export function countsJson(response: SubscriptionsResponse) {
+  return {
+    ...response,
+    subscriptions: response.subscriptions.map(({ id, unreadCount, entryCount }) => ({
+      id,
+      unreadCount,
+      entryCount,
+    })),
+  };
+}
+
 export async function stubOneArticle(page: Page, entry: EntryDto, body: string): Promise<void> {
   await page.route('**/api/entries/mark-read-batch', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/entries/*/reader', async (route) =>

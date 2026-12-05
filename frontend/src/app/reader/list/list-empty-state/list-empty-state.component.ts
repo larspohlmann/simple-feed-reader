@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CaughtUpIllustrationComponent } from '../caught-up-illustration/caught-up-illustration.component';
 import { CatalogAvailability } from '../../feeds/catalog/catalog-availability';
+import { EmptyListReload } from './empty-list-reload';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import {
   Selection,
@@ -20,6 +21,7 @@ const FEW_SUBSCRIPTIONS = 5;
   imports: [RouterLink, TranslocoPipe, CaughtUpIllustrationComponent],
   templateUrl: './list-empty-state.component.html',
   styleUrl: './list-empty-state.component.scss',
+  hostDirectives: [EmptyListReload],
 })
 export class ListEmptyStateComponent {
   readonly selection = input.required<Selection>();

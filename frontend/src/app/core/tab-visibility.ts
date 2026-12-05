@@ -1,4 +1,4 @@
-import { DestroyRef, NgZone, inject } from '@angular/core';
+import { DestroyRef, NgZone, Signal, inject, signal } from '@angular/core';
 
 export function isTabHidden(): boolean {
   return document.visibilityState === 'hidden';
@@ -10,4 +10,11 @@ export function onTabVisibilityChange(onChange: (hidden: boolean) => void): void
   const listener = (): void => onChange(isTabHidden());
   inject(NgZone).runOutsideAngular(() => document.addEventListener('visibilitychange', listener));
   inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', listener));
+}
+
+export function injectTabHidden(): Signal<boolean> {
+  const zone = inject(NgZone);
+  const hidden = signal(isTabHidden());
+  onTabVisibilityChange((isHidden) => zone.run(() => hidden.set(isHidden)));
+  return hidden.asReadonly();
 }

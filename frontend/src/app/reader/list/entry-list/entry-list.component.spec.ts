@@ -18,7 +18,8 @@ import { StoryPageDto } from '../../trending/trending.models';
 import { SocialPostApi } from '../../social-post-api';
 import { EntriesStore } from '../../state/entries.store';
 import { ListContext } from '../../state/list-context';
-import { TestListContext } from '../../../../testing/list-context-testing';
+import { ListHeading } from '../../shell/list-heading.service';
+import { provideRouteListForTest, TestListContext } from '../../../../testing/list-context-testing';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { FollowedStoryVisit } from '../../state/followed-story-visit';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
@@ -108,6 +109,8 @@ function mount(
       { provide: SubscriptionsStore, useValue: subscriptionsStore },
       { provide: PREFERENCES_WRITER, useValue: { write: () => of(true) } },
       { provide: ScrollHosts, useClass: ElementBackedScrollHosts },
+      { provide: ListHeading, useValue: { titleCount: signal({ value: 0, counts: 'items' }) } },
+      ...provideRouteListForTest({ loading: signal(false) }),
       ...providers,
     ],
   });
