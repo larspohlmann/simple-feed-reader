@@ -244,7 +244,7 @@ for (const [device, viewport] of [
       await closeStory(page);
       await expect(layer(page)).toHaveCount(0);
       const card = page.locator('app-story-title', { hasText: TITLE });
-      await expect(card.locator('h3.title ~ p.synopsis')).toHaveText(SYNOPSIS);
+      await expect(card.locator('.synopsis-row p.synopsis')).toHaveText(SYNOPSIS);
     });
 
     test('a story without one shows none, on its card or in its list', async ({ page }) => {
@@ -785,6 +785,8 @@ test.describe("a story's list is a list of its own (desktop)", () => {
         })),
       )
       .toEqual({ inStory: true, label: 'Show sidebar' });
-    await page.getByRole('button', { name: 'Show sidebar' }).first().click();
+    // Three buttons share the label, the list's beneath among them; the focused one is the story's.
+    await page.locator(':focus').click();
+    await expect(page.getByRole('navigation', { name: 'Feeds' })).toBeVisible();
   });
 });
