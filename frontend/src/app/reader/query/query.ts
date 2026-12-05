@@ -225,6 +225,31 @@ export function isFeedList(selection: Selection): boolean {
   return FEED_LIST[selection.kind];
 }
 
+const COUNT_TRACKS_LIST: Record<SelectionKind, boolean> = {
+  all: true,
+  tag: true,
+  subscription: true,
+  network: true,
+  group: true,
+  favorites: true,
+  kept: true,
+  shared: true,
+  liked: true,
+  viewed: true,
+  'for-you': true,
+  'your-stream': true,
+  trending: false,
+  notifications: false,
+  'saved-searches': true,
+  'saved-search': true,
+  'trending-story': false,
+  search: false,
+};
+
+export function countTracksList(selection: Selection): boolean {
+  return COUNT_TRACKS_LIST[selection.kind];
+}
+
 /** Whether the list header offers a refresh: the feed lists refresh their feeds, notifications reload themselves. */
 export function offersRefresh(selection: Selection): boolean {
   return isFeedList(selection) || selection.kind === 'notifications';

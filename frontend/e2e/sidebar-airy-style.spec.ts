@@ -3,7 +3,13 @@ import type { SocialAccountRefDto } from '../src/app/reader/social-feed';
 import { aSubscription } from '../src/testing/subscription-testing';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import { presetLocalStorage, signInAsAdmin, stubMePreferences } from './support/auth';
-import { entryWire, savedSearchesJson, savedSearchWire, subscriptionsJson } from './support/reader';
+import {
+  countsJson,
+  entryWire,
+  savedSearchesJson,
+  savedSearchWire,
+  subscriptionsJson,
+} from './support/reader';
 import { bottomBorderEdge } from './support/geometry';
 
 type SidebarStyle = 'boxed' | 'airy';
@@ -67,14 +73,7 @@ async function stubSidebar(page: Page, initialStyle: SidebarStyle): Promise<void
   );
   await page.route(
     (url) => url.pathname === '/api/subscriptions/counts',
-    getOnly(() => ({
-      ...subscriptionsJson(SUBSCRIPTIONS, TOTALS),
-      subscriptions: SUBSCRIPTIONS.map(({ id, unreadCount, entryCount }) => ({
-        id,
-        unreadCount,
-        entryCount,
-      })),
-    })),
+    getOnly(() => countsJson(subscriptionsJson(SUBSCRIPTIONS, TOTALS))),
   );
   await page.route(
     (url) => url.pathname === '/api/tags',
