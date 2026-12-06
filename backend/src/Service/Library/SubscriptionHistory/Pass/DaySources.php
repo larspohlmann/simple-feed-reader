@@ -54,13 +54,25 @@ final readonly class DaySources
     {
         $firstLiveDays = [];
         foreach ($subscriptions as $subscription) {
-            $liveDays = $this->liveDays($subscription, $dates);
-            if ($liveDays !== []) {
-                $firstLiveDays[$subscription->subscriptionId] = $liveDays[0];
+            $firstLiveDay = $this->findFirstLiveDay($subscription, $dates);
+            if ($firstLiveDay !== null) {
+                $firstLiveDays[$subscription->subscriptionId] = $firstLiveDay;
             }
         }
 
         return $firstLiveDays;
+    }
+
+    /** @param list<string> $dates oldest first */
+    private function findFirstLiveDay(TrackedSubscriptionModel $subscription, array $dates): ?string
+    {
+        foreach ($dates as $day) {
+            if ($this->needsLive($subscription, $day)) {
+                return $day;
+            }
+        }
+
+        return null;
     }
 
     public function resolveDayCount(
