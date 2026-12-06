@@ -20,7 +20,8 @@ final readonly class LiveDayCounter
     /**
      * @param list<TrackedSubscriptionModel> $subscriptions
      * @param array<int, string>             $firstLiveDays subscription id => the oldest 'Y-m-d' day to count; a
-     *                                                      subscription without one is not counted
+     *                                                      subscription without one is not counted; every key
+     *                                                      is the id of one of $subscriptions
      */
     public function countSince(array $subscriptions, array $firstLiveDays): DayCountsModel
     {
