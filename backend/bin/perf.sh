@@ -13,7 +13,7 @@ REPO_ROOT="$(cd "$BACKEND_DIR/.." && pwd)"
 DIFF_BASE="${PERF_DIFF_BASE:-origin/develop}"
 PERF_HOST_PORT="127.0.0.1:33306"
 PERF_DATABASE_NAME="feedreader_test_perf"
-SKIP_PATHS=(
+QUERY_PATHS=(
   backend/src/Repository/
   backend/src/Entity/
   backend/src/Enum/
@@ -49,11 +49,11 @@ list_changed_files() {
 }
 
 touches_query_bearing_file() {
-  local changed file skip
+  local changed file query_path
   changed="$(list_changed_files)" || exit 1
   while IFS= read -r file; do
-    for skip in "${SKIP_PATHS[@]}"; do
-      if [[ "$file" == "$skip"* ]]; then
+    for query_path in "${QUERY_PATHS[@]}"; do
+      if [[ "$file" == "$query_path"* ]]; then
         return 0
       fi
     done
