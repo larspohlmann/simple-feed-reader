@@ -43,7 +43,6 @@ final class SqlitePragmaTest extends DbTestCase
                 'driver' => 'pdo_sqlite',
                 'path' => $databaseFile,
             ]);
-            $this->skipBeforeSqliteChecksEveryTable($connection->getServerVersion());
 
             self::assertSame(
                 [['tbl' => 'item', 'idx' => 'idx_item_feed']],
@@ -63,14 +62,6 @@ final class SqlitePragmaTest extends DbTestCase
             'WITH RECURSIVE counter(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM counter WHERE value < 100)'
             . ' INSERT INTO item (feed) SELECT value % 7 FROM counter',
         );
-    }
-
-    /** Before 3.46 `PRAGMA optimize` checks only the tables the connection has queried, none at open. */
-    private function skipBeforeSqliteChecksEveryTable(string $sqliteVersion): void
-    {
-        if (version_compare($sqliteVersion, '3.46.0', '<')) {
-            self::markTestSkipped(sprintf('SQLite %s analyzes no table at connection open.', $sqliteVersion));
-        }
     }
 
     private function pragma(string $name): string

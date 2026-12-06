@@ -36,9 +36,19 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
         foreach (self::PRAGMAS as $pragma) {
             $connection->exec($pragma);
         }
+        $this->ensurePlannerStatistics($connection);
         $this->registerSearchFunctions($connection);
 
         return $connection;
+    }
+
+    /** Before 3.46 `PRAGMA optimize` analyzes only tables this connection has queried, so none at open. */
+    private function ensurePlannerStatistics(Connection $connection): void
+    {
+        $statisticsTable = $connection->query("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'")->fetchOne();
+        if ($statisticsTable === false) {
+            $connection->exec('ANALYZE');
+        }
     }
 
     /**
