@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Doctrine\EntryPlanHint;
-use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
 use App\Entity\EntryState;
@@ -211,8 +209,9 @@ final class EntryListRepository extends ServiceEntityRepository
 
     /**
      * Entries whose title, summary or transcript holds every term, paged like the entry list. On MySQL the LIKEs use no
-     * index, so a rare term reads every entry; that cost is accepted and measured in #408. Walked in date order, a
-     * common term stops at the page instead of sorting every match. SQLite asks its index.
+     * index: a rare term reads every subscribed entry, or every entry for a reader whose scope is walked in date order;
+     * that cost is accepted and measured in #408. A big scope's walk lets a common term stop at the page. SQLite asks
+     * its index.
      *
      * @return list<EntryListRow>
      */
@@ -227,14 +226,25 @@ final class EntryListRepository extends ServiceEntityRepository
         $this->collapse->apply($qb, $collapseScope, $query->userId);
         $this->projection->applyCursor($qb, $query->cursor, $ordering);
 
-        $pageQuery = $qb->getQuery();
-        EntryPlanHintWalker::apply($pageQuery, EntryPlanHint::DateOrderedWalk);
-
-        /** @var list<array<array-key, mixed>> $rows */
-        $rows = $pageQuery->getResult();
+        $rows = $this->dateOrderedPage->unwindowedRows($qb, $this->subscribedRootsProbe($query->userId));
         $survivors = $this->rowHydrator->hydrateRows($rows);
 
         return $this->duplicates->attachDuplicates($survivors, $collapseScope, $query->userId);
+    }
+
+    /**
+     * Every root in the reader's feeds, those left out of All items too: what the plain search plan reads.
+     *
+     * @return \Closure(): QueryBuilder
+     */
+    private function subscribedRootsProbe(int $userId): \Closure
+    {
+        return function () use ($userId): QueryBuilder {
+            $qb = $this->projection->subscribedEntriesQueryBuilder($userId)->select('e.id');
+            ThreadRootDql::restrict($qb, EntryAliases::primary());
+
+            return $qb;
+        };
     }
 
     /**

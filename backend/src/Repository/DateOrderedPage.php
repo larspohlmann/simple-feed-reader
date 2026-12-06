@@ -40,6 +40,22 @@ final readonly class DateOrderedPage
     }
 
     /**
+     * A page no window can bound, such as a search: hinted only for a scope too big to sort, as fallbackRows() decides.
+     *
+     * @param \Closure(): QueryBuilder $scopeProbe
+     *
+     * @return list<array<array-key, mixed>>
+     */
+    public function unwindowedRows(QueryBuilder $page, \Closure $scopeProbe): array
+    {
+        if ($this->scopeReaches($scopeProbe, $this->plainScopeLimit)) {
+            return $this->hintedResult($page);
+        }
+
+        return $this->plainResult($page);
+    }
+
+    /**
      * The hinted page inside a window of $windowSize rows, or null when that window holds less than a page.
      *
      * @return list<array<array-key, mixed>>|null

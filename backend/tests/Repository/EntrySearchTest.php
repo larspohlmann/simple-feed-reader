@@ -8,21 +8,35 @@ use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\EntryTranscript;
 use App\Entity\Feed;
+use App\Entity\InclusionChange;
 use App\Entity\Subscription;
 use App\Entity\TranscriptParagraph;
 use App\Entity\User;
 use App\Enum\ListOrder;
 use App\Enum\TranscriptFormat;
 use App\Pagination\EntryCursor;
+use App\Repository\DateOrderedPage;
+use App\Repository\DuplicateCollapseDql;
+use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListRepository;
+use App\Repository\EntryListRowHydrator;
+use App\Repository\EntryProjection;
+use App\Repository\EntryScopePredicates;
 use App\Repository\EntrySearchQuery;
+use App\Repository\SearchTermsPredicateBuilder;
+use App\Repository\SubscriptionScopeRepository;
 use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\QueryRecorder;
+use Doctrine\Persistence\ManagerRegistry;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /** The database search over title, summary and transcript text, ignoring case and accents on either engine. */
 final class EntrySearchTest extends DbTestCase
 {
+    /** klimaAcrossEverySource() puts seven roots in the reader's scope. */
+    private const int FIXTURE_SCOPE = 7;
+
     private User $user;
     private Feed $feed;
 
@@ -78,6 +92,54 @@ final class EntrySearchTest extends DbTestCase
         return $repository;
     }
 
+    /**
+     * A repository whose search walks in date order once the reader's scope holds more than $plainScopeLimit roots, so
+     * both plans run over a handful of fixture rows.
+     */
+    private function repositoryScopedAt(int $plainScopeLimit): EntryListRepository
+    {
+        $container = self::getContainer();
+        /** @var ManagerRegistry $registry */
+        $registry = $container->get(ManagerRegistry::class);
+        /** @var EntryListRowHydrator $hydrator */
+        $hydrator = $container->get(EntryListRowHydrator::class);
+        /** @var SearchTermsPredicateBuilder $termsPredicateBuilder */
+        $termsPredicateBuilder = $container->get(SearchTermsPredicateBuilder::class);
+        /** @var EntryScopePredicates $scope */
+        $scope = $container->get(EntryScopePredicates::class);
+        /** @var DuplicateCollapseDql $collapse */
+        $collapse = $container->get(DuplicateCollapseDql::class);
+        /** @var EntryProjection $projection */
+        $projection = $container->get(EntryProjection::class);
+        /** @var SubscriptionScopeRepository $subscriptionScopes */
+        $subscriptionScopes = $container->get(SubscriptionScopeRepository::class);
+        /** @var EntryDuplicateAttacher $duplicates */
+        $duplicates = $container->get(EntryDuplicateAttacher::class);
+
+        return new EntryListRepository(
+            $registry,
+            $hydrator,
+            $termsPredicateBuilder,
+            $scope,
+            $collapse,
+            new DateOrderedPage(plainScopeLimit: $plainScopeLimit),
+            $projection,
+            $subscriptionScopes,
+            $duplicates,
+        );
+    }
+
+    /**
+     * A sparse reader's scope stays below the limit and keeps the plain plan; a dense one reaches it and is walked.
+     *
+     * @return iterable<string, array{int}>
+     */
+    public static function bothPlans(): iterable
+    {
+        yield 'plain' => [self::FIXTURE_SCOPE];
+        yield 'date-ordered walk' => [self::FIXTURE_SCOPE - 1];
+    }
+
     /** @return list<string> the guids a search query returned, in order */
     private function guidsOf(EntrySearchQuery $query): array
     {
@@ -127,12 +189,12 @@ final class EntrySearchTest extends DbTestCase
      *
      * @return list<list<string>>
      */
-    private function pagesOf(\Closure $queryFrom): array
+    private function pagesOf(EntryListRepository $repository, \Closure $queryFrom): array
     {
         $pages = [];
         $cursor = null;
         do {
-            $rows = $this->repository()->searchForUser($queryFrom($cursor));
+            $rows = $repository->searchForUser($queryFrom($cursor));
             $pages[] = array_map(static fn ($row): string => $row->entry->getGuid(), $rows);
             $last = end($rows);
             $cursor = $last === false
@@ -159,14 +221,15 @@ final class EntrySearchTest extends DbTestCase
     /**
      * Matches in the title, the summary and a transcript, across two subscribed feeds, with a tie on the date, a read
      * match, a substring-only match and a match in a feed the reader does not follow.
+     *
+     * @return Subscription the reader's subscription to the second feed
      */
-    private function klimaAcrossEverySource(): void
+    private function klimaAcrossEverySource(): Subscription
     {
         $second = new Feed('https://second.example.com/feed.xml');
         $this->entityManager->persist($second);
-        $this->entityManager->persist(
-            new Subscription($this->user, $second, new \DateTimeImmutable('2026-07-01T00:00:00Z')),
-        );
+        $secondSubscription = new Subscription($this->user, $second, new \DateTimeImmutable('2026-07-01T00:00:00Z'));
+        $this->entityManager->persist($secondSubscription);
         $unfollowed = new Feed('https://unfollowed.example.com/feed.xml');
         $this->entityManager->persist($unfollowed);
 
@@ -182,67 +245,109 @@ final class EntrySearchTest extends DbTestCase
         $this->entityManager->persist($read);
         $this->entryIn($second, 'oldest', 'Altes Klima', null, '2026-07-10T00:00:00Z');
         $this->entityManager->flush();
+
+        return $secondSubscription;
     }
 
-    public function testEveryPageOfASubstringSearchKeepsItsRowsAndOrder(): void
+    #[DataProvider('bothPlans')]
+    public function testEveryPageOfASubstringSearchKeepsItsRowsAndOrder(int $plainScopeLimit): void
     {
         $this->klimaAcrossEverySource();
 
         self::assertSame(
             [['title', 'transcript'], ['substring-tie-b', 'summary-tie-a'], ['read', 'oldest'], []],
-            $this->pagesOf($this->pagedBy('klima')),
+            $this->pagesOf($this->repositoryScopedAt($plainScopeLimit), $this->pagedBy('klima')),
         );
     }
 
-    public function testEveryPageOfAnOldestFirstSearchKeepsItsRowsAndOrder(): void
+    #[DataProvider('bothPlans')]
+    public function testEveryPageOfAnOldestFirstSearchKeepsItsRowsAndOrder(int $plainScopeLimit): void
     {
         $this->klimaAcrossEverySource();
 
         self::assertSame(
             [['oldest', 'read'], ['summary-tie-a', 'substring-tie-b'], ['transcript', 'title'], []],
-            $this->pagesOf($this->pagedBy('klima', order: ListOrder::OldestFirst)),
+            $this->pagesOf(
+                $this->repositoryScopedAt($plainScopeLimit),
+                $this->pagedBy('klima', order: ListOrder::OldestFirst),
+            ),
         );
     }
 
-    public function testEveryPageOfAnUnreadSearchKeepsItsRowsAndOrder(): void
+    #[DataProvider('bothPlans')]
+    public function testEveryPageOfAnUnreadSearchKeepsItsRowsAndOrder(int $plainScopeLimit): void
     {
         $this->klimaAcrossEverySource();
 
         self::assertSame(
             [['title', 'transcript'], ['substring-tie-b', 'summary-tie-a'], ['oldest'], []],
-            $this->pagesOf($this->pagedBy('klima', unread: true)),
+            $this->pagesOf($this->repositoryScopedAt($plainScopeLimit), $this->pagedBy('klima', unread: true)),
         );
     }
 
-    public function testEveryPageOfAWholeWordSearchKeepsItsRowsAndOrder(): void
+    #[DataProvider('bothPlans')]
+    public function testEveryPageOfAWholeWordSearchKeepsItsRowsAndOrder(int $plainScopeLimit): void
     {
         $this->klimaAcrossEverySource();
 
         self::assertSame(
             [['title', 'transcript'], ['summary-tie-a', 'read'], ['oldest'], []],
-            $this->pagesOf($this->pagedBy('Klima ')),
+            $this->pagesOf($this->repositoryScopedAt($plainScopeLimit), $this->pagedBy('Klima ')),
         );
     }
 
     /**
-     * The rows are the same with or without the date-ordered walk, so this looks at the wire: only the page query
-     * carries the bare JOIN_PREFIX hint; a duplicate lookup carries its own index hint.
+     * The rows are the same with or without the date-ordered walk (bothPlans), so this looks at the wire: only the page
+     * query carries the bare JOIN_PREFIX hint; a duplicate lookup carries its own index hint.
+     *
+     * @return list<string>
      */
-    public function testTheSearchPageWalksTheEntriesInDateOrder(): void
+    private function walkedQueries(EntryListRepository $repository): array
     {
-        $this->klimaAcrossEverySource();
         /** @var QueryRecorder $recorder */
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         $recorder->reset();
+        $terms = SearchTermsModel::fromInput('klima');
+        $repository->searchForUser(new EntrySearchQuery($this->user->requireId(), $terms));
 
-        $this->search('klima');
-
-        $walked = array_values(array_filter(
+        return array_values(array_filter(
             $recorder->queries(),
             static fn (string $sql): bool => preg_match('#^SELECT /\*\+ JOIN_PREFIX\(\w+\) \*/ #', $sql) === 1,
         ));
+    }
+
+    public function testADenseReadersSearchWalksTheEntriesInDateOrder(): void
+    {
+        $this->klimaAcrossEverySource();
+
+        $walked = $this->walkedQueries($this->repositoryScopedAt(self::FIXTURE_SCOPE - 1));
+
         self::assertCount(1, $walked);
         self::assertStringContainsString('ORDER BY', $walked[0]);
+    }
+
+    public function testASparseReadersSearchKeepsThePlainPlan(): void
+    {
+        $this->klimaAcrossEverySource();
+
+        self::assertSame([], $this->walkedQueries($this->repositoryScopedAt(self::FIXTURE_SCOPE)));
+    }
+
+    public function testAFeedLeftOutOfAllItemsStillCountsTowardsTheWalk(): void
+    {
+        $this->klimaAcrossEverySource()->changeInclusions(new InclusionChange(allItems: false));
+        $this->entityManager->flush();
+
+        $walked = $this->walkedQueries($this->repositoryScopedAt(self::FIXTURE_SCOPE - 1));
+
+        self::assertCount(1, $walked);
+    }
+
+    public function testAReaderBelowTheProductionLimitKeepsThePlainPlan(): void
+    {
+        $this->klimaAcrossEverySource();
+
+        self::assertSame([], $this->walkedQueries($this->repository()));
     }
 
     private function transcribed(Entry $entry, string $searchText): void
