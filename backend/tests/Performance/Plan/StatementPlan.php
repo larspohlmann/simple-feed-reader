@@ -28,4 +28,27 @@ final readonly class StatementPlan
 
         return false;
     }
+
+    public function identity(): string
+    {
+        $tables = array_map(static fn (TablePlan $table): string => $table->identity(), $this->tables);
+
+        return implode(' | ', $tables)
+            . ($this->usingFilesort ? ' | filesort' : '')
+            . ($this->usingTemporaryTable ? ' | temporary' : '');
+    }
+
+    /** Both plans share an identity, so their tables pair up by position. */
+    #[\NoDiscard]
+    public function withLargerRows(self $other): self
+    {
+        $tables = [];
+        foreach ($this->tables as $index => $table) {
+            $tables[] = $table->withRowsExaminedPerScan(
+                max($table->rowsExaminedPerScan, $other->tables[$index]->rowsExaminedPerScan),
+            );
+        }
+
+        return clone($this, ['tables' => $tables]);
+    }
 }

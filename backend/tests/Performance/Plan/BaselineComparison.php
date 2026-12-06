@@ -21,7 +21,10 @@ final readonly class BaselineComparison
                 $messages[] = $scenario . ': new statement ' . $key;
                 continue;
             }
-            array_push($messages, ...$this->comparePlans($scenario, $key, $expected[$key]->plan, $entry->plan));
+            $prefix = $scenario . ': ' . $entry->origin . ' — ';
+            foreach ($entry->variants as $plan) {
+                array_push($messages, ...$this->compareWithVariants($prefix, $expected[$key], $plan));
+            }
         }
         foreach (array_keys($expected) as $key) {
             if (!isset($actual[$key])) {
@@ -32,10 +35,36 @@ final readonly class BaselineComparison
         return $messages;
     }
 
-    /** @return list<string> */
-    private function comparePlans(string $scenario, string $key, StatementPlan $expected, StatementPlan $actual): array
+    /**
+     * A recorded variant only bounds the rows; an unseen plan is listed against the variant it differs from least.
+     *
+     * @return list<string>
+     */
+    private function compareWithVariants(string $prefix, BaselineEntry $recorded, StatementPlan $actual): array
     {
-        $prefix = $scenario . ': ' . $this->originOf($key) . ' — ';
+        $matched = $recorded->findVariant($actual);
+        if ($matched !== null) {
+            return $this->comparePlans($prefix, $matched, $actual);
+        }
+        $closest = [];
+        foreach ($recorded->variants as $variant) {
+            $differences = $this->comparePlans($prefix, $variant, $actual);
+            if ($closest === [] || count($differences) < count($closest)) {
+                $closest = $differences;
+            }
+        }
+        $header = sprintf(
+            '%splan not seen before; differences to the closest of %d recorded variant(s):',
+            $prefix,
+            count($recorded->variants),
+        );
+
+        return [$header, ...$closest];
+    }
+
+    /** @return list<string> */
+    private function comparePlans(string $prefix, StatementPlan $expected, StatementPlan $actual): array
+    {
         $messages = [];
         if ($this->tableNames($expected) !== $this->tableNames($actual)) {
             $messages[] = $prefix . 'tables ' . $this->tableNames($expected) . ' → ' . $this->tableNames($actual);
@@ -69,6 +98,10 @@ final readonly class BaselineComparison
         if ($expected->accessType !== $actual->accessType) {
             $messages[] = $prefix . 'access ' . $expected->accessType . ' → ' . $actual->accessType;
         }
+        if ($expected->usedKeyParts !== $actual->usedKeyParts) {
+            $messages[] = $prefix . 'key parts [' . implode(', ', $expected->usedKeyParts)
+                . '] → [' . implode(', ', $actual->usedKeyParts) . ']';
+        }
         if ($actual->rowsExaminedPerScan > $expected->rowsExaminedPerScan * self::ROW_GROWTH_LIMIT) {
             $messages[] = $prefix . 'rows ' . $this->formatRows($expected->rowsExaminedPerScan)
                 . ' → ' . $this->formatRows($actual->rowsExaminedPerScan);
@@ -92,11 +125,6 @@ final readonly class BaselineComparison
         }
 
         return $tables;
-    }
-
-    private function originOf(string $key): string
-    {
-        return (string) preg_replace('/ [0-9a-f]{10}$/', '', $key);
     }
 
     private function tableNames(StatementPlan $plan): string

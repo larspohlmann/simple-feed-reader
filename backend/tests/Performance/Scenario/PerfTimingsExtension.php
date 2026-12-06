@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Performance\Scenario;
 
 use App\Tests\Performance\Plan\BaselineFile;
+use App\Tests\Performance\Plan\BaselineMerge;
 use PHPUnit\Event\TestRunner\ExecutionFinished;
 use PHPUnit\Event\TestRunner\ExecutionFinishedSubscriber;
 use PHPUnit\Runner\Extension\Extension;
@@ -23,25 +24,28 @@ final readonly class PerfTimingsExtension implements Extension, ExecutionFinishe
     {
         fwrite(STDOUT, $this->formatTimings(PerfRun::timings()));
         if (PerfRun::isUpdatingBaseline()) {
-            fwrite(STDOUT, $this->writeBaseline());
+            fwrite(STDOUT, $this->recordRun());
         }
     }
 
-    /** A broken scenario recorded no plans, and the whole-file rewrite would silently drop its baseline. */
-    private function writeBaseline(): string
+    private function recordRun(): string
     {
         $brokenTests = PerfRun::brokenTests();
         if ($brokenTests !== []) {
             return sprintf(
-                "Plan baseline NOT written: %d test(s) failed or errored, so their plans are missing:\n  %s\n",
+                "Plan run %s NOT recorded: %d test(s) failed or errored, so their plans are missing:\n  %s\n",
+                PerfRun::updateRun(),
                 count($brokenTests),
                 implode("\n  ", $brokenTests),
             );
         }
         $entries = PerfRun::entries();
-        BaselineFile::write(PerfRun::BASELINE_FILE, $entries);
+        if (!PerfRun::isFirstUpdateRun()) {
+            $entries = BaselineMerge::mergeRuns(BaselineFile::read(PerfRun::UPDATE_RUNS_FILE), $entries);
+        }
+        BaselineFile::write(PerfRun::UPDATE_RUNS_FILE, $entries);
 
-        return sprintf("Plan baseline written for %d scenario(s).\n", count($entries));
+        return sprintf("Plan run %s recorded for %d scenario(s).\n", PerfRun::updateRun(), count($entries));
     }
 
     /** @param array<string, float> $timings */

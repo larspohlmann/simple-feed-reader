@@ -17,7 +17,6 @@ use App\Tests\Performance\Plan\ScenarioKind;
 use App\Tests\Performance\Plan\SchemaTables;
 use App\Tests\Performance\Plan\StatementFingerprint;
 use App\Tests\Performance\Plan\StatementPlan;
-use App\Tests\Performance\Plan\TablePlan;
 use App\Tests\Performance\Seed\PerfDataset;
 use Doctrine\Bundle\DoctrineBundle\Middleware\BacktraceDebugDataHolder;
 use Doctrine\DBAL\Connection;
@@ -79,7 +78,9 @@ abstract class PerfTestCase extends KernelTestCase
             }
             $fingerprint = StatementFingerprint::fromSql($statement->sql);
             $key = StatementFingerprint::key($statement->origin, $fingerprint);
-            $entries[$key] = $this->pickBusierEntry($entries[$key] ?? null, new BaselineEntry($fingerprint, $plan));
+            $entries[$key] = isset($entries[$key])
+                ? $entries[$key]->withVariant($plan)
+                : BaselineEntry::fromStatement($statement->origin, $fingerprint, $plan);
         }
         $violations = array_values(array_unique($violations));
 
@@ -172,20 +173,6 @@ abstract class PerfTestCase extends KernelTestCase
         }
 
         return (new PlanReader())->parsePlan($explainJson, $statement->sql);
-    }
-
-    private function pickBusierEntry(?BaselineEntry $kept, BaselineEntry $candidate): BaselineEntry
-    {
-        if ($kept === null) {
-            return $candidate;
-        }
-
-        return self::totalRows($candidate->plan) > self::totalRows($kept->plan) ? $candidate : $kept;
-    }
-
-    private static function totalRows(StatementPlan $plan): int
-    {
-        return array_sum(array_map(static fn (TablePlan $table): int => $table->rowsExaminedPerScan, $plan->tables));
     }
 
     /**

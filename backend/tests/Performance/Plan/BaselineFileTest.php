@@ -36,7 +36,56 @@ final class BaselineFileTest extends TestCase
 
         self::assertEquals($scenarios['mark-read']['A::one bbbbbbbbbb'], $read['mark-read']['A::one bbbbbbbbbb']);
         self::assertEquals($scenarios['mark-read']['B::two aaaaaaaaaa'], $read['mark-read']['B::two aaaaaaaaaa']);
-        self::assertNull($read['mark-read']['B::two aaaaaaaaaa']->plan->tables[0]->key);
+        self::assertNull($read['mark-read']['B::two aaaaaaaaaa']->variants[0]->tables[0]->key);
+    }
+
+    public function testEveryVariantWithItsRowsRoundTrips(): void
+    {
+        $entry = $this->entry('entry', 'idx_a', 1200)->withVariant(
+            new StatementPlan([new TablePlan('entry', 'ALL', null, [], 170000)], true, false),
+        );
+
+        BaselineFile::write($this->path, ['counts' => ['A::one bbbbbbbbbb' => $entry]]);
+
+        self::assertEquals($entry, BaselineFile::read($this->path)['counts']['A::one bbbbbbbbbb']);
+    }
+
+    public function testAnEntryStoresItsOriginSqlHeadAndVariantsOnly(): void
+    {
+        BaselineFile::write($this->path, ['counts' => ['A::one bbbbbbbbbb' => $this->entry('entry', 'idx_a', 1)]]);
+        $contents = (string) file_get_contents($this->path);
+
+        self::assertMatchesRegularExpression(
+            '/"A::one bbbbbbbbbb": \{\s+"origin": "A::one",\s+"sql": "SELECT \?",\s+"variants": \[/',
+            $contents,
+        );
+        self::assertStringNotContainsString('fingerprint', $contents);
+    }
+
+    public function testEachTableIsOneLine(): void
+    {
+        BaselineFile::write($this->path, ['counts' => ['A::one bbbbbbbbbb' => $this->entry('entry', 'idx_a', 1200)]]);
+
+        self::assertStringContainsString(
+            '"tables": [' . "\n" . '                        "entry ref idx_a(feed_id) rows 1200"' . "\n",
+            (string) file_get_contents($this->path),
+        );
+    }
+
+    public function testTablesWithoutKeyOrWithAnIndexMergeKeyRoundTrip(): void
+    {
+        $scan = BaselineEntry::fromStatement('A::one', 'SELECT ?', new StatementPlan(
+            [
+                new TablePlan('<derived2>', 'ALL', null, [], 7),
+                new TablePlan('entry', 'index_merge', 'intersect(IDX_A,PRIMARY)', ['feed_id', 'id'], 3),
+            ],
+            false,
+            false,
+        ));
+
+        BaselineFile::write($this->path, ['counts' => ['A::one bbbbbbbbbb' => $scan]]);
+
+        self::assertEquals($scan, BaselineFile::read($this->path)['counts']['A::one bbbbbbbbbb']);
     }
 
     public function testOutputIsSortedAndEndsWithANewline(): void
@@ -64,7 +113,7 @@ final class BaselineFileTest extends TestCase
 
     private function entry(string $table, ?string $key, int $rows): BaselineEntry
     {
-        return new BaselineEntry('SELECT ?', new StatementPlan(
+        return BaselineEntry::fromStatement('A::one', 'SELECT ?', new StatementPlan(
             [new TablePlan($table, 'ref', $key, ['feed_id'], $rows)],
             false,
             true,

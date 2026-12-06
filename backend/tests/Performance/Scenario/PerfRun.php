@@ -11,6 +11,9 @@ final class PerfRun
 {
     public const string BASELINE_FILE = __DIR__ . '/../baseline.json';
 
+    /** bin/perf.sh --update merges each run's plans here and moves the file onto BASELINE_FILE once every run passed. */
+    public const string UPDATE_RUNS_FILE = __DIR__ . '/../../../var/perf-baseline-runs.json';
+
     /** @var array<string, float> scenario => wall milliseconds */
     private static array $timings = [];
 
@@ -22,7 +25,19 @@ final class PerfRun
 
     public static function isUpdatingBaseline(): bool
     {
-        return ($_SERVER['PERF_UPDATE_BASELINE'] ?? getenv('PERF_UPDATE_BASELINE')) === '1';
+        return self::updateRun() !== '';
+    }
+
+    public static function isFirstUpdateRun(): bool
+    {
+        return self::updateRun() === '1';
+    }
+
+    public static function updateRun(): string
+    {
+        $run = $_SERVER['PERF_UPDATE_RUN'] ?? getenv('PERF_UPDATE_RUN');
+
+        return is_string($run) ? $run : '';
     }
 
     public static function recordTiming(string $scenario, float $milliseconds): void

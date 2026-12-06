@@ -14,7 +14,7 @@ final readonly class BaselineFile
             throw new \RuntimeException('Cannot read the baseline file ' . $path);
         }
 
-        /** @var array<string, array<string, array{fingerprint: string, plan: array{tables: list<array{table: string, accessType: string, key: string|null, usedKeyParts: list<string>, rowsExaminedPerScan: int}>, usingFilesort: bool, usingTemporaryTable: bool}}>> $document */
+        /** @var array<string, array<string, array{origin: string, sql: string, variants: list<array{tables: list<string>, usingFilesort: bool, usingTemporaryTable: bool}>}>> $document */
         $document = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
 
         $scenarios = [];
