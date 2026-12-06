@@ -733,13 +733,25 @@ final class EntryListTest extends DbTestCase
         // put 'early' on top, because that is the more recently opened one.
         $early = $this->entryAt('early', '2026-07-01T00:00:00Z', '2026-07-10T00:00:00Z');
         $late = $this->entryAt('late', '2026-07-01T00:00:00Z', '2026-07-20T00:00:00Z');
-        // 'plain' is never opened, so it must not appear in the viewed list.
+        // 'plain' is never opened, 'hidden' only hidden and 'theirs' opened by someone else: none is listed.
         $this->entryAt('plain', '2026-07-01T00:00:00Z', '2026-07-30T00:00:00Z');
+        $hiddenState = new EntryState(
+            $this->user,
+            $this->entryAt('hidden', '2026-07-01T00:00:00Z', '2026-07-30T00:00:00Z'),
+        );
+        $hiddenState->hide(new \DateTimeImmutable('2026-08-06T09:00:00Z'));
+        $theirState = new EntryState(
+            $this->newcomer(),
+            $this->entryAt('theirs', '2026-07-01T00:00:00Z', '2026-07-30T00:00:00Z'),
+        );
+        $theirState->markViewed(new \DateTimeImmutable('2026-08-06T09:00:00Z'));
 
         $earlyState = new EntryState($this->user, $early);
         $earlyState->markViewed(new \DateTimeImmutable('2026-08-05T09:00:00Z'));
         $lateState = new EntryState($this->user, $late);
         $lateState->markViewed(new \DateTimeImmutable('2026-08-01T09:00:00Z'));
+        $this->entityManager->persist($hiddenState);
+        $this->entityManager->persist($theirState);
         $this->entityManager->persist($earlyState);
         $this->entityManager->persist($lateState);
         $this->entityManager->flush();

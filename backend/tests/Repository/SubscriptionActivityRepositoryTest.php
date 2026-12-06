@@ -145,10 +145,17 @@ final class SubscriptionActivityRepositoryTest extends DbTestCase
         $mine = $this->subscribe($owner, $feed, '2026-10-01 00:00:00');
         $this->subscribe($stranger, $feed, '2026-10-01 00:00:00');
         $this->view($owner, $this->arrival($feed, 'before-bound', '2026-10-01 00:00:00'), '2026-10-09 23:59:59');
-        $this->view($owner, $this->arrival($feed, 'morning', '2026-10-01 00:00:00'), '2026-10-11 09:00:00');
+        $morning = $this->arrival($feed, 'morning', '2026-10-01 00:00:00');
+        $this->view($owner, $morning, '2026-10-11 09:00:00');
         $this->view($owner, $this->arrival($feed, 'evening', '2026-10-01 00:00:00'), '2026-10-11 23:59:59');
         $this->view($owner, $this->arrival($feed, 'next-day', '2026-10-01 00:00:00'), '2026-10-12 00:00:00');
         $this->view($stranger, $this->arrival($feed, 'theirs', '2026-10-01 00:00:00'), '2026-10-11 10:00:00');
+        $reply = $this->arrival($feed, 'reply', '2026-10-01 00:00:00');
+        $reply->setParent($morning);
+        $this->view($owner, $reply, '2026-10-11 10:00:00');
+        $hiddenOnly = new EntryState($owner, $this->arrival($feed, 'hidden-only', '2026-10-01 00:00:00'));
+        $hiddenOnly->hide(new \DateTimeImmutable('2026-10-11 11:00:00'));
+        $this->entityManager->persist($hiddenOnly);
         $this->entityManager->flush();
 
         $rows = $this->repository()->readCountsSince([$mine->requireId() => '2026-10-10']);
