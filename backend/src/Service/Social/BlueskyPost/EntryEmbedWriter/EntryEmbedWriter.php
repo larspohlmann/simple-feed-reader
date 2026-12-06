@@ -71,9 +71,14 @@ final readonly class EntryEmbedWriter implements EntryEmbedWriterInterface
 
     private function fillFromText(Entry $entry, JsonNodeModel $post): FillOutcome
     {
-        $shared = SharedLinks::fromBodyHtml(self::buildTextBody($entry, $post));
+        $body = self::buildTextBody($entry, $post);
+        $shared = SharedLinks::fromBodyHtml($body);
         $pages = array_filter($shared->urls, static fn (string $url): bool => !AtPostUri::isWebUrl($url));
         if ($pages === []) {
+            if ($body !== ($entry->getText()->getContentHtml() ?? '')) {
+                $entry->recordText($entry->getText()->withContentHtml($this->sanitizer->sanitize($shared->linkedHtml)));
+            }
+
             return FillOutcome::Unfilled;
         }
 
@@ -90,7 +95,7 @@ final readonly class EntryEmbedWriter implements EntryEmbedWriterInterface
     {
         $body = $entry->getText()->getContentHtml() ?? '';
         $record = $post->node('record');
-        if (!BlueskyRichText::linksAWebPage($record->nodes('facets'))) {
+        if (!BlueskyRichText::hasLinkingFacet($record->nodes('facets'))) {
             return $body;
         }
 

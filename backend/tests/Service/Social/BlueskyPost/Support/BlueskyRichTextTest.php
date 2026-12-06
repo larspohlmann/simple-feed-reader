@@ -111,6 +111,18 @@ final class BlueskyRichTextTest extends TestCase
         );
     }
 
+    public function testAMentionOrTagFacetLinksSomethingButAnUnsafeLinkDoesNot(): void
+    {
+        $mention = ['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:alice'];
+        $tag = ['$type' => 'app.bsky.richtext.facet#tag', 'tag' => 'rss'];
+        $unsafe = self::link('javascript:alert(1)');
+
+        self::assertTrue(BlueskyRichText::hasLinkingFacet([self::facet(0, 3, $mention)]));
+        self::assertTrue(BlueskyRichText::hasLinkingFacet([self::facet(0, 3, $unsafe), self::facet(3, 6, $tag)]));
+        self::assertFalse(BlueskyRichText::hasLinkingFacet([self::facet(0, 3, $unsafe)]));
+        self::assertFalse(BlueskyRichText::hasLinkingFacet([]));
+    }
+
     /** @return array<string, string> */
     private static function link(string $uri): array
     {

@@ -50,6 +50,18 @@ final class BlueskyRichText
         return false;
     }
 
+    /** @param list<JsonNodeModel> $facets */
+    public static function hasLinkingFacet(array $facets): bool
+    {
+        foreach ($facets as $facet) {
+            if (null !== self::resolveHref($facet->first('features'))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * @param list<JsonNodeModel> $facets
      *

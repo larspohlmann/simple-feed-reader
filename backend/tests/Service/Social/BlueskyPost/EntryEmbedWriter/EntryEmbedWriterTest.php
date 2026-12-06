@@ -73,22 +73,48 @@ final class EntryEmbedWriterTest extends DbTestCase
         self::assertStringStartsWith('v0.69.0', (string) $entry->getText()->getSummary());
     }
 
-    public function testAPostWhoseFacetsLinkNoWebPageKeepsTheRssBodyAndItsLink(): void
+    public function testABareUrlBesideAMentionIsStillLinkedAndAwaitsItsCard(): void
     {
-        $entry = $this->entry('<p>Read https://example.com/a</p>');
-        $post = JsonNodeModel::fromValue([
-            'uri' => 'at://did:plc:qobvnkudcv3zlaklxxjduqoi/app.bsky.feed.post/3mxjuesq6v62t',
-            'record' => [
-                'text' => 'Read @bob',
-                'facets' => [[
-                    'index' => ['byteStart' => 5, 'byteEnd' => 9],
-                    'features' => [['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:bob']],
-                ]],
-            ],
+        $text = 'Read @bob https://example.com/a';
+        $entry = $this->entry('<p>' . $text . '</p>');
+        $post = self::postWithFacets($text, [
+            [5, 9, ['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:bob']],
         ]);
 
         self::assertSame(FillOutcome::AwaitingLinkCards, $this->writer()->fill($entry, $post));
-        self::assertStringContainsString('https://example.com/a', (string) $entry->getText()->getContentHtml());
+
+        self::assertSame(ShareKind::Link, $entry->getShareKind());
+        $html = (string) $entry->getText()->getContentHtml();
+        self::assertStringContainsString('<a href="https://bsky.app/profile/did:plc:bob"', $html);
+        self::assertStringContainsString('<a href="https://example.com/a"', $html);
+    }
+
+    public function testAnRssPostWithATagAndAMentionIsStoredLinkedAndSharesNothing(): void
+    {
+        $text = 'Ask @bob.bsky.social about #socialspec';
+        $entry = $this->entry($text);
+        $post = self::postWithFacets($text, [
+            [4, 20, ['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:bob']],
+            [27, 38, ['$type' => 'app.bsky.richtext.facet#tag', 'tag' => 'socialspec']],
+        ]);
+
+        self::assertSame(FillOutcome::Unfilled, $this->writer()->fill($entry, $post));
+
+        self::assertNull($entry->getShareKind());
+        $html = (string) $entry->getText()->getContentHtml();
+        self::assertStringContainsString('<a href="https://bsky.app/profile/did:plc:bob"', $html);
+        self::assertStringContainsString('>&#64;bob.bsky.social</a>', $html);
+        self::assertStringContainsString('<a href="https://bsky.app/hashtag/socialspec"', $html);
+        self::assertStringContainsString('>#socialspec</a>', $html);
+    }
+
+    public function testAnRssPostWhoseOnlyFacetIsUnusableKeepsItsBody(): void
+    {
+        $entry = $this->entry('<p>v0.69.0 github.com/webx-ui/mod…</p>');
+
+        $this->writer()->fill($entry, self::postWithLinkFacet('javascript:alert(1)'));
+
+        self::assertSame('<p>v0.69.0 github.com/webx-ui/mod…</p>', $entry->getText()->getContentHtml());
     }
 
     public function testABareUrlInTheTextOfAPostWithoutAnEmbedIsLinkedAndAwaitsItsCard(): void
@@ -452,6 +478,21 @@ final class EntryEmbedWriterTest extends DbTestCase
     private static function untitledLinkPost(): JsonNodeModel
     {
         return JsonNodeModel::fromValue(Bluesky::untitledLinkView('at://did:plc:a/app.bsky.feed.post/b'));
+    }
+
+    /** @param list<array{int, int, array<string, string>}> $facets */
+    private static function postWithFacets(string $text, array $facets): JsonNodeModel
+    {
+        return JsonNodeModel::fromValue([
+            'uri' => 'at://did:plc:qobvnkudcv3zlaklxxjduqoi/app.bsky.feed.post/3mxjuesq6v62t',
+            'record' => [
+                'text' => $text,
+                'facets' => array_map(static fn (array $facet): array => [
+                    'index' => ['byteStart' => $facet[0], 'byteEnd' => $facet[1]],
+                    'features' => [$facet[2]],
+                ], $facets),
+            ],
+        ]);
     }
 
     private static function postWithLinkFacet(string $uri): JsonNodeModel
