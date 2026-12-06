@@ -11,11 +11,15 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\SourceFormat;
 use App\Repository\EntryListRepository;
 use App\Service\Library\Reading\EntryStateUpdater;
 use App\Service\Library\Reading\Model\EntryStateChangeModel;
+use App\Service\Library\Reading\Model\UpdatedEntryStateModel;
+use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostCopies;
+use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\StoredUserSettings;
 
 final class EntryStateUpdaterTest extends DbTestCase
@@ -362,6 +366,78 @@ final class EntryStateUpdaterTest extends DbTestCase
         $this->entityManager->flush();
 
         return $user;
+    }
+
+    public function testClearingTheLastFlagOfASavedPostDeletesIt(): void
+    {
+        [$user, $saved] = $this->seedSavedPost();
+
+        $updated = $this->applySavedChange($user, $saved, $this->change(isFavorite: false, isKept: false));
+
+        self::assertTrue($updated->isDeleted);
+        $this->entityManager->clear();
+        self::assertNull($this->entityManager->find(Entry::class, $saved->requireId()));
+    }
+
+    public function testASavedPostStillKeptStays(): void
+    {
+        [$user, $saved] = $this->seedSavedPost();
+
+        $updated = $this->applySavedChange($user, $saved, $this->change(isFavorite: false));
+
+        self::assertFalse($updated->isDeleted);
+        $this->entityManager->clear();
+        self::assertNotNull($this->entityManager->find(Entry::class, $saved->requireId()));
+    }
+
+    public function testASavedPostStillSharedStays(): void
+    {
+        [$user, $saved] = $this->seedSavedPost();
+        $this->entityManager->getRepository(EntryShare::class)
+            ->record($user->requireId(), $saved->requireId(), new \DateTimeImmutable('2026-07-06T00:00:00Z'));
+
+        $updated = $this->applySavedChange($user, $saved, $this->change(isFavorite: false, isKept: false));
+
+        self::assertFalse($updated->isDeleted);
+        $this->entityManager->clear();
+        self::assertNotNull($this->entityManager->find(Entry::class, $saved->requireId()));
+    }
+
+    public function testClearingTheLastFlagOfAnOrdinaryPostKeepsIt(): void
+    {
+        [$user, $target] = $this->seedGroup();
+        $this->applyChange($user, $target, $this->change(isKept: true));
+
+        $updated = $this->applySavedChange($user, $target, $this->change(isKept: false));
+
+        self::assertFalse($updated->isDeleted);
+        $this->entityManager->clear();
+        self::assertNotNull($this->entityManager->find(Entry::class, $target->requireId()));
+    }
+
+    /** @return array{User, Entry} a favourite and kept post in the user's "Saved from feeds" */
+    private function seedSavedPost(): array
+    {
+        $user = new User('saved@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
+        $this->entityManager->persist($user);
+        $this->entityManager->flush();
+        $feed = new Feed(SavedFeedUrl::buildUrl($user->requireId(), null));
+        $feed->setSourceFormat(SourceFormat::SAVED);
+        $this->entityManager->persist($feed);
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')));
+        $saved = SavedPostFixtures::entry($this->entityManager, $feed, 'saved-post', 'https://news.example.com/saved');
+        $this->applyChange($user, $saved, $this->change(isFavorite: true, isKept: true));
+
+        return [$user, $saved];
+    }
+
+    private function applySavedChange(User $user, Entry $entry, EntryStateChangeModel $change): UpdatedEntryStateModel
+    {
+        return $this->updater()->apply(
+            $user,
+            $this->rows()->getRowForUser($user->requireId(), $entry->requireId()),
+            $change,
+        );
     }
 
     private function applyChange(User $user, Entry $entry, EntryStateChangeModel $change): void
