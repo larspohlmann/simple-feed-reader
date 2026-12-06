@@ -217,12 +217,12 @@
         "category": "Catégorie"
       },
       "placeholder": {
-        "words": "par ex. (g+)",
+        "words": "par ex. crypto",
         "account": "par ex. nom@mastodon.social",
         "title": "par ex. Revue de la semaine",
         "category": "par ex. Sponsorisé"
       },
-      "wildcardHint": "* remplace n'importe quels caractères, ? exactement un.",
+      "wildcardHint": "* remplace n'importe quel nombre de caractères, ? un seul : sport* masque aussi « sportif » et « sportive ».",
       "add": "Masquer",
       "remove": "Retirer",
       "hiddenCount": "Masqués : {{count}}",

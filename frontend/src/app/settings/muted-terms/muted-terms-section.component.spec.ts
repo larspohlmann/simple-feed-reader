@@ -117,7 +117,7 @@ describe('MutedTermsSectionComponent', () => {
 
   it('follows the chosen kind in the placeholder', () => {
     mount([]);
-    expect(input().placeholder).toBe('e.g. (g+)');
+    expect(input().placeholder).toBe('e.g. crypto');
     root().querySelectorAll<HTMLElement>('app-segmented-choice button')[1].click();
     fixture.detectChanges();
     expect(input().placeholder).toBe('e.g. name@mastodon.social');
@@ -236,7 +236,8 @@ describe('MutedTermsSectionComponent', () => {
   });
 
   describe('wildcard hint', () => {
-    const HINT = '* stands for any characters, ? for exactly one.';
+    const HINT =
+      'Use * for any number of characters and ? for exactly one: sport* also hides “sports” and “sportswear”.';
     const hint = (): string | undefined =>
       root().querySelector('.add-field .hint')?.textContent?.trim();
     const pick = (label: string): void => {
@@ -264,7 +265,9 @@ describe('MutedTermsSectionComponent', () => {
       mount([]);
       TestBed.inject(TranslocoService).setActiveLang('de');
       fixture.detectChanges();
-      expect(hint()).toBe('* steht für beliebige Zeichen, ? für genau eines.');
+      expect(hint()).toBe(
+        '* steht für beliebig viele Zeichen, ? für genau eines: Sport* blendet auch „Sportschau“ und „Sportwagen“ aus.',
+      );
     });
   });
 

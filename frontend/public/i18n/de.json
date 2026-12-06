@@ -217,12 +217,12 @@
         "category": "Kategorie"
       },
       "placeholder": {
-        "words": "z. B. (g+)",
+        "words": "z. B. Krypto",
         "account": "z. B. name@mastodon.social",
         "title": "z. B. Wochenrückblick",
         "category": "z. B. Anzeige"
       },
-      "wildcardHint": "* steht für beliebige Zeichen, ? für genau eines.",
+      "wildcardHint": "* steht für beliebig viele Zeichen, ? für genau eines: Sport* blendet auch „Sportschau“ und „Sportwagen“ aus.",
       "add": "Stummschalten",
       "remove": "Entfernen",
       "hiddenCount": "Ausgeblendet: {{count}}",

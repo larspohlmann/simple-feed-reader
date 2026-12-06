@@ -217,12 +217,12 @@
         "category": "Categoría"
       },
       "placeholder": {
-        "words": "p. ej. (g+)",
+        "words": "p. ej. cripto",
         "account": "p. ej. nombre@mastodon.social",
         "title": "p. ej. Resumen semanal",
         "category": "p. ej. Patrocinado"
       },
-      "wildcardHint": "* sustituye cualquier secuencia de caracteres; ?, exactamente uno.",
+      "wildcardHint": "* sustituye cualquier número de caracteres y ?, exactamente uno: deport* también oculta «deportes» y «deportivo».",
       "add": "Silenciar",
       "remove": "Quitar",
       "hiddenCount": "Ocultos: {{count}}",
