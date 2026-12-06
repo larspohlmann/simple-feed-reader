@@ -1,4 +1,3 @@
-/** What the user changed while an answer was on the wire. */
 export interface MissedEdits {
   readonly rows: boolean;
   readonly totals: boolean;
@@ -17,7 +16,6 @@ export class LocalEdits {
     ++this.totals;
   }
 
-  /** Taken when a request leaves; the returned check reports what changed since. */
   since(): () => MissedEdits {
     const rowsWhenSent = this.rows;
     const totalsWhenSent = this.totals;

@@ -39,19 +39,27 @@ final class Version20261206120000Test extends TestCase
     {
         $this->migrateUp();
 
-        $migration = new Version20261206120000($this->connection, new NullLogger());
+        $migration = $this->buildMigration();
         $migration->down(new Schema());
-        foreach ($migration->getSql() as $query) {
-            $this->connection->executeStatement($query->getStatement());
-        }
+        $this->execute($migration);
 
         self::assertFalse($this->connection->createSchemaManager()->introspectTable('entry')->hasIndex('idx_entry_feed_root'));
     }
 
     private function migrateUp(): void
     {
-        $migration = new Version20261206120000($this->connection, new NullLogger());
+        $migration = $this->buildMigration();
         $migration->up(new Schema());
+        $this->execute($migration);
+    }
+
+    private function buildMigration(): Version20261206120000
+    {
+        return new Version20261206120000($this->connection, new NullLogger());
+    }
+
+    private function execute(Version20261206120000 $migration): void
+    {
         foreach ($migration->getSql() as $query) {
             $this->connection->executeStatement($query->getStatement());
         }
