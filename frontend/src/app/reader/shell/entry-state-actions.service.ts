@@ -185,6 +185,7 @@ export class EntryStateActions implements EntryActionHandler {
         outcome.onStarted?.();
       },
       onSaved: outcome.onSaved,
+      onDeleted: outcome.onDeleted,
       onFailed: (problem) => {
         bump(-1);
         if (leaves) list.stayInList(entry.id);
@@ -248,7 +249,12 @@ export class EntryStateActions implements EntryActionHandler {
   private saveState(entry: EntryDto, patch: EntryStatePatch, outcome: StateSaveOutcome): void {
     const local = localStatePatch(patch);
     const saved = local.isHidden === true ? this.withFoldedSharesRead(entry, outcome) : outcome;
-    this.list().entries.setState(entry.id, patch, this.buildMarkMove(entry, local, saved));
+    const leavingWhenDeleted = { ...saved, onDeleted: () => this.leaveGonePost(entry.id) };
+    this.list().entries.setState(
+      entry.id,
+      patch,
+      this.buildMarkMove(entry, local, leavingWhenDeleted),
+    );
   }
 
   private withFoldedSharesRead(entry: EntryDto, outcome: StateSaveOutcome): StateSaveOutcome {

@@ -22,10 +22,11 @@ import { HeldItem, heldItem } from './held-item';
 import { ListItem } from './list-item';
 
 /** What the caller of a row change hears: each attempt that goes on the wire (a dropped one never does), a retry's
- *  included; its save; and why it failed, once the row is rolled back. */
+ *  included; its save; the entry's deletion with it; and why it failed, once the row is rolled back. */
 export interface ActOutcome {
   readonly onStarted?: () => void;
   readonly onSaved?: () => void;
+  readonly onDeleted?: () => void;
   readonly onFailed: (problem: Problem) => void;
 }
 
@@ -89,7 +90,10 @@ export class EntryRowCache {
     outcome.onStarted?.();
     const request$ = this.readerApi.updateState(entryId, patch);
     this.optimistic(target, localStatePatch(patch), request$).subscribe({
-      next: () => outcome.onSaved?.(),
+      next: ({ state }) => {
+        outcome.onSaved?.();
+        if (state.isDeleted) outcome.onDeleted?.();
+      },
       error: (error: HttpErrorResponse) => outcome.onFailed(parseProblem(error)),
     });
   }
