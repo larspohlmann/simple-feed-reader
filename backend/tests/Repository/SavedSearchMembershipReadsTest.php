@@ -235,6 +235,20 @@ final class SavedSearchMembershipReadsTest extends DbTestCase
         self::assertSame([$theirs->requireId() => 0], $counts);
     }
 
+    public function testMemberCountsAreNotMultipliedByAnotherUsersSubscriptionToTheSameFeed(): void
+    {
+        $climate = $this->search('climate');
+        $this->entityManager->persist(
+            new Subscription($this->stranger, $this->feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')),
+        );
+        $this->entityManager->flush();
+        $this->member($climate, $this->entry('a', '2026-07-10T00:00:00Z'));
+
+        $counts = $this->repository()->memberCountsBySavedSearch($this->user->requireId(), [$climate->requireId()]);
+
+        self::assertSame([$climate->requireId() => 1], $counts);
+    }
+
     public function testMemberCountsExcludeAMemberWhoseFeedTheUserDoesNotSubscribeTo(): void
     {
         $climate = $this->search('climate');

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\EntryPlanHint;
+use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\Entry;
 use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
@@ -123,8 +125,11 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
             ->setParameter('user', $userId);
         $this->scopes->inSavedSearches($qb, EntryAliases::primary());
 
+        $query = $qb->getQuery();
+        EntryPlanHintWalker::apply($query, EntryPlanHint::SavedSearchMemberWalk);
+
         /** @var list<array{searchId: int, memberCount: int}> $rows */
-        $rows = $qb->getQuery()->getScalarResult();
+        $rows = $query->getScalarResult();
         foreach ($rows as $row) {
             $countsBySearch[$row['searchId']] = (int) $row['memberCount'];
         }
