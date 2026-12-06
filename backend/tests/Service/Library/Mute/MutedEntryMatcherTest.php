@@ -254,6 +254,23 @@ final class MutedEntryMatcherTest extends DbTestCase
         ));
     }
 
+    public function testRematchKeepsAnEntryMutedByItsCategory(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $term = $this->persistMutedTerm($alice, MutedTermKind::Category, 'sponsored');
+        $entry = $this->persistEntry($feed, 'Hello');
+        $this->persistCategories($entry, 'Sponsored');
+        $this->matcher->matchArrived([$entry]);
+
+        $this->matcher->rematch([$entry]);
+
+        self::assertSame(
+            [[$alice->requireId(), $entry->requireId(), $term->requireId()]],
+            $this->findMutedRows(),
+        );
+    }
+
     private function subscribedUser(string $email, Feed $feed): User
     {
         $user = $this->user($email);
