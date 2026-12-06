@@ -92,37 +92,17 @@ final readonly class EntryEmbedWriter implements EntryEmbedWriterInterface
         $entry->recordText($entry->getText()->withContentHtml($this->sanitizer->sanitize($html)));
     }
 
-    /**
-     * An RSS body shows a link shortened; the post's own facets know where it goes.
-     * A facet linking a card's URL is left out, so the card can replace that text.
-     *
-     * @param list<string> $cardedUrls
-     */
+    /** @param list<string> $cardedUrls */
     private static function buildTextBody(Entry $entry, JsonNodeModel $post, array $cardedUrls): string
     {
         $body = $entry->getText()->getContentHtml() ?? '';
         $record = $post->node('record');
-        $cardedUrls = array_map(TrackingFreeUrl::stripTracking(...), $cardedUrls);
-        $facets = array_values(array_filter(
-            $record->nodes('facets'),
-            static fn (JsonNodeModel $facet): bool => !self::linksCardedUrl($facet, $cardedUrls),
-        ));
-        if (!BlueskyRichText::hasLinkingFacet($facets)) {
+        $facets = $record->nodes('facets');
+        if (!BlueskyRichText::hasLinkingFacet($facets, $cardedUrls)) {
             return $body;
         }
 
-        return BlueskyRichText::asHtml($record->text('text') ?? '', $facets) ?? $body;
-    }
-
-    /** @param list<string> $cardedUrls tracking-free */
-    private static function linksCardedUrl(JsonNodeModel $facet, array $cardedUrls): bool
-    {
-        $feature = $facet->first('features');
-        $uri = $feature->string('uri');
-
-        return $feature->type() === 'app.bsky.richtext.facet#link'
-            && $uri !== null
-            && \in_array(TrackingFreeUrl::stripTracking($uri), $cardedUrls, true);
+        return BlueskyRichText::asHtml($record->text('text') ?? '', $facets, $cardedUrls) ?? $body;
     }
 
     /** @param list<EntryMedium> $media */

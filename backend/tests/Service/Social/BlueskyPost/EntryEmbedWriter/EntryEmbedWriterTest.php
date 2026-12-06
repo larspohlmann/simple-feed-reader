@@ -35,6 +35,9 @@ final class EntryEmbedWriterTest extends DbTestCase
         . ' learn more about today\'s big drops.';
     private const string STORY_LINK = '<a href="https://example.com/story" rel="noopener noreferrer" target="_blank">'
         . 'https://example.com/story</a>';
+    private const string SHORT_CARD = 'www.motherjones.com/politics/202...';
+    private const string NYC_BODY = '<p>Read this <a href="https://bsky.app/hashtag/nyc" rel="noopener noreferrer"'
+        . ' target="_blank">#nyc</a></p>';
 
     public function testALinkCardLeavesTheBodyAndIsStoredAsACard(): void
     {
@@ -103,7 +106,7 @@ final class EntryEmbedWriterTest extends DbTestCase
         self::assertNull($entry->getShareKind());
         $html = (string) $entry->getText()->getContentHtml();
         self::assertStringContainsString('<a href="https://bsky.app/profile/did:plc:bob"', $html);
-        self::assertStringContainsString('>&#64;bob.bsky.social</a>', $html);
+        self::assertStringContainsString('bob.bsky.social</a>', $html);
         self::assertStringContainsString('<a href="https://bsky.app/hashtag/socialspec"', $html);
         self::assertStringContainsString('>#socialspec</a>', $html);
     }
@@ -162,6 +165,10 @@ final class EntryEmbedWriterTest extends DbTestCase
         self::assertSame(FillOutcome::Unfilled, $this->writer()->fill($entry, self::postWithoutEmbed()));
 
         self::assertNull($entry->getShareKind());
+        self::assertSame(
+            '<p>Look https://bsky.app/profile/alice.bsky.social/post/3mxjuesq6v62t</p>',
+            $entry->getText()->getContentHtml(),
+        );
     }
 
     public function testAPostWithNeitherAnEmbedNorALinkStaysUnfilledWithoutAShareKind(): void
@@ -509,10 +516,10 @@ final class EntryEmbedWriterTest extends DbTestCase
         );
     }
 
-    public function testACardedLinkFacetIsStrippedLikeItsBareUrl(): void
+    public function testAPostWhoseOnlyFacetLinksTheCardKeepsItsRssBody(): void
     {
-        $text = 'Read this. ' . Bluesky::CARD;
-        $entry = $this->entry('<p>' . $text . '</p>');
+        $text = 'Read this. ' . self::SHORT_CARD;
+        $entry = $this->entry('<p>Read this.<br />' . Bluesky::CARD . '</p>');
         $post = self::fixturePostWithFacets('external', $text, [
             [11, \strlen($text), ['$type' => 'app.bsky.richtext.facet#link', 'uri' => Bluesky::CARD]],
         ]);
@@ -522,20 +529,92 @@ final class EntryEmbedWriterTest extends DbTestCase
         self::assertSame('<p>Read this.</p>', $entry->getText()->getContentHtml());
     }
 
-    public function testATrackedFacetUriOfTheCardIsStrippedToo(): void
+    public function testATrailingCardedLinkFacetLeavesTheBodyBesideALinkedTag(): void
     {
-        $text = 'Read this. ' . Bluesky::CARD;
-        $entry = $this->entry('<p>' . $text . '</p>');
+        $entry = $this->entry('<p>Read this #nyc ' . Bluesky::CARD . '</p>');
+
+        $outcome = $this->writer()->fill($entry, self::cardPostWithTag('Read this #nyc ', '', Bluesky::CARD));
+
+        self::assertSame(FillOutcome::Filled, $outcome);
+        self::assertSame(self::NYC_BODY, $entry->getText()->getContentHtml());
+        self::assertSame('Read this #nyc', $entry->getText()->getSummary());
+    }
+
+    public function testATrackedTrailingCardedLinkFacetLeavesTheBodyToo(): void
+    {
+        $tracked = Bluesky::CARD . '?utm_source=bsky';
+        $entry = $this->entry('<p>Read this #nyc ' . $tracked . '</p>');
+
+        $outcome = $this->writer()->fill($entry, self::cardPostWithTag('Read this #nyc ', '', $tracked));
+
+        self::assertSame(FillOutcome::Filled, $outcome);
+        self::assertSame(self::NYC_BODY, $entry->getText()->getContentHtml());
+        self::assertSame('Read this #nyc', $entry->getText()->getSummary());
+    }
+
+    public function testACardedLinkFacetInsideTheTextLinksTheCardUrl(): void
+    {
+        $entry = $this->entry('<p>Read ' . Bluesky::CARD . ' on #nyc</p>');
+
+        $outcome = $this->writer()->fill($entry, self::cardPostWithTag('Read ', ' on #nyc', Bluesky::CARD));
+
+        self::assertSame(FillOutcome::Filled, $outcome);
+        $html = (string) $entry->getText()->getContentHtml();
+        self::assertStringContainsString('<a href="' . Bluesky::CARD . '"', $html);
+        self::assertStringContainsString('<a href="https://bsky.app/hashtag/nyc"', $html);
+    }
+
+    public function testAMentionInACardPostIsLinked(): void
+    {
+        $text = 'Ask @bob.bsky.social ' . self::SHORT_CARD;
+        $entry = $this->entry('<p>Ask @bob.bsky.social ' . Bluesky::CARD . '</p>');
         $post = self::fixturePostWithFacets('external', $text, [
-            [11, \strlen($text), [
-                '$type' => 'app.bsky.richtext.facet#link',
-                'uri' => Bluesky::CARD . '?utm_source=bsky',
-            ]],
+            [4, 20, ['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:bob']],
+            [21, \strlen($text), ['$type' => 'app.bsky.richtext.facet#link', 'uri' => Bluesky::CARD]],
         ]);
 
         self::assertSame(FillOutcome::Filled, $this->writer()->fill($entry, $post));
 
-        self::assertSame('<p>Read this.</p>', $entry->getText()->getContentHtml());
+        $html = (string) $entry->getText()->getContentHtml();
+        self::assertStringContainsString('<a href="https://bsky.app/profile/did:plc:bob"', $html);
+        self::assertStringContainsString('bob.bsky.social</a></p>', $html);
+        self::assertStringNotContainsString(Bluesky::CARD, $html);
+    }
+
+    public function testAnUntitledLinkFacetIsLinkedByItsFullUrlAndNotAppendedAgain(): void
+    {
+        $text = 'Read this: example.com/sto…';
+        $entry = $this->entry('<p>' . $text . '</p>');
+        $view = self::untitledLinkView();
+        $view['record'] = ['text' => $text, 'facets' => self::facetNodes([
+            [11, \strlen($text), ['$type' => 'app.bsky.richtext.facet#link', 'uri' => 'https://example.com/story']],
+        ])];
+        $post = JsonNodeModel::fromValue($view);
+
+        self::assertSame(FillOutcome::AwaitingLinkCards, $this->writer()->fill($entry, $post));
+
+        self::assertSame(
+            '<p>Read this: <a href="https://example.com/story" rel="noopener noreferrer" target="_blank">'
+            . 'example.com/sto…</a></p>',
+            $entry->getText()->getContentHtml(),
+        );
+    }
+
+    /** The record text spells the card URL shortened, as Bluesky does; the RSS body spells it in full. */
+    private static function cardPostWithTag(string $before, string $after, string $facetUri): JsonNodeModel
+    {
+        $text = $before . self::SHORT_CARD . $after;
+        $tagStart = strpos($text, '#nyc');
+        self::assertIsInt($tagStart);
+        $linkStart = \strlen($before);
+
+        return self::fixturePostWithFacets('external', $text, [
+            [$tagStart, $tagStart + 4, ['$type' => 'app.bsky.richtext.facet#tag', 'tag' => 'nyc']],
+            [$linkStart, $linkStart + \strlen(self::SHORT_CARD), [
+                '$type' => 'app.bsky.richtext.facet#link',
+                'uri' => $facetUri,
+            ]],
+        ]);
     }
 
     /** @param list<array{int, int, array<string, string>}> $facets */
@@ -548,17 +627,33 @@ final class EntryEmbedWriterTest extends DbTestCase
         self::assertIsArray($post);
         self::assertIsArray($post['record']);
         $post['record']['text'] = $text;
-        $post['record']['facets'] = array_map(static fn (array $facet): array => [
-            'index' => ['byteStart' => $facet[0], 'byteEnd' => $facet[1]],
-            'features' => [$facet[2]],
-        ], $facets);
+        $post['record']['facets'] = self::facetNodes($facets);
 
         return JsonNodeModel::fromValue($post);
     }
 
+    /**
+     * @param list<array{int, int, array<string, string>}> $facets
+     *
+     * @return list<array{index: array{byteStart: int, byteEnd: int}, features: list<array<string, string>>}>
+     */
+    private static function facetNodes(array $facets): array
+    {
+        return array_map(static fn (array $facet): array => [
+            'index' => ['byteStart' => $facet[0], 'byteEnd' => $facet[1]],
+            'features' => [$facet[2]],
+        ], $facets);
+    }
+
+    /** @return array<string, mixed> */
+    private static function untitledLinkView(): array
+    {
+        return Bluesky::untitledLinkView('at://did:plc:a/app.bsky.feed.post/b');
+    }
+
     private static function untitledLinkPost(): JsonNodeModel
     {
-        return JsonNodeModel::fromValue(Bluesky::untitledLinkView('at://did:plc:a/app.bsky.feed.post/b'));
+        return JsonNodeModel::fromValue(self::untitledLinkView());
     }
 
     /** @param list<array{int, int, array<string, string>}> $facets */
@@ -568,10 +663,7 @@ final class EntryEmbedWriterTest extends DbTestCase
             'uri' => 'at://did:plc:qobvnkudcv3zlaklxxjduqoi/app.bsky.feed.post/3mxjuesq6v62t',
             'record' => [
                 'text' => $text,
-                'facets' => array_map(static fn (array $facet): array => [
-                    'index' => ['byteStart' => $facet[0], 'byteEnd' => $facet[1]],
-                    'features' => [$facet[2]],
-                ], $facets),
+                'facets' => self::facetNodes($facets),
             ],
         ]);
     }
@@ -584,10 +676,9 @@ final class EntryEmbedWriterTest extends DbTestCase
             'uri' => 'at://did:plc:qobvnkudcv3zlaklxxjduqoi/app.bsky.feed.post/3mxjuesq6v62t',
             'record' => [
                 'text' => $text,
-                'facets' => [[
-                    'index' => ['byteStart' => 8, 'byteEnd' => \strlen($text)],
-                    'features' => [['$type' => 'app.bsky.richtext.facet#link', 'uri' => $uri]],
-                ]],
+                'facets' => self::facetNodes([
+                    [8, \strlen($text), ['$type' => 'app.bsky.richtext.facet#link', 'uri' => $uri]],
+                ]),
             ],
         ]);
     }

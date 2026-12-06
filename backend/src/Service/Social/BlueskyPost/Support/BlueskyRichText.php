@@ -9,6 +9,7 @@ use App\Service\Foundation\Text\Support\HtmlAnchor;
 use App\Service\Foundation\Text\Support\HtmlEscape;
 use App\Service\Foundation\Text\Support\ParagraphedText;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
+use App\Service\Foundation\Url\Support\TrackingFreeUrl;
 
 /** A Bluesky post's text as HTML: its facets linked by their UTF-8 byte ranges, everything else escaped. */
 final class BlueskyRichText
@@ -18,8 +19,11 @@ final class BlueskyRichText
     private const string TAG = 'app.bsky.richtext.facet#tag';
     private const string HASHTAG = BlueskyWeb::URL . '/hashtag/';
 
-    /** @param list<JsonNodeModel> $facets */
-    public static function asHtml(string $text, array $facets): ?string
+    /**
+     * @param list<JsonNodeModel> $facets
+     * @param list<string> $spelledOutUrls a link facet to one shows its full URL unlinked, as Bluesky's RSS spells it
+     */
+    public static function asHtml(string $text, array $facets, array $spelledOutUrls = []): ?string
     {
         if ('' === trim($text)) {
             return null;
@@ -28,8 +32,9 @@ final class BlueskyRichText
         $html = '';
         $offset = 0;
         foreach (self::usableSpans($text, $facets) as [$start, $end, $href]) {
+            $slice = substr($text, $start, $end - $start);
             $html .= HtmlEscape::text(substr($text, $offset, $start - $offset))
-                . self::link($href, substr($text, $start, $end - $start));
+                . (self::isSpelledOut($href, $spelledOutUrls) ? HtmlEscape::text($href) : self::link($href, $slice));
             $offset = $end;
         }
         $html .= HtmlEscape::text(substr($text, $offset));
@@ -37,24 +42,15 @@ final class BlueskyRichText
         return ParagraphedText::asHtml($html, static fn (string $line): string => $line);
     }
 
-    /** @param list<JsonNodeModel> $facets */
-    public static function linksAWebPage(array $facets): bool
+    /**
+     * @param list<JsonNodeModel> $facets
+     * @param list<string> $spelledOutUrls
+     */
+    public static function hasLinkingFacet(array $facets, array $spelledOutUrls = []): bool
     {
         foreach ($facets as $facet) {
-            $feature = $facet->first('features');
-            if (self::LINK === $feature->type() && null !== AbsoluteHttpUrl::keepIfAbsolute($feature->string('uri'))) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** @param list<JsonNodeModel> $facets */
-    public static function hasLinkingFacet(array $facets): bool
-    {
-        foreach ($facets as $facet) {
-            if (null !== self::resolveHref($facet->first('features'))) {
+            $href = self::resolveHref($facet->first('features'));
+            if (null !== $href && !self::isSpelledOut($href, $spelledOutUrls)) {
                 return true;
             }
         }
@@ -126,6 +122,19 @@ final class BlueskyRichText
     private static function buildHashtagUrl(?string $tag): ?string
     {
         return null === $tag ? null : self::HASHTAG . rawurlencode($tag);
+    }
+
+    /** @param list<string> $spelledOutUrls */
+    private static function isSpelledOut(string $href, array $spelledOutUrls): bool
+    {
+        $cleaned = TrackingFreeUrl::stripTracking($href);
+        foreach ($spelledOutUrls as $url) {
+            if (TrackingFreeUrl::stripTracking($url) === $cleaned) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** A link must stay on one line: ParagraphedText splits at every line break. */
