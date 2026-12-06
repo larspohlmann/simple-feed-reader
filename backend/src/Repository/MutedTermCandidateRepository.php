@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Entry;
+use App\Entity\EntryCategory;
 use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
@@ -168,6 +169,12 @@ final readonly class MutedTermCandidateRepository
             MutedTermKind::Words => self::likeAny('entry.headline.title', 'entry.text.summary'),
             MutedTermKind::Title => self::likeAny('entry.headline.title'),
             MutedTermKind::Account => self::likeAny('entry.author.profileUrl'),
+            MutedTermKind::Category => sprintf(
+                "EXISTS (SELECT 1 FROM %s entryCategory WHERE entryCategory.entry = entry"
+                . " AND entryCategory.label LIKE :fragment ESCAPE '%s')",
+                EntryCategory::class,
+                LikePattern::ESCAPE_CHARACTER,
+            ),
         });
     }
 

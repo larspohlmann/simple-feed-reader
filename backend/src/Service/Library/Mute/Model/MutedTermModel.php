@@ -22,7 +22,7 @@ final readonly class MutedTermModel
     ) {
         $this->pattern = match ($kind) {
             MutedTermKind::Words => MutedTermText::buildWordsPattern($needle),
-            MutedTermKind::Title => MutedTermText::buildTitlePattern($needle),
+            MutedTermKind::Title, MutedTermKind::Category => MutedTermText::buildTitlePattern($needle),
             MutedTermKind::Account => '',
         };
         $this->literal = MutedTermText::findLongestLiteral($needle);
@@ -45,13 +45,15 @@ final readonly class MutedTermModel
                 && ($this->isFoundIn($text->title) || $this->isFoundIn($text->summary)),
             MutedTermKind::Title => $this->isFoundIn($text->title),
             MutedTermKind::Account => $this->isAccountOf($text->handle),
+            MutedTermKind::Category => array_any($text->categories, $this->isFoundIn(...)),
         };
     }
 
     public function findPrefilterFragment(): ?string
     {
         return match ($this->kind) {
-            MutedTermKind::Words, MutedTermKind::Title => MutedTermText::findPrefilterFragment($this->needle),
+            MutedTermKind::Words, MutedTermKind::Title, MutedTermKind::Category
+                => MutedTermText::findPrefilterFragment($this->needle),
             MutedTermKind::Account => MutedTermText::findPrefilterFragment($this->accountName()),
         };
     }

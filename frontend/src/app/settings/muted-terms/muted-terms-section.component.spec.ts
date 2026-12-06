@@ -117,10 +117,28 @@ describe('MutedTermsSectionComponent', () => {
 
   it('follows the chosen kind in the placeholder', () => {
     mount([]);
-    expect(input().placeholder).toBe('e.g. (g+)');
+    expect(input().placeholder).toBe('e.g. crypto');
     root().querySelectorAll<HTMLElement>('app-segmented-choice button')[1].click();
     fixture.detectChanges();
     expect(input().placeholder).toBe('e.g. name@mastodon.social');
+  });
+
+  it('adds a category term with the wildcard hint', () => {
+    mount([]);
+    root().querySelectorAll<HTMLElement>('app-segmented-choice button')[3].click();
+    fixture.detectChanges();
+    expect(input().placeholder).toBe('e.g. Sponsored');
+    expect(root().querySelector('.add-hint')).not.toBeNull();
+    type('Sponsored');
+    submit();
+    const request = http.expectOne(URL);
+    expect(request.request.body).toEqual({ kind: 'category', term: 'Sponsored' });
+    request.flush(
+      { term: aTerm({ id: 7, kind: 'category', term: 'Sponsored' }) },
+      { status: 201, statusText: 'Created' },
+    );
+    fixture.detectChanges();
+    expect(rows()[0].querySelector('.kind-badge')?.textContent?.trim()).toBe('Category');
   });
 
   it('offers a title kind that posts kind "title" and badges its row', () => {
@@ -130,6 +148,7 @@ describe('MutedTermsSectionComponent', () => {
       'Words',
       'Account',
       'Title',
+      'Category',
     ]);
     choices[2].click();
     fixture.detectChanges();
@@ -217,9 +236,9 @@ describe('MutedTermsSectionComponent', () => {
   });
 
   describe('wildcard hint', () => {
-    const HINT = '* stands for any characters, ? for exactly one.';
-    const hint = (): string | undefined =>
-      root().querySelector('.add-field .hint')?.textContent?.trim();
+    const HINT =
+      'Use * for any number of characters and ? for exactly one: sport* also hides “sports” and “sportswear”.';
+    const hint = (): string | undefined => root().querySelector('.add-hint')?.textContent?.trim();
     const pick = (label: string): void => {
       Array.from(root().querySelectorAll<HTMLElement>('app-segmented-choice button'))
         .find((button) => button.textContent?.trim() === label)!
@@ -245,7 +264,9 @@ describe('MutedTermsSectionComponent', () => {
       mount([]);
       TestBed.inject(TranslocoService).setActiveLang('de');
       fixture.detectChanges();
-      expect(hint()).toBe('* steht für beliebige Zeichen, ? für genau eines.');
+      expect(hint()).toBe(
+        '* steht für beliebig viele Zeichen, ? für genau eines: Sport* blendet auch „Sportschau“ und „Sportwagen“ aus.',
+      );
     });
   });
 

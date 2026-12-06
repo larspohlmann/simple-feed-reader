@@ -209,18 +209,20 @@
     },
     "mutedTerms": {
       "title": "Stummgeschaltete Begriffe",
-      "caption": "Beiträge, die eines dieser Wörter enthalten, von einem dieser Accounts stammen oder genau einen dieser Titel tragen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar.",
+      "caption": "Beiträge, die eines dieser Wörter enthalten, von einem dieser Accounts stammen oder genau einen dieser Titel oder eine dieser Kategorien tragen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar.",
       "kind": {
         "words": "Wörter",
         "account": "Account",
-        "title": "Titel"
+        "title": "Titel",
+        "category": "Kategorie"
       },
       "placeholder": {
-        "words": "z. B. (g+)",
+        "words": "z. B. Krypto",
         "account": "z. B. name@mastodon.social",
-        "title": "z. B. Wochenrückblick"
+        "title": "z. B. Wochenrückblick",
+        "category": "z. B. Anzeige"
       },
-      "wildcardHint": "* steht für beliebige Zeichen, ? für genau eines.",
+      "wildcardHint": "* steht für beliebig viele Zeichen, ? für genau eines: Sport* blendet auch „Sportschau“ und „Sportwagen“ aus.",
       "add": "Stummschalten",
       "remove": "Entfernen",
       "hiddenCount": "Ausgeblendet: {{count}}",
@@ -232,7 +234,8 @@
       "reason": {
         "words": "Stummgeschaltet wegen „{{term}}“",
         "account": "Stummgeschalteter Account {{term}}",
-        "title": "Stummgeschalteter Titel „{{term}}“"
+        "title": "Stummgeschalteter Titel „{{term}}“",
+        "category": "Stummgeschaltete Kategorie „{{term}}“"
       }
     },
     "yourStream": {

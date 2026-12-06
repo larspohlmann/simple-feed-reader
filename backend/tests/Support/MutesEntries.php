@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Entity\Category;
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
+use App\Entity\EntryCategory;
 use App\Entity\Feed;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
@@ -34,6 +36,19 @@ trait MutesEntries
         $this->entityManager->flush();
 
         return $entry;
+    }
+
+    private function persistCategories(Entry $entry, string ...$labels): void
+    {
+        foreach (array_values($labels) as $position => $label) {
+            $key = mb_strtolower($label);
+            $category = $this->entityManager->getRepository(Category::class)->findOneBy(['canonicalKey' => $key])
+                ?? new Category($key, '');
+            $this->entityManager->persist($category);
+            $this->entityManager->flush();
+            $this->entityManager->persist(new EntryCategory($entry, $category, $position, $label));
+        }
+        $this->entityManager->flush();
     }
 
     private function persistMutedTerm(User $user, MutedTermKind $kind, string $term): MutedTerm

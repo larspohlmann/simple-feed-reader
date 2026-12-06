@@ -27,7 +27,7 @@ import { MutedTermDto, MutedTermsApi } from './muted-terms-api';
 
 export const BACKFILL_POLL_MS = 5000;
 
-const KIND_CHOICES: readonly MutedTermKind[] = ['words', 'account', 'title'];
+const KIND_CHOICES: readonly MutedTermKind[] = ['words', 'account', 'title', 'category'];
 
 @Component({
   selector: 'app-muted-terms-section',

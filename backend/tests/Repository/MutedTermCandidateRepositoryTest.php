@@ -11,6 +11,7 @@ use App\Enum\MutedTermKind;
 use App\Enum\SocialNetwork;
 use App\Repository\MutedTermCandidateRepository;
 use App\Service\Library\Mute\Model\MatchableEntryModel;
+use App\Service\Library\Mute\Model\MutedTermSliceModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
@@ -113,6 +114,28 @@ final class MutedTermCandidateRepositoryTest extends DbTestCase
 
         self::assertSame(
             [$first->requireId(), $second->requireId()],
+            array_map(static fn (MatchableEntryModel $entry): int => $entry->entryId, $entries),
+        );
+    }
+
+    public function testACategorySlicePrefiltersOnTheLabels(): void
+    {
+        $feed = $this->persistFeed();
+        $user = $this->subscribe($this->user('alice@example.com'), $feed);
+        $tagged = $this->persistEntry($feed, 'Hello');
+        $this->persistCategories($tagged, 'Sponsored content');
+        $this->persistEntry($feed, 'Sponsored');
+
+        $entries = $this->candidates->findCandidates(new MutedTermSliceModel(
+            $user->requireId(),
+            MutedTermKind::Category,
+            'sponsor',
+            0,
+            $tagged->requireId() + 1,
+        ));
+
+        self::assertSame(
+            [$tagged->requireId()],
             array_map(static fn (MatchableEntryModel $entry): int => $entry->entryId, $entries),
         );
     }

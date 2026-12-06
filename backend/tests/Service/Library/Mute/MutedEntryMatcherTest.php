@@ -10,6 +10,7 @@ use App\Entity\MutedEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\MutedTermKind;
+use App\Repository\MutedTermCandidateRepository;
 use App\Service\Library\Mute\Model\MatchableEntryModel;
 use App\Service\Library\Mute\Model\MutedTermModel;
 use App\Service\Library\Mute\MutedEntryMatcher;
@@ -178,6 +179,96 @@ final class MutedEntryMatcherTest extends DbTestCase
         ));
 
         self::assertSame([[$alice->requireId(), $matching->requireId(), $term->requireId()]], $this->findMutedRows());
+    }
+
+    public function testArrivalMutesAnEntryWhoseCategoryIsACategoryTerm(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $term = $this->persistMutedTerm($alice, MutedTermKind::Category, 'sponsored');
+        $entry = $this->persistEntry($feed, 'Hello');
+        $this->persistCategories($entry, 'News', 'Sponsored');
+
+        self::assertSame([$entry->requireId()], $this->matcher->matchArrived([$entry]));
+        self::assertSame(
+            [[$alice->requireId(), $entry->requireId(), $term->requireId()]],
+            $this->findMutedRows(),
+        );
+    }
+
+    public function testArrivalLeavesAnEntryWhoseCategoryOnlyContainsTheTerm(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistMutedTerm($alice, MutedTermKind::Category, 'sport');
+        $entry = $this->persistEntry($feed, 'Hello');
+        $this->persistCategories($entry, 'Motorsport');
+
+        self::assertSame([], $this->matcher->matchArrived([$entry]));
+    }
+
+    public function testArrivalLeavesAnEntryWithoutCategories(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $this->persistMutedTerm($alice, MutedTermKind::Category, 'sponsored');
+        $entry = $this->persistEntry($feed, 'Hello');
+
+        self::assertSame([], $this->matcher->matchArrived([$entry]));
+    }
+
+    public function testArrivalGivesEachEntryOfAMixedBatchItsOwnCategories(): void
+    {
+        $feed = $this->persistFeed();
+        $other = $this->persistFeed('https://example.com/other.xml');
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $bob = $this->subscribedUser('bob@example.com', $other);
+        $aliceTerm = $this->persistMutedTerm($alice, MutedTermKind::Category, 'sponsored');
+        $this->persistMutedTerm($bob, MutedTermKind::Category, 'sport');
+        $tagged = $this->persistEntry($feed, 'Tagged');
+        $plain = $this->persistEntry($feed, 'Plain');
+        $bobs = $this->persistEntry($other, 'Bobs');
+        $this->persistCategories($tagged, 'Sponsored');
+        $this->persistCategories($plain, 'News');
+        $this->persistCategories($bobs, 'Sponsored');
+
+        self::assertSame([$tagged->requireId()], $this->matcher->matchArrived([$plain, $tagged, $bobs]));
+        self::assertSame(
+            [[$alice->requireId(), $tagged->requireId(), $aliceTerm->requireId()]],
+            $this->findMutedRows(),
+        );
+    }
+
+    public function testMatchTermsMutesByCategory(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $term = $this->persistMutedTerm($alice, MutedTermKind::Category, 'sponsored');
+        $entry = $this->persistEntry($feed, 'Hello');
+        $this->persistCategories($entry, 'Sponsored');
+        $candidates = new MutedTermCandidateRepository($this->entityManager);
+
+        self::assertSame(1, $this->matcher->matchTerms(
+            [MutedTermModel::fromTerm($term)],
+            $candidates->findMatchableEntries([$entry->requireId()]),
+        ));
+    }
+
+    public function testRematchKeepsAnEntryMutedByItsCategory(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $term = $this->persistMutedTerm($alice, MutedTermKind::Category, 'sponsored');
+        $entry = $this->persistEntry($feed, 'Hello');
+        $this->persistCategories($entry, 'Sponsored');
+        $this->matcher->matchArrived([$entry]);
+
+        $this->matcher->rematch([$entry]);
+
+        self::assertSame(
+            [[$alice->requireId(), $entry->requireId(), $term->requireId()]],
+            $this->findMutedRows(),
+        );
     }
 
     private function subscribedUser(string $email, Feed $feed): User
