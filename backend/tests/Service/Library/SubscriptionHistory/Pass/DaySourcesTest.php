@@ -59,15 +59,28 @@ final class DaySourcesTest extends TestCase
         self::assertSame(1, $this->sources($stored)->resolveDayCount($plain, '2026-10-11', $liveOnly)->arrived);
     }
 
-    public function testOldestLiveDayIsTheEarliestDayAnySubscriptionMustCountLive(): void
+    public function testFirstLiveDaysAreEachSubscriptionsEarliestDayToCountLive(): void
     {
         $plain = new TrackedSubscriptionModel(5, 5, '2026-10-12', false);
         $social = new TrackedSubscriptionModel(6, 6, '2026-09-01', true);
         $stored = new DayCountsModel([5 => ['2026-10-12' => new DayCountModel(0, 0)]]);
         $dates = ['2026-10-11', '2026-10-12', '2026-10-13', '2026-10-19', '2026-10-20'];
 
-        self::assertSame('2026-10-13', $this->sources($stored)->oldestLiveDay([$plain, $social], $dates));
-        self::assertNull($this->sources($stored)->oldestLiveDay([], $dates));
+        $complete = new TrackedSubscriptionModel(8, 8, '2026-10-20', false);
+        $completeDay = new DayCountsModel([
+            5 => ['2026-10-12' => new DayCountModel(0, 0)],
+            8 => ['2026-10-20' => new DayCountModel(0, 0)],
+        ]);
+
+        self::assertSame(
+            [5 => '2026-10-13', 6 => '2026-10-19'],
+            $this->sources($stored)->collectFirstLiveDays([$plain, $social], $dates),
+        );
+        self::assertSame(
+            [5 => '2026-10-13', 6 => '2026-10-19'],
+            $this->sources($completeDay)->collectFirstLiveDays([$plain, $social, $complete], $dates),
+        );
+        self::assertSame([], $this->sources($stored)->collectFirstLiveDays([], $dates));
     }
 
     public function testLiveDaysAreTheDaysOneSubscriptionMustCountLiveInOrder(): void

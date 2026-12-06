@@ -9,7 +9,6 @@ use App\Service\Library\SubscriptionHistory\Model\DayCountModel;
 use App\Service\Library\SubscriptionHistory\Model\DayCountsModel;
 use App\Service\Library\SubscriptionHistory\Model\TrackedSubscriptionModel;
 use App\Service\Library\SubscriptionHistory\Pass\DayTally;
-use App\Service\Library\SubscriptionHistory\Support\UtcDay;
 
 /** Counts days straight from entries and entry states, which only works while retention still holds them. */
 final readonly class LiveDayCounter
@@ -20,14 +19,18 @@ final readonly class LiveDayCounter
 
     /**
      * @param list<TrackedSubscriptionModel> $subscriptions
+     * @param array<int, string>             $firstLiveDays subscription id => the oldest 'Y-m-d' day to count
      */
-    public function since(array $subscriptions, string $oldestDay): DayCountsModel
+    public function countSince(array $subscriptions, array $firstLiveDays): DayCountsModel
     {
-        $since = UtcDay::start($oldestDay);
         $tally = new DayTally();
-        $this->tallyArrivals($tally, $subscriptions, $since);
-        $reading = $this->activity->readCountsSince(TrackedSubscriptionModel::collectIds($subscriptions), $since);
-        foreach ($reading as $reads) {
+        $counted = array_values(array_filter(
+            $subscriptions,
+            static fn (TrackedSubscriptionModel $subscription): bool
+                => isset($firstLiveDays[$subscription->subscriptionId]),
+        ));
+        $this->tallyArrivals($tally, $counted, $firstLiveDays);
+        foreach ($this->activity->readCountsSince($firstLiveDays) as $reads) {
             $tally->add($reads['subscriptionId'], $reads['day'], new DayCountModel(0, $reads['count']));
         }
 
@@ -36,15 +39,20 @@ final readonly class LiveDayCounter
 
     /**
      * @param list<TrackedSubscriptionModel> $subscriptions
+     * @param array<int, string>             $firstLiveDays
      */
-    private function tallyArrivals(DayTally $tally, array $subscriptions, \DateTimeImmutable $since): void
+    private function tallyArrivals(DayTally $tally, array $subscriptions, array $firstLiveDays): void
     {
         $subscribersByFeed = [];
+        $sinceDayByFeed = [];
         foreach ($subscriptions as $subscription) {
             $subscribersByFeed[$subscription->feedId][] = $subscription;
+            $firstLiveDay = $firstLiveDays[$subscription->subscriptionId];
+            $feedSinceDay = $sinceDayByFeed[$subscription->feedId] ?? $firstLiveDay;
+            $sinceDayByFeed[$subscription->feedId] = min($feedSinceDay, $firstLiveDay);
         }
 
-        foreach ($this->activity->arrivalCountsSince(array_keys($subscribersByFeed), $since) as $arrivals) {
+        foreach ($this->activity->arrivalCountsSince($sinceDayByFeed) as $arrivals) {
             $subscribers = array_filter(
                 $subscribersByFeed[$arrivals['feedId']],
                 static fn (TrackedSubscriptionModel $subscriber): bool => $arrivals['day'] > $subscriber->createdDay,

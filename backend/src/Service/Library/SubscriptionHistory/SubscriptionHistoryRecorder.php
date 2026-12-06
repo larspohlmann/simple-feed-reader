@@ -47,8 +47,10 @@ final readonly class SubscriptionHistoryRecorder
             $subscriptions,
             static fn (TrackedSubscriptionModel $tracked): bool => isset($missingDays[$tracked->subscriptionId]),
         ));
-        $oldestMissingDay = min(array_map(static fn (array $days): string => $days[0], $missingDays));
-        $live = $this->liveCounter->since($pending, $oldestMissingDay);
+        $live = $this->liveCounter->countSince(
+            $pending,
+            array_map(static fn (array $days): string => $days[0], $missingDays),
+        );
 
         return $this->saveInChunks($this->newDays($pending, $missingDays, $live));
     }

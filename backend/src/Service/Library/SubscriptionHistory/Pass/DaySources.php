@@ -47,18 +47,20 @@ final readonly class DaySources
     /**
      * @param list<TrackedSubscriptionModel> $subscriptions
      * @param list<string>                   $dates oldest first
+     *
+     * @return array<int, string> subscription id => its oldest day to count live, for those with one
      */
-    public function oldestLiveDay(array $subscriptions, array $dates): ?string
+    public function collectFirstLiveDays(array $subscriptions, array $dates): array
     {
-        foreach ($dates as $day) {
-            foreach ($subscriptions as $subscription) {
-                if ($this->needsLive($subscription, $day)) {
-                    return $day;
-                }
+        $firstLiveDays = [];
+        foreach ($subscriptions as $subscription) {
+            $liveDays = $this->liveDays($subscription, $dates);
+            if ($liveDays !== []) {
+                $firstLiveDays[$subscription->subscriptionId] = $liveDays[0];
             }
         }
 
-        return null;
+        return $firstLiveDays;
     }
 
     public function resolveDayCount(

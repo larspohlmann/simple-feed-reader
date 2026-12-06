@@ -59,6 +59,18 @@ final class SubscriptionActivityRepositoryTest extends DbTestCase
         return $counts;
     }
 
+    /**
+     * @template Row of array{day: string, count: int}
+     *
+     * @param list<Row> $rows
+     *
+     * @return list<Row>
+     */
+    private static function rowsFor(array $rows, string $idKey, int $id): array
+    {
+        return array_values(array_filter($rows, static fn (array $row): bool => $row[$idKey] === $id));
+    }
+
     public function testTracksEverySubscriptionButListsOnlyTheUsersPlainOnesForTheAboutPage(): void
     {
         $user = $this->user('tracked@example.com');
@@ -119,10 +131,7 @@ final class SubscriptionActivityRepositoryTest extends DbTestCase
         $this->arrival($other, 'elsewhere', '2026-10-10 12:00:00');
         $this->entityManager->flush();
 
-        $rows = $this->repository()->arrivalCountsSince(
-            [$feed->requireId()],
-            new \DateTimeImmutable('2026-10-10 00:00:00'),
-        );
+        $rows = $this->repository()->arrivalCountsSince([$feed->requireId() => '2026-10-10']);
 
         self::assertSame([$feed->requireId()], array_values(array_unique(array_column($rows, 'feedId'))));
         self::assertSame(['2026-10-10' => 2, '2026-10-11' => 1], $this->byDay($rows));
@@ -142,10 +151,7 @@ final class SubscriptionActivityRepositoryTest extends DbTestCase
         $this->view($stranger, $this->arrival($feed, 'theirs', '2026-10-01 00:00:00'), '2026-10-11 10:00:00');
         $this->entityManager->flush();
 
-        $rows = $this->repository()->readCountsSince(
-            [$mine->requireId()],
-            new \DateTimeImmutable('2026-10-10 00:00:00'),
-        );
+        $rows = $this->repository()->readCountsSince([$mine->requireId() => '2026-10-10']);
 
         self::assertSame([$mine->requireId()], array_values(array_unique(array_column($rows, 'subscriptionId'))));
         self::assertSame(['2026-10-11' => 2, '2026-10-12' => 1], $this->byDay($rows));
@@ -153,7 +159,46 @@ final class SubscriptionActivityRepositoryTest extends DbTestCase
 
     public function testNoIdsQueriesNothing(): void
     {
-        self::assertSame([], $this->repository()->arrivalCountsSince([], new \DateTimeImmutable('2026-10-10')));
-        self::assertSame([], $this->repository()->readCountsSince([], new \DateTimeImmutable('2026-10-10')));
+        self::assertSame([], $this->repository()->arrivalCountsSince([]));
+        self::assertSame([], $this->repository()->readCountsSince([]));
+    }
+
+    public function testEachIdIsCountedFromItsOwnDayInOneStatement(): void
+    {
+        $owner = $this->user('windows@example.com');
+        $early = $this->feed('https://example.com/early.xml');
+        $late = $this->feed('https://example.com/late.xml');
+        $earlySubscription = $this->subscribe($owner, $early, '2026-10-01 00:00:00');
+        $lateSubscription = $this->subscribe($owner, $late, '2026-10-01 00:00:00');
+        foreach ([$early, $late] as $feed) {
+            foreach (['2026-10-09', '2026-10-11'] as $day) {
+                $entry = $this->arrival($feed, $feed->getUrl() . $day, $day . ' 12:00:00');
+                $this->view($owner, $entry, $day . ' 13:00:00');
+            }
+        }
+        $this->entityManager->flush();
+
+        $arrivals = $this->repository()->arrivalCountsSince([
+            $early->requireId() => '2026-10-09',
+            $late->requireId() => '2026-10-10',
+        ]);
+        $reads = $this->repository()->readCountsSince([
+            $earlySubscription->requireId() => '2026-10-09',
+            $lateSubscription->requireId() => '2026-10-10',
+        ]);
+
+        self::assertSame(
+            ['2026-10-09' => 1, '2026-10-11' => 1],
+            $this->byDay(self::rowsFor($arrivals, 'feedId', $early->requireId())),
+        );
+        self::assertSame(['2026-10-11' => 1], $this->byDay(self::rowsFor($arrivals, 'feedId', $late->requireId())));
+        self::assertSame(
+            ['2026-10-09' => 1, '2026-10-11' => 1],
+            $this->byDay(self::rowsFor($reads, 'subscriptionId', $earlySubscription->requireId())),
+        );
+        self::assertSame(
+            ['2026-10-11' => 1],
+            $this->byDay(self::rowsFor($reads, 'subscriptionId', $lateSubscription->requireId())),
+        );
     }
 }

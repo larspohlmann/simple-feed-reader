@@ -35,7 +35,7 @@ final class LiveDayCounterTest extends DbTestCase
         $this->entityManager->flush();
         $tracked = new TrackedSubscriptionModel($subscription->requireId(), $feed->requireId(), '2026-10-10', false);
 
-        $counts = $this->counter()->since([$tracked], '2026-10-10');
+        $counts = $this->counter()->countSince([$tracked], [$subscription->requireId() => '2026-10-10']);
 
         $subscriptionId = $subscription->requireId();
         self::assertSame(0, $counts->findDayCount($subscriptionId, '2026-10-10')->arrived);
@@ -54,10 +54,10 @@ final class LiveDayCounterTest extends DbTestCase
         $this->arrival($feed, 'third', '2026-10-12 09:00:00');
         $this->entityManager->flush();
 
-        $counts = $this->counter()->since([
+        $counts = $this->counter()->countSince([
             new TrackedSubscriptionModel($early->requireId(), $feed->requireId(), '2026-10-09', false),
             new TrackedSubscriptionModel($late->requireId(), $feed->requireId(), '2026-10-11', false),
-        ], '2026-10-10');
+        ], [$early->requireId() => '2026-10-10', $late->requireId() => '2026-10-12']);
 
         self::assertSame(2, $counts->findDayCount($early->requireId(), '2026-10-11')->arrived);
         self::assertSame(1, $counts->findDayCount($early->requireId(), '2026-10-12')->arrived);
@@ -67,7 +67,44 @@ final class LiveDayCounterTest extends DbTestCase
 
     public function testNoSubscriptionsCountsNothing(): void
     {
-        self::assertFalse($this->counter()->since([], '2026-10-10')->has(1, '2026-10-10'));
+        self::assertFalse($this->counter()->countSince([], [])->has(1, '2026-10-10'));
+    }
+
+    public function testEachSubscriptionIsCountedFromItsOwnFirstLiveDayAndOneWithoutIsNotCounted(): void
+    {
+        $owner = $this->user('windows@example.com');
+        $fromTheTenth = $this->subscribe($owner, new Feed('https://example.com/tenth.xml'), '2026-10-01 08:00:00');
+        $fromTheTwelfth = $this->subscribe($owner, new Feed('https://example.com/twelfth.xml'), '2026-10-01 08:00:00');
+        $stored = $this->subscribe($owner, new Feed('https://example.com/stored.xml'), '2026-10-01 08:00:00');
+        foreach ([$fromTheTenth, $fromTheTwelfth, $stored] as $subscription) {
+            $feed = $subscription->getFeed();
+            $opened = $this->arrival($feed, 'eleventh-' . $feed->getUrl(), '2026-10-11 09:00:00');
+            $this->arrival($feed, 'twelfth-' . $feed->getUrl(), '2026-10-12 09:00:00');
+            $state = new EntryState($owner, $opened);
+            $state->markViewed(new \DateTimeImmutable('2026-10-11 10:00:00'));
+            $this->entityManager->persist($state);
+        }
+        $this->entityManager->flush();
+        $tracked = array_map(
+            static fn ($subscription): TrackedSubscriptionModel => new TrackedSubscriptionModel(
+                $subscription->requireId(),
+                $subscription->getFeed()->requireId(),
+                '2026-10-01',
+                false,
+            ),
+            [$fromTheTenth, $fromTheTwelfth, $stored],
+        );
+
+        $counts = $this->counter()->countSince(
+            $tracked,
+            [$fromTheTenth->requireId() => '2026-10-10', $fromTheTwelfth->requireId() => '2026-10-12'],
+        );
+
+        self::assertSame(1, $counts->findDayCount($fromTheTenth->requireId(), '2026-10-11')->arrived);
+        self::assertSame(1, $counts->findDayCount($fromTheTenth->requireId(), '2026-10-11')->read);
+        self::assertFalse($counts->has($fromTheTwelfth->requireId(), '2026-10-11'));
+        self::assertSame(1, $counts->findDayCount($fromTheTwelfth->requireId(), '2026-10-12')->arrived);
+        self::assertFalse($counts->has($stored->requireId(), '2026-10-12'));
     }
 
     private function user(string $email): User

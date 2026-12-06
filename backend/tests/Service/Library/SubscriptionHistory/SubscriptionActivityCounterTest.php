@@ -15,6 +15,7 @@ use App\Service\Library\SubscriptionHistory\Model\ActivityDayModel;
 use App\Service\Library\SubscriptionHistory\Model\FeedArrivalRateModel;
 use App\Service\Library\SubscriptionHistory\Support\UtcDay;
 use App\Tests\DbTestCase;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SubscriptionHistoryFixtures;
 
 /** Now is 2026-10-25 12:00 UTC: the window runs 2026-09-26 … 2026-10-25. */
@@ -65,6 +66,44 @@ final class SubscriptionActivityCounterTest extends DbTestCase
         }
 
         return $rates;
+    }
+
+    private function storeDays(Subscription $subscription, int $arrived, int $read, string ...$skippedDays): void
+    {
+        for ($day = '2026-09-26'; $day < '2026-10-25'; $day = UtcDay::shift($day, 1)) {
+            if (!\in_array($day, $skippedDays, true)) {
+                $this->entityManager->persist(new SubscriptionDay($subscription, UtcDay::start($day), $arrived, $read));
+            }
+        }
+    }
+
+    private function openedOn(Subscription $subscription, string $createdAt, string $viewedAt): void
+    {
+        $guid = \sprintf('opened-%d-%s', spl_object_id($subscription), $viewedAt);
+        $state = new EntryState($this->user, $this->arrival($subscription->getFeed(), $guid, $createdAt));
+        $state->markViewed(new \DateTimeImmutable($viewedAt));
+        $this->entityManager->persist($state);
+    }
+
+    /**
+     * @param array<string, array{int, int}> $exceptions date => [arrived, read]
+     *
+     * @return array<string, array{int|null, int|null}>
+     */
+    private static function expectedDays(array $exceptions, int $arrived, int $read): array
+    {
+        $days = [];
+        for ($day = '2026-09-26'; $day <= '2026-10-25'; $day = UtcDay::shift($day, 1)) {
+            $days[$day] = $exceptions[$day] ?? [$arrived, $read];
+        }
+
+        return $days;
+    }
+
+    /** @return array<string, array{int|null, int|null}> */
+    private function countedDays(): array
+    {
+        return array_map(static fn (ActivityDayModel $day): array => [$day->arrived(), $day->read()], $this->byDate());
     }
 
     /** @return array<string, ActivityDayModel> */
@@ -224,5 +263,99 @@ final class SubscriptionActivityCounterTest extends DbTestCase
         $rates = $this->topFeedsByArrivals();
 
         self::assertSame([$pruned->requireId() => 4.0], $rates);
+    }
+
+    public function testMixesStoredHistoryARecentSubscriptionAndAGapIntoTheSameNumbers(): void
+    {
+        $stored = $this->subscribeTo('https://example.com/stored.xml', '2026-09-01 00:00:00');
+        $this->storeDays($stored, 2, 1, '2026-10-24');
+        $this->entityManager->persist(new SubscriptionDay($stored, UtcDay::start('2026-10-24'), 5, 0));
+        $this->arrivalsOn($stored, '2026-10-24', 1);
+        $this->arrivalsOn($stored, '2026-10-25', 3);
+        $recent = $this->subscribeTo('https://example.com/recent-mix.xml', '2026-10-21 08:00:00');
+        $this->arrivalsOn($recent, '2026-10-21', 2);
+        $this->arrivalsOn($recent, '2026-10-22', 3);
+        $this->arrivalsOn($recent, '2026-10-24', 2);
+        $this->arrivalsOn($recent, '2026-10-25', 1);
+        $this->openedOn($recent, '2026-10-22 09:00:00', '2026-10-23 09:00:00');
+        $gapped = $this->subscribeTo('https://example.com/gapped.xml', '2026-09-01 00:00:00');
+        $this->storeDays($gapped, 1, 0, '2026-10-15', '2026-10-16', '2026-10-17');
+        $this->arrivalsOn($gapped, '2026-10-16', 4);
+        $this->arrivalsOn($gapped, '2026-10-10', 7);
+        $this->openedOn($gapped, '2026-10-16 09:00:00', '2026-10-17 10:00:00');
+        $bluesky = $this->subscribeToBluesky('mixed', '2026-09-01 00:00:00');
+        $this->arrivalsOn($bluesky, '2026-10-16', 50);
+        $this->arrivalsOn($bluesky, '2026-10-25', 20);
+        $this->entityManager->flush();
+
+        self::assertSame(self::expectedDays([
+            '2026-10-15' => [2, 1],
+            '2026-10-16' => [7, 1],
+            '2026-10-17' => [2, 2],
+            '2026-10-22' => [7, 1],
+            '2026-10-23' => [3, 2],
+            '2026-10-24' => [8, 0],
+            '2026-10-25' => [4, 0],
+        ], 3, 1), $this->countedDays());
+        self::assertSame(
+            [$stored->requireId() => 17 / 7, $recent->requireId() => 1.5, $gapped->requireId() => 1.0],
+            $this->topFeedsByArrivals(),
+        );
+    }
+
+    public function testAFreshInstallWithoutHistoryCountsEverySubscriptionLiveFromItsOwnSubscribeDay(): void
+    {
+        $old = $this->subscribeTo('https://example.com/fresh-old.xml', '2026-09-01 00:00:00');
+        $this->arrivalsOn($old, '2026-09-20', 4);
+        $this->arrivalsOn($old, '2026-09-26', 1);
+        $this->arrivalsOn($old, '2026-10-05', 2);
+        $this->arrivalsOn($old, '2026-10-25', 1);
+        $this->openedOn($old, '2026-09-20 09:00:00', '2026-10-19 09:00:00');
+        $october = $this->subscribeTo('https://example.com/fresh-october.xml', '2026-10-05 09:00:00');
+        $this->arrivalsOn($october, '2026-10-05', 3);
+        $this->arrivalsOn($october, '2026-10-06', 1);
+        $this->arrivalsOn($october, '2026-10-20', 2);
+        $late = $this->subscribeTo('https://example.com/fresh-late.xml', '2026-10-20 10:00:00');
+        $this->arrivalsOn($late, '2026-10-20', 5);
+        $this->arrivalsOn($late, '2026-10-21', 1);
+        $this->openedOn($late, '2026-10-18 09:00:00', '2026-10-19 08:00:00');
+        $this->openedOn($late, '2026-10-20 11:00:00', '2026-10-22 08:00:00');
+        $today = $this->subscribeTo('https://example.com/fresh-today.xml', '2026-10-25 06:00:00');
+        $this->arrivalsOn($today, '2026-10-25', 2);
+        $this->entityManager->flush();
+
+        self::assertSame(self::expectedDays([
+            '2026-09-26' => [1, 0],
+            '2026-10-05' => [2, 0],
+            '2026-10-06' => [1, 0],
+            '2026-10-18' => [0, 0],
+            '2026-10-19' => [0, 1],
+            '2026-10-20' => [2, 0],
+            '2026-10-21' => [1, 0],
+            '2026-10-22' => [0, 1],
+            '2026-10-25' => [1, 0],
+        ], 0, 0), $this->countedDays());
+    }
+
+    public function testTheLiveCountIsOneArrivalAndOneReadStatementHoweverManySubscriptionsItCovers(): void
+    {
+        foreach (['few' => 3, 'many' => 12] as $label => $subscriptionCount) {
+            for ($index = 0; $index < $subscriptionCount; ++$index) {
+                $subscription = $this->subscribeTo(
+                    \sprintf('https://example.com/%s-%d.xml', $label, $index),
+                    UtcDay::shift('2026-10-24', -2 * $index) . ' 08:00:00',
+                );
+                $this->arrivalsOn($subscription, '2026-10-24', 1);
+            }
+            $this->entityManager->flush();
+            $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+            self::assertInstanceOf(QueryRecorder::class, $recorder);
+            $recorder->reset();
+
+            $this->byDate();
+
+            self::assertCount(1, $recorder->queriesMatching('FROM entry '), $label);
+            self::assertCount(1, $recorder->queriesMatching('FROM entry_state '), $label);
+        }
     }
 }

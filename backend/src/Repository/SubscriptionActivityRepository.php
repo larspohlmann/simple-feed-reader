@@ -34,6 +34,10 @@ final readonly class SubscriptionActivityRepository
     /** The first ten characters are the UTC day of both MySQL's DATETIME and SQLite's 'Y-m-d H:i:s' text. */
     private const string UTC_DAY_OF = 'SUBSTRING(%s, 1, 10)';
 
+    private const string ARRIVAL_WINDOW =
+        '(IDENTITY(entry.feed) IN (:ids%1$d) AND entry.dates.createdAt >= :since%1$d)';
+    private const string READ_WINDOW = '(subscription.id IN (:ids%1$d) AND state.viewedAt >= :since%1$d)';
+
     public function __construct(private EntityManagerInterface $entityManager)
     {
     }
@@ -56,11 +60,11 @@ final readonly class SubscriptionActivityRepository
     }
 
     /**
-     * @param list<int> $feedIds
+     * @param array<int, string> $sinceDayByFeed feed id => the first 'Y-m-d' day it counts
      *
      * @return list<FeedDayCount>
      */
-    public function arrivalCountsSince(array $feedIds, \DateTimeImmutable $since): array
+    public function arrivalCountsSince(array $sinceDayByFeed): array
     {
         return array_map(
             static fn (array $row): array => [
@@ -68,16 +72,16 @@ final readonly class SubscriptionActivityRepository
                 'day' => $row['day'],
                 'count' => (int) $row['total'],
             ],
-            self::inChunks($feedIds, fn (array $chunk): array => $this->countArrivalsPerDay($chunk, $since)),
+            self::inChunks($sinceDayByFeed, $this->countArrivalsPerDay(...)),
         );
     }
 
     /**
-     * @param list<int> $subscriptionIds
+     * @param array<int, string> $sinceDayBySubscription subscription id => the first 'Y-m-d' day it counts
      *
      * @return list<SubscriptionDayCount>
      */
-    public function readCountsSince(array $subscriptionIds, \DateTimeImmutable $since): array
+    public function readCountsSince(array $sinceDayBySubscription): array
     {
         return array_map(
             static fn (array $row): array => [
@@ -85,22 +89,22 @@ final readonly class SubscriptionActivityRepository
                 'day' => $row['day'],
                 'count' => (int) $row['total'],
             ],
-            self::inChunks($subscriptionIds, fn (array $chunk): array => $this->countReadsPerDay($chunk, $since)),
+            self::inChunks($sinceDayBySubscription, $this->countReadsPerDay(...)),
         );
     }
 
     /**
      * @template Row of array<string, mixed>
      *
-     * @param list<int>                    $ids
-     * @param callable(list<int>): list<Row> $rowsOf
+     * @param array<int, string>                                $sinceDayById
+     * @param callable(non-empty-array<int, string>): list<Row> $rowsOf
      *
      * @return list<Row>
      */
-    private static function inChunks(array $ids, callable $rowsOf): array
+    private static function inChunks(array $sinceDayById, callable $rowsOf): array
     {
         $rows = [];
-        foreach (array_chunk($ids, self::ID_CHUNK_SIZE) as $chunk) {
+        foreach (array_chunk($sinceDayById, self::ID_CHUNK_SIZE, true) as $chunk) {
             array_push($rows, ...$rowsOf($chunk));
         }
 
@@ -108,39 +112,59 @@ final readonly class SubscriptionActivityRepository
     }
 
     /**
-     * @param list<int> $feedIds
+     * One window per distinct day, so a chunk stays one statement however its ids' days spread. Callers add the
+     * oldest day as a plain bound too: MySQL cannot read it out of the OR and otherwise walks every subscribed root.
+     *
+     * @param array<int, string> $sinceDayById
+     */
+    private static function restrictToWindows(QueryBuilder $qb, string $window, array $sinceDayById): void
+    {
+        $idsBySinceDay = [];
+        foreach ($sinceDayById as $id => $sinceDay) {
+            $idsBySinceDay[$sinceDay][] = $id;
+        }
+        $windows = $qb->expr()->orX();
+        $index = 0;
+        foreach ($idsBySinceDay as $sinceDay => $ids) {
+            $windows->add(\sprintf($window, $index));
+            $qb->setParameter('ids' . $index, $ids)
+                ->setParameter('since' . $index, UtcDay::start((string) $sinceDay), Types::DATETIME_IMMUTABLE);
+            ++$index;
+        }
+        $qb->andWhere($windows);
+    }
+
+    /**
+     * @param non-empty-array<int, string> $sinceDayByFeed
      *
      * @return list<FeedDayRow>
      */
-    private function countArrivalsPerDay(array $feedIds, \DateTimeImmutable $since): array
+    private function countArrivalsPerDay(array $sinceDayByFeed): array
     {
-        /** @var list<FeedDayRow> $rows */
-        $rows = $this->entityManager->createQueryBuilder()
+        $qb = $this->entityManager->createQueryBuilder()
             ->select('IDENTITY(entry.feed) AS feedId', \sprintf(self::UTC_DAY_OF, 'entry.dates.createdAt') . ' AS day')
             ->addSelect('COUNT(entry.id) AS total')
             ->from(Entry::class, 'entry')
-            ->andWhere('IDENTITY(entry.feed) IN (:feedIds)')
-            ->andWhere('entry.dates.createdAt >= :since')
             ->andWhere(ThreadRootDql::buildRootOnly('entry'))
             ->groupBy('feedId')
-            ->addGroupBy('day')
-            ->setParameter('feedIds', $feedIds)
-            ->setParameter('since', $since, Types::DATETIME_IMMUTABLE)
-            ->getQuery()
-            ->getArrayResult();
+            ->addGroupBy('day');
+        self::restrictToWindows($qb, self::ARRIVAL_WINDOW, $sinceDayByFeed);
+        $qb->andWhere('entry.dates.createdAt >= :oldestSince')
+            ->setParameter('oldestSince', UtcDay::start(min($sinceDayByFeed)), Types::DATETIME_IMMUTABLE);
+        /** @var list<FeedDayRow> $rows */
+        $rows = $qb->getQuery()->getArrayResult();
 
         return $rows;
     }
 
     /**
-     * @param list<int> $subscriptionIds
+     * @param non-empty-array<int, string> $sinceDayBySubscription
      *
      * @return list<SubscriptionDayRow>
      */
-    private function countReadsPerDay(array $subscriptionIds, \DateTimeImmutable $since): array
+    private function countReadsPerDay(array $sinceDayBySubscription): array
     {
-        /** @var list<SubscriptionDayRow> $rows */
-        $rows = $this->entityManager->createQueryBuilder()
+        $qb = $this->entityManager->createQueryBuilder()
             ->select('subscription.id AS subscriptionId', \sprintf(self::UTC_DAY_OF, 'state.viewedAt') . ' AS day')
             ->addSelect('COUNT(entry.id) AS total')
             ->from(EntryState::class, 'state')
@@ -151,15 +175,14 @@ final readonly class SubscriptionActivityRepository
                 'ON',
                 'subscription.feed = entry.feed AND subscription.user = state.user',
             )
-            ->andWhere('subscription.id IN (:subscriptionIds)')
-            ->andWhere('state.viewedAt >= :since')
             ->andWhere(ThreadRootDql::buildRootOnly('entry'))
             ->groupBy('subscriptionId')
-            ->addGroupBy('day')
-            ->setParameter('subscriptionIds', $subscriptionIds)
-            ->setParameter('since', $since, Types::DATETIME_IMMUTABLE)
-            ->getQuery()
-            ->getArrayResult();
+            ->addGroupBy('day');
+        self::restrictToWindows($qb, self::READ_WINDOW, $sinceDayBySubscription);
+        $qb->andWhere('state.viewedAt >= :oldestSince')
+            ->setParameter('oldestSince', UtcDay::start(min($sinceDayBySubscription)), Types::DATETIME_IMMUTABLE);
+        /** @var list<SubscriptionDayRow> $rows */
+        $rows = $qb->getQuery()->getArrayResult();
 
         return $rows;
     }

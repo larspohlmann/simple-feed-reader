@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\SubscriptionHistory;
 
 use App\Entity\EntryState;
+use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionDay;
 use App\Entity\User;
@@ -34,6 +35,27 @@ final class SubscriptionHistoryRecorderTest extends DbTestCase
         sort($days);
 
         return $days;
+    }
+
+    /** @return array<string, array{int, int}> day => [arrived, read] */
+    private function recordedCounts(Subscription $subscription): array
+    {
+        $counts = [];
+        foreach ($this->storedDays()->findBy(['subscription' => $subscription]) as $row) {
+            $counts[UtcDay::fromInstant($row->getDay())] = [$row->getArrived(), $row->getReadCount()];
+        }
+        ksort($counts);
+
+        return $counts;
+    }
+
+    private function storeEveryCompletedDayBut(Subscription $subscription, string ...$skippedDays): void
+    {
+        for ($day = '2026-09-26'; $day < '2026-10-25'; $day = UtcDay::shift($day, 1)) {
+            if (!\in_array($day, $skippedDays, true)) {
+                $this->entityManager->persist(new SubscriptionDay($subscription, UtcDay::start($day), 9, 9));
+            }
+        }
     }
 
     public function testRecordsEveryCompletedDayFromTheSubscribeDayWithTheSubscribeDayAtZeroArrivals(): void
@@ -137,5 +159,75 @@ final class SubscriptionHistoryRecorderTest extends DbTestCase
         self::assertSame(18 * 29, $written);
         $this->assertNoneManaged(SubscriptionDay::class);
         self::assertCount(18 * 29, $this->storedDays()->findAll());
+    }
+
+    public function testSubscriptionsMissingDifferentDaysGetEachDayCountedLive(): void
+    {
+        $sharedFeed = new Feed('https://example.com/shared-history.xml');
+        $caughtUp = $this->subscribe(
+            new User('caught-up@example.com', new \DateTimeImmutable('2026-01-01 00:00:00')),
+            $sharedFeed,
+            '2026-09-01 00:00:00',
+        );
+        $this->storeEveryCompletedDayBut($caughtUp, '2026-10-24');
+        $newcomer = $this->subscribe(
+            new User('newcomer@example.com', new \DateTimeImmutable('2026-01-01 00:00:00')),
+            $sharedFeed,
+            '2026-10-20 08:00:00',
+        );
+        $gapped = $this->subscriptionOfNewUser('gapped@example.com', '2026-09-01 00:00:00');
+        $this->storeEveryCompletedDayBut($gapped, '2026-10-12', '2026-10-13');
+        $social = $this->subscriptionOfNewUser(
+            'social-history@example.com',
+            '2026-09-01 00:00:00',
+            'https://bsky.app/profile/history.bsky.social/rss',
+        );
+        $this->arrival($sharedFeed, 'shared-subscribe-day', '2026-10-20 09:00:00');
+        $opened = $this->arrival($sharedFeed, 'shared-a', '2026-10-21 09:00:00');
+        $this->arrival($sharedFeed, 'shared-b', '2026-10-21 10:00:00');
+        foreach (['c', 'd', 'e'] as $guid) {
+            $this->arrival($sharedFeed, 'shared-' . $guid, '2026-10-24 09:00:00');
+        }
+        $this->arrival($gapped->getFeed(), 'gap-a', '2026-10-12 09:00:00');
+        $this->arrival($gapped->getFeed(), 'gap-b', '2026-10-12 10:00:00');
+        $this->arrival($gapped->getFeed(), 'gap-c', '2026-10-13 09:00:00');
+        $this->arrival($social->getFeed(), 'social-a', '2026-10-19 09:00:00');
+        $this->arrival($social->getFeed(), 'social-b', '2026-10-24 09:00:00');
+        $state = new EntryState($newcomer->getUser(), $opened);
+        $state->markViewed(new \DateTimeImmutable('2026-10-22 11:00:00'));
+        $this->entityManager->persist($state);
+        $this->entityManager->flush();
+
+        $written = $this->recorder()->recordCompletedDays();
+
+        self::assertSame(14, $written);
+        self::assertSame([3, 0], $this->recordedCounts($caughtUp)['2026-10-24']);
+        self::assertSame(
+            [
+                '2026-10-20' => [0, 0],
+                '2026-10-21' => [2, 0],
+                '2026-10-22' => [0, 1],
+                '2026-10-23' => [0, 0],
+                '2026-10-24' => [3, 0],
+            ],
+            $this->recordedCounts($newcomer),
+        );
+        $gappedCounts = $this->recordedCounts($gapped);
+        self::assertSame([[2, 0], [1, 0], [9, 9]], [
+            $gappedCounts['2026-10-12'],
+            $gappedCounts['2026-10-13'],
+            $gappedCounts['2026-10-14'],
+        ]);
+        self::assertSame(
+            [
+                '2026-10-19' => [1, 0],
+                '2026-10-20' => [0, 0],
+                '2026-10-21' => [0, 0],
+                '2026-10-22' => [0, 0],
+                '2026-10-23' => [0, 0],
+                '2026-10-24' => [1, 0],
+            ],
+            $this->recordedCounts($social),
+        );
     }
 }
