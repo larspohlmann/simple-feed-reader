@@ -44,6 +44,7 @@
         <testsuite name="Project Test Suite">
             <directory>tests</directory>
             <exclude>tests/E2e</exclude>
+            <exclude>tests/Performance/Scenario</exclude>
         </testsuite>
     </testsuites>
 

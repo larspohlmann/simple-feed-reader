@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Performance\Seed;
+
+use App\Enum\SourceFormat;
+
+/** Four users, 980 feeds (some on a network, a few of them profiles) and each user's subscriptions. */
+final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
+{
+    private const int FEEDS = 980;
+
+    private const int PROFILE_FEEDS = 29;
+
+    private const int TIMELINE_FEEDS = 118;
+
+    private const int SUBSTACK_FEEDS = 38;
+
+    private const int WORDPRESS_FEEDS = 5;
+
+    private const int MIXCLOUD_FEEDS = 3;
+
+    /** user id => subscriptions; the first is the main user */
+    private const array SUBSCRIPTIONS_PER_USER = [1 => 902, 2 => 200, 3 => 20, 4 => 10];
+
+    private const array API_FORMAT_BY_NETWORK = [
+        'bluesky' => SourceFormat::BLUESKY_API,
+        'mastodon' => SourceFormat::MASTODON_API,
+        'lemmy' => SourceFormat::LEMMY_API,
+    ];
+
+    private const int DAY = 86_400;
+
+    public function seed(SeedContext $context): void
+    {
+        $this->seedUsers($context);
+        $feeds = $this->buildFeeds($context->random);
+        $context->inserter->insertRows('feed', [
+            'id', 'url', 'site_url', 'title', 'description', 'favicon_url', 'status', 'last_fetched_at',
+            'next_fetch_at', 'fetch_interval_minutes', 'consecutive_failures', 'last_error_message', 'source_format',
+            'last_successful_fetch_at', 'last_new_entry_at', 'network', 'platform', 'language',
+        ], $this->buildFeedRows($context, $feeds));
+        $context->publishFeeds($feeds);
+        $this->seedSubscriptions($context);
+    }
+
+    private function seedUsers(SeedContext $context): void
+    {
+        $rows = [];
+        foreach (array_keys(self::SUBSCRIPTIONS_PER_USER) as $userId) {
+            $joined = $context->formatSecondsAgo(400 * self::DAY - $userId * self::DAY);
+            $rows[] = [
+                $userId,
+                \sprintf('perf-user-%d@example.test', $userId),
+                $userId === $context->mainUserId() ? '["ROLE_ADMIN"]' : '[]',
+                'active',
+                $joined,
+                $joined,
+                $joined,
+                $context->formatSecondsAgo($userId * 3_600),
+                'en',
+            ];
+        }
+        $context->inserter->insertRows('app_user', [
+            'id', 'email', 'roles', 'status', 'created_at', 'approved_at', 'email_verified_at', 'last_login_at',
+            'locale',
+        ], $rows);
+        $context->publishUsers(array_values(array_filter(
+            array_keys(self::SUBSCRIPTIONS_PER_USER),
+            static fn (int $userId): bool => $userId !== $context->mainUserId(),
+        )));
+    }
+
+    /** @return list<SeededFeed> */
+    private function buildFeeds(SeedRandom $random): array
+    {
+        $formats = [
+            ...array_fill(0, self::PROFILE_FEEDS, 'profile'),
+            ...array_fill(0, self::TIMELINE_FEEDS, 'timeline'),
+            ...array_fill(0, self::SUBSTACK_FEEDS, 'substack'),
+            ...array_fill(0, self::WORDPRESS_FEEDS, SourceFormat::WP_JSON),
+            ...array_fill(0, self::MIXCLOUD_FEEDS, SourceFormat::MIXCLOUD_API),
+        ];
+        $formats = $random->shuffle([
+            ...$formats,
+            ...array_fill(0, self::FEEDS - \count($formats), SourceFormat::XML),
+        ]);
+
+        $feeds = [];
+        foreach ($formats as $index => $format) {
+            $feeds[] = $this->buildFeed($random, $index + 1, $format);
+        }
+
+        return $feeds;
+    }
+
+    private function buildFeed(SeedRandom $random, int $id, string $format): SeededFeed
+    {
+        if ($format === 'substack') {
+            return new SeededFeed($id, null, SourceFormat::XML, 'substack');
+        }
+        if ($format !== 'profile' && $format !== 'timeline') {
+            return new SeededFeed($id, null, $format);
+        }
+
+        $network = $this->pickNetwork($random);
+
+        return new SeededFeed(
+            $id,
+            $network,
+            $format === 'profile' ? SourceFormat::XML : self::API_FORMAT_BY_NETWORK[$network],
+        );
+    }
+
+    private function pickNetwork(SeedRandom $random): string
+    {
+        $draw = $random->pickInt(1, 100);
+
+        return match (true) {
+            $draw <= 55 => 'bluesky',
+            $draw <= 85 => 'mastodon',
+            default => 'lemmy',
+        };
+    }
+
+    /**
+     * @param list<SeededFeed> $feeds
+     * @return iterable<list<mixed>>
+     */
+    private function buildFeedRows(SeedContext $context, array $feeds): iterable
+    {
+        $random = $context->random;
+        foreach ($feeds as $feed) {
+            $status = $this->pickStatus($random);
+            $failures = $status === 'active' ? 0 : $random->pickInt(1, 12);
+            $fetchedSecondsAgo = $random->pickInt(60, 3_600);
+            $interval = $random->pickFrom([30, 60, 60, 120, 240]);
+            yield [
+                $feed->id,
+                $this->buildFeedUrl($feed),
+                \sprintf('https://%s/', $feed->host()),
+                \sprintf('Perf feed %d', $feed->id),
+                $random->isChance(0.6) ? \sprintf('What feed %d writes about.', $feed->id) : null,
+                $random->isChance(0.7) ? \sprintf('https://%s/favicon.ico', $feed->host()) : null,
+                $status,
+                $context->formatSecondsAgo($fetchedSecondsAgo),
+                $context->formatSecondsAgo($fetchedSecondsAgo - $interval * 60),
+                $interval,
+                $failures,
+                $failures === 0 ? null : 'HTTP 503 Service Unavailable',
+                $feed->sourceFormat,
+                $context->formatSecondsAgo($fetchedSecondsAgo + $failures * $interval * 60),
+                $context->formatSecondsAgo($fetchedSecondsAgo + $random->pickInt(0, 3 * self::DAY)),
+                $feed->network,
+                $feed->platform,
+                $feed->isTimeline() || !$random->isChance(0.5) ? null : $random->pickFrom(['en', 'en', 'de', 'fr']),
+            ];
+        }
+    }
+
+    private function pickStatus(SeedRandom $random): string
+    {
+        return match (true) {
+            $random->isChance(0.002) => 'gone',
+            $random->isChance(0.035) => 'erroring',
+            default => 'active',
+        };
+    }
+
+    private function buildFeedUrl(SeededFeed $feed): string
+    {
+        return match (true) {
+            $feed->isTimeline() => \sprintf('%s://account/%d/home', $feed->sourceFormat, $feed->id),
+            $feed->network === 'bluesky' => \sprintf('https://bsky.app/profile/user%d.bsky.social/rss', $feed->id),
+            $feed->network === 'mastodon' => \sprintf('https://mastodon.example/@user%d.rss', $feed->id),
+            $feed->network === 'lemmy' => \sprintf('https://lemmy.example/feeds/c/community%d.xml', $feed->id),
+            $feed->platform === 'substack' => \sprintf('https://writer%d.substack.com/feed', $feed->id),
+            $feed->sourceFormat === SourceFormat::WP_JSON => \sprintf('https://%s/wp-json/wp/v2/posts', $feed->host()),
+            $feed->sourceFormat === SourceFormat::MIXCLOUD_API => \sprintf(
+                'https://api.mixcloud.com/user%d/cloudcasts/',
+                $feed->id,
+            ),
+            default => \sprintf('https://%s/feed.xml', $feed->host()),
+        };
+    }
+
+    private function seedSubscriptions(SeedContext $context): void
+    {
+        $random = $context->random;
+        $feedIds = array_map(static fn (SeededFeed $feed): int => $feed->id, $context->feeds);
+        $rows = [];
+        $subscriptionId = 0;
+        foreach (self::SUBSCRIPTIONS_PER_USER as $userId => $count) {
+            $subscribedFeedIds = $random->shuffle($random->pickSome($feedIds, $count));
+            $subscriptionIds = [];
+            foreach ($subscribedFeedIds as $position => $feedId) {
+                $subscriptionIds[] = ++$subscriptionId;
+                $rows[] = [
+                    $subscriptionId,
+                    $random->isChance(0.08) ? \sprintf('My feed %d', $feedId) : null,
+                    $random->isChance(0.1) ? $context->formatSecondsAgo($random->pickInt(0, 60 * self::DAY)) : null,
+                    $context->formatSecondsAgo($random->pickInt(30 * self::DAY, 380 * self::DAY)),
+                    $userId,
+                    $feedId,
+                    $position,
+                    $random->isChance(0.02) ? 0 : 1,
+                ];
+            }
+            $context->publishSubscriptions($userId, $subscriptionIds, $subscribedFeedIds);
+        }
+
+        $context->inserter->insertRows('subscription', [
+            'id', 'custom_title', 'marked_read_until', 'created_at', 'user_id', 'feed_id', 'position',
+            'include_in_all_items',
+        ], $rows);
+    }
+}
