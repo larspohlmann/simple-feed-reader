@@ -49,14 +49,14 @@ assert_diff_base_exists() {
 }
 
 list_changed_files() {
-  git -c core.quotePath=false -C "$REPO_ROOT" diff --no-renames --name-only "$DIFF_BASE...HEAD"
-  git -c core.quotePath=false -C "$REPO_ROOT" diff --no-renames --name-only HEAD
-  git -c core.quotePath=false -C "$REPO_ROOT" ls-files --others --exclude-standard
+  git -c core.quotePath=false -C "$REPO_ROOT" diff --no-renames --name-only "$DIFF_BASE...HEAD" || return 1
+  git -c core.quotePath=false -C "$REPO_ROOT" diff --no-renames --name-only HEAD || return 1
+  git -c core.quotePath=false -C "$REPO_ROOT" ls-files --others --exclude-standard || return 1
 }
 
 touches_query_bearing_file() {
   local changed file skip
-  changed="$(list_changed_files)"
+  changed="$(list_changed_files)" || exit 1
   while IFS= read -r file; do
     for skip in "${SKIP_PATHS[@]}"; do
       if [[ "$file" == "$skip"* ]]; then
