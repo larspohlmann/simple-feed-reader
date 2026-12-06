@@ -26,7 +26,7 @@ final class PruneScenarioTest extends PerfTestCase
         self::assertGreaterThan(0, $deletedEntries, 'The prune scenario found nothing to prune.');
         self::assertSame($entriesBefore - $deletedEntries, $this->countEntries());
         self::assertNotSame([], $statements);
-        $this->assertPlans($this->scenarioName(), ScenarioKind::Background, $statements);
+        $this->assertPlans(ScenarioKind::Background, $statements);
     }
 
     public function testSubscriptionHistory(): void

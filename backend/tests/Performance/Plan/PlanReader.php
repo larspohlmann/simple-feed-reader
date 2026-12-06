@@ -19,7 +19,7 @@ final readonly class PlanReader
             throw new \UnexpectedValueException('EXPLAIN output is not a JSON object.');
         }
 
-        $walk = new PlanWalk(StatementFingerprint::tableAliases($sql));
+        $walk = new PlanWalk(TableAliases::parseAliases($sql));
         $this->walk($document, null, $walk);
 
         return new StatementPlan(

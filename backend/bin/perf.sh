@@ -3,10 +3,6 @@
 #
 #   composer perf               # skipped unless a query-bearing file changed
 #   composer perf -- --force    # run regardless
-#   composer perf:update        # run three times and rewrite tests/Performance/baseline.json
-#
-# The optimizer flips some statements between near-tie plans from one process to the next, so the update
-# runs the suite in UPDATE_RUNS separate PHPUnit processes and records every distinct plan it saw.
 #
 # PERF_DIFF_BASE overrides the branch the skip check diffs against (default origin/develop).
 # PERF_DATABASE_URL overrides the database; otherwise it is derived from the php container's DATABASE_URL.
@@ -17,9 +13,6 @@ REPO_ROOT="$(cd "$BACKEND_DIR/.." && pwd)"
 DIFF_BASE="${PERF_DIFF_BASE:-origin/develop}"
 PERF_HOST_PORT="127.0.0.1:33306"
 PERF_DATABASE_NAME="feedreader_test_perf"
-UPDATE_RUNS=3
-UPDATE_RUNS_FILE="$BACKEND_DIR/var/perf-baseline-runs.json"
-BASELINE_FILE="$BACKEND_DIR/tests/Performance/baseline.json"
 SKIP_PATHS=(
   backend/src/Repository/
   backend/src/Entity/
@@ -32,16 +25,11 @@ SKIP_PATHS=(
 )
 
 force=0
-update=0
 for argument in "$@"; do
   case "$argument" in
     --force) force=1 ;;
-    --update)
-      update=1
-      force=1
-      ;;
     *)
-      echo "Usage: bin/perf.sh [--force] [--update]" >&2
+      echo "Usage: bin/perf.sh [--force]" >&2
       exit 2
       ;;
   esac
@@ -114,25 +102,5 @@ if ! assert_mysql_reachable "$DATABASE_URL"; then
   exit 1
 fi
 
-run_suite() {
-  APP_ENV=test DATABASE_URL="$DATABASE_URL" php vendor/bin/phpunit -c phpunit.perf.xml.dist
-}
-
 cd "$BACKEND_DIR"
-unset PERF_UPDATE_RUN
-if [ "$update" -eq 0 ]; then
-  run_suite
-  exit
-fi
-
-rm -f "$UPDATE_RUNS_FILE"
-for run in $(seq 1 "$UPDATE_RUNS"); do
-  echo "composer perf:update: run $run of $UPDATE_RUNS"
-  if ! PERF_UPDATE_RUN="$run" run_suite; then
-    rm -f "$UPDATE_RUNS_FILE"
-    echo "composer perf:update: run $run of $UPDATE_RUNS failed; the plan baseline was not written." >&2
-    exit 1
-  fi
-done
-mv -f "$UPDATE_RUNS_FILE" "$BASELINE_FILE"
-echo "composer perf:update: plan baseline written from $UPDATE_RUNS runs to tests/Performance/baseline.json."
+APP_ENV=test DATABASE_URL="$DATABASE_URL" php vendor/bin/phpunit -c phpunit.perf.xml.dist

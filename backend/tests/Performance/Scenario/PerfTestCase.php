@@ -6,16 +6,13 @@ namespace App\Tests\Performance\Scenario;
 
 use App\Entity\User;
 use App\Tests\Performance\Plan\AllowList;
-use App\Tests\Performance\Plan\BaselineComparison;
-use App\Tests\Performance\Plan\BaselineEntry;
-use App\Tests\Performance\Plan\BaselineFile;
 use App\Tests\Performance\Plan\ExplainableStatements;
 use App\Tests\Performance\Plan\HardRules;
+use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\PlanReader;
 use App\Tests\Performance\Plan\QueryOrigin;
 use App\Tests\Performance\Plan\ScenarioKind;
 use App\Tests\Performance\Plan\SchemaTables;
-use App\Tests\Performance\Plan\StatementFingerprint;
 use App\Tests\Performance\Plan\StatementPlan;
 use App\Tests\Performance\Seed\PerfDataset;
 use Doctrine\Bundle\DoctrineBundle\Middleware\BacktraceDebugDataHolder;
@@ -59,46 +56,38 @@ abstract class PerfTestCase extends KernelTestCase
     }
 
     /** @param list<CapturedStatement> $statements */
-    protected function assertPlans(string $scenario, ScenarioKind $kind, array $statements): void
+    protected function assertPlans(ScenarioKind $kind, array $statements, PlanPin ...$pins): void
     {
         $connection = $this->entityManager()->getConnection();
         $schemaTables = new SchemaTables($connection->createSchemaManager()->listTableNames());
         $hardRules = new HardRules(new AllowList());
 
-        $entries = [];
-        $violations = [];
+        $plansByOrigin = [];
+        $findings = [];
         foreach ($statements as $statement) {
             $plan = $this->explain($connection, $statement);
+            $plansByOrigin[$statement->origin][] = $plan;
             foreach ($schemaTables->collectUnknownTables($plan) as $table) {
-                $violations[] = $statement->origin . ': EXPLAIN names ' . $table
+                $findings[] = $statement->origin . ': EXPLAIN names ' . $table
                     . ', neither a schema table nor a virtual one, so the hard rules cannot judge it';
             }
             foreach ($hardRules->violations($kind, $statement->origin, $plan) as $violation) {
-                $violations[] = $statement->origin . ': ' . $violation;
+                $findings[] = $statement->origin . ': ' . $violation;
             }
-            $fingerprint = StatementFingerprint::fromSql($statement->sql);
-            $key = StatementFingerprint::key($statement->origin, $fingerprint);
-            $entries[$key] = isset($entries[$key])
-                ? $entries[$key]->withVariant($plan)
-                : BaselineEntry::fromStatement($statement->origin, $fingerprint, $plan);
         }
-        $violations = array_values(array_unique($violations));
-
-        if (PerfRun::isUpdatingBaseline()) {
-            $this->failOnFindings($scenario, $violations);
-            PerfRun::recordEntries($scenario, $entries);
-
-            return;
+        foreach ($pins as $pin) {
+            array_push($findings, ...$pin->collectViolations($plansByOrigin));
         }
-        $this->failOnFindings($scenario, [...$violations, ...$this->compareWithBaseline($scenario, $entries)]);
+
+        $this->failOnFindings(array_values(array_unique($findings)));
     }
 
-    protected function assertScenario(ScenarioKind $kind, callable $scenario): void
+    protected function assertScenario(ScenarioKind $kind, callable $scenario, PlanPin ...$pins): void
     {
         $statements = $this->captureStatements($scenario);
 
         self::assertNotSame([], $statements);
-        $this->assertPlans($this->scenarioName(), $kind, $statements);
+        $this->assertPlans($kind, $statements, ...$pins);
     }
 
     /**
@@ -175,25 +164,12 @@ abstract class PerfTestCase extends KernelTestCase
         return (new PlanReader())->parsePlan($explainJson, $statement->sql);
     }
 
-    /**
-     * @param array<string, BaselineEntry> $entries
-     * @return list<string>
-     */
-    private function compareWithBaseline(string $scenario, array $entries): array
-    {
-        if (!is_file(PerfRun::BASELINE_FILE)) {
-            return ['No plan baseline at tests/Performance/baseline.json; run composer perf:update.'];
-        }
-        $expected = BaselineFile::read(PerfRun::BASELINE_FILE)[$scenario] ?? [];
-
-        return (new BaselineComparison())->compare($scenario, $expected, $entries);
-    }
-
     /** @param list<string> $findings */
-    private function failOnFindings(string $scenario, array $findings): void
+    private function failOnFindings(array $findings): void
     {
         if ($findings !== []) {
-            self::fail(sprintf("%s: %d finding(s):\n%s", $scenario, count($findings), implode("\n", $findings)));
+            $count = count($findings);
+            self::fail(sprintf("%s: %d finding(s):\n%s", $this->scenarioName(), $count, implode("\n", $findings)));
         }
         $this->addToAssertionCount(1);
     }

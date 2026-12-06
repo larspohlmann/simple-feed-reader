@@ -372,10 +372,10 @@ more rows than it returns, in order of the dev DB's total time (spec inventory):
 
 **Files:** Create `docs/performance-suite.md`; modify `CLAUDE.md`.
 
-- `docs/performance-suite.md`: what it checks; running (`composer perf`, `--force`, `perf:update`); the
-  skip paths; reading a failure (each message kind from Task 1 with an example); when updating the baseline is
-  right (intended plan change, reviewed in the `baseline.json` diff) and when it is not (fix the query/index);
-  adding a scenario; adding an allow-list entry (reason + issue); the dataset and reseed rules; MySQL 8.4 only.
-- `CLAUDE.md`: under Backend commands add `composer perf` and `composer perf:update` one-liners; in "Gate
+- `docs/performance-suite.md`: what it checks (hard rules and plan pins); running (`composer perf`, `--force`);
+  the skip paths; reading a failure (each message kind with an example); when moving a pin is right (an intended
+  index decision, reviewed in the scenario diff) and when it is not (fix the query/index); adding a scenario and
+  its pins; adding an allow-list entry (reason + issue); the dataset and reseed rules; MySQL 8.4 only.
+- `CLAUDE.md`: under Backend commands add a `composer perf` one-liner; in "Gate
   cadence → Once, before the PR" add `composer perf` (skips itself when no query changed); not in CI.
 - [ ] **Step 1: Commit** `docs(#2755): how to run and read the SQL performance suite`.

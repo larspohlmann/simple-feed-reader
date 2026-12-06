@@ -6,6 +6,7 @@ namespace App\Tests\Performance\Scenario;
 
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\SurfaceTallies;
+use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 
 final class CountsScenarioTest extends PerfTestCase
@@ -15,13 +16,11 @@ final class CountsScenarioTest extends PerfTestCase
         $tallies = $this->service(SurfaceTallies::class);
         $user = $this->mainUser();
 
-        $statements = $this->captureStatements(
+        $this->assertScenario(
+            ScenarioKind::Request,
             static fn () => $tallies->buildTallies($user, TrendingWindow::Day),
+            new PlanPin('UnreadCountRepository::perSubscription', 'entry', 'idx_entry_feed_root'),
+            new PlanPin('SubscriptionEntryCountRepository::forUser', 'entry', 'idx_entry_feed_root'),
         );
-
-        $origins = array_map(static fn (CapturedStatement $statement): string => $statement->origin, $statements);
-        self::assertContains('UnreadCountRepository::perSubscription', $origins);
-        self::assertContains('SubscriptionEntryCountRepository::forUser', $origins);
-        $this->assertPlans('counts', ScenarioKind::Request, $statements);
     }
 }

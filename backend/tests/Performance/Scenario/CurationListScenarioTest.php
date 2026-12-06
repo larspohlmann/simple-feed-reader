@@ -16,10 +16,13 @@ use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Curation\Trending\TrendingStoryEntries;
 use App\Service\Library\Search\SavedSearchEntries;
 use App\Service\Library\Search\SavedSearchTallies;
+use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 
 final class CurationListScenarioTest extends PerfTestCase
 {
+    private const string MEMBER_COUNTS = 'SavedSearchEntryRepository::memberCountsBySavedSearch';
+
     public function testForYouPage(): void
     {
         $feed = $this->service(ForYouFeed::class);
@@ -42,7 +45,12 @@ final class CurationListScenarioTest extends PerfTestCase
         $userId = $this->mainUser()->requireId();
         $savedSearches = $this->service(SavedSearchRepository::class)->findForUser($userId);
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $tallies->forAll($savedSearches, $userId));
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $tallies->forAll($savedSearches, $userId),
+            new PlanPin(self::MEMBER_COUNTS, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
+            new PlanPin(self::MEMBER_COUNTS, 'entry', 'PRIMARY'),
+        );
     }
 
     public function testSavedSearchEntriesAll(): void

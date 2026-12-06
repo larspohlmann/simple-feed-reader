@@ -7,6 +7,7 @@ namespace App\Tests\Performance\Scenario;
 use App\Repository\LabelRepository;
 use App\Service\Curation\Recommendation\Feed\RecommendationForYouSummaryProvider;
 use App\Service\Library\Reading\ReadingActivityCounter;
+use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 
 final class ActivityScenarioTest extends PerfTestCase
@@ -16,7 +17,12 @@ final class ActivityScenarioTest extends PerfTestCase
         $counter = $this->service(ReadingActivityCounter::class);
         $user = $this->mainUser();
 
-        $this->assertScenario(ScenarioKind::Request, static fn () => $counter->activity($user));
+        $this->assertScenario(
+            ScenarioKind::Request,
+            static fn () => $counter->activity($user),
+            new PlanPin('SubscriptionActivityRepository::countArrivalsPerDay', 'entry', 'idx_entry_feed_created'),
+            new PlanPin('SubscriptionActivityRepository::countReadsPerDay', 'entry_state', 'idx_entry_state_viewed_at'),
+        );
     }
 
     public function testLabelTallies(): void

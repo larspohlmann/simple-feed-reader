@@ -12,13 +12,17 @@ use App\Repository\EntryListRow;
 use App\Repository\EntryListSort;
 use App\Repository\EntryQuery;
 use App\Repository\NetworkScope;
+use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 
 final class EntryListScenarioTest extends PerfTestCase
 {
     public function testListAllItems(): void
     {
-        $this->assertList(new EntryQuery($this->mainUserId()));
+        $this->assertList(
+            new EntryQuery($this->mainUserId()),
+            new PlanPin('DateOrderedPage::hintedResult', 'entry', 'idx_entry_effective'),
+        );
     }
 
     public function testListAllItemsSecondPage(): void
@@ -37,7 +41,10 @@ final class EntryListScenarioTest extends PerfTestCase
     {
         $subscriptionId = $this->seededIds()->findBusiestSubscriptionId($this->mainUserId());
 
-        $this->assertList(new EntryQuery($this->mainUserId(), subscriptionId: $subscriptionId));
+        $this->assertList(
+            new EntryQuery($this->mainUserId(), subscriptionId: $subscriptionId),
+            new PlanPin('DateOrderedPage::hintedResult', 'entry', 'idx_entry_feed_root'),
+        );
     }
 
     public function testListTopLevelTag(): void
@@ -81,7 +88,10 @@ final class EntryListScenarioTest extends PerfTestCase
 
     public function testListLiked(): void
     {
-        $this->assertList(new EntryQuery($this->mainUserId(), EntryView::Liked));
+        $this->assertList(
+            new EntryQuery($this->mainUserId(), EntryView::Liked),
+            new PlanPin('DateOrderedPage::plainResult', 'entry', 'PRIMARY'),
+        );
     }
 
     public function testListMuted(): void
@@ -98,9 +108,9 @@ final class EntryListScenarioTest extends PerfTestCase
         $this->assertScenario(ScenarioKind::Request, fn () => $this->entries()->countLikedForUser($userId));
     }
 
-    private function assertList(EntryQuery $query): void
+    private function assertList(EntryQuery $query, PlanPin ...$pins): void
     {
-        $this->assertScenario(ScenarioKind::Request, fn () => $this->entries()->listForUser($query));
+        $this->assertScenario(ScenarioKind::Request, fn () => $this->entries()->listForUser($query), ...$pins);
     }
 
     private function mainUserId(): int
