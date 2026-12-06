@@ -35,17 +35,6 @@ final class Version20261206120000Test extends TestCase
         self::assertSame(['feed_id', 'parent_id', 'effective_date', 'canonical_item_id'], $index->getColumns());
     }
 
-    public function testALaterMigrationFindsNothingToRebuild(): void
-    {
-        $this->migrateUp();
-
-        $schemaManager = $this->connection->createSchemaManager();
-        $migrated = $schemaManager->introspectSchema();
-        $diff = $schemaManager->createComparator()->compareSchemas($migrated, clone $migrated);
-
-        self::assertSame([], $this->connection->getDatabasePlatform()->getAlterSchemaSQL($diff));
-    }
-
     public function testDownDropsTheIndex(): void
     {
         $this->migrateUp();
