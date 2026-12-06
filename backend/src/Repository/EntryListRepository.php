@@ -50,14 +50,25 @@ final class EntryListRepository extends ServiceEntityRepository
         if ($listScope === null) {
             return [];
         }
+        $restrictToCandidates = $this->buildCandidateRestriction($query);
+        if ($restrictToCandidates === null) {
+            return [];
+        }
 
         $ordering = $query->ordering();
         $applyScope = $listScope->buildFor($query);
         $collapseScope = CollapseScope::fromScopes($applyScope, $listScope->buildFor($query->withoutReadFilter()));
 
-        $pageQuery = function () use ($query, $ordering, $applyScope, $collapseScope): QueryBuilder {
+        $pageQuery = function () use (
+            $query,
+            $ordering,
+            $restrictToCandidates,
+            $applyScope,
+            $collapseScope,
+        ): QueryBuilder {
             $qb = $this->projection->orderedBy($this->projection->rowQueryBuilder($query->userId), $ordering)
                 ->setMaxResults($query->limit);
+            $restrictToCandidates($qb);
             $applyScope($qb, EntryAliases::primary());
             $this->collapse->apply($qb, $collapseScope, $query->userId);
             $this->projection->applyCursor($qb, $query->cursor, $ordering);
@@ -84,6 +95,28 @@ final class EntryListRepository extends ServiceEntityRepository
         $survivors = $this->rowHydrator->hydrateRows($rows);
 
         return $this->duplicates->attachDuplicates($survivors, $collapseScope, $query->userId);
+    }
+
+    /**
+     * The liked view pages over the reader's like rows, never over every subscribed entry; null when it has none.
+     * Every other view lists without a candidate set.
+     *
+     * @return (\Closure(QueryBuilder): void)|null
+     */
+    private function buildCandidateRestriction(EntryQuery $query): ?\Closure
+    {
+        if ($query->view !== EntryView::Liked) {
+            return static function (): void {
+            };
+        }
+        $likedEntryIds = $this->findLikedEntryIds($query->userId);
+        if ($likedEntryIds === []) {
+            return null;
+        }
+
+        return function (QueryBuilder $qb) use ($likedEntryIds): void {
+            $this->scope->applyIds($qb, EntryAliases::primary(), $likedEntryIds);
+        };
     }
 
     /**

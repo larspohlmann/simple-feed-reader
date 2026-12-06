@@ -620,6 +620,60 @@ final class EntryListTest extends DbTestCase
         self::assertSame(0, $this->repository()->countLikedForUser($this->user->requireId()));
     }
 
+    public function testTheLikedListPagesExactlyWhatTheLikedCountCounts(): void
+    {
+        [$otherFeed] = $this->secondSubscription('https://other.example.com/feed.xml');
+        $unfollowed = new Feed('https://unfollowed.example.com/feed.xml');
+        $this->entityManager->persist($unfollowed);
+        $this->likeLocally($this->user, $this->entry('locally-liked', '2026-07-05T00:00:00Z'));
+        $networkLiked = $this->entry('network-liked', '2026-07-07T00:00:00Z');
+        $this->entryIn($otherFeed, 'network-liked-copy', '2026-07-07T00:00:00Z')
+            ->linkTo($this->likeOnTheNetwork($this->user, $networkLiked));
+        $this->upvote($this->entry('upvoted', '2026-07-06T00:00:00Z'));
+        $this->likeLocally($this->user, $this->entryIn($otherFeed, 'liked-elsewhere', '2026-07-04T00:00:00Z'));
+        $this->entityManager->persist(StateMarks::markFavorite(
+            new EntryState($this->user, $this->entry('only-favourite', '2026-07-08T00:00:00Z')),
+        ));
+        LikedPostFixtures::persistVote(
+            $this->entityManager,
+            $this->user,
+            LikedPostFixtures::linkNewItem(
+                $this->entityManager,
+                $this->entry('downvoted', '2026-07-09T00:00:00Z'),
+                CanonicalItemKind::Lemmy,
+                'item-downvoted',
+            ),
+            VoteScore::Down,
+            new \DateTimeImmutable('2026-11-27T10:00:00Z'),
+        );
+        $this->likeLocally($this->user, $this->entryIn($unfollowed, 'left-behind', '2026-07-10T00:00:00Z'));
+        $this->likeLocally($this->newcomer(), $this->entry('liked-by-stranger', '2026-07-11T00:00:00Z'));
+        $this->entry('plain', '2026-07-12T00:00:00Z');
+        $this->entityManager->flush();
+        $userId = $this->user->requireId();
+
+        $firstPage = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked, limit: 2));
+        self::assertSame(['network-liked', 'upvoted'], $this->guids($firstPage));
+        $secondPage = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfter($firstPage[1]), limit: 2),
+        );
+        self::assertSame(['locally-liked', 'liked-elsewhere'], $this->guids($secondPage));
+        $lastPage = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfter($secondPage[1]), limit: 2),
+        );
+        self::assertSame([], $lastPage);
+        self::assertSame(4, $this->repository()->countLikedForUser($userId));
+    }
+
+    public function testAReaderWithNoLikesListsNoLikedEntry(): void
+    {
+        $this->entry('plain', '2026-07-05T00:00:00Z');
+
+        $liked = $this->repository()->listForUser(new EntryQuery($this->user->requireId(), view: EntryView::Liked));
+
+        self::assertSame([], $liked);
+    }
+
     private function likeLocally(User $reader, Entry $entry): void
     {
         $state = new EntryState($reader, $entry);
