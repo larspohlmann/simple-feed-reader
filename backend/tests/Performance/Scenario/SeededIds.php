@@ -89,6 +89,47 @@ final readonly class SeededIds
             : throw new \LogicException('The dataset holds no titled entry subscribed by user ' . $userId . '.');
     }
 
+    public function findBusiestFeedId(int $userId): int
+    {
+        return $this->requireId(
+            'SELECT entry.feed_id FROM entry JOIN subscription ON subscription.feed_id = entry.feed_id'
+            . ' WHERE subscription.user_id = :userId AND entry.url_hash IS NOT NULL'
+            . ' GROUP BY entry.feed_id ORDER BY COUNT(entry.id) DESC, entry.feed_id LIMIT 1',
+            ['userId' => $userId],
+            'a subscribed feed with hashed entries',
+        );
+    }
+
+    /** @return list<string> */
+    public function findUrlHashes(int $feedId, int $count): array
+    {
+        $hashes = $this->connection->fetchFirstColumn(
+            'SELECT url_hash FROM entry WHERE feed_id = :feedId AND url_hash IS NOT NULL ORDER BY id DESC LIMIT '
+            . $count,
+            ['feedId' => $feedId],
+        );
+        if ($hashes === []) {
+            throw new \LogicException('The dataset holds no url hash for feed ' . $feedId . '.');
+        }
+
+        return array_map(
+            static fn (mixed $hash): string => is_string($hash)
+                ? $hash
+                : throw new \LogicException('A seeded url hash is not a string.'),
+            $hashes,
+        );
+    }
+
+    public function findNetworkFeedId(int $userId): int
+    {
+        return $this->requireId(
+            'SELECT feed.id FROM subscription JOIN feed ON feed.id = subscription.feed_id'
+            . ' WHERE subscription.user_id = :userId AND feed.network IS NOT NULL ORDER BY feed.id LIMIT 1',
+            ['userId' => $userId],
+            'a network feed subscribed by the user',
+        );
+    }
+
     public function countHiddenStates(int $userId): int
     {
         return self::toId($this->connection->fetchOne(
