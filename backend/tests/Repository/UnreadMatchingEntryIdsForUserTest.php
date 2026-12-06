@@ -12,10 +12,12 @@ use App\Entity\Subscription;
 use App\Entity\TranscriptParagraph;
 use App\Entity\User;
 use App\Enum\TranscriptFormat;
+use App\Repository\DatabasePlatform;
 use App\Repository\EntryListRepository;
 use App\Repository\EntrySearchQuery;
 use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\QueryRecorder;
 
 /**
  * unreadMatchingEntryIdsForUser is the set SearchMarkReadService flips; it
@@ -42,6 +44,21 @@ final class UnreadMatchingEntryIdsForUserTest extends DbTestCase
             new Subscription($this->user, $this->feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')),
         );
         $this->entityManager->flush();
+    }
+
+    public function testOnlySqliteSelectsTheIdsDistinct(): void
+    {
+        /** @var QueryRecorder $recorder */
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        $recorder->reset();
+
+        $this->repository()->unreadMatchingEntryIdsForUser(
+            new EntrySearchQuery($this->user->requireId(), SearchTermsModel::fromInput('klima'), unread: true),
+            new \DateTimeImmutable('2026-08-01T00:00:00Z'),
+        );
+
+        $isMySql = DatabasePlatform::isMySql($this->entityManager->getConnection());
+        self::assertSame(!$isMySql, str_starts_with($recorder->queries()[0] ?? '', 'SELECT DISTINCT'));
     }
 
     private function repository(): EntryListRepository

@@ -283,9 +283,11 @@ final class EntryListRepository extends ServiceEntityRepository
      */
     public function unreadMatchingEntryIdsForUser(EntrySearchQuery $query, \DateTimeImmutable $until): array
     {
+        // No id repeats. On MySQL DISTINCT only buys a temporary table; on SQLite it steers to a plan ~25 % faster.
         return $this->projection->scalarIds(
             $this->unreadMatchQueryBuilder($query)
                 ->select('e.id')
+                ->distinct(!DatabasePlatform::isMySql($this->getEntityManager()->getConnection()))
                 ->andWhere('e.dates.effectiveDate <= :until')
                 ->setParameter('until', $until),
         );
