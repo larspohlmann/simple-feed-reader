@@ -8,6 +8,7 @@ use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Foundation\Text\Support\PlainText;
+use App\Service\Foundation\Url\Support\UrlOrigin;
 use App\Service\Social\Mastodon\MastodonAccountApi;
 use App\Service\Social\Mastodon\Support\MastodonAuthor;
 use App\Service\Social\Mastodon\Support\MastodonCard;
@@ -28,6 +29,7 @@ final readonly class MastodonPostResolver implements PostResolverInterface
 {
     private const string SEARCH = '/api/v2/search?q=%s&resolve=true&type=statuses&limit=1';
     private const string STATUS_ID = '/^[A-Za-z0-9]{1,64}$/D';
+    private const string ACCT = '/^[A-Za-z0-9_.-]+(?:@[A-Za-z0-9.-]+)?$/D';
 
     public function __construct(private MastodonAccountApi $mastodon)
     {
@@ -45,16 +47,30 @@ final readonly class MastodonPostResolver implements PostResolverInterface
 
         $post = SocialPostModel::onMastodon($account, $statusId)->withCounts(MastodonPostCounts::parseStatus($status));
 
-        return self::withViewer($post, $status, $statusId)->withPostContext(self::buildPostContext($status));
+        $homeUrl = self::buildHomeUrl($account, $status, $statusId);
+
+        return self::withViewer($post, $status, $statusId)->withPostContext(self::buildPostContext($status, $homeUrl));
     }
 
-    private static function buildPostContext(JsonNodeModel $status): PostContextModel
+    private static function buildHomeUrl(SocialAccount $account, JsonNodeModel $status, string $statusId): ?string
+    {
+        $acct = $status->node('account')->string('acct');
+        $instance = UrlOrigin::canonical($account->getServiceUrl());
+        if (null === $acct || null === $instance || 1 !== preg_match(self::ACCT, $acct)) {
+            return null;
+        }
+
+        return sprintf('%s/@%s/%s', $instance, $acct, $statusId);
+    }
+
+    private static function buildPostContext(JsonNodeModel $status, ?string $homeUrl): PostContextModel
     {
         return new PostContextModel(
             authorIdentity: MastodonAuthor::identity($status->node('account')),
             visibility: $status->string('visibility'),
             canQuote: MastodonQuoting::allows($status),
             preview: self::buildPreview($status),
+            homeUrl: $homeUrl,
         );
     }
 

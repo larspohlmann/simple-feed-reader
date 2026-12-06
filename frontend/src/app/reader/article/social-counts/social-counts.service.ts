@@ -129,6 +129,7 @@ export class SocialCountsService {
         if (generation !== this.generation) return;
         if (viewer !== null)
           this.rows.adoptLike(entry.id, { from: likedBefore, to: viewer.isLiked });
+        if (viewer?.homeUrl) this.rows.adoptPostHomeUrl(entry.id, viewer.homeUrl);
         state.set(loadedState(counts, viewer, likedBefore));
       },
       error: (error: unknown) => {

@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../../core/api';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { SocialAccountRefDto } from '../social-feed';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { OPENS_PROFILES_IN_APP } from './app-link-platform';
 import { OwnInstanceLinks } from './own-instance-links.service';
 
 const ADDRESS = 'https://mastodon.social/@Gargron';
@@ -17,19 +18,24 @@ function account(
   return { id, network, handle: `handle${id}`, status: 'connected', serviceUrl };
 }
 
+function configure(opensProfilesInApp: boolean): void {
+  TestBed.configureTestingModule({
+    imports: [provideTranslocoTesting()],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: API_BASE_URL, useValue: 'https://api.test' },
+      { provide: OPENS_PROFILES_IN_APP, useValue: opensProfilesInApp },
+    ],
+  });
+}
+
 describe('OwnInstanceLinks', () => {
   let links: OwnInstanceLinks;
   let store: SubscriptionsStore;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [provideTranslocoTesting()],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: API_BASE_URL, useValue: 'https://api.test' },
-      ],
-    });
+    configure(false);
     store = TestBed.inject(SubscriptionsStore);
     links = TestBed.inject(OwnInstanceLinks);
   });
@@ -90,5 +96,18 @@ describe('OwnInstanceLinks', () => {
 
     expect(links.instances().mastodon).toBeNull();
     expect(links.open(ADDRESS, { network: 'mastodon' })).toBe(ADDRESS);
+  });
+});
+
+describe('OwnInstanceLinks where an app takes profile links', () => {
+  it('opens a Mastodon profile on the own instance as a handle', () => {
+    configure(true);
+    TestBed.inject(SubscriptionsStore).socialAccounts.set([
+      account(2, 'mastodon', 'https://home.example/'),
+    ]);
+
+    expect(TestBed.inject(OwnInstanceLinks).open(ADDRESS, { network: 'mastodon' })).toBe(
+      'https://home.example/@Gargron@mastodon.social',
+    );
   });
 });

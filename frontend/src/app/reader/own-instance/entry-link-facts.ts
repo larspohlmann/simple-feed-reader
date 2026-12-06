@@ -12,7 +12,7 @@ export function entryLinkNetwork(entry: LinkedEntry): SocialNetworkName | null {
 
 export function entryOpenUrl(entry: OpenedEntry, links: OwnInstanceLinks): string | null {
   const network = entryLinkNetwork(entry);
-  if (entry.url !== null) return links.open(entry.url, { network });
+  if (entry.url !== null) return links.open(entry.url, { network, homeUrl: entry.social?.homeUrl });
   if (entry.discussionUrl === null) return null;
   return links.open(entry.discussionUrl, { network, homeUrl: entry.discussionHomeUrl });
 }

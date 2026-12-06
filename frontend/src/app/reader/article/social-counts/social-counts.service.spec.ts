@@ -18,7 +18,7 @@ describe('SocialCountsService', () => {
     repost: jest.Mock;
     unrepost: jest.Mock;
   };
-  let rows: { adoptLike: jest.Mock };
+  let rows: { adoptLike: jest.Mock; adoptPostHomeUrl: jest.Mock };
   let toast: { showProblem: jest.Mock };
   let shares: { reflect: jest.Mock };
   let tokens: TokenStore;
@@ -31,6 +31,7 @@ describe('SocialCountsService', () => {
     canRepost: true,
     canReply: true,
     canQuote: true,
+    homeUrl: null,
     ...overrides,
   });
   const buildItemRef = (id: number) => ({ id, canonicalItemId: null });
@@ -50,7 +51,7 @@ describe('SocialCountsService', () => {
       repost: jest.fn(() => of({ isReposted: true })),
       unrepost: jest.fn(() => of({ isReposted: false })),
     };
-    rows = { adoptLike: jest.fn() };
+    rows = { adoptLike: jest.fn(), adoptPostHomeUrl: jest.fn() };
     toast = { showProblem: jest.fn() };
     shares = { reflect: jest.fn() };
     TestBed.configureTestingModule({
@@ -123,6 +124,20 @@ describe('SocialCountsService', () => {
       counts,
       likedAtLoad: true,
     });
+  });
+
+  it('keeps the post address on the own instance the viewer names', () => {
+    api.viewer.mockReturnValue(of(viewer({ homeUrl: 'https://m.home/@a/9' })));
+
+    service.load(post(1));
+
+    expect(rows.adoptPostHomeUrl).toHaveBeenCalledWith(1, 'https://m.home/@a/9');
+  });
+
+  it('keeps no post address the viewer does not name', () => {
+    service.load(post(1));
+
+    expect(rows.adoptPostHomeUrl).not.toHaveBeenCalled();
   });
 
   it('counts from the entry when the like state cannot be had', () => {

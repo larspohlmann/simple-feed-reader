@@ -104,6 +104,46 @@ final class MastodonPostResolverTest extends TestCase
         yield 'remote' => [['acct' => 'ann@hachyderm.io', 'url' => 'https://hachyderm.io/@ann'], 'ann@hachyderm.io'];
     }
 
+    #[DataProvider('accts')]
+    public function testAPostIsAddressedOnTheAccountsInstanceByItsAcctAndStatusId(string $acct, string $homeUrl): void
+    {
+        $status = ['id' => '109', 'account' => ['acct' => $acct]];
+        $http = new RoutedHttpClient([self::SEARCH => self::statuses([$status])]);
+
+        $post = $this->resolver($http)->resolve(SocialAccounts::mastodon(), self::STATUS_URL);
+
+        self::assertSame($homeUrl, $post->postContext->homeUrl);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function accts(): iterable
+    {
+        yield 'remote' => ['ann@hachyderm.io', 'https://mastodon.example/@ann@hachyderm.io/109'];
+        yield 'local' => ['Alice', 'https://mastodon.example/@Alice/109'];
+    }
+
+    /** @param array<string, string|array<string, string>> $status */
+    #[DataProvider('statusesWithoutUsableAcct')]
+    public function testAnAcctThatCouldLeaveItsPathGivesNoHomeUrl(array $status): void
+    {
+        $http = new RoutedHttpClient([self::SEARCH => self::statuses([$status])]);
+
+        $post = $this->resolver($http)->resolve(SocialAccounts::mastodon(), self::STATUS_URL);
+
+        self::assertSame('109', $post->postId);
+        self::assertNull($post->postContext->homeUrl);
+    }
+
+    /** @return iterable<string, array{array<string, string|array<string, string>>}> */
+    public static function statusesWithoutUsableAcct(): iterable
+    {
+        yield 'slash' => [['id' => '109', 'account' => ['acct' => 'a/b']]];
+        yield 'query' => [['id' => '109', 'account' => ['acct' => 'a?x']]];
+        yield 'fragment' => [['id' => '109', 'account' => ['acct' => 'a#b']]];
+        yield 'empty' => [['id' => '109', 'account' => ['acct' => '']]];
+        yield 'no account' => [['id' => '109']];
+    }
+
     public function testAStatusIsPreviewedByItsAuthorAndPlainText(): void
     {
         $http = new RoutedHttpClient([self::SEARCH => self::statuses([[

@@ -13,7 +13,12 @@ const BODY = `
   <a id="note" href="#note">1</a>`;
 
 function hrefsAfter(mastodon: string | null): Record<string, string | null> {
-  const instances: OwnInstances = { mastodon, lemmy: null, lemmyHosts: new Set() };
+  const instances: OwnInstances = {
+    mastodon,
+    lemmy: null,
+    lemmyHosts: new Set(),
+    opensProfilesInApp: false,
+  };
   const host = articleHost(BODY, (element) =>
     rewriteLinks(element, (href, text) =>
       ownInstanceUrl(href, { mastodonLinkText: text }, instances),

@@ -5,11 +5,13 @@ export interface OwnInstances {
   mastodon: string | null;
   lemmy: string | null;
   lemmyHosts: ReadonlySet<string>;
+  opensProfilesInApp: boolean;
 }
 
 export interface LinkFacts {
   network?: SocialNetworkName | null;
   mastodonLinkText?: string;
+  mastodonHandle?: string | null;
   homeUrl?: string | null;
 }
 
@@ -33,18 +35,23 @@ export function ownInstanceUrl(address: string, facts: LinkFacts, instances: Own
   if (instances.mastodon === null && instances.lemmy === null) return address;
   const target = parseHttpUrl(address);
   if (target === null) return address;
-  const homeUrl = pickHomeUrl(facts.homeUrl, instances.lemmy);
+  const homeUrl = pickHomeUrl(facts.homeUrl, instances);
   if (homeUrl !== null) return homeUrl;
   const link: Link = { address, target, facts };
   const isLemmy = isLemmyLink(link, instances);
   const instance = isLemmy ? instances.lemmy : instances.mastodon;
   if (instance === null || target.origin === instance) return address;
-  return (isLemmy ? lemmyTarget(link, instance) : mastodonTarget(link, instance)) ?? address;
+  return (
+    (isLemmy
+      ? lemmyTarget(link, instance)
+      : mastodonTarget(link, instance, instances.opensProfilesInApp)) ?? address
+  );
 }
 
-function pickHomeUrl(homeUrl: string | null | undefined, instance: string | null): string | null {
-  if (homeUrl == null || instance === null) return null;
-  return parseHttpUrl(homeUrl)?.origin === instance ? homeUrl : null;
+function pickHomeUrl(homeUrl: string | null | undefined, instances: OwnInstances): string | null {
+  if (homeUrl == null) return null;
+  const origin = parseHttpUrl(homeUrl)?.origin;
+  return origin === instances.lemmy || origin === instances.mastodon ? homeUrl : null;
 }
 
 function isLemmyLink({ target, facts }: Link, instances: OwnInstances): boolean {
@@ -64,17 +71,28 @@ function lemmyTarget({ address, target }: Link, instance: string): string | null
   return `${instance}/${kind}/${name}@${domain ?? target.host}`;
 }
 
-function mastodonTarget({ address, target, facts }: Link, instance: string): string | null {
+function mastodonTarget(link: Link, instance: string, opensProfilesInApp: boolean): string | null {
+  const { address, target, facts } = link;
   const path = target.pathname;
   const text = facts.mastodonLinkText ?? '';
-  if (facts.network === 'mastodon' || MASTODON_STATUS_PATHS.some((shape) => shape.test(path))) {
+  const isMastodon = facts.network === 'mastodon';
+  if ((isMastodon || text.startsWith('@')) && MENTION_PATH.test(path)) {
+    return opensProfilesInApp
+      ? `${instance}/@${buildProfileHandle(link)}`
+      : authorizeInteraction(instance, address);
+  }
+  if (isMastodon || MASTODON_STATUS_PATHS.some((shape) => shape.test(path))) {
     return authorizeInteraction(instance, address);
   }
   if (text.startsWith('#') && HASHTAG_PATH.test(path)) return `${instance}${path}`;
-  if (text.startsWith('@') && MENTION_PATH.test(path)) {
-    return authorizeInteraction(instance, address);
-  }
   return null;
+}
+
+function buildProfileHandle({ target, facts }: Link): string {
+  const handle = facts.mastodonHandle?.replace(/^@/, '');
+  if (handle) return handle;
+  const name = target.pathname.replace(/^\/(?:@|users\/)/, '');
+  return name.includes('@') ? name : `${name}@${target.host}`;
 }
 
 function authorizeInteraction(instance: string, address: string): string {

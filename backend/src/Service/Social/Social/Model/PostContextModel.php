@@ -11,6 +11,8 @@ final readonly class PostContextModel
      * @param string|null             $authorIdentity the author as a SocialAccount identity: a DID, or user@host
      * @param PostReferenceModel|null $threadRoot     the Bluesky thread's first post; null when the post is it
      * @param string|null             $visibility     the Mastodon status's visibility; null on Bluesky
+     * @param string|null             $homeUrl        the post's page on the acting account's own instance; null when
+     *                                                unknown
      */
     public function __construct(
         public ?string $authorIdentity = null,
@@ -19,6 +21,7 @@ final readonly class PostContextModel
         public bool $canReply = true,
         public bool $canQuote = true,
         public PostPreviewModel $preview = new PostPreviewModel(),
+        public ?string $homeUrl = null,
     ) {
     }
 }

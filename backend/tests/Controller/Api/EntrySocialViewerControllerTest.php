@@ -68,6 +68,7 @@ final class EntrySocialViewerControllerTest extends ApiTestCase
                 'favourited' => true,
                 'reblogged' => true,
                 'quote_approval' => ['current_user' => 'automatic'],
+                'account' => ['acct' => 'Gargron@mastodon.social'],
             ]),
         ]);
         $user = $this->signIn($client, 'viewer-liked@example.test');
@@ -78,7 +79,14 @@ final class EntrySocialViewerControllerTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame(
-            ['isLiked' => true, 'isReposted' => true, 'canRepost' => true, 'canReply' => true, 'canQuote' => true],
+            [
+                'isLiked' => true,
+                'isReposted' => true,
+                'canRepost' => true,
+                'canReply' => true,
+                'canQuote' => true,
+                'homeUrl' => 'https://mastodon.example/@Gargron@mastodon.social/110',
+            ],
             $this->payload($client),
         );
         self::assertSame([self::SEARCH], $this->routesAsked());
@@ -107,7 +115,14 @@ final class EntrySocialViewerControllerTest extends ApiTestCase
         $client->request('GET', $this->viewerPath($entryId));
 
         self::assertSame(
-            ['isLiked' => false, 'isReposted' => false, 'canRepost' => true, 'canReply' => true, 'canQuote' => false],
+            [
+                'isLiked' => false,
+                'isReposted' => false,
+                'canRepost' => true,
+                'canReply' => true,
+                'canQuote' => false,
+                'homeUrl' => null,
+            ],
             $this->payload($client),
         );
         self::assertSame(0, $this->likeRows());
@@ -125,7 +140,14 @@ final class EntrySocialViewerControllerTest extends ApiTestCase
         $client->request('GET', $this->viewerPath($this->mastodonPostFor($user)));
 
         self::assertSame(
-            ['isLiked' => false, 'isReposted' => false, 'canRepost' => false, 'canReply' => true, 'canQuote' => false],
+            [
+                'isLiked' => false,
+                'isReposted' => false,
+                'canRepost' => false,
+                'canReply' => true,
+                'canQuote' => false,
+                'homeUrl' => null,
+            ],
             $this->payload($client),
         );
     }

@@ -7,8 +7,15 @@ const BOTH: OwnInstances = {
   mastodon: HOME_M,
   lemmy: HOME_L,
   lemmyHosts: new Set(['lemmy.world']),
+  opensProfilesInApp: true,
 };
-const NONE: OwnInstances = { mastodon: null, lemmy: null, lemmyHosts: new Set(['lemmy.world']) };
+const DESKTOP: OwnInstances = { ...BOTH, opensProfilesInApp: false };
+const NONE: OwnInstances = {
+  mastodon: null,
+  lemmy: null,
+  lemmyHosts: new Set(['lemmy.world']),
+  opensProfilesInApp: true,
+};
 
 function authorize(address: string): string {
   return `${HOME_M}/authorize_interaction?uri=${encodeURIComponent(address)}`;
@@ -54,13 +61,30 @@ const CASES: [string, LinkFacts, string][] = [
   [
     'https://mastodon.social/@alice',
     { mastodonLinkText: '@alice' },
-    authorize('https://mastodon.social/@alice'),
+    `${HOME_M}/@alice@mastodon.social`,
   ],
   ['https://mastodon.social/tags/rust', { mastodonLinkText: '#rust' }, 'https://m.home/tags/rust'],
   [
     'https://mastodon.social/@Gargron',
     { network: 'mastodon' },
-    authorize('https://mastodon.social/@Gargron'),
+    `${HOME_M}/@Gargron@mastodon.social`,
+  ],
+  ['https://pixel.example/users/bob', { network: 'mastodon' }, `${HOME_M}/@bob@pixel.example`],
+  ['https://hachyderm.io/@foo@bar.social', { network: 'mastodon' }, `${HOME_M}/@foo@bar.social`],
+  [
+    'https://social.example:8443/@ann',
+    { mastodonLinkText: '@ann' },
+    `${HOME_M}/@ann@social.example:8443`,
+  ],
+  [
+    'https://mastodon.social/@alice/1234',
+    { network: 'mastodon', homeUrl: `${HOME_M}/@alice@mastodon.social/99` },
+    `${HOME_M}/@alice@mastodon.social/99`,
+  ],
+  [
+    'https://mastodon.social/@alice/1234',
+    { network: 'mastodon', homeUrl: 'https://other.home/@alice/99' },
+    authorize('https://mastodon.social/@alice/1234'),
   ],
 ];
 
@@ -71,6 +95,22 @@ describe('ownInstanceUrl', () => {
 
   it.each(CASES)('leaves %p with %p alone without instances', (address, facts) => {
     expect(ownInstanceUrl(address, facts, NONE)).toBe(address);
+  });
+
+  it.each([
+    ['https://mastodon.social/@alice', { mastodonLinkText: '@alice' }],
+    ['https://mastodon.social/@Gargron', { network: 'mastodon' as const }],
+    ['https://pixel.example/users/bob', { network: 'mastodon' as const }],
+  ])('opens profile %p through authorize_interaction where no app takes it', (address, facts) => {
+    expect(ownInstanceUrl(address, facts, DESKTOP)).toBe(authorize(address));
+  });
+
+  it('names a profile by the handle the account carries', () => {
+    const facts: LinkFacts = { network: 'mastodon', mastodonHandle: '@alice@example.com' };
+
+    expect(ownInstanceUrl('https://social.example.com/@alice', facts, BOTH)).toBe(
+      `${HOME_M}/@alice@example.com`,
+    );
   });
 
   it('leaves a Mastodon status alone when only a Lemmy instance is known', () => {
@@ -87,20 +127,22 @@ describe('ownInstanceUrl', () => {
     );
   });
 
-  it('encodes the whole mention href', () => {
+  it('drops query and fragment from a mention', () => {
     const href = 'https://mastodon.social/@alice?x=1#y';
 
-    expect(ownInstanceUrl(href, { mastodonLinkText: '@alice' }, BOTH)).toBe(authorize(href));
+    expect(ownInstanceUrl(href, { mastodonLinkText: '@alice' }, BOTH)).toBe(
+      `${HOME_M}/@alice@mastodon.social`,
+    );
   });
 
-  it('routes a users-path mention through authorize_interaction', () => {
+  it('opens a users-path mention as a handle on the own instance', () => {
     expect(
       ownInstanceUrl(
         'https://pixel.example/users/bob',
         { mastodonLinkText: '@bob@pixel.example' },
         BOTH,
       ),
-    ).toBe(authorize('https://pixel.example/users/bob'));
+    ).toBe(`${HOME_M}/@bob@pixel.example`);
   });
 
   it.each([

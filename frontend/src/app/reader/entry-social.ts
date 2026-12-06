@@ -7,6 +7,8 @@ export interface EntrySocialDto {
   canLike: boolean;
   /** Whether one of the reader's own accounts wrote the post (#1972). */
   isOwn: boolean;
+  /** The post's page on the reader's own instance, once the viewer named it. */
+  homeUrl?: string;
 }
 
 /** The answer of `PUT`/`DELETE /api/entries/{id}/like`. */
@@ -34,6 +36,7 @@ export interface SocialViewerDto {
   canRepost: boolean;
   canReply: boolean;
   canQuote: boolean;
+  homeUrl: string | null;
 }
 
 /** The answer of `PUT`/`DELETE /api/entries/{id}/repost` and of a reply's repost. */
@@ -42,7 +45,10 @@ export interface EntryRepostDto {
 }
 
 /** What the reader can do to the post beyond liking it, and has done. */
-export type PostActionsView = Omit<SocialViewerDto, 'isLiked'>;
+export type PostActionsView = Pick<
+  SocialViewerDto,
+  'isReposted' | 'canRepost' | 'canReply' | 'canQuote'
+>;
 
 /** The answer of `GET /api/entries/{id}/social`; `quotes` is null on Mastodon. */
 export interface SocialCountsDto {

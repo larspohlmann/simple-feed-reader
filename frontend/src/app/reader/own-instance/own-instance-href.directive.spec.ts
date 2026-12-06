@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../../core/api';
 import { SocialNetworkName } from '../../core/social-network';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { OPENS_PROFILES_IN_APP } from './app-link-platform';
 import { OwnInstanceHrefDirective } from './own-instance-href.directive';
 
 @Component({
@@ -15,6 +16,7 @@ import { OwnInstanceHrefDirective } from './own-instance-href.directive';
     [href]="address()"
     [linkNetwork]="network()"
     [linkHomeUrl]="homeUrl()"
+    [linkHandle]="handle()"
     target="_blank"
     >link</a
   >`,
@@ -23,6 +25,7 @@ class HostComponent {
   readonly address = signal<string | null>('https://lemmy.world/c/rust');
   readonly network = signal<SocialNetworkName | null>(null);
   readonly homeUrl = signal<string | null>(null);
+  readonly handle = signal<string | null>(null);
 }
 
 describe('OwnInstanceHrefDirective', () => {
@@ -35,6 +38,7 @@ describe('OwnInstanceHrefDirective', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
+        { provide: OPENS_PROFILES_IN_APP, useValue: true },
       ],
     });
     store = TestBed.inject(SubscriptionsStore);
@@ -78,5 +82,24 @@ describe('OwnInstanceHrefDirective', () => {
     fixture.detectChanges();
 
     expect(href()).toBeNull();
+  });
+
+  it('names a Mastodon profile by the handle it is given', () => {
+    store.socialAccounts.set([
+      {
+        id: 1,
+        network: 'mastodon',
+        handle: 'me',
+        status: 'connected',
+        serviceUrl: 'https://m.home',
+      },
+    ]);
+    const { fixture, href } = render();
+    fixture.componentInstance.address.set('https://social.example.com/@alice');
+    fixture.componentInstance.network.set('mastodon');
+    fixture.componentInstance.handle.set('@alice@example.com');
+    fixture.detectChanges();
+
+    expect(href()).toBe('https://m.home/@alice@example.com');
   });
 });
