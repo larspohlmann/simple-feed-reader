@@ -34,13 +34,18 @@ final class EntryRows
     /** @var array<int, list<int>> feed id => its roots' ids, oldest first */
     public private(set) array $rootIdsByFeed = [];
 
+    /** @var array<int, int> entry id => feed id */
+    public private(set) array $feedIdByEntry = [];
+
+    /** @var array<int, int> entry id => seconds before the seed date it was fetched */
+    public private(set) array $secondsAgoByEntry = [];
+
     /** @var array<int, array<int, int>> feed id => ordinal => entry id */
     private array $idsByFeedOrdinal = [];
 
     private int $lastId = 0;
 
-    /** @param array<int, SeededFeed> $feedsById */
-    public function __construct(private readonly SeedContext $context, private readonly array $feedsById)
+    public function __construct(private readonly SeedContext $context)
     {
     }
 
@@ -59,6 +64,8 @@ final class EntryRows
     {
         $entryId = ++$this->lastId;
         $this->idsByFeedOrdinal[$draft->feedId][$draft->ordinal] = $entryId;
+        $this->feedIdByEntry[$entryId] = $draft->feedId;
+        $this->secondsAgoByEntry[$entryId] = $draft->secondsAgo;
         if (!$draft->isReply()) {
             $this->rootIdsByFeed[$draft->feedId][] = $entryId;
         }
@@ -70,7 +77,7 @@ final class EntryRows
     private function buildRow(EntryDraft $draft, int $entryId): array
     {
         $random = $this->context->random;
-        $feed = $this->feedsById[$draft->feedId];
+        $feed = $this->context->feedsById[$draft->feedId];
         $guid = (new EntryLink($feed, $draft->ordinal))->url() . '#guid';
         $url = $draft->link?->url();
         $imageUrl = !$draft->isReply() && $random->isChance(0.55)

@@ -10,7 +10,7 @@ use Doctrine\DBAL\Connection;
 final readonly class PerfDataset
 {
     /** Bump on any change to what the seeders write, so every checkout reseeds. */
-    public const string GENERATOR_VERSION = '1.2';
+    public const string GENERATOR_VERSION = '2';
 
     public const int MAIN_USER_ID = 1;
 
@@ -57,6 +57,9 @@ final readonly class PerfDataset
             new EntriesSeeder(),
             new ReadingStateSeeder(),
             new TagsAndMutesSeeder(),
+            new SocialAndHistorySeeder(),
+            new CurationSeeder(),
+            new TrendingAndStreamSeeder(),
         ];
     }
 }

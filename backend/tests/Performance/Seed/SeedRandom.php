@@ -27,6 +27,31 @@ final readonly class SeedRandom
     }
 
     /**
+     * @param non-empty-list<array{int, int, int}> $ranges [weight, lowest, highest]
+     * @return array{int, int} the lowest and highest of the range drawn by weight
+     */
+    public function pickRange(array $ranges): array
+    {
+        $draw = $this->randomizer->getInt(1, array_sum(array_column($ranges, 0)));
+        foreach ($ranges as [$weight, $lowest, $highest]) {
+            if ($draw <= $weight) {
+                return [$lowest, $highest];
+            }
+            $draw -= $weight;
+        }
+
+        throw new \LogicException('The range weights do not add up.');
+    }
+
+    /** @param non-empty-list<array{int, int, int}> $ranges [weight, lowest, highest] */
+    public function pickInRanges(array $ranges): int
+    {
+        [$lowest, $highest] = $this->pickRange($ranges);
+
+        return $this->pickInt($lowest, $highest);
+    }
+
+    /**
      * @template T
      * @param non-empty-list<T> $values
      * @return T

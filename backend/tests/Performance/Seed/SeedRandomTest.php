@@ -47,6 +47,19 @@ final class SeedRandomTest extends TestCase
         self::assertSame([1, 2], (new SeedRandom())->pickSome([1, 2], 5));
     }
 
+    public function testRangesAreDrawnByWeight(): void
+    {
+        $random = new SeedRandom();
+        $draws = [];
+        for ($index = 0; $index < 4_000; ++$index) {
+            $draws[] = $random->pickInRanges([[3, 1, 2], [1, 10, 10]]);
+        }
+
+        self::assertSame([], array_diff($draws, [1, 2, 10]));
+        self::assertEqualsWithDelta(0.25, \count(array_keys($draws, 10, true)) / 4_000, 0.03);
+        self::assertSame([5, 6], $random->pickRange([[0, 1, 2], [4, 5, 6]]));
+    }
+
     /** @return list<int|bool|string> */
     private function drawSequence(SeedRandom $random): array
     {

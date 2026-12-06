@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Performance\Seed;
 
 /**
- * ~170k entries with the dev database's per-feed spread: most feeds small, a few dozen near the 2 000 cap and a few
- * over it. Replies sit in a handful of the main user's networked feeds, most of them in six busy timelines, each
+ * ~145k entries with the dev database's per-feed spread: most feeds small, a few dozen near the 2 000 cap and a few
+ * over it; the article feeds the main user subscribed late stay small, as on dev. Replies sit in a handful of the main user's networked feeds, most of them in six busy timelines, each
  * answering a different root: the spread that makes `parent_id` look selective to MySQL, as it did on dev (#2753).
  * Ids follow the fetch time, as ingest assigns them.
  */
@@ -19,7 +19,12 @@ final readonly class EntriesSeeder implements AreaSeederInterface
     /** Entries per feed: [weight, fewest, most], after the dev database on 2026-12-06. */
     private const array SMALL_FEED_SIZES = [[31, 0, 0], [51, 1, 9], [635, 10, 40], [94, 50, 199]];
 
-    private const array LARGE_FEED_SIZES = [[43, 200, 499], [29, 500, 999], [58, 1_700, 2_000]];
+    /** Article feeds the main user subscribed late are small; the rest of dev's sizes go to the other ones. */
+    private const array LATE_SUBSCRIBED_FEED_SIZES = [[431, 10, 19], [42, 20, 40]];
+
+    private const array ARTICLE_FEED_SIZES = [
+        [31, 0, 0], [51, 1, 9], [204, 10, 40], [94, 50, 199], [43, 200, 499], [29, 500, 999], [58, 1_700, 2_000],
+    ];
 
     private const int RETENTION_CAP = 2_000;
 
@@ -33,13 +38,9 @@ final readonly class EntriesSeeder implements AreaSeederInterface
             'id', 'kind', 'canonical_key', 'key_hash', 'created_at', 'comment_count', 'score', 'like_count',
         ], $drafts->canonicalItemRows);
 
-        $feedsById = array_column(array_map(
-            static fn (SeededFeed $feed): array => ['id' => $feed->id, 'feed' => $feed],
-            $context->feeds,
-        ), 'feed', 'id');
-        $entryRows = new EntryRows($context, $feedsById);
+        $entryRows = new EntryRows($context);
         $context->inserter->insertRows('entry', EntryRows::COLUMNS, $entryRows->buildRows($sortedDrafts), 500);
-        $context->publishEntries(\count($sortedDrafts), $entryRows->rootIdsByFeed);
+        $context->publishEntries($entryRows->rootIdsByFeed, $entryRows->feedIdByEntry, $entryRows->secondsAgoByEntry);
     }
 
     private function draftFeeds(SeedContext $context, EntryDrafts $drafts): void
@@ -86,11 +87,12 @@ final readonly class EntriesSeeder implements AreaSeederInterface
                     $this->pickFeedSize($random, self::SMALL_FEED_SIZES),
                     0,
                 ),
-                default => $drafts->addFeed(
+                isset($context->lateSubscribedFeedIds[$feed->id]) => $drafts->addFeed(
                     $feed,
-                    $this->pickFeedSize($random, [...self::SMALL_FEED_SIZES, ...self::LARGE_FEED_SIZES]),
+                    $this->pickFeedSize($random, self::LATE_SUBSCRIBED_FEED_SIZES),
                     0,
                 ),
+                default => $drafts->addFeed($feed, $this->pickFeedSize($random, self::ARTICLE_FEED_SIZES), 0),
             };
         }
     }
@@ -98,16 +100,10 @@ final readonly class EntriesSeeder implements AreaSeederInterface
     /** @param non-empty-list<array{int, int, int}> $sizes */
     private function pickFeedSize(SeedRandom $random, array $sizes): int
     {
-        $draw = $random->pickInt(1, array_sum(array_column($sizes, 0)));
-        foreach ($sizes as [$weight, $fewest, $most]) {
-            if ($draw <= $weight) {
-                return $most === self::RETENTION_CAP && $random->isChance(0.1)
-                    ? $random->pickInt(self::RETENTION_CAP + 1, self::RETENTION_CAP + 150)
-                    : $random->pickInt($fewest, $most);
-            }
-            $draw -= $weight;
-        }
+        [$fewest, $most] = $random->pickRange($sizes);
 
-        throw new \LogicException('The size weights do not add up.');
+        return $most === self::RETENTION_CAP && $random->isChance(0.1)
+            ? $random->pickInt(self::RETENTION_CAP + 1, self::RETENTION_CAP + 150)
+            : $random->pickInt($fewest, $most);
     }
 }

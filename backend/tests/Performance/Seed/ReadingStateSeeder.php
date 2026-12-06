@@ -15,16 +15,21 @@ final readonly class ReadingStateSeeder implements AreaSeederInterface
 
     public function seed(SeedContext $context): void
     {
+        $mainUserRows = $this->buildStateRows($context, $context->mainUserId(), self::MAIN_USER_STATES);
         $context->inserter->insertRows('entry_state', [
             'user_id', 'entry_id', 'is_hidden', 'hidden_at', 'is_favorite', 'is_kept', 'is_viewed', 'viewed_at',
             'liked_at',
         ], [
-            ...$this->buildStateRows($context, $context->mainUserId(), self::MAIN_USER_STATES),
+            ...$mainUserRows,
             ...$this->buildStateRows($context, $context->otherUserIds[0], self::SECOND_USER_STATES),
         ]);
+        $context->publishSavedEntries($context->mainUserId(), array_values(array_map(
+            static fn (array $row): int => $row[1],
+            array_filter($mainUserRows, static fn (array $row): bool => $row[4] === 1 || $row[5] === 1),
+        )));
     }
 
-    /** @return list<list<mixed>> */
+    /** @return list<array{int, int, int, string|null, int, int, int, string|null, string|null}> */
     private function buildStateRows(SeedContext $context, int $userId, int $count): array
     {
         $random = $context->random;

@@ -10,14 +10,27 @@ namespace App\Tests\Performance\Seed;
  */
 final class EntryDrafts
 {
+    private const int HOUR = 3_600;
+
     private const int DAY = 86_400;
 
-    private const int ENTRY_RETENTION_DAYS = 90;
+    /** A root's fetch age in days: [weight, from, until], after the dev database's article roots on 2026-12-06. */
+    private const array ARTICLE_AGE_DAYS = [
+        [1_952, 0, 1], [3_503, 1, 2], [4_476, 2, 3], [9_844, 3, 5], [14_599, 5, 7], [8_331, 7, 10],
+        [16_749, 10, 14], [21_218, 14, 21], [15_287, 21, 30], [21_281, 30, 45], [14_209, 45, 60],
+        [20_621, 60, 90], [362, 90, 120],
+    ];
 
-    private const int SOCIAL_RETENTION_DAYS = 7;
+    /** The same for posts on a network, which the social retention drops after a week. */
+    private const array POST_AGE_DAYS = [[1_367, 0, 1], [4_443, 1, 2], [3_504, 2, 3], [3_753, 3, 5], [2_123, 5, 7]];
 
-    /** A feed keeps its newest 20 however old, so a small feed reaches back further than the window. */
-    private const int KEPT_BEYOND_WINDOW = 20;
+    /** Seconds from publishing to fetching an article: [weight, fewest, most]; a first fetch backfills years. */
+    private const array ARTICLE_PUBLISHED_LAG = [
+        [116_250, 0, 6 * self::HOUR], [7_792, 6 * self::HOUR, self::DAY], [2_833, self::DAY, 7 * self::DAY],
+        [2_063, 7 * self::DAY, 30 * self::DAY], [3_930, 30 * self::DAY, 180 * self::DAY],
+        [2_635, 180 * self::DAY, 365 * self::DAY], [4_520, 365 * self::DAY, 1_000 * self::DAY],
+        [9_143, 1_000 * self::DAY, 3_000 * self::DAY],
+    ];
 
     /** @var list<EntryDraft> */
     private array $drafts = [];
@@ -44,7 +57,7 @@ final class EntryDrafts
     {
         $rootDrafts = [];
         for ($ordinal = 1; $ordinal <= $roots; ++$ordinal) {
-            $rootDrafts[] = $this->buildDraft($feed, $ordinal, $this->pickRootAge($feed, $roots), null);
+            $rootDrafts[] = $this->buildDraft($feed, $ordinal, $this->pickRootAge($feed), null);
         }
 
         $ordinal = $roots;
@@ -64,19 +77,25 @@ final class EntryDrafts
         return $drafts;
     }
 
-    private function pickRootAge(SeededFeed $feed, int $roots): int
+    private function pickRootAge(SeededFeed $feed): int
+    {
+        [$fromDay, $untilDay] = $this->context->random->pickRange(
+            $feed->isOnNetwork() ? self::POST_AGE_DAYS : self::ARTICLE_AGE_DAYS,
+        );
+
+        return $this->context->random->pickInt($fromDay * self::DAY, $untilDay * self::DAY - 1);
+    }
+
+    private function pickPublishedLag(SeededFeed $feed, ?int $parentOrdinal): ?int
     {
         $random = $this->context->random;
-        $windowDays = match (true) {
-            $feed->isOnNetwork() => self::SOCIAL_RETENTION_DAYS,
-            $roots <= self::KEPT_BEYOND_WINDOW => 365,
-            default => self::ENTRY_RETENTION_DAYS,
-        };
-        if ($random->isChance(0.025)) {
-            return $random->pickInt($windowDays * self::DAY, (int) ($windowDays * 1.15 * self::DAY));
+        if ($random->isChance(0.015)) {
+            return null;
         }
 
-        return $random->pickInt(0, $windowDays * self::DAY);
+        return $feed->isOnNetwork() || $parentOrdinal !== null
+            ? $random->pickInt(0, 6 * self::HOUR)
+            : $random->pickInRanges(self::ARTICLE_PUBLISHED_LAG);
     }
 
     private function buildDraft(SeededFeed $feed, int $ordinal, int $secondsAgo, ?int $parentOrdinal): EntryDraft
@@ -95,7 +114,7 @@ final class EntryDrafts
             $canonicalItemId,
             $feed->network === 'lemmy' ? null : $link,
             $random->isChance(0.2) ? $this->pickArticleKey() : null,
-            $random->isChance(0.015) ? null : $random->pickInt(0, 6 * 3_600),
+            $this->pickPublishedLag($feed, $parentOrdinal),
         );
     }
 
