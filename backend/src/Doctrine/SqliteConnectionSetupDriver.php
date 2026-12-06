@@ -70,9 +70,11 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
     /** Before 3.46 `PRAGMA optimize` analyzes only tables this connection has queried, so none at open. */
     private function hasStatistics(Connection $connection): bool
     {
-        $hasStatisticsTable = $connection->query("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'")->fetchOne();
+        $hasStatisticsTable = $connection
+            ->query("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'")
+            ->fetchOne() !== false;
 
-        return $hasStatisticsTable !== false
+        return $hasStatisticsTable
             && $connection->query('SELECT 1 FROM sqlite_stat1 LIMIT 1')->fetchOne() !== false;
     }
 

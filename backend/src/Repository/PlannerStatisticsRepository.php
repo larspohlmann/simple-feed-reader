@@ -13,9 +13,14 @@ final readonly class PlannerStatisticsRepository
     {
     }
 
+    public function isKeptByTheDatabase(): bool
+    {
+        return DatabasePlatform::isMySql($this->connection);
+    }
+
     public function refresh(): void
     {
-        if (DatabasePlatform::isMySql($this->connection)) {
+        if ($this->isKeptByTheDatabase()) {
             return;
         }
 

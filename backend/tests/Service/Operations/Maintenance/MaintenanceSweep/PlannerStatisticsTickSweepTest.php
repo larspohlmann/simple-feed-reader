@@ -2,38 +2,43 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Maintenance;
+namespace App\Tests\Service\Operations\Maintenance\MaintenanceSweep;
 
 use App\Repository\PlannerStatisticsRepository;
-use App\Service\Operations\Maintenance\DailyPlannerStatisticsRefresh;
+use App\Service\Operations\Maintenance\MaintenanceSweep\PlannerStatisticsTickSweep;
 use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefreshReportModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\RecordingLogger;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\LockWaitTimeoutException;
+use Doctrine\DBAL\Platforms\MySQL84Platform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Psr\Log\LogLevel;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 
-final class DailyPlannerStatisticsRefreshTest extends DbTestCase
+final class PlannerStatisticsTickSweepTest extends DbTestCase
 {
     private const int TICK_WINDOW_SECONDS = 150;
 
     private MockClock $clock;
     private ArrayAdapter $refreshedCache;
+    private RecordingLogger $logger;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->skipUnlessSqlite();
         $this->clock = new MockClock('2026-12-06 12:00:00', 'UTC');
         $this->refreshedCache = new ArrayAdapter(clock: $this->clock);
+        $this->logger = new RecordingLogger();
     }
 
     public function testADueTickRetakesStatisticsTakenWhileATableWasTiny(): void
     {
+        $this->skipUnlessSqlite();
         $this->createProbeAnalyzedAtTwoRowsThenFilled();
 
-        $report = $this->refresh($this->entityManager->getConnection())->run($this->tickDeadline());
+        $report = $this->sweep($this->entityManager->getConnection())->run($this->tickDeadline());
 
         self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $report);
         self::assertSame(['102 15'], $this->readProbeStatistics());
@@ -41,12 +46,13 @@ final class DailyPlannerStatisticsRefreshTest extends DbTestCase
 
     public function testASecondTickTheSameDayLeavesTheStatisticsAlone(): void
     {
-        $refresh = $this->refresh($this->entityManager->getConnection());
-        $refresh->run($this->tickDeadline());
+        $this->skipUnlessSqlite();
+        $sweep = $this->sweep($this->entityManager->getConnection());
+        $sweep->run($this->tickDeadline());
         $this->createProbeAnalyzedAtTwoRowsThenFilled();
         $this->clock->modify('+23 hours');
 
-        $report = $refresh->run($this->tickDeadline());
+        $report = $sweep->run($this->tickDeadline());
 
         self::assertEquals(PlannerStatisticsRefreshReportModel::none(), $report);
         self::assertSame(['2 1'], $this->readProbeStatistics());
@@ -54,49 +60,84 @@ final class DailyPlannerStatisticsRefreshTest extends DbTestCase
 
     public function testTheNextDaysTickRefreshesAgain(): void
     {
-        $refresh = $this->refresh($this->entityManager->getConnection());
-        $refresh->run($this->tickDeadline());
+        $this->skipUnlessSqlite();
+        $sweep = $this->sweep($this->entityManager->getConnection());
+        $sweep->run($this->tickDeadline());
         $this->clock->modify('+1 day +1 second');
 
-        self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $refresh->run($this->tickDeadline()));
+        self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $sweep->run($this->tickDeadline()));
     }
 
     public function testATickWithoutTimeLeftLeavesTheRefreshForTheNextTick(): void
     {
-        $refresh = $this->refresh($this->entityManager->getConnection());
+        $this->skipUnlessSqlite();
+        $sweep = $this->sweep($this->entityManager->getConnection());
 
-        $tooLate = $refresh->run($this->clock->now()->modify('+4 seconds'));
+        $tooLate = $sweep->run($this->clock->now()->modify('+4 seconds'));
 
         self::assertEquals(PlannerStatisticsRefreshReportModel::none(), $tooLate);
-        self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $refresh->run($this->tickDeadline()));
+        self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $sweep->run($this->tickDeadline()));
     }
 
-    public function testALockedDatabaseIsReportedAndRetriedTheNextDay(): void
+    public function testATickWithExactlyTheBudgetLeftRefreshes(): void
+    {
+        $this->skipUnlessSqlite();
+        $sweep = $this->sweep($this->entityManager->getConnection());
+
+        $report = $sweep->run($this->clock->now()->modify('+5 seconds'));
+
+        self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $report);
+    }
+
+    public function testALockedDatabaseIsLoggedReportedAndRetriedTheNextDay(): void
+    {
+        $sweep = $this->sweep($this->lockedSqliteConnection());
+
+        $failed = $sweep->run($this->tickDeadline());
+        $sameDay = $sweep->run($this->tickDeadline());
+        $this->clock->modify('+1 day +1 second');
+        $nextDay = $sweep->run($this->tickDeadline());
+
+        self::assertEquals(PlannerStatisticsRefreshReportModel::failed(), $failed);
+        self::assertEquals(PlannerStatisticsRefreshReportModel::none(), $sameDay);
+        self::assertEquals(PlannerStatisticsRefreshReportModel::failed(), $nextDay);
+        self::assertSame([LogLevel::WARNING, LogLevel::WARNING], array_column($this->logger->records, 'level'));
+        self::assertInstanceOf(
+            LockWaitTimeoutException::class,
+            $this->logger->records[0]['context']['exception'] ?? null,
+        );
+    }
+
+    public function testOnMySqlTheTickReportsNothingAndMarksNoDay(): void
+    {
+        $mySqlConnection = $this->createStub(Connection::class);
+        $mySqlConnection->method('getDatabasePlatform')->willReturn(new MySQL84Platform());
+
+        $report = $this->sweep($mySqlConnection)->run($this->tickDeadline());
+
+        self::assertEquals(PlannerStatisticsRefreshReportModel::none(), $report);
+        self::assertSame([], $this->refreshedCache->getValues());
+    }
+
+    private function sweep(Connection $connection): PlannerStatisticsTickSweep
+    {
+        return new PlannerStatisticsTickSweep(
+            new PlannerStatisticsRepository($connection),
+            $this->refreshedCache,
+            $this->clock,
+            $this->logger,
+        );
+    }
+
+    private function lockedSqliteConnection(): Connection
     {
         $lockedConnection = $this->createStub(Connection::class);
         $lockedConnection->method('getDatabasePlatform')->willReturn(new SQLitePlatform());
         $lockedConnection->method('executeStatement')->willThrowException(
             $this->createStub(LockWaitTimeoutException::class),
         );
-        $refresh = $this->refresh($lockedConnection);
 
-        $failed = $refresh->run($this->tickDeadline());
-        $sameDay = $refresh->run($this->tickDeadline());
-        $this->clock->modify('+1 day +1 second');
-        $nextDay = $refresh->run($this->tickDeadline());
-
-        self::assertEquals(PlannerStatisticsRefreshReportModel::failed(), $failed);
-        self::assertEquals(PlannerStatisticsRefreshReportModel::none(), $sameDay);
-        self::assertEquals(PlannerStatisticsRefreshReportModel::failed(), $nextDay);
-    }
-
-    private function refresh(Connection $connection): DailyPlannerStatisticsRefresh
-    {
-        return new DailyPlannerStatisticsRefresh(
-            new PlannerStatisticsRepository($connection),
-            $this->refreshedCache,
-            $this->clock,
-        );
+        return $lockedConnection;
     }
 
     private function tickDeadline(): \DateTimeImmutable
