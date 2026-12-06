@@ -9,7 +9,6 @@ use App\Enum\SourceFormat;
 use App\Repository\RetentionRepository;
 use App\Service\Library\Search\EntryIndexer;
 
-/** A saved feed's post goes on the tap that clears its last favourite, kept or share (#2756). */
 final readonly class SavedPostDiscard
 {
     public function __construct(
@@ -18,8 +17,7 @@ final readonly class SavedPostDiscard
     ) {
     }
 
-    /** @return bool whether the entry was deleted */
-    public function deleteIfUnsaved(Entry $entry): bool
+    public function deleteIfUnprotected(Entry $entry): bool
     {
         if (!SourceFormat::isSaved($entry->getFeed()->getSourceFormat())) {
             return false;

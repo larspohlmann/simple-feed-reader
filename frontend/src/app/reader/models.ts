@@ -332,7 +332,6 @@ export interface EntryStateDto {
   hiddenAt: string | null;
   isViewed: boolean;
   viewedAt: string | null;
-  /** A saved feed's post leaves with its last favourite, kept or share (#2756). */
   isDeleted: boolean;
 }
 

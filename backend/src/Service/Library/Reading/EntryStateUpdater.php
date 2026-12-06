@@ -38,7 +38,9 @@ final readonly class EntryStateUpdater
         $this->entityManager->flush();
         $this->copyReadStates->spreadChange($user->requireId(), $row->entry, $change);
 
-        return new UpdatedEntryStateModel($state, $sharedAt, $this->savedPosts->deleteIfUnsaved($row->entry));
+        $isDeleted = $change->isRemovingProtection() && $this->savedPosts->deleteIfUnprotected($row->entry);
+
+        return new UpdatedEntryStateModel($state, $sharedAt, $isDeleted);
     }
 
     private function applyReadFlags(EntryState $state, EntryStateChangeModel $change): void

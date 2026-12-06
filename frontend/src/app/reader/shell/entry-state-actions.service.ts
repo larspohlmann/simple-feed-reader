@@ -6,7 +6,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
 import { StateSaveOutcome } from '../state/entries.store';
-import { ActOutcome, EntryRowCache } from '../state/entry-row-cache';
+import { EntryRowCache, StateActOutcome } from '../state/entry-row-cache';
 import { buildLikePatch, buildVotePatch, localStatePatch } from '../state/optimistic-patches';
 import { RowPatch } from '../state/in-flight-patches';
 import { SubscriptionsStore } from '../state/subscriptions.store';
@@ -167,7 +167,11 @@ export class EntryStateActions implements EntryActionHandler {
 
   /** Moves the entry's counts and its place in the view on screen from what it shows to what `patch` makes of it,
    *  each time the change goes out; a failure takes both back. */
-  private buildMarkMove(entry: EntryDto, patch: RowPatch, outcome: StateSaveOutcome): ActOutcome {
+  private buildMarkMove(
+    entry: EntryDto,
+    patch: RowPatch,
+    outcome: StateSaveOutcome,
+  ): StateActOutcome {
     const changed = { ...entry, ...patch };
     const moves = MARK_NAMES.map((mark) => ({
       mark,

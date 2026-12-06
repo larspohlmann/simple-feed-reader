@@ -22,12 +22,15 @@ import { HeldItem, heldItem } from './held-item';
 import { ListItem } from './list-item';
 
 /** What the caller of a row change hears: each attempt that goes on the wire (a dropped one never does), a retry's
- *  included; its save; the entry's deletion with it; and why it failed, once the row is rolled back. */
+ *  included; its save; and why it failed, once the row is rolled back. */
 export interface ActOutcome {
   readonly onStarted?: () => void;
   readonly onSaved?: () => void;
-  readonly onDeleted?: () => void;
   readonly onFailed: (problem: Problem) => void;
+}
+
+export interface StateActOutcome extends ActOutcome {
+  readonly onDeleted?: () => void;
 }
 
 /** A like or a vote: what shows at once, its request, and what its answer lays over the entry and its copies. */
@@ -84,7 +87,7 @@ export class EntryRowCache {
   }
 
   /** Optimistic patch of one entry's flags; puts it back if the PATCH fails, and reports to `outcome`. */
-  saveState(entryId: number, patch: EntryStatePatch, outcome: ActOutcome): void {
+  saveState(entryId: number, patch: EntryStatePatch, outcome: StateActOutcome): void {
     const target = this.entry(entryId);
     if (!target) return;
     outcome.onStarted?.();
