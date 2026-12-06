@@ -24,6 +24,7 @@ composer infection:diff   # …over the lines this branch changes, on ParaTest c
 composer infection:coverage    # its first step: collect coverage over ParaTest
 composer infection:diff:rerun  # its second step alone, on the last coverage; recollect once src lines move
 composer e2e         # black-box e2e against the running Docker stack
+composer perf        # SQL performance suite on the Docker MySQL; skips itself when no query changed, --force runs it (docs/performance-suite.md)
 ```
 
 Frontend (from `frontend/`):
@@ -377,7 +378,7 @@ control, not ceremony — do not "simplify" it away, and do not delete
   - *Reviewers and the controller* do not rerun gates an implementer already ran with
     quoted output; they check the diff.
   - *Once, before the PR*, after the final review and `/simplify`: cs, stan, md, tramp, both
-    test legs, `infection:diff`, PhpStorm lint, `npm run check` and `npm run build`, started
+    test legs, `infection:diff`, `composer perf` (skips itself when no query changed; not in CI), PhpStorm lint, `npm run check` and `npm run build`, started
     concurrently (Jest never alongside the test legs). This run is
     `finishing-a-development-branch`'s "verify tests" step, not an extra one.
   - *After a red gate*, rerun that gate and the tests covering the fix, not the whole set.
