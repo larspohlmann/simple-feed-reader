@@ -11,33 +11,27 @@ use Doctrine\Migrations\AbstractMigration;
 
 final class Version20261206160000 extends AbstractMigration
 {
-    private const array COLUMNS_BY_INDEX = [
-        'idx_entry_state_viewed_at' => 'viewed_at',
-        'idx_entry_state_user_viewed' => 'user_id, is_viewed, viewed_at',
-    ];
+    private const string INDEX = 'idx_entry_state_viewed_at';
 
     public function getDescription(): string
     {
-        return 'Index entry_state for the reads per day and for one user\'s viewed entries (#2755).';
+        return 'Index entry_state by viewed_at for the reads per day (#2755).';
     }
 
     public function up(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform();
 
-        foreach (self::COLUMNS_BY_INDEX as $index => $columns) {
-            $this->addSql(\sprintf('CREATE INDEX %s ON entry_state (%s)', $index, $columns));
-        }
+        $this->addSql(\sprintf('CREATE INDEX %s ON entry_state (viewed_at)', self::INDEX));
     }
 
     public function down(Schema $schema): void
     {
         $this->abortIfUnsupportedPlatform();
 
-        $isMySql = $this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform;
-        foreach (array_keys(self::COLUMNS_BY_INDEX) as $index) {
-            $this->addSql($isMySql ? \sprintf('DROP INDEX %s ON entry_state', $index) : \sprintf('DROP INDEX %s', $index));
-        }
+        $this->addSql($this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform
+            ? \sprintf('DROP INDEX %s ON entry_state', self::INDEX)
+            : \sprintf('DROP INDEX %s', self::INDEX));
     }
 
     public function isTransactional(): bool

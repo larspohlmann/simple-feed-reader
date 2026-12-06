@@ -30,23 +30,21 @@ final class Version20261206160000Test extends TestCase
         );
     }
 
-    public function testUpAddsTheViewedIndexesBesideTheExistingOnes(): void
+    public function testUpAddsTheViewedAtIndexBesideTheExistingOne(): void
     {
         $this->migrateUp();
 
         self::assertSame(['viewed_at'], $this->indexColumns('idx_entry_state_viewed_at'));
-        self::assertSame(['user_id', 'is_viewed', 'viewed_at'], $this->indexColumns('idx_entry_state_user_viewed'));
         self::assertSame(['user_id', 'liked_at'], $this->indexColumns('idx_entry_state_user_liked_at'));
     }
 
-    public function testDownDropsOnlyTheViewedIndexes(): void
+    public function testDownDropsOnlyTheViewedAtIndex(): void
     {
         $this->migrateUp();
         $this->migrateDown();
 
         $table = $this->connection->createSchemaManager()->introspectTable('entry_state');
         self::assertFalse($table->hasIndex('idx_entry_state_viewed_at'));
-        self::assertFalse($table->hasIndex('idx_entry_state_user_viewed'));
         self::assertTrue($table->hasIndex('idx_entry_state_user_liked_at'));
     }
 
