@@ -43,7 +43,7 @@ abstract class PerfTestCase extends KernelTestCase
 
         $startedAt = hrtime(true);
         $scenario();
-        PerfRun::recordTiming($this->scenarioTimingName(), (hrtime(true) - $startedAt) / 1e6);
+        PerfRun::recordTiming($this->scenarioName(), (hrtime(true) - $startedAt) / 1e6);
 
         $statements = [];
         foreach ($debugData->getData()[self::CONNECTION_NAME] ?? [] as $record) {
@@ -98,6 +98,11 @@ abstract class PerfTestCase extends KernelTestCase
         self::assertInstanceOf(User::class, $user);
 
         return $user;
+    }
+
+    protected function seededIds(): SeededIds
+    {
+        return new SeededIds($this->entityManager()->getConnection());
     }
 
     /** @param array<mixed> $record a doctrine.debug_data_holder query record */
@@ -193,7 +198,7 @@ abstract class PerfTestCase extends KernelTestCase
         return $entityManager;
     }
 
-    private function scenarioTimingName(): string
+    protected function scenarioName(): string
     {
         return substr((string) strrchr('\\' . static::class, '\\'), 1) . '::' . $this->name();
     }
