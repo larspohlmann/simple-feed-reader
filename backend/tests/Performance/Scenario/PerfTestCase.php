@@ -182,7 +182,7 @@ abstract class PerfTestCase extends KernelTestCase
         return $entityManager;
     }
 
-    protected function scenarioName(): string
+    private function scenarioName(): string
     {
         return substr((string) strrchr('\\' . static::class, '\\'), 1) . '::' . $this->name();
     }
