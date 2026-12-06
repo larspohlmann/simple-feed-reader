@@ -176,6 +176,12 @@ Every optimisation keeps the results identical: the existing functional tests mu
 ## Findings rulings (Lars, 2026-12-06)
 
 - Hard rule 2 carries the 10,000-row threshold above.
+- Plan variants (Lars, 2026-12-06): on the shared Docker MySQL the optimizer's estimates shift with buffer-pool
+  residency, so ~15 statements flip between near-tie plans run to run, and frozen statistics did not help. The
+  baseline therefore records every plan variant a statement shows: `composer perf:update` runs the suite three times
+  and stores each distinct plan per statement; a run fails when a statement shows a plan not among its recorded
+  variants, or reads more than 2× the rows of its closest recorded variant. A newly accepted variant appears in the
+  `baseline.json` diff for review. The #2753 regression still fails: `idx_entry_parent` is never a recorded variant.
 - Reading activity: besides the covering index, `LiveDayCounter` counts live only the subscription/day pairs that
   lack stored history (usually today), not the whole window for every subscription; functional tests prove the
   activity numbers are unchanged.
