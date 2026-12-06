@@ -66,7 +66,7 @@ final class EntryCategoryWriterTest extends DbTestCase
         $entry = $this->persistEntry($feed, 'a');
 
         $parsed = $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'));
-        $this->writer->attach([[$entry, $parsed]]);
+        $this->writer->attachCategories([[$entry, $parsed->categories]]);
         $this->entityManager->flush();
         $this->entityManager->clear();
 
@@ -83,9 +83,13 @@ final class EntryCategoryWriterTest extends DbTestCase
         $entryA = $this->persistEntry($feedA, 'a');
         $entryB = $this->persistEntry($feedB, 'b');
 
-        $this->writer->attach([[$entryA, $this->parsed('a', new ParsedCategoryModel('Politics'))]]);
+        $this->writer->attachCategories([
+            [$entryA, $this->parsed('a', new ParsedCategoryModel('Politics'))->categories],
+        ]);
         $this->entityManager->flush();
-        $this->writer->attach([[$entryB, $this->parsed('b', new ParsedCategoryModel('POLITICS'))]]);
+        $this->writer->attachCategories([
+            [$entryB, $this->parsed('b', new ParsedCategoryModel('POLITICS'))->categories],
+        ]);
         $this->entityManager->flush();
         $this->entityManager->clear();
 
@@ -99,12 +103,17 @@ final class EntryCategoryWriterTest extends DbTestCase
     {
         $feed = $this->persistFeed();
         $seedEntry = $this->persistEntry($feed, 'seed');
-        $this->writer->attach([[$seedEntry, $this->parsed('seed', new ParsedCategoryModel('Politics'))]]);
+        $this->writer->attachCategories([
+            [$seedEntry, $this->parsed('seed', new ParsedCategoryModel('Politics'))->categories],
+        ]);
         $this->entityManager->flush();
 
         $entry = $this->persistEntry($feed, 'a');
-        $this->writer->attach([
-            [$entry, $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'))],
+        $this->writer->attachCategories([
+            [
+                $entry,
+                $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'))->categories,
+            ],
         ]);
         $this->entityManager->flush();
         $this->entityManager->clear();
@@ -124,9 +133,12 @@ final class EntryCategoryWriterTest extends DbTestCase
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         $recorder->reset();
 
-        $this->writer->attach([
-            [$entryA, $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'))],
-            [$entryB, $this->parsed('b', new ParsedCategoryModel('Tech'))],
+        $this->writer->attachCategories([
+            [
+                $entryA,
+                $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'))->categories,
+            ],
+            [$entryB, $this->parsed('b', new ParsedCategoryModel('Tech'))->categories],
         ]);
 
         self::assertCount(
@@ -135,5 +147,46 @@ final class EntryCategoryWriterTest extends DbTestCase
             'attach() must resolve a batch of distinct categories in exactly one select, got:'
                 . "\n" . implode("\n", $recorder->queries()),
         );
+    }
+
+    public function testAttachCategoriesWritesLinksForAnEntryReference(): void
+    {
+        $entry = $this->persistEntry($this->persistFeed(), 'ref');
+        $this->entityManager->flush();
+        $entryId = $entry->requireId();
+        $this->entityManager->clear();
+
+        $reference = $this->entityManager->getReference(Entry::class, $entryId);
+        self::assertInstanceOf(Entry::class, $reference);
+        $this->writer->attachCategories([[
+            $reference,
+            [new ParsedCategoryModel('Sponsored'), new ParsedCategoryModel('Tech', 'https://x.example/tax')],
+        ]]);
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        $links = $this->entityManager->getRepository(EntryCategory::class)
+            ->findBy(['entry' => $entryId], ['position' => 'ASC']);
+        $labels = array_map(static fn (EntryCategory $link): string => $link->getLabel(), $links);
+        self::assertSame(['Sponsored', 'Tech'], $labels);
+        self::assertSame([0, 1], array_map(static fn (EntryCategory $link): int => $link->getPosition(), $links));
+        self::assertSame('https://x.example/tax', $links[1]->getCategory()->getScheme());
+    }
+
+    public function testAttachCategoriesReusesAnExistingCategory(): void
+    {
+        $existing = new Category('sponsored', '');
+        $this->entityManager->persist($existing);
+        $entry = $this->persistEntry($this->persistFeed(), 'reuse');
+        $this->entityManager->flush();
+
+        $this->writer->attachCategories([[$entry, [new ParsedCategoryModel('Sponsored')]]]);
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        self::assertCount(1, $this->entityManager->getRepository(Category::class)->findAll());
+        $links = $this->entityManager->getRepository(EntryCategory::class)->findBy(['entry' => $entry->getId()]);
+        self::assertCount(1, $links);
+        self::assertSame($existing->getId(), $links[0]->getCategory()->getId());
     }
 }

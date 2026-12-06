@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Entity\Entry;
+use App\Entity\EntryCategory;
 use App\Entity\EntryLabel;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
@@ -139,6 +140,11 @@ final class BackupFieldDeclarations
                 'linkCards.siteName',
             ],
         ],
+        EntryCategory::class => [
+            // A category rides in its entry's line, in declared order, so neither the entry nor the position is a key.
+            'entry' => 'categories', 'position' => 'categories', 'label' => 'categories.label',
+            'category' => ['categories.label', 'categories.scheme'],
+        ],
         SavedEntryOrigin::class => [
             'entry' => 'origin', 'title' => 'origin.title', 'faviconUrl' => 'origin.faviconUrl',
         ],
@@ -174,6 +180,7 @@ final class BackupFieldDeclarations
         SubscriptionTag::class => BackupSchema::KIND_SUBSCRIPTION,
         Entry::class => BackupSchema::KIND_ENTRY,
         LinkCard::class => BackupSchema::KIND_ENTRY,
+        EntryCategory::class => BackupSchema::KIND_ENTRY,
         SavedEntryOrigin::class => BackupSchema::KIND_ENTRY,
         EntryState::class => BackupSchema::KIND_ENTRY_STATE,
         EntryShare::class => BackupSchema::KIND_ENTRY_SHARE,

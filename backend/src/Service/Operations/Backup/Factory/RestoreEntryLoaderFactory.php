@@ -11,6 +11,7 @@ use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\FeedRepository;
 use App\Service\Content\LinkCard\SharedLinkWriter;
+use App\Service\Ingestion\Ingest\EntryCategoryWriter;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Operations\Backup\Pass\RestoreDestination;
 use App\Service\Operations\Backup\Pass\RestoreEntryLoader;
@@ -33,6 +34,7 @@ final readonly class RestoreEntryLoaderFactory
         private EntryLabeling $labeling,
         private RestoredEntryStateFactory $stateFactory,
         private FeedRepository $feeds,
+        private EntryCategoryWriter $categoryWriter,
     ) {
     }
 
@@ -50,6 +52,7 @@ final readonly class RestoreEntryLoaderFactory
             $this->linkWriter,
             $this->labeling,
             $this->stateFactory,
+            $this->categoryWriter,
             new RestoreDestination(
                 $user,
                 new RestoreFeedTargets($user->requireId(), $feedIdsByUrl, $this->feeds, $this->entries),

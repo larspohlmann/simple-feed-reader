@@ -21,6 +21,7 @@ use App\Service\Content\LinkCard\Support\StorableLinkCard;
 use App\Service\Content\LinkCard\Support\StorableQuotedPost;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Foundation\Url\Support\TrackingFreeUrl;
+use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
 use App\Service\Operations\Backup\Model\EntryCompanionsModel;
 use App\Service\Operations\Backup\Support\BackupLineFormat;
 use App\Service\Operations\Backup\Support\BackupSchema;
@@ -71,6 +72,8 @@ final readonly class EntryLine
         public array $chapters = [],
         public ?string $chaptersUrl = null,
         public ?FeedLanguage $language = null,
+        /** @var list<ParsedCategoryModel> */
+        public array $categories = [],
     ) {
     }
 
@@ -114,6 +117,7 @@ final readonly class EntryLine
             chapters: $chapters,
             chaptersUrl: $chapters === [] ? self::parseChaptersUrl($line) : null,
             language: FeedLanguage::tryFrom((string) LineField::stringOrNull($line, 'language')),
+            categories: self::parseCategories($line),
         );
     }
 
@@ -152,6 +156,7 @@ final readonly class EntryLine
             chapters: EntryMedia::toJsonList($entry->getChapters()),
             chaptersUrl: $entry->getChaptersUrl(),
             language: $entry->getText()->getLanguage(),
+            categories: $companions->categories,
         );
     }
 
@@ -191,6 +196,13 @@ final readonly class EntryLine
             'chapters' => $this->chapters,
             'chaptersUrl' => $this->chaptersUrl,
             'linkCards' => array_map(static fn (LinkCardContent $card): array => $card->toStored(), $this->linkCards),
+            'categories' => array_map(
+                static fn (ParsedCategoryModel $category): array => [
+                    'label' => $category->label,
+                    'scheme' => $category->scheme,
+                ],
+                $this->categories,
+            ),
             'origin' => $this->origin === null
                 ? null
                 : ['title' => $this->origin->title, 'faviconUrl' => $this->origin->faviconUrl],
@@ -307,6 +319,33 @@ final readonly class EntryLine
         $cards = array_map(self::parseLinkCard(...), LineField::objectListOrEmpty($line, 'linkCards'));
 
         return array_values(array_filter($cards));
+    }
+
+    /**
+     * The file is user-supplied, so an item that is not a labelled object is skipped rather than failing the restore.
+     *
+     * @param array<string, mixed> $line
+     *
+     * @return list<ParsedCategoryModel>
+     */
+    private static function parseCategories(array $line): array
+    {
+        $items = $line['categories'] ?? [];
+        if (!\is_array($items)) {
+            return [];
+        }
+
+        $categories = [];
+        foreach ($items as $item) {
+            $label = \is_array($item) ? ($item['label'] ?? null) : null;
+            if (!\is_string($label) || trim($label) === '') {
+                continue;
+            }
+            $scheme = $item['scheme'] ?? null;
+            $categories[] = new ParsedCategoryModel($label, \is_string($scheme) ? $scheme : null);
+        }
+
+        return $categories;
     }
 
     /**

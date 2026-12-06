@@ -13,7 +13,6 @@ use App\Entity\Category;
 use App\Entity\DigestSettings;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
-use App\Entity\EntryCategory;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\EntryTranscript;
@@ -156,10 +155,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'setting.',
         CatalogCategory::class => 'The shared discovery catalog, seeded per instance.',
         CatalogFeed::class => 'The shared discovery catalog, seeded per instance.',
-        Category::class => 'A feed-declared category identity (#953); the same row for every '
-            . 'account that sees it.',
-        EntryCategory::class => 'A feed-declared entry↔category link (#953); identical for every '
-            . 'account, since it names no account.',
+        Category::class => 'A feed-declared category identity (#953); an entry line carries its label and '
+            . 'scheme, and a restore finds or creates the row.',
         WorkerHeartbeat::class => 'Liveness telemetry for the "For you" run drivers, one row per '
             . 'RecommendationDriverKind.',
         MailSendFailure::class => 'The instance\'s automated-mail failure log (#882); operational telemetry, '

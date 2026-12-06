@@ -13,6 +13,7 @@ use App\Entity\QuotedPostContent;
 use App\Entity\QuotedPostReference;
 use App\Entity\SharedLink;
 use App\Enum\FeedLanguage;
+use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
 use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\EntryCompanionsModel;
@@ -175,6 +176,56 @@ final class EntryLineTest extends TestCase
             new LinkCardContent('https://example.com/a', 'A', 'About A', 'https://example.com/a.jpg', 'Example'),
             new LinkCardContent('https://example.com/b', 'B', null, null, 'E'),
         ], $line->linkCards);
+    }
+
+    public function testCategoriesRoundTripThroughTheLine(): void
+    {
+        $companions = new EntryCompanionsModel(categories: [
+            new ParsedCategoryModel('Sponsored', null),
+            new ParsedCategoryModel('Tech', 'https://x.example/tax'),
+        ]);
+        $json = EntryLine::fromEntry(BackupLineRecords::entry(), 'https://one.example/rss', $companions)
+            ->toBackupLine();
+
+        /** @var array<string, mixed> $decoded */
+        $decoded = json_decode($json, true, flags: \JSON_THROW_ON_ERROR);
+
+        self::assertSame(
+            [['label' => 'Sponsored', 'scheme' => null], ['label' => 'Tech', 'scheme' => 'https://x.example/tax']],
+            $decoded['categories'],
+        );
+        self::assertEquals($companions->categories, EntryLine::fromLine($decoded)->categories);
+    }
+
+    public function testALineWithoutCategoriesParsesToNone(): void
+    {
+        self::assertSame([], EntryLine::fromLine($this->baseLine())->categories);
+    }
+
+    public function testAnEntryWithoutCategoriesWritesAnEmptyList(): void
+    {
+        $json = EntryLine::fromEntry(BackupLineRecords::entry(), 'https://one.example/rss', new EntryCompanionsModel())
+            ->toBackupLine();
+
+        self::assertStringContainsString('"categories":[]', $json);
+    }
+
+    public function testCategoriesSkipMalformedItems(): void
+    {
+        $line = EntryLine::fromLine($this->baseLine() + ['categories' => [
+            'x', ['scheme' => 's'], ['label' => 5], ['label' => '  '], ['label' => 'Ok', 'scheme' => 7],
+        ]]);
+
+        self::assertEquals([new ParsedCategoryModel('Ok', null)], $line->categories);
+    }
+
+    public function testCategoriesThatAreNotAListReadAsNone(): void
+    {
+        self::assertSame([], EntryLine::fromLine($this->baseLine() + ['categories' => 'x'])->categories);
+        self::assertSame(
+            [],
+            EntryLine::fromLine($this->baseLine() + ['categories' => ['label' => 'Ok', 'scheme' => null]])->categories,
+        );
     }
 
     public function testAnOlderFileWithoutLinkCardsReadsAsNone(): void
@@ -424,7 +475,7 @@ final class EntryLineTest extends TestCase
                 . '"imageUrl":null,'
                 . '"imageWidth":null,"imageHeight":null,"imageRenditions":[],"media":[],"attachments":[],'
                 . '"chapters":[],"chaptersUrl":null,"linkCards":[{"url":"https://card.example/x","title":"Card",'
-                . '"description":null,"imageUrl":null,"siteName":"card.example"}],'
+                . '"description":null,"imageUrl":null,"siteName":"card.example"}],"categories":[],'
                 . '"origin":{"title":"One","faviconUrl":"https://one.example/favicon.ico"},'
                 . '"publishedAt":"2026-08-01T12:00:00+00:00","createdAt":"2026-08-02T00:00:00+00:00",'
                 . '"effectiveDate":"2026-08-03T00:00:00+00:00"}',

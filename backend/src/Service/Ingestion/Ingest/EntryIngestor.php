@@ -67,7 +67,10 @@ final readonly class EntryIngestor
             $newPairs[] = [$entry, $candidate->parsed];
         }
 
-        $this->categoryWriter->attach($newPairs);
+        $this->categoryWriter->attachCategories(array_map(
+            static fn (array $pair): array => [$pair[0], $pair[1]->categories],
+            $newPairs,
+        ));
         $this->transcriptWriter->attach($newPairs);
         $this->canonicalItemWriter->attach($newPairs);
         $this->lemmyPostWriter->attach($newPairs);
