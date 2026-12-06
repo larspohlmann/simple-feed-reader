@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Entity\EntryCategory;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
+use App\Repository\EntryCategoryRepository;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
@@ -52,11 +54,14 @@ final class ArrivedEntriesWiring
         $mutedEntries = $entityManager->getRepository(MutedEntry::class);
         Assert::assertInstanceOf(MutedTermRepository::class, $mutedTerms);
         Assert::assertInstanceOf(MutedEntryRepository::class, $mutedEntries);
+        $entryCategories = $entityManager->getRepository(EntryCategory::class);
+        Assert::assertInstanceOf(EntryCategoryRepository::class, $entryCategories);
 
         return new MutedEntryMatcher(
             new MutedTermCandidateRepository($entityManager),
             $mutedTerms,
             $mutedEntries,
+            $entryCategories,
             new MutedEntryTextFactory(AuthorHandlesWiring::build()),
             new NaiveUtcClock($clock),
         );

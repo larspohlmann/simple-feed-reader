@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Service\Library\Mute;
 
 use App\Entity\Entry;
+use App\Enum\MutedTermKind;
+use App\Repository\EntryCategoryRepository;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
 use App\Repository\MutedTermRepository;
@@ -22,6 +24,7 @@ final readonly class MutedEntryMatcher
         private MutedTermCandidateRepository $candidates,
         private MutedTermRepository $mutedTerms,
         private MutedEntryRepository $mutedEntries,
+        private EntryCategoryRepository $entryCategories,
         private MutedEntryTextFactory $textFactory,
         private NaiveUtcClock $clock,
     ) {
@@ -42,13 +45,21 @@ final readonly class MutedEntryMatcher
             return [];
         }
         $termsByUser = $this->findTermsByUser(array_values(array_unique(array_merge(...array_values($subscriberIds)))));
+        $labels = $this->findCategoryLabels(
+            self::collectEntryIds($entries),
+            array_merge(...array_values($termsByUser)),
+        );
         $rows = [];
         foreach ($entries as $entry) {
             $terms = array_merge(...array_map(
                 static fn (int $userId): array => $termsByUser[$userId] ?? [],
                 $subscriberIds[$entry->getFeed()->requireId()] ?? [],
             ));
-            array_push($rows, ...$this->findRows($terms, MatchableEntryModel::fromEntry($entry)));
+            array_push($rows, ...$this->findRows(
+                $terms,
+                MatchableEntryModel::fromEntry($entry),
+                $labels[$entry->requireId()] ?? [],
+            ));
         }
         $this->insert($rows);
 
@@ -58,8 +69,7 @@ final readonly class MutedEntryMatcher
     /** @param list<Entry> $entries entries whose text changed */
     public function rematch(array $entries): void
     {
-        $entryIds = array_map(static fn (Entry $entry): int => $entry->requireId(), $entries);
-        $this->mutedEntries->deleteForEntries($entryIds);
+        $this->mutedEntries->deleteForEntries(self::collectEntryIds($entries));
         $this->matchArrived($entries);
     }
 
@@ -74,9 +84,13 @@ final readonly class MutedEntryMatcher
         if ($terms === []) {
             return 0;
         }
+        $labels = $this->findCategoryLabels(
+            array_map(static fn (MatchableEntryModel $entry): int => $entry->entryId, $entries),
+            $terms,
+        );
         $rows = [];
         foreach ($entries as $entry) {
-            array_push($rows, ...$this->findRows($terms, $entry));
+            array_push($rows, ...$this->findRows($terms, $entry, $labels[$entry->entryId] ?? []));
         }
 
         return $this->insert($rows);
@@ -97,6 +111,23 @@ final readonly class MutedEntryMatcher
         return $termsByUser;
     }
 
+    /**
+     * @param list<int> $entryIds
+     * @param list<MutedTermModel> $terms
+     *
+     * @return array<int, list<string>> the feed-declared labels by entry id; empty without a Category term
+     */
+    private function findCategoryLabels(array $entryIds, array $terms): array
+    {
+        foreach ($terms as $term) {
+            if (MutedTermKind::Category === $term->kind) {
+                return $this->entryCategories->labelsByEntryIds($entryIds);
+            }
+        }
+
+        return [];
+    }
+
     /** @param list<MutedEntryRowModel> $rows */
     private function insert(array $rows): int
     {
@@ -105,16 +136,17 @@ final readonly class MutedEntryMatcher
 
     /**
      * @param list<MutedTermModel> $terms each user's lowest id first
+     * @param list<string> $categoryLabels
      *
      * @return list<MutedEntryRowModel> one per user with a matching term, naming the first of them
      */
-    private function findRows(array $terms, MatchableEntryModel $entry): array
+    private function findRows(array $terms, MatchableEntryModel $entry, array $categoryLabels): array
     {
         if ($terms === []) {
             return [];
         }
 
-        return self::collectFirstMatches($terms, $this->textFactory->buildForTerms($entry, $terms, []));
+        return self::collectFirstMatches($terms, $this->textFactory->buildForTerms($entry, $terms, $categoryLabels));
     }
 
     /**
@@ -132,6 +164,16 @@ final readonly class MutedEntryMatcher
         }
 
         return array_values($rows);
+    }
+
+    /**
+     * @param list<Entry> $entries
+     *
+     * @return list<int>
+     */
+    private static function collectEntryIds(array $entries): array
+    {
+        return array_map(static fn (Entry $entry): int => $entry->requireId(), $entries);
     }
 
     /**

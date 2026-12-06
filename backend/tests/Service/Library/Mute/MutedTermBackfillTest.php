@@ -69,6 +69,20 @@ final class MutedTermBackfillTest extends DbTestCase
         self::assertSame(1, $report->entriesMuted);
     }
 
+    public function testABackfillMutesOlderEntriesByCategory(): void
+    {
+        $feed = $this->persistFeed();
+        $alice = $this->subscribedUser('alice@example.com', $feed);
+        $tagged = $this->persistEntry($feed, 'Hello');
+        $this->persistCategories($tagged, 'Sponsored');
+        $this->persistEntry($feed, 'Sponsored');
+        $this->startBackfill($alice, MutedTermKind::Category, 'sponsor*');
+
+        $this->backfill->sweep($this->deadlineIn(60));
+
+        self::assertSame([$tagged->requireId()], $this->findMutedEntryIds());
+    }
+
     public function testBackfillSkipsEntriesOfFeedsTheUserDoesNotFollow(): void
     {
         $followed = $this->persistFeed();
