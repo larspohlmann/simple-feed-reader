@@ -37,12 +37,13 @@ final readonly class BaselineComparison
     {
         $prefix = $scenario . ': ' . $this->originOf($key) . ' — ';
         $messages = [];
-        if (count($expected->tables) !== count($actual->tables)) {
+        if ($this->tableNames($expected) !== $this->tableNames($actual)) {
             $messages[] = $prefix . 'tables ' . $this->tableNames($expected) . ' → ' . $this->tableNames($actual);
         }
-        foreach ($actual->tables as $index => $table) {
-            if (isset($expected->tables[$index])) {
-                array_push($messages, ...$this->compareTables($prefix, $expected->tables[$index], $table));
+        $expectedTables = $this->indexByOccurrence($expected);
+        foreach ($this->indexByOccurrence($actual) as $occurrence => $table) {
+            if (isset($expectedTables[$occurrence])) {
+                array_push($messages, ...$this->compareTables($prefix, $expectedTables[$occurrence], $table));
             }
         }
         if ($expected->usingFilesort !== $actual->usingFilesort) {
@@ -61,10 +62,6 @@ final readonly class BaselineComparison
     private function compareTables(string $prefix, TablePlan $expected, TablePlan $actual): array
     {
         $prefix .= $actual->table . ': ';
-        if ($expected->table !== $actual->table) {
-            return [$prefix . 'table ' . $expected->table . ' → ' . $actual->table];
-        }
-
         $messages = [];
         if ($expected->key !== $actual->key) {
             $messages[] = $prefix . 'key ' . ($expected->key ?? 'none') . ' → ' . ($actual->key ?? 'none');
@@ -78,6 +75,23 @@ final readonly class BaselineComparison
         }
 
         return $messages;
+    }
+
+    /**
+     * A join order change pairs each table with its own baseline plan, the nth read of a table with its nth.
+     *
+     * @return array<string, TablePlan> "table#n" => plan
+     */
+    private function indexByOccurrence(StatementPlan $plan): array
+    {
+        $tables = [];
+        $occurrences = [];
+        foreach ($plan->tables as $table) {
+            $occurrences[$table->table] = ($occurrences[$table->table] ?? 0) + 1;
+            $tables[$table->table . '#' . $occurrences[$table->table]] = $table;
+        }
+
+        return $tables;
     }
 
     private function originOf(string $key): string

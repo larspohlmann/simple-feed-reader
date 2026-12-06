@@ -107,6 +107,43 @@ final class BaselineComparisonTest extends TestCase
         );
     }
 
+    public function testAReorderedJoinComparesEachTableWithItsOwnBaseline(): void
+    {
+        $subscriptionFirst = new BaselineEntry('f', new StatementPlan([
+            new TablePlan('subscription', 'index', 'idx_user', [], 1132),
+            new TablePlan('entry', 'ref', 'idx_entry_feed_root', [], 42),
+            new TablePlan('entry_state', 'eq_ref', 'PRIMARY', [], 1),
+        ], false, false));
+        $entryFirst = new BaselineEntry('f', new StatementPlan([
+            new TablePlan('entry', 'ref', 'idx_entry_parent', [], 70480),
+            new TablePlan('entry_state', 'eq_ref', 'PRIMARY', [], 1),
+            new TablePlan('subscription', 'index', 'idx_user', [], 1132),
+        ], false, false));
+
+        self::assertSame(
+            [
+                'mark-read: UnreadCountRepository::perSubscription — tables [subscription, entry, entry_state]'
+                    . ' → [entry, entry_state, subscription]',
+                'mark-read: UnreadCountRepository::perSubscription — entry: key idx_entry_feed_root → idx_entry_parent',
+                'mark-read: UnreadCountRepository::perSubscription — entry: rows 42 → 70.5k',
+            ],
+            $this->compare([self::KEY => $subscriptionFirst], [self::KEY => $entryFirst]),
+        );
+    }
+
+    public function testARepeatedTableIsPairedByOccurrence(): void
+    {
+        $twice = static fn (string $secondKey): BaselineEntry => new BaselineEntry('f', new StatementPlan([
+            new TablePlan('entry', 'ref', 'idx_a', [], 5),
+            new TablePlan('entry', 'ref', $secondKey, [], 5),
+        ], false, false));
+
+        self::assertSame(
+            ['mark-read: UnreadCountRepository::perSubscription — entry: key idx_b → idx_c'],
+            $this->compare([self::KEY => $twice('idx_b')], [self::KEY => $twice('idx_c')]),
+        );
+    }
+
     /**
      * @param array<string, BaselineEntry> $expected
      * @param array<string, BaselineEntry> $actual
