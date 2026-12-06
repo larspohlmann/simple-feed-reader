@@ -12,6 +12,8 @@ final class PlanWalk
     public array $tables = [];
     public bool $usingFilesort = false;
     public bool $usingTemporaryTable = false;
+    public int $largestFilesortInputRows = 0;
+    public int $largestTemporaryTableInputRows = 0;
 
     /** @param array<string, string> $tableAliases */
     public function __construct(private readonly array $tableAliases)

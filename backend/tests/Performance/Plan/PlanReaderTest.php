@@ -149,6 +149,53 @@ final class PlanReaderTest extends TestCase
         self::assertSame('range_checked', $plan->tables[1]->accessType);
     }
 
+    public function testItReadsTheRowsGoingIntoAFilesort(): void
+    {
+        $plan = PlanFixtures::plan('entry-list-page');
+
+        self::assertSame(76758, $plan->largestFilesortInputRows);
+        self::assertSame(0, $plan->largestTemporaryTableInputRows);
+    }
+
+    public function testItReadsTheRowsGoingIntoAFilesortAndATemporaryTableOfTheSameOperation(): void
+    {
+        $plan = PlanFixtures::plan('liked-list');
+
+        self::assertSame(24862, $plan->largestFilesortInputRows);
+        self::assertSame(24862, $plan->largestTemporaryTableInputRows);
+    }
+
+    public function testItReadsTheRowsGoingIntoATemporaryTableWithoutAFilesort(): void
+    {
+        $plan = PlanFixtures::plan('viewed-story-ids');
+
+        self::assertSame(0, $plan->largestFilesortInputRows);
+        self::assertSame(1, $plan->largestTemporaryTableInputRows);
+    }
+
+    public function testItKeepsTheLargestInputOfSeveralSortingOperations(): void
+    {
+        $plan = PlanFixtures::plan('saved-search-members-all');
+
+        self::assertSame(101, $plan->largestFilesortInputRows);
+        self::assertSame(101, $plan->largestTemporaryTableInputRows);
+    }
+
+    public function testASubqueryBeneathTheSortDoesNotCountAsItsInput(): void
+    {
+        $plan = PlanFixtures::plan('labels-by-entry-ids');
+
+        self::assertSame(13, $plan->largestFilesortInputRows);
+    }
+
+    public function testAPlanWithoutASortReadsNoSortInput(): void
+    {
+        $plan = PlanFixtures::plan('full-scan');
+
+        self::assertSame(0, $plan->largestFilesortInputRows);
+        self::assertSame(0, $plan->largestTemporaryTableInputRows);
+    }
+
     public function testItRejectsOutputThatIsNotJson(): void
     {
         $this->expectException(\JsonException::class);

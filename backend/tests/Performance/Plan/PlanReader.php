@@ -19,7 +19,13 @@ final readonly class PlanReader
         $walk = new PlanWalk(StatementFingerprint::tableAliases($sql));
         $this->walk($document, null, $walk);
 
-        return new StatementPlan($walk->tables, $walk->usingFilesort, $walk->usingTemporaryTable);
+        return new StatementPlan(
+            $walk->tables,
+            $walk->usingFilesort,
+            $walk->usingTemporaryTable,
+            $walk->largestFilesortInputRows,
+            $walk->largestTemporaryTableInputRows,
+        );
     }
 
     /** @param array<mixed> $node */
@@ -43,7 +49,42 @@ final readonly class PlanReader
         if (!in_array($parentKey, self::SORTING_OPERATIONS, true)) {
             return;
         }
-        $walk->usingFilesort = $walk->usingFilesort || ($node['using_filesort'] ?? false) === true;
-        $walk->usingTemporaryTable = $walk->usingTemporaryTable || ($node['using_temporary_table'] ?? false) === true;
+        $inputRows = $this->readInputRows($node);
+        if (($node['using_filesort'] ?? false) === true) {
+            $walk->usingFilesort = true;
+            $walk->largestFilesortInputRows = max($walk->largestFilesortInputRows, $inputRows);
+        }
+        if (($node['using_temporary_table'] ?? false) === true) {
+            $walk->usingTemporaryTable = true;
+            $walk->largestTemporaryTableInputRows = max($walk->largestTemporaryTableInputRows, $inputRows);
+        }
+    }
+
+    /** @param array<mixed> $operation the rows it wraps are the join output of its last table */
+    private function readInputRows(array $operation): int
+    {
+        $joined = $operation['nested_loop'] ?? null;
+        if (is_array($joined) && $joined !== []) {
+            $lastJoined = end($joined);
+
+            return is_array($lastJoined) ? $this->readRowsProduced($lastJoined['table'] ?? null) : 0;
+        }
+        if (isset($operation['table'])) {
+            return $this->readRowsProduced($operation['table']);
+        }
+        foreach (self::SORTING_OPERATIONS as $wrapped) {
+            if (is_array($operation[$wrapped] ?? null)) {
+                return $this->readInputRows($operation[$wrapped]);
+            }
+        }
+
+        return 0;
+    }
+
+    private function readRowsProduced(mixed $table): int
+    {
+        $rows = is_array($table) ? $table['rows_produced_per_join'] ?? null : null;
+
+        return is_numeric($rows) ? (int) $rows : 0;
     }
 }

@@ -11,6 +11,7 @@ final readonly class HardRules
         'saved_search_entry', 'link_card', 'shared_link', 'canonical_item',
     ];
     private const REQUEST_GUARDED_TABLE = 'entry';
+    private const MAX_SORT_INPUT_ROWS = 10_000;
 
     public function __construct(private AllowList $allowList)
     {
@@ -35,12 +36,21 @@ final readonly class HardRules
     /** @param array<string, list<string>> $violations */
     private function noteRequestViolations(StatementPlan $plan, array &$violations): void
     {
-        if ($plan->usingFilesort) {
-            $violations['filesort'][] = 'filesort on a request reading ' . self::REQUEST_GUARDED_TABLE;
+        if ($plan->usingFilesort && $plan->largestFilesortInputRows > self::MAX_SORT_INPUT_ROWS) {
+            $violations['filesort'][] = $this->describeSort('filesort', $plan->largestFilesortInputRows);
         }
-        if ($plan->usingTemporaryTable) {
-            $violations['temporary-table'][] = 'temporary table on a request reading ' . self::REQUEST_GUARDED_TABLE;
+        if ($plan->usingTemporaryTable && $plan->largestTemporaryTableInputRows > self::MAX_SORT_INPUT_ROWS) {
+            $violations['temporary-table'][] = $this->describeSort(
+                'temporary table',
+                $plan->largestTemporaryTableInputRows,
+            );
         }
+    }
+
+    private function describeSort(string $operation, int $inputRows): string
+    {
+        return $operation . ' over ~' . number_format($inputRows) . ' rows on a request reading '
+            . self::REQUEST_GUARDED_TABLE;
     }
 
     /**

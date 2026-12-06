@@ -11,6 +11,8 @@ final readonly class StatementPlan
         public array $tables,
         public bool $usingFilesort,
         public bool $usingTemporaryTable,
+        public int $largestFilesortInputRows = 0,
+        public int $largestTemporaryTableInputRows = 0,
     ) {
     }
 
