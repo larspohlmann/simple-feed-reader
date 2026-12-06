@@ -152,8 +152,8 @@ A failure message reads like:
 
 ## Proof the suite works
 
-- With #2753's covering index absent (develop today, or the index dropped on a branch that has it), the
-  suite fails and names `UnreadCountRepository::perSubscription` and `SubscriptionEntryCountRepository::forUser`.
+- With #2753's covering index `idx_entry_feed_root` dropped from the perf database, the suite fails and
+  names `UnreadCountRepository::perSubscription` and `SubscriptionEntryCountRepository::forUser`.
   First spike of the plan: confirm the seeded data makes MySQL pick `idx_entry_parent` without the
   covering index, as it does on the dev database; tune the data shape until it does.
 - Each hard rule is shown to fail once by a deliberate break (a scenario query with the index hint
@@ -174,9 +174,9 @@ Every optimisation keeps the results identical: the existing functional tests mu
 
 - **The #2753 index and the baseline.** The hard rules do not catch #2753 (its bad plan is a `ref` on
   `idx_entry_parent`, not a scan); only the snapshot does, so the committed baseline must never be
-  generated from a tree without the covering index. Order: build the suite; prove it red on the counts
-  against develop as it is; merge `develop` once #2753 lands and only then generate the committed
-  baseline. If #2753 has not merged when the rest is done, wait for it rather than bless its absence.
+  generated without the covering index. #2753 merged on 2026-12-06 and develop is merged into this
+  branch, so `idx_entry_feed_root` (migration `Version20261206120000`) is in place; the proof drops it
+  by hand on the perf database.
 - **Data spike.** The shape above is a starting point. The builder may go beyond it (more entries,
   another reply share or per-feed spread) and may read the dev database's distributions read-only to
   copy them. If no shape makes MySQL pick `idx_entry_parent` without the covering index, stop and report.

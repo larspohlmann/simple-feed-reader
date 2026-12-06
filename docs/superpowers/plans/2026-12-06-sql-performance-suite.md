@@ -33,7 +33,8 @@ MySQL 8.4 (Docker, published on `127.0.0.1:33306`).
 - Optimisations found are fixed in this branch, one commit each, before/after `EXPLAIN` in the commit body;
   index changes ship as a migration for MySQL **and** SQLite (rerun `EntrySearchIndex::install()` if a
   SQLite migration rebuilds `entry` or `entry_transcript`); results stay identical.
-- The committed `baseline.json` is generated only from a tree that has #2753's covering index.
+- The committed `baseline.json` is generated only with #2753's covering index `idx_entry_feed_root` present
+  (on the branch since the merge of develop, 2026-12-06).
 - Reseed when the generator version, the hash of `migrations/`, or a seed date older than 7 days differs.
 - Skip paths for `bin/perf.sh`: `backend/src/Repository/`, `backend/src/Entity/`, `backend/src/Enum/`,
   `backend/src/Doctrine/`, `backend/src/Pagination/`, `backend/migrations/`,
@@ -237,16 +238,17 @@ Tests in `tests/Performance/Plan` mirror the class names (`PlanReaderTest` etc.)
   origins include `UnreadCountRepository::perSubscription` and `SubscriptionEntryCountRepository::forUser`. If
   `doctrine.debug_data_holder` carries no backtrace in the test env, extend `App\Tests\Support\QueryRecorder`
   to record params, types and `debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS)` instead, keeping its existing API.
-- [ ] **Step 2: Spike — the #2753 plan.** Run the scenario on this branch (develop, no covering index) with
-  `PERF_UPDATE_BASELINE=1` into a scratch baseline; read the `entry` plan for the two counts origins.
-  Expected: key `idx_entry_parent` for both, as on the dev DB. If not, tune Task 2's shape (per-feed skew,
-  reply share, more entries; dev DB distributions may be read read-only) and reseed (bump
-  `GENERATOR_VERSION`). If no shape does it: **stop and report**.
-- [ ] **Step 3: Prove the baseline catches it.** Temporarily apply #2753's covering index
-  (`(feed_id, parent_id, effective_date, canonical_item_id)`) to the perf DB by hand, regenerate the scratch
-  baseline, drop the index again, run compare mode. Expected: FAIL naming
-  `UnreadCountRepository::perSubscription` and `SubscriptionEntryCountRepository::forUser` with
-  `key idx_entry_… → idx_entry_parent`. Quote the output in the report. Do not commit the scratch baseline.
+- [ ] **Step 2: Spike — the #2753 plan.** The branch carries #2753's covering index `idx_entry_feed_root`
+  (`feed_id, parent_id, effective_date, canonical_item_id`, migration `Version20261206120000`). Run the scenario
+  with `PERF_UPDATE_BASELINE=1` into a scratch baseline; expected: the `entry` plan of both counts origins uses
+  `idx_entry_feed_root`. Then `DROP INDEX idx_entry_feed_root ON entry` on the perf DB by hand, explain the two
+  counts statements again; expected: key `idx_entry_parent` for both, as on the dev DB before #2753. If not,
+  tune Task 2's shape (per-feed skew, reply share, more entries; dev DB distributions may be read read-only)
+  and reseed (bump `GENERATOR_VERSION`). If no shape does it: **stop and report**.
+- [ ] **Step 3: Prove the baseline catches it.** With the index still dropped, run compare mode against the
+  scratch baseline. Expected: FAIL naming `UnreadCountRepository::perSubscription` and
+  `SubscriptionEntryCountRepository::forUser` with `key idx_entry_feed_root → idx_entry_parent`. Quote the
+  output in the report. Recreate the index (or reseed). Do not commit the scratch baseline.
 - [ ] **Step 4: Stability.** Two update-mode runs in a row on one seed produce identical keys and rows within 2×.
   If rows wobble beyond that, set `STATS_SAMPLE_PAGES=100` on the large tables at the end of `PerfDataset::seed`
   and re-check.
@@ -356,8 +358,8 @@ more rows than it returns, in order of the dev DB's total time (spec inventory):
     `doctrine:schema:validate` stays clean;
   - commit `perf(#2755): <what>` with before/after `EXPLAIN` (access, key, rows) and dev-DB
     `EXPLAIN ANALYZE` times in the body.
-- [ ] **Step 2: Wait for #2753.** When its PR has merged: `git merge origin/develop`; reseed (migrations hash changed).
-  If it has not merged by now, stop and report — do not generate the baseline without it.
+- [ ] **Step 2: Merge** `origin/develop` into the branch; reseed if `migrations/` changed (the marker does it).
+  Confirm `idx_entry_feed_root` exists on the perf DB (`SHOW INDEX FROM entry`) before generating.
 - [ ] **Step 3: Generate** `composer perf:update`; commit `tests/Performance/baseline.json` and the allow-list
   with `test(#2755): baseline of the hot query plans`.
 - [ ] **Step 4: Prove:** `composer perf -- --force` passes twice in a row. Then drop the covering index on the
