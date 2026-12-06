@@ -137,9 +137,10 @@ final class MastodonPostResolverTest extends TestCase
     /** @return iterable<string, array{array<string, string|array<string, string>>}> */
     public static function statusesWithoutUsableAcct(): iterable
     {
-        foreach (['slash' => 'a/b', 'query' => 'a?x', 'fragment' => 'a#b', 'empty' => ''] as $name => $acct) {
-            yield $name => [['id' => '109', 'account' => ['acct' => $acct]]];
-        }
+        yield 'slash' => [['id' => '109', 'account' => ['acct' => 'a/b']]];
+        yield 'query' => [['id' => '109', 'account' => ['acct' => 'a?x']]];
+        yield 'fragment' => [['id' => '109', 'account' => ['acct' => 'a#b']]];
+        yield 'empty' => [['id' => '109', 'account' => ['acct' => '']]];
         yield 'no account' => [['id' => '109']];
     }
 

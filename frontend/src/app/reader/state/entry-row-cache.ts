@@ -157,7 +157,9 @@ export class EntryRowCache {
 
   adoptPostHomeUrl(entryId: number, homeUrl: string): void {
     this.patch(this.collectIdsWithCopies([entryId]), (entry) =>
-      entry.social ? { ...entry, social: { ...entry.social, homeUrl } } : entry,
+      entry.social && entry.social.homeUrl !== homeUrl
+        ? { ...entry, social: { ...entry.social, homeUrl } }
+        : entry,
     );
   }
 

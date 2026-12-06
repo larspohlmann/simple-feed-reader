@@ -41,10 +41,11 @@ export function ownInstanceUrl(address: string, facts: LinkFacts, instances: Own
   const isLemmy = isLemmyLink(link, instances);
   const instance = isLemmy ? instances.lemmy : instances.mastodon;
   if (instance === null || target.origin === instance) return address;
-  const moved = isLemmy
-    ? lemmyTarget(link, instance)
-    : mastodonTarget(link, instance, instances.opensProfilesInApp);
-  return moved ?? address;
+  return (
+    (isLemmy
+      ? lemmyTarget(link, instance)
+      : mastodonTarget(link, instance, instances.opensProfilesInApp)) ?? address
+  );
 }
 
 function pickHomeUrl(homeUrl: string | null | undefined, instances: OwnInstances): string | null {

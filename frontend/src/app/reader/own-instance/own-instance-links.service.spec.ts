@@ -18,19 +18,24 @@ function account(
   return { id, network, handle: `handle${id}`, status: 'connected', serviceUrl };
 }
 
+function configure(opensProfilesInApp: boolean): void {
+  TestBed.configureTestingModule({
+    imports: [provideTranslocoTesting()],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: API_BASE_URL, useValue: 'https://api.test' },
+      { provide: OPENS_PROFILES_IN_APP, useValue: opensProfilesInApp },
+    ],
+  });
+}
+
 describe('OwnInstanceLinks', () => {
   let links: OwnInstanceLinks;
   let store: SubscriptionsStore;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [provideTranslocoTesting()],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: API_BASE_URL, useValue: 'https://api.test' },
-      ],
-    });
+    configure(false);
     store = TestBed.inject(SubscriptionsStore);
     links = TestBed.inject(OwnInstanceLinks);
   });
@@ -96,15 +101,7 @@ describe('OwnInstanceLinks', () => {
 
 describe('OwnInstanceLinks where an app takes profile links', () => {
   it('opens a Mastodon profile on the own instance as a handle', () => {
-    TestBed.configureTestingModule({
-      imports: [provideTranslocoTesting()],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: OPENS_PROFILES_IN_APP, useValue: true },
-      ],
-    });
+    configure(true);
     TestBed.inject(SubscriptionsStore).socialAccounts.set([
       account(2, 'mastodon', 'https://home.example/'),
     ]);
