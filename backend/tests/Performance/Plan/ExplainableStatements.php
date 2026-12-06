@@ -11,7 +11,7 @@ final readonly class ExplainableStatements
         '/^\s*INSERT\b(?:(?!\bVALUES?\b).)*\bSELECT\b/is',
     ];
     private const array DROPPED = [
-        '/^\s*(?:SAVEPOINT|RELEASE\s+SAVEPOINT|SET|START\s+TRANSACTION|BEGIN|COMMIT|ROLLBACK)\b/i',
+        '/^\s*"?(?:SAVEPOINT|RELEASE\s+SAVEPOINT|SET|START\s+TRANSACTION|BEGIN|COMMIT|ROLLBACK)\b/i',
         '/^\s*(?:INSERT|REPLACE)\b(?:(?!\bSELECT\b).)*\bVALUES?\b/is',
     ];
 

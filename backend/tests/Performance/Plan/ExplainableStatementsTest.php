@@ -33,6 +33,8 @@ final class ExplainableStatementsTest extends TestCase
         yield 'release' => ['RELEASE SAVEPOINT DOCTRINE_2'];
         yield 'set' => ['SET NAMES utf8mb4'];
         yield 'start transaction' => ['START TRANSACTION'];
+        yield 'quoted start transaction' => ['"START TRANSACTION"'];
+        yield 'quoted commit' => ['"COMMIT"'];
         yield 'begin' => ['BEGIN'];
         yield 'commit' => ['COMMIT'];
         yield 'rollback to a savepoint' => ['ROLLBACK TO SAVEPOINT DOCTRINE_2'];
