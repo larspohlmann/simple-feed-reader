@@ -318,6 +318,7 @@ final class EntrySearchTest extends DbTestCase
 
     public function testADenseReadersSearchWalksTheEntriesInDateOrder(): void
     {
+        $this->skipUnlessMySql();
         $this->klimaAcrossEverySource();
 
         $walked = $this->walkedQueries($this->repositoryScopedAt(self::FIXTURE_SCOPE - 1));
@@ -335,12 +336,29 @@ final class EntrySearchTest extends DbTestCase
 
     public function testAFeedLeftOutOfAllItemsStillCountsTowardsTheWalk(): void
     {
+        $this->skipUnlessMySql();
         $this->klimaAcrossEverySource()->changeInclusions(new InclusionChange(allItems: false));
         $this->entityManager->flush();
 
         $walked = $this->walkedQueries($this->repositoryScopedAt(self::FIXTURE_SCOPE - 1));
 
         self::assertCount(1, $walked);
+    }
+
+    public function testSearchOnSqliteRunsNoScopeProbe(): void
+    {
+        $this->skipUnlessSqlite();
+        $this->klimaAcrossEverySource();
+        /** @var QueryRecorder $recorder */
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        $recorder->reset();
+
+        $this->repositoryScopedAt(self::FIXTURE_SCOPE - 1)->searchForUser(
+            new EntrySearchQuery($this->user->requireId(), SearchTermsModel::fromInput('klima')),
+        );
+
+        $probes = array_filter($recorder->queries(), static fn (string $sql): bool => str_contains($sql, ' OFFSET '));
+        self::assertSame([], array_values($probes));
     }
 
     public function testAReaderBelowTheProductionLimitKeepsThePlainPlan(): void

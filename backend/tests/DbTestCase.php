@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
+use App\Repository\DatabasePlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -39,6 +40,13 @@ abstract class DbTestCase extends KernelTestCase
     {
         if ($this->entityManager->getConnection()->getDatabasePlatform() instanceof SQLitePlatform) {
             self::markTestSkipped('SQLite has no row locks; it serialises writers itself.');
+        }
+    }
+
+    protected function skipUnlessMySql(): void
+    {
+        if (!DatabasePlatform::isMySql($this->entityManager->getConnection())) {
+            self::markTestSkipped('This covers MySQL alone; this leg runs on another platform.');
         }
     }
 

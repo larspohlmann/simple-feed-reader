@@ -45,6 +45,7 @@ final readonly class DateOrderedPage
 
     /**
      * A page no window can bound, such as a search: hinted only for a scope too big to sort, as fallbackRows() decides.
+     * SQLite takes no hint, so it runs the page without asking how big the scope is.
      *
      * @param \Closure(): QueryBuilder $scopeProbe
      *
@@ -52,6 +53,9 @@ final readonly class DateOrderedPage
      */
     public function unwindowedRows(QueryBuilder $page, \Closure $scopeProbe): array
     {
+        if (!DatabasePlatform::isMySql($page->getEntityManager()->getConnection())) {
+            return $this->plainResult($page);
+        }
         if ($this->scopeReaches($scopeProbe, $this->plainScopeLimit)) {
             return $this->hintedResult($page);
         }
