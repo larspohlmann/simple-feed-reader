@@ -14,9 +14,11 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntryQuery;
 use App\Repository\EntryRepository;
 use App\Repository\ShareEnrichmentRepository;
+use App\Repository\YourStreamSourceRepository;
 use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Curation\Trending\StoryTitleTask;
 use App\Service\Curation\YourStream\InterestArticles;
+use App\Service\Curation\YourStream\Pass\InterestTally;
 use App\Service\Curation\YourStream\YourStreamBackground;
 use App\Service\Curation\YourStream\YourStreamWordBuilder\YourStreamWordBuilder;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -46,6 +48,7 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
         $task = $this->service(StoryTitleTask::class);
         $user = $this->mainUser();
         $now = $this->service(NaiveUtcClock::class)->now();
+        self::assertGreaterThan(0, $this->seededIds()->countStoriesDueForTitle($user->requireId()));
 
         $this->assertScenario(ScenarioKind::Background, static fn () => $task->dueStoryIds($user, $now));
     }
@@ -53,11 +56,19 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
     public function testYourStreamBackground(): void
     {
         $background = $this->service(YourStreamBackground::class);
-        $userId = $this->mainUser()->requireId();
+        $pass = $background->buildSweepPass();
+        $inputs = $this->service(InterestArticles::class)->collectInputs($this->mainUser()->requireId());
+        $interests = new InterestTally();
+        foreach ($this->service(YourStreamSourceRepository::class)->findEntries($inputs->articleIds) as $article) {
+            $interests->recordArticle($pass->stemming->collectStemsWithWords($article));
+        }
+        $wantedStems = $interests->collectWantedStems();
+        self::assertNotSame([], $wantedStems);
 
-        $this->assertScenario(ScenarioKind::Background, static function () use ($background, $userId): void {
-            $background->collectBackground($userId, $background->buildSweepPass(), []);
-        });
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => $background->collectBackground($inputs->userId, $pass, $wantedStems),
+        );
     }
 
     public function testYourStreamWords(): void

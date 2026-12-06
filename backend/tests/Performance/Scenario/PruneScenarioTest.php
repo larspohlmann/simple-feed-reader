@@ -19,12 +19,14 @@ final class PruneScenarioTest extends PerfTestCase
         $entriesBefore = $this->countEntries();
         $deletedEntries = 0;
 
-        $this->assertScenario(ScenarioKind::Background, function () use ($pruner, &$deletedEntries): void {
+        $statements = $this->captureStatements(function () use ($pruner, &$deletedEntries): void {
             $deletedEntries = $pruner->prune();
         });
 
         self::assertGreaterThan(0, $deletedEntries, 'The prune scenario found nothing to prune.');
         self::assertSame($entriesBefore - $deletedEntries, $this->countEntries());
+        self::assertNotSame([], $statements);
+        $this->assertPlans($this->scenarioName(), ScenarioKind::Background, $statements);
     }
 
     public function testSubscriptionHistory(): void
