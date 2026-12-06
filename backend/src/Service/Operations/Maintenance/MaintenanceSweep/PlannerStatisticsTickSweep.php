@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
 use App\Repository\PlannerStatisticsRepository;
-use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefreshReportModel;
+use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefresh;
 use Doctrine\DBAL\Exception as DbalException;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Clock\ClockInterface;
@@ -13,10 +13,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
-/**
- * The worker's daily statistics refresh, for installs the maintenance tick drives instead. A failed attempt counts
- * as the day's: a locked or read-only database is retried tomorrow, not on every tick.
- */
+/** A failed attempt counts as the day's: a locked or read-only database is retried tomorrow, not on every tick. */
 #[AsTaggedItem(index: 'plannerStatistics', priority: 3)]
 final readonly class PlannerStatisticsTickSweep implements MaintenanceSweepInterface
 {
@@ -33,14 +30,14 @@ final readonly class PlannerStatisticsTickSweep implements MaintenanceSweepInter
     ) {
     }
 
-    public function run(\DateTimeImmutable $deadline): PlannerStatisticsRefreshReportModel
+    public function run(\DateTimeImmutable $deadline): PlannerStatisticsRefresh
     {
         if ($this->plannerStatistics->isKeptByTheDatabase()) {
-            return PlannerStatisticsRefreshReportModel::none();
+            return PlannerStatisticsRefresh::Skipped;
         }
         $refreshedToday = $this->refreshedCache->getItem(self::REFRESHED_KEY);
         if ($refreshedToday->isHit() || !$this->fitsBefore($deadline)) {
-            return PlannerStatisticsRefreshReportModel::none();
+            return PlannerStatisticsRefresh::Skipped;
         }
 
         $this->refreshedCache->save($refreshedToday->set(true)->expiresAfter(self::ONE_DAY_SECONDS));
@@ -49,15 +46,15 @@ final readonly class PlannerStatisticsTickSweep implements MaintenanceSweepInter
         } catch (DbalException $exception) {
             $this->logger->warning('SQLite planner statistics not refreshed', ['exception' => $exception]);
 
-            return PlannerStatisticsRefreshReportModel::failed();
+            return PlannerStatisticsRefresh::Failed;
         }
 
-        return PlannerStatisticsRefreshReportModel::refreshed();
+        return PlannerStatisticsRefresh::Refreshed;
     }
 
-    public function idleReport(): PlannerStatisticsRefreshReportModel
+    public function idleReport(): PlannerStatisticsRefresh
     {
-        return PlannerStatisticsRefreshReportModel::none();
+        return PlannerStatisticsRefresh::Skipped;
     }
 
     private function fitsBefore(\DateTimeImmutable $deadline): bool

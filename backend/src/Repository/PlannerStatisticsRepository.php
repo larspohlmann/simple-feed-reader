@@ -6,7 +6,6 @@ namespace App\Repository;
 
 use Doctrine\DBAL\Connection;
 
-/** SQLite's sqlite_stat1, sampled at the analysis_limit SqliteConnectionSetupDriver sets; MySQL keeps its own. */
 final readonly class PlannerStatisticsRepository
 {
     public function __construct(private Connection $connection)
@@ -24,6 +23,7 @@ final readonly class PlannerStatisticsRepository
             return;
         }
 
+        $this->connection->executeStatement('PRAGMA analysis_limit = 400');
         $this->connection->executeStatement('ANALYZE');
     }
 }

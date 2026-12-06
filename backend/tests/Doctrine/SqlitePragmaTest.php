@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Doctrine;
 
 use App\Tests\DbTestCase;
-use Doctrine\DBAL\Driver\Connection;
-use PHPUnit\Framework\Attributes\DataProvider;
+use App\Tests\Support\PlannerProbeTable;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\Connection as DriverConnection;
+use Doctrine\DBAL\DriverManager;
 
 /**
  * The pragmas are read back from the connection the APPLICATION uses, not from
@@ -15,10 +17,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class SqlitePragmaTest extends DbTestCase
 {
-    private const string FILL_TABLE = 'WITH RECURSIVE counter(value) AS'
-        . ' (SELECT 1 UNION ALL SELECT value + 1 FROM counter WHERE value < 100)'
-        . ' INSERT INTO item (feed) SELECT value % 7 FROM counter';
-
     private string $databaseFile;
 
     protected function setUp(): void
@@ -48,83 +46,46 @@ final class SqlitePragmaTest extends DbTestCase
         self::assertSame('wal', strtolower($this->pragma('journal_mode')));
     }
 
-    public function testStatisticsSampleABoundedNumberOfRowsPerIndex(): void
+    public function testTheFirstOpenOfADatabaseWithoutStatisticsGathersThem(): void
     {
-        self::assertSame('400', $this->pragma('analysis_limit'));
+        $fixture = $this->createFilledProbeDatabase();
+
+        $this->open();
+
+        self::assertSame(['100 15'], PlannerProbeTable::readStatistics($fixture));
     }
 
-    public function testTheStatisticsRefreshGivesBackTheBusyTimeout(): void
+    public function testAWriterHoldingTheLockDoesNotFailOrStallTheOpen(): void
     {
-        self::assertSame('60000', $this->pragma('busy_timeout'));
-    }
-
-    public function testOpeningAConnectionGathersPlannerStatistics(): void
-    {
-        $database = $this->createIndexedTable();
-        $this->fillTable($database);
-
-        self::assertSame([['tbl' => 'item', 'idx' => 'idx_item_feed']], $this->readStatistics($this->open()));
-    }
-
-    public function testStatisticsTakenWhileTheTablesWereEmptyAreGatheredAgain(): void
-    {
-        $database = $this->createIndexedTable();
-        $database->exec('ANALYZE');
-        $this->fillTable($database);
-
-        self::assertSame([['tbl' => 'item', 'idx' => 'idx_item_feed']], $this->readStatistics($this->open()));
-    }
-
-    /** @return iterable<string, array{string, int}> */
-    public static function lockedDatabases(): iterable
-    {
-        yield 'optimize meets the lock' => [self::FILL_TABLE, 100];
-        yield 'the fallback ANALYZE meets the lock' => ['ANALYZE', 0];
-    }
-
-    #[DataProvider('lockedDatabases')]
-    public function testAWriterHoldingTheLockDoesNotFailTheOpen(string $preparation, int $rows): void
-    {
-        $database = $this->createIndexedTable();
-        $database->exec($preparation);
-        $database->exec('BEGIN IMMEDIATE');
+        $fixture = $this->createFilledProbeDatabase();
+        $fixture->executeStatement('BEGIN IMMEDIATE');
 
         $start = hrtime(true);
         $connection = $this->open();
         $elapsedMilliseconds = (hrtime(true) - $start) / 1e6;
 
-        self::assertSame($rows, $connection->query('SELECT COUNT(*) FROM item')->fetchOne());
+        self::assertSame(100, $connection->query('SELECT COUNT(*) FROM planner_probe')->fetchOne());
         self::assertLessThan(1000, $elapsedMilliseconds);
-        $database->exec('ROLLBACK');
+        $fixture->executeStatement('ROLLBACK');
     }
 
-    private function createIndexedTable(): \PDO
+    /** Built outside the middleware, so the file has no statistics until the application opens it. */
+    private function createFilledProbeDatabase(): Connection
     {
-        $database = new \PDO('sqlite:' . $this->databaseFile);
-        $database->exec('PRAGMA journal_mode = WAL');
-        $database->exec('CREATE TABLE item (id INTEGER PRIMARY KEY, feed INTEGER NOT NULL)');
-        $database->exec('CREATE INDEX idx_item_feed ON item (feed)');
+        $fixture = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->databaseFile]);
+        $fixture->executeStatement('PRAGMA journal_mode = WAL');
+        PlannerProbeTable::create($fixture);
+        PlannerProbeTable::fill($fixture);
 
-        return $database;
+        return $fixture;
     }
 
-    private function fillTable(\PDO $database): void
-    {
-        $database->exec(self::FILL_TABLE);
-    }
-
-    private function open(): Connection
+    private function open(): DriverConnection
     {
         return $this->entityManager->getConnection()->getDriver()->connect([
             'driver' => 'pdo_sqlite',
             'path' => $this->databaseFile,
         ]);
-    }
-
-    /** @return list<array<string, mixed>> */
-    private function readStatistics(Connection $connection): array
-    {
-        return $connection->query('SELECT tbl, idx FROM sqlite_stat1')->fetchAllAssociative();
     }
 
     private function pragma(string $name): string

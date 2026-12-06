@@ -22,7 +22,6 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
     private const array PRAGMAS = [
         'PRAGMA foreign_keys = ON',
         'PRAGMA journal_mode = WAL',
-        'PRAGMA analysis_limit = 400',
     ];
 
     public function __construct(Driver $wrappedDriver, private readonly LoggerInterface $logger)
@@ -41,42 +40,37 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
         foreach (self::PRAGMAS as $pragma) {
             $connection->exec($pragma);
         }
-        $this->refreshPlannerStatistics($connection);
+        if (!$this->hasStatisticsTable($connection)) {
+            $this->gatherFirstPlannerStatistics($connection);
+        }
         $this->registerSearchFunctions($connection);
 
         return $connection;
     }
 
+    private function hasStatisticsTable(Connection $connection): bool
+    {
+        return $connection->query("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'")->fetchOne() !== false;
+    }
+
     /**
-     * Without sqlite_stat1 the planner guesses, and the Viewed list takes minutes. Analyzing needs the write lock, so
-     * it never waits for a writer and never fails the open; the next open retries.
+     * Without sqlite_stat1 the planner guesses, and the Viewed list takes minutes; the daily refresh keeps it fresh
+     * from then on. Analyzing needs the write lock, so it never waits for a writer and never fails the open.
      */
-    private function refreshPlannerStatistics(Connection $connection): void
+    private function gatherFirstPlannerStatistics(Connection $connection): void
     {
         $busyTimeout = filter_var($connection->query('PRAGMA busy_timeout')->fetchOne(), FILTER_VALIDATE_INT);
         $connection->exec('PRAGMA busy_timeout = 0');
         try {
-            $connection->exec('PRAGMA optimize = 0x10002');
-            if (!$this->hasStatistics($connection)) {
-                $connection->exec('ANALYZE');
-            }
+            $connection->exec('PRAGMA analysis_limit = 400');
+            $connection->exec('ANALYZE');
         } catch (DriverException $exception) {
-            $this->logger->info('SQLite planner statistics not refreshed', ['exception' => $exception]);
+            $this->logger->info('SQLite planner statistics not gathered', ['exception' => $exception]);
         } finally {
             $connection->exec(sprintf('PRAGMA busy_timeout = %d', $busyTimeout));
         }
     }
 
-    /** Before 3.46 `PRAGMA optimize` analyzes only tables this connection has queried, so none at open. */
-    private function hasStatistics(Connection $connection): bool
-    {
-        $hasStatisticsTable = $connection
-            ->query("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'")
-            ->fetchOne() !== false;
-
-        return $hasStatisticsTable
-            && $connection->query('SELECT 1 FROM sqlite_stat1 LIMIT 1')->fetchOne() !== false;
-    }
 
     /**
      * NORMALIZE_WORD_BOUNDARIES is one native call because the nested-REPLACE rendering overflows the parser stack of

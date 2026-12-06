@@ -6,13 +6,15 @@ namespace App\Tests\Service\Operations\Maintenance\MaintenanceSweep;
 
 use App\Repository\PlannerStatisticsRepository;
 use App\Service\Operations\Maintenance\MaintenanceSweep\PlannerStatisticsTickSweep;
-use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefreshReportModel;
+use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefresh;
 use App\Tests\DbTestCase;
+use App\Tests\Support\PlannerProbeTable;
 use App\Tests\Support\RecordingLogger;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Doctrine\DBAL\Platforms\MySQL84Platform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LogLevel;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
@@ -36,57 +38,57 @@ final class PlannerStatisticsTickSweepTest extends DbTestCase
     public function testADueTickRetakesStatisticsTakenWhileATableWasTiny(): void
     {
         $this->skipUnlessSqlite();
-        $this->createProbeAnalyzedAtTwoRowsThenFilled();
+        $connection = $this->entityManager->getConnection();
+        PlannerProbeTable::createAnalyzedAtTwoRowsThenFilled($connection);
 
-        $report = $this->sweep($this->entityManager->getConnection())->run($this->tickDeadline());
+        $report = $this->sweep($connection)->run($this->tickDeadline());
 
-        self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $report);
-        self::assertSame(['102 15'], $this->readProbeStatistics());
+        self::assertSame(PlannerStatisticsRefresh::Refreshed, $report);
+        self::assertSame(['102 15'], PlannerProbeTable::readStatistics($connection));
     }
 
-    public function testASecondTickTheSameDayLeavesTheStatisticsAlone(): void
+    /** @return iterable<string, array{string, PlannerStatisticsRefresh}> */
+    public static function laterTicks(): iterable
+    {
+        yield 'the same day' => ['+23 hours', PlannerStatisticsRefresh::Skipped];
+        yield 'the next day' => ['+1 day +1 second', PlannerStatisticsRefresh::Refreshed];
+    }
+
+    #[DataProvider('laterTicks')]
+    public function testOneRefreshADay(string $later, PlannerStatisticsRefresh $expected): void
     {
         $this->skipUnlessSqlite();
         $sweep = $this->sweep($this->entityManager->getConnection());
         $sweep->run($this->tickDeadline());
-        $this->createProbeAnalyzedAtTwoRowsThenFilled();
-        $this->clock->modify('+23 hours');
+        $this->clock->modify($later);
 
-        $report = $sweep->run($this->tickDeadline());
-
-        self::assertEquals(PlannerStatisticsRefreshReportModel::none(), $report);
-        self::assertSame(['2 1'], $this->readProbeStatistics());
+        self::assertSame($expected, $sweep->run($this->tickDeadline()));
     }
 
-    public function testTheNextDaysTickRefreshesAgain(): void
+    /** @return iterable<string, array{int, list<PlannerStatisticsRefresh>}> */
+    public static function timeLeft(): iterable
     {
-        $this->skipUnlessSqlite();
-        $sweep = $this->sweep($this->entityManager->getConnection());
-        $sweep->run($this->tickDeadline());
-        $this->clock->modify('+1 day +1 second');
-
-        self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $sweep->run($this->tickDeadline()));
+        yield 'less than the budget leaves the day open' => [
+            4,
+            [PlannerStatisticsRefresh::Skipped, PlannerStatisticsRefresh::Refreshed],
+        ];
+        yield 'exactly the budget refreshes' => [
+            5,
+            [PlannerStatisticsRefresh::Refreshed, PlannerStatisticsRefresh::Skipped],
+        ];
     }
 
-    public function testATickWithoutTimeLeftLeavesTheRefreshForTheNextTick(): void
-    {
-        $this->skipUnlessSqlite();
-        $sweep = $this->sweep($this->entityManager->getConnection());
-
-        $tooLate = $sweep->run($this->clock->now()->modify('+4 seconds'));
-
-        self::assertEquals(PlannerStatisticsRefreshReportModel::none(), $tooLate);
-        self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $sweep->run($this->tickDeadline()));
-    }
-
-    public function testATickWithExactlyTheBudgetLeftRefreshes(): void
+    /** @param list<PlannerStatisticsRefresh> $thisTickThenAFullOne */
+    #[DataProvider('timeLeft')]
+    public function testTheRefreshStartsOnlyWithItsBudgetLeft(int $secondsLeft, array $thisTickThenAFullOne): void
     {
         $this->skipUnlessSqlite();
         $sweep = $this->sweep($this->entityManager->getConnection());
 
-        $report = $sweep->run($this->clock->now()->modify('+5 seconds'));
+        $thisTick = $sweep->run($this->clock->now()->modify(\sprintf('+%d seconds', $secondsLeft)));
+        $fullTick = $sweep->run($this->tickDeadline());
 
-        self::assertEquals(PlannerStatisticsRefreshReportModel::refreshed(), $report);
+        self::assertSame($thisTickThenAFullOne, [$thisTick, $fullTick]);
     }
 
     public function testALockedDatabaseIsLoggedReportedAndRetriedTheNextDay(): void
@@ -98,9 +100,10 @@ final class PlannerStatisticsTickSweepTest extends DbTestCase
         $this->clock->modify('+1 day +1 second');
         $nextDay = $sweep->run($this->tickDeadline());
 
-        self::assertEquals(PlannerStatisticsRefreshReportModel::failed(), $failed);
-        self::assertEquals(PlannerStatisticsRefreshReportModel::none(), $sameDay);
-        self::assertEquals(PlannerStatisticsRefreshReportModel::failed(), $nextDay);
+        self::assertSame(
+            [PlannerStatisticsRefresh::Failed, PlannerStatisticsRefresh::Skipped, PlannerStatisticsRefresh::Failed],
+            [$failed, $sameDay, $nextDay],
+        );
         self::assertSame([LogLevel::WARNING, LogLevel::WARNING], array_column($this->logger->records, 'level'));
         self::assertInstanceOf(
             LockWaitTimeoutException::class,
@@ -115,7 +118,7 @@ final class PlannerStatisticsTickSweepTest extends DbTestCase
 
         $report = $this->sweep($mySqlConnection)->run($this->tickDeadline());
 
-        self::assertEquals(PlannerStatisticsRefreshReportModel::none(), $report);
+        self::assertSame(PlannerStatisticsRefresh::Skipped, $report);
         self::assertSame([], $this->refreshedCache->getValues());
     }
 
@@ -143,26 +146,5 @@ final class PlannerStatisticsTickSweepTest extends DbTestCase
     private function tickDeadline(): \DateTimeImmutable
     {
         return $this->clock->now()->modify(\sprintf('+%d seconds', self::TICK_WINDOW_SECONDS));
-    }
-
-    private function createProbeAnalyzedAtTwoRowsThenFilled(): void
-    {
-        $connection = $this->entityManager->getConnection();
-        $connection->executeStatement('CREATE TABLE planner_probe (id INTEGER PRIMARY KEY, feed INTEGER NOT NULL)');
-        $connection->executeStatement('CREATE INDEX idx_planner_probe_feed ON planner_probe (feed)');
-        $connection->executeStatement('INSERT INTO planner_probe (feed) VALUES (1), (2)');
-        $connection->executeStatement('ANALYZE planner_probe');
-        $connection->executeStatement(
-            'WITH RECURSIVE counter(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM counter WHERE value < 100)'
-            . ' INSERT INTO planner_probe (feed) SELECT value % 7 FROM counter',
-        );
-    }
-
-    /** @return list<mixed> */
-    private function readProbeStatistics(): array
-    {
-        return $this->entityManager->getConnection()->fetchFirstColumn(
-            "SELECT stat FROM sqlite_stat1 WHERE tbl = 'planner_probe' AND idx = 'idx_planner_probe_feed'",
-        );
     }
 }

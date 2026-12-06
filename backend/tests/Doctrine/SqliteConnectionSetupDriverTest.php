@@ -10,98 +10,98 @@ use Doctrine\DBAL\Cache\ArrayResult;
 use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\PDO\Exception as PdoDriverException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 
-/**
- * Every SQLite this suite runs on is 3.46 or newer, where `PRAGMA optimize` already gathers what the fallback would,
- * so the fallback's decisions are pinned here on a scripted connection.
- */
+/** The open's statements, pinned on a scripted connection that answers the statistics-table lookup as told. */
 final class SqliteConnectionSetupDriverTest extends TestCase
 {
     private const string STATISTICS_TABLE_LOOKUP = "SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'";
-    private const string STATISTICS_ROW_LOOKUP = 'SELECT 1 FROM sqlite_stat1 LIMIT 1';
-    private const string OPTIMIZE = 'PRAGMA optimize = 0x10002';
+    private const string FIRST_STATISTICS = 'ANALYZE';
+    private const string RESTORED_BUSY_TIMEOUT = 'PRAGMA busy_timeout = 60000';
 
     /** @var list<string> */
     private array $executed = [];
 
-    /** @var array<string, list<list<mixed>>> */
-    private array $answers = [];
+    /** @var list<list<mixed>> */
+    private array $statisticsTableRows = [];
 
-    private ?\Throwable $failure = null;
-    private string $failingStatement = '';
+    private ?\Throwable $analyzeFailure = null;
     private RecordingLogger $logger;
 
     protected function setUp(): void
     {
         $this->logger = new RecordingLogger();
-        $this->answers = [
-            'PRAGMA busy_timeout' => [[60000]],
-            self::STATISTICS_TABLE_LOOKUP => [[1]],
-            self::STATISTICS_ROW_LOOKUP => [[1]],
-        ];
     }
 
-    public function testFreshStatisticsAreLeftToOptimize(): void
+    /** @return iterable<string, array{list<list<mixed>>, list<string>}> */
+    public static function statisticsTables(): iterable
     {
-        $this->open();
-
-        self::assertSame(
+        yield 'a normal open runs no statistics work' => [
+            [[1]],
+            ['PRAGMA foreign_keys = ON', 'PRAGMA journal_mode = WAL'],
+        ];
+        yield 'the first open gathers them without waiting for a writer' => [
+            [],
             [
                 'PRAGMA foreign_keys = ON',
                 'PRAGMA journal_mode = WAL',
-                'PRAGMA analysis_limit = 400',
                 'PRAGMA busy_timeout = 0',
-                self::OPTIMIZE,
-                'PRAGMA busy_timeout = 60000',
+                'PRAGMA analysis_limit = 400',
+                self::FIRST_STATISTICS,
+                self::RESTORED_BUSY_TIMEOUT,
             ],
-            $this->executed,
-        );
+        ];
     }
 
-    public function testAMissingStatisticsTableIsAnalyzed(): void
-    {
-        $this->answers[self::STATISTICS_TABLE_LOOKUP] = [];
-        $this->answers[self::STATISTICS_ROW_LOOKUP] = [];
+    /**
+     * @param list<list<mixed>> $statisticsTableRows
+     * @param list<string>      $expectedStatements
+     */
+    #[DataProvider('statisticsTables')]
+    public function testTheOpenGathersStatisticsOnlyWhenItHasNone(
+        array $statisticsTableRows,
+        array $expectedStatements,
+    ): void {
+        $this->statisticsTableRows = $statisticsTableRows;
 
         $this->open();
 
-        self::assertContains('ANALYZE', $this->executed);
+        self::assertSame($expectedStatements, $this->executed);
     }
 
-    public function testAnEmptyStatisticsTableIsAnalyzed(): void
+    /** @return iterable<string, array{\Throwable, list<string>}> */
+    public static function failedAnalyses(): iterable
     {
-        $this->answers[self::STATISTICS_ROW_LOOKUP] = [];
-
-        $this->open();
-
-        self::assertContains('ANALYZE', $this->executed);
+        yield 'a locked or read-only database is logged and the open goes on' => [
+            PdoDriverException::new(new \PDOException('database is locked')),
+            [LogLevel::INFO],
+        ];
+        yield 'any other failure reaches the caller' => [new \LogicException('not a driver failure'), []];
     }
 
-    public function testALockedDatabaseIsLoggedAndGetsItsBusyTimeoutBack(): void
+    /** @param list<string> $expectedLogLevels */
+    #[DataProvider('failedAnalyses')]
+    public function testAFailedAnalyzeGivesTheBusyTimeoutBack(\Throwable $failure, array $expectedLogLevels): void
     {
-        $this->failingStatement = self::OPTIMIZE;
-        $this->failure = PdoDriverException::new(new \PDOException('database is locked'));
-
-        $this->open();
-
-        self::assertSame([LogLevel::INFO], array_column($this->logger->records, 'level'));
-        self::assertSame($this->failure, $this->logger->records[0]['context']['exception'] ?? null);
-        self::assertSame('PRAGMA busy_timeout = 60000', array_last($this->executed));
-    }
-
-    public function testAnUnexpectedFailureStillGivesTheBusyTimeoutBack(): void
-    {
-        $this->failingStatement = self::OPTIMIZE;
-        $this->failure = new \LogicException('not a driver failure');
+        $this->analyzeFailure = $failure;
 
         try {
             $this->open();
-            self::fail('The unexpected failure must reach the caller.');
         } catch (\LogicException) {
-            self::assertSame('PRAGMA busy_timeout = 60000', array_last($this->executed));
+            self::assertInstanceOf(\LogicException::class, $failure);
         }
+
+        self::assertSame(self::RESTORED_BUSY_TIMEOUT, array_last($this->executed));
+        self::assertSame($expectedLogLevels, array_column($this->logger->records, 'level'));
+        self::assertSame(
+            array_fill(0, count($expectedLogLevels), $failure),
+            array_map(
+                static fn (array $record): mixed => $record['context']['exception'] ?? null,
+                $this->logger->records,
+            ),
+        );
     }
 
     private function open(): void
@@ -109,7 +109,10 @@ final class SqliteConnectionSetupDriverTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('exec')->willReturnCallback($this->recordStatement(...));
         $connection->method('query')->willReturnCallback(
-            fn (string $sql): ArrayResult => new ArrayResult(['value'], $this->answers[$sql] ?? []),
+            fn (string $sql): ArrayResult => new ArrayResult(
+                ['value'],
+                $sql === self::STATISTICS_TABLE_LOOKUP ? $this->statisticsTableRows : [[60000]],
+            ),
         );
         $wrappedDriver = $this->createStub(Driver::class);
         $wrappedDriver->method('connect')->willReturn($connection);
@@ -120,8 +123,8 @@ final class SqliteConnectionSetupDriverTest extends TestCase
     private function recordStatement(string $sql): int
     {
         $this->executed[] = $sql;
-        if ($sql === $this->failingStatement && $this->failure !== null) {
-            throw $this->failure;
+        if ($sql === self::FIRST_STATISTICS && $this->analyzeFailure !== null) {
+            throw $this->analyzeFailure;
         }
 
         return 0;

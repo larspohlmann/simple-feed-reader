@@ -21,7 +21,7 @@ use App\Service\Library\Search\Membership\Model\SavedSearchMembershipSweepReport
 use App\Service\Operations\Logging\Loki\Model\LokiSpoolReportModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceSweepsModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceTickReportModel;
-use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefreshReportModel;
+use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefresh;
 use App\Service\Outbound\Image\Model\ImageVerificationReportModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestSweepReportModel;
 use App\Service\Social\Bluesky\Model\HiddenProfileSwitchReportModel;
@@ -77,7 +77,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                     ),
                 ]),
                 'yourStreamWords' => new YourStreamWordSweepReportModel(4, 2, 1, 1),
-                'plannerStatistics' => PlannerStatisticsRefreshReportModel::failed(),
+                'plannerStatistics' => PlannerStatisticsRefresh::Failed,
             ]),
             new LokiSpoolReportModel(14, 15),
         );
