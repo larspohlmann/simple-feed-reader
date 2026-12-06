@@ -92,6 +92,27 @@ abstract class PerfTestCase extends KernelTestCase
         $this->failOnFindings($scenario, [...$violations, ...$this->compareWithBaseline($scenario, $entries)]);
     }
 
+    protected function assertScenario(ScenarioKind $kind, callable $scenario): void
+    {
+        $statements = $this->captureStatements($scenario);
+
+        self::assertNotSame([], $statements);
+        $this->assertPlans($this->scenarioName(), $kind, $statements);
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $class
+     * @return T
+     */
+    protected function service(string $class): object
+    {
+        $service = self::getContainer()->get($class);
+        self::assertInstanceOf($class, $service);
+
+        return $service;
+    }
+
     protected function mainUser(): User
     {
         $user = $this->entityManager()->find(User::class, PerfDataset::MAIN_USER_ID);

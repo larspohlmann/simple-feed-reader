@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Scenario;
 
+use App\Enum\SocialNetwork;
 use Doctrine\DBAL\Connection;
 
 /** Finds the rows a scenario aims at in the seeded dataset, so no scenario hard-codes an id. */
@@ -58,6 +59,53 @@ final readonly class SeededIds
             ['userId' => $userId],
             'a trending story',
         );
+    }
+
+    public function findBusiestNetwork(int $userId): SocialNetwork
+    {
+        $network = $this->connection->fetchOne(
+            'SELECT feed.network FROM subscription JOIN feed ON feed.id = subscription.feed_id'
+            . ' WHERE subscription.user_id = :userId AND feed.network IS NOT NULL'
+            . ' GROUP BY feed.network ORDER BY COUNT(*) DESC, feed.network LIMIT 1',
+            ['userId' => $userId],
+        );
+
+        return is_string($network)
+            ? SocialNetwork::from($network)
+            : throw new \LogicException('The dataset holds no network feed subscribed by user ' . $userId . '.');
+    }
+
+    public function findSubscribedEntryTitle(int $userId): string
+    {
+        $title = $this->connection->fetchOne(
+            'SELECT entry.title FROM entry JOIN subscription ON subscription.feed_id = entry.feed_id'
+            . ' WHERE subscription.user_id = :userId AND entry.title IS NOT NULL AND CHAR_LENGTH(entry.title) >= 3'
+            . ' ORDER BY entry.id LIMIT 1',
+            ['userId' => $userId],
+        );
+
+        return is_string($title)
+            ? $title
+            : throw new \LogicException('The dataset holds no titled entry subscribed by user ' . $userId . '.');
+    }
+
+    /** @return list<int> */
+    public function findUnreadEntryIds(int $userId, int $count): array
+    {
+        $ids = array_map(self::toId(...), $this->connection->fetchFirstColumn(
+            'SELECT entry.id FROM entry JOIN subscription ON subscription.feed_id = entry.feed_id'
+            . ' LEFT JOIN entry_state ON entry_state.entry_id = entry.id AND entry_state.user_id = :userId'
+            . ' WHERE subscription.user_id = :userId AND entry_state.entry_id IS NULL'
+            . ' ORDER BY entry.id LIMIT ' . $count,
+            ['userId' => $userId],
+        ));
+        if (count($ids) < $count) {
+            throw new \LogicException(
+                'The dataset holds fewer than ' . $count . ' unread entries for user ' . $userId . '.',
+            );
+        }
+
+        return $ids;
     }
 
     /** @param array<string, int> $parameters */

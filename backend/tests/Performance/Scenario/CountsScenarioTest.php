@@ -12,8 +12,7 @@ final class CountsScenarioTest extends PerfTestCase
 {
     public function testCountsPoll(): void
     {
-        $tallies = self::getContainer()->get(SurfaceTallies::class);
-        self::assertInstanceOf(SurfaceTallies::class, $tallies);
+        $tallies = $this->service(SurfaceTallies::class);
         $user = $this->mainUser();
 
         $statements = $this->captureStatements(

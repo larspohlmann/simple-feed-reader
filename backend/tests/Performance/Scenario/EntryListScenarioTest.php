@@ -6,7 +6,6 @@ namespace App\Tests\Performance\Scenario;
 
 use App\Enum\EntryView;
 use App\Enum\FeedGroup;
-use App\Enum\SocialNetwork;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
@@ -55,9 +54,9 @@ final class EntryListScenarioTest extends PerfTestCase
 
     public function testListNetwork(): void
     {
-        $this->assertList(
-            new EntryQuery($this->mainUserId(), networkScope: NetworkScope::whole(SocialNetwork::Bluesky)),
-        );
+        $network = $this->seededIds()->findBusiestNetwork($this->mainUserId());
+
+        $this->assertList(new EntryQuery($this->mainUserId(), networkScope: NetworkScope::whole($network)));
     }
 
     public function testListUnread(): void
@@ -89,28 +88,19 @@ final class EntryListScenarioTest extends PerfTestCase
     {
         $query = new EntryQuery($this->mainUserId())->requireMutedListing();
 
-        $statements = $this->captureStatements(fn () => $this->entries()->listMutedForUser($query));
-
-        self::assertNotSame([], $statements);
-        $this->assertPlans($this->scenarioName(), ScenarioKind::Request, $statements);
+        $this->assertScenario(ScenarioKind::Request, fn () => $this->entries()->listMutedForUser($query));
     }
 
     public function testCountLiked(): void
     {
         $userId = $this->mainUserId();
 
-        $statements = $this->captureStatements(fn () => $this->entries()->countLikedForUser($userId));
-
-        self::assertNotSame([], $statements);
-        $this->assertPlans($this->scenarioName(), ScenarioKind::Request, $statements);
+        $this->assertScenario(ScenarioKind::Request, fn () => $this->entries()->countLikedForUser($userId));
     }
 
     private function assertList(EntryQuery $query): void
     {
-        $statements = $this->captureStatements(fn () => $this->entries()->listForUser($query));
-
-        self::assertNotSame([], $statements);
-        $this->assertPlans($this->scenarioName(), ScenarioKind::Request, $statements);
+        $this->assertScenario(ScenarioKind::Request, fn () => $this->entries()->listForUser($query));
     }
 
     private function mainUserId(): int
@@ -120,9 +110,6 @@ final class EntryListScenarioTest extends PerfTestCase
 
     private function entries(): EntryListRepository
     {
-        $entries = self::getContainer()->get(EntryListRepository::class);
-        self::assertInstanceOf(EntryListRepository::class, $entries);
-
-        return $entries;
+        return $this->service(EntryListRepository::class);
     }
 }

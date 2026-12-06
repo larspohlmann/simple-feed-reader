@@ -13,36 +13,25 @@ final class ActivityScenarioTest extends PerfTestCase
 {
     public function testReadingActivity(): void
     {
-        $counter = self::getContainer()->get(ReadingActivityCounter::class);
-        self::assertInstanceOf(ReadingActivityCounter::class, $counter);
+        $counter = $this->service(ReadingActivityCounter::class);
         $user = $this->mainUser();
 
-        $this->assertScenario(static fn () => $counter->activity($user));
+        $this->assertScenario(ScenarioKind::Request, static fn () => $counter->activity($user));
     }
 
     public function testLabelTallies(): void
     {
-        $labels = self::getContainer()->get(LabelRepository::class);
-        self::assertInstanceOf(LabelRepository::class, $labels);
+        $labels = $this->service(LabelRepository::class);
         $userId = $this->mainUser()->requireId();
 
-        $this->assertScenario(static fn () => $labels->countTalliesForUser($userId));
+        $this->assertScenario(ScenarioKind::Request, static fn () => $labels->countTalliesForUser($userId));
     }
 
     public function testRecommendationSummary(): void
     {
-        $provider = self::getContainer()->get(RecommendationForYouSummaryProvider::class);
-        self::assertInstanceOf(RecommendationForYouSummaryProvider::class, $provider);
+        $provider = $this->service(RecommendationForYouSummaryProvider::class);
         $user = $this->mainUser();
 
-        $this->assertScenario(static fn () => $provider->forUser($user));
-    }
-
-    private function assertScenario(callable $scenario): void
-    {
-        $statements = $this->captureStatements($scenario);
-
-        self::assertNotSame([], $statements);
-        $this->assertPlans($this->scenarioName(), ScenarioKind::Request, $statements);
+        $this->assertScenario(ScenarioKind::Request, static fn () => $provider->forUser($user));
     }
 }

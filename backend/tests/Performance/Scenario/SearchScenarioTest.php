@@ -18,18 +18,18 @@ final class SearchScenarioTest extends PerfTestCase
 
     public function testSearchRarePhrase(): void
     {
-        $this->assertSearch('"Photography 1130"');
+        $title = $this->seededIds()->findSubscribedEntryTitle($this->mainUser()->requireId());
+
+        $this->assertSearch('"' . $title . '"');
     }
 
     private function assertSearch(string $input): void
     {
-        $search = self::getContainer()->get(LikeEntrySearch::class);
-        self::assertInstanceOf(LikeEntrySearch::class, $search);
+        $search = $this->service(LikeEntrySearch::class);
         $query = new EntrySearchQuery($this->mainUser()->requireId(), SearchTermsModel::fromInput($input));
 
-        $statements = $this->captureStatements(static fn () => $search->search($query));
-
-        self::assertNotSame([], $statements);
-        $this->assertPlans($this->scenarioName(), ScenarioKind::Request, $statements);
+        $this->assertScenario(ScenarioKind::Request, function () use ($search, $query, $input): void {
+            self::assertNotSame([], $search->search($query)->rows, 'The search for ' . $input . ' matched no row.');
+        });
     }
 }
