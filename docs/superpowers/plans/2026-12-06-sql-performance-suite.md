@@ -26,7 +26,8 @@ MySQL 8.4 (Docker, published on `127.0.0.1:33306`).
 - Large tables (hard rule 1): `entry`, `entry_state`, `entry_category`, `subscription_day`,
   `trending_story_entry`, `saved_search_entry`, `link_card`, `shared_link`, `canonical_item`.
 - Hard rule 1: no `access_type: ALL` on a large table, any scenario. Hard rule 2: no `using_filesort` and no
-  `using_temporary_table` in a **request** scenario's statement that reads `entry`.
+  `using_temporary_table` in a **request** scenario's statement that reads `entry` when MySQL estimates more than
+  10,000 rows going into the sort or temporary table (Lars, 2026-12-06).
 - Baseline: a changed key or access type fails; estimated rows above **2×** baseline fails; a new fingerprint
   fails; a baselined fingerprint not emitted fails (stale).
 - Allow-list entries cite `#2755` and a reason; no new issues are opened for findings.

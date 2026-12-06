@@ -88,7 +88,10 @@ from the call stack):
    - no `access_type: ALL` (full scan) on a large table — `entry`, `entry_state`, `entry_category`,
      `subscription_day`, `trending_story_entry`, `saved_search_entry`, `link_card`, `shared_link`,
      `canonical_item` — in any scenario;
-   - no `using_filesort` / `using_temporary_table` on a request scenario's statement that touches `entry`.
+   - no `using_filesort` / `using_temporary_table` on a request scenario's statement that touches `entry` when
+     MySQL estimates more than 10,000 rows going into the sort or temporary table (Lars, 2026-12-06: a sort over
+     a bounded per-user set — a page, a story, the user's mutes or saved-search members — passes; a sort over
+     entry volume fails; the baseline still catches a plan change on any of them).
    - Exceptions live in one allow-list in the suite, each with its reason and issue number. Background
      statements that legitimately scan (e.g. `feedIdsOverCap` grouping all roots) go there.
 2. **Plan snapshot**: a committed baseline (JSON, one entry per fingerprint) records per table in the
@@ -169,6 +172,13 @@ before/after `EXPLAIN` (and `EXPLAIN ANALYZE` time on the dev database, informat
 body and the PR. The allow-list is only for a scan that is inherent to the job (e.g. a background
 grouping over all roots) and cites #2755 with the reason; no new issues are opened for findings.
 Every optimisation keeps the results identical: the existing functional tests must stay green.
+
+## Findings rulings (Lars, 2026-12-06)
+
+- Hard rule 2 carries the 10,000-row threshold above.
+- Reading activity: besides the covering index, `LiveDayCounter` counts live only the subscription/day pairs that
+  lack stored history (usually today), not the whole window for every subscription; functional tests prove the
+  activity numbers are unchanged.
 
 ## Calls made (builder check)
 
