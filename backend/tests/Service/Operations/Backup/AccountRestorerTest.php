@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\Category;
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
 use App\Entity\EntryLabel;
@@ -786,6 +787,144 @@ final class AccountRestorerTest extends DbTestCase
             'SELECT entry.title FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id WHERE muted.user_id = ?',
             [$user->requireId()],
         ));
+    }
+
+    public function testACategoryTermRoundTripsAndRematchesARestoredEntry(): void
+    {
+        $user = $this->userFactory->create('muted-category-round-trip@example.com');
+        $feed = $this->persistFeed();
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $entry = $this->persistEntry($feed, 'Tagged');
+        $this->persistCategories($entry, 'Sponsored', 'News');
+        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Category, 'sponsored'));
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+
+        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
+        foreach ($entryParts as $entryPart) {
+            $this->entryPartRestorer()->load($this->reload($user), $entryPart);
+        }
+
+        $this->entityManager->clear();
+        self::assertSame(['Sponsored', 'News'], $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT link.label FROM entry_category link JOIN entry ON entry.id = link.entry_id'
+            . ' WHERE entry.title = ? ORDER BY link.position',
+            ['Tagged'],
+        ));
+        self::assertSame(['Tagged'], $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT entry.title FROM muted_entry muted JOIN entry ON entry.id = muted.entry_id WHERE muted.user_id = ?',
+            [$user->requireId()],
+        ));
+    }
+
+    public function testAnExistingEntryKeepsItsOwnCategories(): void
+    {
+        $user = $this->userFactory->create('existing-categories@example.com');
+        $feed = $this->persistFeed();
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $entry = $this->persistEntry($feed, 'Local entry');
+        $this->persistCategories($entry, 'Sponsored');
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->entityManager->getConnection()->executeStatement('DELETE FROM entry_category');
+        $managed = $this->entityManager->find(Entry::class, $entry->requireId());
+        self::assertInstanceOf(Entry::class, $managed);
+        $this->persistCategories($managed, 'Local');
+
+        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
+        foreach ($entryParts as $entryPart) {
+            $this->entryPartRestorer()->load($this->reload($user), $entryPart);
+        }
+
+        $this->entityManager->clear();
+        self::assertSame(['Local'], $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT label FROM entry_category WHERE entry_id = ?',
+            [$entry->requireId()],
+        ));
+    }
+
+    public function testALineWithoutCategoriesRestoresNone(): void
+    {
+        $user = $this->userFactory->create('no-categories@example.com');
+        $feed = $this->persistFeed();
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $entry = $this->persistEntry($feed, 'Bare');
+        $this->persistCategories($entry, 'Sponsored');
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+
+        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
+        foreach ($entryParts as $entryPart) {
+            $this->entryPartRestorer()->load($this->reload($user), $this->withoutEntryCategories($entryPart));
+        }
+
+        $this->entityManager->clear();
+        self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM entry WHERE title = ?', ['Bare']));
+        self::assertSame(0, $this->scalarInt('SELECT COUNT(*) FROM entry_category'));
+    }
+
+    public function testRestoredCategoriesAreNormalisedLikeIngest(): void
+    {
+        $user = $this->userFactory->create('normalised-categories@example.com');
+        $feed = $this->persistFeed();
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $this->persistEntry($feed, 'Many');
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+        $this->entityManager->persist(new Category('sponsored', ''));
+        $this->entityManager->flush();
+        $labels = ['Sponsored', ' sponsored '];
+        for ($index = 0; $index < 30; ++$index) {
+            $labels[] = 'Topic ' . $index;
+        }
+
+        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
+        foreach ($entryParts as $entryPart) {
+            $this->entryPartRestorer()->load($this->reload($user), $this->withEntryCategories($entryPart, $labels));
+        }
+
+        $this->entityManager->clear();
+        self::assertSame(30, $this->scalarInt('SELECT COUNT(*) FROM entry_category'));
+        self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM category WHERE canonical_key = ?', ['sponsored']));
+    }
+
+    private function withoutEntryCategories(string $gzip): string
+    {
+        return $this->withEntryLinesEdited($gzip, static function (array $line): array {
+            unset($line['categories']);
+
+            return $line;
+        });
+    }
+
+    /** @param list<string> $labels */
+    private function withEntryCategories(string $gzip, array $labels): string
+    {
+        return $this->withEntryLinesEdited($gzip, static function (array $line) use ($labels): array {
+            $line['categories'] = array_map(
+                static fn (string $label): array => ['label' => $label, 'scheme' => null],
+                $labels,
+            );
+
+            return $line;
+        });
+    }
+
+    /** @param callable(array<string, mixed>): array<string, mixed> $edit */
+    private function withEntryLinesEdited(string $gzip, callable $edit): string
+    {
+        $lines = [];
+        foreach ($this->decodedLinesOf($gzip) as $decoded) {
+            if ('entry' === ($decoded['kind'] ?? null)) {
+                $decoded = $edit($decoded);
+            }
+            $lines[] = json_encode($decoded, \JSON_THROW_ON_ERROR);
+        }
+
+        return (string) gzencode(implode("\n", $lines) . "\n");
     }
 
     public function testAFavoritesLabelsSurviveTheRestoreWithoutDuplicatingTheDefaultLabel(): void

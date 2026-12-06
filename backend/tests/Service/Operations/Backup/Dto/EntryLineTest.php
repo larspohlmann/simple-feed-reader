@@ -219,6 +219,15 @@ final class EntryLineTest extends TestCase
         self::assertEquals([new ParsedCategoryModel('Ok', null)], $line->categories);
     }
 
+    public function testCategoriesThatAreNotAListReadAsNone(): void
+    {
+        self::assertSame([], EntryLine::fromLine($this->baseLine() + ['categories' => 'x'])->categories);
+        self::assertSame(
+            [],
+            EntryLine::fromLine($this->baseLine() + ['categories' => ['label' => 'Ok', 'scheme' => null]])->categories,
+        );
+    }
+
     public function testAnOlderFileWithoutLinkCardsReadsAsNone(): void
     {
         self::assertSame([], EntryLine::fromLine($this->baseLine())->linkCards);
