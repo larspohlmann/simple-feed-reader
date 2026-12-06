@@ -30,7 +30,10 @@ update=0
 for argument in "$@"; do
   case "$argument" in
     --force) force=1 ;;
-    --update) update=1 ;;
+    --update)
+      update=1
+      force=1
+      ;;
     *)
       echo "Usage: bin/perf.sh [--force] [--update]" >&2
       exit 2
@@ -38,21 +41,29 @@ for argument in "$@"; do
   esac
 done
 
-changed_files() {
-  git -C "$REPO_ROOT" diff --name-only "$DIFF_BASE...HEAD"
-  git -C "$REPO_ROOT" diff --name-only HEAD
-  git -C "$REPO_ROOT" ls-files --others --exclude-standard
+assert_diff_base_exists() {
+  if ! git -C "$REPO_ROOT" rev-parse --verify --quiet "$DIFF_BASE^{commit}" > /dev/null; then
+    echo "composer perf: diff base '$DIFF_BASE' does not resolve — run: git fetch origin develop (or set PERF_DIFF_BASE, or use --force)." >&2
+    exit 1
+  fi
+}
+
+list_changed_files() {
+  git -c core.quotePath=false -C "$REPO_ROOT" diff --no-renames --name-only "$DIFF_BASE...HEAD"
+  git -c core.quotePath=false -C "$REPO_ROOT" diff --no-renames --name-only HEAD
+  git -c core.quotePath=false -C "$REPO_ROOT" ls-files --others --exclude-standard
 }
 
 touches_query_bearing_file() {
-  local file skip
+  local changed file skip
+  changed="$(list_changed_files)"
   while IFS= read -r file; do
     for skip in "${SKIP_PATHS[@]}"; do
       if [[ "$file" == "$skip"* ]]; then
         return 0
       fi
     done
-  done < <(changed_files)
+  done <<< "$changed"
   return 1
 }
 
@@ -83,6 +94,9 @@ assert_mysql_reachable() {
   ' 2>/dev/null
 }
 
+if [ "$force" -eq 0 ]; then
+  assert_diff_base_exists
+fi
 if [ "$force" -eq 0 ] && ! touches_query_bearing_file; then
   echo "composer perf: no query-bearing file changed since $DIFF_BASE — skipped (use --force to run)."
   exit 0
@@ -95,6 +109,7 @@ if ! assert_mysql_reachable "$DATABASE_URL"; then
 fi
 
 cd "$BACKEND_DIR"
+unset PERF_UPDATE_BASELINE
 if [ "$update" -eq 1 ]; then
   export PERF_UPDATE_BASELINE=1
 fi
