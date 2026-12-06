@@ -11,12 +11,12 @@ final readonly class PlanFixtures
         return (new PlanReader())->parsePlan(self::json($name), self::sql($name));
     }
 
-    public static function json(string $name): string
+    private static function json(string $name): string
     {
         return self::read($name . '.json');
     }
 
-    public static function sql(string $name): string
+    private static function sql(string $name): string
     {
         return trim(self::read($name . '.sql'));
     }
