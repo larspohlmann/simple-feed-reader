@@ -1006,6 +1006,80 @@ final class EntryListTest extends DbTestCase
         self::assertSame([$ownEntry->getId()], array_map(static fn ($row) => $row->entry->getId(), $rows));
     }
 
+    #[DataProvider('chronologicalViewsInBothOrders')]
+    public function testOneSubscriptionPagesThroughItsRootsAcrossATiedDate(EntryView $view, ListOrder $order): void
+    {
+        [$otherFeed] = $this->secondSubscription('https://other.example.com/feed.xml');
+        $this->entryAt('first', '2026-07-01T00:00:00Z', '2026-07-10T00:00:00Z');
+        $this->entryIn($otherFeed, 'elsewhere', '2026-07-11T00:00:00Z');
+        $this->entryAt('tied-first', '2026-07-01T00:00:00Z', '2026-07-12T00:00:00Z');
+        $this->entryAt('tied-second', '2026-07-01T00:00:00Z', '2026-07-12T00:00:00Z');
+        $last = $this->entryAt('last', '2026-07-01T00:00:00Z', '2026-07-14T00:00:00Z');
+        $this->entryAt('reply', '2026-07-01T00:00:00Z', '2026-07-13T00:00:00Z')->setParent($last);
+        $this->entityManager->flush();
+
+        $oldestFirst = ['first', 'tied-first', 'tied-second', 'last'];
+        self::assertSame(
+            $order === ListOrder::NewestFirst ? array_reverse($oldestFirst) : $oldestFirst,
+            $this->guids($this->allSubscriptionPages($view, $order)),
+        );
+    }
+
+    #[DataProvider('chronologicalViewsInBothOrders')]
+    public function testOneSubscriptionsChronologicalPageWalksTheFeedRootIndex(EntryView $view, ListOrder $order): void
+    {
+        $this->entry('a', '2026-07-10T00:00:00Z');
+
+        $queries = $this->recordedList(
+            $this->repository(),
+            new EntryQuery(
+                $this->user->requireId(),
+                $view,
+                subscriptionId: $this->subscription->getId(),
+                order: $order,
+            ),
+        )['queries'];
+
+        self::assertCount(1, $queries);
+        self::assertMatchesRegularExpression('#^SELECT /\*\+ INDEX\(e\d+_ idx_entry_feed_root\) \*/ #', $queries[0]);
+    }
+
+    public function testOneSubscriptionsStateDrivenViewStaysUnhinted(): void
+    {
+        $queries = $this->recordedList(
+            $this->repository(),
+            new EntryQuery(
+                $this->user->requireId(),
+                EntryView::Favorites,
+                subscriptionId: $this->subscription->getId(),
+            ),
+        )['queries'];
+
+        self::assertSame([], array_filter($queries, static fn (string $sql): bool => str_contains($sql, '/*+')));
+    }
+
+    /** @return list<EntryListRow> every page of the subscription's list, two rows at a time */
+    private function allSubscriptionPages(EntryView $view, ListOrder $order): array
+    {
+        $rows = [];
+        $cursor = null;
+        do {
+            $page = $this->repository()->listForUser(new EntryQuery(
+                $this->user->requireId(),
+                $view,
+                subscriptionId: $this->subscription->getId(),
+                cursor: $cursor,
+                limit: 2,
+                order: $order,
+            ));
+            $rows = [...$rows, ...$page];
+            $lastRow = array_last($page);
+            $cursor = $lastRow === null ? null : $this->cursorAfter($lastRow);
+        } while (\count($page) === 2);
+
+        return $rows;
+    }
+
     public function testExcludesFeedsTheUserDoesNotSubscribeTo(): void
     {
         $strangerFeed = new Feed('https://stranger.example.com/feed.xml');

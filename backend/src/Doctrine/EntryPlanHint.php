@@ -19,19 +19,25 @@ enum EntryPlanHint
     /** Forces idx_entry_article_hash for the share lookup; unhinted, a full page drives from the whole stream (#2698). */
     case ArticleShareLookup;
 
+    /** Forces idx_entry_feed_root for one subscription's page; unhinted, MySQL intersects feed_id and parent_id. */
+    case FeedRootWalk;
+
     public const string URL_HASH_INDEX_NAME = 'idx_entry_url_hash';
 
     public const string ARTICLE_HASH_INDEX_NAME = 'idx_entry_article_hash';
 
+    public const string FEED_ROOT_INDEX_NAME = 'idx_entry_feed_root';
+
     public function optimizerHint(string $entryAlias): string
     {
         $joinPrefix = 'JOIN_PREFIX(' . $entryAlias . ')';
-        $forceIndex = static fn (string $index): string => $joinPrefix . ' INDEX(' . $entryAlias . ' ' . $index . ')';
+        $forceIndex = static fn (string $indexName): string => 'INDEX(' . $entryAlias . ' ' . $indexName . ')';
 
         return match ($this) {
             self::DateOrderedWalk => $joinPrefix,
-            self::DuplicateLookup => $forceIndex(self::URL_HASH_INDEX_NAME),
-            self::ArticleShareLookup => $forceIndex(self::ARTICLE_HASH_INDEX_NAME),
+            self::DuplicateLookup => $joinPrefix . ' ' . $forceIndex(self::URL_HASH_INDEX_NAME),
+            self::ArticleShareLookup => $joinPrefix . ' ' . $forceIndex(self::ARTICLE_HASH_INDEX_NAME),
+            self::FeedRootWalk => $forceIndex(self::FEED_ROOT_INDEX_NAME),
         };
     }
 }

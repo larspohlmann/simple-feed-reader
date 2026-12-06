@@ -11,8 +11,9 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * Runs a fan-in page; a chronological fan-in is walked hinted inside a window. A short window falls back unhinted,
- * except an all/unread scope beyond the window, which first tries a wider window or, too big to sort, the full walk.
+ * Runs a list page; one subscription's chronological page walks its feed's root index, a chronological fan-in is
+ * walked hinted inside a window. A short window falls back unhinted, except an all/unread scope beyond the window,
+ * which first tries a wider window or, too big to sort, the full walk.
  */
 final readonly class DateOrderedPage
 {
@@ -32,6 +33,9 @@ final readonly class DateOrderedPage
      */
     public function rows(EntryQuery $query, DateOrderedQueries $queries): array
     {
+        if ($query->isDateOrderedSubscription()) {
+            return $this->hintedResult(($queries->page)(), EntryPlanHint::FeedRootWalk);
+        }
         if (!$query->isDateOrderedFanIn()) {
             return $this->plainResult(($queries->page)());
         }
@@ -128,10 +132,10 @@ final readonly class DateOrderedPage
     /**
      * @return list<array<array-key, mixed>>
      */
-    private function hintedResult(QueryBuilder $qb): array
+    private function hintedResult(QueryBuilder $qb, EntryPlanHint $planHint = EntryPlanHint::DateOrderedWalk): array
     {
         $query = $qb->getQuery();
-        EntryPlanHintWalker::apply($query, EntryPlanHint::DateOrderedWalk);
+        EntryPlanHintWalker::apply($query, $planHint);
 
         /** @var list<array<array-key, mixed>> $rows */
         $rows = $query->getResult();

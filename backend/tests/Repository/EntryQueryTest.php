@@ -84,6 +84,20 @@ final class EntryQueryTest extends TestCase
         self::assertFalse((new EntryQuery(1, EntryView::Unread, subscriptionId: 5))->isDateOrderedFanIn());
     }
 
+    public function testASingleSubscriptionsChronologicalViewIsDateOrdered(): void
+    {
+        self::assertTrue((new EntryQuery(1, EntryView::All, subscriptionId: 5))->isDateOrderedSubscription());
+        self::assertTrue((new EntryQuery(1, EntryView::Unread, subscriptionId: 5))->isDateOrderedSubscription());
+    }
+
+    public function testOnlyOneSubscriptionsChronologicalViewIsADateOrderedSubscription(): void
+    {
+        self::assertFalse((new EntryQuery(1, EntryView::All))->isDateOrderedSubscription());
+        self::assertFalse((new EntryQuery(1, EntryView::All, tagId: 3))->isDateOrderedSubscription());
+        self::assertFalse((new EntryQuery(1, EntryView::Favorites, subscriptionId: 5))->isDateOrderedSubscription());
+        self::assertFalse((new EntryQuery(1, EntryView::Liked, subscriptionId: 5))->isDateOrderedSubscription());
+    }
+
     public function testStateDrivenViewsNeverFanIn(): void
     {
         foreach ([EntryView::Favorites, EntryView::Kept, EntryView::Viewed] as $view) {

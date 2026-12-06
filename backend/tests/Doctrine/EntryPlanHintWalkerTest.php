@@ -31,6 +31,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         yield 'date-ordered walk' => [EntryPlanHint::DateOrderedWalk];
         yield 'duplicate lookup' => [EntryPlanHint::DuplicateLookup];
         yield 'article share lookup' => [EntryPlanHint::ArticleShareLookup];
+        yield 'feed root walk' => [EntryPlanHint::FeedRootWalk];
     }
 
     /**
@@ -51,6 +52,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
             EntryPlanHint::ArticleShareLookup,
             'JOIN_PREFIX(%1$s) INDEX(%1$s idx_entry_article_hash)',
         ];
+        yield 'feed root walk' => [EntryPlanHint::FeedRootWalk, 'INDEX(%1$s idx_entry_feed_root)'];
     }
 
     #[DataProvider('planHintComments')]
@@ -76,7 +78,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         $sql = $this->hintedCollapseQuery($planHint)->getSQL();
         self::assertIsString($sql);
 
-        self::assertSame(1, substr_count($sql, 'JOIN_PREFIX'));
+        self::assertSame(1, substr_count($sql, '/*+'));
     }
 
     #[DataProvider('planHints')]
@@ -92,7 +94,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         $sql = $this->collapseQuery()->getSQL();
         self::assertIsString($sql);
 
-        self::assertStringNotContainsString('JOIN_PREFIX', $sql);
+        self::assertStringNotContainsString('/*+', $sql);
     }
 
     public function testAMissingPlanHintFailsLoudly(): void
@@ -124,6 +126,13 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         $indexes = $this->entityManager->getClassMetadata(Entry::class)->table['indexes'] ?? [];
 
         self::assertArrayHasKey(EntryPlanHint::ARTICLE_HASH_INDEX_NAME, $indexes);
+    }
+
+    public function testTheFeedRootIndexNameMatchesEntrysOrmMetadata(): void
+    {
+        $indexes = $this->entityManager->getClassMetadata(Entry::class)->table['indexes'] ?? [];
+
+        self::assertArrayHasKey(EntryPlanHint::FEED_ROOT_INDEX_NAME, $indexes);
     }
 
     /**
