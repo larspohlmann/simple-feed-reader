@@ -1,3 +1,4 @@
+import { WritableSignal, signal } from '@angular/core';
 import { isLikedAnyWay } from '../entry-social';
 import { EntryDto } from '../models';
 
@@ -21,4 +22,11 @@ export function isMark(kind: string): kind is Mark {
 /** The field of the sidebar totals that counts `mark`. */
 export function toCountField(mark: Mark): `${Mark}Count` {
   return `${mark}Count`;
+}
+
+export function buildMarkCounts(): Record<Mark, WritableSignal<number>> {
+  return Object.fromEntries(MARK_NAMES.map((mark) => [mark, signal(0)])) as Record<
+    Mark,
+    WritableSignal<number>
+  >;
 }

@@ -21,6 +21,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_entry_canonical_item', columns: ['canonical_item_id', 'id'])]
 #[ORM\Index(name: 'idx_entry_item_feed_date', columns: ['canonical_item_id', 'feed_id', 'effective_date'])]
 #[ORM\Index(name: 'idx_entry_parent', columns: ['parent_id'])]
+#[ORM\Index(name: 'idx_entry_feed_root', columns: ['feed_id', 'parent_id', 'effective_date', 'canonical_item_id'])]
 final class Entry
 {
     use PersistedId;

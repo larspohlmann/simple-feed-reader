@@ -1,13 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Injectable,
-  WritableSignal,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Observable } from 'rxjs';
 import { FeedGroupName } from '../../core/feed-group';
 import { Problem, parseProblem } from '../../core/problem';
@@ -18,8 +10,16 @@ import { TagsStore } from './tags.store';
 import { SocialAccountRefDto } from '../social-feed';
 import { SubscriptionFlags } from '../subscription-bulk';
 import { StaleGatedLoad } from './stale-gated-load';
+import { LocalEdits } from './local-edits';
 import { SubscriptionRows } from './subscription-rows';
 import { buildSocialSections, isEmptySavedFeed, isSocialFeed } from './social-sections';
+import {
+  hasSidebarBadge,
+  rowsCountedBy,
+  unreadTotalsWithListRead,
+  yourStreamWithListRead,
+} from './list-read-badges';
+import { MarkReadTarget } from '../query/mark-read-target';
 import {
   EntryDto,
   SidebarTotalsDto,
@@ -53,7 +53,7 @@ import {
   sameUnreadTotals,
   unreadTotalsFrom,
 } from './unread-totals';
-import { MARK_NAMES, Mark, toCountField } from './marks';
+import { MARK_NAMES, Mark, buildMarkCounts, toCountField } from './marks';
 
 @Injectable({ providedIn: 'root' })
 export class SubscriptionsStore {
@@ -136,8 +136,7 @@ export class SubscriptionsStore {
 
   private readonly loads = new StaleGatedLoad();
 
-  /** Optimistic patches this store applied; a quiet reload compares it across its round trip. */
-  private localEdits = 0;
+  private readonly edits = new LocalEdits();
 
   constructor() {
     onIdentityChange(() => this.invalidate());
@@ -156,6 +155,8 @@ export class SubscriptionsStore {
       this.api.subscriptions(this.trendingWindow.window()),
       (response) => {
         this.applyCounts(response);
+        this.adoptServerOnlyCounts(response);
+        this.adoptUnreadTotals(response);
         this.loading.set(false);
         this.resolved.set(true);
       },
@@ -234,7 +235,7 @@ export class SubscriptionsStore {
   }
 
   /** The shared body of every silent tick: refresh only when worth a request,
-   *  drop an answer the user has overtaken, never touch `loading`/`resolved`.
+   *  drop the counts the user has overtaken, never touch `loading`/`resolved`.
    *  The `apply` closure is the only difference between full and counts-only. */
   private quietReload<T extends SidebarTotalsDto>(
     fetch: () => Observable<T>,
@@ -249,8 +250,8 @@ export class SubscriptionsStore {
     this.quietFetch(fetch, apply, () => undefined);
   }
 
-  /** Fire a reload that leaves `loading`/`resolved` untouched and drops its
-   *  answer if the user has overtaken it, so a silent refresh never flickers
+  /** Fire a reload that leaves `loading`/`resolved` untouched and drops the
+   *  counts the user has overtaken, so a silent refresh never flickers
    *  the surface or fights an optimistic edit. A deliberate reload asks again
    *  through `whenOvertaken`, since only its answer carries the change; a poll
    *  tick waits for the next one. The gates that decide WHEN to fire belong to
@@ -260,33 +261,35 @@ export class SubscriptionsStore {
     apply: (response: T) => void,
     whenOvertaken: () => void,
   ): void {
-    const editsWhenSent = this.localEdits;
+    const missedEdits = this.edits.since();
     this.loads.run(fetch(), (response) => {
-      // Only the server edits the totals and the Trending and notification counts,
-      // so even an overtaken answer carries the latest.
-      this.storedUnreadTotals.set(unreadTotalsFrom(response.unreadTotals));
-      this.trendingUnopened.set(response.trending);
-      this.yourStream.set(response.yourStream ?? NO_YOUR_STREAM_TALLY);
-      this.storedNotificationCounts.set(notificationCountsFrom(response.notifications));
-      // The user changed a feed count while this was on the wire. The server
-      // counted before that, so adopting those counts now would put the badge back up.
-      if (this.localEdits !== editsWhenSent) {
-        whenOvertaken();
-        return;
-      }
-      apply(response);
+      this.adoptServerOnlyCounts(response);
+      // The server counted before the user's edit, so adopting those counts
+      // would put its badge back up.
+      const missed = missedEdits();
+      if (!missed.totals) this.adoptUnreadTotals(response);
+      if (!missed.rows) apply(response);
+      if (missed.rows || missed.totals) whenOvertaken();
     });
+  }
+
+  /** Only the server moves the Trending and notification counts,
+   *  so even an overtaken answer carries the latest. */
+  private adoptServerOnlyCounts(response: SidebarTotalsDto): void {
+    this.trendingUnopened.set(response.trending);
+    this.storedNotificationCounts.set(notificationCountsFrom(response.notifications));
+  }
+
+  private adoptUnreadTotals(response: SidebarTotalsDto): void {
+    this.storedUnreadTotals.set(unreadTotalsFrom(response.unreadTotals));
+    this.yourStream.set(response.yourStream ?? NO_YOUR_STREAM_TALLY);
   }
 
   private applyCounts(response: SubscriptionsResponse): void {
     this.storedSubscriptions.set(response.subscriptions);
     MARK_NAMES.forEach((mark) => this.markCounts[mark].set(response[toCountField(mark)]));
-    this.trendingUnopened.set(response.trending);
-    this.yourStream.set(response.yourStream ?? NO_YOUR_STREAM_TALLY);
     this.socialAccounts.set(response.socialAccounts);
     this.lemmyHosts.set(response.lemmyHosts);
-    this.storedUnreadTotals.set(unreadTotalsFrom(response.unreadTotals));
-    this.storedNotificationCounts.set(notificationCountsFrom(response.notifications));
   }
 
   /** Patch unread and entry counts into the list already held, replacing the
@@ -314,7 +317,7 @@ export class SubscriptionsStore {
   /** Keeps a mark's sidebar badge live after a change without a reload; the next load() reconciles with the
    *  server. Clamped so it never goes negative. */
   bumpCount(mark: Mark, by: number): void {
-    ++this.localEdits;
+    this.edits.editRows();
     this.markCounts[mark].update((current) => Math.max(0, current + by));
   }
 
@@ -339,6 +342,20 @@ export class SubscriptionsStore {
     );
   }
 
+  /** Drops the marked list's own badge at once; every other badge waits for the recount. */
+  markTargetRead(target: MarkReadTarget): void {
+    if (!hasSidebarBadge(target)) return;
+    this.loads.stamp();
+    const counted = rowsCountedBy(target);
+    if (counted) {
+      this.patchSubscriptions((row) => (counted(row) ? { ...row, unreadCount: 0 } : row));
+      return;
+    }
+    this.edits.editTotals();
+    this.storedUnreadTotals.update((totals) => unreadTotalsWithListRead(totals, target));
+    this.yourStream.update((tally) => yourStreamWithListRead(tally, target));
+  }
+
   /** Optimistically apply an exclusion-flag toggle (All items / For you / saved searches) so the
    *  UI reflects it immediately; the caller reconciles with the server. */
   patchLocal(id: number, flags: SubscriptionFlags): void {
@@ -350,14 +367,7 @@ export class SubscriptionsStore {
   /** THE way this store edits its own rows. Every optimistic patch goes through
    *  here so none can forget to register itself against an in-flight reload. */
   private patchSubscriptions(patch: (sub: SubscriptionDto) => SubscriptionDto): void {
-    ++this.localEdits;
+    this.edits.editRows();
     this.storedSubscriptions.update((subscriptions) => subscriptions.map(patch));
   }
-}
-
-function buildMarkCounts(): Record<Mark, WritableSignal<number>> {
-  return Object.fromEntries(MARK_NAMES.map((mark) => [mark, signal(0)])) as Record<
-    Mark,
-    WritableSignal<number>
-  >;
 }
