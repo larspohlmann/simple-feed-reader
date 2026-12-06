@@ -79,6 +79,19 @@ describe('entry link facts', () => {
     );
   });
 
+  it('opens a Mastodon post at its home address once the viewer named it', () => {
+    const social = {
+      network: 'mastodon' as const,
+      isLiked: false,
+      canLike: true,
+      isOwn: false,
+      homeUrl: 'https://m.home/@alice@mastodon.social/9',
+    };
+    const entry = anEntry({ url: 'https://mastodon.social/@alice/1', social });
+
+    expect(entryOpenUrl(entry, links)).toBe('https://m.home/@alice@mastodon.social/9');
+  });
+
   it('opens an article as it is and has nothing to open without an address', () => {
     expect(entryOpenUrl(anEntry({ url: 'https://example.com/a' }), links)).toBe(
       'https://example.com/a',

@@ -155,6 +155,12 @@ export class EntryRowCache {
     );
   }
 
+  adoptPostHomeUrl(entryId: number, homeUrl: string): void {
+    this.patch(this.collectIdsWithCopies([entryId]), (entry) =>
+      entry.social ? { ...entry, social: { ...entry.social, homeUrl } } : entry,
+    );
+  }
+
   /** Asks the network for a Lemmy post's score and the account's vote on it, and adopts both; a failure is silent. */
   refreshVote(entry: EntryDto): void {
     const from = entry.myVote;

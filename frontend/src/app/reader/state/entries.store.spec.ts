@@ -1456,6 +1456,25 @@ describe('EntriesStore', () => {
       expect(store.entries()[0].social?.isLiked).toBe(true);
     });
 
+    it('keeps the post address on the own instance the network names', () => {
+      loadPost();
+
+      rows.adoptPostHomeUrl(1, 'https://m.home/@a/9');
+
+      expect(store.entries()[0].social?.homeUrl).toBe('https://m.home/@a/9');
+    });
+
+    it('names no post address on an entry that is no post', () => {
+      store.load({ view: 'all' });
+      ctrl
+        .expectOne((request) => request.url === 'https://api.test/api/entries')
+        .flush({ entries: [entry(1)], nextCursor: null });
+
+      rows.adoptPostHomeUrl(1, 'https://m.home/@a/9');
+
+      expect(store.entries()[0].social).toBeNull();
+    });
+
     it('keeps the row identity when the network agrees', () => {
       loadPost(true);
       const before = store.entries();
