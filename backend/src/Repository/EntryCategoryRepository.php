@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\EntryCategory;
+use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -42,5 +43,41 @@ final class EntryCategoryRepository extends ServiceEntityRepository
         }
 
         return $labelsByEntryId;
+    }
+
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return array<int, list<ParsedCategoryModel>> the declared labels with scheme in declared order, by entry id
+     */
+    public function findDeclaredByEntryIds(array $entryIds): array
+    {
+        if ($entryIds === []) {
+            return [];
+        }
+
+        /** @var list<array{entryId: int|string, label: string, scheme: string}> $rows */
+        $rows = $this->createQueryBuilder('entryCategory')
+            ->select(
+                'IDENTITY(entryCategory.entry) AS entryId',
+                'entryCategory.label AS label',
+                'category.scheme AS scheme',
+            )
+            ->join('entryCategory.category', 'category')
+            ->where('entryCategory.entry IN (:entryIds)')
+            ->setParameter('entryIds', $entryIds)
+            ->orderBy('entryCategory.position', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        $declaredByEntryId = [];
+        foreach ($rows as $row) {
+            $declaredByEntryId[(int) $row['entryId']][] = new ParsedCategoryModel(
+                $row['label'],
+                $row['scheme'] === '' ? null : $row['scheme'],
+            );
+        }
+
+        return $declaredByEntryId;
     }
 }

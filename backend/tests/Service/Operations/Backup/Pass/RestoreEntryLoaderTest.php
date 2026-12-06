@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Backup\Pass;
 
 use App\Entity\User;
+use App\Repository\CategoryRepository;
 use App\Repository\EntryBatchInserter;
 use App\Repository\EntryLabelRepository;
 use App\Repository\LabelRepository;
@@ -14,6 +15,8 @@ use App\Repository\SharedLinkResolutionRepository;
 use App\Service\Content\LinkCard\SharedLinkWriter;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Url\UrlNormalizer;
+use App\Service\Ingestion\Category\CategoryNormalizer;
+use App\Service\Ingestion\Ingest\EntryCategoryWriter;
 use App\Service\Ingestion\Language\Factory\LanguageDetectionFactory;
 use App\Service\Ingestion\Language\LanguageGuess;
 use App\Service\Ingestion\Language\PreviewLanguage;
@@ -141,6 +144,11 @@ final class RestoreEntryLoaderTest extends TestCase
                 ),
             ),
             new RestoredEntryStateFactory(new MockClock('2026-08-01 00:00:00', 'UTC')),
+            new EntryCategoryWriter(
+                $this->createStub(EntityManagerInterface::class),
+                new CategoryRepository($this->createStub(ManagerRegistry::class)),
+                new CategoryNormalizer(),
+            ),
             new RestoreDestination($this->user(), $this->targets($entries)),
         );
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\Category;
 use App\Entity\Entry;
 use App\Entity\EntryAttachment;
 use App\Entity\EntryMedium;
@@ -21,6 +22,8 @@ use App\Repository\FeedRepository;
 use App\Repository\SubscribedEntryCountRepository;
 use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Sanitize\TrailingBlankRemover;
+use App\Service\Ingestion\Category\CategoryNormalizer;
+use App\Service\Ingestion\Ingest\EntryCategoryWriter;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Operations\Backup\BackupFitCheck;
 use App\Service\Operations\Backup\BackupReader;
@@ -625,6 +628,11 @@ final class EntryPartRestorerTest extends DbTestCase
             $labeling,
             new RestoredEntryStateFactory(new MockClock('2026-08-20 00:00:00', 'UTC')),
             $feeds,
+            new EntryCategoryWriter(
+                $this->entityManager,
+                $this->entityManager->getRepository(Category::class),
+                new CategoryNormalizer(),
+            ),
         );
 
         return new EntryPartRestorer(

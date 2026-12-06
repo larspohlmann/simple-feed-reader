@@ -10,6 +10,7 @@ use App\Entity\LinkCardContent;
 use App\Entity\User;
 use App\Repository\EntryBatchInserter;
 use App\Service\Content\LinkCard\SharedLinkWriter;
+use App\Service\Ingestion\Ingest\EntryCategoryWriter;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Dto\EntryShareLine;
@@ -63,6 +64,7 @@ final class RestoreEntryLoader
         private readonly SharedLinkWriter $linkWriter,
         private readonly EntryLabeling $labeling,
         private readonly RestoredEntryStateFactory $stateFactory,
+        private readonly EntryCategoryWriter $categoryWriter,
         RestoreDestination $destination,
     ) {
         $this->targets = $destination->feeds;
@@ -190,11 +192,35 @@ final class RestoreEntryLoader
             $this->inserter->insertLinkCards($createdIds, $fresh, $linkIdsByUrl);
             $this->inserter->keyArticles(array_values($createdIds));
             $this->inserter->insertOrigins($createdIds, $fresh, $this->bufferedFeedUrl);
+            $this->attachCategories($createdIds, $fresh);
         } catch (DbalException $exception) {
             throw BackupLoadFailedException::duringEntries($exception);
         }
 
         $this->entriesCreated += \count($fresh);
+    }
+
+    /**
+     * @param array<string, int> $createdIds
+     * @param list<EntryLine> $fresh
+     */
+    private function attachCategories(array $createdIds, array $fresh): void
+    {
+        $pairs = [];
+        foreach ($fresh as $line) {
+            if ([] === $line->categories) {
+                continue;
+            }
+            $entry = $this->entityManager->getReference(Entry::class, $createdIds[$line->guidHash])
+                ?? throw new \LogicException('An entry this restore just wrote has no reference.');
+            $pairs[] = [$entry, $line->categories];
+        }
+        if ([] === $pairs) {
+            return;
+        }
+
+        $this->categoryWriter->attachCategories($pairs);
+        $this->flushAndClear();
     }
 
     /**
@@ -284,7 +310,7 @@ final class RestoreEntryLoader
             }
         }
 
-        $this->flushStates();
+        $this->flushAndClear();
         $this->attachLabels($labelNamesByEntryId);
     }
 
@@ -317,7 +343,7 @@ final class RestoreEntryLoader
         }
     }
 
-    private function flushStates(): void
+    private function flushAndClear(): void
     {
         try {
             $this->entityManager->flush();
