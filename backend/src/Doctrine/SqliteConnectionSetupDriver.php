@@ -15,10 +15,14 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
     /**
      * foreign_keys: SQLite ignores FK constraints, and so every cascade, unless asked. journal_mode=WAL: the default
      * locks readers out for a whole write transaction, and a refresh sweep writes for as long as ingesting takes.
+     * optimize: without sqlite_stat1 the planner guesses, and the Viewed list takes minutes; 0x10002 analyzes every
+     * table whose statistics are missing or stale, sampling at most analysis_limit rows per index.
      */
     private const array PRAGMAS = [
         'PRAGMA foreign_keys = ON',
         'PRAGMA journal_mode = WAL',
+        'PRAGMA analysis_limit = 400',
+        'PRAGMA optimize = 0x10002',
     ];
 
     public function connect(#[SensitiveParameter] array $params): Connection

@@ -9,8 +9,9 @@ doctrine:
         profiling_collect_backtrace: '%kernel.debug%'
         # messenger_messages is created lazily by the failure transport, and only the worker ever creates it. The
         # filter keeps it out of the mapped schema, so schema:validate and migrations:diff do not demand it. The same
-        # goes for SQLite's entry_search index and its shadow tables (App\Doctrine\EntrySearchIndex).
-        schema_filter: '~^(?!messenger_messages$|entry_search)~'
+        # goes for SQLite's entry_search index and its shadow tables (App\Doctrine\EntrySearchIndex), and for the
+        # planner statistics PRAGMA optimize keeps in sqlite_stat1, whose untyped columns DBAL cannot introspect.
+        schema_filter: '~^(?!messenger_messages$|entry_search|sqlite_stat)~'
     orm:
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
