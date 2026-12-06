@@ -258,7 +258,6 @@ final class EntryListRepository extends ServiceEntityRepository
         return $this->projection->scalarIds(
             $this->unreadMatchQueryBuilder($query)
                 ->select('e.id')
-                ->distinct()
                 ->andWhere('e.dates.effectiveDate <= :until')
                 ->setParameter('until', $until),
         );
