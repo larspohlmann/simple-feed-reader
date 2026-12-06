@@ -40,6 +40,11 @@ export class StaleGatedLoad {
     this.lastLoadedAt = Date.now();
   }
 
+  /** Counts the data as just loaded without touching the load out, so the poll leaves it be while a write is out. */
+  stamp(): void {
+    this.lastLoadedAt = Date.now();
+  }
+
   forget(): void {
     this.cancelInFlight();
     this.lastLoadedAt = 0;

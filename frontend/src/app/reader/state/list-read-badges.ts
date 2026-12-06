@@ -4,17 +4,6 @@ import { YourStreamTallyDto } from '../sidebar-totals';
 import { isSearchFeed, networkOf } from './social-sections';
 import { UnreadTotals } from './unread-totals';
 
-const SCOPES_WITHOUT_SIDEBAR_BADGE: ReadonlySet<MarkReadTarget['scope']> = new Set([
-  'search',
-  'saved-searches',
-  'saved-search',
-  'trending-story',
-]);
-
-export function hasSidebarBadge(target: MarkReadTarget): boolean {
-  return !SCOPES_WITHOUT_SIDEBAR_BADGE.has(target.scope);
-}
-
 /** The rows a marked list's badge sums, or null where a server total is its badge. */
 export function rowsCountedBy(target: MarkReadTarget): ((row: SubscriptionDto) => boolean) | null {
   if (target.scope === 'feed') return (row) => row.id === target.id;
@@ -24,12 +13,13 @@ export function rowsCountedBy(target: MarkReadTarget): ((row: SubscriptionDto) =
   return null;
 }
 
+/** Each scope's totals with its list read; null where the sidebar counts no badge for the list. */
 type TotalsWithListRead = {
-  readonly [Scope in MarkReadTarget['scope']]: (
-    totals: UnreadTotals,
-    target: MarkReadTarget & { scope: Scope },
-  ) => UnreadTotals;
+  readonly [Scope in MarkReadTarget['scope']]:
+    ((totals: UnreadTotals, target: MarkReadTarget & { scope: Scope }) => UnreadTotals) | null;
 };
+
+type ZeroTotals = (totals: UnreadTotals, target: MarkReadTarget) => UnreadTotals;
 
 const unchanged = (totals: UnreadTotals): UnreadTotals => totals;
 
@@ -41,21 +31,22 @@ const TOTALS_WITH_LIST_READ: TotalsWithListRead = {
   network: networkTotalsWithRead,
   feed: unchanged,
   'your-stream': unchanged,
-  search: unchanged,
-  'saved-searches': unchanged,
-  'saved-search': unchanged,
-  'trending-story': unchanged,
+  search: null,
+  'saved-searches': null,
+  'saved-search': null,
+  'trending-story': null,
 };
+
+export function hasSidebarBadge(target: MarkReadTarget): boolean {
+  return TOTALS_WITH_LIST_READ[target.scope] !== null;
+}
 
 export function unreadTotalsWithListRead(
   totals: UnreadTotals,
   target: MarkReadTarget,
 ): UnreadTotals {
-  const withRead = TOTALS_WITH_LIST_READ[target.scope] as (
-    totals: UnreadTotals,
-    target: MarkReadTarget,
-  ) => UnreadTotals;
-  return withRead(totals, target);
+  const withRead = TOTALS_WITH_LIST_READ[target.scope] as ZeroTotals | null;
+  return withRead ? withRead(totals, target) : totals;
 }
 
 function networkTotalsWithRead(

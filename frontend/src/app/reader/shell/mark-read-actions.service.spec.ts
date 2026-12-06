@@ -135,6 +135,14 @@ describe('MarkReadActions recounting after a mark-read', () => {
     expect(unreadCounts()).toEqual([4, 6, 8]);
   });
 
+  it("zeroes a feed's badge and recounts once after marking it read", () => {
+    markSelectionRead({ kind: 'subscription', id: 1, unread: true });
+
+    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(fullLoad).not.toHaveBeenCalled();
+    expect(unreadCounts()).toEqual([0, 6, 8]);
+  });
+
   it('drops the list badge before the mark-read answers', () => {
     jest.spyOn(TestBed.inject(ReaderApi), 'markRead').mockReturnValue(new Subject<void>());
 

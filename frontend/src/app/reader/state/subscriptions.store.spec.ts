@@ -1296,7 +1296,7 @@ describe('SubscriptionsStore counts-only reload', () => {
     expect(store.totalUnread()).toBe(0);
   });
 
-  it('keeps the local counts against an overtaken recount and asks again', () => {
+  it('adopts the totals of an overtaken recount and asks again for the feed counts', () => {
     store.load();
     ctrl.expectOne(list).flush(counts([sub(1, 2)], { unreadTotals: { allItems: 2 } }));
 
@@ -1306,7 +1306,7 @@ describe('SubscriptionsStore counts-only reload', () => {
       .expectOne(countsUrl)
       .flush(countsBody([{ id: 1, unreadCount: 0 }], { unreadTotals: { allItems: 0 } }));
 
-    expect(store.totalUnread()).toBe(2);
+    expect(store.totalUnread()).toBe(0);
     expect(store.subscriptions()[0].unreadCount).toBe(2);
 
     ctrl
@@ -1315,9 +1315,20 @@ describe('SubscriptionsStore counts-only reload', () => {
         countsBody([{ id: 1, unreadCount: 0 }], { favorites: 1, unreadTotals: { allItems: 0 } }),
       );
 
-    expect(store.totalUnread()).toBe(0);
     expect(store.subscriptions()[0].unreadCount).toBe(0);
     expect(store.favoritesCount()).toBe(1);
+  });
+
+  it("lets a poll's All items land when an article is read while it is out", () => {
+    settleAndAge([sub(1, 5)]);
+    store.reloadCountsIfStale();
+    const tick = ctrl.expectOne(countsUrl);
+
+    store.markArticleRead(anEntry({ subscriptionId: 1 }));
+    tick.flush(countsBody([{ id: 1, unreadCount: 7 }], { unreadTotals: { allItems: 7 } }));
+
+    expect(store.totalUnread()).toBe(7);
+    expect(store.subscriptions()[0].unreadCount).toBe(4);
   });
 
   it('takes notification counts from a counts tick even when overtaken by a local edit', () => {
@@ -1645,6 +1656,19 @@ describe('SubscriptionsStore counts-only reload', () => {
 
       expect(store.totalUnread()).toBe(40);
       ctrl.expectNone(countsUrl);
+    });
+
+    it('holds the poll back while the mark-read is out, but not the recount after it', () => {
+      jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
+
+      store.markTargetRead({ scope: 'feed', id: 1 });
+      store.reloadCountsIfStale();
+      store.reloadQuietlyIfStale();
+      ctrl.expectNone(countsUrl);
+      ctrl.expectNone(list);
+
+      store.reloadCountsQuietly();
+      ctrl.expectOne(countsUrl).flush(countsBody([{ id: 1, unreadCount: 0 }]));
     });
 
     it('keeps a zeroed badge down against a counts answer sent before it', () => {
