@@ -16,18 +16,32 @@ final readonly class PerfTimingsExtension implements Extension, ExecutionFinishe
 {
     public function bootstrap(Configuration $configuration, Facade $facade, ParameterCollection $parameters): void
     {
-        $facade->registerSubscriber($this);
+        $facade->registerSubscribers($this, new PerfFailureSubscriber(), new PerfErrorSubscriber());
     }
 
     public function notify(ExecutionFinished $event): void
     {
         fwrite(STDOUT, $this->formatTimings(PerfRun::timings()));
-        if (!PerfRun::isUpdatingBaseline()) {
-            return;
+        if (PerfRun::isUpdatingBaseline()) {
+            fwrite(STDOUT, $this->writeBaseline());
+        }
+    }
+
+    /** A broken scenario recorded no plans, and the whole-file rewrite would silently drop its baseline. */
+    private function writeBaseline(): string
+    {
+        $brokenTests = PerfRun::brokenTests();
+        if ($brokenTests !== []) {
+            return sprintf(
+                "Plan baseline NOT written: %d test(s) failed or errored, so their plans are missing:\n  %s\n",
+                count($brokenTests),
+                implode("\n  ", $brokenTests),
+            );
         }
         $entries = PerfRun::entries();
         BaselineFile::write(PerfRun::BASELINE_FILE, $entries);
-        fwrite(STDOUT, sprintf("Plan baseline written for %d scenario(s).\n", count($entries)));
+
+        return sprintf("Plan baseline written for %d scenario(s).\n", count($entries));
     }
 
     /** @param array<string, float> $timings */

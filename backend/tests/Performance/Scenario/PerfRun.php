@@ -17,6 +17,9 @@ final class PerfRun
     /** @var array<string, array<string, BaselineEntry>> scenario => statement key => entry */
     private static array $entries = [];
 
+    /** @var list<string> ids of the tests that failed or errored */
+    private static array $brokenTests = [];
+
     public static function isUpdatingBaseline(): bool
     {
         return ($_SERVER['PERF_UPDATE_BASELINE'] ?? getenv('PERF_UPDATE_BASELINE')) === '1';
@@ -30,7 +33,21 @@ final class PerfRun
     /** @param array<string, BaselineEntry> $entries */
     public static function recordEntries(string $scenario, array $entries): void
     {
+        if (isset(self::$entries[$scenario])) {
+            throw new \LogicException('Two perf tests record plans under the scenario name ' . $scenario);
+        }
         self::$entries[$scenario] = $entries;
+    }
+
+    public static function recordBrokenTest(string $testId): void
+    {
+        self::$brokenTests[] = $testId;
+    }
+
+    /** @return list<string> */
+    public static function brokenTests(): array
+    {
+        return self::$brokenTests;
     }
 
     /** @return array<string, float> */
