@@ -123,7 +123,7 @@ describe('EntryCommentsComponent', () => {
       ]);
 
       expect(element.querySelector('a.author')?.getAttribute('href')).toBe(
-        rewritten('https://mastodon.social/@ann'),
+        'https://home.example/@ann@mastodon.social',
       );
       expect(element.querySelector('a.when')?.getAttribute('href')).toBe(
         rewritten('https://mastodon.social/@ann/1'),

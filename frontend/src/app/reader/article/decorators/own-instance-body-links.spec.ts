@@ -30,7 +30,7 @@ const authorize = (address: string) =>
 describe('rewriteLinks', () => {
   it('moves mentions, hashtags and status links and leaves other links alone', () => {
     expect(hrefsAfter(INSTANCE)).toEqual({
-      mention: authorize('https://mastodon.social/@alice'),
+      mention: `${INSTANCE}/@alice@mastodon.social`,
       hashtag: `${INSTANCE}/tags/rust`,
       status: authorize('https://mastodon.social/@alice/1234'),
       medium: 'https://medium.com/@author',

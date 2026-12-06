@@ -43,7 +43,7 @@ describe('OwnInstanceLinks', () => {
 
     expect(links.instances().mastodon).toBe('https://home.example');
     expect(links.open(ADDRESS, { network: 'mastodon' })).toBe(
-      'https://home.example/authorize_interaction?uri=https%3A%2F%2Fmastodon.social%2F%40Gargron',
+      'https://home.example/@Gargron@mastodon.social',
     );
   });
 

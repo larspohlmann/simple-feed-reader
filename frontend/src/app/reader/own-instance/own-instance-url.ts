@@ -33,7 +33,7 @@ export function ownInstanceUrl(address: string, facts: LinkFacts, instances: Own
   if (instances.mastodon === null && instances.lemmy === null) return address;
   const target = parseHttpUrl(address);
   if (target === null) return address;
-  const homeUrl = pickHomeUrl(facts.homeUrl, instances.lemmy);
+  const homeUrl = pickHomeUrl(facts.homeUrl, instances);
   if (homeUrl !== null) return homeUrl;
   const link: Link = { address, target, facts };
   const isLemmy = isLemmyLink(link, instances);
@@ -42,9 +42,10 @@ export function ownInstanceUrl(address: string, facts: LinkFacts, instances: Own
   return (isLemmy ? lemmyTarget(link, instance) : mastodonTarget(link, instance)) ?? address;
 }
 
-function pickHomeUrl(homeUrl: string | null | undefined, instance: string | null): string | null {
-  if (homeUrl == null || instance === null) return null;
-  return parseHttpUrl(homeUrl)?.origin === instance ? homeUrl : null;
+function pickHomeUrl(homeUrl: string | null | undefined, instances: OwnInstances): string | null {
+  if (homeUrl == null) return null;
+  const origin = parseHttpUrl(homeUrl)?.origin;
+  return origin === instances.lemmy || origin === instances.mastodon ? homeUrl : null;
 }
 
 function isLemmyLink({ target, facts }: Link, instances: OwnInstances): boolean {
@@ -67,14 +68,20 @@ function lemmyTarget({ address, target }: Link, instance: string): string | null
 function mastodonTarget({ address, target, facts }: Link, instance: string): string | null {
   const path = target.pathname;
   const text = facts.mastodonLinkText ?? '';
-  if (facts.network === 'mastodon' || MASTODON_STATUS_PATHS.some((shape) => shape.test(path))) {
+  const isMastodon = facts.network === 'mastodon';
+  if ((isMastodon || text.startsWith('@')) && MENTION_PATH.test(path)) {
+    return `${instance}/@${buildProfileHandle(target)}`;
+  }
+  if (isMastodon || MASTODON_STATUS_PATHS.some((shape) => shape.test(path))) {
     return authorizeInteraction(instance, address);
   }
   if (text.startsWith('#') && HASHTAG_PATH.test(path)) return `${instance}${path}`;
-  if (text.startsWith('@') && MENTION_PATH.test(path)) {
-    return authorizeInteraction(instance, address);
-  }
   return null;
+}
+
+function buildProfileHandle(target: URL): string {
+  const name = target.pathname.replace(/^\/(?:@|users\/)/, '');
+  return name.includes('@') ? name : `${name}@${target.host}`;
 }
 
 function authorizeInteraction(instance: string, address: string): string {
