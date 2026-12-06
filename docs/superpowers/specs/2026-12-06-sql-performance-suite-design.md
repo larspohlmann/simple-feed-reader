@@ -222,6 +222,8 @@ rule) is removed. The suite keeps
   index decisions this branch and #2753 made (the counts use `idx_entry_feed_root`, the arrival count
   `idx_entry_feed_created`, the read count `idx_entry_state_viewed_at`, …). A pin whose origin no longer runs fails
   too, so a pin cannot silently go stale.
+  A pin checks the statement's first read of T (its outer walk); later reads of T in subqueries may use other
+  keys, since one list statement reads `entry` four or five times. Join order is not pinned.
 
 Dropping `idx_entry_feed_root` still fails the suite and names both counts queries, through their pins. This
 supersedes the "Plan snapshot" and "Plan variants" parts above.
