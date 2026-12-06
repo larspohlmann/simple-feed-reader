@@ -151,14 +151,14 @@ final readonly class EntryReadMarkRepository
             sprintf(
                 'INSERT INTO entry_state'
                 . ' (user_id, entry_id, is_hidden, hidden_at, is_viewed, viewed_at, is_favorite, is_kept)'
-                . ' SELECT DISTINCT reader.user_id, copy.id, %s, :no, :no'
-                . ' FROM (%s) copy'
+                . ' SELECT reader.user_id, copy.id, %s, :no, :no'
+                . ' FROM entry copy'
                 . ' JOIN subscription reader ON reader.feed_id = copy.feed_id AND reader.user_id = :user'
                 . ' LEFT JOIN entry_state copy_state'
                 . ' ON copy_state.entry_id = copy.id AND copy_state.user_id = reader.user_id'
-                . ' WHERE %s %s',
+                . ' WHERE %s AND %s %s',
                 self::buildFlagColumns($change),
-                $copies->sql,
+                $copies->predicate,
                 self::buildAlteredPredicate($change),
                 DatabasePlatform::buildUpsertClause(
                     $connection,

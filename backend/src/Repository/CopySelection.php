@@ -7,7 +7,10 @@ namespace App\Repository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Types\Types;
 
-/** Which copies a read-state spread reaches: a SELECT of `copy` rows over `entry`, with its bound values. */
+/**
+ * Which copies a read-state spread reaches: a predicate over the `copy` entry rows, with its bound values. A semi-join
+ * on the sources' shared key selects a copy several sources share once, so the spread needs no DISTINCT.
+ */
 final readonly class CopySelection
 {
     /**
@@ -16,7 +19,7 @@ final readonly class CopySelection
      * @param array<string, ArrayParameterType|string> $types
      */
     private function __construct(
-        public string $sql,
+        public string $predicate,
         private array $sourceIds,
         public array $parameters,
         public array $types,
@@ -26,10 +29,7 @@ final readonly class CopySelection
     /** @param list<int> $entryIds */
     public static function fromItemSources(array $entryIds): self
     {
-        return self::fromSourceEntries(
-            'JOIN entry copy ON copy.canonical_item_id = source.canonical_item_id',
-            $entryIds,
-        );
+        return self::fromSourceEntries('canonical_item_id', $entryIds);
     }
 
     /**
@@ -39,17 +39,16 @@ final readonly class CopySelection
      */
     public static function fromAddressSources(array $entryIds): self
     {
-        return self::fromSourceEntries('JOIN entry copy ON copy.url_hash = source.url_hash', $entryIds);
+        return self::fromSourceEntries('url_hash', $entryIds);
     }
 
     /** @param list<int> $feedIds */
     public static function fromSweptFeeds(array $feedIds, \DateTimeImmutable $until): self
     {
         return new self(
-            'SELECT copy.id, copy.feed_id, copy.effective_date FROM entry source'
-            . ' JOIN entry copy ON copy.canonical_item_id = source.canonical_item_id'
+            'copy.canonical_item_id IN (SELECT source.canonical_item_id FROM entry source'
             . ' WHERE source.canonical_item_id IS NOT NULL AND source.feed_id IN (:feeds)'
-            . ' AND source.effective_date <= :until',
+            . ' AND source.effective_date <= :until)',
             $feedIds,
             ['feeds' => $feedIds, 'until' => $until],
             ['feeds' => ArrayParameterType::INTEGER, 'until' => Types::DATETIME_IMMUTABLE],
@@ -62,11 +61,14 @@ final readonly class CopySelection
     }
 
     /** @param list<int> $entryIds */
-    private static function fromSourceEntries(string $copyJoin, array $entryIds): self
+    private static function fromSourceEntries(string $sharedColumn, array $entryIds): self
     {
         return new self(
-            'SELECT copy.id, copy.feed_id, copy.effective_date FROM entry source ' . $copyJoin
-            . ' WHERE source.id IN (:sources) AND copy.id NOT IN (:sources)',
+            sprintf(
+                'copy.%1$s IN (SELECT source.%1$s FROM entry source WHERE source.id IN (:sources))'
+                . ' AND copy.id NOT IN (:sources)',
+                $sharedColumn,
+            ),
             $entryIds,
             ['sources' => $entryIds],
             ['sources' => ArrayParameterType::INTEGER],
