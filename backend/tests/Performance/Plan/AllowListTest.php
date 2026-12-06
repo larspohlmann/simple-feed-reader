@@ -8,9 +8,17 @@ use PHPUnit\Framework\TestCase;
 
 final class AllowListTest extends TestCase
 {
-    public function testTheShippedListStartsEmpty(): void
+    public function testTheShippedListAllowsNothingItDoesNotName(): void
     {
         self::assertFalse((new AllowList())->isAllowed('RetentionRepository::feedIdsOverCap', 'full-scan'));
+    }
+
+    public function testTheShippedListAllowsThePruneSweepsScanOnly(): void
+    {
+        $allowList = new AllowList();
+
+        self::assertTrue($allowList->isAllowed('SharedLinkRepository::sweepUnreferenced', 'full-scan'));
+        self::assertFalse($allowList->isAllowed('SharedLinkRepository::sweepUnreferenced', 'filesort'));
     }
 
     public function testAnEntryAllowsExactlyItsOriginAndRule(): void
