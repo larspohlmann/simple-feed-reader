@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Doctrine;
 
-/**
- * The join-order plans EntryPlanHintWalker can render onto an entry query's
- * outer SELECT, keyed to the entry table's own SQL alias.
- */
+/** The join-order and index hints EntryPlanHintWalker renders onto an entry query's outer SELECT. */
 enum EntryPlanHint
 {
     /** Drives the join from `entry`, for the chronological fan-in list (#1040). */
@@ -38,11 +35,11 @@ enum EntryPlanHint
     public const string MEMBERSHIP_DQL_ALIAS = 'sse';
 
     /**
-     * @param \Closure(string): string $sqlAliasOf the SQL table alias of a DQL alias in the query being rendered
+     * @param \Closure(string): string $resolveSqlAlias the SQL table alias of a DQL alias in the query being rendered
      */
-    public function optimizerHint(\Closure $sqlAliasOf): string
+    public function optimizerHint(\Closure $resolveSqlAlias): string
     {
-        $entryAlias = $sqlAliasOf(self::ENTRY_DQL_ALIAS);
+        $entryAlias = $resolveSqlAlias(self::ENTRY_DQL_ALIAS);
         $joinPrefix = 'JOIN_PREFIX(' . $entryAlias . ')';
         $forceIndex = static fn (string $indexName): string => 'INDEX(' . $entryAlias . ' ' . $indexName . ')';
 
@@ -52,8 +49,8 @@ enum EntryPlanHint
             self::ArticleShareLookup => $joinPrefix . ' ' . $forceIndex(self::ARTICLE_HASH_INDEX_NAME),
             self::FeedRootWalk => $forceIndex(self::FEED_ROOT_INDEX_NAME),
             self::SavedSearchMemberWalk => 'JOIN_PREFIX('
-                . $sqlAliasOf(self::SAVED_SEARCH_DQL_ALIAS) . ', '
-                . $sqlAliasOf(self::MEMBERSHIP_DQL_ALIAS) . ', '
+                . $resolveSqlAlias(self::SAVED_SEARCH_DQL_ALIAS) . ', '
+                . $resolveSqlAlias(self::MEMBERSHIP_DQL_ALIAS) . ', '
                 . $entryAlias . ')',
         };
     }

@@ -9,7 +9,6 @@ use App\Entity\EntryState;
 use App\Entity\Subscription;
 use App\Service\Library\SubscriptionHistory\Model\TrackedSubscriptionModel;
 use App\Service\Library\SubscriptionHistory\Support\UtcDay;
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
@@ -93,47 +92,18 @@ final readonly class SubscriptionActivityRepository
      * @template Row of array<string, mixed>
      *
      * @param array<int, string>                                $sinceDayById
-     * @param callable(non-empty-array<int, string>): list<Row> $rowsOf
+     * @param callable(non-empty-array<int, string>): list<Row> $countRows
      *
      * @return list<Row>
      */
-    private static function inChunks(array $sinceDayById, callable $rowsOf): array
+    private static function inChunks(array $sinceDayById, callable $countRows): array
     {
         $rows = [];
         foreach (array_chunk($sinceDayById, self::ID_CHUNK_SIZE, true) as $chunk) {
-            array_push($rows, ...$rowsOf($chunk));
+            array_push($rows, ...$countRows($chunk));
         }
 
         return $rows;
-    }
-
-    /**
-     * One window per distinct day, so a chunk stays one statement however its ids' days spread.
-     *
-     * @param non-empty-array<int, string> $sinceDayById
-     */
-    private static function restrictToWindows(
-        QueryBuilder $qb,
-        string $idExpression,
-        string $dateColumn,
-        array $sinceDayById,
-    ): void {
-        $idsBySinceDay = [];
-        foreach ($sinceDayById as $id => $sinceDay) {
-            $idsBySinceDay[$sinceDay][] = $id;
-        }
-        $windows = $qb->expr()->orX();
-        $index = 0;
-        foreach ($idsBySinceDay as $sinceDay => $ids) {
-            $windows->add(\sprintf('(%1$s IN (:ids%2$d) AND %3$s >= :since%2$d)', $idExpression, $index, $dateColumn));
-            $qb->setParameter('ids' . $index, $ids)
-                ->setParameter('since' . $index, UtcDay::start((string) $sinceDay), Types::DATETIME_IMMUTABLE);
-            ++$index;
-        }
-        // MySQL cannot read this bound out of the OR; without it the read count walks every subscribed root.
-        $qb->andWhere($windows)
-            ->andWhere(\sprintf('%s >= :oldestSince', $dateColumn))
-            ->setParameter('oldestSince', UtcDay::start(min($sinceDayById)), Types::DATETIME_IMMUTABLE);
     }
 
     /**
@@ -150,7 +120,7 @@ final readonly class SubscriptionActivityRepository
             ->andWhere(ThreadRootDql::buildRootOnly('entry'))
             ->groupBy('feedId')
             ->addGroupBy('day');
-        self::restrictToWindows($qb, 'IDENTITY(entry.feed)', 'entry.dates.createdAt', $sinceDayByFeed);
+        (new ActivityWindows('IDENTITY(entry.feed)', 'entry.dates.createdAt'))->restrict($qb, $sinceDayByFeed);
         /** @var list<FeedDayRow> $rows */
         $rows = $qb->getQuery()->getArrayResult();
 
@@ -178,7 +148,7 @@ final readonly class SubscriptionActivityRepository
             ->andWhere(ThreadRootDql::buildRootOnly('entry'))
             ->groupBy('subscriptionId')
             ->addGroupBy('day');
-        self::restrictToWindows($qb, 'subscription.id', 'state.viewedAt', $sinceDayBySubscription);
+        (new ActivityWindows('subscription.id', 'state.viewedAt'))->restrict($qb, $sinceDayBySubscription);
         /** @var list<SubscriptionDayRow> $rows */
         $rows = $qb->getQuery()->getArrayResult();
 
