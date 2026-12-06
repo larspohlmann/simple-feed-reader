@@ -46,7 +46,7 @@ final readonly class MutedEntryMatcher
         $termsByUser = $this->findTermsByUser(array_values(array_unique(array_merge(...array_values($subscriberIds)))));
         $labels = $this->findCategoryLabels(
             self::collectEntryIds($entries),
-            array_merge(...array_values($termsByUser)),
+            array_merge(...$termsByUser),
         );
         $rows = [];
         foreach ($entries as $entry) {
