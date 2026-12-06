@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup\Factory;
 
+use App\Repository\EntryCategoryRepository;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryRepository;
 use App\Repository\EntryShareRepository;
@@ -23,6 +24,7 @@ final readonly class BackupPartWalkFactory
         private EntryShareRepository $entryShares,
         private EntryLabelRepository $entryLabels,
         private LinkCardRepository $linkCards,
+        private EntryCategoryRepository $entryCategories,
         private SavedEntryOriginRepository $savedOrigins,
     ) {
     }
@@ -36,6 +38,7 @@ final readonly class BackupPartWalkFactory
             $this->entryShares,
             $this->entryLabels,
             $this->linkCards,
+            $this->entryCategories,
             $this->savedOrigins,
             $provenance,
             $userId,

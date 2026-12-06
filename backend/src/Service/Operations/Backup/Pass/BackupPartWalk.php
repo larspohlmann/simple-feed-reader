@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Pass;
 
 use App\Entity\Entry;
+use App\Repository\EntryCategoryRepository;
 use App\Repository\EntryLabelRepository;
 use App\Repository\EntryRepository;
 use App\Repository\EntryShareRepository;
@@ -43,6 +44,7 @@ final class BackupPartWalk
         private readonly EntryShareRepository $entryShares,
         private readonly EntryLabelRepository $entryLabels,
         private readonly LinkCardRepository $linkCards,
+        private readonly EntryCategoryRepository $entryCategories,
         private readonly SavedEntryOriginRepository $savedOrigins,
         private readonly BackupProvenanceModel $provenance,
         private readonly int $userId,
@@ -103,6 +105,7 @@ final class BackupPartWalk
         $sharedAtByEntryId = $this->entryShares->sharedAtByEntryIds($this->userId, $entryIds);
         $labelsByEntryId = $this->entryLabels->findLabelsByEntryIds($this->userId, $entryIds);
         $cardsByEntryId = $this->linkCards->contentsByEntryIds($entryIds);
+        $categoriesByEntryId = $this->entryCategories->findDeclaredByEntryIds($entryIds);
         $originsByEntryId = $this->savedOrigins->originsByEntryIds($entryIds);
 
         foreach ($batch as $entry) {
@@ -115,6 +118,7 @@ final class BackupPartWalk
                 EntryLine::fromEntry($entry, $feedUrl, new EntryCompanionsModel(
                     $cardsByEntryId[$entry->requireId()] ?? [],
                     $originsByEntryId[$entry->requireId()] ?? null,
+                    $categoriesByEntryId[$entry->requireId()] ?? [],
                 ))->toBackupLine(),
                 null !== $state ? EntryStateLine::fromState(
                     $state,

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Entity\Category;
 use App\Entity\Discussion;
 use App\Entity\Entry;
 use App\Entity\EntryAttachment;
 use App\Entity\EntryAuthor;
+use App\Entity\EntryCategory;
 use App\Entity\EntryLabel;
 use App\Entity\EntryMedium;
 use App\Entity\EntryOrigin;
@@ -117,6 +119,9 @@ final readonly class FullyPopulatedAccount
             'https://shared.example/story.jpg',
             'Shared Example',
         ))));
+        $category = new Category('populated-topic', 'https://populated.example/taxonomy');
+        $this->entityManager->persist($category);
+        $this->entityManager->persist(new EntryCategory($entry, $category, 0, 'Populated Topic'));
         $this->entityManager->persist(
             new SavedEntryOrigin($entry, new EntryOrigin('Populated origin', 'https://populated.example/favicon.ico')),
         );
