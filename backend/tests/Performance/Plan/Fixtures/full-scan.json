@@ -1,0 +1,26 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost_info": {
+      "query_cost": "54136.03"
+    },
+    "table": {
+      "table_name": "e0_",
+      "access_type": "ALL",
+      "rows_examined_per_scan": 153517,
+      "rows_produced_per_join": 17055,
+      "filtered": "11.11",
+      "cost_info": {
+        "read_cost": "52430.45",
+        "eval_cost": "1705.57",
+        "prefix_cost": "54136.03",
+        "data_read_per_join": "954M"
+      },
+      "used_columns": [
+        "id",
+        "title"
+      ],
+      "attached_condition": "(`feedreader`.`e0_`.`title` like '%x%')"
+    }
+  }
+}

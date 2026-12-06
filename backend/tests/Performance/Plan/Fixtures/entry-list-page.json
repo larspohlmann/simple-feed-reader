@@ -1,0 +1,88 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost_info": {
+      "query_cost": "48552.62"
+    },
+    "ordering_operation": {
+      "using_filesort": true,
+      "nested_loop": [
+        {
+          "table": {
+            "table_name": "e0_",
+            "access_type": "ref",
+            "possible_keys": [
+              "uniq_entry_feed_guid",
+              "IDX_2B219D7051A5BC03",
+              "idx_entry_feed_created",
+              "idx_entry_feed_effective_hash",
+              "idx_entry_parent",
+              "idx_entry_feed_root"
+            ],
+            "key": "idx_entry_parent",
+            "used_key_parts": [
+              "parent_id"
+            ],
+            "key_length": "5",
+            "ref": [
+              "const"
+            ],
+            "rows_examined_per_scan": 76758,
+            "rows_produced_per_join": 76758,
+            "filtered": "100.00",
+            "index_condition": "(`feedreader`.`e0_`.`parent_id` is null)",
+            "cost_info": {
+              "read_cost": "14011.52",
+              "eval_cost": "7675.80",
+              "prefix_cost": "21687.32",
+              "data_read_per_join": "4G"
+            },
+            "used_columns": [
+              "id",
+              "title",
+              "published_at",
+              "feed_id",
+              "parent_id"
+            ]
+          }
+        },
+        {
+          "table": {
+            "table_name": "s1_",
+            "access_type": "eq_ref",
+            "possible_keys": [
+              "uniq_subscription_user_feed",
+              "IDX_A3C664D3A76ED395",
+              "IDX_A3C664D351A5BC03"
+            ],
+            "key": "uniq_subscription_user_feed",
+            "used_key_parts": [
+              "user_id",
+              "feed_id"
+            ],
+            "key_length": "8",
+            "ref": [
+              "const",
+              "feedreader.e0_.feed_id"
+            ],
+            "rows_examined_per_scan": 1,
+            "rows_produced_per_join": 76758,
+            "filtered": "100.00",
+            "using_index": true,
+            "cost_info": {
+              "read_cost": "19189.50",
+              "eval_cost": "7675.80",
+              "prefix_cost": "48552.62",
+              "data_read_per_join": "152M"
+            },
+            "used_columns": [
+              "id",
+              "user_id",
+              "feed_id"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
