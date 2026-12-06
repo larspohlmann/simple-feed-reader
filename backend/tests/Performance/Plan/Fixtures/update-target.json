@@ -1,0 +1,19 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "table": {
+      "update": true,
+      "table_name": "trending_story_entry",
+      "access_type": "index",
+      "key": "PRIMARY",
+      "used_key_parts": [
+        "story_id",
+        "entry_id"
+      ],
+      "key_length": "8",
+      "rows_examined_per_scan": 22364,
+      "filtered": "100.00",
+      "attached_condition": "(`feedreader_test_perf_test`.`trending_story_entry`.`article_site` like '%x%')"
+    }
+  }
+}

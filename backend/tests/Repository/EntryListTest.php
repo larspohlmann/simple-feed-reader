@@ -620,6 +620,90 @@ final class EntryListTest extends DbTestCase
         self::assertSame(0, $this->repository()->countLikedForUser($this->user->requireId()));
     }
 
+    public function testTheLikedListPagesExactlyWhatTheLikedCountCounts(): void
+    {
+        [$otherFeed] = $this->secondSubscription('https://other.example.com/feed.xml');
+        $unfollowed = new Feed('https://unfollowed.example.com/feed.xml');
+        $this->entityManager->persist($unfollowed);
+        $this->likeLocally($this->user, $this->entry('locally-liked', '2026-07-05T00:00:00Z'));
+        $networkLiked = $this->entry('network-liked', '2026-07-07T00:00:00Z');
+        $this->entryIn($otherFeed, 'network-liked-copy', '2026-07-07T00:00:00Z')
+            ->linkTo($this->likeOnTheNetwork($this->user, $networkLiked));
+        $this->upvote($this->entry('upvoted', '2026-07-06T00:00:00Z'));
+        $this->likeLocally($this->user, $this->entryIn($otherFeed, 'liked-elsewhere', '2026-07-04T00:00:00Z'));
+        $this->entityManager->persist(StateMarks::markFavorite(
+            new EntryState($this->user, $this->entry('only-favourite', '2026-07-08T00:00:00Z')),
+        ));
+        LikedPostFixtures::persistVote(
+            $this->entityManager,
+            $this->user,
+            LikedPostFixtures::linkNewItem(
+                $this->entityManager,
+                $this->entry('downvoted', '2026-07-09T00:00:00Z'),
+                CanonicalItemKind::Lemmy,
+                'item-downvoted',
+            ),
+            VoteScore::Down,
+            new \DateTimeImmutable('2026-11-27T10:00:00Z'),
+        );
+        $this->likeLocally($this->user, $this->entryIn($unfollowed, 'left-behind', '2026-07-10T00:00:00Z'));
+        $this->likeLocally($this->newcomer(), $this->entry('liked-by-stranger', '2026-07-11T00:00:00Z'));
+        $this->entry('plain', '2026-07-12T00:00:00Z');
+        $this->entityManager->flush();
+        $userId = $this->user->requireId();
+
+        $firstPage = $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked, limit: 2));
+        self::assertSame(['network-liked', 'upvoted'], $this->guids($firstPage));
+        $secondPage = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfter($firstPage[1]), limit: 2),
+        );
+        self::assertSame(['locally-liked', 'liked-elsewhere'], $this->guids($secondPage));
+        $lastPage = $this->repository()->listForUser(
+            new EntryQuery($userId, view: EntryView::Liked, cursor: $this->cursorAfter($secondPage[1]), limit: 2),
+        );
+        self::assertSame([], $lastPage);
+        self::assertSame(4, $this->repository()->countLikedForUser($userId));
+    }
+
+    public function testAReaderWithNoLikesListsNoLikedEntry(): void
+    {
+        $this->entry('plain', '2026-07-05T00:00:00Z');
+
+        $liked = $this->repository()->listForUser(new EntryQuery($this->user->requireId(), view: EntryView::Liked));
+
+        self::assertSame([], $liked);
+    }
+
+    public function testOnSqliteTheLikedViewBindsNoVariablePerLike(): void
+    {
+        $this->skipUnlessSqlite();
+        $this->likeLocally($this->user, $this->entry('liked-1', '2026-07-05T00:00:00Z'));
+        $this->entityManager->flush();
+        $withOneLike = $this->placeholderCounts();
+
+        foreach (range(2, 100) as $index) {
+            $this->likeLocally($this->user, $this->entry('liked-' . $index, '2026-07-05T00:00:00Z'));
+        }
+        $this->entityManager->flush();
+
+        self::assertNotSame([], $withOneLike);
+        self::assertSame($withOneLike, $this->placeholderCounts());
+    }
+
+    /** @return list<int> */
+    private function placeholderCounts(): array
+    {
+        /** @var QueryRecorder $recorder */
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        $recorder->reset();
+
+        $userId = $this->user->requireId();
+        $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked));
+        $this->repository()->countLikedForUser($userId);
+
+        return array_map(static fn (string $sql): int => substr_count($sql, '?'), $recorder->queries());
+    }
+
     private function likeLocally(User $reader, Entry $entry): void
     {
         $state = new EntryState($reader, $entry);
@@ -679,13 +763,25 @@ final class EntryListTest extends DbTestCase
         // put 'early' on top, because that is the more recently opened one.
         $early = $this->entryAt('early', '2026-07-01T00:00:00Z', '2026-07-10T00:00:00Z');
         $late = $this->entryAt('late', '2026-07-01T00:00:00Z', '2026-07-20T00:00:00Z');
-        // 'plain' is never opened, so it must not appear in the viewed list.
+        // 'plain' is never opened, 'hidden' only hidden and 'theirs' opened by someone else: none is listed.
         $this->entryAt('plain', '2026-07-01T00:00:00Z', '2026-07-30T00:00:00Z');
+        $hiddenState = new EntryState(
+            $this->user,
+            $this->entryAt('hidden', '2026-07-01T00:00:00Z', '2026-07-30T00:00:00Z'),
+        );
+        $hiddenState->hide(new \DateTimeImmutable('2026-08-06T09:00:00Z'));
+        $theirState = new EntryState(
+            $this->newcomer(),
+            $this->entryAt('theirs', '2026-07-01T00:00:00Z', '2026-07-30T00:00:00Z'),
+        );
+        $theirState->markViewed(new \DateTimeImmutable('2026-08-06T09:00:00Z'));
 
         $earlyState = new EntryState($this->user, $early);
         $earlyState->markViewed(new \DateTimeImmutable('2026-08-05T09:00:00Z'));
         $lateState = new EntryState($this->user, $late);
         $lateState->markViewed(new \DateTimeImmutable('2026-08-01T09:00:00Z'));
+        $this->entityManager->persist($hiddenState);
+        $this->entityManager->persist($theirState);
         $this->entityManager->persist($earlyState);
         $this->entityManager->persist($lateState);
         $this->entityManager->flush();
@@ -950,6 +1046,80 @@ final class EntryListTest extends DbTestCase
         );
 
         self::assertSame([$ownEntry->getId()], array_map(static fn ($row) => $row->entry->getId(), $rows));
+    }
+
+    #[DataProvider('chronologicalViewsInBothOrders')]
+    public function testOneSubscriptionPagesThroughItsRootsAcrossATiedDate(EntryView $view, ListOrder $order): void
+    {
+        [$otherFeed] = $this->secondSubscription('https://other.example.com/feed.xml');
+        $this->entryAt('first', '2026-07-01T00:00:00Z', '2026-07-10T00:00:00Z');
+        $this->entryIn($otherFeed, 'elsewhere', '2026-07-11T00:00:00Z');
+        $this->entryAt('tied-first', '2026-07-01T00:00:00Z', '2026-07-12T00:00:00Z');
+        $this->entryAt('tied-second', '2026-07-01T00:00:00Z', '2026-07-12T00:00:00Z');
+        $last = $this->entryAt('last', '2026-07-01T00:00:00Z', '2026-07-14T00:00:00Z');
+        $this->entryAt('reply', '2026-07-01T00:00:00Z', '2026-07-13T00:00:00Z')->setParent($last);
+        $this->entityManager->flush();
+
+        $oldestFirst = ['first', 'tied-first', 'tied-second', 'last'];
+        self::assertSame(
+            $order === ListOrder::NewestFirst ? array_reverse($oldestFirst) : $oldestFirst,
+            $this->guids($this->allSubscriptionPages($view, $order)),
+        );
+    }
+
+    #[DataProvider('chronologicalViewsInBothOrders')]
+    public function testOneSubscriptionsChronologicalPageWalksTheFeedRootIndex(EntryView $view, ListOrder $order): void
+    {
+        $this->entry('a', '2026-07-10T00:00:00Z');
+
+        $queries = $this->recordedList(
+            $this->repository(),
+            new EntryQuery(
+                $this->user->requireId(),
+                $view,
+                subscriptionId: $this->subscription->getId(),
+                order: $order,
+            ),
+        )['queries'];
+
+        self::assertCount(1, $queries);
+        self::assertMatchesRegularExpression('#^SELECT /\*\+ INDEX\(e\d+_ idx_entry_feed_root\) \*/ #', $queries[0]);
+    }
+
+    public function testOneSubscriptionsStateDrivenViewStaysUnhinted(): void
+    {
+        $queries = $this->recordedList(
+            $this->repository(),
+            new EntryQuery(
+                $this->user->requireId(),
+                EntryView::Favorites,
+                subscriptionId: $this->subscription->getId(),
+            ),
+        )['queries'];
+
+        self::assertSame([], array_filter($queries, static fn (string $sql): bool => str_contains($sql, '/*+')));
+    }
+
+    /** @return list<EntryListRow> every page of the subscription's list, two rows at a time */
+    private function allSubscriptionPages(EntryView $view, ListOrder $order): array
+    {
+        $rows = [];
+        $cursor = null;
+        do {
+            $page = $this->repository()->listForUser(new EntryQuery(
+                $this->user->requireId(),
+                $view,
+                subscriptionId: $this->subscription->getId(),
+                cursor: $cursor,
+                limit: 2,
+                order: $order,
+            ));
+            $rows = [...$rows, ...$page];
+            $lastRow = array_last($page);
+            $cursor = $lastRow === null ? null : $this->cursorAfter($lastRow);
+        } while (\count($page) === 2);
+
+        return $rows;
     }
 
     public function testExcludesFeedsTheUserDoesNotSubscribeTo(): void

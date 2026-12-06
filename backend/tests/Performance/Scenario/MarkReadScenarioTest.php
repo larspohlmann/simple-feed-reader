@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Performance\Scenario;
+
+use App\Enum\FeedGroup;
+use App\Repository\NetworkScope;
+use App\Repository\TrendingStoryListQuery;
+use App\Service\Library\Reading\ForYouMarkReadService;
+use App\Service\Library\Reading\MarkEntriesReadService;
+use App\Service\Library\Reading\MarkReadService;
+use App\Service\Library\Reading\Model\ReadScopeModel;
+use App\Service\Library\Reading\SavedSearchMarkReadService;
+use App\Service\Library\Reading\SearchMarkReadService;
+use App\Service\Library\Reading\TrendingStoryMarkReadService;
+use App\Service\Library\Reading\YourStreamMarkReadService;
+use App\Tests\Performance\Plan\ScenarioKind;
+use App\Tests\Performance\Seed\SeedMarker;
+use Doctrine\ORM\EntityManagerInterface;
+
+final class MarkReadScenarioTest extends PerfTestCase
+{
+    private const int MARKED_ENTRY_COUNT = 50;
+
+    public function testMarkAllItemsRead(): void
+    {
+        $this->assertMarkScope(ReadScopeModel::all());
+    }
+
+    public function testMarkFeedRead(): void
+    {
+        $subscriptionId = $this->seededIds()->findBusiestSubscriptionId($this->mainUser()->requireId());
+
+        $this->assertMarkScope(ReadScopeModel::feed($subscriptionId));
+    }
+
+    public function testMarkTagRead(): void
+    {
+        $tagId = $this->seededIds()->findParentTagId($this->mainUser()->requireId());
+
+        $this->assertMarkScope(ReadScopeModel::tag($tagId));
+    }
+
+    public function testMarkNetworkRead(): void
+    {
+        $network = $this->seededIds()->findBusiestNetwork($this->mainUser()->requireId());
+
+        $this->assertMarkScope(ReadScopeModel::network(NetworkScope::whole($network)));
+    }
+
+    public function testMarkFeedGroupRead(): void
+    {
+        $this->assertMarkScope(ReadScopeModel::group(FeedGroup::Feeds));
+    }
+
+    public function testMarkFiftyEntriesRead(): void
+    {
+        $service = $this->service(MarkEntriesReadService::class);
+        $user = $this->mainUser();
+        $entryIds = $this->seededIds()->findUnreadEntryIds($user->requireId(), self::MARKED_ENTRY_COUNT);
+
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, $entryIds));
+    }
+
+    public function testMarkForYouRead(): void
+    {
+        $service = $this->service(ForYouMarkReadService::class);
+        $user = $this->mainUser();
+
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, new \DateTimeImmutable()));
+    }
+
+    public function testMarkYourStreamRead(): void
+    {
+        $service = $this->service(YourStreamMarkReadService::class);
+        $user = $this->mainUser();
+
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, new \DateTimeImmutable()));
+    }
+
+    public function testMarkSavedSearchesRead(): void
+    {
+        $service = $this->service(SavedSearchMarkReadService::class);
+        $user = $this->mainUser();
+
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, new \DateTimeImmutable()));
+    }
+
+    public function testMarkOneSavedSearchRead(): void
+    {
+        $service = $this->service(SavedSearchMarkReadService::class);
+        $user = $this->mainUser();
+        $savedSearchId = $this->seededIds()->findSavedSearchIds($user->requireId())[0];
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $service->markOne($user, $savedSearchId, new \DateTimeImmutable()),
+        );
+    }
+
+    public function testMarkSearchRead(): void
+    {
+        $service = $this->service(SearchMarkReadService::class);
+        $user = $this->mainUser();
+        $title = $this->seededIds()->findSubscribedEntryTitle($user->requireId());
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $service->mark($user, '"' . $title . '"', new \DateTimeImmutable()),
+        );
+    }
+
+    public function testMarkTrendingStoryRead(): void
+    {
+        $service = $this->service(TrendingStoryMarkReadService::class);
+        $userId = $this->mainUser()->requireId();
+        $story = new TrendingStoryListQuery($userId, $this->seededIds()->findFirstTrendingStoryId($userId));
+
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($story, new \DateTimeImmutable()));
+    }
+
+    public function testMarkReadLeavesTheDatasetAsSeeded(): void
+    {
+        $connection = $this->service(EntityManagerInterface::class)->getConnection();
+
+        self::assertSame(
+            SeedMarker::readSeededHiddenStates($connection),
+            $this->seededIds()->countHiddenStates($this->mainUser()->requireId()),
+        );
+    }
+
+    private function assertMarkScope(ReadScopeModel $scope): void
+    {
+        $service = $this->service(MarkReadService::class);
+        $user = $this->mainUser();
+
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, $scope, new \DateTimeImmutable()));
+    }
+}

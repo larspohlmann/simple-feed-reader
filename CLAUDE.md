@@ -1,8 +1,8 @@
 # simple-feed-reader
 
 Multi-user RSS/Atom reader. **Symfony 8.1 JSON API** in `backend/` (PHP 8.5),
-**Angular 20 SPA** in `frontend/` (Node 22). MySQL in production and Docker,
-SQLite for the native test run.
+**Angular 20 SPA** in `frontend/` (Node 22). An install runs on MySQL or SQLite (chosen at setup;
+both are production engines, so judge query cost on both); Docker uses MySQL, the native test run SQLite.
 
 This codebase is yours: what it's for and how it's built are your call, and you'll keep building on it.
 
@@ -24,6 +24,8 @@ composer infection:diff   # …over the lines this branch changes, on ParaTest c
 composer infection:coverage    # its first step: collect coverage over ParaTest
 composer infection:diff:rerun  # its second step alone, on the last coverage; recollect once src lines move
 composer e2e         # black-box e2e against the running Docker stack
+composer perf        # SQL perf suite on Docker MySQL; skips itself when no query changed, --force runs it
+                     # (docs/performance-suite.md)
 ```
 
 Frontend (from `frontend/`):
@@ -377,8 +379,9 @@ control, not ceremony — do not "simplify" it away, and do not delete
   - *Reviewers and the controller* do not rerun gates an implementer already ran with
     quoted output; they check the diff.
   - *Once, before the PR*, after the final review and `/simplify`: cs, stan, md, tramp, both
-    test legs, `infection:diff`, PhpStorm lint, `npm run check` and `npm run build`, started
-    concurrently (Jest never alongside the test legs). This run is
+    test legs, `infection:diff`, `composer perf` (skips itself when no query changed; not in
+    CI), PhpStorm lint, `npm run check` and `npm run build`, started concurrently (Jest never
+    alongside the test legs). This run is
     `finishing-a-development-branch`'s "verify tests" step, not an extra one.
   - *After a red gate*, rerun that gate and the tests covering the fix, not the whole set.
   - *Only the side that changed*: a docs-only or frontend-only branch skips the backend

@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Doctrine;
 
-/**
- * The join-order plans EntryPlanHintWalker can render onto an entry query's
- * outer SELECT, keyed to the entry table's own SQL alias.
- */
+/** The join-order and index hints EntryPlanHintWalker renders onto an entry query's outer SELECT. */
 enum EntryPlanHint
 {
     /** Drives the join from `entry`, for the chronological fan-in list (#1040). */
@@ -19,19 +16,42 @@ enum EntryPlanHint
     /** Forces idx_entry_article_hash for the share lookup; unhinted, a full page drives from the whole stream (#2698). */
     case ArticleShareLookup;
 
+    /** Forces idx_entry_feed_root for one subscription's page; unhinted, MySQL intersects feed_id and parent_id. */
+    case FeedRootWalk;
+
+    /** Drives the saved-search tallies from the memberships; unhinted, MySQL may walk every subscribed root. */
+    case SavedSearchMemberWalk;
+
     public const string URL_HASH_INDEX_NAME = 'idx_entry_url_hash';
 
     public const string ARTICLE_HASH_INDEX_NAME = 'idx_entry_article_hash';
 
-    public function optimizerHint(string $entryAlias): string
+    public const string FEED_ROOT_INDEX_NAME = 'idx_entry_feed_root';
+
+    public const string ENTRY_DQL_ALIAS = 'e';
+
+    public const string SAVED_SEARCH_DQL_ALIAS = 'ss';
+
+    public const string MEMBERSHIP_DQL_ALIAS = 'sse';
+
+    /**
+     * @param \Closure(string): string $resolveSqlAlias the SQL table alias of a DQL alias in the query being rendered
+     */
+    public function optimizerHint(\Closure $resolveSqlAlias): string
     {
+        $entryAlias = $resolveSqlAlias(self::ENTRY_DQL_ALIAS);
         $joinPrefix = 'JOIN_PREFIX(' . $entryAlias . ')';
-        $forceIndex = static fn (string $index): string => $joinPrefix . ' INDEX(' . $entryAlias . ' ' . $index . ')';
+        $forceIndex = static fn (string $indexName): string => 'INDEX(' . $entryAlias . ' ' . $indexName . ')';
 
         return match ($this) {
             self::DateOrderedWalk => $joinPrefix,
-            self::DuplicateLookup => $forceIndex(self::URL_HASH_INDEX_NAME),
-            self::ArticleShareLookup => $forceIndex(self::ARTICLE_HASH_INDEX_NAME),
+            self::DuplicateLookup => $joinPrefix . ' ' . $forceIndex(self::URL_HASH_INDEX_NAME),
+            self::ArticleShareLookup => $joinPrefix . ' ' . $forceIndex(self::ARTICLE_HASH_INDEX_NAME),
+            self::FeedRootWalk => $forceIndex(self::FEED_ROOT_INDEX_NAME),
+            self::SavedSearchMemberWalk => 'JOIN_PREFIX('
+                . $resolveSqlAlias(self::SAVED_SEARCH_DQL_ALIAS) . ', '
+                . $resolveSqlAlias(self::MEMBERSHIP_DQL_ALIAS) . ', '
+                . $entryAlias . ')',
         };
     }
 }

@@ -1,0 +1,154 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost_info": {
+      "query_cost": "54136.03"
+    },
+    "table": {
+      "table_name": "e0_",
+      "access_type": "index",
+      "key": "idx_entry_item_feed_date",
+      "used_key_parts": [
+        "canonical_item_id",
+        "feed_id",
+        "effective_date"
+      ],
+      "key_length": "14",
+      "rows_examined_per_scan": 153517,
+      "rows_produced_per_join": 153517,
+      "filtered": "100.00",
+      "using_index": true,
+      "cost_info": {
+        "read_cost": "38784.33",
+        "eval_cost": "15351.70",
+        "prefix_cost": "54136.03",
+        "data_read_per_join": "8G"
+      },
+      "used_columns": [
+        "id",
+        "feed_id",
+        "canonical_item_id"
+      ],
+      "attached_condition": "(<in_optimizer>(`feedreader`.`e0_`.`feed_id`,<exists>(/* select#2 */ select `feedreader`.`s1_`.`feed_id` from `feedreader`.`subscription` `s1_` where ((`feedreader`.`s1_`.`user_id` = 2) and (<cache>(`feedreader`.`e0_`.`feed_id`) = `feedreader`.`s1_`.`feed_id`)) union /* select#3 */ select 1 having (<cache>(`feedreader`.`e0_`.`feed_id`) = <ref_null_helper>(1)))) and <in_optimizer>(`feedreader`.`e0_`.`canonical_item_id`,`feedreader`.`e0_`.`canonical_item_id` in ( <materialize> (/* select#5 */ select `feedreader`.`entry`.`canonical_item_id` from `feedreader`.`entry` group by `feedreader`.`entry`.`canonical_item_id` having (count(0) > 3) ), <primary_index_lookup>(`feedreader`.`e0_`.`canonical_item_id` in <temporary table> on <auto_distinct_key> where ((`feedreader`.`e0_`.`canonical_item_id` = `<materialized_subquery>`.`canonical_item_id`))))))",
+      "attached_subqueries": [
+        {
+          "table": {
+            "table_name": "<materialized_subquery>",
+            "access_type": "eq_ref",
+            "key": "<auto_key>",
+            "key_length": "5",
+            "rows_examined_per_scan": 1,
+            "materialized_from_subquery": {
+              "using_temporary_table": true,
+              "dependent": true,
+              "cacheable": false,
+              "query_block": {
+                "select_id": 5,
+                "cost_info": {
+                  "query_cost": "54136.03"
+                },
+                "grouping_operation": {
+                  "using_filesort": false,
+                  "table": {
+                    "table_name": "entry",
+                    "access_type": "index",
+                    "possible_keys": [
+                      "IDX_2B219D704128692",
+                      "idx_entry_canonical_item",
+                      "idx_entry_item_feed_date",
+                      "idx_entry_feed_root"
+                    ],
+                    "key": "IDX_2B219D704128692",
+                    "used_key_parts": [
+                      "canonical_item_id"
+                    ],
+                    "key_length": "5",
+                    "rows_examined_per_scan": 153517,
+                    "rows_produced_per_join": 153517,
+                    "filtered": "100.00",
+                    "using_index": true,
+                    "cost_info": {
+                      "read_cost": "38784.33",
+                      "eval_cost": "15351.70",
+                      "prefix_cost": "54136.03",
+                      "data_read_per_join": "8G"
+                    },
+                    "used_columns": [
+                      "id",
+                      "canonical_item_id"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "dependent": true,
+          "cacheable": false,
+          "query_block": {
+            "union_result": {
+              "using_temporary_table": true,
+              "select_id": 4,
+              "table_name": "<union2,3>",
+              "access_type": "ALL",
+              "query_specifications": [
+                {
+                  "dependent": true,
+                  "cacheable": false,
+                  "query_block": {
+                    "select_id": 2,
+                    "cost_info": {
+                      "query_cost": "0.35"
+                    },
+                    "table": {
+                      "table_name": "s1_",
+                      "access_type": "eq_ref",
+                      "possible_keys": [
+                        "uniq_subscription_user_feed",
+                        "IDX_A3C664D3A76ED395",
+                        "IDX_A3C664D351A5BC03"
+                      ],
+                      "key": "uniq_subscription_user_feed",
+                      "used_key_parts": [
+                        "user_id",
+                        "feed_id"
+                      ],
+                      "key_length": "8",
+                      "ref": [
+                        "const",
+                        "func"
+                      ],
+                      "rows_examined_per_scan": 1,
+                      "rows_produced_per_join": 1,
+                      "filtered": "100.00",
+                      "using_index": true,
+                      "cost_info": {
+                        "read_cost": "0.25",
+                        "eval_cost": "0.10",
+                        "prefix_cost": "0.35",
+                        "data_read_per_join": "2K"
+                      },
+                      "used_columns": [
+                        "user_id",
+                        "feed_id"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "dependent": true,
+                  "cacheable": false,
+                  "query_block": {
+                    "select_id": 3,
+                    "message": "No tables used"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -31,9 +31,9 @@ final readonly class SubscriptionActivityCounter
         $window = DayWindowModel::lastDays(UtcDay::fromInstant($this->clock->now()));
         $subscriptions = $this->activity->findPlainSubscriptions($user->requireId());
         $sources = $this->daySourcesFactory->forWindow($subscriptions, $window);
-        $live = $this->liveCounter->since(
+        $live = $this->liveCounter->countSince(
             $subscriptions,
-            $sources->oldestLiveDay($subscriptions, $window->dates) ?? $window->today(),
+            $sources->collectFirstLiveDays($subscriptions, $window->dates),
         );
 
         $counts = new AccountDayCounts($subscriptions, $sources, $live);

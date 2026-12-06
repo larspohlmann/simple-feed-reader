@@ -17,6 +17,7 @@ use App\Repository\EntryListRow;
 use App\Repository\SavedSearchEntryRepository;
 use App\Repository\SavedSearchListQuery;
 use App\Tests\DbTestCase;
+use App\Tests\Support\QueryRecorder;
 
 /**
  * Every saved-search read over the membership table: the list, the badge ids, the mark-read set, the digest window
@@ -223,6 +224,26 @@ final class SavedSearchMembershipReadsTest extends DbTestCase
         ], $counts);
     }
 
+    public function testMemberCountsQueryDrivesFromTheSearchThenItsMembershipsThenTheEntry(): void
+    {
+        $climate = $this->search('climate');
+        /** @var QueryRecorder $recorder */
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        $recorder->reset();
+
+        $this->repository()->memberCountsBySavedSearch($this->user->requireId(), [$climate->requireId()]);
+
+        $hinted = array_values(array_filter(
+            $recorder->queries(),
+            static fn (string $sql): bool => preg_match(
+                '#^SELECT /\*\+ JOIN_PREFIX\((\w+), (\w+), (\w+)\) \*/ .* FROM saved_search_entry \\2 '
+                . 'INNER JOIN saved_search \\1 .* INNER JOIN entry \\3 #',
+                $sql,
+            ) === 1,
+        ));
+        self::assertCount(1, $hinted);
+    }
+
     public function testMemberCountsIgnoreAnotherUsersSearches(): void
     {
         $theirs = new SavedSearch($this->stranger, 'climate', false);
@@ -233,6 +254,20 @@ final class SavedSearchMembershipReadsTest extends DbTestCase
         $counts = $this->repository()->memberCountsBySavedSearch($this->user->requireId(), [$theirs->requireId()]);
 
         self::assertSame([$theirs->requireId() => 0], $counts);
+    }
+
+    public function testMemberCountsAreNotMultipliedByAnotherUsersSubscriptionToTheSameFeed(): void
+    {
+        $climate = $this->search('climate');
+        $this->entityManager->persist(
+            new Subscription($this->stranger, $this->feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')),
+        );
+        $this->entityManager->flush();
+        $this->member($climate, $this->entry('a', '2026-07-10T00:00:00Z'));
+
+        $counts = $this->repository()->memberCountsBySavedSearch($this->user->requireId(), [$climate->requireId()]);
+
+        self::assertSame([$climate->requireId() => 1], $counts);
     }
 
     public function testMemberCountsExcludeAMemberWhoseFeedTheUserDoesNotSubscribeTo(): void

@@ -1,0 +1,1 @@
+WITH newest AS (SELECT e0_.feed_id AS feed_id, MAX(e0_.effective_date) AS newest_date FROM entry e0_ GROUP BY e0_.feed_id) SELECT f1_.id, newest.newest_date FROM feed f1_ INNER JOIN newest ON newest.feed_id = f1_.id WHERE f1_.id < 50

@@ -82,6 +82,12 @@ final readonly class EntryQuery
         return $this->view->isChronological();
     }
 
+    /** One subscription's chronological list, the shape that walks that feed's roots by index. */
+    public function isDateOrderedSubscription(): bool
+    {
+        return $this->subscriptionId !== null && $this->view->isChronological();
+    }
+
     #[\NoDiscard]
     public function inAllView(): self
     {

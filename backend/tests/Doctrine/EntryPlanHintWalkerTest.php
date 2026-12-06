@@ -8,6 +8,7 @@ use App\Doctrine\EntryPlanHint;
 use App\Doctrine\EntryPlanHintWalker;
 use App\Doctrine\Exception\MissingEntryPlanHintException;
 use App\Entity\Entry;
+use App\Entity\SavedSearchEntry;
 use App\Tests\DbTestCase;
 use Doctrine\ORM\Query;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,6 +32,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         yield 'date-ordered walk' => [EntryPlanHint::DateOrderedWalk];
         yield 'duplicate lookup' => [EntryPlanHint::DuplicateLookup];
         yield 'article share lookup' => [EntryPlanHint::ArticleShareLookup];
+        yield 'feed root walk' => [EntryPlanHint::FeedRootWalk];
     }
 
     /**
@@ -51,6 +53,23 @@ final class EntryPlanHintWalkerTest extends DbTestCase
             EntryPlanHint::ArticleShareLookup,
             'JOIN_PREFIX(%1$s) INDEX(%1$s idx_entry_article_hash)',
         ];
+        yield 'feed root walk' => [EntryPlanHint::FeedRootWalk, 'INDEX(%1$s idx_entry_feed_root)'];
+    }
+
+    public function testTheSavedSearchMemberWalkNamesTheSearchMembershipAndEntryAliasesInThatOrder(): void
+    {
+        $dql = 'SELECT ss.id, COUNT(e.id) FROM %s sse JOIN sse.savedSearch ss JOIN sse.entry e GROUP BY ss.id';
+        $query = $this->entityManager->createQuery(\sprintf($dql, SavedSearchEntry::class));
+        EntryPlanHintWalker::apply($query, EntryPlanHint::SavedSearchMemberWalk);
+
+        $sql = $query->getSQL();
+        self::assertIsString($sql);
+
+        self::assertMatchesRegularExpression(
+            '/^SELECT \/\*\+ JOIN_PREFIX\((\w+), (\w+), (\w+)\) \*\/ .* FROM saved_search_entry \2 '
+            . 'INNER JOIN saved_search \1 .* INNER JOIN entry \3 /',
+            $sql,
+        );
     }
 
     #[DataProvider('planHintComments')]
@@ -76,7 +95,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         $sql = $this->hintedCollapseQuery($planHint)->getSQL();
         self::assertIsString($sql);
 
-        self::assertSame(1, substr_count($sql, 'JOIN_PREFIX'));
+        self::assertSame(1, substr_count($sql, '/*+'));
     }
 
     #[DataProvider('planHints')]
@@ -92,7 +111,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         $sql = $this->collapseQuery()->getSQL();
         self::assertIsString($sql);
 
-        self::assertStringNotContainsString('JOIN_PREFIX', $sql);
+        self::assertStringNotContainsString('/*+', $sql);
     }
 
     public function testAMissingPlanHintFailsLoudly(): void
@@ -124,6 +143,13 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         $indexes = $this->entityManager->getClassMetadata(Entry::class)->table['indexes'] ?? [];
 
         self::assertArrayHasKey(EntryPlanHint::ARTICLE_HASH_INDEX_NAME, $indexes);
+    }
+
+    public function testTheFeedRootIndexNameMatchesEntrysOrmMetadata(): void
+    {
+        $indexes = $this->entityManager->getClassMetadata(Entry::class)->table['indexes'] ?? [];
+
+        self::assertArrayHasKey(EntryPlanHint::FEED_ROOT_INDEX_NAME, $indexes);
     }
 
     /**

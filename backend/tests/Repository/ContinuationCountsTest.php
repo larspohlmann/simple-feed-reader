@@ -122,10 +122,7 @@ final class ContinuationCountsTest extends DbTestCase
         $activity = self::getContainer()->get(SubscriptionActivityRepository::class);
         self::assertInstanceOf(SubscriptionActivityRepository::class, $activity);
 
-        $rows = $activity->arrivalCountsSince(
-            [$this->feed->requireId()],
-            new \DateTimeImmutable('2026-11-29 00:00:00'),
-        );
+        $rows = $activity->arrivalCountsSince([$this->feed->requireId() => '2026-11-29']);
 
         self::assertSame([['feedId' => $this->feed->requireId(), 'day' => '2026-11-29', 'count' => 1]], $rows);
     }
@@ -141,10 +138,7 @@ final class ContinuationCountsTest extends DbTestCase
         $activity = self::getContainer()->get(SubscriptionActivityRepository::class);
         self::assertInstanceOf(SubscriptionActivityRepository::class, $activity);
 
-        $rows = $activity->readCountsSince(
-            [$this->subscription->requireId()],
-            new \DateTimeImmutable('2026-11-29 00:00:00'),
-        );
+        $rows = $activity->readCountsSince([$this->subscription->requireId() => '2026-11-29']);
 
         self::assertSame(
             [['subscriptionId' => $this->subscription->requireId(), 'day' => '2026-11-29', 'count' => 1]],

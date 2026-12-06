@@ -26,6 +26,28 @@ final class EntryLikeDql
         );
     }
 
+    /**
+     * The same likes asked from the reader's like rows: three uncorrelated subqueries, so the database can start from
+     * the likes instead of testing every entry; it binds no list that grows with them.
+     */
+    public static function buildLikedByReaderCondition(string $entryAlias): string
+    {
+        return \sprintf(
+            '(%1$s.id IN (SELECT IDENTITY(likedState.entry) FROM %2$s likedState'
+            . ' WHERE likedState.user = :user AND %3$s)'
+            . ' OR %1$s.canonicalItem IN (SELECT IDENTITY(socialLike.canonicalItem) FROM %4$s socialLike'
+            . ' WHERE socialLike.user = :user)'
+            . ' OR %1$s.canonicalItem IN (SELECT IDENTITY(upvote.canonicalItem) FROM %5$s upvote'
+            . ' WHERE upvote.user = :user AND %6$s))',
+            $entryAlias,
+            EntryState::class,
+            self::buildLocalLikeCondition('likedState'),
+            SocialLike::class,
+            DiscussionVote::class,
+            self::buildUpvoteCondition('upvote'),
+        );
+    }
+
     /** For a query that already joins the reader's own state of the entry as $aliases->state. */
     public static function existsOnJoinedState(EntryAliases $aliases): string
     {

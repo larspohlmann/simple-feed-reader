@@ -249,6 +249,103 @@ final class EntryReadMarkRepositoryTest extends DbTestCase
         self::assertTrue($this->findState($linked)?->isHidden());
     }
 
+    public function testASweepOfTwoCopiesOfOneItemReadsTheirOtherCopyOnceAndLeavesUnlinkedEntriesAlone(): void
+    {
+        $item = $this->persistItem('14');
+        $firstSwept = $this->persistCopy($this->swept, 'first-swept', $item);
+        $secondSwept = $this->persistCopy($this->swept, 'second-swept', $item);
+        $otherCopy = $this->persistCopy($this->other, 'other-copy', $item);
+        $this->persistArticle($this->swept, 'unlinked-swept', null);
+        $unlinkedOther = $this->persistArticle($this->other, 'unlinked-other', null);
+
+        $this->requireRepository()->spreadReadFromFeedsUntil(
+            $this->buildMarking(),
+            [$this->swept->requireId()],
+            new \DateTimeImmutable('2026-12-31T00:00:00Z'),
+        );
+
+        self::assertSame(
+            [
+                [$firstSwept->requireId(), true, self::NOW],
+                [$secondSwept->requireId(), true, self::NOW],
+                [$otherCopy->requireId(), true, self::NOW],
+            ],
+            $this->collectStateRows(),
+        );
+        self::assertNull($this->findState($unlinkedOther));
+    }
+
+    public function testASweepLeavesACopyInAnUnfollowedFeedAndAnotherReaderAlone(): void
+    {
+        $item = $this->persistItem('15');
+        $this->persistCopy($this->swept, 'swept', $item);
+        $unfollowed = new Feed('https://example.com/unfollowed.xml');
+        $this->entityManager->persist($unfollowed);
+        $unfollowedCopy = $this->persistCopy($unfollowed, 'unfollowed', $item);
+        $this->persistStranger();
+
+        $this->requireRepository()->spreadReadFromFeedsUntil(
+            $this->buildMarking(),
+            [$this->swept->requireId()],
+            new \DateTimeImmutable('2026-12-31T00:00:00Z'),
+        );
+
+        self::assertNull($this->findState($unfollowedCopy));
+        self::assertSame(1, $this->countAllStates());
+    }
+
+    public function testABatchOfCopiesOfOneItemReadsOnlyTheCopiesOutsideTheBatch(): void
+    {
+        $item = $this->persistItem('16');
+        $first = $this->persistCopy($this->swept, 'first', $item);
+        $second = $this->persistCopy($this->other, 'second', $item);
+        $third = $this->persistCopy($this->other, 'third', $item);
+        $unlinkedSource = $this->persistArticle($this->swept, 'unlinked-source', null);
+        $this->persistArticle($this->other, 'unlinked-other', null);
+        $this->persistStranger();
+
+        $this->requireRepository()->spreadToItemCopies(
+            CopyReadChange::Read,
+            $this->buildMarking(),
+            [$first->requireId(), $second->requireId(), $unlinkedSource->requireId()],
+        );
+
+        self::assertSame([[$third->requireId(), true, self::NOW]], $this->collectStateRows());
+        self::assertSame(1, $this->countAllStates());
+    }
+
+    public function testASecondSpreadChangesNothing(): void
+    {
+        $item = $this->persistItem('17');
+        $first = $this->persistCopy($this->swept, 'first', $item);
+        $this->persistCopy($this->other, 'second', $item);
+        $this->spreadToItemCopies(CopyReadChange::Read, $first);
+        $afterFirst = $this->collectStateRows();
+
+        $this->requireRepository()->spreadToItemCopies(
+            CopyReadChange::Read,
+            new ReadMarking($this->user->requireId(), new \DateTimeImmutable('2026-08-01T00:00:00Z')),
+            [$first->requireId()],
+        );
+
+        self::assertSame($afterFirst, $this->collectStateRows());
+    }
+
+    public function testAnAddressBatchReadsEachCopyOnceAndLeavesTheSourcesAlone(): void
+    {
+        $first = $this->persistArticle($this->swept, 'first-source', 'batch-hash');
+        $second = $this->persistArticle($this->other, 'second-source', 'batch-hash');
+        $copy = $this->persistArticle($this->other, 'batch-copy', 'batch-hash');
+
+        $this->requireRepository()->spreadToAddressCopies(
+            CopyReadChange::Read,
+            $this->buildMarking(),
+            [$first->requireId(), $second->requireId()],
+        );
+
+        self::assertSame([[$copy->requireId(), true, self::NOW]], $this->collectStateRows());
+    }
+
     public function testAnArrivingCopyIsReadOnlyForTheSubscriberWhoseOwnWatermarkCoversTheOtherCopy(): void
     {
         $item = $this->persistItem('13');
@@ -316,6 +413,39 @@ final class EntryReadMarkRepositoryTest extends DbTestCase
         $state->hide(new \DateTimeImmutable(self::EARLIER_READ));
         $this->entityManager->persist($state);
         $this->entityManager->flush();
+    }
+
+    private function persistStranger(): void
+    {
+        $stranger = new User('read-mark-other-reader@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
+        $this->entityManager->persist($stranger);
+        $this->entityManager->persist(new Subscription($stranger, $this->other, new \DateTimeImmutable('2026-07-01')));
+        $this->entityManager->persist(new Subscription($stranger, $this->swept, new \DateTimeImmutable('2026-07-01')));
+        $this->entityManager->flush();
+    }
+
+    /** @return list<array{int, bool, ?string}> entry id, hidden, hidden at — the caller's states by entry */
+    private function collectStateRows(): array
+    {
+        $this->entityManager->clear();
+        $states = $this->entityManager->getRepository(EntryState::class)
+            ->findBy(['user' => $this->user->requireId()]);
+        $rows = array_map(
+            static fn (EntryState $state): array => [
+                $state->getEntry()->requireId(),
+                $state->isHidden(),
+                $state->getHiddenAt()?->format('Y-m-d\TH:i:s\Z'),
+            ],
+            $states,
+        );
+        usort($rows, static fn (array $left, array $right): int => $left[0] <=> $right[0]);
+
+        return $rows;
+    }
+
+    private function countAllStates(): int
+    {
+        return $this->entityManager->getRepository(EntryState::class)->count();
     }
 
     private function buildMarking(): ReadMarking

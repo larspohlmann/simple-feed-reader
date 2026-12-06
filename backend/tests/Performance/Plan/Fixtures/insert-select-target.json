@@ -1,0 +1,170 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost_info": {
+      "query_cost": "477.27"
+    },
+    "table": {
+      "insert": true,
+      "select_id": 1,
+      "table_name": "entry_state",
+      "access_type": "ALL"
+    },
+    "insert_from": {
+      "duplicates_removal": {
+        "using_temporary_table": true,
+        "using_filesort": false,
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "source",
+              "access_type": "range",
+              "possible_keys": [
+                "PRIMARY",
+                "IDX_2B219D704128692",
+                "idx_entry_canonical_item",
+                "idx_entry_item_feed_date"
+              ],
+              "key": "PRIMARY",
+              "used_key_parts": [
+                "id"
+              ],
+              "key_length": "4",
+              "rows_examined_per_scan": 50,
+              "rows_produced_per_join": 50,
+              "filtered": "100.00",
+              "cost_info": {
+                "read_cost": "55.21",
+                "eval_cost": "5.00",
+                "prefix_cost": "60.21",
+                "data_read_per_join": "2M"
+              },
+              "used_columns": [
+                "id",
+                "canonical_item_id"
+              ],
+              "attached_condition": "((`feedreader_test_perf_test`.`source`.`id` in (1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,22,24,26,27,28,29,30,31,32,33,34,35,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55)) and (`feedreader_test_perf_test`.`source`.`canonical_item_id` is not null))"
+            }
+          },
+          {
+            "table": {
+              "table_name": "copy",
+              "access_type": "ref",
+              "possible_keys": [
+                "PRIMARY",
+                "uniq_entry_feed_guid",
+                "IDX_2B219D7051A5BC03",
+                "idx_entry_effective",
+                "idx_entry_feed_created",
+                "idx_entry_feed_effective_hash",
+                "IDX_2B219D704128692",
+                "idx_entry_canonical_item",
+                "idx_entry_item_feed_date",
+                "idx_entry_feed_root"
+              ],
+              "key": "idx_entry_item_feed_date",
+              "used_key_parts": [
+                "canonical_item_id"
+              ],
+              "key_length": "5",
+              "ref": [
+                "feedreader_test_perf_test.source.canonical_item_id"
+              ],
+              "rows_examined_per_scan": 9,
+              "rows_produced_per_join": 244,
+              "filtered": "50.05",
+              "using_index": true,
+              "cost_info": {
+                "read_cost": "50.83",
+                "eval_cost": "24.42",
+                "prefix_cost": "159.83",
+                "data_read_per_join": "13M"
+              },
+              "used_columns": [
+                "id",
+                "feed_id",
+                "effective_date",
+                "canonical_item_id"
+              ],
+              "attached_condition": "(`feedreader_test_perf_test`.`copy`.`id` not in (1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,22,24,26,27,28,29,30,31,32,33,34,35,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55))"
+            }
+          },
+          {
+            "table": {
+              "table_name": "reader",
+              "access_type": "eq_ref",
+              "possible_keys": [
+                "uniq_subscription_user_feed",
+                "IDX_A3C664D3A76ED395",
+                "IDX_A3C664D351A5BC03"
+              ],
+              "key": "uniq_subscription_user_feed",
+              "used_key_parts": [
+                "user_id",
+                "feed_id"
+              ],
+              "key_length": "8",
+              "ref": [
+                "const",
+                "feedreader_test_perf_test.copy.feed_id"
+              ],
+              "rows_examined_per_scan": 1,
+              "rows_produced_per_join": 244,
+              "filtered": "100.00",
+              "cost_info": {
+                "read_cost": "207.55",
+                "eval_cost": "24.42",
+                "prefix_cost": "391.80",
+                "data_read_per_join": "497K"
+              },
+              "used_columns": [
+                "id",
+                "marked_read_until",
+                "user_id",
+                "feed_id"
+              ]
+            }
+          },
+          {
+            "table": {
+              "table_name": "copy_state",
+              "access_type": "eq_ref",
+              "possible_keys": [
+                "PRIMARY",
+                "IDX_2789B15DA76ED395",
+                "IDX_2789B15DBA364942",
+                "idx_entry_state_user_liked_at"
+              ],
+              "key": "PRIMARY",
+              "used_key_parts": [
+                "user_id",
+                "entry_id"
+              ],
+              "key_length": "8",
+              "ref": [
+                "const",
+                "feedreader_test_perf_test.copy.id"
+              ],
+              "rows_examined_per_scan": 1,
+              "rows_produced_per_join": 46,
+              "filtered": "19.00",
+              "distinct": true,
+              "cost_info": {
+                "read_cost": "61.04",
+                "eval_cost": "4.64",
+                "prefix_cost": "477.27",
+                "data_read_per_join": "1K"
+              },
+              "used_columns": [
+                "is_hidden",
+                "user_id",
+                "entry_id"
+              ],
+              "attached_condition": "<if>(found_match(copy_state), ((`feedreader_test_perf_test`.`copy_state`.`is_hidden` = 0) or ((`feedreader_test_perf_test`.`copy_state`.`is_hidden` is null) and ((`feedreader_test_perf_test`.`reader`.`marked_read_until` is null) or (`feedreader_test_perf_test`.`copy`.`effective_date` > `feedreader_test_perf_test`.`reader`.`marked_read_until`)))), true)"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost_info": {
+      "query_cost": "726.10"
+    },
+    "table": {
+      "table_name": "dt",
+      "access_type": "ALL",
+      "rows_examined_per_scan": 6432,
+      "rows_produced_per_join": 6432,
+      "filtered": "100.00",
+      "cost_info": {
+        "read_cost": "82.90",
+        "eval_cost": "643.20",
+        "prefix_cost": "726.10",
+        "data_read_per_join": "150K"
+      },
+      "used_columns": [
+        "feed_id",
+        "entry_count"
+      ],
+      "materialized_from_subquery": {
+        "using_temporary_table": true,
+        "dependent": false,
+        "cacheable": true,
+        "query_block": {
+          "select_id": 2,
+          "cost_info": {
+            "query_cost": "1293.66"
+          },
+          "grouping_operation": {
+            "using_filesort": false,
+            "table": {
+              "table_name": "e0_",
+              "access_type": "range",
+              "possible_keys": [
+                "uniq_entry_feed_guid",
+                "IDX_2B219D7051A5BC03",
+                "idx_entry_feed_created",
+                "idx_entry_feed_effective_hash",
+                "idx_entry_item_feed_date",
+                "idx_entry_feed_root"
+              ],
+              "key": "IDX_2B219D7051A5BC03",
+              "used_key_parts": [
+                "feed_id"
+              ],
+              "key_length": "4",
+              "rows_examined_per_scan": 6432,
+              "rows_produced_per_join": 6432,
+              "filtered": "100.00",
+              "using_index": true,
+              "cost_info": {
+                "read_cost": "650.46",
+                "eval_cost": "643.20",
+                "prefix_cost": "1293.66",
+                "data_read_per_join": "360M"
+              },
+              "used_columns": [
+                "id",
+                "feed_id"
+              ],
+              "attached_condition": "(`feedreader_test_perf_test`.`e0_`.`feed_id` < 50)"
+            }
+          }
+        }
+      }
+    }
+  }
+}

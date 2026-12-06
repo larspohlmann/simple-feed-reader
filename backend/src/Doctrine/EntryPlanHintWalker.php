@@ -18,8 +18,6 @@ final class EntryPlanHintWalker extends SqlOutputWalker
 {
     public const string HINT = self::class . '.planHint';
 
-    private const string ENTRY_DQL_ALIAS = 'e';
-
     /**
      * @param Query<mixed, mixed> $query
      */
@@ -32,9 +30,12 @@ final class EntryPlanHintWalker extends SqlOutputWalker
     public function walkSelectClause(SelectClause $selectClause): string
     {
         $select = parent::walkSelectClause($selectClause);
-        $entryTable = $this->getMetadataForDqlAlias(self::ENTRY_DQL_ALIAS)->getTableName();
-        $entryAlias = $this->getSQLTableAlias($entryTable, self::ENTRY_DQL_ALIAS);
-        $comment = $this->planHint()->optimizerHint($entryAlias);
+        $comment = $this->planHint()->optimizerHint(
+            fn (string $dqlAlias): string => $this->getSQLTableAlias(
+                $this->getMetadataForDqlAlias($dqlAlias)->getTableName(),
+                $dqlAlias,
+            ),
+        );
 
         return 'SELECT /*+ ' . $comment . ' */ ' . substr($select, \strlen('SELECT '));
     }

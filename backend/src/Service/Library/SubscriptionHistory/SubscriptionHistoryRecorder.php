@@ -43,14 +43,12 @@ final readonly class SubscriptionHistoryRecorder
             return 0;
         }
 
-        $pending = array_values(array_filter(
+        $live = $this->liveCounter->countSince(
             $subscriptions,
-            static fn (TrackedSubscriptionModel $tracked): bool => isset($missingDays[$tracked->subscriptionId]),
-        ));
-        $oldestMissingDay = min(array_map(static fn (array $days): string => $days[0], $missingDays));
-        $live = $this->liveCounter->since($pending, $oldestMissingDay);
+            array_map(static fn (array $days): string => $days[0], $missingDays),
+        );
 
-        return $this->saveInChunks($this->newDays($pending, $missingDays, $live));
+        return $this->saveInChunks($this->newDays($missingDays, $live));
     }
 
     /**
@@ -73,18 +71,17 @@ final readonly class SubscriptionHistoryRecorder
     }
 
     /**
-     * @param list<TrackedSubscriptionModel>     $pending
      * @param array<int, non-empty-list<string>> $missingDays
      *
      * @return \Generator<SubscriptionDay>
      */
-    private function newDays(array $pending, array $missingDays, DayCountsModel $live): \Generator
+    private function newDays(array $missingDays, DayCountsModel $live): \Generator
     {
-        foreach ($pending as $subscription) {
-            $reference = $this->entityManager->getReference(Subscription::class, $subscription->subscriptionId)
+        foreach ($missingDays as $subscriptionId => $days) {
+            $reference = $this->entityManager->getReference(Subscription::class, $subscriptionId)
                 ?? throw new \LogicException('A tracked subscription has no reference.');
-            foreach ($missingDays[$subscription->subscriptionId] as $day) {
-                $counts = $live->findDayCount($subscription->subscriptionId, $day);
+            foreach ($days as $day) {
+                $counts = $live->findDayCount($subscriptionId, $day);
                 yield new SubscriptionDay($reference, UtcDay::start($day), $counts->arrived, $counts->read);
             }
         }

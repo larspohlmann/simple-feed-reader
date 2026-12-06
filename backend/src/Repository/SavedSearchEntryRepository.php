@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\EntryPlanHint;
+use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\Entry;
 use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
@@ -112,9 +114,9 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
 
         $qb = $this->getEntityManager()->createQueryBuilder()
             ->select('ss.id AS searchId', 'COUNT(e.id) AS memberCount')
-            ->from(SavedSearchEntry::class, 'sse')
-            ->join('sse.savedSearch', 'ss')
-            ->join('sse.entry', 'e')
+            ->from(SavedSearchEntry::class, EntryPlanHint::MEMBERSHIP_DQL_ALIAS)
+            ->join(EntryPlanHint::MEMBERSHIP_DQL_ALIAS . '.savedSearch', EntryPlanHint::SAVED_SEARCH_DQL_ALIAS)
+            ->join(EntryPlanHint::MEMBERSHIP_DQL_ALIAS . '.entry', EntryPlanHint::ENTRY_DQL_ALIAS)
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = ss.user')
             ->andWhere('ss.id IN (:searchIds)')
             ->andWhere('ss.user = :user')
@@ -123,8 +125,11 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
             ->setParameter('user', $userId);
         $this->scopes->inSavedSearches($qb, EntryAliases::primary());
 
+        $query = $qb->getQuery();
+        EntryPlanHintWalker::apply($query, EntryPlanHint::SavedSearchMemberWalk);
+
         /** @var list<array{searchId: int, memberCount: int}> $rows */
-        $rows = $qb->getQuery()->getScalarResult();
+        $rows = $query->getScalarResult();
         foreach ($rows as $row) {
             $countsBySearch[$row['searchId']] = (int) $row['memberCount'];
         }

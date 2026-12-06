@@ -64,6 +64,14 @@ final class ReadCountsByFeedTest extends DbTestCase
         $orphanFeed = new Feed('https://example.com/orphan.xml');
         $this->entityManager->persist($orphanFeed);
         $this->openedAt($user, $orphanFeed, 'orphan-1', $when);
+        $hiddenOnly = new EntryState($user, $this->entry($quiet, 'quiet-hidden'));
+        $hiddenOnly->hide($when);
+        $this->entityManager->persist($hiddenOnly);
+        $neighbour = new User('neighbour@example.com', $when);
+        $this->entityManager->persist($neighbour);
+        $this->entityManager->persist(new Subscription($neighbour, $quiet, $when));
+        $this->openedAt($neighbour, $quiet, 'quiet-2', $when);
+        $this->openedAt($neighbour, $quiet, 'quiet-3', $when);
         $this->entityManager->flush();
 
         $ranking = $this->repository()->readCountsByFeed($user->requireId(), 5);

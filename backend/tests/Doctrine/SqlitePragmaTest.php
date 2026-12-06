@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Doctrine;
 
 use App\Tests\DbTestCase;
+use App\Tests\Support\PlannerProbeTable;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\Connection as DriverConnection;
+use Doctrine\DBAL\DriverManager;
 
 /**
  * The pragmas are read back from the connection the APPLICATION uses, not from
@@ -13,10 +17,19 @@ use App\Tests\DbTestCase;
  */
 final class SqlitePragmaTest extends DbTestCase
 {
+    private string $databaseFile;
+
     protected function setUp(): void
     {
+        $this->databaseFile = sys_get_temp_dir() . '/planner-statistics-' . bin2hex(random_bytes(6)) . '.db';
         parent::setUp();
         $this->skipUnlessSqlite();
+    }
+
+    protected function tearDown(): void
+    {
+        array_map(unlink(...), glob($this->databaseFile . '*') ?: []);
+        parent::tearDown();
     }
 
     public function testForeignKeysAreEnforced(): void
@@ -31,6 +44,48 @@ final class SqlitePragmaTest extends DbTestCase
     public function testTheDatabaseUsesWriteAheadLogging(): void
     {
         self::assertSame('wal', strtolower($this->pragma('journal_mode')));
+    }
+
+    public function testTheFirstOpenOfADatabaseWithoutStatisticsGathersThem(): void
+    {
+        $fixture = $this->createFilledProbeDatabase();
+
+        $this->open();
+
+        self::assertSame(['100 15'], PlannerProbeTable::readStatistics($fixture));
+    }
+
+    public function testAWriterHoldingTheLockDoesNotFailOrStallTheOpen(): void
+    {
+        $fixture = $this->createFilledProbeDatabase();
+        $fixture->executeStatement('BEGIN IMMEDIATE');
+
+        $start = hrtime(true);
+        $connection = $this->open();
+        $elapsedMilliseconds = (hrtime(true) - $start) / 1e6;
+
+        self::assertSame(100, $connection->query('SELECT COUNT(*) FROM planner_probe')->fetchOne());
+        self::assertLessThan(1000, $elapsedMilliseconds);
+        $fixture->executeStatement('ROLLBACK');
+    }
+
+    /** Built outside the middleware, so the file has no statistics until the application opens it. */
+    private function createFilledProbeDatabase(): Connection
+    {
+        $fixture = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->databaseFile]);
+        $fixture->executeStatement('PRAGMA journal_mode = WAL');
+        PlannerProbeTable::create($fixture);
+        PlannerProbeTable::fill($fixture);
+
+        return $fixture;
+    }
+
+    private function open(): DriverConnection
+    {
+        return $this->entityManager->getConnection()->getDriver()->connect([
+            'driver' => 'pdo_sqlite',
+            'path' => $this->databaseFile,
+        ]);
     }
 
     private function pragma(string $name): string

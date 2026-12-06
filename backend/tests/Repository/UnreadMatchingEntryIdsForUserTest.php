@@ -6,13 +6,18 @@ namespace App\Tests\Repository;
 
 use App\Entity\Entry;
 use App\Entity\EntryState;
+use App\Entity\EntryTranscript;
 use App\Entity\Feed;
 use App\Entity\Subscription;
+use App\Entity\TranscriptParagraph;
 use App\Entity\User;
+use App\Enum\TranscriptFormat;
+use App\Repository\DatabasePlatform;
 use App\Repository\EntryListRepository;
 use App\Repository\EntrySearchQuery;
 use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\QueryRecorder;
 
 /**
  * unreadMatchingEntryIdsForUser is the set SearchMarkReadService flips; it
@@ -39,6 +44,23 @@ final class UnreadMatchingEntryIdsForUserTest extends DbTestCase
             new Subscription($this->user, $this->feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')),
         );
         $this->entityManager->flush();
+    }
+
+    public function testOnlySqliteSelectsTheIdsDistinct(): void
+    {
+        /** @var QueryRecorder $recorder */
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        $recorder->reset();
+
+        $this->repository()->unreadMatchingEntryIdsForUser(
+            new EntrySearchQuery($this->user->requireId(), SearchTermsModel::fromInput('klima'), unread: true),
+            new \DateTimeImmutable('2026-08-01T00:00:00Z'),
+        );
+
+        $isMySql = DatabasePlatform::isMySql($this->entityManager->getConnection());
+        $selects = $recorder->queriesSelectingFrom('entry');
+        self::assertCount(1, $selects);
+        self::assertSame(!$isMySql, str_starts_with($selects[0], 'SELECT DISTINCT'));
     }
 
     private function repository(): EntryListRepository
@@ -100,6 +122,33 @@ final class UnreadMatchingEntryIdsForUserTest extends DbTestCase
         $this->entry('c', 'Klima forecast', '2026-08-01T00:00:00Z');
 
         self::assertSame([], $this->ids('klima', '2026-07-15T00:00:00Z'));
+    }
+
+    /**
+     * The match sits in every searched column, carries the reader's own state row, and another reader follows the
+     * same feed with a state row of their own: none of that may list the entry twice.
+     */
+    public function testListsAMatchOnceHoweverManyWaysItMatches(): void
+    {
+        $other = new User('other@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
+        $this->entityManager->persist($other);
+        $this->entityManager->persist(
+            new Subscription($other, $this->feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')),
+        );
+        $everywhere = $this->entry('everywhere', 'Klima heute');
+        $everywhere->recordText($everywhere->getText()->withSummary('Mehr zum Klima'));
+        $transcript = new EntryTranscript($everywhere, 'https://example.com/t.vtt', TranscriptFormat::Vtt, null);
+        $transcript->fill([new TranscriptParagraph(null, null, 'Klima, Klima')], 'Klima, Klima');
+        $this->entityManager->persist($transcript);
+        $this->entityManager->persist(new EntryState($this->user, $everywhere));
+        $this->entityManager->persist(new EntryState($other, $everywhere));
+        $plain = $this->entry('plain', 'Klima morgen');
+        $this->entityManager->flush();
+
+        $ids = $this->ids('klima');
+        sort($ids);
+
+        self::assertSame([$everywhere->requireId(), $plain->requireId()], $ids);
     }
 
     public function testExcludesANonMatch(): void

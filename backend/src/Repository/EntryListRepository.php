@@ -50,14 +50,25 @@ final class EntryListRepository extends ServiceEntityRepository
         if ($listScope === null) {
             return [];
         }
+        $restrictToCandidates = $this->buildCandidateRestriction($query);
+        if ($restrictToCandidates === null) {
+            return [];
+        }
 
         $ordering = $query->ordering();
         $applyScope = $listScope->buildFor($query);
         $collapseScope = CollapseScope::fromScopes($applyScope, $listScope->buildFor($query->withoutReadFilter()));
 
-        $pageQuery = function () use ($query, $ordering, $applyScope, $collapseScope): QueryBuilder {
+        $pageQuery = function () use (
+            $query,
+            $ordering,
+            $restrictToCandidates,
+            $applyScope,
+            $collapseScope,
+        ): QueryBuilder {
             $qb = $this->projection->orderedBy($this->projection->rowQueryBuilder($query->userId), $ordering)
                 ->setMaxResults($query->limit);
+            $restrictToCandidates($qb);
             $applyScope($qb, EntryAliases::primary());
             $this->collapse->apply($qb, $collapseScope, $query->userId);
             $this->projection->applyCursor($qb, $query->cursor, $ordering);
@@ -84,6 +95,46 @@ final class EntryListRepository extends ServiceEntityRepository
         $survivors = $this->rowHydrator->hydrateRows($rows);
 
         return $this->duplicates->attachDuplicates($survivors, $collapseScope, $query->userId);
+    }
+
+    /**
+     * The liked view pages over the reader's like rows, never over every subscribed entry; null when it is known to
+     * hold none. Every other view lists without a candidate set.
+     *
+     * @return (\Closure(QueryBuilder): void)|null
+     */
+    private function buildCandidateRestriction(EntryQuery $query): ?\Closure
+    {
+        if ($query->view !== EntryView::Liked) {
+            return static function (): void {
+            };
+        }
+
+        return $this->buildLikedRestriction($query->userId);
+    }
+
+    /**
+     * MySQL pages fastest over the liked ids fetched first. SQLite caps the variables a statement binds, which a list
+     * of ids per like would pass, so there the likes stay in SQL. Null when MySQL found no like.
+     *
+     * @return (\Closure(QueryBuilder): void)|null
+     */
+    private function buildLikedRestriction(int $userId): ?\Closure
+    {
+        if (!DatabasePlatform::isMySql($this->getEntityManager()->getConnection())) {
+            return static function (QueryBuilder $qb): void {
+                $qb->andWhere(EntryLikeDql::buildLikedByReaderCondition(EntryAliases::primary()->entry));
+                ThreadRootDql::restrict($qb, EntryAliases::primary());
+            };
+        }
+        $likedEntryIds = $this->findLikedEntryIds($userId);
+        if ($likedEntryIds === []) {
+            return null;
+        }
+
+        return function (QueryBuilder $qb) use ($likedEntryIds): void {
+            $this->scope->applyIds($qb, EntryAliases::primary(), $likedEntryIds);
+        };
     }
 
     /**
@@ -114,15 +165,15 @@ final class EntryListRepository extends ServiceEntityRepository
      */
     public function countLikedForUser(int $userId): int
     {
-        $likedEntryIds = $this->findLikedEntryIds($userId);
-        if ($likedEntryIds === []) {
+        $restrictToLiked = $this->buildLikedRestriction($userId);
+        if ($restrictToLiked === null) {
             return 0;
         }
         $applyScope = new EntryListScope($this->scope, null)->buildFor(new EntryQuery($userId, EntryView::Liked));
         $qb = $this->createQueryBuilder('e')
             ->select('COUNT(e.id)')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user');
-        $this->scope->applyIds($qb, EntryAliases::primary(), $likedEntryIds);
+        $restrictToLiked($qb);
         $applyScope($qb, EntryAliases::primary());
         $this->collapse->apply($qb, CollapseScope::fromScope($applyScope), $userId);
 
@@ -176,7 +227,9 @@ final class EntryListRepository extends ServiceEntityRepository
 
     /**
      * Entries whose title, summary or transcript holds every term, paged like the entry list. On MySQL the LIKEs use no
-     * index, so this reads every subscribed entry; that cost is accepted and measured in #408. SQLite asks its index.
+     * index: a rare term reads every subscribed entry, or every entry for a reader whose scope is walked in date order;
+     * that cost is accepted and measured in #408. A big scope's walk lets a common term stop at the page. SQLite asks
+     * its index.
      *
      * @return list<EntryListRow>
      */
@@ -191,11 +244,25 @@ final class EntryListRepository extends ServiceEntityRepository
         $this->collapse->apply($qb, $collapseScope, $query->userId);
         $this->projection->applyCursor($qb, $query->cursor, $ordering);
 
-        /** @var list<array<array-key, mixed>> $rows */
-        $rows = $qb->getQuery()->getResult();
+        $rows = $this->dateOrderedPage->unwindowedRows($qb, $this->subscribedRootsProbe($query->userId));
         $survivors = $this->rowHydrator->hydrateRows($rows);
 
         return $this->duplicates->attachDuplicates($survivors, $collapseScope, $query->userId);
+    }
+
+    /**
+     * Every root in the reader's feeds, those left out of All items too: what the plain search plan reads.
+     *
+     * @return \Closure(): QueryBuilder
+     */
+    private function subscribedRootsProbe(int $userId): \Closure
+    {
+        return function () use ($userId): QueryBuilder {
+            $qb = $this->projection->subscribedEntriesQueryBuilder($userId)->select('e.id');
+            ThreadRootDql::restrict($qb, EntryAliases::primary());
+
+            return $qb;
+        };
     }
 
     /**
@@ -216,10 +283,11 @@ final class EntryListRepository extends ServiceEntityRepository
      */
     public function unreadMatchingEntryIdsForUser(EntrySearchQuery $query, \DateTimeImmutable $until): array
     {
+        // No id repeats. On MySQL DISTINCT only buys a temporary table; on SQLite it steers to a plan ~25 % faster.
         return $this->projection->scalarIds(
             $this->unreadMatchQueryBuilder($query)
                 ->select('e.id')
-                ->distinct()
+                ->distinct(!DatabasePlatform::isMySql($this->getEntityManager()->getConnection()))
                 ->andWhere('e.dates.effectiveDate <= :until')
                 ->setParameter('until', $until),
         );

@@ -9,7 +9,6 @@ use App\Entity\EntryState;
 use App\Entity\Subscription;
 use App\Service\Library\SubscriptionHistory\Model\TrackedSubscriptionModel;
 use App\Service\Library\SubscriptionHistory\Support\UtcDay;
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
@@ -56,11 +55,11 @@ final readonly class SubscriptionActivityRepository
     }
 
     /**
-     * @param list<int> $feedIds
+     * @param array<int, string> $sinceDayByFeed feed id => the first 'Y-m-d' day it counts
      *
      * @return list<FeedDayCount>
      */
-    public function arrivalCountsSince(array $feedIds, \DateTimeImmutable $since): array
+    public function arrivalCountsSince(array $sinceDayByFeed): array
     {
         return array_map(
             static fn (array $row): array => [
@@ -68,16 +67,16 @@ final readonly class SubscriptionActivityRepository
                 'day' => $row['day'],
                 'count' => (int) $row['total'],
             ],
-            self::inChunks($feedIds, fn (array $chunk): array => $this->countArrivalsPerDay($chunk, $since)),
+            self::inChunks($sinceDayByFeed, $this->countArrivalsPerDay(...)),
         );
     }
 
     /**
-     * @param list<int> $subscriptionIds
+     * @param array<int, string> $sinceDayBySubscription subscription id => the first 'Y-m-d' day it counts
      *
      * @return list<SubscriptionDayCount>
      */
-    public function readCountsSince(array $subscriptionIds, \DateTimeImmutable $since): array
+    public function readCountsSince(array $sinceDayBySubscription): array
     {
         return array_map(
             static fn (array $row): array => [
@@ -85,62 +84,57 @@ final readonly class SubscriptionActivityRepository
                 'day' => $row['day'],
                 'count' => (int) $row['total'],
             ],
-            self::inChunks($subscriptionIds, fn (array $chunk): array => $this->countReadsPerDay($chunk, $since)),
+            self::inChunks($sinceDayBySubscription, $this->countReadsPerDay(...)),
         );
     }
 
     /**
      * @template Row of array<string, mixed>
      *
-     * @param list<int>                    $ids
-     * @param callable(list<int>): list<Row> $rowsOf
+     * @param array<int, string>                                $sinceDayById
+     * @param callable(non-empty-array<int, string>): list<Row> $countRows
      *
      * @return list<Row>
      */
-    private static function inChunks(array $ids, callable $rowsOf): array
+    private static function inChunks(array $sinceDayById, callable $countRows): array
     {
         $rows = [];
-        foreach (array_chunk($ids, self::ID_CHUNK_SIZE) as $chunk) {
-            array_push($rows, ...$rowsOf($chunk));
+        foreach (array_chunk($sinceDayById, self::ID_CHUNK_SIZE, true) as $chunk) {
+            array_push($rows, ...$countRows($chunk));
         }
 
         return $rows;
     }
 
     /**
-     * @param list<int> $feedIds
+     * @param non-empty-array<int, string> $sinceDayByFeed
      *
      * @return list<FeedDayRow>
      */
-    private function countArrivalsPerDay(array $feedIds, \DateTimeImmutable $since): array
+    private function countArrivalsPerDay(array $sinceDayByFeed): array
     {
-        /** @var list<FeedDayRow> $rows */
-        $rows = $this->entityManager->createQueryBuilder()
+        $qb = $this->entityManager->createQueryBuilder()
             ->select('IDENTITY(entry.feed) AS feedId', \sprintf(self::UTC_DAY_OF, 'entry.dates.createdAt') . ' AS day')
             ->addSelect('COUNT(entry.id) AS total')
             ->from(Entry::class, 'entry')
-            ->andWhere('IDENTITY(entry.feed) IN (:feedIds)')
-            ->andWhere('entry.dates.createdAt >= :since')
             ->andWhere(ThreadRootDql::buildRootOnly('entry'))
             ->groupBy('feedId')
-            ->addGroupBy('day')
-            ->setParameter('feedIds', $feedIds)
-            ->setParameter('since', $since, Types::DATETIME_IMMUTABLE)
-            ->getQuery()
-            ->getArrayResult();
+            ->addGroupBy('day');
+        (new ActivityWindows('IDENTITY(entry.feed)', 'entry.dates.createdAt'))->restrict($qb, $sinceDayByFeed);
+        /** @var list<FeedDayRow> $rows */
+        $rows = $qb->getQuery()->getArrayResult();
 
         return $rows;
     }
 
     /**
-     * @param list<int> $subscriptionIds
+     * @param non-empty-array<int, string> $sinceDayBySubscription
      *
      * @return list<SubscriptionDayRow>
      */
-    private function countReadsPerDay(array $subscriptionIds, \DateTimeImmutable $since): array
+    private function countReadsPerDay(array $sinceDayBySubscription): array
     {
-        /** @var list<SubscriptionDayRow> $rows */
-        $rows = $this->entityManager->createQueryBuilder()
+        $qb = $this->entityManager->createQueryBuilder()
             ->select('subscription.id AS subscriptionId', \sprintf(self::UTC_DAY_OF, 'state.viewedAt') . ' AS day')
             ->addSelect('COUNT(entry.id) AS total')
             ->from(EntryState::class, 'state')
@@ -151,15 +145,12 @@ final readonly class SubscriptionActivityRepository
                 'ON',
                 'subscription.feed = entry.feed AND subscription.user = state.user',
             )
-            ->andWhere('subscription.id IN (:subscriptionIds)')
-            ->andWhere('state.viewedAt >= :since')
             ->andWhere(ThreadRootDql::buildRootOnly('entry'))
             ->groupBy('subscriptionId')
-            ->addGroupBy('day')
-            ->setParameter('subscriptionIds', $subscriptionIds)
-            ->setParameter('since', $since, Types::DATETIME_IMMUTABLE)
-            ->getQuery()
-            ->getArrayResult();
+            ->addGroupBy('day');
+        (new ActivityWindows('subscription.id', 'state.viewedAt'))->restrict($qb, $sinceDayBySubscription);
+        /** @var list<SubscriptionDayRow> $rows */
+        $rows = $qb->getQuery()->getArrayResult();
 
         return $rows;
     }
