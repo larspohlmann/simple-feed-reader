@@ -16,11 +16,7 @@
         (pick)="pickKind($event)"
       />
       <div class="add-line">
-        <app-field
-          class="add-field"
-          [label]="'settings.mutedTerms.kind.' + kind() | transloco"
-          [hint]="kind() === 'account' ? null : ('settings.mutedTerms.wildcardHint' | transloco)"
-        >
+        <app-field class="add-field" [label]="'settings.mutedTerms.kind.' + kind() | transloco">
           <input
             type="text"
             data-testid="muted-term-input"
@@ -41,6 +37,9 @@
           {{ 'settings.mutedTerms.add' | transloco }}
         </app-button>
       </div>
+      @if (kind() !== 'account') {
+        <p class="add-hint">{{ 'settings.mutedTerms.wildcardHint' | transloco }}</p>
+      }
       @if (addError(); as message) {
         <p class="add-error" role="alert">{{ message }}</p>
       }

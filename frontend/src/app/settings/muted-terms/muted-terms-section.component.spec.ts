@@ -128,7 +128,7 @@ describe('MutedTermsSectionComponent', () => {
     root().querySelectorAll<HTMLElement>('app-segmented-choice button')[3].click();
     fixture.detectChanges();
     expect(input().placeholder).toBe('e.g. Sponsored');
-    expect(root().querySelector('.add-field .hint')).not.toBeNull();
+    expect(root().querySelector('.add-hint')).not.toBeNull();
     type('Sponsored');
     submit();
     const request = http.expectOne(URL);
@@ -238,8 +238,7 @@ describe('MutedTermsSectionComponent', () => {
   describe('wildcard hint', () => {
     const HINT =
       'Use * for any number of characters and ? for exactly one: sport* also hides “sports” and “sportswear”.';
-    const hint = (): string | undefined =>
-      root().querySelector('.add-field .hint')?.textContent?.trim();
+    const hint = (): string | undefined => root().querySelector('.add-hint')?.textContent?.trim();
     const pick = (label: string): void => {
       Array.from(root().querySelectorAll<HTMLElement>('app-segmented-choice button'))
         .find((button) => button.textContent?.trim() === label)!
