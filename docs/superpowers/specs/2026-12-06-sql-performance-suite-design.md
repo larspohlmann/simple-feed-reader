@@ -208,3 +208,20 @@ Every optimisation keeps the results identical: the existing functional tests mu
 - How the call stack is mapped to the repository method (first `App\Repository` frame).
 - Exact row counts per table, within the shape above.
 - How each scenario obtains its service (container `get` in the test kernel is fine).
+
+## Plan pins replace the snapshot (Lars, 2026-12-06)
+
+The recorded-variant baseline did not hold either: besides near-tie variants, MySQL's sampled statistics drift
+mid-session on the shared server, and ~25 statements moved to another `entry` key between two compare runs. Lars
+chose to compare less: the per-statement snapshot (`baseline.json`, variants, `composer perf:update`, the 2× rows
+rule) is removed. The suite keeps
+
+- the hard rules (full scan of a large table; a sort or temporary table over more than 10,000 estimated rows on a
+  request reading `entry`), and
+- explicit **plan pins**, written per hot statement in its scenario: "origin O reads table T with key K" — the
+  index decisions this branch and #2753 made (the counts use `idx_entry_feed_root`, the arrival count
+  `idx_entry_feed_created`, the read count `idx_entry_state_viewed_at`, …). A pin whose origin no longer runs fails
+  too, so a pin cannot silently go stale.
+
+Dropping `idx_entry_feed_root` still fails the suite and names both counts queries, through their pins. This
+supersedes the "Plan snapshot" and "Plan variants" parts above.
