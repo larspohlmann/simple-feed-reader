@@ -32,6 +32,7 @@ final class PlanWalk
             is_string($key) ? $key : null,
             $this->readKeyParts($node['used_key_parts'] ?? []),
             is_numeric($rows) ? (int) $rows : 0,
+            isset($node['materialized_from_subquery']),
         );
     }
 

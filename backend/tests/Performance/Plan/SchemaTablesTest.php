@@ -8,39 +8,36 @@ use PHPUnit\Framework\TestCase;
 
 final class SchemaTablesTest extends TestCase
 {
+    private const array SCHEMA = ['entry', 'entry_state', 'feed', 'subscription'];
+
     public function testRealTablesAreKnown(): void
     {
-        $plan = new StatementPlan([
-            new TablePlan('subscription', 'ref', 'IDX_A', ['user_id'], 900),
-            new TablePlan('entry', 'ref', 'idx_entry_feed_root', ['feed_id'], 160),
-        ], false, false);
-
-        self::assertSame([], $this->schemaTables()->collectUnknownTables($plan));
+        self::assertSame([], $this->collectUnknownTables('unread-per-subscription'));
     }
 
-    public function testMysqlVirtualTablesAreKnown(): void
+    public function testAMaterializedSubqueryOrUnionIsVirtual(): void
     {
-        $plan = new StatementPlan([
-            new TablePlan('<derived2>', 'ALL', null, [], 10),
-            new TablePlan('<subquery3>', 'eq_ref', '<auto_distinct_key>', [], 1),
-        ], false, false);
-
-        self::assertSame([], $this->schemaTables()->collectUnknownTables($plan));
+        self::assertSame([], $this->collectUnknownTables('in-subquery'));
     }
 
-    public function testAnUnmappedAliasIsUnknown(): void
+    public function testANamedDerivedTableIsVirtual(): void
     {
-        $plan = new StatementPlan([
-            new TablePlan('s0_', 'ref', 'IDX_A', ['user_id'], 900),
-            new TablePlan('entry', 'ref', 'idx_entry_parent', ['parent_id'], 160),
-            new TablePlan('e1_', 'ALL', null, [], 130000),
-        ], false, false);
-
-        self::assertSame(['s0_', 'e1_'], $this->schemaTables()->collectUnknownTables($plan));
+        self::assertSame([], $this->collectUnknownTables('derived-table'));
     }
 
-    private function schemaTables(): SchemaTables
+    public function testACommonTableExpressionIsVirtual(): void
     {
-        return new SchemaTables(['entry', 'subscription']);
+        self::assertSame([], $this->collectUnknownTables('common-table-expression'));
+    }
+
+    public function testAnAliasThePlanReaderCannotMapIsUnknown(): void
+    {
+        self::assertSame(['f1_'], $this->collectUnknownTables('comma-join'));
+    }
+
+    /** @return list<string> */
+    private function collectUnknownTables(string $fixture): array
+    {
+        return (new SchemaTables(self::SCHEMA))->collectUnknownTables(PlanFixtures::plan($fixture));
     }
 }

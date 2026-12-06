@@ -13,6 +13,7 @@ final readonly class TablePlan
         public ?string $key,
         public array $usedKeyParts,
         public int $rowsExaminedPerScan,
+        public bool $isMaterialized = false,
     ) {
     }
 }

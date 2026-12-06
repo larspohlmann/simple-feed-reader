@@ -22,14 +22,17 @@ final readonly class SchemaTables
     {
         $unknown = [];
         foreach ($plan->tables as $tablePlan) {
-            if (
-                !str_starts_with($tablePlan->table, self::VIRTUAL_TABLE_PREFIX)
-                && !in_array($tablePlan->table, $this->tableNames, true)
-            ) {
+            if (!$this->isVirtual($tablePlan) && !in_array($tablePlan->table, $this->tableNames, true)) {
                 $unknown[] = $tablePlan->table;
             }
         }
 
         return $unknown;
+    }
+
+    /** A derived table or CTE keeps its own alias as its name; only `materialized_from_subquery` marks it. */
+    private function isVirtual(TablePlan $tablePlan): bool
+    {
+        return $tablePlan->isMaterialized || str_starts_with($tablePlan->table, self::VIRTUAL_TABLE_PREFIX);
     }
 }

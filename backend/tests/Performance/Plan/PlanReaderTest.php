@@ -73,6 +73,21 @@ final class PlanReaderTest extends TestCase
         self::assertSame('<auto_key>', $plan->tables[1]->key);
     }
 
+    public function testANamedDerivedTableOrCteIsMarkedMaterialized(): void
+    {
+        $derived = PlanFixtures::plan('derived-table');
+        $commonTableExpression = PlanFixtures::plan('common-table-expression');
+
+        self::assertSame(
+            ['dt' => true, 'entry' => false],
+            array_column(array_map(self::describeTable(...), $derived->tables), 1, 0),
+        );
+        self::assertSame(
+            ['feed' => false, 'newest' => true, 'entry' => false],
+            array_column(array_map(self::describeTable(...), $commonTableExpression->tables), 1, 0),
+        );
+    }
+
     public function testItReadsAFullScan(): void
     {
         $plan = PlanFixtures::plan('full-scan');
@@ -87,5 +102,11 @@ final class PlanReaderTest extends TestCase
         $this->expectException(\JsonException::class);
 
         (new PlanReader())->parsePlan('not json', 'SELECT 1');
+    }
+
+    /** @return array{string, bool} */
+    private static function describeTable(TablePlan $table): array
+    {
+        return [$table->table, $table->isMaterialized];
     }
 }

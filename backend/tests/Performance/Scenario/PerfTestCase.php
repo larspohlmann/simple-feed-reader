@@ -9,6 +9,7 @@ use App\Tests\Performance\Plan\AllowList;
 use App\Tests\Performance\Plan\BaselineComparison;
 use App\Tests\Performance\Plan\BaselineEntry;
 use App\Tests\Performance\Plan\BaselineFile;
+use App\Tests\Performance\Plan\ExplainableStatements;
 use App\Tests\Performance\Plan\HardRules;
 use App\Tests\Performance\Plan\PlanReader;
 use App\Tests\Performance\Plan\QueryOrigin;
@@ -27,8 +28,6 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 abstract class PerfTestCase extends KernelTestCase
 {
     private const string CONNECTION_NAME = 'default';
-    private const string EXPLAINED_STATEMENT
-        = '/^\s*(?:(?:SELECT|WITH|UPDATE|DELETE)\b|INSERT\b(?:(?!\bVALUES\b).)*?\bSELECT\b)/is';
 
     protected function setUp(): void
     {
@@ -49,7 +48,10 @@ abstract class PerfTestCase extends KernelTestCase
         $statements = [];
         foreach ($debugData->getData()[self::CONNECTION_NAME] ?? [] as $record) {
             $sql = $record['sql'] ?? null;
-            if (is_string($sql) && preg_match(self::EXPLAINED_STATEMENT, $sql) === 1) {
+            if (!is_string($sql)) {
+                throw new \LogicException('The debug data holder kept a query record without SQL.');
+            }
+            if (ExplainableStatements::isExplained($sql)) {
                 $statements[] = $this->buildStatement($sql, $record);
             }
         }
@@ -79,14 +81,15 @@ abstract class PerfTestCase extends KernelTestCase
             $key = StatementFingerprint::key($statement->origin, $fingerprint);
             $entries[$key] = $this->pickBusierEntry($entries[$key] ?? null, new BaselineEntry($fingerprint, $plan));
         }
-        $this->failOnMessages($scenario . ' breaks the hard rules', array_values(array_unique($violations)));
+        $violations = array_values(array_unique($violations));
 
         if (PerfRun::isUpdatingBaseline()) {
+            $this->failOnFindings($scenario, $violations);
             PerfRun::recordEntries($scenario, $entries);
 
             return;
         }
-        $this->assertMatchesBaseline($scenario, $entries);
+        $this->failOnFindings($scenario, [...$violations, ...$this->compareWithBaseline($scenario, $entries)]);
     }
 
     protected function mainUser(): User
@@ -159,22 +162,25 @@ abstract class PerfTestCase extends KernelTestCase
         return array_sum(array_map(static fn (TablePlan $table): int => $table->rowsExaminedPerScan, $plan->tables));
     }
 
-    /** @param array<string, BaselineEntry> $entries */
-    private function assertMatchesBaseline(string $scenario, array $entries): void
+    /**
+     * @param array<string, BaselineEntry> $entries
+     * @return list<string>
+     */
+    private function compareWithBaseline(string $scenario, array $entries): array
     {
         if (!is_file(PerfRun::BASELINE_FILE)) {
-            self::fail('No plan baseline at tests/Performance/baseline.json; run composer perf:update.');
+            return ['No plan baseline at tests/Performance/baseline.json; run composer perf:update.'];
         }
         $expected = BaselineFile::read(PerfRun::BASELINE_FILE)[$scenario] ?? [];
-        $messages = (new BaselineComparison())->compare($scenario, $expected, $entries);
-        $this->failOnMessages($scenario . ' left its baseline plans', $messages);
+
+        return (new BaselineComparison())->compare($scenario, $expected, $entries);
     }
 
-    /** @param list<string> $messages */
-    private function failOnMessages(string $headline, array $messages): void
+    /** @param list<string> $findings */
+    private function failOnFindings(string $scenario, array $findings): void
     {
-        if ($messages !== []) {
-            self::fail($headline . ":\n" . implode("\n", $messages));
+        if ($findings !== []) {
+            self::fail(sprintf("%s: %d finding(s):\n%s", $scenario, count($findings), implode("\n", $findings)));
         }
         $this->addToAssertionCount(1);
     }
