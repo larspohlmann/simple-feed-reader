@@ -123,8 +123,9 @@ $this->assertScenario(
   `ScenarioKind::Background` for workers and sweeps.
 - Fetch services with `$this->service(...)`, the user with `$this->mainUser()`, ids with
   `$this->seededIds()`. The scenario must emit at least one explainable statement.
-- Pin each statement whose key is a decision: origin (`Class::method` of the repository
-  frame, as in the messages above), table, key. Run the scenario once and take the keys
+- Pin each statement whose key is a decision: origin (`Class::method` of the first
+  `App\Repository` frame in the backtrace, else the first `App\` frame, as in the messages
+  above), table, key. Run the scenario once and take the keys
   from the plan, then check each is the one you meant, not just the one it picked.
 - Use `captureStatements()` plus `assertPlans()` when the scenario needs steps between.
 
@@ -144,6 +145,5 @@ The database is `feedreader_test_perf` in `DATABASE_URL`; the test environment's
 
 `tests/Performance/bootstrap.php` reseeds (drop, create, migrate, seed) when
 `Seed/SeedMarker.php` says the dataset is not current: the marker table is missing or
-empty, `PerfDataset::GENERATOR_VERSION` differs (bump it on any change to what the seeders
-write), the migrations hash differs (a migration added, removed or edited), or the seed
-is more than 7 days old. Otherwise the run reuses it.
+empty, the source hash differs (a migration or a `tests/Performance/Seed` class, tests
+excepted, added, removed or edited), or the seed is more than 7 days old. Otherwise the run reuses it.

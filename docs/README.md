@@ -35,6 +35,8 @@ curl -fsSL https://raw.githubusercontent.com/larspohlmann/simple-feed-reader/mai
 - [Architecture: client contract and native-client readiness](architecture.md)
   — the cross-cutting rules for how clients talk to the backend, and the
   standing constraint that keeps a future native iOS app viable.
+- [SQL performance suite](performance-suite.md) — `composer perf`: the seeded MySQL
+  dataset, the explain-plan rules and pins, and how to add a scenario.
 - [Design language](design-language.md) — tokens, the shared component catalog
   and the recorded exceptions.
 - [The project homepage](homepage/README.md) — the static page in
