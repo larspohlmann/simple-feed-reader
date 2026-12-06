@@ -197,18 +197,21 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
         };
     }
 
-    private function pickMarkedReadUntil(SeedContext $context, int $userId): ?string
+    /** A storable stamp drawn after the user's dev distribution, or null for a subscription never marked read. */
+    public function pickMarkedReadUntil(SeedContext $context, int $userId): ?string
     {
         $stamps = self::MARKED_READ_STAMPS[$userId];
         $draw = $context->random->pickInt(1, array_sum(array_column($stamps, 0)));
-        foreach ($stamps as [$weight, $secondsAgo]) {
+        [, $secondsAgo] = array_pop($stamps);
+        foreach ($stamps as [$weight, $stampSecondsAgo]) {
             if ($draw <= $weight) {
-                return $secondsAgo === null ? null : $context->formatSecondsAgo($secondsAgo);
+                $secondsAgo = $stampSecondsAgo;
+                break;
             }
             $draw -= $weight;
         }
 
-        throw new \LogicException('The stamp weights do not add up.');
+        return $secondsAgo === null ? null : $context->formatSecondsAgo($secondsAgo);
     }
 
     private function seedSubscriptions(SeedContext $context): void
