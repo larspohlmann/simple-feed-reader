@@ -78,10 +78,32 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
             'id', 'email', 'roles', 'status', 'created_at', 'approved_at', 'email_verified_at', 'last_login_at',
             'locale',
         ], $rows);
+        $this->seedSettingsRows($context);
         $context->publishUsers(array_values(array_filter(
             array_keys(self::SUBSCRIPTIONS_PER_USER),
             static fn (int $userId): bool => $userId !== $context->mainUserId(),
         )));
+    }
+
+    /** The rows UserSettingsRowsListener creates with every account; the columns not named keep their defaults. */
+    private function seedSettingsRows(SeedContext $context): void
+    {
+        $userRows = [];
+        $sharingRows = [];
+        $directoryScopeRows = [];
+        foreach (array_keys(self::SUBSCRIPTIONS_PER_USER) as $userId) {
+            $userRows[] = [$userId];
+            $sharingRows[] = [$userId, '[]'];
+            $directoryScopeRows[] = [$userId, '[]', '[]'];
+        }
+        $context->inserter->insertRows('user_reading_settings', ['user_id'], $userRows);
+        $context->inserter->insertRows('user_digest_settings', ['user_id'], $userRows);
+        $context->inserter->insertRows('user_sharing_settings', ['user_id', 'hidden_targets'], $sharingRows);
+        $context->inserter->insertRows(
+            'user_feed_directory_scope',
+            ['user_id', 'countries', 'languages'],
+            $directoryScopeRows,
+        );
     }
 
     /** @return list<SeededFeed> */
