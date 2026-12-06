@@ -41,7 +41,7 @@
 
 - [ ] **Step 1: Write the failing test** — follow `tests/Migrations/Version20261204120000Test.php` (in-memory SQLite, `require_once` the migration, a minimal `entry` table with `id`, `feed_id`, `parent_id`, `effective_date`, `canonical_item_id`):
   - `testItIndexesEveryEntryOfAFeedWithTheColumnsTheCountsRead()`: after `up()` + executing `getSql()`, `introspectTable('entry')->getIndex('idx_entry_feed_root')->getColumns()` is `['feed_id', 'parent_id', 'effective_date', 'canonical_item_id']`.
-  - `testALaterMigrationFindsNothingToRebuild()`: same shape as the #2658 test — the comparator diff of the migrated schema against its clone yields `[]`.
+  - ~~`testALaterMigrationFindsNothingToRebuild()`: same shape as the #2658 test — the comparator diff of the migrated schema against its clone yields `[]`.~~ Dropped: it compares a schema to its own clone, so it cannot fail.
   - `testDownDropsTheIndex()`: after `up()`, run `down()` and its SQL; `hasIndex('idx_entry_feed_root')` is false.
 
 - [ ] **Step 2: Run it to verify it fails**
