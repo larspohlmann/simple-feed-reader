@@ -60,4 +60,27 @@ final class EntryCategoryRepositoryTest extends DbTestCase
             ],
         ], $declared);
     }
+
+    public function testEveryAskedEntryWithCategoriesIsKeyedByItsId(): void
+    {
+        $feed = new Feed('https://declared-many.example/feed');
+        $this->entityManager->persist($feed);
+        $created = new \DateTimeImmutable('2026-09-07T00:00:00Z');
+        $first = new Entry($feed, 'first', null, 'First', $created, $created);
+        $second = new Entry($feed, 'second', null, 'Second', $created, $created);
+        $news = new Category('news', '');
+        foreach ([$first, $second, $news] as $row) {
+            $this->entityManager->persist($row);
+        }
+        $this->entityManager->persist(new EntryCategory($first, $news, 0, 'News'));
+        $this->entityManager->persist(new EntryCategory($second, $news, 0, 'news'));
+        $this->entityManager->flush();
+
+        $declared = $this->entryCategories->findDeclaredByEntryIds([$first->requireId(), $second->requireId()]);
+
+        self::assertEquals([
+            $first->requireId() => [new ParsedCategoryModel('News', null)],
+            $second->requireId() => [new ParsedCategoryModel('news', null)],
+        ], $declared);
+    }
 }

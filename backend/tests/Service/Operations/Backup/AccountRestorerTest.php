@@ -796,6 +796,7 @@ final class AccountRestorerTest extends DbTestCase
         $user = $this->userFactory->create('muted-category-round-trip@example.com');
         $feed = $this->persistFeed();
         $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-11-01 08:00:00')));
+        $this->persistEntry($feed, 'Untagged, ahead of the tagged one');
         $entry = $this->persistEntry($feed, 'Tagged');
         $this->persistCategories($entry, 'Sponsored', 'News');
         $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Category, 'sponsored'));
