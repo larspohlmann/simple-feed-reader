@@ -136,4 +136,45 @@ final class EntryCategoryWriterTest extends DbTestCase
                 . "\n" . implode("\n", $recorder->queries()),
         );
     }
+
+    public function testAttachCategoriesWritesLinksForAnEntryReference(): void
+    {
+        $entry = $this->persistEntry($this->persistFeed(), 'ref');
+        $this->entityManager->flush();
+        $entryId = $entry->requireId();
+        $this->entityManager->clear();
+
+        $reference = $this->entityManager->getReference(Entry::class, $entryId);
+        self::assertInstanceOf(Entry::class, $reference);
+        $this->writer->attachCategories([[
+            $reference,
+            [new ParsedCategoryModel('Sponsored'), new ParsedCategoryModel('Tech', 'https://x.example/tax')],
+        ]]);
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        $links = $this->entityManager->getRepository(EntryCategory::class)
+            ->findBy(['entry' => $entryId], ['position' => 'ASC']);
+        $labels = array_map(static fn (EntryCategory $link): string => $link->getLabel(), $links);
+        self::assertSame(['Sponsored', 'Tech'], $labels);
+        self::assertSame([0, 1], array_map(static fn (EntryCategory $link): int => $link->getPosition(), $links));
+        self::assertSame('https://x.example/tax', $links[1]->getCategory()->getScheme());
+    }
+
+    public function testAttachCategoriesReusesAnExistingCategory(): void
+    {
+        $existing = new Category('sponsored', '');
+        $this->entityManager->persist($existing);
+        $entry = $this->persistEntry($this->persistFeed(), 'reuse');
+        $this->entityManager->flush();
+
+        $this->writer->attachCategories([[$entry, [new ParsedCategoryModel('Sponsored')]]]);
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        self::assertCount(1, $this->entityManager->getRepository(Category::class)->findAll());
+        $links = $this->entityManager->getRepository(EntryCategory::class)->findBy(['entry' => $entry->getId()]);
+        self::assertCount(1, $links);
+        self::assertSame($existing->getId(), $links[0]->getCategory()->getId());
+    }
 }

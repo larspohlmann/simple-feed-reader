@@ -10,6 +10,7 @@ use App\Entity\EntryCategory;
 use App\Repository\CategoryRepository;
 use App\Service\Ingestion\Category\CategoryNormalizer;
 use App\Service\Ingestion\Category\Model\NormalizedCategoryModel;
+use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -32,21 +33,32 @@ final readonly class EntryCategoryWriter
      */
     public function attach(array $pairs): void
     {
-        $entriesWithCategories = $this->normalizeEach($pairs);
+        $this->attachCategories(array_map(
+            static fn (array $pair): array => [$pair[0], $pair[1]->categories],
+            $pairs,
+        ));
+    }
+
+    /**
+     * @param list<array{0: Entry, 1: list<ParsedCategoryModel>}> $entriesWithCategories
+     */
+    public function attachCategories(array $entriesWithCategories): void
+    {
+        $entriesWithCategories = $this->normalizeEach($entriesWithCategories);
         $resolvedByIdentity = $this->resolveCategories($this->distinctCategories($entriesWithCategories));
         $this->writeLinks($entriesWithCategories, $resolvedByIdentity);
     }
 
     /**
-     * @param list<array{0: Entry, 1: ParsedEntryModel}> $pairs
+     * @param list<array{0: Entry, 1: list<ParsedCategoryModel>}> $entriesWithCategories
      *
      * @return list<array{0: Entry, 1: list<NormalizedCategoryModel>}>
      */
-    private function normalizeEach(array $pairs): array
+    private function normalizeEach(array $entriesWithCategories): array
     {
         return array_map(
-            fn (array $pair): array => [$pair[0], $this->normalizer->normalize($pair[1]->categories)],
-            $pairs,
+            fn (array $pair): array => [$pair[0], $this->normalizer->normalize($pair[1])],
+            $entriesWithCategories,
         );
     }
 
