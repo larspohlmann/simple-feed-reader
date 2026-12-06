@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Performance\Scenario;
 
 use App\Entity\User;
+use App\Tests\DbTestCase;
 use App\Tests\Performance\Plan\AllowList;
 use App\Tests\Performance\Plan\ExplainableStatements;
 use App\Tests\Performance\Plan\HardRules;
@@ -14,7 +15,6 @@ use App\Tests\Performance\Plan\QueryOrigin;
 use App\Tests\Performance\Plan\ScenarioKind;
 use App\Tests\Performance\Plan\SchemaTables;
 use App\Tests\Performance\Plan\StatementPlan;
-use App\Tests\DbTestCase;
 use App\Tests\Performance\Seed\PerfDataset;
 use Doctrine\Bundle\DoctrineBundle\Middleware\BacktraceDebugDataHolder;
 use Doctrine\DBAL\Connection;

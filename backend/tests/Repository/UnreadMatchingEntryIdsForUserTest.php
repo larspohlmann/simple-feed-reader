@@ -58,7 +58,9 @@ final class UnreadMatchingEntryIdsForUserTest extends DbTestCase
         );
 
         $isMySql = DatabasePlatform::isMySql($this->entityManager->getConnection());
-        self::assertSame(!$isMySql, str_starts_with($recorder->queries()[0] ?? '', 'SELECT DISTINCT'));
+        $selects = $recorder->queriesSelectingFrom('entry');
+        self::assertCount(1, $selects);
+        self::assertSame(!$isMySql, str_starts_with($selects[0], 'SELECT DISTINCT'));
     }
 
     private function repository(): EntryListRepository

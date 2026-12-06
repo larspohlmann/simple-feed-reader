@@ -677,11 +677,22 @@ final class EntryListTest extends DbTestCase
     public function testOnSqliteTheLikedViewBindsNoVariablePerLike(): void
     {
         $this->skipUnlessSqlite();
-        $likes = 40;
-        foreach (range(1, $likes) as $index) {
+        $this->likeLocally($this->user, $this->entry('liked-1', '2026-07-05T00:00:00Z'));
+        $this->entityManager->flush();
+        $withOneLike = $this->placeholderCounts();
+
+        foreach (range(2, 100) as $index) {
             $this->likeLocally($this->user, $this->entry('liked-' . $index, '2026-07-05T00:00:00Z'));
         }
         $this->entityManager->flush();
+
+        self::assertNotSame([], $withOneLike);
+        self::assertSame($withOneLike, $this->placeholderCounts());
+    }
+
+    /** @return list<int> */
+    private function placeholderCounts(): array
+    {
         /** @var QueryRecorder $recorder */
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         $recorder->reset();
@@ -690,10 +701,7 @@ final class EntryListTest extends DbTestCase
         $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked));
         $this->repository()->countLikedForUser($userId);
 
-        self::assertNotSame([], $recorder->queries());
-        foreach ($recorder->queries() as $sql) {
-            self::assertLessThan($likes, substr_count($sql, '?'), $sql);
-        }
+        return array_map(static fn (string $sql): int => substr_count($sql, '?'), $recorder->queries());
     }
 
     private function likeLocally(User $reader, Entry $entry): void
