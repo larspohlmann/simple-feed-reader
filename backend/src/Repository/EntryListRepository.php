@@ -98,8 +98,8 @@ final class EntryListRepository extends ServiceEntityRepository
     }
 
     /**
-     * The liked view pages over the reader's like rows, never over every subscribed entry; null when it has none.
-     * Every other view lists without a candidate set.
+     * The liked view pages over the reader's like rows, never over every subscribed entry; null when it is known to
+     * hold none. Every other view lists without a candidate set.
      *
      * @return (\Closure(QueryBuilder): void)|null
      */
@@ -109,7 +109,25 @@ final class EntryListRepository extends ServiceEntityRepository
             return static function (): void {
             };
         }
-        $likedEntryIds = $this->findLikedEntryIds($query->userId);
+
+        return $this->buildLikedRestriction($query->userId);
+    }
+
+    /**
+     * MySQL pages fastest over the liked ids fetched first. SQLite caps the variables a statement binds, which a list
+     * of ids per like would pass, so there the likes stay in SQL. Null when MySQL found no like.
+     *
+     * @return (\Closure(QueryBuilder): void)|null
+     */
+    private function buildLikedRestriction(int $userId): ?\Closure
+    {
+        if (!DatabasePlatform::isMySql($this->getEntityManager()->getConnection())) {
+            return static function (QueryBuilder $qb): void {
+                $qb->andWhere(EntryLikeDql::buildLikedByReaderCondition(EntryAliases::primary()->entry));
+                ThreadRootDql::restrict($qb, EntryAliases::primary());
+            };
+        }
+        $likedEntryIds = $this->findLikedEntryIds($userId);
         if ($likedEntryIds === []) {
             return null;
         }
@@ -147,15 +165,15 @@ final class EntryListRepository extends ServiceEntityRepository
      */
     public function countLikedForUser(int $userId): int
     {
-        $likedEntryIds = $this->findLikedEntryIds($userId);
-        if ($likedEntryIds === []) {
+        $restrictToLiked = $this->buildLikedRestriction($userId);
+        if ($restrictToLiked === null) {
             return 0;
         }
         $applyScope = new EntryListScope($this->scope, null)->buildFor(new EntryQuery($userId, EntryView::Liked));
         $qb = $this->createQueryBuilder('e')
             ->select('COUNT(e.id)')
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user');
-        $this->scope->applyIds($qb, EntryAliases::primary(), $likedEntryIds);
+        $restrictToLiked($qb);
         $applyScope($qb, EntryAliases::primary());
         $this->collapse->apply($qb, CollapseScope::fromScope($applyScope), $userId);
 

@@ -674,6 +674,28 @@ final class EntryListTest extends DbTestCase
         self::assertSame([], $liked);
     }
 
+    public function testOnSqliteTheLikedViewBindsNoVariablePerLike(): void
+    {
+        $this->skipUnlessSqlite();
+        $likes = 40;
+        foreach (range(1, $likes) as $index) {
+            $this->likeLocally($this->user, $this->entry('liked-' . $index, '2026-07-05T00:00:00Z'));
+        }
+        $this->entityManager->flush();
+        /** @var QueryRecorder $recorder */
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        $recorder->reset();
+
+        $userId = $this->user->requireId();
+        $this->repository()->listForUser(new EntryQuery($userId, view: EntryView::Liked));
+        $this->repository()->countLikedForUser($userId);
+
+        self::assertNotSame([], $recorder->queries());
+        foreach ($recorder->queries() as $sql) {
+            self::assertLessThan($likes, substr_count($sql, '?'), $sql);
+        }
+    }
+
     private function likeLocally(User $reader, Entry $entry): void
     {
         $state = new EntryState($reader, $entry);
