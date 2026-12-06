@@ -18,6 +18,7 @@ use App\Repository\EntryListRepository;
 use App\Repository\EntrySearchQuery;
 use App\Service\Library\Search\Model\SearchTermsModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\QueryRecorder;
 
 /** The database search over title, summary and transcript text, ignoring case and accents on either engine. */
 final class EntrySearchTest extends DbTestCase
@@ -49,8 +50,13 @@ final class EntrySearchTest extends DbTestCase
         ?string $summary = null,
         string $effectiveDate = '2026-07-10T00:00:00Z',
     ): Entry {
+        return $this->entryIn($this->feed, $guid, $title, $summary, $effectiveDate);
+    }
+
+    private function entryIn(Feed $feed, string $guid, string $title, ?string $summary, string $effectiveDate): Entry
+    {
         $entry = new Entry(
-            $this->feed,
+            $feed,
             $guid,
             'https://example.com/' . $guid,
             $title,
@@ -112,6 +118,131 @@ final class EntrySearchTest extends DbTestCase
             cursor: $cursor,
             order: ListOrder::OldestFirst,
         ));
+    }
+
+    /**
+     * Every page a search walks, each as its guids, following the keyset cursor from each page's last row.
+     *
+     * @param \Closure(?EntryCursor): EntrySearchQuery $queryFrom
+     *
+     * @return list<list<string>>
+     */
+    private function pagesOf(\Closure $queryFrom): array
+    {
+        $pages = [];
+        $cursor = null;
+        do {
+            $rows = $this->repository()->searchForUser($queryFrom($cursor));
+            $pages[] = array_map(static fn ($row): string => $row->entry->getGuid(), $rows);
+            $last = end($rows);
+            $cursor = $last === false
+                ? null
+                : new EntryCursor($last->entry->getEffectiveDate(), $last->entry->requireId());
+        } while ($cursor !== null);
+
+        return $pages;
+    }
+
+    /** @return \Closure(?EntryCursor): EntrySearchQuery */
+    private function pagedBy(string $input, bool $unread = false, ListOrder $order = ListOrder::NewestFirst): \Closure
+    {
+        return fn (?EntryCursor $cursor): EntrySearchQuery => new EntrySearchQuery(
+            userId: $this->user->requireId(),
+            terms: SearchTermsModel::fromInput($input),
+            cursor: $cursor,
+            limit: 2,
+            unread: $unread,
+            order: $order,
+        );
+    }
+
+    /**
+     * Matches in the title, the summary and a transcript, across two subscribed feeds, with a tie on the date, a read
+     * match, a substring-only match and a match in a feed the reader does not follow.
+     */
+    private function klimaAcrossEverySource(): void
+    {
+        $second = new Feed('https://second.example.com/feed.xml');
+        $this->entityManager->persist($second);
+        $this->entityManager->persist(
+            new Subscription($this->user, $second, new \DateTimeImmutable('2026-07-01T00:00:00Z')),
+        );
+        $unfollowed = new Feed('https://unfollowed.example.com/feed.xml');
+        $this->entityManager->persist($unfollowed);
+
+        $this->entry('unrelated', 'Cooking tips', null, '2026-07-15T00:00:00Z');
+        $this->entryIn($unfollowed, 'unfollowed', 'Klima elsewhere', null, '2026-07-16T00:00:00Z');
+        $this->entry('title', 'Klima heute', null, '2026-07-14T00:00:00Z');
+        $episode = $this->entry('transcript', 'Episode', 'Nothing relevant', '2026-07-13T00:00:00Z');
+        $this->transcribed($episode, 'Wir reden über Klima.');
+        $this->entryIn($second, 'summary-tie-a', 'Notes', 'Das Klima kippt', '2026-07-12T00:00:00Z');
+        $this->entry('substring-tie-b', 'More', 'Der Klimawandel', '2026-07-12T00:00:00Z');
+        $read = new EntryState($this->user, $this->entry('read', 'Klima gelesen', null, '2026-07-11T00:00:00Z'));
+        $read->hide(new \DateTimeImmutable('2026-07-01 09:00:00'));
+        $this->entityManager->persist($read);
+        $this->entryIn($second, 'oldest', 'Altes Klima', null, '2026-07-10T00:00:00Z');
+        $this->entityManager->flush();
+    }
+
+    public function testEveryPageOfASubstringSearchKeepsItsRowsAndOrder(): void
+    {
+        $this->klimaAcrossEverySource();
+
+        self::assertSame(
+            [['title', 'transcript'], ['substring-tie-b', 'summary-tie-a'], ['read', 'oldest'], []],
+            $this->pagesOf($this->pagedBy('klima')),
+        );
+    }
+
+    public function testEveryPageOfAnOldestFirstSearchKeepsItsRowsAndOrder(): void
+    {
+        $this->klimaAcrossEverySource();
+
+        self::assertSame(
+            [['oldest', 'read'], ['summary-tie-a', 'substring-tie-b'], ['transcript', 'title'], []],
+            $this->pagesOf($this->pagedBy('klima', order: ListOrder::OldestFirst)),
+        );
+    }
+
+    public function testEveryPageOfAnUnreadSearchKeepsItsRowsAndOrder(): void
+    {
+        $this->klimaAcrossEverySource();
+
+        self::assertSame(
+            [['title', 'transcript'], ['substring-tie-b', 'summary-tie-a'], ['oldest'], []],
+            $this->pagesOf($this->pagedBy('klima', unread: true)),
+        );
+    }
+
+    public function testEveryPageOfAWholeWordSearchKeepsItsRowsAndOrder(): void
+    {
+        $this->klimaAcrossEverySource();
+
+        self::assertSame(
+            [['title', 'transcript'], ['summary-tie-a', 'read'], ['oldest'], []],
+            $this->pagesOf($this->pagedBy('Klima ')),
+        );
+    }
+
+    /**
+     * The rows are the same with or without the date-ordered walk, so this looks at the wire: only the page query
+     * carries the bare JOIN_PREFIX hint; a duplicate lookup carries its own index hint.
+     */
+    public function testTheSearchPageWalksTheEntriesInDateOrder(): void
+    {
+        $this->klimaAcrossEverySource();
+        /** @var QueryRecorder $recorder */
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        $recorder->reset();
+
+        $this->search('klima');
+
+        $walked = array_values(array_filter(
+            $recorder->queries(),
+            static fn (string $sql): bool => preg_match('#^SELECT /\*\+ JOIN_PREFIX\(\w+\) \*/ #', $sql) === 1,
+        ));
+        self::assertCount(1, $walked);
+        self::assertStringContainsString('ORDER BY', $walked[0]);
     }
 
     private function transcribed(Entry $entry, string $searchText): void
