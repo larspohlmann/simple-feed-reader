@@ -32,6 +32,18 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
 
     private const int DAY = 86_400;
 
+    /**
+     * user id => [weight, seconds before the seed date or null for never]. Mark-all-read stamps every subscription at
+     * once, so on dev nearly all of them carry one of a few shared stamps, days to weeks old (2026-12-06).
+     */
+    private const array MARKED_READ_STAMPS = [
+        1 => [[473, 5 * self::DAY + 14_400], [409, 10 * self::DAY + 14_000], [9, 10 * self::DAY + 14_700],
+            [5, 10 * self::DAY + 14_690], [3, 10 * self::DAY + 14_680], [3, null]],
+        2 => [[194, 82 * self::DAY], [2, null]],
+        3 => [[19, 9 * self::DAY]],
+        4 => [[1, null]],
+    ];
+
     public function seed(SeedContext $context): void
     {
         $this->seedUsers($context);
@@ -185,6 +197,20 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
         };
     }
 
+    private function pickMarkedReadUntil(SeedContext $context, int $userId): ?string
+    {
+        $stamps = self::MARKED_READ_STAMPS[$userId];
+        $draw = $context->random->pickInt(1, array_sum(array_column($stamps, 0)));
+        foreach ($stamps as [$weight, $secondsAgo]) {
+            if ($draw <= $weight) {
+                return $secondsAgo === null ? null : $context->formatSecondsAgo($secondsAgo);
+            }
+            $draw -= $weight;
+        }
+
+        throw new \LogicException('The stamp weights do not add up.');
+    }
+
     private function seedSubscriptions(SeedContext $context): void
     {
         $random = $context->random;
@@ -199,7 +225,7 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
                 $rows[] = [
                     $subscriptionId,
                     $random->isChance(0.08) ? \sprintf('My feed %d', $feedId) : null,
-                    $random->isChance(0.1) ? $context->formatSecondsAgo($random->pickInt(0, 60 * self::DAY)) : null,
+                    $this->pickMarkedReadUntil($context, $userId),
                     $context->formatSecondsAgo($random->pickInt(30 * self::DAY, 380 * self::DAY)),
                     $userId,
                     $feedId,
