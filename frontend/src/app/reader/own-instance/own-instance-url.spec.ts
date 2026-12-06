@@ -7,8 +7,15 @@ const BOTH: OwnInstances = {
   mastodon: HOME_M,
   lemmy: HOME_L,
   lemmyHosts: new Set(['lemmy.world']),
+  opensProfilesInApp: true,
 };
-const NONE: OwnInstances = { mastodon: null, lemmy: null, lemmyHosts: new Set(['lemmy.world']) };
+const DESKTOP: OwnInstances = { ...BOTH, opensProfilesInApp: false };
+const NONE: OwnInstances = {
+  mastodon: null,
+  lemmy: null,
+  lemmyHosts: new Set(['lemmy.world']),
+  opensProfilesInApp: true,
+};
 
 function authorize(address: string): string {
   return `${HOME_M}/authorize_interaction?uri=${encodeURIComponent(address)}`;
@@ -88,6 +95,22 @@ describe('ownInstanceUrl', () => {
 
   it.each(CASES)('leaves %p with %p alone without instances', (address, facts) => {
     expect(ownInstanceUrl(address, facts, NONE)).toBe(address);
+  });
+
+  it.each([
+    ['https://mastodon.social/@alice', { mastodonLinkText: '@alice' }],
+    ['https://mastodon.social/@Gargron', { network: 'mastodon' as const }],
+    ['https://pixel.example/users/bob', { network: 'mastodon' as const }],
+  ])('opens profile %p through authorize_interaction where no app takes it', (address, facts) => {
+    expect(ownInstanceUrl(address, facts, DESKTOP)).toBe(authorize(address));
+  });
+
+  it('names a profile by the handle the account carries', () => {
+    const facts: LinkFacts = { network: 'mastodon', mastodonHandle: '@alice@example.com' };
+
+    expect(ownInstanceUrl('https://social.example.com/@alice', facts, BOTH)).toBe(
+      `${HOME_M}/@alice@example.com`,
+    );
   });
 
   it('leaves a Mastodon status alone when only a Lemmy instance is known', () => {

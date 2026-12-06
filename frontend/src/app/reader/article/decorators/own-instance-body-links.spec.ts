@@ -13,7 +13,12 @@ const BODY = `
   <a id="note" href="#note">1</a>`;
 
 function hrefsAfter(mastodon: string | null): Record<string, string | null> {
-  const instances: OwnInstances = { mastodon, lemmy: null, lemmyHosts: new Set() };
+  const instances: OwnInstances = {
+    mastodon,
+    lemmy: null,
+    lemmyHosts: new Set(),
+    opensProfilesInApp: false,
+  };
   const host = articleHost(BODY, (element) =>
     rewriteLinks(element, (href, text) =>
       ownInstanceUrl(href, { mastodonLinkText: text }, instances),
@@ -30,7 +35,7 @@ const authorize = (address: string) =>
 describe('rewriteLinks', () => {
   it('moves mentions, hashtags and status links and leaves other links alone', () => {
     expect(hrefsAfter(INSTANCE)).toEqual({
-      mention: `${INSTANCE}/@alice@mastodon.social`,
+      mention: authorize('https://mastodon.social/@alice'),
       hashtag: `${INSTANCE}/tags/rust`,
       status: authorize('https://mastodon.social/@alice/1234'),
       medium: 'https://medium.com/@author',

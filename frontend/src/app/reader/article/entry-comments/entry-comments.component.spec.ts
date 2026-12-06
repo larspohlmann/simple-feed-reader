@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.directive';
 import { EMPTY } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
@@ -104,6 +106,27 @@ describe('EntryCommentsComponent', () => {
     const rewritten = (address: string) =>
       `https://home.example/authorize_interaction?uri=${encodeURIComponent(address)}`;
 
+    it('hands the author link the handle the comment carries', () => {
+      showEntry({
+        id: 5,
+        comments: 'auto',
+        discussionUrl: null,
+        social: { ...BLUESKY, network: 'mastodon' },
+      });
+      settleComments([
+        anEntryComment({
+          authorHandle: '@ann@hachyderm.io',
+          authorUrl: 'https://hachyderm.io/@ann',
+        }),
+      ]);
+
+      const author = fixture.debugElement
+        .query(By.css('a.author'))
+        .injector.get(OwnInstanceHrefDirective);
+
+      expect(author.linkHandle()).toBe('@ann@hachyderm.io');
+    });
+
     it('opens the author, the date and the quote on the reader’s instance', () => {
       showEntry({
         id: 5,
@@ -123,7 +146,7 @@ describe('EntryCommentsComponent', () => {
       ]);
 
       expect(element.querySelector('a.author')?.getAttribute('href')).toBe(
-        'https://home.example/@ann@mastodon.social',
+        rewritten('https://mastodon.social/@ann'),
       );
       expect(element.querySelector('a.when')?.getAttribute('href')).toBe(
         rewritten('https://mastodon.social/@ann/1'),

@@ -5,11 +5,13 @@ export interface OwnInstances {
   mastodon: string | null;
   lemmy: string | null;
   lemmyHosts: ReadonlySet<string>;
+  opensProfilesInApp: boolean;
 }
 
 export interface LinkFacts {
   network?: SocialNetworkName | null;
   mastodonLinkText?: string;
+  mastodonHandle?: string | null;
   homeUrl?: string | null;
 }
 
@@ -39,7 +41,10 @@ export function ownInstanceUrl(address: string, facts: LinkFacts, instances: Own
   const isLemmy = isLemmyLink(link, instances);
   const instance = isLemmy ? instances.lemmy : instances.mastodon;
   if (instance === null || target.origin === instance) return address;
-  return (isLemmy ? lemmyTarget(link, instance) : mastodonTarget(link, instance)) ?? address;
+  const moved = isLemmy
+    ? lemmyTarget(link, instance)
+    : mastodonTarget(link, instance, instances.opensProfilesInApp);
+  return moved ?? address;
 }
 
 function pickHomeUrl(homeUrl: string | null | undefined, instances: OwnInstances): string | null {
@@ -65,12 +70,15 @@ function lemmyTarget({ address, target }: Link, instance: string): string | null
   return `${instance}/${kind}/${name}@${domain ?? target.host}`;
 }
 
-function mastodonTarget({ address, target, facts }: Link, instance: string): string | null {
+function mastodonTarget(link: Link, instance: string, opensProfilesInApp: boolean): string | null {
+  const { address, target, facts } = link;
   const path = target.pathname;
   const text = facts.mastodonLinkText ?? '';
   const isMastodon = facts.network === 'mastodon';
   if ((isMastodon || text.startsWith('@')) && MENTION_PATH.test(path)) {
-    return `${instance}/@${buildProfileHandle(target)}`;
+    return opensProfilesInApp
+      ? `${instance}/@${buildProfileHandle(link)}`
+      : authorizeInteraction(instance, address);
   }
   if (isMastodon || MASTODON_STATUS_PATHS.some((shape) => shape.test(path))) {
     return authorizeInteraction(instance, address);
@@ -79,7 +87,9 @@ function mastodonTarget({ address, target, facts }: Link, instance: string): str
   return null;
 }
 
-function buildProfileHandle(target: URL): string {
+function buildProfileHandle({ target, facts }: Link): string {
+  const handle = facts.mastodonHandle?.replace(/^@/, '');
+  if (handle) return handle;
   const name = target.pathname.replace(/^\/(?:@|users\/)/, '');
   return name.includes('@') ? name : `${name}@${target.host}`;
 }

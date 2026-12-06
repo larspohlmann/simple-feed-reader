@@ -12,10 +12,15 @@ export class OwnInstanceHrefDirective {
   readonly href = input.required<string | null>();
   readonly linkNetwork = input<SocialNetworkName | null>(null);
   readonly linkHomeUrl = input<string | null>(null);
+  readonly linkHandle = input<string | null>(null);
 
   protected readonly resolvedHref = computed(() => {
     const address = this.href();
     if (address === null) return null;
-    return this.links.open(address, { network: this.linkNetwork(), homeUrl: this.linkHomeUrl() });
+    return this.links.open(address, {
+      network: this.linkNetwork(),
+      homeUrl: this.linkHomeUrl(),
+      mastodonHandle: this.linkHandle(),
+    });
   });
 }

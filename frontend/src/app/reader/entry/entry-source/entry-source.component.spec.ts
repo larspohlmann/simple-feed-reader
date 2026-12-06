@@ -64,7 +64,9 @@ describe('EntrySourceComponent', () => {
 
     const link = renderSource(anEntry({ poster, social }), 'saved').querySelector('a.source');
 
-    expect(link?.getAttribute('href')).toBe('https://home.example/@Gargron@mastodon.social');
+    expect(link?.getAttribute('href')).toBe(
+      `https://home.example/authorize_interaction?uri=${encodeURIComponent(poster.url)}`,
+    );
   });
 
   it('links a Bluesky poster to its own profile', () => {

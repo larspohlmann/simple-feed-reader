@@ -228,7 +228,7 @@ describe('ArticleBody', () => {
     await Promise.resolve();
 
     expect(content.querySelector('a')!.getAttribute('href')).toBe(
-      'https://home.example/@bob@mastodon.social',
+      `https://home.example/authorize_interaction?uri=${encodeURIComponent('https://mastodon.social/@bob')}`,
     );
   });
 
