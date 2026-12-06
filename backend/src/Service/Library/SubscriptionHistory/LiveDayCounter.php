@@ -19,33 +19,22 @@ final readonly class LiveDayCounter
 
     /**
      * @param list<TrackedSubscriptionModel> $subscriptions
-     * @param array<int, string>             $firstLiveDays subscription id => the oldest 'Y-m-d' day to count
+     * @param array<int, string>             $firstLiveDays subscription id => the oldest 'Y-m-d' day to count; a
+     *                                                      subscription without one is not counted
      */
     public function countSince(array $subscriptions, array $firstLiveDays): DayCountsModel
     {
         $tally = new DayTally();
-        $counted = array_values(array_filter(
-            $subscriptions,
-            static fn (TrackedSubscriptionModel $subscription): bool
-                => isset($firstLiveDays[$subscription->subscriptionId]),
-        ));
-        $this->tallyArrivals($tally, $counted, $firstLiveDays);
-        $this->tallyReads($tally, $counted, $firstLiveDays);
+        $this->tallyArrivals($tally, $subscriptions, $firstLiveDays);
+        $this->tallyReads($tally, $firstLiveDays);
 
         return $tally->counts();
     }
 
-    /**
-     * @param list<TrackedSubscriptionModel> $subscriptions
-     * @param array<int, string>             $firstLiveDays
-     */
-    private function tallyReads(DayTally $tally, array $subscriptions, array $firstLiveDays): void
+    /** @param array<int, string> $firstLiveDays */
+    private function tallyReads(DayTally $tally, array $firstLiveDays): void
     {
-        $sinceDayBySubscription = [];
-        foreach ($subscriptions as $subscription) {
-            $sinceDayBySubscription[$subscription->subscriptionId] = $firstLiveDays[$subscription->subscriptionId];
-        }
-        foreach ($this->activity->readCountsSince($sinceDayBySubscription) as $reads) {
+        foreach ($this->activity->readCountsSince($firstLiveDays) as $reads) {
             $tally->add($reads['subscriptionId'], $reads['day'], new DayCountModel(0, $reads['count']));
         }
     }
@@ -59,8 +48,11 @@ final readonly class LiveDayCounter
         $subscribersByFeed = [];
         $sinceDayByFeed = [];
         foreach ($subscriptions as $subscription) {
+            $firstLiveDay = $firstLiveDays[$subscription->subscriptionId] ?? null;
+            if ($firstLiveDay === null) {
+                continue;
+            }
             $subscribersByFeed[$subscription->feedId][] = $subscription;
-            $firstLiveDay = $firstLiveDays[$subscription->subscriptionId];
             $feedSinceDay = $sinceDayByFeed[$subscription->feedId] ?? $firstLiveDay;
             $sinceDayByFeed[$subscription->feedId] = min($feedSinceDay, $firstLiveDay);
         }
