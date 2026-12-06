@@ -104,6 +104,15 @@ final class AccountRestorerTest extends DbTestCase
         return array_values($parts);
     }
 
+    /** @param list<string> $entryParts */
+    private function restoreFrom(User $user, string $foundation, array $entryParts): void
+    {
+        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
+        foreach ($entryParts as $entryPart) {
+            $this->entryPartRestorer()->load($this->reload($user), $entryPart);
+        }
+    }
+
     private function entryPartRestorer(): EntryPartRestorer
     {
         $restorer = self::getContainer()->get(EntryPartRestorer::class);
@@ -615,10 +624,7 @@ final class AccountRestorerTest extends DbTestCase
         $target = $this->userFactory->create('drift-target@example.com');
         $this->deleteEveryFeed();
 
-        $this->restorer()->start($this->reload($target), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($target), $entryPart);
-        }
+        $this->restoreFrom($target, $foundation, $entryParts);
         $targetRows = $this->fixtureRowsOf($this->reload($target));
 
         $this->assertFieldsRoundTripped(User::class, $sourceRows['user'], $targetRows['user']);
@@ -745,10 +751,7 @@ final class AccountRestorerTest extends DbTestCase
         $this->deleteEveryFeed();
         $this->persistEntry($this->persistFeed('https://elsewhere.example/feed.xml'), 'An article already here');
 
-        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($user), $entryPart);
-        }
+        $this->restoreFrom($user, $foundation, $entryParts);
 
         $this->entityManager->clear();
         $terms = $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $user->requireId()]);
@@ -774,10 +777,7 @@ final class AccountRestorerTest extends DbTestCase
         $entryParts = $this->entryPartsOf($user);
         $this->deleteEveryFeed();
 
-        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($user), $entryPart);
-        }
+        $this->restoreFrom($user, $foundation, $entryParts);
 
         $this->entityManager->clear();
         $terms = $this->entityManager->getRepository(MutedTerm::class)->findBy(['user' => $user->requireId()]);
@@ -803,10 +803,7 @@ final class AccountRestorerTest extends DbTestCase
         $entryParts = $this->entryPartsOf($user);
         $this->deleteEveryFeed();
 
-        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($user), $entryPart);
-        }
+        $this->restoreFrom($user, $foundation, $entryParts);
 
         $this->entityManager->clear();
         self::assertSame(['Sponsored', 'News'], $this->entityManager->getConnection()->fetchFirstColumn(
@@ -834,10 +831,7 @@ final class AccountRestorerTest extends DbTestCase
         self::assertInstanceOf(Entry::class, $managed);
         $this->persistCategories($managed, 'Local');
 
-        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($user), $entryPart);
-        }
+        $this->restoreFrom($user, $foundation, $entryParts);
 
         $this->entityManager->clear();
         self::assertSame(['Local'], $this->entityManager->getConnection()->fetchFirstColumn(
@@ -857,10 +851,10 @@ final class AccountRestorerTest extends DbTestCase
         $entryParts = $this->entryPartsOf($user);
         $this->deleteEveryFeed();
 
-        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($user), $this->withoutEntryCategories($entryPart));
-        }
+        $this->restoreFrom($user, $foundation, array_map(
+            fn (string $entryPart): string => $this->withoutEntryCategories($entryPart),
+            $entryParts,
+        ));
 
         $this->entityManager->clear();
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM entry WHERE title = ?', ['Bare']));
@@ -883,10 +877,10 @@ final class AccountRestorerTest extends DbTestCase
             $labels[] = 'Topic ' . $index;
         }
 
-        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($user), $this->withEntryCategories($entryPart, $labels));
-        }
+        $this->restoreFrom($user, $foundation, array_map(
+            fn (string $entryPart): string => $this->withEntryCategories($entryPart, $labels),
+            $entryParts,
+        ));
 
         $this->entityManager->clear();
         self::assertSame(30, $this->scalarInt('SELECT COUNT(*) FROM entry_category'));
@@ -972,12 +966,21 @@ final class AccountRestorerTest extends DbTestCase
     /** @param callable(array<string, mixed>): array<string, mixed> $edit */
     private function withEntryLinesEdited(string $gzip, callable $edit): string
     {
+        return $this->withLinesEdited(
+            $gzip,
+            static fn (array $line): array => 'entry' === ($line['kind'] ?? null) ? $edit($line) : $line,
+        );
+    }
+
+    /** @param callable(array<string, mixed>): (array<string, mixed>|null) $edit null drops the line */
+    private function withLinesEdited(string $gzip, callable $edit): string
+    {
         $lines = [];
         foreach ($this->decodedLinesOf($gzip) as $decoded) {
-            if ('entry' === ($decoded['kind'] ?? null)) {
-                $decoded = $edit($decoded);
+            $edited = $edit($decoded);
+            if (null !== $edited) {
+                $lines[] = json_encode($edited, \JSON_THROW_ON_ERROR);
             }
-            $lines[] = json_encode($decoded, \JSON_THROW_ON_ERROR);
         }
 
         return (string) gzencode(implode("\n", $lines) . "\n");
@@ -996,10 +999,7 @@ final class AccountRestorerTest extends DbTestCase
         $target = $this->userFactory->create('labels-target@example.com');
         $this->deleteEveryFeed();
 
-        $this->restorer()->start($this->reload($target), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($target), $entryPart);
-        }
+        $this->restoreFrom($target, $foundation, $entryParts);
 
         $targetRows = $this->fixtureRowsOf($this->reload($target));
         self::assertTrue($targetRows['entryState']->isFavorite());
@@ -1033,10 +1033,7 @@ final class AccountRestorerTest extends DbTestCase
         $target = $this->userFactory->create('unlabeled-target@example.com');
         $this->deleteEveryFeed();
 
-        $this->restorer()->start($this->reload($target), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($target), $entryPart);
-        }
+        $this->restoreFrom($target, $foundation, $entryParts);
 
         $targetRows = $this->fixtureRowsOf($this->reload($target));
         self::assertTrue($targetRows['entryState']->isFavorite());
@@ -1061,10 +1058,7 @@ final class AccountRestorerTest extends DbTestCase
             [$entryId, $accountId, 'Work'],
         );
 
-        $this->restorer()->start($this->reload($account), $foundation, 'REPLACE');
-        foreach ($entryParts as $entryPart) {
-            $this->entryPartRestorer()->load($this->reload($account), $entryPart);
-        }
+        $this->restoreFrom($account, $foundation, $entryParts);
 
         self::assertSame([], $this->entryLabels()->findLabelsByEntryIds($accountId, [$entryId]));
         self::assertSame(
@@ -1480,22 +1474,23 @@ final class AccountRestorerTest extends DbTestCase
      */
     private function withoutTheFirstFeedLine(string $gzip): string
     {
-        $lines = [];
         $dropped = false;
-        foreach ($this->decodedLinesOf($gzip) as $decoded) {
-            $kind = $decoded['kind'] ?? null;
+        $edited = $this->withLinesEdited($gzip, function (array $line) use (&$dropped): ?array {
+            $kind = $line['kind'] ?? null;
             if (!$dropped && 'feed' === $kind) {
                 $dropped = true;
-                continue;
+
+                return null;
             }
             if ('footer' === $kind) {
-                $decoded['counts'] = $this->withCountShiftedBy('feed', -1, $decoded['counts']);
+                $line['counts'] = $this->withCountShiftedBy('feed', -1, $line['counts']);
             }
-            $lines[] = json_encode($decoded, \JSON_THROW_ON_ERROR);
-        }
+
+            return $line;
+        });
         self::assertTrue($dropped, 'the fixture account must carry at least one feed');
 
-        return (string) gzencode(implode("\n", $lines) . "\n");
+        return $edited;
     }
 
     /** @return list<array<string, mixed>> */

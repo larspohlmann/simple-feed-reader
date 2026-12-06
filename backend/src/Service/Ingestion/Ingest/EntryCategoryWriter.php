@@ -11,7 +11,6 @@ use App\Repository\CategoryRepository;
 use App\Service\Ingestion\Category\CategoryNormalizer;
 use App\Service\Ingestion\Category\Model\NormalizedCategoryModel;
 use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
-use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -26,17 +25,6 @@ final readonly class EntryCategoryWriter
         private CategoryRepository $categories,
         private CategoryNormalizer $normalizer,
     ) {
-    }
-
-    /**
-     * @param list<array{0: Entry, 1: ParsedEntryModel}> $pairs
-     */
-    public function attach(array $pairs): void
-    {
-        $this->attachCategories(array_map(
-            static fn (array $pair): array => [$pair[0], $pair[1]->categories],
-            $pairs,
-        ));
     }
 
     /**

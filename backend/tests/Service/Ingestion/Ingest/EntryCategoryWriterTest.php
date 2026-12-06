@@ -66,7 +66,7 @@ final class EntryCategoryWriterTest extends DbTestCase
         $entry = $this->persistEntry($feed, 'a');
 
         $parsed = $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'));
-        $this->writer->attach([[$entry, $parsed]]);
+        $this->writer->attachCategories([[$entry, $parsed->categories]]);
         $this->entityManager->flush();
         $this->entityManager->clear();
 
@@ -83,9 +83,13 @@ final class EntryCategoryWriterTest extends DbTestCase
         $entryA = $this->persistEntry($feedA, 'a');
         $entryB = $this->persistEntry($feedB, 'b');
 
-        $this->writer->attach([[$entryA, $this->parsed('a', new ParsedCategoryModel('Politics'))]]);
+        $this->writer->attachCategories([
+            [$entryA, $this->parsed('a', new ParsedCategoryModel('Politics'))->categories],
+        ]);
         $this->entityManager->flush();
-        $this->writer->attach([[$entryB, $this->parsed('b', new ParsedCategoryModel('POLITICS'))]]);
+        $this->writer->attachCategories([
+            [$entryB, $this->parsed('b', new ParsedCategoryModel('POLITICS'))->categories],
+        ]);
         $this->entityManager->flush();
         $this->entityManager->clear();
 
@@ -99,12 +103,17 @@ final class EntryCategoryWriterTest extends DbTestCase
     {
         $feed = $this->persistFeed();
         $seedEntry = $this->persistEntry($feed, 'seed');
-        $this->writer->attach([[$seedEntry, $this->parsed('seed', new ParsedCategoryModel('Politics'))]]);
+        $this->writer->attachCategories([
+            [$seedEntry, $this->parsed('seed', new ParsedCategoryModel('Politics'))->categories],
+        ]);
         $this->entityManager->flush();
 
         $entry = $this->persistEntry($feed, 'a');
-        $this->writer->attach([
-            [$entry, $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'))],
+        $this->writer->attachCategories([
+            [
+                $entry,
+                $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'))->categories,
+            ],
         ]);
         $this->entityManager->flush();
         $this->entityManager->clear();
@@ -124,9 +133,12 @@ final class EntryCategoryWriterTest extends DbTestCase
         $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
         $recorder->reset();
 
-        $this->writer->attach([
-            [$entryA, $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'))],
-            [$entryB, $this->parsed('b', new ParsedCategoryModel('Tech'))],
+        $this->writer->attachCategories([
+            [
+                $entryA,
+                $this->parsed('a', new ParsedCategoryModel('Politics'), new ParsedCategoryModel('World'))->categories,
+            ],
+            [$entryB, $this->parsed('b', new ParsedCategoryModel('Tech'))->categories],
         ]);
 
         self::assertCount(
