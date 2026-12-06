@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Doctrine;
 
+use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\Driver\Connection;
+use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
+use Psr\Log\LoggerInterface;
 use SensitiveParameter;
 
 final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
@@ -15,15 +18,17 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
     /**
      * foreign_keys: SQLite ignores FK constraints, and so every cascade, unless asked. journal_mode=WAL: the default
      * locks readers out for a whole write transaction, and a refresh sweep writes for as long as ingesting takes.
-     * optimize: without sqlite_stat1 the planner guesses, and the Viewed list takes minutes; 0x10002 analyzes every
-     * table whose statistics are missing or stale, sampling at most analysis_limit rows per index.
      */
     private const array PRAGMAS = [
         'PRAGMA foreign_keys = ON',
         'PRAGMA journal_mode = WAL',
         'PRAGMA analysis_limit = 400',
-        'PRAGMA optimize = 0x10002',
     ];
+
+    public function __construct(Driver $wrappedDriver, private readonly LoggerInterface $logger)
+    {
+        parent::__construct($wrappedDriver);
+    }
 
     public function connect(#[SensitiveParameter] array $params): Connection
     {
@@ -36,19 +41,39 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
         foreach (self::PRAGMAS as $pragma) {
             $connection->exec($pragma);
         }
-        $this->ensurePlannerStatistics($connection);
+        $this->refreshPlannerStatistics($connection);
         $this->registerSearchFunctions($connection);
 
         return $connection;
     }
 
-    /** Before 3.46 `PRAGMA optimize` analyzes only tables this connection has queried, so none at open. */
-    private function ensurePlannerStatistics(Connection $connection): void
+    /**
+     * Without sqlite_stat1 the planner guesses, and the Viewed list takes minutes. Analyzing needs the write lock, so
+     * it never waits for a writer and never fails the open; the next open retries.
+     */
+    private function refreshPlannerStatistics(Connection $connection): void
     {
-        $statisticsTable = $connection->query("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'")->fetchOne();
-        if ($statisticsTable === false) {
-            $connection->exec('ANALYZE');
+        $busyTimeout = filter_var($connection->query('PRAGMA busy_timeout')->fetchOne(), FILTER_VALIDATE_INT);
+        $connection->exec('PRAGMA busy_timeout = 0');
+        try {
+            $connection->exec('PRAGMA optimize = 0x10002');
+            if (!$this->hasStatistics($connection)) {
+                $connection->exec('ANALYZE');
+            }
+        } catch (DriverException $exception) {
+            $this->logger->info('SQLite planner statistics not refreshed', ['exception' => $exception]);
+        } finally {
+            $connection->exec(sprintf('PRAGMA busy_timeout = %d', $busyTimeout));
         }
+    }
+
+    /** Before 3.46 `PRAGMA optimize` analyzes only tables this connection has queried, so none at open. */
+    private function hasStatistics(Connection $connection): bool
+    {
+        $hasStatisticsTable = $connection->query("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'")->fetchOne();
+
+        return $hasStatisticsTable !== false
+            && $connection->query('SELECT 1 FROM sqlite_stat1 LIMIT 1')->fetchOne() !== false;
     }
 
     /**
