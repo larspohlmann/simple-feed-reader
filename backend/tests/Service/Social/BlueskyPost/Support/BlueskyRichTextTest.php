@@ -59,14 +59,27 @@ final class BlueskyRichTextTest extends TestCase
         self::assertNull(BlueskyRichText::asHtml("  \n", []));
     }
 
-    public function testOnlyAWebLinkFacetLinksAWebPage(): void
+    public function testALinkFacetToASpelledOutUrlShowsItsFullUrlUnlinked(): void
     {
-        $mention = ['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:alice'];
-        $unsafe = ['$type' => 'app.bsky.richtext.facet#link', 'uri' => 'javascript:alert(1)'];
-        $web = ['$type' => 'app.bsky.richtext.facet#link', 'uri' => 'https://example.com'];
+        self::assertSame(
+            '<p>Read https://example.com/a?utm_source=bsky &amp; <a href="https://bsky.app/hashtag/tag">#tag</a></p>',
+            BlueskyRichText::asHtml('Read example.com/a... & #tag', [
+                self::facet(5, 21, self::link('https://example.com/a?utm_source=bsky')),
+                self::facet(24, 28, ['$type' => 'app.bsky.richtext.facet#tag', 'tag' => 'tag']),
+            ], ['https://other.example', 'https://example.com/a']),
+        );
+    }
 
-        self::assertFalse(BlueskyRichText::linksAWebPage([self::facet(0, 3, $mention), self::facet(3, 6, $unsafe)]));
-        self::assertTrue(BlueskyRichText::linksAWebPage([self::facet(0, 3, $mention), self::facet(3, 6, $web)]));
+    public function testASpelledOutUrlWithTrackingStillMatchesItsCleanFacet(): void
+    {
+        self::assertSame(
+            '<p>Read https://example.com/a</p>',
+            BlueskyRichText::asHtml(
+                'Read example.com/a',
+                [self::facet(5, 18, self::link('https://example.com/a'))],
+                ['https://example.com/a?utm_source=bsky'],
+            ),
+        );
     }
 
     public function testFacetsGivenOutOfOrderAreLinkedInTextOrder(): void
@@ -109,6 +122,22 @@ final class BlueskyRichTextTest extends TestCase
             '<p><a href="https://example.com">a b</a></p>',
             BlueskyRichText::asHtml("a\r\nb", [self::facet(0, 4, self::link('https://example.com'))]),
         );
+    }
+
+    public function testAMentionOrTagFacetLinksSomethingButAnUnsafeLinkDoesNot(): void
+    {
+        $mention = ['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:alice'];
+        $tag = ['$type' => 'app.bsky.richtext.facet#tag', 'tag' => 'rss'];
+        $unsafe = self::link('javascript:alert(1)');
+
+        self::assertTrue(BlueskyRichText::hasLinkingFacet([self::facet(0, 3, $mention)]));
+        self::assertTrue(BlueskyRichText::hasLinkingFacet([self::facet(0, 3, $unsafe), self::facet(3, 6, $tag)]));
+        self::assertFalse(BlueskyRichText::hasLinkingFacet([self::facet(0, 3, $unsafe)]));
+        self::assertFalse(BlueskyRichText::hasLinkingFacet([]));
+        self::assertFalse(BlueskyRichText::hasLinkingFacet(
+            [self::facet(0, 3, self::link('https://example.com/a?utm_source=bsky'))],
+            ['https://other.example', 'https://example.com/a'],
+        ));
     }
 
     /** @return array<string, string> */

@@ -43,11 +43,10 @@ final readonly class EntryEmbedWriter implements EntryEmbedWriterInterface
             return $this->fillFromText($entry, $post);
         }
 
-        $body = self::sharedBody($entry->getText()->getContentHtml() ?? '', $embed);
+        $cardedUrls = array_map(static fn (LinkCardContent $card): string => $card->url, $embed->linkCards);
+        $body = self::sharedBody(self::buildTextBody($entry, $post, $cardedUrls), $embed);
         $this->entryLinks->attach($entry, $embed->linkCards);
-        $entry->recordText(
-            $entry->getText()->withContentHtml($this->sanitizer->sanitize($body->linkedHtml . $embed->html)),
-        );
+        $this->storeBody($entry, $body->linkedHtml . $embed->html);
         $summary = EntrySnippet::fromEntryAndBody($entry, $body->linkedHtml);
         $entry->recordText($entry->getText()->withSummary($summary));
         if ($embed->leadImage !== null && $entry->getImageUrl() === null) {
@@ -56,8 +55,6 @@ final readonly class EntryEmbedWriter implements EntryEmbedWriterInterface
         $lead = $embed->linkCards === [] ? self::storedImage($entry) : null;
         $assembled = EntryMediaAssembler::assemble($lead, $embed->media, []);
         $entry->setMedia($assembled->media, $entry->getAttachments());
-
-        $cardedUrls = array_map(static fn (LinkCardContent $card): string => $card->url, $embed->linkCards);
 
         $outcome = $body->uncardedBy($cardedUrls) === [] ? FillOutcome::Filled : FillOutcome::AwaitingLinkCards;
         if ($embed->quote === null) {
@@ -71,13 +68,18 @@ final readonly class EntryEmbedWriter implements EntryEmbedWriterInterface
 
     private function fillFromText(Entry $entry, JsonNodeModel $post): FillOutcome
     {
-        $shared = SharedLinks::fromBodyHtml(self::buildTextBody($entry, $post));
+        $body = self::buildTextBody($entry, $post, []);
+        $shared = SharedLinks::fromBodyHtml($body);
         $pages = array_filter($shared->urls, static fn (string $url): bool => !AtPostUri::isWebUrl($url));
         if ($pages === []) {
+            if ($body !== ($entry->getText()->getContentHtml() ?? '')) {
+                $this->storeBody($entry, $shared->linkedHtml);
+            }
+
             return FillOutcome::Unfilled;
         }
 
-        $entry->recordText($entry->getText()->withContentHtml($this->sanitizer->sanitize($shared->linkedHtml)));
+        $this->storeBody($entry, $shared->linkedHtml);
         $summary = EntrySnippet::fromEntryAndBody($entry, $shared->linkedHtml);
         $entry->recordText($entry->getText()->withSummary($summary));
         $entry->setShareKind(ShareKind::Link);
@@ -85,16 +87,22 @@ final readonly class EntryEmbedWriter implements EntryEmbedWriterInterface
         return FillOutcome::AwaitingLinkCards;
     }
 
-    /** An RSS body shows a link shortened; the post's own facets know where it goes. */
-    private static function buildTextBody(Entry $entry, JsonNodeModel $post): string
+    private function storeBody(Entry $entry, string $html): void
+    {
+        $entry->recordText($entry->getText()->withContentHtml($this->sanitizer->sanitize($html)));
+    }
+
+    /** @param list<string> $cardedUrls */
+    private static function buildTextBody(Entry $entry, JsonNodeModel $post, array $cardedUrls): string
     {
         $body = $entry->getText()->getContentHtml() ?? '';
         $record = $post->node('record');
-        if (!BlueskyRichText::linksAWebPage($record->nodes('facets'))) {
+        $facets = $record->nodes('facets');
+        if (!BlueskyRichText::hasLinkingFacet($facets, $cardedUrls)) {
             return $body;
         }
 
-        return BlueskyRichText::asHtml($record->text('text') ?? '', $record->nodes('facets')) ?? $body;
+        return BlueskyRichText::asHtml($record->text('text') ?? '', $facets, $cardedUrls) ?? $body;
     }
 
     /** @param list<EntryMedium> $media */
