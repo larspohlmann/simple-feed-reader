@@ -26,57 +26,50 @@ final class SeedMarkerTest extends DbTestCase
 
     public function testAMissingTableIsNotCurrent(): void
     {
-        self::assertFalse(SeedMarker::isCurrent($this->connection, '1', self::HASH, $this->today));
+        self::assertFalse(SeedMarker::isCurrent($this->connection, self::HASH, $this->today));
     }
 
     public function testARecordedMarkerIsCurrent(): void
     {
-        SeedMarker::record($this->connection, '1', self::HASH, $this->today);
+        SeedMarker::record($this->connection, self::HASH, $this->today);
 
-        self::assertTrue(SeedMarker::isCurrent($this->connection, '1', self::HASH, $this->today));
+        self::assertTrue(SeedMarker::isCurrent($this->connection, self::HASH, $this->today));
     }
 
     public function testADifferentHashIsNotCurrent(): void
     {
-        SeedMarker::record($this->connection, '1', self::HASH, $this->today);
+        SeedMarker::record($this->connection, self::HASH, $this->today);
 
-        self::assertFalse(SeedMarker::isCurrent($this->connection, '1', str_repeat('b', 40), $this->today));
-    }
-
-    public function testADifferentGeneratorVersionIsNotCurrent(): void
-    {
-        SeedMarker::record($this->connection, '1', self::HASH, $this->today);
-
-        self::assertFalse(SeedMarker::isCurrent($this->connection, '2', self::HASH, $this->today));
+        self::assertFalse(SeedMarker::isCurrent($this->connection, str_repeat('b', 40), $this->today));
     }
 
     public function testASeedOlderThanSevenDaysIsNotCurrent(): void
     {
-        SeedMarker::record($this->connection, '1', self::HASH, $this->today->modify('-8 days'));
+        SeedMarker::record($this->connection, self::HASH, $this->today->modify('-8 days'));
 
-        self::assertFalse(SeedMarker::isCurrent($this->connection, '1', self::HASH, $this->today));
+        self::assertFalse(SeedMarker::isCurrent($this->connection, self::HASH, $this->today));
     }
 
     public function testASeedSevenDaysOldIsStillCurrent(): void
     {
-        SeedMarker::record($this->connection, '1', self::HASH, $this->today->modify('-7 days'));
+        SeedMarker::record($this->connection, self::HASH, $this->today->modify('-7 days'));
 
-        self::assertTrue(SeedMarker::isCurrent($this->connection, '1', self::HASH, $this->today));
+        self::assertTrue(SeedMarker::isCurrent($this->connection, self::HASH, $this->today));
     }
 
     public function testARecordReplacesTheEarlierMarker(): void
     {
-        SeedMarker::record($this->connection, '1', self::HASH, $this->today->modify('-30 days'));
-        SeedMarker::record($this->connection, '1', self::HASH, $this->today);
+        SeedMarker::record($this->connection, self::HASH, $this->today->modify('-30 days'));
+        SeedMarker::record($this->connection, self::HASH, $this->today);
 
-        self::assertTrue(SeedMarker::isCurrent($this->connection, '1', self::HASH, $this->today));
+        self::assertTrue(SeedMarker::isCurrent($this->connection, self::HASH, $this->today));
     }
 
     public function testTheMarkerRemembersTheSeededCounts(): void
     {
         $this->insertEntriesWithStates();
 
-        SeedMarker::record($this->connection, '1', self::HASH, $this->today);
+        SeedMarker::record($this->connection, self::HASH, $this->today);
         $this->connection->executeStatement('DELETE FROM entry_state');
         $this->connection->executeStatement('DELETE FROM entry');
 

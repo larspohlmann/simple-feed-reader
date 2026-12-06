@@ -141,7 +141,7 @@ final class EntrySearchTest extends DbTestCase
     }
 
     /** @return list<string> the guids a search query returned, in order */
-    private function guidsOf(EntrySearchQuery $query): array
+    private function collectGuids(EntrySearchQuery $query): array
     {
         $rows = $this->repository()->searchForUser($query);
 
@@ -151,7 +151,7 @@ final class EntrySearchTest extends DbTestCase
     /** @return list<string> the guids the search returned, in order */
     private function search(string $input, ?EntryCursor $cursor = null, int $limit = 50): array
     {
-        return $this->guidsOf(new EntrySearchQuery(
+        return $this->collectGuids(new EntrySearchQuery(
             userId: $this->user->requireId(),
             terms: SearchTermsModel::fromInput($input),
             cursor: $cursor,
@@ -162,7 +162,7 @@ final class EntrySearchTest extends DbTestCase
     /** @return list<string> the unread guids the search returned, in order */
     private function unreadSearch(string $input, ?EntryCursor $cursor = null, int $limit = 50): array
     {
-        return $this->guidsOf(new EntrySearchQuery(
+        return $this->collectGuids(new EntrySearchQuery(
             userId: $this->user->requireId(),
             terms: SearchTermsModel::fromInput($input),
             cursor: $cursor,
@@ -174,7 +174,7 @@ final class EntrySearchTest extends DbTestCase
     /** @return list<string> the guids an oldest-first search returned, in order */
     private function oldestFirstSearch(string $input, ?EntryCursor $cursor = null): array
     {
-        return $this->guidsOf(new EntrySearchQuery(
+        return $this->collectGuids(new EntrySearchQuery(
             userId: $this->user->requireId(),
             terms: SearchTermsModel::fromInput($input),
             cursor: $cursor,
@@ -189,7 +189,7 @@ final class EntrySearchTest extends DbTestCase
      *
      * @return list<list<string>>
      */
-    private function pagesOf(EntryListRepository $repository, \Closure $queryFrom): array
+    private function collectPages(EntryListRepository $repository, \Closure $queryFrom): array
     {
         $pages = [];
         $cursor = null;
@@ -256,7 +256,7 @@ final class EntrySearchTest extends DbTestCase
 
         self::assertSame(
             [['title', 'transcript'], ['substring-tie-b', 'summary-tie-a'], ['read', 'oldest'], []],
-            $this->pagesOf($this->repositoryScopedAt($plainScopeLimit), $this->pagedBy('klima')),
+            $this->collectPages($this->repositoryScopedAt($plainScopeLimit), $this->pagedBy('klima')),
         );
     }
 
@@ -267,7 +267,7 @@ final class EntrySearchTest extends DbTestCase
 
         self::assertSame(
             [['oldest', 'read'], ['summary-tie-a', 'substring-tie-b'], ['transcript', 'title'], []],
-            $this->pagesOf(
+            $this->collectPages(
                 $this->repositoryScopedAt($plainScopeLimit),
                 $this->pagedBy('klima', order: ListOrder::OldestFirst),
             ),
@@ -281,7 +281,7 @@ final class EntrySearchTest extends DbTestCase
 
         self::assertSame(
             [['title', 'transcript'], ['substring-tie-b', 'summary-tie-a'], ['oldest'], []],
-            $this->pagesOf($this->repositoryScopedAt($plainScopeLimit), $this->pagedBy('klima', unread: true)),
+            $this->collectPages($this->repositoryScopedAt($plainScopeLimit), $this->pagedBy('klima', unread: true)),
         );
     }
 
@@ -292,7 +292,7 @@ final class EntrySearchTest extends DbTestCase
 
         self::assertSame(
             [['title', 'transcript'], ['summary-tie-a', 'read'], ['oldest'], []],
-            $this->pagesOf($this->repositoryScopedAt($plainScopeLimit), $this->pagedBy('Klima ')),
+            $this->collectPages($this->repositoryScopedAt($plainScopeLimit), $this->pagedBy('Klima ')),
         );
     }
 

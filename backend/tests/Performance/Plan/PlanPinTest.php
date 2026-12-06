@@ -10,12 +10,12 @@ final class PlanPinTest extends TestCase
 {
     private const string ORIGIN = 'UnreadCountRepository::perSubscription';
 
-    public function testItHoldsWhenEveryReadOfTheTableUsesTheKey(): void
+    public function testItSkipsStatementsThatDoNotReadTheTableAndHoldsWhenTheOthersUseTheKey(): void
     {
         $plans = [self::ORIGIN => [
             $this->buildPlan(new TablePlan('subscription', 'ref', 'idx_subscription_user', ['user_id'], 40)),
-            $this->buildPlan($this->readEntry('idx_entry_feed_root')),
-            $this->buildPlan($this->readEntry('idx_entry_feed_root')),
+            $this->buildPlan($this->buildEntryRead('idx_entry_feed_root')),
+            $this->buildPlan($this->buildEntryRead('idx_entry_feed_root')),
         ]];
 
         self::assertSame([], $this->pin()->collectViolations($plans));
@@ -25,7 +25,7 @@ final class PlanPinTest extends TestCase
     {
         $plans = [self::ORIGIN => [
             new StatementPlan(
-                [$this->readEntry('idx_entry_feed_root'), $this->readEntry('idx_entry_url_hash')],
+                [$this->buildEntryRead('idx_entry_feed_root'), $this->buildEntryRead('idx_entry_url_hash')],
                 false,
                 false,
             ),
@@ -37,10 +37,10 @@ final class PlanPinTest extends TestCase
     public function testAnotherKeyFailsOncePerKey(): void
     {
         $plans = [self::ORIGIN => [
-            $this->buildPlan($this->readEntry('idx_entry_parent')),
-            $this->buildPlan($this->readEntry('idx_entry_feed_root')),
-            $this->buildPlan($this->readEntry('idx_entry_parent')),
-            $this->buildPlan($this->readEntry(null)),
+            $this->buildPlan($this->buildEntryRead('idx_entry_parent')),
+            $this->buildPlan($this->buildEntryRead('idx_entry_feed_root')),
+            $this->buildPlan($this->buildEntryRead('idx_entry_parent')),
+            $this->buildPlan($this->buildEntryRead(null)),
         ]];
 
         self::assertSame(
@@ -54,7 +54,7 @@ final class PlanPinTest extends TestCase
 
     public function testAnOriginThatEmittedNoStatementFails(): void
     {
-        $plans = ['SubscriptionEntryCountRepository::forUser' => [$this->buildPlan($this->readEntry('PRIMARY'))]];
+        $plans = ['SubscriptionEntryCountRepository::forUser' => [$this->buildPlan($this->buildEntryRead('PRIMARY'))]];
 
         self::assertSame(
             [self::ORIGIN . ' — entry: expected key idx_entry_feed_root, but the origin emitted no statement'],
@@ -79,7 +79,7 @@ final class PlanPinTest extends TestCase
         return new PlanPin(self::ORIGIN, 'entry', 'idx_entry_feed_root');
     }
 
-    private function readEntry(?string $key): TablePlan
+    private function buildEntryRead(?string $key): TablePlan
     {
         return new TablePlan('entry', $key === null ? 'ALL' : 'ref', $key, [], 120);
     }

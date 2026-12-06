@@ -6,9 +6,10 @@ namespace App\Tests\Performance\Seed;
 
 /**
  * ~145k entries with the dev database's per-feed spread: most feeds small, a few dozen near the 2 000 cap and a few
- * over it; the article feeds the main user subscribed late stay small, as on dev. Replies sit in a handful of the main user's networked feeds, most of them in six busy timelines, each
- * answering a different root: the spread that makes `parent_id` look selective to MySQL, as it did on dev (#2753).
- * Ids follow the fetch time, as ingest assigns them.
+ * over it; the article feeds the main user subscribed late stay small, as on dev. Replies sit in a handful of the
+ * main user's networked feeds, most of them in six busy timelines, each answering a different root: the spread that
+ * makes `parent_id` look selective to MySQL, as it did on dev (#2753). Ids follow the fetch time, as ingest
+ * assigns them.
  */
 final readonly class EntriesSeeder implements AreaSeederInterface
 {

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Performance\Plan;
 
 /**
- * An index decision a scenario holds on to: every statement from the origin reads the table first with the key.
- * Only the first read counts: later reads of the same table are the subqueries and joins around the driving one.
+ * An index decision a scenario holds on to: each statement from the origin that reads the table reads it first with
+ * the key. Statements that do not read it are skipped; the pin fails when none from the origin does, or none ran.
  */
 final readonly class PlanPin
 {

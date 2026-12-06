@@ -9,9 +9,6 @@ use Doctrine\DBAL\Connection;
 /** The deterministic MySQL dataset the performance suite explains its queries against (#2755). */
 final readonly class PerfDataset
 {
-    /** Bump on any change to what the seeders write, so every checkout reseeds. */
-    public const string GENERATOR_VERSION = '3';
-
     public const int MAIN_USER_ID = 1;
 
     public static function seed(Connection $connection, \DateTimeImmutable $today): void
@@ -28,25 +25,34 @@ final readonly class PerfDataset
         );
         $connection->fetchAllAssociative('ANALYZE TABLE ' . implode(', ', $tables));
 
-        SeedMarker::record($connection, self::GENERATOR_VERSION, self::buildMigrationsHash(), $today);
+        SeedMarker::record($connection, self::buildSourceHash(), $today);
     }
 
-    /** Changes with any migration added, removed or edited, so a schema change reseeds. */
-    public static function buildMigrationsHash(): string
+    /** Changes with any migration or seeder added, removed or edited, so a schema or data change reseeds. */
+    public static function buildSourceHash(): string
     {
-        $paths = glob(\dirname(__DIR__, 3) . '/migrations/*.php');
-        if ($paths === false || $paths === []) {
-            throw new \RuntimeException('No migrations found to hash.');
-        }
-        sort($paths);
-
         $hash = hash_init('sha1');
-        foreach ($paths as $path) {
+        foreach (self::listSourcePaths() as $path) {
             hash_update($hash, basename($path) . "\0");
             hash_update_file($hash, $path);
         }
 
         return hash_final($hash);
+    }
+
+    /** @return list<string> */
+    private static function listSourcePaths(): array
+    {
+        $migrations = glob(\dirname(__DIR__, 3) . '/migrations/*.php');
+        $seeders = glob(__DIR__ . '/*.php');
+        if ($migrations === false || $migrations === [] || $seeders === false) {
+            throw new \RuntimeException('No migrations found to hash.');
+        }
+        $seeders = array_filter($seeders, static fn (string $path): bool => !str_ends_with($path, 'Test.php'));
+        $paths = [...$migrations, ...$seeders];
+        sort($paths);
+
+        return $paths;
     }
 
     /** @return list<AreaSeederInterface> in the order their ids are needed */

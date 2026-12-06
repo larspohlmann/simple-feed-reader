@@ -56,13 +56,12 @@ $withConnection = static function (callable $work): mixed {
 };
 
 $today = new DateTimeImmutable('today', new DateTimeZone('UTC'));
-$migrationsHash = PerfDataset::buildMigrationsHash();
+$sourceHash = PerfDataset::buildSourceHash();
 
 $runConsole('doctrine:database:create --if-not-exists --quiet');
 $isCurrent = $withConnection(static fn (Connection $connection): bool => SeedMarker::isCurrent(
     $connection,
-    PerfDataset::GENERATOR_VERSION,
-    $migrationsHash,
+    $sourceHash,
     $today,
 ));
 if ($isCurrent) {
