@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Library\Mute;
 
 use App\Entity\Entry;
-use App\Enum\MutedTermKind;
 use App\Repository\EntryCategoryRepository;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermCandidateRepository;
@@ -119,13 +118,9 @@ final readonly class MutedEntryMatcher
      */
     private function findCategoryLabels(array $entryIds, array $terms): array
     {
-        foreach ($terms as $term) {
-            if (MutedTermKind::Category === $term->kind) {
-                return $this->entryCategories->labelsByEntryIds($entryIds);
-            }
-        }
-
-        return [];
+        return MutedEntryTextFactory::readsCategories($terms)
+            ? $this->entryCategories->labelsByEntryIds($entryIds)
+            : [];
     }
 
     /** @param list<MutedEntryRowModel> $rows */

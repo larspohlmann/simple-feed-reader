@@ -34,21 +34,21 @@ final readonly class MutedEntryTextFactory
             self::hasKind($terms, MutedTermKind::Account)
                 ? $this->authorHandles->findHandle($entry->network, $entry->authorUrl)
                 : null,
-            self::hasKind($terms, MutedTermKind::Category)
+            self::readsCategories($terms)
                 ? array_map(MutedTermText::normalizeWords(...), $categoryLabels)
                 : [],
         );
     }
 
     /** @param list<MutedTermModel> $terms */
+    public static function readsCategories(array $terms): bool
+    {
+        return self::hasKind($terms, MutedTermKind::Category);
+    }
+
+    /** @param list<MutedTermModel> $terms */
     private static function hasKind(array $terms, MutedTermKind $kind): bool
     {
-        foreach ($terms as $term) {
-            if ($kind === $term->kind) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($terms, static fn (MutedTermModel $term): bool => $kind === $term->kind);
     }
 }
