@@ -21,6 +21,12 @@ import { StaleGatedLoad } from './stale-gated-load';
 import { SubscriptionRows } from './subscription-rows';
 import { buildSocialSections, isEmptySavedFeed, isSocialFeed } from './social-sections';
 import {
+  rowsCountedBy,
+  unreadTotalsWithListRead,
+  yourStreamWithListRead,
+} from './list-read-badges';
+import { MarkReadTarget } from '../query/mark-read-target';
+import {
   EntryDto,
   SidebarTotalsDto,
   SubscriptionCountsResponse,
@@ -262,18 +268,18 @@ export class SubscriptionsStore {
   ): void {
     const editsWhenSent = this.localEdits;
     this.loads.run(fetch(), (response) => {
-      // Only the server edits the totals and the Trending and notification counts,
+      // Only the server moves the Trending and notification counts,
       // so even an overtaken answer carries the latest.
-      this.storedUnreadTotals.set(unreadTotalsFrom(response.unreadTotals));
       this.trendingUnopened.set(response.trending);
-      this.yourStream.set(response.yourStream ?? NO_YOUR_STREAM_TALLY);
       this.storedNotificationCounts.set(notificationCountsFrom(response.notifications));
-      // The user changed a feed count while this was on the wire. The server
-      // counted before that, so adopting those counts now would put the badge back up.
+      // The user changed a count while this was on the wire. The server
+      // counted before that, so adopting its counts now would put the badge back up.
       if (this.localEdits !== editsWhenSent) {
         whenOvertaken();
         return;
       }
+      this.storedUnreadTotals.set(unreadTotalsFrom(response.unreadTotals));
+      this.yourStream.set(response.yourStream ?? NO_YOUR_STREAM_TALLY);
       apply(response);
     });
   }
@@ -337,6 +343,18 @@ export class SubscriptionsStore {
         ? { ...subscription, unreadCount: Math.max(0, subscription.unreadCount + by) }
         : subscription,
     );
+  }
+
+  /** Drops the marked list's own badge at once; every other badge waits for the recount. */
+  markTargetRead(target: MarkReadTarget): void {
+    const counted = rowsCountedBy(target);
+    if (counted) {
+      this.patchSubscriptions((row) => (counted(row) ? { ...row, unreadCount: 0 } : row));
+      return;
+    }
+    ++this.localEdits;
+    this.storedUnreadTotals.update((totals) => unreadTotalsWithListRead(totals, target));
+    this.yourStream.update((tally) => yourStreamWithListRead(tally, target));
   }
 
   /** Optimistically apply an exclusion-flag toggle (All items / For you / saved searches) so the

@@ -1296,7 +1296,7 @@ describe('SubscriptionsStore counts-only reload', () => {
     expect(store.totalUnread()).toBe(0);
   });
 
-  it('adopts the totals of an overtaken recount and asks again for the feed counts', () => {
+  it('keeps the local counts against an overtaken recount and asks again', () => {
     store.load();
     ctrl.expectOne(list).flush(counts([sub(1, 2)], { unreadTotals: { allItems: 2 } }));
 
@@ -1306,7 +1306,7 @@ describe('SubscriptionsStore counts-only reload', () => {
       .expectOne(countsUrl)
       .flush(countsBody([{ id: 1, unreadCount: 0 }], { unreadTotals: { allItems: 0 } }));
 
-    expect(store.totalUnread()).toBe(0);
+    expect(store.totalUnread()).toBe(2);
     expect(store.subscriptions()[0].unreadCount).toBe(2);
 
     ctrl
@@ -1315,6 +1315,7 @@ describe('SubscriptionsStore counts-only reload', () => {
         countsBody([{ id: 1, unreadCount: 0 }], { favorites: 1, unreadTotals: { allItems: 0 } }),
       );
 
+    expect(store.totalUnread()).toBe(0);
     expect(store.subscriptions()[0].unreadCount).toBe(0);
     expect(store.favoritesCount()).toBe(1);
   });
@@ -1511,5 +1512,136 @@ describe('SubscriptionsStore counts-only reload', () => {
     ctrl.expectNone(countsUrl);
     expect(pendingLoad.cancelled).toBe(false);
     pendingLoad.flush(counts([sub(1, 4)], { unreadTotals: { allItems: 4 } }));
+  });
+
+  describe('markTargetRead', () => {
+    const blueskySearch: SubscriptionDto = {
+      ...sub(3, 2),
+      social: { network: 'bluesky', accountId: 3, kind: 'search', query: 'angular' },
+    };
+    const blueskyProfile: SubscriptionDto = {
+      ...sub(4, 4),
+      social: { network: 'bluesky', accountId: null, kind: 'profile' },
+    };
+    const unreadTotals = {
+      allItems: 41,
+      forYou: 7,
+      tags: [
+        { id: 5, unreadCount: 12 },
+        { id: 6, unreadCount: 9 },
+      ],
+      groups: { tags: 17, feeds: 23 },
+      networks: [{ network: 'bluesky' as const, unreadCount: 13, profilesUnreadCount: 4 }],
+    };
+
+    const unreadByFeed = () =>
+      store.subscriptions().map((subscription) => [subscription.id, subscription.unreadCount]);
+    const tagUnread = (id: number) => store.tagNodeById().get(id)?.unreadCount;
+    const bluesky = () => store.socialSections().find((section) => section.network === 'bluesky');
+
+    beforeEach(() => {
+      store.load();
+      ctrl.expectOne(list).flush({
+        ...counts(
+          [sub(1, 3, [tag(5, 'News')]), sub(2, 6, [tag(6, 'Tech')]), blueskySearch, blueskyProfile],
+          { unreadTotals, yourStream: { available: true, unreadCount: 3, entryCount: 30 } },
+        ),
+        socialAccounts: [
+          { id: 3, network: 'bluesky', handle: '@alice.bsky.social', status: 'connected' },
+        ],
+      });
+    });
+
+    it('zeroes All items and nothing else', () => {
+      store.markTargetRead({ scope: 'all' });
+
+      expect(store.totalUnread()).toBe(0);
+      expect(tagUnread(6)).toBe(9);
+      expect(unreadByFeed()).toEqual([
+        [1, 3],
+        [2, 6],
+        [3, 2],
+        [4, 4],
+      ]);
+    });
+
+    it("zeroes one feed's row and leaves All items to the server", () => {
+      store.markTargetRead({ scope: 'feed', id: 1 });
+
+      expect(unreadByFeed()).toEqual([
+        [1, 0],
+        [2, 6],
+        [3, 2],
+        [4, 4],
+      ]);
+      expect(store.totalUnread()).toBe(41);
+    });
+
+    it('zeroes one tag and leaves its sibling', () => {
+      store.markTargetRead({ scope: 'tag', id: 5 });
+
+      expect(tagUnread(5)).toBe(0);
+      expect(tagUnread(6)).toBe(9);
+    });
+
+    it('zeroes one feed group', () => {
+      store.markTargetRead({ scope: 'group', group: 'feeds' });
+
+      expect(store.feedGroupCounts().feeds.unreadCount).toBe(0);
+      expect(store.feedGroupCounts().tags.unreadCount).toBe(17);
+    });
+
+    it('zeroes a network, its profiles and its searches as the badge the list shows', () => {
+      store.markTargetRead({ scope: 'network', network: 'bluesky' });
+      expect(bluesky()?.unreadCount).toBe(0);
+      expect(bluesky()?.groups.profile.unreadCount).toBe(4);
+
+      store.markTargetRead({ scope: 'network', network: 'bluesky', feedKind: 'profile' });
+      expect(bluesky()?.groups.profile.unreadCount).toBe(0);
+      expect(bluesky()?.groups.search.unreadCount).toBe(2);
+
+      store.markTargetRead({ scope: 'network', network: 'bluesky', feedKind: 'search' });
+      expect(bluesky()?.groups.search.unreadCount).toBe(0);
+      expect(bluesky()?.groups.search.subscriptions[0].unreadCount).toBe(0);
+      expect(unreadByFeed()).toEqual([
+        [1, 3],
+        [2, 6],
+        [3, 0],
+        [4, 4],
+      ]);
+    });
+
+    it('zeroes For you and Your stream', () => {
+      store.markTargetRead({ scope: 'for-you' });
+      store.markTargetRead({ scope: 'your-stream' });
+
+      expect(store.forYouUnread()).toBe(0);
+      expect(store.yourStream()).toEqual({ available: true, unreadCount: 0, entryCount: 30 });
+      expect(store.totalUnread()).toBe(41);
+    });
+
+    it('leaves every badge as it was for a list the sidebar does not count', () => {
+      const totalsBefore = store.unreadTotals();
+      const rowsBefore = store.subscriptions();
+
+      store.markTargetRead({ scope: 'search', term: 'x' });
+
+      expect(store.unreadTotals()).toBe(totalsBefore);
+      expect(store.subscriptions()).toBe(rowsBefore);
+    });
+
+    it('keeps a zeroed badge down against a counts answer sent before it', () => {
+      store.reloadCountsQuietly();
+      const sentBefore = ctrl.expectOne(countsUrl);
+
+      store.markTargetRead({ scope: 'all' });
+      sentBefore.flush(countsBody([{ id: 1, unreadCount: 3 }], { unreadTotals: { allItems: 41 } }));
+
+      expect(store.totalUnread()).toBe(0);
+      ctrl
+        .expectOne(countsUrl)
+        .flush(countsBody([{ id: 1, unreadCount: 0 }], { unreadTotals: { allItems: 0 } }));
+      expect(store.totalUnread()).toBe(0);
+    });
   });
 });

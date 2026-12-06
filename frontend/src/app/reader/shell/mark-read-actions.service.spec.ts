@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { DestroyRef, Signal, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
@@ -70,10 +70,8 @@ describe('MarkReadActions recounting after a mark-read', () => {
             loadedAt: () => '2026-10-16T10:00:00Z',
             entries: () => [{ id: 3 }],
             load: jest.fn(),
-            runThenReload: (
-              mutation: { subscribe: (next: () => void) => void },
-              reload: () => void,
-            ) => mutation.subscribe(reload),
+            runThenReload: (mutation: Observable<void>, reload: () => void) =>
+              mutation.subscribe({ next: reload, error: () => undefined }),
             withMutatingCue: <T>(mutation: T) => mutation,
           },
           currentSelection as Signal<Selection>,
@@ -122,7 +120,6 @@ describe('MarkReadActions recounting after a mark-read', () => {
   it.each<Selection>([
     { kind: 'all', unread: true },
     { kind: 'tag', id: 5, unread: true },
-    { kind: 'subscription', id: 1, unread: true },
     { kind: 'network', unread: true, network: 'bluesky' },
     { kind: 'network', unread: true, network: 'bluesky', feedKind: 'profile' },
     { kind: 'group', unread: true, group: 'tags' },
@@ -136,6 +133,25 @@ describe('MarkReadActions recounting after a mark-read', () => {
     expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
     expect(fullLoad).not.toHaveBeenCalled();
     expect(unreadCounts()).toEqual([4, 6, 8]);
+  });
+
+  it('drops the list badge before the mark-read answers', () => {
+    jest.spyOn(TestBed.inject(ReaderApi), 'markRead').mockReturnValue(new Subject<void>());
+
+    markSelectionRead({ kind: 'subscription', id: 1, unread: true });
+
+    expect(unreadCounts()).toEqual([0, 6, 8]);
+  });
+
+  it('asks for the counts again when the mark-read fails', () => {
+    jest
+      .spyOn(TestBed.inject(ReaderApi), 'markRead')
+      .mockReturnValue(throwError(() => new Error('offline')));
+
+    markSelectionRead({ kind: 'subscription', id: 1, unread: true });
+
+    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(SavedSearchesStore).load).not.toHaveBeenCalled();
   });
 
   it('marks a feed group read through the mark-read endpoint', () => {
