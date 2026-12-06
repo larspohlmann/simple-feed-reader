@@ -36,10 +36,10 @@ final readonly class HardRules
     /** @param array<string, list<string>> $violations */
     private function noteRequestViolations(StatementPlan $plan, array &$violations): void
     {
-        if ($plan->usingFilesort && $plan->largestFilesortInputRows > self::MAX_SORT_INPUT_ROWS) {
+        if ($plan->usingFilesort && $this->isTooLarge($plan->largestFilesortInputRows)) {
             $violations['filesort'][] = $this->describeSort('filesort', $plan->largestFilesortInputRows);
         }
-        if ($plan->usingTemporaryTable && $plan->largestTemporaryTableInputRows > self::MAX_SORT_INPUT_ROWS) {
+        if ($plan->usingTemporaryTable && $this->isTooLarge($plan->largestTemporaryTableInputRows)) {
             $violations['temporary-table'][] = $this->describeSort(
                 'temporary table',
                 $plan->largestTemporaryTableInputRows,
@@ -47,10 +47,18 @@ final readonly class HardRules
         }
     }
 
+    private function isTooLarge(int $inputRows): bool
+    {
+        return $inputRows === StatementPlan::UNKNOWN_INPUT_ROWS || $inputRows > self::MAX_SORT_INPUT_ROWS;
+    }
+
     private function describeSort(string $operation, int $inputRows): string
     {
-        return $operation . ' over ~' . number_format($inputRows) . ' rows on a request reading '
-            . self::REQUEST_GUARDED_TABLE;
+        $size = $inputRows === StatementPlan::UNKNOWN_INPUT_ROWS
+            ? 'an unknown number of'
+            : '~' . number_format($inputRows);
+
+        return $operation . ' over ' . $size . ' rows on a request reading ' . self::REQUEST_GUARDED_TABLE;
     }
 
     /**

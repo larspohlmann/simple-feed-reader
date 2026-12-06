@@ -196,6 +196,49 @@ final class PlanReaderTest extends TestCase
         self::assertSame(0, $plan->largestTemporaryTableInputRows);
     }
 
+    public function testItDerivesTheInputThroughAWrapperLastInTheJoin(): void
+    {
+        $json = (string) json_encode(['query_block' => ['ordering_operation' => [
+            'using_filesort' => true,
+            'nested_loop' => [
+                ['table' => ['table_name' => 'entry', 'rows_produced_per_join' => 7]],
+                ['buffer_result' => ['nested_loop' => [
+                    ['table' => ['table_name' => 'feed', 'rows_produced_per_join' => 42]],
+                ]]],
+            ],
+        ]]]);
+
+        $plan = (new PlanReader())->parsePlan($json, 'SELECT 1');
+
+        self::assertSame(42, $plan->largestFilesortInputRows);
+    }
+
+    public function testAFlaggedOperationWithNoDerivableInputIsUnknown(): void
+    {
+        $json = (string) json_encode(['query_block' => ['ordering_operation' => [
+            'using_filesort' => true,
+            'nested_loop' => [['table' => ['table_name' => 'entry']]],
+        ]]]);
+
+        $plan = (new PlanReader())->parsePlan($json, 'SELECT 1');
+
+        self::assertSame(StatementPlan::UNKNOWN_INPUT_ROWS, $plan->largestFilesortInputRows);
+        self::assertSame(0, $plan->largestTemporaryTableInputRows);
+    }
+
+    public function testAnUnknownInputIsNotHiddenByALargerKnownOne(): void
+    {
+        $json = (string) json_encode(['query_block' => ['ordering_operation' => [
+            'using_filesort' => true,
+            'nested_loop' => [['table' => ['table_name' => 'entry', 'rows_produced_per_join' => 5]]],
+            'grouping_operation' => ['using_filesort' => true, 'windowing' => ['functions' => ['row_number']]],
+        ]]]);
+
+        $plan = (new PlanReader())->parsePlan($json, 'SELECT 1');
+
+        self::assertSame(StatementPlan::UNKNOWN_INPUT_ROWS, $plan->largestFilesortInputRows);
+    }
+
     public function testItRejectsOutputThatIsNotJson(): void
     {
         $this->expectException(\JsonException::class);

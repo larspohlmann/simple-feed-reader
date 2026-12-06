@@ -8,6 +8,9 @@ final readonly class PlanReader
 {
     private const TABLE_NODES = ['table', 'union_result'];
     private const SORTING_OPERATIONS = ['ordering_operation', 'grouping_operation', 'duplicates_removal'];
+    private const WRAPPING_OPERATIONS = [
+        'ordering_operation', 'grouping_operation', 'duplicates_removal', 'buffer_result', 'windowing',
+    ];
 
     public function parsePlan(string $explainJson, string $sql): StatementPlan
     {
@@ -49,42 +52,58 @@ final readonly class PlanReader
         if (!in_array($parentKey, self::SORTING_OPERATIONS, true)) {
             return;
         }
-        $inputRows = $this->readInputRows($node);
+        $inputRows = $this->readInputRows($node) ?? StatementPlan::UNKNOWN_INPUT_ROWS;
         if (($node['using_filesort'] ?? false) === true) {
             $walk->usingFilesort = true;
-            $walk->largestFilesortInputRows = max($walk->largestFilesortInputRows, $inputRows);
+            $walk->largestFilesortInputRows = $this->largerInput($walk->largestFilesortInputRows, $inputRows);
         }
         if (($node['using_temporary_table'] ?? false) === true) {
             $walk->usingTemporaryTable = true;
-            $walk->largestTemporaryTableInputRows = max($walk->largestTemporaryTableInputRows, $inputRows);
+            $walk->largestTemporaryTableInputRows = $this->largerInput(
+                $walk->largestTemporaryTableInputRows,
+                $inputRows,
+            );
         }
     }
 
-    /** @param array<mixed> $operation the rows it wraps are the join output of its last table */
-    private function readInputRows(array $operation): int
+    private function largerInput(int $known, int $candidate): int
+    {
+        if ($known === StatementPlan::UNKNOWN_INPUT_ROWS || $candidate === StatementPlan::UNKNOWN_INPUT_ROWS) {
+            return StatementPlan::UNKNOWN_INPUT_ROWS;
+        }
+
+        return max($known, $candidate);
+    }
+
+    /**
+     * @param array<mixed> $operation the rows it wraps are the join output of its last table
+     * @return int|null null when no estimate can be derived
+     */
+    private function readInputRows(array $operation): ?int
     {
         $joined = $operation['nested_loop'] ?? null;
         if (is_array($joined) && $joined !== []) {
             $lastJoined = end($joined);
 
-            return is_array($lastJoined) ? $this->readRowsProduced($lastJoined['table'] ?? null) : 0;
+            return is_array($lastJoined) ? $this->readInputRows($lastJoined) : null;
         }
-        if (isset($operation['table'])) {
+        if (is_array($operation['table'] ?? null)) {
             return $this->readRowsProduced($operation['table']);
         }
-        foreach (self::SORTING_OPERATIONS as $wrapped) {
+        foreach (self::WRAPPING_OPERATIONS as $wrapped) {
             if (is_array($operation[$wrapped] ?? null)) {
                 return $this->readInputRows($operation[$wrapped]);
             }
         }
 
-        return 0;
+        return null;
     }
 
-    private function readRowsProduced(mixed $table): int
+    /** @param array<mixed> $table */
+    private function readRowsProduced(array $table): ?int
     {
-        $rows = is_array($table) ? $table['rows_produced_per_join'] ?? null : null;
+        $rows = $table['rows_produced_per_join'] ?? null;
 
-        return is_numeric($rows) ? (int) $rows : 0;
+        return is_numeric($rows) ? (int) $rows : null;
     }
 }

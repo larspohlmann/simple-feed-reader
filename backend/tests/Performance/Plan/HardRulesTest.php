@@ -126,6 +126,20 @@ final class HardRulesTest extends TestCase
         }
     }
 
+    public function testASortWithNoEstimateFails(): void
+    {
+        $unknown = StatementPlan::UNKNOWN_INPUT_ROWS;
+        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k', ['feed_id'], 5)], true, true, $unknown, $unknown);
+
+        self::assertSame(
+            [
+                'filesort over an unknown number of rows on a request reading entry',
+                'temporary table over an unknown number of rows on a request reading entry',
+            ],
+            $this->rules()->violations(ScenarioKind::Request, 'Some::origin', $plan),
+        );
+    }
+
     public function testASortOverABoundedSetPasses(): void
     {
         foreach (['labels-by-entry-ids', 'viewed-story-ids', 'for-you-items', 'saved-search-members-all'] as $name) {

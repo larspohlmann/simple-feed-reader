@@ -6,6 +6,8 @@ namespace App\Tests\Performance\Plan;
 
 final readonly class StatementPlan
 {
+    public const UNKNOWN_INPUT_ROWS = -1;
+
     /** @param list<TablePlan> $tables */
     public function __construct(
         public array $tables,
