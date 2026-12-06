@@ -70,6 +70,18 @@ final class BlueskyRichTextTest extends TestCase
         );
     }
 
+    public function testASpelledOutUrlWithTrackingStillMatchesItsCleanFacet(): void
+    {
+        self::assertSame(
+            '<p>Read https://example.com/a</p>',
+            BlueskyRichText::asHtml(
+                'Read example.com/a',
+                [self::facet(5, 18, self::link('https://example.com/a'))],
+                ['https://example.com/a?utm_source=bsky'],
+            ),
+        );
+    }
+
     public function testFacetsGivenOutOfOrderAreLinkedInTextOrder(): void
     {
         self::assertSame(
