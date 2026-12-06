@@ -15,4 +15,9 @@ final readonly class EntryStateChangeModel
         public ?bool $isShared = null,
     ) {
     }
+
+    public function isRemovingProtection(): bool
+    {
+        return false === $this->isFavorite || false === $this->isKept || false === $this->isShared;
+    }
 }

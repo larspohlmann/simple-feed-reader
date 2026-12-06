@@ -12,12 +12,12 @@ import { StoryRef } from '../trending/trending.models';
 import { RetryableFailure } from './retryable-failure';
 import { LandedList } from './landed-list';
 import { MatchedWords } from './matched-words';
-import { ActOutcome, EntryRowCache } from './entry-row-cache';
+import { EntryRowCache, StateActOutcome } from './entry-row-cache';
 import { HeldItem } from './held-item';
 import { parseProblem } from '../../core/problem';
 
-/** `ActOutcome` for a caller the list's banner already tells what failed. */
-export type StateSaveOutcome = Partial<ActOutcome>;
+/** `StateActOutcome` for a caller the list's banner already tells what failed. */
+export type StateSaveOutcome = Partial<StateActOutcome>;
 
 /** One list (#2329): what it lists, its order, its paging and its banner. Its rows live in `EntryRowCache`, so a
  *  change to one shows in every list that holds it. */

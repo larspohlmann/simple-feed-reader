@@ -25,7 +25,7 @@ final class EntryStateJsonTest extends TestCase
         $state->markViewed($when);
         $entryId = 483;
 
-        $json = EntryStateJson::one(new UpdatedEntryStateModel($state, $when), $entryId);
+        $json = EntryStateJson::one(new UpdatedEntryStateModel($state, $when, true), $entryId);
 
         self::assertSame([
             'entryId' => $entryId,
@@ -37,6 +37,7 @@ final class EntryStateJsonTest extends TestCase
             'viewedAt' => $when->format(\DateTimeInterface::ATOM),
             'isShared' => true,
             'sharedAt' => $when->format(\DateTimeInterface::ATOM),
+            'isDeleted' => true,
         ], $json);
     }
 }

@@ -29,6 +29,10 @@ export interface ActOutcome {
   readonly onFailed: (problem: Problem) => void;
 }
 
+export interface StateActOutcome extends ActOutcome {
+  readonly onDeleted?: () => void;
+}
+
 /** A like or a vote: what shows at once, its request, and what its answer lays over the entry and its copies. */
 interface LikeAct<T> {
   readonly patch: RowPatch;
@@ -83,13 +87,16 @@ export class EntryRowCache {
   }
 
   /** Optimistic patch of one entry's flags; puts it back if the PATCH fails, and reports to `outcome`. */
-  saveState(entryId: number, patch: EntryStatePatch, outcome: ActOutcome): void {
+  saveState(entryId: number, patch: EntryStatePatch, outcome: StateActOutcome): void {
     const target = this.entry(entryId);
     if (!target) return;
     outcome.onStarted?.();
     const request$ = this.readerApi.updateState(entryId, patch);
     this.optimistic(target, localStatePatch(patch), request$).subscribe({
-      next: () => outcome.onSaved?.(),
+      next: ({ state }) => {
+        outcome.onSaved?.();
+        if (state.isDeleted) outcome.onDeleted?.();
+      },
       error: (error: HttpErrorResponse) => outcome.onFailed(parseProblem(error)),
     });
   }

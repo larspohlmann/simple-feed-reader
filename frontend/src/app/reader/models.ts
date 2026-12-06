@@ -332,6 +332,7 @@ export interface EntryStateDto {
   hiddenAt: string | null;
   isViewed: boolean;
   viewedAt: string | null;
+  isDeleted: boolean;
 }
 
 /** How far a refresh RUN has got, straight from the server.

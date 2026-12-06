@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Repository\EntryListRow;
 use App\Service\Library\Reading\Model\EntryStateChangeModel;
 use App\Service\Library\Reading\Model\UpdatedEntryStateModel;
+use App\Service\Library\SavedPosts\SavedPostDiscard;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
@@ -24,6 +25,7 @@ final readonly class EntryStateUpdater
         private ClockInterface $clock,
         private EntryShares $shares,
         private CopyReadStatePropagator $copyReadStates,
+        private SavedPostDiscard $savedPosts,
     ) {
     }
 
@@ -36,7 +38,9 @@ final readonly class EntryStateUpdater
         $this->entityManager->flush();
         $this->copyReadStates->spreadChange($user->requireId(), $row->entry, $change);
 
-        return new UpdatedEntryStateModel($state, $sharedAt);
+        $isDeleted = $change->isRemovingProtection() && $this->savedPosts->deleteIfUnprotected($row->entry);
+
+        return new UpdatedEntryStateModel($state, $sharedAt, $isDeleted);
     }
 
     private function applyReadFlags(EntryState $state, EntryStateChangeModel $change): void
