@@ -412,6 +412,22 @@ final class EntryEmbedWriterTest extends DbTestCase
         self::assertSame([], $entry->getMedia());
     }
 
+    public function testAnEmbedWithoutAPreviewFollowsTheBodyAsALinkToThePost(): void
+    {
+        $entry = $this->entry('<p>Look.</p>');
+
+        $this->writer()->fill($entry, JsonNodeModel::fromValue([
+            'uri' => 'at://did:plc:a/app.bsky.feed.post/b',
+            'embed' => ['$type' => 'app.bsky.embed.unknown#view'],
+        ]));
+
+        self::assertSame(
+            '<p>Look.</p><p><a href="https://bsky.app/profile/did:plc:a/post/b" rel="noopener noreferrer"'
+            . ' target="_blank">View embedded content on Bluesky</a></p>',
+            $entry->getText()->getContentHtml(),
+        );
+    }
+
     public function testAPostWithALinkCardSharesALink(): void
     {
         $entry = $this->entry('<p>Read this.<br />' . Bluesky::CARD . '</p>');
