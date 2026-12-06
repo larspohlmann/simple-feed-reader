@@ -14,21 +14,15 @@ use App\Tests\Performance\Plan\QueryOrigin;
 use App\Tests\Performance\Plan\ScenarioKind;
 use App\Tests\Performance\Plan\SchemaTables;
 use App\Tests\Performance\Plan\StatementPlan;
+use App\Tests\DbTestCase;
 use App\Tests\Performance\Seed\PerfDataset;
 use Doctrine\Bundle\DoctrineBundle\Middleware\BacktraceDebugDataHolder;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
-use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-abstract class PerfTestCase extends KernelTestCase
+abstract class PerfTestCase extends DbTestCase
 {
     private const string CONNECTION_NAME = 'default';
-
-    protected function setUp(): void
-    {
-        self::bootKernel();
-    }
 
     /** @return list<CapturedStatement> */
     protected function captureStatements(callable $scenario): array
@@ -58,7 +52,7 @@ abstract class PerfTestCase extends KernelTestCase
     /** @param list<CapturedStatement> $statements */
     protected function assertPlans(ScenarioKind $kind, array $statements, PlanPin ...$pins): void
     {
-        $connection = $this->entityManager()->getConnection();
+        $connection = $this->entityManager->getConnection();
         $schemaTables = new SchemaTables($connection->createSchemaManager()->listTableNames());
         $hardRules = new HardRules(new AllowList());
 
@@ -105,7 +99,7 @@ abstract class PerfTestCase extends KernelTestCase
 
     protected function mainUser(): User
     {
-        $user = $this->entityManager()->find(User::class, PerfDataset::MAIN_USER_ID);
+        $user = $this->entityManager->find(User::class, PerfDataset::MAIN_USER_ID);
         self::assertInstanceOf(User::class, $user);
 
         return $user;
@@ -113,7 +107,7 @@ abstract class PerfTestCase extends KernelTestCase
 
     protected function seededIds(): SeededIds
     {
-        return new SeededIds($this->entityManager()->getConnection());
+        return new SeededIds($this->entityManager->getConnection());
     }
 
     /** @param array<mixed> $record a doctrine.debug_data_holder query record */
@@ -172,14 +166,6 @@ abstract class PerfTestCase extends KernelTestCase
             self::fail(sprintf("%s: %d finding(s):\n%s", $this->scenarioName(), $count, implode("\n", $findings)));
         }
         $this->addToAssertionCount(1);
-    }
-
-    private function entityManager(): EntityManagerInterface
-    {
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-
-        return $entityManager;
     }
 
     private function scenarioName(): string
