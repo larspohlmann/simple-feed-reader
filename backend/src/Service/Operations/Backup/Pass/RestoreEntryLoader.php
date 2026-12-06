@@ -220,7 +220,7 @@ final class RestoreEntryLoader
         }
 
         $this->categoryWriter->attachCategories($pairs);
-        $this->entityManager->flush();
+        $this->flushAndClear();
     }
 
     /**
@@ -310,7 +310,7 @@ final class RestoreEntryLoader
             }
         }
 
-        $this->flushStates();
+        $this->flushAndClear();
         $this->attachLabels($labelNamesByEntryId);
     }
 
@@ -343,7 +343,7 @@ final class RestoreEntryLoader
         }
     }
 
-    private function flushStates(): void
+    private function flushAndClear(): void
     {
         try {
             $this->entityManager->flush();

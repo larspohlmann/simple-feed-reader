@@ -49,6 +49,8 @@ use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\UserFactory;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Events;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
@@ -889,6 +891,60 @@ final class AccountRestorerTest extends DbTestCase
         $this->entityManager->clear();
         self::assertSame(30, $this->scalarInt('SELECT COUNT(*) FROM entry_category'));
         self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM category WHERE canonical_key = ?', ['sponsored']));
+    }
+
+    public function testACategorySharedByEntriesOfTwoInsertBatchesIsStoredOnceAndLinkedFromBoth(): void
+    {
+        $user = $this->userFactory->create('wide-categories@example.com');
+        $feed = $this->makeFeed('https://wide-categories.example/feed.xml', 'Wide', 'xml');
+        $this->entityManager->persist(new Subscription($user, $feed, new \DateTimeImmutable('2026-07-01 00:00:00')));
+        for ($index = 0; $index < 502; ++$index) {
+            $this->makeEntry($feed, 'wide-guid-' . $index, 'Wide ' . $index, '2026-08-02');
+        }
+        $this->entityManager->flush();
+        $foundation = $this->backupOf($user);
+        $entryParts = $this->entryPartsOf($user);
+        $this->deleteEveryFeed();
+
+        $this->restorer()->start($this->reload($user), $foundation, 'REPLACE');
+        $flushSizes = $this->recordUnitOfWorkSizeAtEveryFlush();
+        foreach ($entryParts as $entryPart) {
+            $this->entryPartRestorer()->load(
+                $this->reload($user),
+                $this->withEntryCategories($entryPart, ['Shared']),
+            );
+        }
+
+        self::assertGreaterThanOrEqual(400, $flushSizes->sizes[0], 'The first batch flushes with its entries managed.');
+        self::assertLessThan(
+            50,
+            $flushSizes->sizes[1],
+            'The second batch must start from a unit of work cleared after the first batch categories.',
+        );
+        $this->entityManager->clear();
+        self::assertSame(1, $this->scalarInt('SELECT COUNT(*) FROM category'));
+        self::assertSame(502, $this->scalarInt('SELECT COUNT(*) FROM entry_category'));
+    }
+
+    /** @return object{sizes: list<int>} */
+    private function recordUnitOfWorkSizeAtEveryFlush(): object
+    {
+        $recorder = new class ($this->entityManager) {
+            /** @var list<int> */
+            public array $sizes = [];
+
+            public function __construct(private readonly EntityManagerInterface $entityManager)
+            {
+            }
+
+            public function preFlush(): void
+            {
+                $this->sizes[] = $this->entityManager->getUnitOfWork()->size();
+            }
+        };
+        $this->entityManager->getEventManager()->addEventListener(Events::preFlush, $recorder);
+
+        return $recorder;
     }
 
     private function withoutEntryCategories(string $gzip): string
