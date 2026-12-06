@@ -25,4 +25,4 @@ Let a reader mute entries by a feed-declared category (the comma-separated list 
 - Backfill prefilter: `EXISTS` on `entry_category.label LIKE :fragment`.
 
 ## Left to the builder
-How the labels reach `MutedEntryTextModel` (field on `MatchableEntryModel` filled by the matcher/repository), exact i18n wording.
+Exact i18n wording. The labels reach `MutedEntryTextModel` as built: the matcher reads them once per run via `EntryCategoryRepository::labelsByEntryIds()` and passes them to `MutedEntryTextFactory::buildForTerms()` as `$categoryLabels`.
