@@ -22,6 +22,9 @@ final class SeedContext
     /** @var array<int, list<int>> user id => subscribed feed ids, in the order of their subscriptions */
     public private(set) array $subscribedFeedIdsByUser = [];
 
+    /** @var array<int, int> subscription id => seconds before the seed date it was made */
+    public private(set) array $subscribedSecondsAgoBySubscription = [];
+
     /** @var array<int, true> feed id => set, the main user's late subscriptions, marked read days ago */
     public private(set) array $lateSubscribedFeedIds = [];
 
@@ -87,6 +90,12 @@ final class SeedContext
     public function publishLateSubscribedFeeds(array $feedIds): void
     {
         $this->lateSubscribedFeedIds = array_fill_keys($feedIds, true);
+    }
+
+    /** @param array<int, int> $secondsAgoBySubscription */
+    public function publishSubscribedSecondsAgo(array $secondsAgoBySubscription): void
+    {
+        $this->subscribedSecondsAgoBySubscription = $secondsAgoBySubscription;
     }
 
     /**

@@ -35,6 +35,17 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
     /** The main user's newest shared stamp; on dev only small article feeds, subscribed late, carry it. */
     private const int LATE_SUBSCRIPTION_STAMP = 5 * self::DAY + 14_400;
 
+    /** On dev the late subscriptions came in one import, marked read 22 minutes later. */
+    private const int LATE_IMPORT_LEAD = 1_320;
+
+    /** user id => days before the seed date the rest were subscribed: [weight, fewest, most], after dev (2026-12-06) */
+    private const array SUBSCRIBED_DAYS_AGO = [
+        1 => [[152, 11, 14], [95, 15, 65], [183, 72, 134]],
+        2 => [[1, 72, 380]],
+        3 => [[1, 50, 65]],
+        4 => [[1, 72, 380]],
+    ];
+
     /**
      * user id => [weight, seconds before the seed date or null for never]. Mark-all-read stamps every subscription at
      * once, so on dev nearly all of them carry one of a few shared stamps, days to weeks old (2026-12-06).
@@ -247,20 +258,26 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
         $subscriptionId = 0;
         $lateStamp = $context->formatSecondsAgo(self::LATE_SUBSCRIPTION_STAMP);
         $lateFeedIds = [];
+        $subscribedSecondsAgo = [];
         foreach (self::SUBSCRIPTIONS_PER_USER as $userId => $count) {
             $subscribedFeedIds = $random->shuffle($random->pickSome($feedIds, $count));
             $subscriptionIds = [];
             foreach ($subscribedFeedIds as $position => $feedId) {
                 $subscriptionIds[] = ++$subscriptionId;
                 $markedReadUntil = $this->pickMarkedReadUntil($context, $userId);
-                if ($userId === $context->mainUserId() && $markedReadUntil === $lateStamp) {
+                $isLate = $userId === $context->mainUserId() && $markedReadUntil === $lateStamp;
+                if ($isLate) {
                     $lateFeedIds[] = $feedId;
                 }
+                $subscribedSecondsAgo[$subscriptionId] = $isLate
+                    ? self::LATE_SUBSCRIPTION_STAMP + self::LATE_IMPORT_LEAD
+                    : $random->pickInRanges(self::SUBSCRIBED_DAYS_AGO[$userId]) * self::DAY
+                        - $random->pickInt(0, self::DAY - 1);
                 $rows[] = [
                     $subscriptionId,
                     $random->isChance(0.08) ? \sprintf('My feed %d', $feedId) : null,
                     $markedReadUntil,
-                    $context->formatSecondsAgo($random->pickInt(30 * self::DAY, 380 * self::DAY)),
+                    $context->formatSecondsAgo($subscribedSecondsAgo[$subscriptionId]),
                     $userId,
                     $feedId,
                     $position,
@@ -270,6 +287,7 @@ final readonly class UsersAndFeedsSeeder implements AreaSeederInterface
             $context->publishSubscriptions($userId, $subscriptionIds, $subscribedFeedIds);
         }
         $context->publishLateSubscribedFeeds($lateFeedIds);
+        $context->publishSubscribedSecondsAgo($subscribedSecondsAgo);
 
         $context->inserter->insertRows('subscription', [
             'id', 'custom_title', 'marked_read_until', 'created_at', 'user_id', 'feed_id', 'position',

@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Performance\Seed;
 
 /**
- * ~36k subscription days over the last 71, ~11 700 link cards over ~8 800 shared links, ~8 100 share enrichments
- * (nine self-thread ones still queued) and five podcast feeds' 770 transcripts, after the dev database on 2026-12-06.
+ * ~37k subscription days, gapless from each subscription's day (at most 71 back) to yesterday, ~11 700 link cards
+ * over ~8 800 shared links, ~8 100 share enrichments (nine self-thread ones still queued) and five podcast feeds'
+ * 770 transcripts, after the dev database on 2026-12-06.
  */
 final readonly class SocialAndHistorySeeder implements AreaSeederInterface
 {
@@ -14,8 +15,8 @@ final readonly class SocialAndHistorySeeder implements AreaSeederInterface
 
     private const int DAY = 86_400;
 
-    /** user id => [share of subscriptions with the whole history, share with 15-49 days]; the rest have 5-14 */
-    private const array HISTORY_SHARES = [1 => [0.23, 0.05], 2 => [1.0, 0.0], 3 => [1.0, 0.0], 4 => [1.0, 0.0]];
+    /** The recorder's history on dev reaches this many days back, gapless from the subscription day to yesterday. */
+    private const int HISTORY_DAYS = 71;
 
     /** Entries arrived on a subscription's day: [weight, fewest, most] */
     private const array DAILY_ARRIVALS = [
@@ -72,25 +73,17 @@ final readonly class SocialAndHistorySeeder implements AreaSeederInterface
     {
         $random = $context->random;
         $dayId = 0;
-        foreach ($context->subscriptionIdsByUser as $userId => $subscriptionIds) {
-            [$wholeShare, $middleShare] = self::HISTORY_SHARES[$userId];
-            foreach ($subscriptionIds as $subscriptionId) {
-                $draw = $random->pickInt(0, 999) / 1_000;
-                $days = match (true) {
-                    $draw < $wholeShare => $random->pickInt(66, 71),
-                    $draw < $wholeShare + $middleShare => $random->pickInt(15, 49),
-                    default => $random->pickInt(5, 14),
-                };
-                for ($daysAgo = 1; $daysAgo <= $days; ++$daysAgo) {
-                    $arrived = $random->pickInRanges(self::DAILY_ARRIVALS);
-                    yield [
-                        ++$dayId,
-                        gmdate('Y-m-d', $context->seededOn->getTimestamp() - $daysAgo * self::DAY),
-                        $arrived,
-                        $arrived > 0 && $random->isChance(0.03) ? $random->pickInt(1, $arrived) : 0,
-                        $subscriptionId,
-                    ];
-                }
+        foreach ($context->subscribedSecondsAgoBySubscription as $subscriptionId => $secondsAgo) {
+            $days = min(self::HISTORY_DAYS, intdiv($secondsAgo + self::DAY - 1, self::DAY));
+            for ($daysAgo = 1; $daysAgo <= $days; ++$daysAgo) {
+                $arrived = $random->pickInRanges(self::DAILY_ARRIVALS);
+                yield [
+                    ++$dayId,
+                    gmdate('Y-m-d', $context->seededOn->getTimestamp() - $daysAgo * self::DAY),
+                    $arrived,
+                    $arrived > 0 && $random->isChance(0.03) ? $random->pickInt(1, $arrived) : 0,
+                    $subscriptionId,
+                ];
             }
         }
     }
