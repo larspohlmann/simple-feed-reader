@@ -40,7 +40,10 @@ final readonly class BaselineFile
             );
         }
 
-        $json = json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $json = json_encode(
+            $document,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        );
         if (file_put_contents($path, $json . "\n") === false) {
             throw new \RuntimeException('Cannot write the baseline file ' . $path);
         }

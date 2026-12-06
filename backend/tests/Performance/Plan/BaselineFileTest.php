@@ -62,6 +62,19 @@ final class BaselineFileTest extends TestCase
         self::assertStringNotContainsString('fingerprint', $contents);
     }
 
+    public function testTheShortenedSqlHeadKeepsItsEllipsisReadable(): void
+    {
+        $long = BaselineEntry::fromStatement('A::one', 'SELECT ' . str_repeat('x', 300), new StatementPlan(
+            [new TablePlan('entry', 'ref', 'idx_a', ['feed_id'], 1)],
+            false,
+            false,
+        ));
+
+        BaselineFile::write($this->path, ['counts' => ['A::one bbbbbbbbbb' => $long]]);
+
+        self::assertStringContainsString('x…"', (string) file_get_contents($this->path));
+    }
+
     public function testEachTableIsOneLine(): void
     {
         BaselineFile::write($this->path, ['counts' => ['A::one bbbbbbbbbb' => $this->entry('entry', 'idx_a', 1200)]]);
