@@ -23,9 +23,9 @@ final class SqlitePragmaTest extends DbTestCase
 
     protected function setUp(): void
     {
+        $this->databaseFile = sys_get_temp_dir() . '/planner-statistics-' . bin2hex(random_bytes(6)) . '.db';
         parent::setUp();
         $this->skipUnlessSqlite();
-        $this->databaseFile = sys_get_temp_dir() . '/planner-statistics-' . bin2hex(random_bytes(6)) . '.db';
     }
 
     protected function tearDown(): void
