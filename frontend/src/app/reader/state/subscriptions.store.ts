@@ -1,13 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Injectable,
-  WritableSignal,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Observable } from 'rxjs';
 import { FeedGroupName } from '../../core/feed-group';
 import { Problem, parseProblem } from '../../core/problem';
@@ -21,6 +13,7 @@ import { StaleGatedLoad } from './stale-gated-load';
 import { SubscriptionRows } from './subscription-rows';
 import { buildSocialSections, isEmptySavedFeed, isSocialFeed } from './social-sections';
 import {
+  hasSidebarBadge,
   rowsCountedBy,
   unreadTotalsWithListRead,
   yourStreamWithListRead,
@@ -59,7 +52,7 @@ import {
   sameUnreadTotals,
   unreadTotalsFrom,
 } from './unread-totals';
-import { MARK_NAMES, Mark, toCountField } from './marks';
+import { MARK_NAMES, Mark, buildMarkCounts, toCountField } from './marks';
 
 @Injectable({ providedIn: 'root' })
 export class SubscriptionsStore {
@@ -347,6 +340,7 @@ export class SubscriptionsStore {
 
   /** Drops the marked list's own badge at once; every other badge waits for the recount. */
   markTargetRead(target: MarkReadTarget): void {
+    if (!hasSidebarBadge(target)) return;
     const counted = rowsCountedBy(target);
     if (counted) {
       this.patchSubscriptions((row) => (counted(row) ? { ...row, unreadCount: 0 } : row));
@@ -371,11 +365,4 @@ export class SubscriptionsStore {
     ++this.localEdits;
     this.storedSubscriptions.update((subscriptions) => subscriptions.map(patch));
   }
-}
-
-function buildMarkCounts(): Record<Mark, WritableSignal<number>> {
-  return Object.fromEntries(MARK_NAMES.map((mark) => [mark, signal(0)])) as Record<
-    Mark,
-    WritableSignal<number>
-  >;
 }

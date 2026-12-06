@@ -1582,6 +1582,12 @@ describe('SubscriptionsStore counts-only reload', () => {
 
       expect(tagUnread(5)).toBe(0);
       expect(tagUnread(6)).toBe(9);
+      expect(unreadByFeed()).toEqual([
+        [1, 3],
+        [2, 6],
+        [3, 2],
+        [4, 4],
+      ]);
     });
 
     it('zeroes one feed group', () => {
@@ -1628,6 +1634,17 @@ describe('SubscriptionsStore counts-only reload', () => {
 
       expect(store.unreadTotals()).toBe(totalsBefore);
       expect(store.subscriptions()).toBe(rowsBefore);
+    });
+
+    it('adopts a counts answer in flight after marking a list the sidebar does not count', () => {
+      store.reloadCountsQuietly();
+      const inFlight = ctrl.expectOne(countsUrl);
+
+      store.markTargetRead({ scope: 'saved-search', id: 7 });
+      inFlight.flush(countsBody([{ id: 1, unreadCount: 3 }], { unreadTotals: { allItems: 40 } }));
+
+      expect(store.totalUnread()).toBe(40);
+      ctrl.expectNone(countsUrl);
     });
 
     it('keeps a zeroed badge down against a counts answer sent before it', () => {
