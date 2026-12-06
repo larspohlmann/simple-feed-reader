@@ -30,11 +30,24 @@ final readonly class LiveDayCounter
                 => isset($firstLiveDays[$subscription->subscriptionId]),
         ));
         $this->tallyArrivals($tally, $counted, $firstLiveDays);
-        foreach ($this->activity->readCountsSince($firstLiveDays) as $reads) {
-            $tally->add($reads['subscriptionId'], $reads['day'], new DayCountModel(0, $reads['count']));
-        }
+        $this->tallyReads($tally, $counted, $firstLiveDays);
 
         return $tally->counts();
+    }
+
+    /**
+     * @param list<TrackedSubscriptionModel> $subscriptions
+     * @param array<int, string>             $firstLiveDays
+     */
+    private function tallyReads(DayTally $tally, array $subscriptions, array $firstLiveDays): void
+    {
+        $sinceDayBySubscription = [];
+        foreach ($subscriptions as $subscription) {
+            $sinceDayBySubscription[$subscription->subscriptionId] = $firstLiveDays[$subscription->subscriptionId];
+        }
+        foreach ($this->activity->readCountsSince($sinceDayBySubscription) as $reads) {
+            $tally->add($reads['subscriptionId'], $reads['day'], new DayCountModel(0, $reads['count']));
+        }
     }
 
     /**
