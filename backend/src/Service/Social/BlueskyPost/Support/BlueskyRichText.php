@@ -32,9 +32,10 @@ final class BlueskyRichText
         $html = '';
         $offset = 0;
         foreach (self::usableSpans($text, $facets) as [$start, $end, $href]) {
-            $slice = substr($text, $start, $end - $start);
             $html .= HtmlEscape::text(substr($text, $offset, $start - $offset))
-                . (self::isSpelledOut($href, $spelledOutUrls) ? HtmlEscape::text($href) : self::link($href, $slice));
+                . (self::isSpelledOut($href, $spelledOutUrls)
+                    ? HtmlEscape::text($href)
+                    : self::link($href, substr($text, $start, $end - $start)));
             $offset = $end;
         }
         $html .= HtmlEscape::text(substr($text, $offset));
@@ -127,14 +128,11 @@ final class BlueskyRichText
     /** @param list<string> $spelledOutUrls */
     private static function isSpelledOut(string $href, array $spelledOutUrls): bool
     {
-        $cleaned = TrackingFreeUrl::stripTracking($href);
-        foreach ($spelledOutUrls as $url) {
-            if (TrackingFreeUrl::stripTracking($url) === $cleaned) {
-                return true;
-            }
-        }
-
-        return false;
+        return $spelledOutUrls !== [] && \in_array(
+            TrackingFreeUrl::stripTracking($href),
+            array_map(TrackingFreeUrl::stripTracking(...), $spelledOutUrls),
+            true,
+        );
     }
 
     /** A link must stay on one line: ParagraphedText splits at every line break. */

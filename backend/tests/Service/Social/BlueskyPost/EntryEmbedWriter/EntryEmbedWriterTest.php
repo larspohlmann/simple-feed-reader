@@ -21,6 +21,7 @@ use App\Service\Social\BlueskyPost\PostEmbedRenderer;
 use App\Tests\DbTestCase;
 use App\Tests\Support\Bluesky;
 use App\Tests\Support\PostEnrichers;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class EntryEmbedWriterTest extends DbTestCase
 {
@@ -545,27 +546,23 @@ final class EntryEmbedWriterTest extends DbTestCase
         self::assertSame('<p>Read this.</p>', $entry->getText()->getContentHtml());
     }
 
-    public function testATrailingCardedLinkFacetLeavesTheBodyBesideALinkedTag(): void
+    #[DataProvider('trailingCardUrls')]
+    public function testATrailingCardedLinkFacetLeavesTheBodyBesideALinkedTag(string $facetUri): void
     {
-        $entry = $this->entry('<p>Read this #nyc ' . Bluesky::CARD . '</p>');
+        $entry = $this->entry('<p>Read this #nyc ' . $facetUri . '</p>');
 
-        $outcome = $this->writer()->fill($entry, self::cardPostWithTag('Read this #nyc ', '', Bluesky::CARD));
+        $outcome = $this->writer()->fill($entry, self::cardPostWithTag('Read this #nyc ', '', $facetUri));
 
         self::assertSame(FillOutcome::Filled, $outcome);
         self::assertSame(self::NYC_BODY, $entry->getText()->getContentHtml());
         self::assertSame('Read this #nyc', $entry->getText()->getSummary());
     }
 
-    public function testATrackedTrailingCardedLinkFacetLeavesTheBodyToo(): void
+    /** @return iterable<string, array{string}> */
+    public static function trailingCardUrls(): iterable
     {
-        $tracked = Bluesky::CARD . '?utm_source=bsky';
-        $entry = $this->entry('<p>Read this #nyc ' . $tracked . '</p>');
-
-        $outcome = $this->writer()->fill($entry, self::cardPostWithTag('Read this #nyc ', '', $tracked));
-
-        self::assertSame(FillOutcome::Filled, $outcome);
-        self::assertSame(self::NYC_BODY, $entry->getText()->getContentHtml());
-        self::assertSame('Read this #nyc', $entry->getText()->getSummary());
+        yield 'the card url' => [Bluesky::CARD];
+        yield 'the card url with tracking' => [Bluesky::CARD . '?utm_source=bsky'];
     }
 
     public function testACardedLinkFacetInsideTheTextLinksTheCardUrl(): void
@@ -688,14 +685,8 @@ final class EntryEmbedWriterTest extends DbTestCase
     {
         $text = 'v0.69.0 github.com/webx-ui/mod…';
 
-        return JsonNodeModel::fromValue([
-            'uri' => 'at://did:plc:qobvnkudcv3zlaklxxjduqoi/app.bsky.feed.post/3mxjuesq6v62t',
-            'record' => [
-                'text' => $text,
-                'facets' => self::facetNodes([
-                    [8, \strlen($text), ['$type' => 'app.bsky.richtext.facet#link', 'uri' => $uri]],
-                ]),
-            ],
+        return self::postWithFacets($text, [
+            [8, \strlen($text), ['$type' => 'app.bsky.richtext.facet#link', 'uri' => $uri]],
         ]);
     }
 
