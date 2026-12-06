@@ -114,9 +114,9 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
 
         $qb = $this->getEntityManager()->createQueryBuilder()
             ->select('ss.id AS searchId', 'COUNT(e.id) AS memberCount')
-            ->from(SavedSearchEntry::class, 'sse')
-            ->join('sse.savedSearch', 'ss')
-            ->join('sse.entry', 'e')
+            ->from(SavedSearchEntry::class, EntryPlanHint::MEMBERSHIP_DQL_ALIAS)
+            ->join(EntryPlanHint::MEMBERSHIP_DQL_ALIAS . '.savedSearch', EntryPlanHint::SAVED_SEARCH_DQL_ALIAS)
+            ->join(EntryPlanHint::MEMBERSHIP_DQL_ALIAS . '.entry', EntryPlanHint::ENTRY_DQL_ALIAS)
             ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = ss.user')
             ->andWhere('ss.id IN (:searchIds)')
             ->andWhere('ss.user = :user')

@@ -22,7 +22,7 @@ enum EntryPlanHint
     /** Forces idx_entry_feed_root for one subscription's page; unhinted, MySQL intersects feed_id and parent_id. */
     case FeedRootWalk;
 
-    /** Drives the saved-search tallies from the memberships, saved_search then saved_search_entry then entry; unhinted, MySQL may walk every subscribed root. */
+    /** Drives the saved-search tallies from the memberships; unhinted, MySQL may walk every subscribed root. */
     case SavedSearchMemberWalk;
 
     public const string URL_HASH_INDEX_NAME = 'idx_entry_url_hash';
