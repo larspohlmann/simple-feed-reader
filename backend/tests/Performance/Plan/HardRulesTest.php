@@ -18,6 +18,36 @@ final class HardRulesTest extends TestCase
         );
     }
 
+    public function testTheTargetOfAnInsertSelectIsNotAFullScan(): void
+    {
+        self::assertSame([], $this->rules()->violations(
+            ScenarioKind::Background,
+            'Some::origin',
+            PlanFixtures::plan('insert-select-target'),
+        ));
+        self::assertSame([], $this->rules()->violations(
+            ScenarioKind::Background,
+            'Some::origin',
+            PlanFixtures::plan('insert-select-grouped'),
+        ));
+    }
+
+    public function testAFullScanOfADeleteTargetIsStillAViolation(): void
+    {
+        self::assertSame(
+            ['full scan of trending_story_entry'],
+            $this->rules()->violations(ScenarioKind::Background, 'Some::origin', PlanFixtures::plan('delete-target')),
+        );
+    }
+
+    public function testATableCheckedForARangePerRowIsNotAFullScan(): void
+    {
+        self::assertSame(
+            [],
+            $this->rules()->violations(ScenarioKind::Background, 'Some::origin', PlanFixtures::plan('range-checked')),
+        );
+    }
+
     public function testAFullScanOfASmallTableIsNot(): void
     {
         $plan = new StatementPlan([new TablePlan('feed', 'ALL', null, [], 40)], false, false);

@@ -1,0 +1,13 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "table": {
+      "delete": true,
+      "table_name": "trending_story_entry",
+      "access_type": "ALL",
+      "rows_examined_per_scan": 22364,
+      "filtered": "100.00",
+      "attached_condition": "(`feedreader_test_perf_test`.`trending_story_entry`.`joined_at` < TIMESTAMP'2020-01-01 00:00:00')"
+    }
+  }
+}

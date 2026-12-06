@@ -6,6 +6,8 @@ namespace App\Tests\Performance\Plan;
 
 final class PlanWalk
 {
+    private const RANGE_CHECKED = 'range_checked';
+
     /** @var list<TablePlan> */
     public array $tables = [];
     public bool $usingFilesort = false;
@@ -20,20 +22,33 @@ final class PlanWalk
     public function addTable(array $node): void
     {
         $name = $node['table_name'] ?? null;
-        if (!is_string($name)) {
+        if (!is_string($name) || ($node['insert'] ?? false) === true) {
             return;
         }
         $key = $node['key'] ?? null;
         $rows = $node['rows_examined_per_scan'] ?? 0;
-        $accessType = $node['access_type'] ?? null;
+        $accessType = $this->readAccessType($node);
         $this->tables[] = new TablePlan(
             $this->tableAliases[$name] ?? $name,
-            is_string($accessType) ? $accessType : 'unknown',
+            $accessType,
             is_string($key) ? $key : null,
             $this->readKeyParts($node['used_key_parts'] ?? []),
             is_numeric($rows) ? (int) $rows : 0,
             isset($node['materialized_from_subquery']),
         );
+    }
+
+    /** @param array<mixed> $node */
+    private function readAccessType(array $node): string
+    {
+        $accessType = $node['access_type'] ?? null;
+        if (!is_string($accessType)) {
+            return 'unknown';
+        }
+
+        return $accessType === 'ALL' && isset($node['range_checked_for_each_record'])
+            ? self::RANGE_CHECKED
+            : $accessType;
     }
 
     /** @return list<string> */

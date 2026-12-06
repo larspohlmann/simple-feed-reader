@@ -38,6 +38,7 @@ final class PlanReaderTest extends TestCase
             ['entry', '<materialized_subquery>', 'entry', '<union2,3>', 'subscription'],
         ];
         yield 'full-scan' => ['full-scan', ['entry']];
+        yield 'range-checked' => ['range-checked', ['subscription', 'entry']];
     }
 
     /** @param list<string> $expectedTables */
@@ -95,6 +96,57 @@ final class PlanReaderTest extends TestCase
         self::assertSame('ALL', $plan->tables[0]->accessType);
         self::assertNull($plan->tables[0]->key);
         self::assertSame(153517, $plan->tables[0]->rowsExaminedPerScan);
+    }
+
+    public function testAnInsertTargetIsNotAReadTable(): void
+    {
+        $plan = PlanFixtures::plan('insert-select-target');
+
+        self::assertNotContains('ALL', array_map(
+            static fn (TablePlan $table): string => $table->accessType,
+            $plan->tables,
+        ));
+        self::assertSame(['entry', 'entry', 'subscription', 'entry_state'], array_map(
+            static fn (TablePlan $table): string => $table->table,
+            $plan->tables,
+        ));
+    }
+
+    public function testAnInsertTargetIsLeftOutWhenItIsAlsoTheSelectedTable(): void
+    {
+        $plan = PlanFixtures::plan('insert-select-grouped');
+
+        self::assertSame(
+            [['trending_story_entry', 'ref'], ['trending_story_entry', 'range']],
+            array_map(
+                static fn (TablePlan $table): array => [$table->table, $table->accessType],
+                $plan->tables,
+            ),
+        );
+    }
+
+    public function testAnUpdateTargetIsStillReadWithItsAccessType(): void
+    {
+        $plan = PlanFixtures::plan('update-target');
+
+        self::assertSame('trending_story_entry', $plan->tables[0]->table);
+        self::assertSame('index', $plan->tables[0]->accessType);
+    }
+
+    public function testADeleteTargetIsStillReadWithItsAccessType(): void
+    {
+        $plan = PlanFixtures::plan('delete-target');
+
+        self::assertSame('trending_story_entry', $plan->tables[0]->table);
+        self::assertSame('ALL', $plan->tables[0]->accessType);
+    }
+
+    public function testARangeCheckedTableIsNotReadAsAFullScan(): void
+    {
+        $plan = PlanFixtures::plan('range-checked');
+
+        self::assertSame('ref', $plan->tables[0]->accessType);
+        self::assertSame('range_checked', $plan->tables[1]->accessType);
     }
 
     public function testItRejectsOutputThatIsNotJson(): void
