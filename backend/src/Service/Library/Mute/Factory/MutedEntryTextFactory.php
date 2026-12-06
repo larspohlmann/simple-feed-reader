@@ -18,8 +18,11 @@ final readonly class MutedEntryTextFactory
     ) {
     }
 
-    /** @param list<MutedTermModel> $terms */
-    public function buildForTerms(MatchableEntryModel $entry, array $terms): MutedEntryTextModel
+    /**
+     * @param list<MutedTermModel> $terms
+     * @param list<string> $categoryLabels
+     */
+    public function buildForTerms(MatchableEntryModel $entry, array $terms, array $categoryLabels): MutedEntryTextModel
     {
         $readsSummary = self::hasKind($terms, MutedTermKind::Words);
         $readsTitle = $readsSummary || self::hasKind($terms, MutedTermKind::Title);
@@ -31,6 +34,9 @@ final readonly class MutedEntryTextFactory
             self::hasKind($terms, MutedTermKind::Account)
                 ? $this->authorHandles->findHandle($entry->network, $entry->authorUrl)
                 : null,
+            self::hasKind($terms, MutedTermKind::Category)
+                ? array_map(MutedTermText::normalizeWords(...), $categoryLabels)
+                : [],
         );
     }
 

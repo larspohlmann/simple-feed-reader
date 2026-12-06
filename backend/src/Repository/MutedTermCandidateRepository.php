@@ -160,7 +160,7 @@ final readonly class MutedTermCandidateRepository
             $queryBuilder->andWhere('feed.network IS NOT NULL');
         }
         $fragment = $slice->prefilterFragment;
-        if (null === $fragment) {
+        if (null === $fragment || MutedTermKind::Category === $slice->kind) {
             return;
         }
         $queryBuilder->setParameter('fragment', LikePattern::containing($fragment));

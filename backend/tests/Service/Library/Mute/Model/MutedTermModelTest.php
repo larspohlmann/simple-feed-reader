@@ -72,11 +72,12 @@ final class MutedTermModelTest extends TestCase
         $punctuated = new MutedTermModel(1, 1, MutedTermKind::Words, '(g+)');
         $wordStart = new MutedTermModel(1, 1, MutedTermKind::Words, 'anzeige:');
 
-        self::assertFalse($word->isMatchedBy(new MutedEntryTextModel(1, 'wetter in oberbayern', '', null)));
-        self::assertTrue($word->isMatchedBy(new MutedEntryTextModel(1, 'oberbayern und bayern', '', null)));
-        self::assertTrue($punctuated->isMatchedBy(new MutedEntryTextModel(1, 'golem(g+)-artikel', '', null)));
-        self::assertFalse($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'peta-strafanzeige: hamburg', '', null)));
-        self::assertTrue($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'anzeige: neues auto', '', null)));
+        self::assertFalse($word->isMatchedBy(new MutedEntryTextModel(1, 'wetter in oberbayern', '', null, [])));
+        self::assertTrue($word->isMatchedBy(new MutedEntryTextModel(1, 'oberbayern und bayern', '', null, [])));
+        self::assertTrue($punctuated->isMatchedBy(new MutedEntryTextModel(1, 'golem(g+)-artikel', '', null, [])));
+        $petaText = new MutedEntryTextModel(1, 'peta-strafanzeige: hamburg', '', null, []);
+        self::assertFalse($wordStart->isMatchedBy($petaText));
+        self::assertTrue($wordStart->isMatchedBy(new MutedEntryTextModel(1, 'anzeige: neues auto', '', null, [])));
     }
 
     #[DataProvider('wordMatches')]
@@ -284,6 +285,64 @@ final class MutedTermModelTest extends TestCase
         return new MutedTermModel(1, 1, MutedTermKind::Account, $needle);
     }
 
+    public function testACategoryTermMatchesAWholeLabel(): void
+    {
+        self::assertTrue($this->category('sponsored')->isMatchedBy($this->labelled(['sponsored'])));
+    }
+
+    public function testACategoryTermMatchesAnyOfTheLabels(): void
+    {
+        $text = $this->labelled(['politics', 'sponsored']);
+
+        self::assertTrue($this->category('sponsored')->isMatchedBy($text));
+    }
+
+    public function testACategoryTermLeavesALabelThatOnlyContainsIt(): void
+    {
+        self::assertFalse($this->category('sport')->isMatchedBy($this->labelled(['motorsport', 'sport news'])));
+    }
+
+    public function testACategoryWildcardMatchesLabels(): void
+    {
+        self::assertTrue($this->category('sponsor*')->isMatchedBy($this->labelled(['sponsored content'])));
+        self::assertTrue($this->category('?ews')->isMatchedBy($this->labelled(['news'])));
+    }
+
+    public function testACategoryTermLeavesAnEntryWithoutCategories(): void
+    {
+        self::assertFalse($this->category('sponsored')->isMatchedBy($this->labelled([])));
+    }
+
+    public function testATitleTermNeverReadsCategories(): void
+    {
+        $title = new MutedTermModel(1, 1, MutedTermKind::Title, 'sponsored');
+
+        self::assertFalse($title->isMatchedBy(new MutedEntryTextModel(1, 'other', '', null, ['sponsored'])));
+    }
+
+    public function testACategoryTermNeverReadsTheTitle(): void
+    {
+        $text = new MutedEntryTextModel(1, 'weekly roundup', '', null, []);
+
+        self::assertFalse($this->category('weekly roundup')->isMatchedBy($text));
+    }
+
+    public function testACategoryTermPrefiltersOnItsLongestRun(): void
+    {
+        self::assertSame('sponsor', $this->category('sponsor*')->findPrefilterFragment());
+    }
+
+    private function category(string $needle): MutedTermModel
+    {
+        return new MutedTermModel(1, 1, MutedTermKind::Category, $needle);
+    }
+
+    /** @param list<string> $categories */
+    private function labelled(array $categories): MutedEntryTextModel
+    {
+        return new MutedEntryTextModel(1, '', '', null, $categories);
+    }
+
     private function words(string $needle): MutedTermModel
     {
         return new MutedTermModel(1, 1, MutedTermKind::Words, $needle);
@@ -291,12 +350,12 @@ final class MutedTermModelTest extends TestCase
 
     private function entry(?AuthorHandleModel $handle): MutedEntryTextModel
     {
-        return new MutedEntryTextModel(1, 'some title', '', $handle);
+        return new MutedEntryTextModel(1, 'some title', '', $handle, []);
     }
 
     private function titled(string $title, string $summary): MutedEntryTextModel
     {
-        return new MutedEntryTextModel(1, $title, $summary, null);
+        return new MutedEntryTextModel(1, $title, $summary, null, []);
     }
 
     private function entryText(string $title, ?string $summary): MutedEntryTextModel
@@ -306,6 +365,7 @@ final class MutedTermModelTest extends TestCase
             MutedTermText::buildEntryTitle($title),
             MutedTermText::buildEntrySummary($summary),
             null,
+            [],
         );
     }
 

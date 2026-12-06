@@ -112,6 +112,21 @@ final class MutedTermTextTest extends TestCase
         yield 'a star after punctuation is cut' => ['(g+)*', '(g+)'];
     }
 
+    public function testACategoryTermNormalisesLikeATitle(): void
+    {
+        self::assertSame(
+            'sponsored content',
+            MutedTermText::requireNormalized(MutedTermKind::Category, '  Sponsored   CONTENT '),
+        );
+    }
+
+    public function testAVagueCategoryWildcardIsRefused(): void
+    {
+        $this->expectException(MutedTermTooVagueException::class);
+
+        MutedTermText::requireNormalized(MutedTermKind::Category, 'a*');
+    }
+
     public function testRequireNormalizedFoldsEachKindThroughItsOwnNormaliser(): void
     {
         self::assertSame('fc bayern', MutedTermText::requireNormalized(MutedTermKind::Words, "  FC   Bayern "));

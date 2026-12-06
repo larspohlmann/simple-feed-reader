@@ -38,13 +38,29 @@ final class MutedEntryTextFactoryTest extends TestCase
         self::assertSame('some body', $text->summary);
     }
 
-    private function buildFor(MutedTermKind $kind, string $needle): MutedEntryTextModel
+    public function testCategoryLabelsAreNormalisedForACategoryTerm(): void
+    {
+        $text = $this->buildFor(MutedTermKind::Category, 'sponsored', ['  Sponsored   Content ', 'Café']);
+
+        self::assertSame(['sponsored content', 'café'], $text->categories);
+    }
+
+    public function testCategoryLabelsAreLeftOutWithoutACategoryTerm(): void
+    {
+        $text = $this->buildFor(MutedTermKind::Title, 'storm', ['  Sponsored   Content ', 'Café']);
+
+        self::assertSame([], $text->categories);
+    }
+
+    /** @param list<string> $categoryLabels */
+    private function buildFor(MutedTermKind $kind, string $needle, array $categoryLabels = []): MutedEntryTextModel
     {
         $factory = new MutedEntryTextFactory(AuthorHandlesWiring::build());
 
         return $factory->buildForTerms(
             new MatchableEntryModel(1, 'Big Storm', '<p>Some body</p>', null, null),
             [new MutedTermModel(1, 1, $kind, $needle)],
+            $categoryLabels,
         );
     }
 }

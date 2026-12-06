@@ -22,7 +22,7 @@ final readonly class MutedTermModel
     ) {
         $this->pattern = match ($kind) {
             MutedTermKind::Words => MutedTermText::buildWordsPattern($needle),
-            MutedTermKind::Title => MutedTermText::buildTitlePattern($needle),
+            MutedTermKind::Title, MutedTermKind::Category => MutedTermText::buildTitlePattern($needle),
             MutedTermKind::Account => '',
         };
         $this->literal = MutedTermText::findLongestLiteral($needle);
@@ -45,13 +45,15 @@ final readonly class MutedTermModel
                 && ($this->isFoundIn($text->title) || $this->isFoundIn($text->summary)),
             MutedTermKind::Title => $this->isFoundIn($text->title),
             MutedTermKind::Account => $this->isAccountOf($text->handle),
+            MutedTermKind::Category => $this->isFoundInAny($text->categories),
         };
     }
 
     public function findPrefilterFragment(): ?string
     {
         return match ($this->kind) {
-            MutedTermKind::Words, MutedTermKind::Title => MutedTermText::findPrefilterFragment($this->needle),
+            MutedTermKind::Words, MutedTermKind::Title, MutedTermKind::Category
+                => MutedTermText::findPrefilterFragment($this->needle),
             MutedTermKind::Account => MutedTermText::findPrefilterFragment($this->accountName()),
         };
     }
@@ -59,6 +61,18 @@ final readonly class MutedTermModel
     private function isFoundIn(string $field): bool
     {
         return str_contains($field, $this->literal) && 1 === preg_match($this->pattern, $field);
+    }
+
+    /** @param list<string> $fields */
+    private function isFoundInAny(array $fields): bool
+    {
+        foreach ($fields as $field) {
+            if ($this->isFoundIn($field)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function accountName(): string

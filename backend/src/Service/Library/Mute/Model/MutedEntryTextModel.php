@@ -13,6 +13,8 @@ final readonly class MutedEntryTextModel
         public string $title,
         public string $summary,
         public ?AuthorHandleModel $handle,
+        /** @var list<string> */
+        public array $categories,
     ) {
     }
 }

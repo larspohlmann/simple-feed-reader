@@ -25,7 +25,7 @@ final class MutedTermText
             throw new InvalidMutedTermException('A muted term holds no control character.');
         }
         $normalized = match ($kind) {
-            MutedTermKind::Words, MutedTermKind::Title => self::normalizeWords($term),
+            MutedTermKind::Words, MutedTermKind::Title, MutedTermKind::Category => self::normalizeWords($term),
             MutedTermKind::Account => self::normalizeAccount($term),
         };
         if ('' === $normalized) {

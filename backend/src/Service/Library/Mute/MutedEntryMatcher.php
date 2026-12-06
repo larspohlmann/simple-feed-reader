@@ -114,7 +114,7 @@ final readonly class MutedEntryMatcher
             return [];
         }
 
-        return self::collectFirstMatches($terms, $this->textFactory->buildForTerms($entry, $terms));
+        return self::collectFirstMatches($terms, $this->textFactory->buildForTerms($entry, $terms, []));
     }
 
     /**
