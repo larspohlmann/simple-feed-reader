@@ -123,6 +123,24 @@ describe('MutedTermsSectionComponent', () => {
     expect(input().placeholder).toBe('e.g. name@mastodon.social');
   });
 
+  it('adds a category term with the wildcard hint', () => {
+    mount([]);
+    root().querySelectorAll<HTMLElement>('app-segmented-choice button')[3].click();
+    fixture.detectChanges();
+    expect(input().placeholder).toBe('e.g. Sponsored');
+    expect(root().querySelector('.add-field .hint')).not.toBeNull();
+    type('Sponsored');
+    submit();
+    const request = http.expectOne(URL);
+    expect(request.request.body).toEqual({ kind: 'category', term: 'Sponsored' });
+    request.flush(
+      { term: aTerm({ id: 7, kind: 'category', term: 'Sponsored' }) },
+      { status: 201, statusText: 'Created' },
+    );
+    fixture.detectChanges();
+    expect(rows()[0].querySelector('.kind-badge')?.textContent?.trim()).toBe('Category');
+  });
+
   it('offers a title kind that posts kind "title" and badges its row', () => {
     mount([]);
     const choices = root().querySelectorAll<HTMLElement>('app-segmented-choice button');
@@ -130,6 +148,7 @@ describe('MutedTermsSectionComponent', () => {
       'Words',
       'Account',
       'Title',
+      'Category',
     ]);
     choices[2].click();
     fixture.detectChanges();
