@@ -130,15 +130,6 @@ final readonly class SeededIds
         );
     }
 
-    public function countStoriesDueForTitle(int $userId): int
-    {
-        return self::toId($this->connection->fetchOne(
-            'SELECT COUNT(*) FROM trending_story WHERE user_id = :userId AND llm_title IS NULL'
-            . ' AND (llm_title_attempted_at IS NULL OR llm_title_attempted_at <= :retryBefore)',
-            ['userId' => $userId, 'retryBefore' => gmdate('Y-m-d H:i:s', time() - 3600)],
-        ));
-    }
-
     public function countHiddenStates(int $userId): int
     {
         return self::toId($this->connection->fetchOne(
