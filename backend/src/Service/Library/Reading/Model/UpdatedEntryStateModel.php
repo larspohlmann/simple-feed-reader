@@ -12,6 +12,7 @@ final readonly class UpdatedEntryStateModel
     public function __construct(
         public EntryState $state,
         public ?\DateTimeImmutable $sharedAt,
+        public bool $isDeleted,
     ) {
     }
 }

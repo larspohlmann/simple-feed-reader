@@ -324,6 +324,39 @@ describe('EntryStateActions reading counts (#1679)', () => {
   });
 });
 
+describe('EntryStateActions on a saved post deleted with its last flag (#2756)', () => {
+  const reloadCountsQuietly = jest.fn();
+  const setState = jest.fn<void, [number, EntryStatePatch, StateSaveOutcome?]>();
+  let actions: EntryStateActions;
+
+  beforeEach(() => {
+    reloadCountsQuietly.mockReset();
+    setState.mockReset();
+    actions = createActions({
+      entries: { setState },
+      subscriptions: { bumpCount: jest.fn(), reloadCountsQuietly },
+      labels: { reload: jest.fn() },
+      routeState: {
+        openEntryId: signal(null),
+        openEntry: signal(null),
+        selection: () => ({ kind: 'all' }),
+      },
+    });
+  });
+
+  it.each([
+    ['unkeeping', (entry: EntryDto) => actions.keep(entry)],
+    ['unfavouriting', (entry: EntryDto) => actions.favorite(entry)],
+    ['unsharing', (entry: EntryDto) => actions.unshare(entry)],
+  ])('%s lets the row leave and recounts once the server deleted it', (_, act) => {
+    act(anEntry({ id: 7, isKept: true, isFavorite: true, isShared: true }));
+    setState.mock.calls[0][2]?.onDeleted?.();
+
+    expect(TestBed.inject(ListContext).leavingIds().has(7)).toBe(true);
+    expect(reloadCountsQuietly).toHaveBeenCalled();
+  });
+});
+
 describe("EntryStateActions reading a row's folded shares with it (#2698)", () => {
   const markEntriesRead = jest.fn<Observable<void>, [number[]]>(() => of(undefined));
   const markHiddenLocally = jest.fn();

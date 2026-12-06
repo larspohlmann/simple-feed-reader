@@ -1,7 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { wireTimestamp } from '../../core/wire-timestamp';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { TranslocoService } from '@jsverse/transloco';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { ReaderApi } from '../reader-api';
@@ -69,7 +69,11 @@ export class MarkReadActions {
 
   private markAllReadNow(list: ListContext, target: MarkReadTarget): void {
     const until = list.entries.loadedAt() || wireTimestamp(new Date());
-    list.entries.runThenReload(this.markReadRequest(target, until), () => {
+    this.subscriptions.markTargetRead(target);
+    const request = this.markReadRequest(target, until).pipe(
+      tap({ error: () => this.subscriptions.reloadCountsQuietly() }),
+    );
+    list.entries.runThenReload(request, () => {
       this.rows.markHiddenLocally(list.entries.entries().map((entry) => entry.id));
       list.showMarkedAllRead();
       this.subscriptions.reloadCountsQuietly();

@@ -86,6 +86,21 @@ describe('StaleGatedLoad', () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
+  it('stamp() keeps the data fresh for the window and lets the request out land', () => {
+    const loads = new StaleGatedLoad();
+    const out = new Subject<string>();
+    const adopt = jest.fn();
+    loads.run(out, adopt);
+    jest.advanceTimersByTime(1000);
+
+    loads.stamp();
+    out.next('late');
+
+    expect(adopt).toHaveBeenCalledWith('late');
+    jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS - 1);
+    expect(loads.isStale()).toBe(false);
+  });
+
   it('forget() drops the request out and makes the next tick load', () => {
     const loads = new StaleGatedLoad();
     const out = new Subject<string>();

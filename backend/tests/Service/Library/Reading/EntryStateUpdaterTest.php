@@ -14,8 +14,11 @@ use App\Entity\User;
 use App\Repository\EntryListRepository;
 use App\Service\Library\Reading\EntryStateUpdater;
 use App\Service\Library\Reading\Model\EntryStateChangeModel;
+use App\Service\Library\Reading\Model\UpdatedEntryStateModel;
+use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostCopies;
+use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\StoredUserSettings;
 
 final class EntryStateUpdaterTest extends DbTestCase
@@ -364,8 +367,95 @@ final class EntryStateUpdaterTest extends DbTestCase
         return $user;
     }
 
-    private function applyChange(User $user, Entry $entry, EntryStateChangeModel $change): void
+    public function testClearingTheLastFlagOfASavedPostDeletesIt(): void
     {
-        $this->updater()->apply($user, $this->rows()->getRowForUser($user->requireId(), $entry->requireId()), $change);
+        [$user, $saved] = $this->seedSavedPost();
+
+        $updated = $this->applyChange($user, $saved, $this->change(isFavorite: false, isKept: false));
+
+        self::assertTrue($updated->isDeleted);
+        self::assertFalse($this->isEntryStored($saved));
+    }
+
+    public function testASavedPostStillKeptStays(): void
+    {
+        [$user, $saved] = $this->seedSavedPost();
+
+        $updated = $this->applyChange($user, $saved, $this->change(isFavorite: false));
+
+        self::assertFalse($updated->isDeleted);
+        self::assertTrue($this->isEntryStored($saved));
+    }
+
+    public function testASavedPostStillSharedStays(): void
+    {
+        [$user, $saved] = $this->seedSavedPost();
+        $this->entityManager->getRepository(EntryShare::class)
+            ->record($user->requireId(), $saved->requireId(), new \DateTimeImmutable('2026-07-06T00:00:00Z'));
+
+        $updated = $this->applyChange($user, $saved, $this->change(isFavorite: false, isKept: false));
+
+        self::assertFalse($updated->isDeleted);
+        self::assertTrue($this->isEntryStored($saved));
+    }
+
+    public function testReadingAnUnflaggedSavedPostLeavesItToThePrune(): void
+    {
+        [$user, $saved] = $this->seedSavedEntry();
+
+        $updated = $this->applyChange($user, $saved, $this->change(isViewed: true));
+
+        self::assertFalse($updated->isDeleted);
+        self::assertTrue($this->isEntryStored($saved));
+    }
+
+    public function testClearingTheLastFlagOfAnOrdinaryPostKeepsIt(): void
+    {
+        [$user, $target] = $this->seedGroup();
+        $this->applyChange($user, $target, $this->change(isKept: true));
+
+        $updated = $this->applyChange($user, $target, $this->change(isKept: false));
+
+        self::assertFalse($updated->isDeleted);
+        self::assertTrue($this->isEntryStored($target));
+    }
+
+    /** @return array{User, Entry} a favourite and kept post in the user's "Saved from feeds" */
+    private function seedSavedPost(): array
+    {
+        [$user, $saved] = $this->seedSavedEntry();
+        $this->applyChange($user, $saved, $this->change(isFavorite: true, isKept: true));
+
+        return [$user, $saved];
+    }
+
+    /** @return array{User, Entry} */
+    private function seedSavedEntry(): array
+    {
+        $user = new User('saved@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
+        $this->entityManager->persist($user);
+        $this->entityManager->flush();
+        $savedFeeds = self::getContainer()->get(SavedFeeds::class);
+        self::assertInstanceOf(SavedFeeds::class, $savedFeeds);
+        $feed = $savedFeeds->ensureSubscription($user, null)->getFeed();
+        $saved = SavedPostFixtures::entry($this->entityManager, $feed, 'saved-post', 'https://news.example.com/saved');
+
+        return [$user, $saved];
+    }
+
+    private function isEntryStored(Entry $entry): bool
+    {
+        $this->entityManager->clear();
+
+        return null !== $this->entityManager->find(Entry::class, $entry->requireId());
+    }
+
+    private function applyChange(User $user, Entry $entry, EntryStateChangeModel $change): UpdatedEntryStateModel
+    {
+        return $this->updater()->apply(
+            $user,
+            $this->rows()->getRowForUser($user->requireId(), $entry->requireId()),
+            $change,
+        );
     }
 }

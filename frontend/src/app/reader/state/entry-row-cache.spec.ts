@@ -25,7 +25,7 @@ describe('EntryRowCache', () => {
   const readShownEntry = (id: number) => cache.entry(id) as EntryDto;
 
   beforeEach(() => {
-    readerApi = { updateState: jest.fn(() => of({})) };
+    readerApi = { updateState: jest.fn(() => of({ state: { isDeleted: false } })) };
     socialPosts = {
       like: jest.fn(() => of({ isLiked: true, likeCount: null })),
       unlike: jest.fn(() => of({ isLiked: false, likeCount: null })),
@@ -388,6 +388,27 @@ describe('EntryRowCache', () => {
 
     expect(readShownEntry(1).isFavorite).toBe(true);
     expect(readShownEntry(2).isFavorite).toBe(false);
+  });
+
+  it('saveState reports a saved post the server deleted with its last flag (#2756)', () => {
+    readerApi.updateState.mockReturnValue(of({ state: { isDeleted: true } }));
+    holdEntries(buildCopy(1, null, { isKept: true }));
+    const onSaved = jest.fn();
+    const onDeleted = jest.fn();
+
+    cache.saveState(1, { isKept: false }, { onFailed: jest.fn(), onSaved, onDeleted });
+
+    expect(onSaved).toHaveBeenCalled();
+    expect(onDeleted).toHaveBeenCalled();
+  });
+
+  it('saveState reports no deletion when the entry stays', () => {
+    holdEntries(buildCopy(1, null, { isKept: true }));
+    const onDeleted = jest.fn();
+
+    cache.saveState(1, { isKept: false }, { onFailed: jest.fn(), onDeleted });
+
+    expect(onDeleted).not.toHaveBeenCalled();
   });
 
   it('markHiddenLocally restyles every copy', () => {
