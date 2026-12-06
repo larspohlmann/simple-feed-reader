@@ -1,0 +1,1 @@
+SELECT s0_.id AS subscriptionId, COUNT(e1_.id) AS unreadCount FROM subscription s0_ INNER JOIN entry e1_ ON e1_.feed_id = s0_.feed_id LEFT JOIN entry_state e2_ ON e2_.entry_id = e1_.id AND e2_.user_id = s0_.user_id WHERE s0_.user_id = 2 AND (e2_.entry_id IS NULL OR e2_.is_viewed = 0) AND e1_.parent_id IS NULL GROUP BY s0_.id

@@ -9,15 +9,14 @@ final readonly class PlanReader
     private const TABLE_NODES = ['table', 'union_result'];
     private const SORTING_OPERATIONS = ['ordering_operation', 'grouping_operation', 'duplicates_removal'];
 
-    /** @param array<string, string> $tableAliases alias => table, from StatementFingerprint::tableAliases() */
-    public function parsePlan(string $explainJson, array $tableAliases = []): StatementPlan
+    public function parsePlan(string $explainJson, string $sql): StatementPlan
     {
         $document = json_decode($explainJson, true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($document)) {
             throw new \UnexpectedValueException('EXPLAIN output is not a JSON object.');
         }
 
-        $walk = new PlanWalk($tableAliases);
+        $walk = new PlanWalk(StatementFingerprint::tableAliases($sql));
         $this->walk($document, null, $walk);
 
         return new StatementPlan($walk->tables, $walk->usingFilesort, $walk->usingTemporaryTable);

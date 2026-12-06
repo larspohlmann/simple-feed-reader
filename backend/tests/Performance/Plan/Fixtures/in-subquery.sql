@@ -1,0 +1,1 @@
+SELECT e0_.id FROM entry e0_ WHERE e0_.feed_id IN (SELECT s1_.feed_id FROM subscription s1_ WHERE s1_.user_id = 2 UNION SELECT 1) AND e0_.canonical_item_id IN (SELECT canonical_item_id FROM entry GROUP BY canonical_item_id HAVING COUNT(*) > 3)

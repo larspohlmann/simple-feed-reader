@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Performance\Plan;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PlanReaderTest extends TestCase
@@ -26,11 +27,26 @@ final class PlanReaderTest extends TestCase
         self::assertFalse($plan->usingFilesort);
     }
 
-    public function testItKeepsTheAliasWhenNoMapIsGiven(): void
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function provideFixtureTables(): iterable
     {
-        $plan = (new PlanReader())->parsePlan(PlanFixtures::json('full-scan'));
+        yield 'unread-per-subscription' => ['unread-per-subscription', ['subscription', 'entry', 'entry_state']];
+        yield 'entry-list-page' => ['entry-list-page', ['entry', 'subscription']];
+        yield 'delete-not-exists' => ['delete-not-exists', ['canonical_item', 'entry']];
+        yield 'in-subquery' => [
+            'in-subquery',
+            ['entry', '<materialized_subquery>', 'entry', '<union2,3>', 'subscription'],
+        ];
+        yield 'full-scan' => ['full-scan', ['entry']];
+    }
 
-        self::assertSame('e0_', $plan->tables[0]->table);
+    /** @param list<string> $expectedTables */
+    #[DataProvider('provideFixtureTables')]
+    public function testEveryFixtureYieldsRealTableNamesFromItsStatement(string $name, array $expectedTables): void
+    {
+        $tables = array_map(static fn (TablePlan $table): string => $table->table, PlanFixtures::plan($name)->tables);
+
+        self::assertSame($expectedTables, $tables);
     }
 
     public function testItFindsFilesortInTheOrderingOperation(): void
@@ -70,6 +86,6 @@ final class PlanReaderTest extends TestCase
     {
         $this->expectException(\JsonException::class);
 
-        (new PlanReader())->parsePlan('not json');
+        (new PlanReader())->parsePlan('not json', 'SELECT 1');
     }
 }
