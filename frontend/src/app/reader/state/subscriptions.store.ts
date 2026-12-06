@@ -235,7 +235,7 @@ export class SubscriptionsStore {
   }
 
   /** The shared body of every silent tick: refresh only when worth a request,
-   *  drop an answer the user has overtaken, never touch `loading`/`resolved`.
+   *  drop the counts the user has overtaken, never touch `loading`/`resolved`.
    *  The `apply` closure is the only difference between full and counts-only. */
   private quietReload<T extends SidebarTotalsDto>(
     fetch: () => Observable<T>,
@@ -250,8 +250,8 @@ export class SubscriptionsStore {
     this.quietFetch(fetch, apply, () => undefined);
   }
 
-  /** Fire a reload that leaves `loading`/`resolved` untouched and drops its
-   *  answer if the user has overtaken it, so a silent refresh never flickers
+  /** Fire a reload that leaves `loading`/`resolved` untouched and drops the
+   *  counts the user has overtaken, so a silent refresh never flickers
    *  the surface or fights an optimistic edit. A deliberate reload asks again
    *  through `whenOvertaken`, since only its answer carries the change; a poll
    *  tick waits for the next one. The gates that decide WHEN to fire belong to
