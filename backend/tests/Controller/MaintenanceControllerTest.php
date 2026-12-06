@@ -310,6 +310,7 @@ final class MaintenanceControllerTest extends WebTestCase
                 'trending',
                 'yourStreamWords',
                 'storyAi',
+                'plannerStatistics',
                 'logShipping',
             ],
             array_keys($payload),

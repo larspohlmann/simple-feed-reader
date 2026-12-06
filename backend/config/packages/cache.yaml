@@ -125,6 +125,12 @@ framework:
                 adapter: cache.adapter.filesystem
                 default_lifetime: 86400
 
+            # When the maintenance tick last refreshed SQLite's planner statistics, so it does so once a day.
+            # DailyPlannerStatisticsRefresh sets each lifetime; a lost entry costs one extra ANALYZE.
+            planner_statistics.cache:
+                adapter: cache.adapter.filesystem
+                default_lifetime: 86400
+
 when@test:
     framework:
         cache:
@@ -137,4 +143,6 @@ when@test:
                 social.deleted_posts.cache:
                     adapter: cache.adapter.array
                 social.bluesky_post_keys.cache:
+                    adapter: cache.adapter.array
+                planner_statistics.cache:
                     adapter: cache.adapter.array

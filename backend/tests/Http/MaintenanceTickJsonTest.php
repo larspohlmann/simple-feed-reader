@@ -21,6 +21,7 @@ use App\Service\Library\Search\Membership\Model\SavedSearchMembershipSweepReport
 use App\Service\Operations\Logging\Loki\Model\LokiSpoolReportModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceSweepsModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceTickReportModel;
+use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefreshReportModel;
 use App\Service\Outbound\Image\Model\ImageVerificationReportModel;
 use App\Service\Outbound\Mail\Digest\Model\DigestSweepReportModel;
 use App\Service\Social\Bluesky\Model\HiddenProfileSwitchReportModel;
@@ -76,6 +77,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                     ),
                 ]),
                 'yourStreamWords' => new YourStreamWordSweepReportModel(4, 2, 1, 1),
+                'plannerStatistics' => PlannerStatisticsRefreshReportModel::failed(),
             ]),
             new LokiSpoolReportModel(14, 15),
         );
@@ -131,6 +133,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'notificationPoll' => ['accountsChecked' => 40, 'failed' => 41, 'newRows' => 42, 'pruned' => 43],
                 'trending' => ['windowsRebuilt' => 2, 'storiesBuilt' => 57],
                 'yourStreamWords' => ['due' => 4, 'checked' => 2, 'built' => 1, 'failed' => 1],
+                'plannerStatistics' => ['refreshed' => false, 'failed' => true],
                 'logShipping' => ['shipped' => 14, 'failed' => 15],
             ],
             $this->json()->report($report),
