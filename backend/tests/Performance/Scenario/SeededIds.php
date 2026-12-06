@@ -89,6 +89,14 @@ final readonly class SeededIds
             : throw new \LogicException('The dataset holds no titled entry subscribed by user ' . $userId . '.');
     }
 
+    public function countHiddenStates(int $userId): int
+    {
+        return self::toId($this->connection->fetchOne(
+            'SELECT COUNT(*) FROM entry_state WHERE user_id = :userId AND is_hidden = 1',
+            ['userId' => $userId],
+        ));
+    }
+
     /** @return list<int> */
     public function findUnreadEntryIds(int $userId, int $count): array
     {
