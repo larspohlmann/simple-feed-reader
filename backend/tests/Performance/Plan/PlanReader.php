@@ -8,6 +8,8 @@ final readonly class PlanReader
 {
     private const TABLE_NODES = ['table', 'union_result'];
     private const SORTING_OPERATIONS = ['ordering_operation', 'grouping_operation', 'duplicates_removal'];
+    private const FILESORT = 'using_filesort';
+    private const TEMPORARY_TABLE = 'using_temporary_table';
     private const WRAPPING_OPERATIONS = [
         'ordering_operation', 'grouping_operation', 'duplicates_removal', 'buffer_result', 'windowing',
     ];
@@ -24,10 +26,8 @@ final readonly class PlanReader
 
         return new StatementPlan(
             $walk->tables,
-            $walk->usingFilesort,
-            $walk->usingTemporaryTable,
-            $walk->largestFilesortInputRows,
-            $walk->largestTemporaryTableInputRows,
+            $walk->findSortInputRows(self::FILESORT),
+            $walk->findSortInputRows(self::TEMPORARY_TABLE),
         );
     }
 
@@ -53,26 +53,11 @@ final readonly class PlanReader
             return;
         }
         $inputRows = $this->readInputRows($node) ?? StatementPlan::UNKNOWN_INPUT_ROWS;
-        if (($node['using_filesort'] ?? false) === true) {
-            $walk->usingFilesort = true;
-            $walk->largestFilesortInputRows = $this->largerInput($walk->largestFilesortInputRows, $inputRows);
+        foreach ([self::FILESORT, self::TEMPORARY_TABLE] as $flag) {
+            if (($node[$flag] ?? false) === true) {
+                $walk->noteSort($flag, $inputRows);
+            }
         }
-        if (($node['using_temporary_table'] ?? false) === true) {
-            $walk->usingTemporaryTable = true;
-            $walk->largestTemporaryTableInputRows = $this->largerInput(
-                $walk->largestTemporaryTableInputRows,
-                $inputRows,
-            );
-        }
-    }
-
-    private function largerInput(int $known, int $candidate): int
-    {
-        if ($known === StatementPlan::UNKNOWN_INPUT_ROWS || $candidate === StatementPlan::UNKNOWN_INPUT_ROWS) {
-            return StatementPlan::UNKNOWN_INPUT_ROWS;
-        }
-
-        return max($known, $candidate);
     }
 
     /**

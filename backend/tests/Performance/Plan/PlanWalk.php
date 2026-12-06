@@ -10,10 +10,8 @@ final class PlanWalk
 
     /** @var list<TablePlan> */
     public array $tables = [];
-    public bool $usingFilesort = false;
-    public bool $usingTemporaryTable = false;
-    public int $largestFilesortInputRows = 0;
-    public int $largestTemporaryTableInputRows = 0;
+    /** @var array<string, int> the largest input seen under each EXPLAIN sorting flag */
+    private array $sortInputRows = [];
 
     /** @param array<string, string> $tableAliases */
     public function __construct(private readonly array $tableAliases)
@@ -28,16 +26,33 @@ final class PlanWalk
             return;
         }
         $key = $node['key'] ?? null;
-        $rows = $node['rows_examined_per_scan'] ?? 0;
         $accessType = $this->readAccessType($node);
         $this->tables[] = new TablePlan(
             $this->tableAliases[$name] ?? $name,
             $accessType,
             is_string($key) ? $key : null,
-            $this->readKeyParts($node['used_key_parts'] ?? []),
-            is_numeric($rows) ? (int) $rows : 0,
             isset($node['materialized_from_subquery']),
         );
+    }
+
+    public function noteSort(string $flag, int $inputRows): void
+    {
+        $known = $this->sortInputRows[$flag] ?? null;
+        $this->sortInputRows[$flag] = $known === null ? $inputRows : $this->pickLargerInput($known, $inputRows);
+    }
+
+    public function findSortInputRows(string $flag): ?int
+    {
+        return $this->sortInputRows[$flag] ?? null;
+    }
+
+    private function pickLargerInput(int $known, int $candidate): int
+    {
+        if ($known === StatementPlan::UNKNOWN_INPUT_ROWS || $candidate === StatementPlan::UNKNOWN_INPUT_ROWS) {
+            return StatementPlan::UNKNOWN_INPUT_ROWS;
+        }
+
+        return max($known, $candidate);
     }
 
     /** @param array<mixed> $node */
@@ -51,22 +66,5 @@ final class PlanWalk
         return $accessType === 'ALL' && isset($node['range_checked_for_each_record'])
             ? self::RANGE_CHECKED
             : $accessType;
-    }
-
-    /** @return list<string> */
-    private function readKeyParts(mixed $keyParts): array
-    {
-        if (!is_array($keyParts)) {
-            return [];
-        }
-
-        $names = [];
-        foreach ($keyParts as $keyPart) {
-            if (is_string($keyPart)) {
-                $names[] = $keyPart;
-            }
-        }
-
-        return $names;
     }
 }

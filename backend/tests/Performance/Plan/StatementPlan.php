@@ -8,13 +8,15 @@ final readonly class StatementPlan
 {
     public const UNKNOWN_INPUT_ROWS = -1;
 
-    /** @param list<TablePlan> $tables */
+    /**
+     * @param list<TablePlan> $tables
+     * @param int|null $filesortInputRows       null when the plan runs no filesort
+     * @param int|null $temporaryTableInputRows null when the plan builds no temporary table
+     */
     public function __construct(
         public array $tables,
-        public bool $usingFilesort,
-        public bool $usingTemporaryTable,
-        public int $largestFilesortInputRows = 0,
-        public int $largestTemporaryTableInputRows = 0,
+        public ?int $filesortInputRows = null,
+        public ?int $temporaryTableInputRows = null,
     ) {
     }
 

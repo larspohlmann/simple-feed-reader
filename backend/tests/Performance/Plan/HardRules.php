@@ -12,6 +12,7 @@ final readonly class HardRules
     ];
     private const REQUEST_GUARDED_TABLE = 'entry';
     private const MAX_SORT_INPUT_ROWS = 10_000;
+    private const SORT_OPERATIONS = ['filesort' => 'filesort', 'temporary-table' => 'temporary table'];
 
     public function __construct(private AllowList $allowList)
     {
@@ -36,14 +37,14 @@ final readonly class HardRules
     /** @param array<string, list<string>> $violations */
     private function noteRequestViolations(StatementPlan $plan, array &$violations): void
     {
-        if ($plan->usingFilesort && $this->isTooLarge($plan->largestFilesortInputRows)) {
-            $violations['filesort'][] = $this->describeSort('filesort', $plan->largestFilesortInputRows);
-        }
-        if ($plan->usingTemporaryTable && $this->isTooLarge($plan->largestTemporaryTableInputRows)) {
-            $violations['temporary-table'][] = $this->describeSort(
-                'temporary table',
-                $plan->largestTemporaryTableInputRows,
-            );
+        $inputRowsByRule = [
+            'filesort' => $plan->filesortInputRows,
+            'temporary-table' => $plan->temporaryTableInputRows,
+        ];
+        foreach ($inputRowsByRule as $rule => $inputRows) {
+            if ($inputRows !== null && $this->isTooLarge($inputRows)) {
+                $violations[$rule][] = $this->describeSort(self::SORT_OPERATIONS[$rule], $inputRows);
+            }
         }
     }
 

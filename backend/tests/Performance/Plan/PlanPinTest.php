@@ -13,7 +13,7 @@ final class PlanPinTest extends TestCase
     public function testItSkipsStatementsThatDoNotReadTheTableAndHoldsWhenTheOthersUseTheKey(): void
     {
         $plans = [self::ORIGIN => [
-            $this->buildPlan(new TablePlan('subscription', 'ref', 'idx_subscription_user', ['user_id'], 40)),
+            $this->buildPlan(new TablePlan('subscription', 'ref', 'idx_subscription_user')),
             $this->buildPlan($this->buildEntryRead('idx_entry_feed_root')),
             $this->buildPlan($this->buildEntryRead('idx_entry_feed_root')),
         ]];
@@ -26,8 +26,6 @@ final class PlanPinTest extends TestCase
         $plans = [self::ORIGIN => [
             new StatementPlan(
                 [$this->buildEntryRead('idx_entry_feed_root'), $this->buildEntryRead('idx_entry_url_hash')],
-                false,
-                false,
             ),
         ]];
 
@@ -65,7 +63,7 @@ final class PlanPinTest extends TestCase
     public function testAnOriginWhosePlansNeverReadTheTableFails(): void
     {
         $plans = [self::ORIGIN => [
-            $this->buildPlan(new TablePlan('subscription', 'ref', 'idx_subscription_user', ['user_id'], 40)),
+            $this->buildPlan(new TablePlan('subscription', 'ref', 'idx_subscription_user')),
         ]];
 
         self::assertSame(
@@ -81,11 +79,11 @@ final class PlanPinTest extends TestCase
 
     private function buildEntryRead(?string $key): TablePlan
     {
-        return new TablePlan('entry', $key === null ? 'ALL' : 'ref', $key, [], 120);
+        return new TablePlan('entry', $key === null ? 'ALL' : 'ref', $key);
     }
 
     private function buildPlan(TablePlan $table): StatementPlan
     {
-        return new StatementPlan([$table], false, false);
+        return new StatementPlan([$table]);
     }
 }

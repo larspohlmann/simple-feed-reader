@@ -50,7 +50,7 @@ final class HardRulesTest extends TestCase
 
     public function testAFullScanOfASmallTableIsNot(): void
     {
-        $plan = new StatementPlan([new TablePlan('feed', 'ALL', null, [], 40)], false, false);
+        $plan = new StatementPlan([new TablePlan('feed', 'ALL', null)]);
 
         self::assertSame([], $this->rules()->violations(ScenarioKind::Request, 'Some::origin', $plan));
     }
@@ -68,14 +68,14 @@ final class HardRulesTest extends TestCase
 
     public function testAFilesortOfExactlyTenThousandRowsPasses(): void
     {
-        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k', ['feed_id'], 5)], true, false, 10_000);
+        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k')], 10_000);
 
         self::assertSame([], $this->rules()->violations(ScenarioKind::Request, 'Some::origin', $plan));
     }
 
     public function testAFilesortOverTenThousandRowsFails(): void
     {
-        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k', ['feed_id'], 5)], true, false, 10_001);
+        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k')], 10_001);
 
         self::assertSame(
             ['filesort over ~10,001 rows on a request reading entry'],
@@ -85,14 +85,14 @@ final class HardRulesTest extends TestCase
 
     public function testATemporaryTableOfExactlyTenThousandRowsPasses(): void
     {
-        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k', ['feed_id'], 5)], false, true, 0, 10_000);
+        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k')], null, 10_000);
 
         self::assertSame([], $this->rules()->violations(ScenarioKind::Request, 'Some::origin', $plan));
     }
 
     public function testATemporaryTableOverTenThousandRowsFails(): void
     {
-        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k', ['feed_id'], 5)], false, true, 0, 10_001);
+        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k')], null, 10_001);
 
         self::assertSame(
             ['temporary table over ~10,001 rows on a request reading entry'],
@@ -102,7 +102,7 @@ final class HardRulesTest extends TestCase
 
     public function testAFilesortOverEntryVolumeFailsWhileASmallTemporaryTableBesideItDoesNot(): void
     {
-        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k', ['feed_id'], 5)], true, true, 50_000, 12);
+        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k')], 50_000, 12);
 
         self::assertSame(
             ['filesort over ~50,000 rows on a request reading entry'],
@@ -129,7 +129,7 @@ final class HardRulesTest extends TestCase
     public function testASortWithNoEstimateFails(): void
     {
         $unknown = StatementPlan::UNKNOWN_INPUT_ROWS;
-        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k', ['feed_id'], 5)], true, true, $unknown, $unknown);
+        $plan = new StatementPlan([new TablePlan('entry', 'ref', 'k')], $unknown, $unknown);
 
         self::assertSame(
             [
@@ -153,7 +153,7 @@ final class HardRulesTest extends TestCase
 
     public function testASortOnARequestNotReadingEntryIsNotAViolation(): void
     {
-        $plan = new StatementPlan([new TablePlan('feed', 'ref', 'k', ['id'], 5)], true, true, 50_000, 50_000);
+        $plan = new StatementPlan([new TablePlan('feed', 'ref', 'k')], 50_000, 50_000);
 
         self::assertSame([], $this->rules()->violations(ScenarioKind::Request, 'Some::origin', $plan));
     }

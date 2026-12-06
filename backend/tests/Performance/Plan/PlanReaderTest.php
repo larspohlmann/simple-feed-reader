@@ -19,12 +19,10 @@ final class PlanReaderTest extends TestCase
         ));
         self::assertSame('IDX_A3C664D3A76ED395', $plan->tables[0]->key);
         self::assertSame('idx_entry_feed_root', $plan->tables[1]->key);
-        self::assertSame(['feed_id', 'parent_id'], $plan->tables[1]->usedKeyParts);
         self::assertSame('ref', $plan->tables[1]->accessType);
-        self::assertSame(46, $plan->tables[1]->rowsExaminedPerScan);
         self::assertSame('PRIMARY', $plan->tables[2]->key);
-        self::assertFalse($plan->usingTemporaryTable);
-        self::assertFalse($plan->usingFilesort);
+        self::assertNull($plan->temporaryTableInputRows);
+        self::assertNull($plan->filesortInputRows);
     }
 
     /** @return iterable<string, array{string, list<string>}> */
@@ -52,7 +50,7 @@ final class PlanReaderTest extends TestCase
 
     public function testItFindsFilesortInTheOrderingOperation(): void
     {
-        self::assertTrue(PlanFixtures::plan('entry-list-page')->usingFilesort);
+        self::assertNotNull(PlanFixtures::plan('entry-list-page')->filesortInputRows);
     }
 
     public function testItReadsTheTablesOfADeleteWithASubquery(): void
@@ -95,7 +93,6 @@ final class PlanReaderTest extends TestCase
 
         self::assertSame('ALL', $plan->tables[0]->accessType);
         self::assertNull($plan->tables[0]->key);
-        self::assertSame(153517, $plan->tables[0]->rowsExaminedPerScan);
     }
 
     public function testAnInsertTargetIsNotAReadTable(): void
@@ -153,47 +150,47 @@ final class PlanReaderTest extends TestCase
     {
         $plan = PlanFixtures::plan('entry-list-page');
 
-        self::assertSame(76758, $plan->largestFilesortInputRows);
-        self::assertSame(0, $plan->largestTemporaryTableInputRows);
+        self::assertSame(76758, $plan->filesortInputRows);
+        self::assertNull($plan->temporaryTableInputRows);
     }
 
     public function testItReadsTheRowsGoingIntoAFilesortAndATemporaryTableOfTheSameOperation(): void
     {
         $plan = PlanFixtures::plan('liked-list');
 
-        self::assertSame(24862, $plan->largestFilesortInputRows);
-        self::assertSame(24862, $plan->largestTemporaryTableInputRows);
+        self::assertSame(24862, $plan->filesortInputRows);
+        self::assertSame(24862, $plan->temporaryTableInputRows);
     }
 
     public function testItReadsTheRowsGoingIntoATemporaryTableWithoutAFilesort(): void
     {
         $plan = PlanFixtures::plan('viewed-story-ids');
 
-        self::assertSame(0, $plan->largestFilesortInputRows);
-        self::assertSame(1, $plan->largestTemporaryTableInputRows);
+        self::assertNull($plan->filesortInputRows);
+        self::assertSame(1, $plan->temporaryTableInputRows);
     }
 
     public function testItKeepsTheLargestInputOfSeveralSortingOperations(): void
     {
         $plan = PlanFixtures::plan('saved-search-members-all');
 
-        self::assertSame(101, $plan->largestFilesortInputRows);
-        self::assertSame(101, $plan->largestTemporaryTableInputRows);
+        self::assertSame(101, $plan->filesortInputRows);
+        self::assertSame(101, $plan->temporaryTableInputRows);
     }
 
     public function testASubqueryBeneathTheSortDoesNotCountAsItsInput(): void
     {
         $plan = PlanFixtures::plan('labels-by-entry-ids');
 
-        self::assertSame(13, $plan->largestFilesortInputRows);
+        self::assertSame(13, $plan->filesortInputRows);
     }
 
     public function testAPlanWithoutASortReadsNoSortInput(): void
     {
         $plan = PlanFixtures::plan('full-scan');
 
-        self::assertSame(0, $plan->largestFilesortInputRows);
-        self::assertSame(0, $plan->largestTemporaryTableInputRows);
+        self::assertNull($plan->filesortInputRows);
+        self::assertNull($plan->temporaryTableInputRows);
     }
 
     public function testItDerivesTheInputThroughAWrapperLastInTheJoin(): void
@@ -210,7 +207,7 @@ final class PlanReaderTest extends TestCase
 
         $plan = (new PlanReader())->parsePlan($json, 'SELECT 1');
 
-        self::assertSame(42, $plan->largestFilesortInputRows);
+        self::assertSame(42, $plan->filesortInputRows);
     }
 
     public function testAFlaggedOperationWithNoDerivableInputIsUnknown(): void
@@ -222,8 +219,8 @@ final class PlanReaderTest extends TestCase
 
         $plan = (new PlanReader())->parsePlan($json, 'SELECT 1');
 
-        self::assertSame(StatementPlan::UNKNOWN_INPUT_ROWS, $plan->largestFilesortInputRows);
-        self::assertSame(0, $plan->largestTemporaryTableInputRows);
+        self::assertSame(StatementPlan::UNKNOWN_INPUT_ROWS, $plan->filesortInputRows);
+        self::assertNull($plan->temporaryTableInputRows);
     }
 
     public function testAnUnknownInputIsNotHiddenByALargerKnownOne(): void
@@ -236,7 +233,7 @@ final class PlanReaderTest extends TestCase
 
         $plan = (new PlanReader())->parsePlan($json, 'SELECT 1');
 
-        self::assertSame(StatementPlan::UNKNOWN_INPUT_ROWS, $plan->largestFilesortInputRows);
+        self::assertSame(StatementPlan::UNKNOWN_INPUT_ROWS, $plan->filesortInputRows);
     }
 
     public function testItRejectsOutputThatIsNotJson(): void
