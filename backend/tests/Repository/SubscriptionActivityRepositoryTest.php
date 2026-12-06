@@ -112,8 +112,9 @@ final class SubscriptionActivityRepositoryTest extends DbTestCase
         $this->subscribe($this->user('one@example.com'), $feed, '2026-10-01 00:00:00');
         $this->subscribe($this->user('two@example.com'), $feed, '2026-10-01 00:00:00');
         $this->arrival($feed, 'before-bound', '2026-10-09 23:59:59');
-        $this->arrival($feed, 'at-bound', '2026-10-10 00:00:00');
+        $atBound = $this->arrival($feed, 'at-bound', '2026-10-10 00:00:00');
         $this->arrival($feed, 'late-evening', '2026-10-10 23:59:59');
+        $this->arrival($feed, 'reply', '2026-10-10 12:00:00')->setParent($atBound);
         $this->arrival($feed, 'next-day', '2026-10-11 00:00:00');
         $this->arrival($other, 'elsewhere', '2026-10-10 12:00:00');
         $this->entityManager->flush();
