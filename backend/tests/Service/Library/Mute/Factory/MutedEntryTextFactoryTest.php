@@ -55,9 +55,7 @@ final class MutedEntryTextFactoryTest extends TestCase
     /** @param list<string> $categoryLabels */
     private function buildFor(MutedTermKind $kind, string $needle, array $categoryLabels = []): MutedEntryTextModel
     {
-        $factory = new MutedEntryTextFactory(AuthorHandlesWiring::build());
-
-        return $factory->buildForTerms(
+        return new MutedEntryTextFactory(AuthorHandlesWiring::build())->buildForTerms(
             new MatchableEntryModel(1, 'Big Storm', '<p>Some body</p>', null, null),
             [new MutedTermModel(1, 1, $kind, $needle)],
             $categoryLabels,
