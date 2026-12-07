@@ -50,18 +50,15 @@ assert_choice() {
   [ "${got}" = "${want}" ] || fail "current_redis_choice: want '${want}', got '${got}'"
 }
 
-ask_redis_with() {
-  local default=$1
-  shift
-  printf '%s\n' "$@" > "${queue}"
-  configure_redis "${default}" > /dev/null 2>&1
-}
-
 ask_redis_output() {
   local default=$1
   shift
   printf '%s\n' "$@" > "${queue}"
   configure_redis "${default}" 2>&1
+}
+
+ask_redis_with() {
+  ask_redis_output "$@" > /dev/null 2>&1
 }
 
 # --- 1. a fresh install defaults to on when return is pressed ---------------
@@ -132,14 +129,14 @@ line_of() { printf '%s\n' "${prompted}" | grep -nF -- "$1" | head -n 1 | cut -d:
 [ "$(line_of 'Run Redis?')" -lt "$(line_of 'Experimental: list caching')" ] || fail 'the warning must come after Run Redis?'
 [ "$(line_of 'Experimental: list caching')" -lt "$(line_of 'Enable Redis?')" ] || fail 'the warning must come before Enable Redis?'
 
-# shellcheck disable=SC2329 # called by lib.sh
-can_prompt() { return 1; }
-headless=$(configure_redis 'y' 2>&1)
+headless=$(
+  # shellcheck disable=SC2329 # called by lib.sh
+  can_prompt() { return 1; }
+  configure_redis 'y' 2>&1
+)
 case "${headless}" in
   *Experimental*) fail 'a headless run must print no warning' ;;
 esac
-# shellcheck disable=SC2329 # called by lib.sh
-can_prompt() { return 0; }
 
 # --- 7. the profile list ----------------------------------------------------
 printf 'DATABASE_URL=\nREDIS_ENABLED=1\n' > "${ENV_PROD_FILE}"
