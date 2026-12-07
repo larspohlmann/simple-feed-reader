@@ -150,6 +150,9 @@
     "conflict": {
         "symfony/symfony": "*"
     },
+    "suggest": {
+        "ext-redis": "Caches list views when REDIS_URL is set"
+    },
     "extra": {
         "symfony": {
             "allow-contrib": false,

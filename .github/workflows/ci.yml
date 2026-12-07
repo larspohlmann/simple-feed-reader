@@ -131,6 +131,15 @@ jobs:
           --innodb-doublewrite=OFF
           > "$RUNNER_TEMP/mysql-start.log" 2>&1 &
 
+      - name: Start Valkey
+        if: matrix.database == 'mysql'
+        working-directory: ${{ github.workspace }}
+        run: >-
+          docker run --detach --name valkey
+          --publish 6379:6379
+          valkey/valkey:8
+          > "$RUNNER_TEMP/valkey-start.log" 2>&1 &
+
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-backend
@@ -145,6 +154,7 @@ jobs:
           if [ "${{ matrix.database }}" = "mysql" ]; then
             echo 'DATABASE_URL=mysql://root:root@127.0.0.1:3306/feedreader_test?serverVersion=8.4&charset=utf8mb4' >> "$GITHUB_ENV"
             echo 'MIGRATION_DATABASE_URL=mysql://root:root@127.0.0.1:3306/feedreader_migrations?serverVersion=8.4&charset=utf8mb4' >> "$GITHUB_ENV"
+            echo 'REDIS_URL=redis://127.0.0.1:6379' >> "$GITHUB_ENV"
           else
             echo 'MIGRATION_DATABASE_URL=sqlite:///%kernel.project_dir%/var/migration-check.db' >> "$GITHUB_ENV"
           fi

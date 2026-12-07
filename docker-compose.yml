@@ -55,6 +55,7 @@ services:
       MAILER_FALLBACK_DSN: "smtp://mailpit:1025"
       MAILER_FORCE_FALLBACK: "${MAILER_FORCE_FALLBACK:-0}"
       MEILISEARCH_URL: "http://meilisearch:7700"
+      REDIS_URL: "redis://redis:6379"
       MEILISEARCH_KEY: "dev-master-key-not-a-secret"
       GRAFANA_LOKI_PUSH_URL: "http://loki:3100/loki/api/v1/push"
       GRAFANA_URL: "http://localhost:3000"
@@ -131,6 +132,7 @@ services:
       MAILER_FALLBACK_DSN: "smtp://mailpit:1025"
       MAILER_FORCE_FALLBACK: "${MAILER_FORCE_FALLBACK:-0}"
       MEILISEARCH_URL: "http://meilisearch:7700"
+      REDIS_URL: "redis://redis:6379"
       MEILISEARCH_KEY: "dev-master-key-not-a-secret"
       GRAFANA_LOKI_PUSH_URL: "http://loki:3100/loki/api/v1/push"
       GRAFANA_URL: "http://localhost:3000"
@@ -172,6 +174,13 @@ services:
     ports:
       # Dashboard and API; internal traffic uses the compose network.
       - "127.0.0.1:7700:7700"
+
+  # The list-view cache, always on in dev like meilisearch. No depends_on, no volume, no published
+  # port: the app runs without it, and a restart empties it.
+  redis:
+    image: valkey/valkey:8
+    restart: unless-stopped
+    command: ["valkey-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
 
   # Log store, always on in dev (like meilisearch): the app pushes its JSON logs
   # here and Grafana reads them. No depends_on — the app fails open if Loki is
