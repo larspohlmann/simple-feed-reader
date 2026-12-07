@@ -11,7 +11,7 @@ import type {
 import type { TrackDetails } from '../../src/app/reader/audio/audio-track';
 import { NO_YOUR_STREAM_TALLY } from '../../src/app/reader/sidebar-totals';
 import type { EntryDetailResponse } from '../../src/app/reader/state/completed-entry';
-import { ENTRY_STATE_KEYS } from '../../src/app/reader/entry-state.models';
+import { pickEntryState } from '../../src/app/reader/state/entry-state';
 import { anEntry } from '../../src/testing/entry-testing';
 import { aSubscription } from '../../src/testing/subscription-testing';
 import { stubAuthToken } from './auth';
@@ -217,8 +217,7 @@ export async function stubEntryStates(page: Page, entries: readonly EntryDto[]):
       const { ids } = route.request().postDataJSON() as { ids: number[] };
       const states = ids.flatMap((id) => {
         const entry = known.get(id);
-        if (entry === undefined) return [];
-        return [{ id, ...Object.fromEntries(ENTRY_STATE_KEYS.map((key) => [key, entry[key]])) }];
+        return entry === undefined ? [] : [pickEntryState(entry)];
       });
       await route.fulfill({ json: { states } });
     },
