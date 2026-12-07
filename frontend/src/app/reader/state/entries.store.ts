@@ -15,6 +15,7 @@ import { MatchedWords } from './matched-words';
 import { EntryRowCache, StateActOutcome } from './entry-row-cache';
 import { HeldItem } from './held-item';
 import { EntryStatesLoader } from './entry-states-loader';
+import { ChangedSince } from './local-state-changes';
 import { parseProblem } from '../../core/problem';
 
 /** `StateActOutcome` for a caller the list's banner already tells what failed. */
@@ -80,7 +81,9 @@ export class EntriesStore {
     this.listRequest?.unsubscribe();
     this.listRequest = this.api.entries(query).subscribe({
       next: (page) => {
-        this.keep(this.cachedWithState(page.items), this.unlisted());
+        const held = this.rows.cached(page.items);
+        this.keep(held, this.unlisted());
+        this.states.refresh(held.flatMap((item) => item.ids));
         this.nextCursor.set(page.nextCursor);
         this.searchMatches.replaceWith(page);
         this.loading.set(false);
@@ -160,8 +163,8 @@ export class EntriesStore {
     return held?.id === id ? held : null;
   }
 
-  holdUnlisted(entry: EntryDto): void {
-    const held = this.rows.cachedDetail(listRowOf(entry));
+  holdUnlisted(entry: EntryDto, changedSince: ChangedSince): void {
+    const held = this.rows.cachedDetail(listRowOf(entry), changedSince);
     this.keep(this.heldItems(), held);
     this.states.load(held.ids);
   }
@@ -232,7 +235,6 @@ export class EntriesStore {
     this.failure.clear();
   }
 
-  /** The page's items cached, their per-user state asked for once they show (#2779). */
   private cachedWithState(items: readonly ListItem[]): HeldItem[] {
     const held = this.rows.cached(items);
     this.states.load(held.flatMap((item) => item.ids));

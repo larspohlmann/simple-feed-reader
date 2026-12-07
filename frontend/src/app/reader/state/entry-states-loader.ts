@@ -24,17 +24,26 @@ export class EntryStatesLoader {
   }
 
   load(ids: readonly number[]): void {
-    const unloaded = [...new Set(ids)].filter(
-      (id) => !this.asking.has(id) && this.rows.entry(id)?.stateLoaded === false,
-    );
-    for (let start = 0; start < unloaded.length; start += MAX_IDS) {
-      this.ask(unloaded.slice(start, start + MAX_IDS));
+    this.askInChunks(ids.filter((id) => this.rows.entry(id)?.stateLoaded === false));
+  }
+
+  /** `load` for a list loaded afresh: rows already loaded are asked again too, and keep showing what they have
+   *  until the answer lands. */
+  refresh(ids: readonly number[]): void {
+    this.askInChunks(ids.filter((id) => this.rows.entry(id) !== null));
+  }
+
+  private askInChunks(ids: readonly number[]): void {
+    const unasked = [...new Set(ids)].filter((id) => !this.asking.has(id));
+    for (let start = 0; start < unasked.length; start += MAX_IDS) {
+      this.ask(unasked.slice(start, start + MAX_IDS));
     }
   }
 
   private ask(ids: number[]): void {
     const identity = this.identity;
     const current = () => identity === this.identity;
+    const changedSince = this.rows.changesSince(ids);
     ids.forEach((id) => this.asking.add(id));
     defer(() => this.api.entryStates(ids))
       .pipe(
@@ -45,7 +54,7 @@ export class EntryStatesLoader {
       )
       .subscribe({
         next: (states) => {
-          if (current()) this.rows.adoptStates(states, ids);
+          if (current()) this.rows.adoptStates(states, ids, changedSince);
         },
         error: () => {
           if (current()) this.rows.settleStates(ids);

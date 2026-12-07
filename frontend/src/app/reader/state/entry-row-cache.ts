@@ -7,13 +7,7 @@ import { onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
 import { SocialPostApi, VoteAnswer } from '../social-post-api';
 import { VoteValue } from '../vote-pill/vote';
-import {
-  EntryDto,
-  EntryListRowDto,
-  EntryStateDto,
-  EntryStateKey,
-  EntryStatePatch,
-} from '../models';
+import { EntryDto, EntryListRowDto, EntryStateDto, EntryStatePatch } from '../models';
 import { LabelPill, toLabelPill } from '../labels/labels.models';
 import { CompletedEntryDto, withCompleted } from './completed-entry';
 import { InFlightPatches, RowPatch, valuesBefore } from './in-flight-patches';
@@ -33,6 +27,7 @@ import { HeldItem, heldItem } from './held-item';
 import { pickEntryState, withAdoptedState, withHeldState } from './entry-state';
 import { ListItem } from './list-item';
 import { collectCopyIds, collectIdsWithCopies, findCopies } from './item-copies';
+import { ChangedSince, LocalStateChanges, UNCHANGED } from './local-state-changes';
 
 /** What the caller of a row change hears: each attempt that goes on the wire (a dropped one never does), a retry's
  *  included; its save; and why it failed, once the row is rolled back. */
@@ -67,11 +62,13 @@ export class EntryRowCache {
   private readonly holds = new Map<object, ReadonlySet<number>>();
   private readonly inFlight = new InFlightPatches();
   private readonly labelsInFlight = new InFlightLabelChanges();
+  private readonly localChanges = new LocalStateChanges();
 
   constructor() {
     onIdentityChange(() => {
       this.inFlight.clear();
       this.labelsInFlight.clear();
+      this.localChanges.clear();
     });
   }
 
@@ -84,24 +81,30 @@ export class EntryRowCache {
 
   /** `cached` for `GET /api/entries/{id}`, whose entry carries its own state; its copies' state is left to the
    *  state call. */
-  cachedDetail(entry: EntryDto): HeldItem<EntryDto> {
+  cachedDetail(entry: EntryDto, changedSince: ChangedSince): HeldItem<EntryDto> {
     const [held] = this.cached([entry]);
-    this.adoptStates([pickEntryState(entry)], [entry.id]);
+    this.adoptStates([pickEntryState(entry)], [entry.id], changedSince);
     return held;
   }
 
-  /** Lays the answered state over each requested row, but never over a field whose change is on the wire. A
-   *  requested row the answer leaves out is loaded with what it has. */
-  adoptStates(states: readonly EntryStateDto[], requested: readonly number[]): void {
-    const answered = new Map(states.map((state) => [state.id, state]));
-    this.patch(requested, (entry) =>
-      withAdoptedState(entry, answered.get(entry.id), (key) =>
-        this.isStateOnTheWire(entry.id, key),
-      ),
-    );
+  /** For a state request about to go out: which of `ids` a local change has overtaken by the time it answers. */
+  changesSince(ids: readonly number[]): ChangedSince {
+    return this.localChanges.since(ids);
   }
 
-  /** Gives up on the rows' state: they show what they have. */
+  /** Lays the answered state over each requested row, but never over a field whose change is on the wire, nor over a
+   *  row changed here since the request went out. A requested row the answer leaves out is loaded with what it has. */
+  adoptStates(states: readonly EntryStateDto[], ids: readonly number[], since = UNCHANGED): void {
+    const answered = new Map(states.map((state) => [state.id, state]));
+    this.patch(ids, (entry) => {
+      const state = since(entry.id) ? undefined : answered.get(entry.id);
+      const labelsPending = this.labelsInFlight.isPending(entry.id);
+      return withAdoptedState(entry, state, (key) =>
+        key === 'labels' ? labelsPending : this.inFlight.onTheWire(entry.id, key),
+      );
+    });
+  }
+
   settleStates(ids: readonly number[]): void {
     this.patch(ids, (entry) => (entry.stateLoaded ? entry : { ...entry, stateLoaded: true }));
   }
@@ -201,7 +204,7 @@ export class EntryRowCache {
   }
 
   adoptPostHomeUrl(entryId: number, homeUrl: string): void {
-    this.patch(collectIdsWithCopies(this.records, [entryId]), (entry) =>
+    this.patchLocally(collectIdsWithCopies(this.records, [entryId]), (entry) =>
       entry.social && entry.social.homeUrl !== homeUrl
         ? { ...entry, social: { ...entry.social, homeUrl } }
         : entry,
@@ -234,7 +237,7 @@ export class EntryRowCache {
 
   /** Reflects a share the server already recorded, as for a repost; no request. */
   markSharedLocally(id: number): void {
-    this.patch([id], (entry) => (entry.isShared ? entry : { ...entry, isShared: true }));
+    this.patchLocally([id], (entry) => (entry.isShared ? entry : { ...entry, isShared: true }));
   }
 
   /** Shows a label edited on the server with its new name, colour and icon on every row; no request. */
@@ -268,16 +271,11 @@ export class EntryRowCache {
     outcome.onStarted?.();
     return subscribeUntilSettled(this.optimistic(entry, act.patch, act.request()), {
       next: (answer) => {
-        this.patch(collectCopyIds(this.records, entry), (row) => act.adopt(row, answer));
+        this.patchLocally(collectCopyIds(this.records, entry), (row) => act.adopt(row, answer));
         outcome.onSaved?.();
       },
       error: (error: HttpErrorResponse) => outcome.onFailed(parseProblem(error)),
     });
-  }
-
-  private isStateOnTheWire(entryId: number, key: EntryStateKey): boolean {
-    if (key === 'labels') return this.labelsInFlight.isPending(entryId);
-    return this.inFlight.onTheWire(entryId, key);
   }
 
   private dropUnlessHeld(id: number): void {
@@ -308,7 +306,7 @@ export class EntryRowCache {
     adopt: (entry: EntryDto) => EntryDto,
   ): void {
     for (const id of collectIdsWithCopies(this.records, [entryId])) {
-      if (!this.inFlight.onTheWire(id, field)) this.patch([id], adopt);
+      if (!this.inFlight.onTheWire(id, field)) this.patchLocally([id], adopt);
     }
   }
 
@@ -322,13 +320,13 @@ export class EntryRowCache {
     const befores = changes.map((change) => valuesBefore(change.entry, change.patch));
     const releases = changes.map((change) => this.inFlight.add(change.entry.id, change.patch));
     changes.forEach((change) =>
-      this.patch([change.entry.id], (row) => ({ ...row, ...change.patch })),
+      this.patchLocally([change.entry.id], (row) => ({ ...row, ...change.patch })),
     );
     return request$.pipe(
       tap({
         error: () =>
           changes.forEach((change, index) =>
-            this.patch([change.entry.id], (row) => ({ ...row, ...befores[index] })),
+            this.patchLocally([change.entry.id], (row) => ({ ...row, ...befores[index] })),
           ),
       }),
       finalize(() => releases.forEach((release) => release())),
@@ -337,18 +335,20 @@ export class EntryRowCache {
 
   private changeLabel(change: LabelChange, request$: Observable<unknown>): Observable<unknown> {
     const release = this.labelsInFlight.add(change);
-    this.patch([change.entryId], (row) => withLabelChange(row, change));
+    this.patchLocally([change.entryId], (row) => withLabelChange(row, change));
     return request$.pipe(
       tap({
         error: () =>
-          this.patch([change.entryId], (row) => withLabelChange(row, reversedLabelChange(change))),
+          this.patchLocally([change.entryId], (row) =>
+            withLabelChange(row, reversedLabelChange(change)),
+          ),
       }),
       finalize(release),
     );
   }
 
   private patchLabelled(labelId: number, change: (labels: LabelPill[]) => LabelPill[]): void {
-    this.patch(this.records.keys(), (entry) =>
+    this.patchLocally(this.records.keys(), (entry) =>
       entry.labels.some((label) => label.id === labelId)
         ? { ...entry, labels: change(entry.labels) }
         : entry,
@@ -358,5 +358,13 @@ export class EntryRowCache {
   /** An entry keeps its identity when `patch` hands it back, so nothing derived from it recomputes. */
   private patch(ids: Iterable<number>, patch: (entry: EntryDto) => EntryDto): void {
     for (const id of new Set(ids)) this.records.get(id)?.update(patch);
+  }
+
+  /** `patch` for a change made here to what a state answer carries; a change it makes is counted. */
+  private patchLocally(ids: Iterable<number>, patch: (entry: EntryDto) => EntryDto): void {
+    for (const id of new Set(ids)) {
+      const record = this.records.get(id);
+      if (record) this.localChanges.write(id, record, patch);
+    }
   }
 }

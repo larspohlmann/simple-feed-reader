@@ -1403,6 +1403,7 @@ describe('ReaderShellComponent', () => {
         ctrl
           .expectOne((request) => request.url === 'https://api.test/api/entries/saved-searches/9')
           .flush({ entries: [{ ...entry, isHidden: true, isViewed: true }], nextCursor: null });
+        answerStates(entry);
         fixture.detectChanges();
 
         // A saved search is not a direct search, so it never opens the search
@@ -1440,6 +1441,7 @@ describe('ReaderShellComponent', () => {
       ctrl
         .match((request) => request.url === 'https://api.test/api/entries/search')
         .forEach((testRequest) => testRequest.flush({ entries: [entry], nextCursor: null }));
+      answerStates(entry);
       fixture.detectChanges();
       expect(fixture.componentInstance.splitView()).toBe(false);
       expect(fixture.nativeElement.querySelector('app-sidebar input').value).toBe('angular');

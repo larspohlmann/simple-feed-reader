@@ -7,6 +7,7 @@ import { SocialPostApi } from '../social-post-api';
 import { EntryDto } from '../models';
 import { EntryRowCache } from './entry-row-cache';
 import { pickEntryState } from './entry-state';
+import { UNCHANGED } from './local-state-changes';
 
 describe('EntryRowCache', () => {
   let readerApi: { updateState: jest.Mock };
@@ -596,6 +597,44 @@ describe('EntryRowCache', () => {
       expect(readShownEntry(3).stateLoaded).toBe(false);
     });
 
+    it('a state answer that left before a settled favourite does not undo it', () => {
+      cacheRows(anEntry({ id: 1 }), anEntry({ id: 2 }));
+      const changedSince = cache.changesSince([1, 2]);
+
+      cache.saveState(1, { isFavorite: true }, { onFailed: jest.fn() });
+      cache.adoptStates(
+        [anEntryState({ id: 1, isFavorite: false }), anEntryState({ id: 2, isKept: true })],
+        [1, 2],
+        changedSince,
+      );
+
+      expect(readShownEntry(1)).toEqual(
+        expect.objectContaining({ isFavorite: true, stateLoaded: true }),
+      );
+      expect(readShownEntry(2).isKept).toBe(true);
+    });
+
+    it('a state answer that left before a local share does not undo it', () => {
+      cacheRows(anEntry({ id: 1 }));
+      const changedSince = cache.changesSince([1]);
+
+      cache.markSharedLocally(1);
+      cache.adoptStates([anEntryState({ id: 1, isShared: false })], [1], changedSince);
+
+      expect(readShownEntry(1).isShared).toBe(true);
+    });
+
+    it('a state answer that left before a like mirrored onto a copy does not undo it', () => {
+      cacheRows(buildCopy(1, 7), buildCopy(2, 7));
+      cache.adoptStates([pickEntryState(buildCopy(1, 7)), pickEntryState(buildCopy(2, 7))], [1, 2]);
+      const changedSince = cache.changesSince([2]);
+
+      cache.setLiked(readShownEntry(1), true, { onFailed: jest.fn() });
+      cache.adoptStates([pickEntryState(buildCopy(2, 7))], [2], changedSince);
+
+      expect(readShownEntry(2).social?.isLiked).toBe(true);
+    });
+
     it('settleStates marks rows loaded with what they have', () => {
       cacheRows(anEntry({ id: 1 }), anEntry({ id: 2 }));
 
@@ -608,7 +647,7 @@ describe('EntryRowCache', () => {
     });
 
     it('a detail answer writes its own state, loaded', () => {
-      const held = cache.cachedDetail(anEntry({ id: 1, isFavorite: true }));
+      const held = cache.cachedDetail(anEntry({ id: 1, isFavorite: true }), UNCHANGED);
       cache.hold(held, new Set(held.ids));
 
       expect(readShownEntry(1)).toEqual(
@@ -619,6 +658,7 @@ describe('EntryRowCache', () => {
     it('a detail answer leaves its copies to the state call', () => {
       const held = cache.cachedDetail(
         anEntry({ id: 1, duplicates: [anEntry({ id: 2, isFavorite: true })] }),
+        UNCHANGED,
       );
       cache.hold(held, new Set(held.ids));
 

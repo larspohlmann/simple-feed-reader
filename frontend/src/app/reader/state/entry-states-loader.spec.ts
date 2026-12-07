@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { anEntry, anEntryState } from '../../../testing/entry-testing';
 import { TokenStore } from '../../core/auth/token.store';
 import { EntryStateDto } from '../models';
@@ -11,7 +11,7 @@ import { EntryStatesLoader } from './entry-states-loader';
 
 describe('EntryStatesLoader', () => {
   let answers: Subject<EntryStateDto[]>[];
-  let readerApi: { entryStates: jest.Mock };
+  let readerApi: { entryStates: jest.Mock; updateState: jest.Mock };
   let rows: EntryRowCache;
   let loader: EntryStatesLoader;
   let tokens: TokenStore;
@@ -32,6 +32,7 @@ describe('EntryStatesLoader', () => {
         answers.push(answer);
         return answer;
       }),
+      updateState: jest.fn(() => of({ state: { isDeleted: false } })),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -91,6 +92,44 @@ describe('EntryStatesLoader', () => {
     answers[0].complete();
 
     expect(adopt).not.toHaveBeenCalled();
+  });
+
+  it('drops a failure that lands after an identity change', () => {
+    holdRows(1);
+    loader.load([1]);
+    const settle = jest.spyOn(rows, 'settleStates');
+
+    tokens.set('account-b.jwt');
+    TestBed.tick();
+    answers[0].error(new HttpErrorResponse({ status: 500 }));
+    answers[1]?.error(new HttpErrorResponse({ status: 500 }));
+
+    expect(settle).not.toHaveBeenCalled();
+  });
+
+  it('an answer that left before a favourite settled does not undo it', () => {
+    holdRows(1);
+    loader.load([1]);
+
+    rows.saveState(1, { isFavorite: true }, { onFailed: jest.fn() });
+    answers[0].next([anEntryState({ id: 1, isFavorite: false })]);
+    answers[0].complete();
+
+    expect(rows.entry(1)).toEqual(expect.objectContaining({ isFavorite: true, stateLoaded: true }));
+  });
+
+  it('refresh asks again for rows already loaded, which stay loaded meanwhile', () => {
+    holdRows(1, 2);
+    rows.adoptStates([anEntryState({ id: 1, likeCount: 3 })], [1]);
+
+    loader.refresh([1, 2]);
+    loader.refresh([1, 2]);
+
+    expect(readerApi.entryStates.mock.calls).toEqual([[[1, 2]]]);
+    expect(rows.entry(1)).toEqual(expect.objectContaining({ likeCount: 3, stateLoaded: true }));
+    answers[0].next([anEntryState({ id: 1, likeCount: 5 })]);
+    answers[0].complete();
+    expect(rows.entry(1)).toEqual(expect.objectContaining({ likeCount: 5, stateLoaded: true }));
   });
 
   it('a late page-1 answer does not touch page-2 rows', () => {

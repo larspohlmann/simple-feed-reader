@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ReaderApi } from '../reader-api';
 import { EntryBodyService } from '../article/content/entry-body.service';
 import { EntriesStore } from '../state/entries.store';
+import { EntryRowCache } from '../state/entry-row-cache';
 import { ListPreferences } from '../list/list-preferences.service';
 import { selectionFromRoute } from '../query/reader-matcher';
 import { sameSelection, trendingWindowOf } from '../query/query';
@@ -21,6 +22,7 @@ export class ReaderRouteState {
   private readonly router = inject(Router);
   private readonly api = inject(ReaderApi);
   private readonly bodyService = inject(EntryBodyService);
+  private readonly rows = inject(EntryRowCache);
   private readonly routeEntries = inject(EntriesStore);
   private readonly cover = inject(ListCover);
   /** The rows of the list on screen, which an article opens from (#2329). */
@@ -118,11 +120,12 @@ export class ReaderRouteState {
     }
     if (entries.entry(id)) return;
     entries.releaseUnlisted();
+    const changedSince = this.rows.changesSince([id]);
     this.api.entry(id).subscribe({
       // Id-guarded: a slow answer for an abandoned deep link must not replace the entry now open.
       next: (response) => {
         if (this.entryId() !== id) return;
-        entries.holdUnlisted(response.entry);
+        entries.holdUnlisted(response.entry, changedSince);
         this.bodyService.seed(response.entry.id, response.entry);
       },
     });

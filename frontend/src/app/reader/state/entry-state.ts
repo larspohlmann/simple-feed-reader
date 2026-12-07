@@ -9,7 +9,6 @@ import {
 type StateFields = Omit<EntryStateDto, 'id'>;
 type HeldState = StateFields & Pick<EntryDto, 'stateLoaded'>;
 
-/** What a row shows before its state call answers: nothing marked, nothing counted. */
 const NEUTRAL_STATE: HeldState = {
   isFavorite: false,
   isKept: false,
@@ -39,7 +38,6 @@ function pickHeldState(entry: EntryDto): HeldState {
   return { ...stateFields(entry), stateLoaded: entry.stateLoaded };
 }
 
-/** A row's list fields alone, whatever state its sender put on it. */
 function stripEntryState(row: EntryListRowDto): EntryListRowDto {
   const fields: Partial<EntryDto> = { ...row };
   for (const key of ENTRY_STATE_KEYS) delete fields[key];
