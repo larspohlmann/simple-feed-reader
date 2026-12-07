@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Unit test for the installer's Redis question in lib.sh (#2777), on the
-# harness of configure-grafana.test.sh. Unlike Grafana and the updater, the
-# answer is tri-state: REDIS_ENABLED is 1 (on), 0 (declined) or absent
-# (undecided), so an update can tell "never asked" from "said no".
+# The installer's tri-state Redis question in lib.sh (#2777).
 
 _dir=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 # shellcheck source=scripts/lib.sh

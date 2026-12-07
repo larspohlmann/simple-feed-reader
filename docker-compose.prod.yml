@@ -66,8 +66,7 @@ x-app-environment: &app-environment
   GRAFANA_LOKI_USERNAME: ${GRAFANA_LOKI_USERNAME:-}
   GRAFANA_LOKI_TOKEN: ${GRAFANA_LOKI_TOKEN:-}
   GRAFANA_URL: ${GRAFANA_URL:-}
-  # Empty means no Redis: the app never requires it. `:-` for the same reason
-  # as MEILISEARCH_URL above.
+  # Empty means no Redis: the app never requires it.
   REDIS_URL: ${REDIS_URL:-}
   REDIS_ENABLED: ${REDIS_ENABLED:-}
   GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}

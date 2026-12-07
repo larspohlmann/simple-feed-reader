@@ -175,8 +175,6 @@ services:
       # Dashboard and API; internal traffic uses the compose network.
       - "127.0.0.1:7700:7700"
 
-  # The list-view cache, always on in dev like meilisearch. No depends_on, no volume, no published
-  # port: the app runs without it, and a restart empties it.
   redis:
     image: valkey/valkey:8
     restart: unless-stopped

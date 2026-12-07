@@ -1914,9 +1914,6 @@ use_grafana() {
   say '.env.prod (GRAFANA_ADMIN_PASSWORD).'
 }
 
-# Ask whether to run the Redis cache container. Same opt-in shape as
-# configure_grafana: the caller's default is applied outright without a
-# terminal, so a headless run still leaves .env.prod complete.
 configure_redis() {
   local default=$1 choice
   if ! can_prompt; then
@@ -1957,7 +1954,6 @@ use_no_redis() {
   say 'No Redis cache.'
 }
 
-# Bigger installs (MySQL packages serve several users) get a bigger cache.
 use_redis() {
   local maxmemory=64mb
   if prod_uses_bundled_mysql; then
