@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.7] - 2026-12-07
+
 ### Highlights
 
 This release adds a setting to skip the Mark all read confirmation and speeds up lists and saved searches.
@@ -22,6 +24,16 @@ everything above as read too.
 unread counts load much faster on large databases. On MySQL 8.0, saved
 search lists, their sidebar counts and marking them read take a
 fraction of the time.
+
+## What's Changed
+* fix(#2766): the reader keeps an image that shares the repeated title's block by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2767
+* Saved searches: membership reads skip idx_entry_feed_root on MySQL 8.0 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2770
+* feat(#2768): let a reader turn off the mark-read confirmation by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2771
+* perf(#2772): sqlite partial idx_entry_parent and fresh statistics after migrations by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2773
+* docs(#2774): v1.11.7 highlights by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2775
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.6...v1.11.7
 
 ## [v1.11.6] - 2026-12-07
 
