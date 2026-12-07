@@ -24,7 +24,7 @@ final class MarkReadScenarioTest extends PerfTestCase
 {
     private const int MARKED_ENTRY_COUNT = 50;
 
-    private const string MEMBERSHIP_FILTERED_IDS = 'SavedSearchEntryRepository::readMembershipFilteredIds';
+    private const string UNREAD_MEMBERS_UP_TO = 'SavedSearchEntryRepository::unreadMemberIdsUpTo';
 
     public function testMarkAllItemsRead(): void
     {
@@ -90,8 +90,8 @@ final class MarkReadScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             fn () => $service->mark($user, new \DateTimeImmutable()),
-            new PlanPin(self::MEMBERSHIP_FILTERED_IDS, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
-            new PlanPin(self::MEMBERSHIP_FILTERED_IDS, 'entry', 'PRIMARY'),
+            new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
+            new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'entry', 'PRIMARY'),
         );
     }
 
@@ -104,8 +104,8 @@ final class MarkReadScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             fn () => $service->markOne($user, $savedSearchId, new \DateTimeImmutable()),
-            new PlanPin(self::MEMBERSHIP_FILTERED_IDS, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
-            new PlanPin(self::MEMBERSHIP_FILTERED_IDS, 'entry', 'PRIMARY'),
+            new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
+            new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'entry', 'PRIMARY'),
         );
     }
 

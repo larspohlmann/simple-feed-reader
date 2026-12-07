@@ -114,6 +114,16 @@ final readonly class EntryProjection
         /** @var list<array{id: int}> $rows */
         $rows = $queryBuilder->getQuery()->getScalarResult();
 
+        return $this->toIds($rows);
+    }
+
+    /**
+     * @param list<array{id: int}> $rows
+     *
+     * @return list<int>
+     */
+    public function toIds(array $rows): array
+    {
         return array_map(static fn (array $row): int => (int) $row['id'], $rows);
     }
 

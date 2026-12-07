@@ -158,7 +158,10 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
             ->setParameter('until', $until);
         $this->restrictToMembers($qb, $savedSearchIds, $userId);
 
-        return $this->readMembershipFilteredIds($qb);
+        /** @var list<array{id: int}> $rows */
+        $rows = $this->buildMembershipFilteredQuery($qb)->getScalarResult();
+
+        return $this->projection->toIds($rows);
     }
 
     /**
@@ -174,7 +177,10 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
             ->setParameter('since', $since);
         $this->restrictToMembers($qb, [$savedSearchId], $userId);
 
-        return $this->readMembershipFilteredIds($this->projection->newestFirst($qb));
+        /** @var list<array{id: int}> $rows */
+        $rows = $this->buildMembershipFilteredQuery($this->projection->newestFirst($qb))->getScalarResult();
+
+        return $this->projection->toIds($rows);
     }
 
     /**
@@ -218,15 +224,6 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
         }
 
         return $byEntry;
-    }
-
-    /** @return list<int> */
-    private function readMembershipFilteredIds(QueryBuilder $qb): array
-    {
-        /** @var list<array{id: int}> $rows */
-        $rows = $this->buildMembershipFilteredQuery($qb)->getScalarResult();
-
-        return array_map(static fn (array $row): int => (int) $row['id'], $rows);
     }
 
     /** @return Query<mixed, mixed> */
