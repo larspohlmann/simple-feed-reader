@@ -55,6 +55,8 @@ opened view and order, for at most 40 views. A content write anywhere marks ever
 worker rebuilds at most 20 readers a tick, so with N active readers above 20 each is refreshed about every N/20
 minutes. A reader's own write `SCAN`s the Redis keyspace in batches of 1000 to find their pages, one round trip per
 batch, so its cost grows with every key the instance's Redis holds.
+With Redis configured, each request that reads or writes the cache reads the instance-settings row once (memoised
+for the request), so the switch takes effect without a restart.
 
 ## Clearing it
 
