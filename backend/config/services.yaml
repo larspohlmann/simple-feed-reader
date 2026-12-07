@@ -59,6 +59,8 @@ services:
             # A name-matched bind on purpose: every service that asks for a $userAgent talks to a publisher and must
             # send outbound_user_agent.
             string $userAgent: '%outbound_user_agent%'
+            string $redisUrl: '%env(REDIS_URL)%'
+            string $redisEnabled: '%env(REDIS_ENABLED)%'
 
     # A plain application interface gets no tag from autoconfigure, so an #[AutowireIterator] over it collects
     # nothing, silently. Each collected interface below is tagged here.
