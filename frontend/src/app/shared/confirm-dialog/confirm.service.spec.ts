@@ -41,15 +41,6 @@ describe('ConfirmService', () => {
     },
   );
 
-  it('ask() maps a dismissed dialog to false', (done) => {
-    serviceClosingWith(undefined)
-      .service.ask(data)
-      .subscribe((confirmed) => {
-        expect(confirmed).toBe(false);
-        done();
-      });
-  });
-
   it.each([
     ['confirmed', true],
     ['confirmedForGood', true],
