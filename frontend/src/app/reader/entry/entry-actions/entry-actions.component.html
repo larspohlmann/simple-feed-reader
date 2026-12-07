@@ -1,10 +1,5 @@
 @if (like() === 'first') {
-  <app-entry-like
-    [entry]="entry()"
-    [size]="size()"
-    countSide="start"
-    [busy]="!entry().stateLoaded"
-  />
+  <app-entry-like [entry]="entry()" [size]="size()" countSide="start" />
 }
 @if (audio() && entryAudio.track()) {
   @if (entryAudio.duration(); as duration) {
@@ -57,7 +52,7 @@
   <app-icon name="star" [size]="size()" [fill]="entry().isFavorite" />
 </button>
 @if (like() === 'after-favorite') {
-  <app-entry-like [entry]="entry()" [size]="size()" [busy]="!entry().stateLoaded" />
+  <app-entry-like [entry]="entry()" [size]="size()" />
 }
 <button
   type="button"
@@ -124,9 +119,7 @@
     [attr.aria-expanded]="labelPicker.isOpenAt(labelTrigger)"
     [attr.aria-label]="'reader.labels.menu' | transloco"
     [attr.title]="'reader.labels.menu' | transloco"
-    [class.busy]="!entry().stateLoaded"
-    [disabled]="!entry().stateLoaded"
-    [attr.aria-busy]="!entry().stateLoaded || null"
+    [appBusy]="!entry().stateLoaded"
     [class.on]="entry().labels.length > 0"
     (click)="$event.stopPropagation(); labelPicker.open(entry(), labelTrigger, actions)"
     (keydown.enter)="$event.stopPropagation()"

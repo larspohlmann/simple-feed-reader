@@ -30,8 +30,6 @@ export class EntryLikeComponent {
   readonly entry = input.required<EntryDto>();
   readonly size = input<Extract<IconSize, 'sm' | 'md'>>('sm');
   readonly countSide = input<'start' | 'end'>('end');
-  /** True while the entry's state has not loaded: the like is dimmed and inert, no pending dots. */
-  readonly busy = input(false);
   private readonly subscriptions = inject(SubscriptionRows);
   private readonly network = computed(() => entryNetwork(this.entry(), this.subscriptions));
   /** A Lemmy vote still to come may stand alone; a network like that never came is not kept here instead (#2779). */
@@ -42,7 +40,7 @@ export class EntryLikeComponent {
     const network = this.network();
     return network !== null && network !== 'lemmy' && this.entry().social === null;
   });
-  protected readonly inert = computed(() => this.busy() || this.awaitsNetworkLike());
+  protected readonly inert = computed(() => !this.entry().stateLoaded || this.awaitsNetworkLike());
   protected readonly likeKey = computed(() => {
     const toggle = this.toggle();
     return toggle === null ? null : formatLikeKey(toggle.isLiked, toggle.target);

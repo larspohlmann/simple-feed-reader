@@ -1,3 +1,4 @@
+@use '../../theme/busy';
 @use '../../theme/glass-rim';
 @use '../../theme/icon-lead';
 
@@ -63,11 +64,7 @@ button.arrow:disabled {
 }
 
 .pill.busy {
-  opacity: 0.35;
-
-  button.arrow > * {
-    pointer-events: none;
-  }
+  @include busy.dimmed('button.arrow > *');
 }
 
 @media (hover: hover) {

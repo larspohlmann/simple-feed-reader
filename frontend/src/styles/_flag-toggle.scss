@@ -1,3 +1,5 @@
+@use '../app/theme/busy';
+
 // Every entry-state toggle, one language: muted and hollow off, accent and filled on (#1152).
 button.flag-toggle {
   color: var(--text-muted);
@@ -14,10 +16,7 @@ button.flag-toggle.on {
 }
 
 button.flag-toggle.busy {
-  opacity: 0.35;
   cursor: default;
 
-  > * {
-    pointer-events: none;
-  }
+  @include busy.dimmed;
 }

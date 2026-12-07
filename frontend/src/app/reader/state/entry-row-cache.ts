@@ -359,8 +359,8 @@ export class EntryRowCache {
     );
   }
 
-  /** Every write but a list row's and a state answer's: a change to the per-user state is counted as made here. An entry keeps its
-   *  identity when `patch` hands it back, so nothing derived from it recomputes. */
+  /** Every write but a list row's and a state answer's: a change to the per-user state is counted as made here.
+   *  An entry keeps its identity when `patch` hands it back, so nothing derived from it recomputes. */
   private patch(ids: Iterable<number>, patch: (entry: EntryDto) => EntryDto): void {
     for (const id of new Set(ids)) {
       const record = this.records.get(id);

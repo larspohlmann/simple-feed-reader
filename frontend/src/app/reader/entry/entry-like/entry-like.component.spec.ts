@@ -91,11 +91,9 @@ describe('EntryLikeComponent', () => {
     expect(button(element).getAttribute('aria-label')).toBe('Like');
   });
 
-  it('busy disables the like button', () => {
-    const fixture = mount({ social: null, myVote: null });
-    fixture.componentRef.setInput('busy', true);
-    fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+  it('an entry whose state has not loaded disables the like button', () => {
+    const element = mount({ social: null, myVote: null, stateLoaded: false })
+      .nativeElement as HTMLElement;
 
     expect(button(element).disabled).toBe(true);
     expect(button(element).getAttribute('aria-busy')).toBe('true');

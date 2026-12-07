@@ -1697,7 +1697,9 @@ know the shape of what is coming.
 **Controls whose state loads after the row** (favorite, keep, label, like, vote;
 #2779): dimmed (`opacity: 0.35`, the `.ib:disabled` idiom), `disabled` and
 `aria-busy="true"` until the state lands; no pulse, no pending dots. A toggle takes
-`[appFlagToggleBusy]`, the like and the vote pill take `[busy]`.
+`[appFlagToggleBusy]`, the label button `[appBusy]` (`BusyDirective`, which the
+toggle composes), the vote pill `[busy]`; the like reads its entry's `stateLoaded`.
+The dimming is the `busy.dimmed` mixin in `src/app/theme/_busy.scss`.
 
 ---
 

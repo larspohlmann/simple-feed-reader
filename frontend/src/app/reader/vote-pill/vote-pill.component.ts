@@ -24,7 +24,6 @@ export class VotePillComponent {
   readonly myVote = input<VoteValue | null>(null);
   /** Casts the vote; the tapped arrow shows the pending dots until what it returns settles. */
   readonly vote = input<((to: VoteValue) => Observable<unknown>) | null>(null);
-  /** True while the post's score and vote have not loaded: the arrows are dimmed and inert, no pending dots. */
   readonly busy = input(false);
   protected readonly voting = new PendingAction<'up' | 'down'>();
 
