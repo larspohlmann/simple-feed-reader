@@ -911,6 +911,7 @@ carry_over_renamed_env_vars() {
 carry_over_ipv4_only_bind_address() {
   if [ "$(env_prod_get WEB_BIND_ADDRESS)" = '0.0.0.0' ]; then
     env_prod_set WEB_BIND_ADDRESS ''
+    say 'WEB_BIND_ADDRESS was 0.0.0.0: the web ports now publish on IPv6 as well as IPv4.'
   fi
 }
 

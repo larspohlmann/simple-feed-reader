@@ -225,8 +225,9 @@ follows is what it writes, and how to do it by hand.
   `.env.prod.example`), so leaving it at 443 collides with the proxy.
   `PUBLIC_URL` stays the origin users type, without the loopback port. Leave
   `WEB_BIND_ADDRESS` empty if the proxy runs on another machine; empty publishes on IPv4
-  and IPv6. By hand,
-  write those four values into `.env.prod` yourself. Example Caddyfile:
+  and IPv6. To publish on IPv4 only, set the host's IPv4 address explicitly (`0.0.0.0` is
+  rewritten to empty on every start). By hand, write those four values into `.env.prod`
+  yourself. Example Caddyfile:
 
   ```
   reader.example.org {
