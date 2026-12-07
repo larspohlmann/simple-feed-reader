@@ -124,7 +124,6 @@ bash "${updater}/run.sh" 00000000000000ab
 [ "$(status_field phase)" = succeeded ] || fail 'a zero update.sh succeeds the run'
 [ "$(status_field exitCode)" = 0 ] || fail 'a succeeded run records exit code 0'
 
-
 for script in update prod-start; do
   # shellcheck disable=SC2016 # the stub expands its own variables
   printf '#!/usr/bin/env bash\nprintf "%%s decision=%%s\\n" "%s" "${SFR_REDIS_DECISION-unset}" >> "${STUB_RAN}"\n' "${script}" > "${work}/repo/scripts/${script}.sh"
@@ -152,7 +151,13 @@ run_with '{"id":"00000000000000ab","kind":"configure; rm -rf /","redis":"$(touch
 [ "$(cat "${STUB_RAN}")" = 'update decision=unset' ] || fail 'hostile kind and redis values are ignored'
 [ ! -e pwned ] && [ ! -e "${work}/pwned" ] && [ ! -e "${outbox}/pwned" ] || fail 'a redis value is never executed'
 run_with '{"id":"00000000000000ab","kind":"configure","redis":"ADD"}'
-[ "$(cat "${STUB_RAN}")" = 'prod-start decision=unset' ] || fail 'only the literal add/decline pass'
+[ "$(cat "${STUB_RAN}")" = 'update decision=unset' ] || fail 'only the literal add/decline pass'
+for recorded in 1 0; do
+  printf 'DATABASE_URL=\nREDIS_ENABLED=%s\n' "${recorded}" > "${work}/repo/.env.prod"
+  run_with '{"id":"00000000000000ab","kind":"configure","redis":"add"}'
+  [ "$(cat "${STUB_RAN}")" = 'update decision=add' ] || fail "a configure request on a recorded REDIS_ENABLED=${recorded} runs update.sh"
+done
+rm "${work}/repo/.env.prod"
 
 # shellcheck disable=SC2016 # the id must reach the watcher unexpanded
 for bad_id in '$(touch pwned)' 0123456789abcde 0123456789abcdef0 0123456789ABCDEF; do

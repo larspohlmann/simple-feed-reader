@@ -17,7 +17,7 @@ case "${redis}" in
 esac
 
 script=update.sh
-if [ "${kind}" = configure ]; then
+if [ "${kind}" = configure ] && [ -n "${SFR_REDIS_DECISION-}" ] && ! grep -q '^REDIS_ENABLED=' "${SFR_REPO_ROOT}/.env.prod" 2>/dev/null; then
   script=prod-start.sh
 fi
 

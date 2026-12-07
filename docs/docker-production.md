@@ -412,7 +412,8 @@ checkbox while it is undecided. A decline is remembered (`REDIS_ENABLED=0`),
 so nothing asks again; `./scripts/prod-configure.sh` changes it at any time.
 
 The updater does the same job as `./scripts/update.sh`, with the same access to Docker, and the app can only ask it
-for the latest release; [security.md](security.md#self-update-updater) has the details.
+for the latest release or, once, to make an undecided Redis choice (add or decline), which restarts the stack once;
+a recorded choice cannot be changed from the app; [security.md](security.md#self-update-updater) has the details.
 
 Maintainers: the state files in `docker/updater/` are read across versions (an
 old run writes what a new watcher and backend read), so fields are only ever

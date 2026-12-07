@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2329 # the can_prompt stubs are called by lib.sh
 set -euo pipefail
 
 # Unit test for the installer's Redis question in lib.sh (#2777), on the
@@ -29,6 +28,7 @@ prompt_with_default() {
   printf '%s' "${answer:-${default}}"
 }
 
+# shellcheck disable=SC2329 # called by lib.sh
 can_prompt() { return 0; }
 
 assert_env() {
@@ -104,11 +104,13 @@ ask_redis_with 'y' n
 redis_choice_recorded || fail 'a no must be recorded'
 
 # --- 6. without a terminal the default is applied ---------------------------
+# shellcheck disable=SC2329 # called by lib.sh
 can_prompt() { return 1; }
 printf 'DATABASE_URL=\n' > "${ENV_PROD_FILE}"
 configure_redis 'y' > /dev/null 2>&1
 assert_env REDIS_ENABLED 1
 prod_uses_redis || fail 'a headless default of yes must enable redis'
+# shellcheck disable=SC2329 # called by lib.sh
 can_prompt() { return 0; }
 
 # --- 7. the profile list ----------------------------------------------------
@@ -128,25 +130,32 @@ printf 'DATABASE_URL=sqlite:///x.db\nREDIS_ENABLED=1\n' > "${ENV_PROD_FILE}"
 assert_profiles 'redis'
 
 # --- 8. offer_redis_if_undecided --------------------------------------------
-offer_with() {
-  (unset SFR_REDIS_DECISION; "$@"; offer_redis_if_undecided) > /dev/null 2>&1
+offer_undecided() {
+  (unset SFR_REDIS_DECISION; offer_redis_if_undecided) > /dev/null 2>&1
 }
 can_prompt() { return 1; }
 printf 'DATABASE_URL=\n' > "${ENV_PROD_FILE}"
-offer_with true
+offer_undecided
 if grep -q '^REDIS_ENABLED' "${ENV_PROD_FILE}"; then
   fail 'a headless offer on an undecided install must record nothing'
 fi
 printf 'DATABASE_URL=\nREDIS_ENABLED=1\n' > "${ENV_PROD_FILE}"
 SFR_REDIS_DECISION=decline offer_redis_if_undecided > /dev/null 2>&1
+assert_env REDIS_ENABLED 1
+printf 'DATABASE_URL=\n' > "${ENV_PROD_FILE}"
+SFR_REDIS_DECISION=decline offer_redis_if_undecided > /dev/null 2>&1
 assert_env REDIS_ENABLED 0
+printf 'DATABASE_URL=\nREDIS_ENABLED=0\n' > "${ENV_PROD_FILE}"
+SFR_REDIS_DECISION=add offer_redis_if_undecided > /dev/null 2>&1
+assert_env REDIS_ENABLED 0
+printf 'DATABASE_URL=\n' > "${ENV_PROD_FILE}"
 SFR_REDIS_DECISION=add offer_redis_if_undecided > /dev/null 2>&1
 assert_env REDIS_ENABLED 1
 printf 'DATABASE_URL=\nREDIS_ENABLED=0\n' > "${ENV_PROD_FILE}"
-offer_with true
+offer_undecided
 assert_env REDIS_ENABLED 0
 can_prompt() { return 0; }
-offer_with true
+offer_undecided
 assert_env REDIS_ENABLED 0
 printf 'DATABASE_URL=\n' > "${ENV_PROD_FILE}"
 printf '\n' > "${queue}"

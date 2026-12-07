@@ -659,10 +659,13 @@ redis_choice_recorded() {
   grep -qE '^REDIS_ENABLED=' "${ENV_PROD_FILE}" 2>/dev/null
 }
 
-# SFR_REDIS_DECISION (add|decline) is the answer an admin gave in the app;
-# without it, only a terminal asks, and a headless run records nothing so
-# Settings -> About can still offer it.
+# SFR_REDIS_DECISION (add|decline) is the answer an admin gave in the app and
+# counts only while undecided; without it, only a terminal asks, and a headless
+# run records nothing so Settings -> About can still offer it.
 offer_redis_if_undecided() {
+  if redis_choice_recorded; then
+    return 0
+  fi
   case "${SFR_REDIS_DECISION-}" in
     add)
       use_redis
@@ -673,7 +676,7 @@ offer_redis_if_undecided() {
       return 0
       ;;
   esac
-  if redis_choice_recorded || ! can_prompt; then
+  if ! can_prompt; then
     return 0
   fi
   configure_redis 'y'
@@ -1949,7 +1952,7 @@ use_no_redis() {
   say 'No Redis cache.'
 }
 
-# MySQL's own buffers leave a bundled-MySQL host more room than a SQLite one.
+# Bigger installs (MySQL packages serve several users) get a bigger cache.
 use_redis() {
   local maxmemory=64mb
   if prod_uses_bundled_mysql; then
