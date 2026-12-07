@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Doctrine;
 
 use App\Doctrine\EntryParentIndex;
+use App\Repository\PlannerStatisticsRepository;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
@@ -68,11 +69,10 @@ final class EntryParentIndexTest extends TestCase
         self::assertSame('CREATE INDEX idx_entry_parent ON entry (parent_id)', $this->readIndexSql());
     }
 
-    /** As the app samples (PlannerStatisticsRepository): at this limit the plain index looks selective for NULL. */
+    /** As the app samples: with the plain index, these statistics rate it selective for thread roots. */
     private function analyze(): void
     {
-        $this->connection->executeStatement('PRAGMA analysis_limit = 400');
-        $this->connection->executeStatement('ANALYZE');
+        new PlannerStatisticsRepository($this->connection)->refresh();
     }
 
     /** @param list<string> $statements */
