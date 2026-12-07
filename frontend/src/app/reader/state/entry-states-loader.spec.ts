@@ -60,7 +60,7 @@ describe('EntryStatesLoader', () => {
 
   it('asks nothing for rows already loaded', () => {
     holdRows(1, 2);
-    rows.settleStates([1]);
+    rows.adoptStates([], [1], rows.changesSince([1]));
 
     loader.load([1, 2]);
 
@@ -72,12 +72,12 @@ describe('EntryStatesLoader', () => {
       throwError(() => new HttpErrorResponse({ status: 500 })),
     );
     holdRows(1, 2);
-    const settle = jest.spyOn(rows, 'settleStates');
+    const adopt = jest.spyOn(rows, 'adoptStates');
 
     loader.load([1, 2]);
 
     expect(readerApi.entryStates).toHaveBeenCalledTimes(2);
-    expect(settle).toHaveBeenCalledWith([1, 2]);
+    expect(adopt).toHaveBeenCalledWith([], [1, 2], expect.any(Function));
     expect(rows.entry(1)?.stateLoaded).toBe(true);
   });
 
@@ -97,14 +97,14 @@ describe('EntryStatesLoader', () => {
   it('drops a failure that lands after an identity change', () => {
     holdRows(1);
     loader.load([1]);
-    const settle = jest.spyOn(rows, 'settleStates');
+    const adopt = jest.spyOn(rows, 'adoptStates');
 
     tokens.set('account-b.jwt');
     TestBed.tick();
     answers[0].error(new HttpErrorResponse({ status: 500 }));
     answers[1]?.error(new HttpErrorResponse({ status: 500 }));
 
-    expect(settle).not.toHaveBeenCalled();
+    expect(adopt).not.toHaveBeenCalled();
   });
 
   it('an answer that left before a favourite settled does not undo it', () => {
@@ -120,7 +120,7 @@ describe('EntryStatesLoader', () => {
 
   it('refresh asks again for rows already loaded, which stay loaded meanwhile', () => {
     holdRows(1, 2);
-    rows.adoptStates([anEntryState({ id: 1, likeCount: 3 })], [1]);
+    rows.adoptStates([anEntryState({ id: 1, likeCount: 3 })], [1], rows.changesSince([1]));
 
     loader.refresh([1, 2]);
     loader.refresh([1, 2]);

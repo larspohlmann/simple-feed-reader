@@ -1,17 +1,15 @@
 import { WritableSignal } from '@angular/core';
-import { EntryDto } from '../models';
+import { ENTRY_STATE_KEYS, EntryDto } from '../models';
 
 /** Whether an entry's per-user state changed here since a state request went out. */
 export type ChangedSince = (entryId: number) => boolean;
-
-export const UNCHANGED: ChangedSince = () => false;
 
 /** Every local change to an entry's per-user state, counted, so a state answer that left before one cannot undo it
  *  once its own request has settled and left the in-flight ledgers (#2779). */
 export class LocalStateChanges {
   private readonly counts = new Map<number, number>();
 
-  /** Writes `patch` into the entry's `record`, counting it when it changes the entry. */
+  /** Writes `patch` into the entry's `record`, counting it when it changes a per-user state field. */
   write(
     entryId: number,
     record: WritableSignal<EntryDto>,
@@ -20,7 +18,9 @@ export class LocalStateChanges {
     const before = record();
     const after = patch(before);
     if (after === before) return;
-    this.counts.set(entryId, this.read(entryId) + 1);
+    if (ENTRY_STATE_KEYS.some((key) => after[key] !== before[key])) {
+      this.counts.set(entryId, this.read(entryId) + 1);
+    }
     record.set(after);
   }
 

@@ -12,10 +12,9 @@ import { StoryRef } from '../trending/trending.models';
 import { RetryableFailure } from './retryable-failure';
 import { LandedList } from './landed-list';
 import { MatchedWords } from './matched-words';
-import { EntryRowCache, StateActOutcome } from './entry-row-cache';
+import { DetailStateAdopter, EntryRowCache, StateActOutcome } from './entry-row-cache';
 import { HeldItem } from './held-item';
 import { EntryStatesLoader } from './entry-states-loader';
-import { ChangedSince } from './local-state-changes';
 import { parseProblem } from '../../core/problem';
 
 /** `StateActOutcome` for a caller the list's banner already tells what failed. */
@@ -163,8 +162,8 @@ export class EntriesStore {
     return held?.id === id ? held : null;
   }
 
-  holdUnlisted(entry: EntryDto, changedSince: ChangedSince): void {
-    const held = this.rows.cachedDetail(listRowOf(entry), changedSince);
+  holdUnlisted(entry: EntryDto, adoptState: DetailStateAdopter): void {
+    const held = this.rows.cachedDetail(listRowOf(entry), adoptState);
     this.keep(this.heldItems(), held);
     this.states.load(held.ids);
   }

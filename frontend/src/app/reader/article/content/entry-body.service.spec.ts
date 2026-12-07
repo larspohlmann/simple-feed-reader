@@ -5,28 +5,27 @@ import { API_BASE_URL } from '../../../core/api';
 import { TokenStore } from '../../../core/auth/token.store';
 import { EntryRowCache } from '../../state/entry-row-cache';
 import { EntryBodyService } from './entry-body.service';
-import { anEntry, anEntryState } from '../../../../testing/entry-testing';
+import { anEntry } from '../../../../testing/entry-testing';
 
 describe('EntryBodyService', () => {
-  const changedSince = () => false;
   let store: EntryBodyService;
   let ctrl: HttpTestingController;
   let tokens: TokenStore;
   let mergeCompleted: jest.Mock;
-  let adoptStates: jest.Mock;
-  let changesSince: jest.Mock;
+  let adoptState: jest.Mock;
+  let detailStateAdopter: jest.Mock;
 
   beforeEach(() => {
     localStorage.clear();
     mergeCompleted = jest.fn();
-    adoptStates = jest.fn();
-    changesSince = jest.fn(() => changedSince);
+    adoptState = jest.fn();
+    detailStateAdopter = jest.fn(() => adoptState);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: EntryRowCache, useValue: { mergeCompleted, adoptStates, changesSince } },
+        { provide: EntryRowCache, useValue: { mergeCompleted, detailStateAdopter } },
       ],
     });
     tokens = TestBed.inject(TokenStore);
@@ -249,20 +248,14 @@ describe('EntryBodyService', () => {
     it('lays the state the detail carries over its row, unless changed since it was asked (#2779)', async () => {
       store.body(1);
       await settle();
-      ctrl.expectOne('https://api.test/api/entries/1').flush({
-        entry: anEntry({ id: 1, isKept: true, savedSearches: [] }),
-        completed: { id: 1 },
-      });
+      const request = ctrl.expectOne('https://api.test/api/entries/1');
+      expect(detailStateAdopter).toHaveBeenCalledWith(1);
+      expect(adoptState).not.toHaveBeenCalled();
+      const entry = anEntry({ id: 1, isKept: true, savedSearches: [] });
 
-      expect(changesSince).toHaveBeenCalledWith([1]);
-      expect(changesSince.mock.invocationCallOrder[0]).toBeLessThan(
-        adoptStates.mock.invocationCallOrder[0],
-      );
-      expect(adoptStates).toHaveBeenCalledWith(
-        [anEntryState({ id: 1, isKept: true })],
-        [1],
-        changedSince,
-      );
+      request.flush({ entry, completed: { id: 1 } });
+
+      expect(adoptState).toHaveBeenCalledWith(entry);
     });
 
     it('fetches nothing for a body nobody has loaded', async () => {

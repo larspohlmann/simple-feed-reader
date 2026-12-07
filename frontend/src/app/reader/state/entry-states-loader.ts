@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { defer, finalize, retry } from 'rxjs';
 import { onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
+import { EntryDto } from '../models';
 import { EntryRowCache } from './entry-row-cache';
 
 /** The most ids `POST /api/entries/state` takes: a page of 100 with its duplicates and folded shares. */
@@ -13,51 +14,48 @@ const MAX_IDS = 300;
 export class EntryStatesLoader {
   private readonly api = inject(ReaderApi);
   private readonly rows = inject(EntryRowCache);
-  private readonly asking = new Set<number>();
-  private identity = 0;
+  private asking = new Set<number>();
 
   constructor() {
-    onIdentityChange(() => {
-      this.identity += 1;
-      this.asking.clear();
-    });
+    onIdentityChange(() => (this.asking = new Set()));
   }
 
   load(ids: readonly number[]): void {
-    this.askInChunks(ids.filter((id) => this.rows.entry(id)?.stateLoaded === false));
+    this.askAbout(ids, (entry) => !entry.stateLoaded);
   }
 
   /** `load` for a list loaded afresh: rows already loaded are asked again too, and keep showing what they have
    *  until the answer lands. */
   refresh(ids: readonly number[]): void {
-    this.askInChunks(ids.filter((id) => this.rows.entry(id) !== null));
+    this.askAbout(ids, () => true);
   }
 
-  private askInChunks(ids: readonly number[]): void {
-    const unasked = [...new Set(ids)].filter((id) => !this.asking.has(id));
+  private askAbout(ids: readonly number[], wanted: (entry: EntryDto) => boolean): void {
+    const unasked = [...new Set(ids)].filter((id) => {
+      const entry = this.rows.entry(id);
+      return entry !== null && wanted(entry) && !this.asking.has(id);
+    });
     for (let start = 0; start < unasked.length; start += MAX_IDS) {
       this.ask(unasked.slice(start, start + MAX_IDS));
     }
   }
 
+  /** An answer for an identity since left behind lands in its own `asking` set, never in the rows. */
   private ask(ids: number[]): void {
-    const identity = this.identity;
-    const current = () => identity === this.identity;
+    const asking = this.asking;
     const changedSince = this.rows.changesSince(ids);
-    ids.forEach((id) => this.asking.add(id));
+    ids.forEach((id) => asking.add(id));
     defer(() => this.api.entryStates(ids))
       .pipe(
         retry(1),
-        finalize(() => {
-          if (current()) ids.forEach((id) => this.asking.delete(id));
-        }),
+        finalize(() => ids.forEach((id) => asking.delete(id))),
       )
       .subscribe({
         next: (states) => {
-          if (current()) this.rows.adoptStates(states, ids, changedSince);
+          if (asking === this.asking) this.rows.adoptStates(states, ids, changedSince);
         },
         error: () => {
-          if (current()) this.rows.settleStates(ids);
+          if (asking === this.asking) this.rows.adoptStates([], ids, changedSince);
         },
       });
   }

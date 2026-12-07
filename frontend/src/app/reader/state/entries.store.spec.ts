@@ -17,7 +17,6 @@ import { EntriesStore } from './entries.store';
 import { EntryBodyService } from '../article/content/entry-body.service';
 import { EntryRowCache } from './entry-row-cache';
 import { pickEntryState } from './entry-state';
-import { UNCHANGED } from './local-state-changes';
 import { LandedList } from './landed-list';
 import { EntryDetailDto, EntryDto } from '../models';
 import { VoteValue } from '../vote-pill/vote';
@@ -301,12 +300,10 @@ describe('EntriesStore', () => {
 
     store.setState(1, { isFavorite: true });
     ctrl.expectOne('https://api.test/api/entries/1/state').flush({ state: {} });
-    ctrl
-      .expectOne('https://api.test/api/entries/1')
-      .flush({
-        entry: { ...entry(1, { isFavorite: false }), contentHtml: '' },
-        completed: { id: 1 },
-      });
+    ctrl.expectOne('https://api.test/api/entries/1').flush({
+      entry: { ...entry(1, { isFavorite: false }), contentHtml: '' },
+      completed: { id: 1 },
+    });
 
     expect(store.entries()[0].isFavorite).toBe(true);
   });
@@ -912,7 +909,7 @@ describe('EntriesStore', () => {
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [entry(1)], nextCursor: null });
-      store.holdUnlisted(entry(9, { pending: true }), UNCHANGED);
+      store.holdUnlisted(entry(9, { pending: true }), rows.detailStateAdopter(9));
     });
 
     it('finds it by id without showing it in the list', () => {
@@ -928,7 +925,7 @@ describe('EntriesStore', () => {
           chapters: null,
           transcript: null,
         } as EntryDetailDto,
-        UNCHANGED,
+        rows.detailStateAdopter(9),
       );
 
       expect(store.entry(9)).not.toHaveProperty('contentHtml');
@@ -936,7 +933,7 @@ describe('EntriesStore', () => {
     });
 
     it('prefers the listed row once the list holds the same entry', () => {
-      store.holdUnlisted(entry(1, { title: 'Held copy' }), UNCHANGED);
+      store.holdUnlisted(entry(1, { title: 'Held copy' }), rows.detailStateAdopter(1));
 
       expect(store.entry(1)).toBe(store.entries()[0]);
     });
@@ -968,7 +965,7 @@ describe('EntriesStore', () => {
       store.setState(9, { isFavorite: true });
       const patch = ctrl.expectOne('https://api.test/api/entries/9/state');
 
-      store.holdUnlisted(entry(9), UNCHANGED);
+      store.holdUnlisted(entry(9), rows.detailStateAdopter(9));
 
       expect(store.entry(9)?.isFavorite).toBe(true);
       patch.flush({ state: {} });
@@ -986,7 +983,7 @@ describe('EntriesStore', () => {
       store.releaseUnlisted();
       expect(store.entry(9)).toBeNull();
 
-      store.holdUnlisted(entry(9), UNCHANGED);
+      store.holdUnlisted(entry(9), rows.detailStateAdopter(9));
       tokens.clear();
       TestBed.tick();
       expect(store.entry(9)).toBeNull();

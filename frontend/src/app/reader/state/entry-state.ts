@@ -31,32 +31,51 @@ export function pickEntryState(entry: EntryDto): EntryStateDto {
 /** `row` with the state its cached record `held` last had, `stateLoaded` included, or neutral and unloaded when
  *  nothing holds it yet: a reload keeps what the row showed (#2779). */
 export function withHeldState(row: EntryListRowDto, held: EntryDto | undefined): EntryDto {
-  return { ...stripEntryState(row), ...(held ? pickHeldState(held) : NEUTRAL_STATE) };
+  const state = held ? { ...stateFields(held), stateLoaded: held.stateLoaded } : NEUTRAL_STATE;
+  return { ...row, ...state };
 }
 
-function pickHeldState(entry: EntryDto): HeldState {
-  return { ...stateFields(entry), stateLoaded: entry.stateLoaded };
-}
-
-function stripEntryState(row: EntryListRowDto): EntryListRowDto {
-  const fields: Partial<EntryDto> = { ...row };
-  for (const key of ENTRY_STATE_KEYS) delete fields[key];
-  delete fields.stateLoaded;
-  return fields as EntryListRowDto;
-}
-
-/** `entry` loaded, with `state` laid over each field not on the wire; with no `state`, its fields as they are. */
+/** `entry` loaded, with `state` laid over each field not on the wire; with no `state`, its fields as they are.
+ *  A loaded `entry` the answer leaves unchanged is handed back as it is. */
 export function withAdoptedState(
   entry: EntryDto,
   state: EntryStateDto | undefined,
   isOnTheWire: (key: EntryStateKey) => boolean,
 ): EntryDto {
+  const keys = ENTRY_STATE_KEYS.filter((key) => !isOnTheWire(key));
+  const unchanged = state === undefined || keys.every((key) => isSameStateField(key, entry, state));
+  if (entry.stateLoaded && unchanged) return entry;
   const adopted: EntryDto = { ...entry, stateLoaded: true };
   if (state === undefined) return adopted;
-  for (const key of ENTRY_STATE_KEYS) {
-    if (!isOnTheWire(key)) Object.assign(adopted, { [key]: state[key] });
-  }
+  for (const key of keys) Object.assign(adopted, { [key]: state[key] });
   return adopted;
+}
+
+function isSameStateField(key: EntryStateKey, entry: EntryDto, state: EntryStateDto): boolean {
+  switch (key) {
+    case 'savedSearches':
+    case 'labels':
+      return hasSameIds(entry[key], state[key]);
+    case 'social':
+      return isShallowEqual(entry.social, state.social);
+    default:
+      return entry[key] === state[key];
+  }
+}
+
+function hasSameIds(
+  left: readonly { id: number }[] | undefined,
+  right: readonly { id: number }[] | undefined,
+): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  return left.length === right.length && left.every((item, index) => item.id === right[index].id);
+}
+
+function isShallowEqual<T extends object>(left: T | null, right: T | null): boolean {
+  if (left === right) return true;
+  if (left === null || right === null) return false;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]) as Set<keyof T>;
+  return [...keys].every((key) => left[key] === right[key]);
 }
 
 function stateFields(entry: EntryDto): StateFields {

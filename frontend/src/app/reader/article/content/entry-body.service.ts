@@ -2,7 +2,6 @@ import { Injectable, Signal, WritableSignal, inject, signal } from '@angular/cor
 import { Subscription, asapScheduler, finalize, subscribeOn } from 'rxjs';
 import { onIdentityChange } from '../../../core/auth/session-identity';
 import { EntryRowCache } from '../../state/entry-row-cache';
-import { pickEntryState } from '../../state/entry-state';
 import { ReaderApi } from '../../reader-api';
 import { ChapterDto, EntryDetailDto, TranscriptDto } from '../../models';
 
@@ -108,7 +107,7 @@ export class EntryBodyService {
 
   private fetch(id: number, state: WritableSignal<EntryBodyState>): void {
     this.cancel(state);
-    const changedSince = this.rows.changesSince([id]);
+    const adoptState = this.rows.detailStateAdopter(id);
     const request = this.api
       .entry(id)
       .pipe(
@@ -119,7 +118,7 @@ export class EntryBodyService {
         next: (response) => {
           state.set(okBody(response.entry));
           this.rows.mergeCompleted([response.completed]);
-          this.rows.adoptStates([pickEntryState(response.entry)], [id], changedSince);
+          adoptState(response.entry);
         },
         error: () => {
           if (state().status !== 'ok') state.set({ status: 'error' });

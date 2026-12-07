@@ -120,12 +120,12 @@ export class ReaderRouteState {
     }
     if (entries.entry(id)) return;
     entries.releaseUnlisted();
-    const changedSince = this.rows.changesSince([id]);
+    const adoptState = this.rows.detailStateAdopter(id);
     this.api.entry(id).subscribe({
       // Id-guarded: a slow answer for an abandoned deep link must not replace the entry now open.
       next: (response) => {
         if (this.entryId() !== id) return;
-        entries.holdUnlisted(response.entry, changedSince);
+        entries.holdUnlisted(response.entry, adoptState);
         this.bodyService.seed(response.entry.id, response.entry);
       },
     });
