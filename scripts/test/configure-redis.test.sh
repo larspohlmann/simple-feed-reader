@@ -17,6 +17,7 @@ queue="${work}/answers"
 
 prompt_with_default() {
   local default=$2 answer=''
+  printf '%s\n' "$1" >&2
   if [ -s "${queue}" ]; then
     answer=$(head -n 1 "${queue}")
     tail -n +2 "${queue}" > "${queue}.rest"
@@ -27,6 +28,9 @@ prompt_with_default() {
 
 # shellcheck disable=SC2329 # called by lib.sh
 can_prompt() { return 0; }
+
+# shellcheck disable=SC2329 # called by lib.sh
+tell() { printf '%s\n' "$*"; }
 
 assert_env() {
   local key=$1 want=$2 got
@@ -51,6 +55,13 @@ ask_redis_with() {
   shift
   printf '%s\n' "$@" > "${queue}"
   configure_redis "${default}" > /dev/null 2>&1
+}
+
+ask_redis_output() {
+  local default=$1
+  shift
+  printf '%s\n' "$@" > "${queue}"
+  configure_redis "${default}" 2>&1
 }
 
 # --- 1. a fresh install defaults to on when return is pressed ---------------
@@ -107,6 +118,26 @@ printf 'DATABASE_URL=\n' > "${ENV_PROD_FILE}"
 configure_redis 'y' > /dev/null 2>&1
 assert_env REDIS_ENABLED 1
 prod_uses_redis || fail 'a headless default of yes must enable redis'
+# shellcheck disable=SC2329 # called by lib.sh
+can_prompt() { return 0; }
+
+# --- 6b. the prompt warns that list caching is experimental ----------------
+printf 'DATABASE_URL=\n' > "${ENV_PROD_FILE}"
+prompted=$(ask_redis_output 'y' '')
+warning_first="  Experimental: list caching is new. You can turn it off later in the"
+warning_second="  admin settings, without reinstalling."
+printf '%s\n' "${prompted}" | grep -qxF "${warning_first}" || fail 'the prompt must carry the first experimental line'
+printf '%s\n' "${prompted}" | grep -qxF "${warning_second}" || fail 'the prompt must carry the second experimental line'
+line_of() { printf '%s\n' "${prompted}" | grep -nF -- "$1" | head -n 1 | cut -d: -f1; }
+[ "$(line_of 'Run Redis?')" -lt "$(line_of 'Experimental: list caching')" ] || fail 'the warning must come after Run Redis?'
+[ "$(line_of 'Experimental: list caching')" -lt "$(line_of 'Enable Redis?')" ] || fail 'the warning must come before Enable Redis?'
+
+# shellcheck disable=SC2329 # called by lib.sh
+can_prompt() { return 1; }
+headless=$(configure_redis 'y' 2>&1)
+case "${headless}" in
+  *Experimental*) fail 'a headless run must print no warning' ;;
+esac
 # shellcheck disable=SC2329 # called by lib.sh
 can_prompt() { return 0; }
 
