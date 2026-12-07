@@ -6,7 +6,6 @@ namespace App\Tests\Service\Library\EntryList;
 
 use App\Entity\CanonicalItem;
 use App\Entity\Category;
-use App\Entity\Discussion;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
 use App\Entity\EntryCategory;
