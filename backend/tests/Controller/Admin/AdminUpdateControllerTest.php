@@ -165,6 +165,23 @@ final class AdminUpdateControllerTest extends ApiTestCase
         self::assertSame('update_in_progress', $this->payload($this->client)['type']);
     }
 
+    public function testConfiguringRedisAfterItWasDecidedIsAConflict(): void
+    {
+        $this->writeState('outbox/heartbeat', (string) time());
+        $previous = [$_SERVER['REDIS_ENABLED'] ?? null, $_ENV['REDIS_ENABLED'] ?? null];
+        $_SERVER['REDIS_ENABLED'] = $_ENV['REDIS_ENABLED'] = '1';
+
+        try {
+            $this->postConfiguration('{"redis":"decline"}');
+        } finally {
+            $this->restoreRedisEnabled($previous);
+        }
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('redis_already_decided', $this->payload($this->client)['type']);
+        self::assertFileDoesNotExist($this->stateDirectory . '/inbox/request.json');
+    }
+
     public function testConfiguringRedisAsANonAdminIsForbidden(): void
     {
         $this->client->request(
@@ -192,6 +209,20 @@ final class AdminUpdateControllerTest extends ApiTestCase
         $this->postAsAdmin('{}');
 
         self::assertResponseStatusCodeSame(Response::HTTP_SERVICE_UNAVAILABLE);
+    }
+
+    /**
+     * @param array{0: mixed, 1: mixed} $previous
+     */
+    private function restoreRedisEnabled(array $previous): void
+    {
+        foreach ([&$_SERVER, &$_ENV] as $index => &$environment) {
+            if (null === $previous[$index]) {
+                unset($environment['REDIS_ENABLED']);
+            } else {
+                $environment['REDIS_ENABLED'] = $previous[$index];
+            }
+        }
     }
 
     private function postConfiguration(string $body): void
