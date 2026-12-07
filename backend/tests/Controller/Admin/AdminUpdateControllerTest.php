@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Admin;
 
 use App\Controller\Admin\AdminUpdateController;
-use App\Service\Operations\Redis\RedisInstallation;
 use App\Service\Operations\SelfUpdate\SelfUpdater;
 use App\Service\Operations\Version\Model\LatestReleaseModel;
 use App\Service\Operations\Version\Model\ReleaseVersionModel;
@@ -108,7 +107,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
                 new LatestReleaseModel('v1.1.0', 'https://github.test/releases/tag/v1.1.0'),
             ),
             new MockClock('2026-10-31 10:00:00'),
-            new RedisInstallation(''),
+            '',
         );
 
         $response = (new AdminUpdateController($updater))->request($this->admin(), null);

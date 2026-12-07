@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Operations\SelfUpdate;
 
 use App\Service\Operations\Redis\Model\RedisChoice;
-use App\Service\Operations\Redis\RedisInstallation;
 use App\Service\Operations\SelfUpdate\Exception\NoUpdateAvailableException;
 use App\Service\Operations\SelfUpdate\Exception\RedisAlreadyDecidedException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateInProgressException;
@@ -28,7 +27,7 @@ final readonly class SelfUpdater
         private UpdateStateStoreInterface $state,
         private VersionReporter $versions,
         private ClockInterface $clock,
-        private RedisInstallation $redis,
+        private string $redisEnabled,
     ) {
     }
 
@@ -42,7 +41,7 @@ final readonly class SelfUpdater
             self::phase($currentRun, $pendingRequestId),
             $currentRun,
             null === $currentRun ? '' : $this->state->logTail(),
-            $this->redis->choice(),
+            RedisChoice::fromEnvironment($this->redisEnabled),
         );
     }
 
@@ -59,7 +58,7 @@ final readonly class SelfUpdater
     public function requestConfiguration(string $requestedBy, RedisDecision $redis): void
     {
         $this->requireIdleUpdater();
-        if (RedisChoice::Undecided !== $this->redis->choice()) {
+        if (RedisChoice::Undecided !== RedisChoice::fromEnvironment($this->redisEnabled)) {
             throw new RedisAlreadyDecidedException('Redis was already decided for this install.');
         }
 

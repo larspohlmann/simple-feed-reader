@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\SelfUpdate;
 
-use App\Service\Operations\Redis\RedisInstallation;
 use App\Service\Operations\SelfUpdate\Exception\NoUpdateAvailableException;
 use App\Service\Operations\SelfUpdate\Exception\RedisAlreadyDecidedException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateInProgressException;
@@ -252,7 +251,7 @@ final class SelfUpdaterTest extends TestCase
             $this->state,
             VersionReporters::reporting(new ReleaseVersionModel('v1.0.0', 'abc123', '2026-01-01T00:00:00Z'), $latest),
             new MockClock(self::NOW),
-            new RedisInstallation($redisEnabled),
+            $redisEnabled,
         );
     }
 
