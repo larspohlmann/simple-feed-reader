@@ -701,11 +701,12 @@
         "checkFailed": "Impossible de rechercher des mises à jour.",
         "upToDate": "Aucune version plus récente trouvée.",
         "lastUpdateAt": "Dernière mise à jour · {{when}}",
-        "addRedis": "Ajouter aussi Redis (listes plus rapides, 64 à 256 Mo de RAM)"
+        "addRedis": "Ajouter aussi Redis (expérimental ; listes plus rapides, 64 à 256 Mo de RAM)"
       },
       "redis": {
-        "heading": "Des listes plus rapides avec Redis",
+        "heading": "Des listes plus rapides avec Redis (expérimental)",
         "body": "Redis garde une copie de vos listes en mémoire pour qu'elles s'ouvrent plus vite. Il demande environ 64 Mo de RAM (256 Mo avec MySQL). La stack redémarre brièvement.",
+        "experimental": "Expérimental : la mise en cache des listes dans Redis est nouvelle. Vous pouvez la désactiver à tout moment dans les paramètres de l'instance.",
         "add": "Ajouter Redis",
         "decline": "Pas pour cette instance",
         "addConfirmTitle": "Ajouter Redis ?",

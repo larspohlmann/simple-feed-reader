@@ -587,6 +587,9 @@ describe('SelfUpdateComponent', () => {
   });
 
   describe('Redis', () => {
+    const EXPERIMENTAL_NOTE =
+      'Experimental: Redis list caching is new. You can turn it off any time in the instance settings.';
+
     function offer(fixture: ComponentFixture<SelfUpdateComponent>): HTMLElement | null {
       return element(fixture).querySelector('[data-testid="redis-offer"]');
     }
@@ -599,6 +602,13 @@ describe('SelfUpdateComponent', () => {
       expect(offer(fixture)?.textContent).toContain('about 64 MB of RAM (256 MB with MySQL)');
       expect(buttonLabelled(fixture, 'Add Redis')).not.toBeNull();
       expect(buttonLabelled(fixture, 'Not for this instance')).not.toBeNull();
+    });
+
+    it('the offer warns that Redis list caching is experimental', () => {
+      updateStatus.mockReturnValue(of(status('idle', { redisChoice: 'undecided' })));
+      const fixture = mount();
+
+      expect(offer(fixture)?.textContent).toContain(EXPERIMENTAL_NOTE);
     });
 
     it.each([
@@ -698,11 +708,28 @@ describe('SelfUpdateComponent', () => {
 
         expect(askWithCheckbox).toHaveBeenCalledWith(
           expect.objectContaining({
-            checkbox: { label: 'Also add Redis (faster lists, 64–256 MB RAM)', checked: true },
+            checkbox: {
+              label: 'Also add Redis (experimental; faster lists, 64–256 MB RAM)',
+              checked: true,
+            },
           }),
         );
         expect(ask).not.toHaveBeenCalled();
         expect(requestUpdate).not.toHaveBeenCalled();
+      });
+
+      it("the update dialog's Redis checkbox comes with the experimental warning", () => {
+        updateStatus.mockReturnValue(of(status('idle', { redisChoice: 'undecided' })));
+        askWithCheckbox.mockReturnValue(of('cancelled'));
+        const fixture = mount();
+
+        button(fixture)?.click();
+
+        expect(askWithCheckbox).toHaveBeenCalledWith(
+          expect.objectContaining({ message: expect.stringMatching(/\n\nExperimental: .*$/) }),
+        );
+        const [{ message }] = askWithCheckbox.mock.calls[0] as [{ message: string }];
+        expect(message.endsWith(EXPERIMENTAL_NOTE)).toBe(true);
       });
 
       it('adds Redis to the update when the box stays ticked', () => {
@@ -737,6 +764,9 @@ describe('SelfUpdateComponent', () => {
           expect(askWithCheckbox).not.toHaveBeenCalled();
           expect(ask).toHaveBeenCalledWith(
             expect.not.objectContaining({ checkbox: expect.anything() }),
+          );
+          expect(ask).toHaveBeenCalledWith(
+            expect.objectContaining({ message: expect.not.stringContaining('Experimental') }),
           );
           expect(requestUpdate).toHaveBeenCalledWith(undefined);
         },

@@ -701,11 +701,12 @@
         "checkFailed": "Die Suche nach Updates ist fehlgeschlagen.",
         "upToDate": "Kein neueres Release gefunden.",
         "lastUpdateAt": "Letztes Update · {{when}}",
-        "addRedis": "Redis ebenfalls hinzufügen (schnellere Listen, 64–256 MB RAM)"
+        "addRedis": "Redis ebenfalls hinzufügen (experimentell; schnellere Listen, 64–256 MB RAM)"
       },
       "redis": {
-        "heading": "Schnellere Listen mit Redis",
+        "heading": "Schnellere Listen mit Redis (experimentell)",
         "body": "Redis hält eine Kopie deiner Listen im Arbeitsspeicher, damit sie schneller öffnen. Es braucht etwa 64 MB RAM (256 MB mit MySQL). Der Stack wird kurz neu gestartet.",
+        "experimental": "Experimentell: Das Zwischenspeichern von Listen in Redis ist neu. Du kannst es jederzeit in den Instanzeinstellungen ausschalten.",
         "add": "Redis hinzufügen",
         "decline": "Nicht für diese Instanz",
         "addConfirmTitle": "Redis hinzufügen?",

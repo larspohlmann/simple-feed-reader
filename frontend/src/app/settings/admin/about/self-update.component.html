@@ -53,6 +53,9 @@
       <section class="redis-offer" data-testid="redis-offer">
         <h4 class="redis-offer__heading">{{ 'settings.about.redis.heading' | transloco }}</h4>
         <p class="redis-offer__body">{{ 'settings.about.redis.body' | transloco }}</p>
+        <p class="redis-offer__experimental">
+          {{ 'settings.about.redis.experimental' | transloco }}
+        </p>
         <div class="actions">
           <app-button variant="primary" [loading]="starting()" (click)="configureRedis('add')">
             {{ 'settings.about.redis.add' | transloco }}

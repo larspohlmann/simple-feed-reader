@@ -40,7 +40,8 @@
   font-weight: 600;
 }
 
-.redis-offer__body {
+.redis-offer__body,
+.redis-offer__experimental {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--text-muted);
