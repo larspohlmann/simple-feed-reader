@@ -10,7 +10,7 @@ use PHPUnit\Event\Test\PreparationStarted;
 use PHPUnit\Event\Test\PreparationStartedSubscriber;
 use Psr\Log\NullLogger;
 
-final class EmptyListCacheBeforeEachTest implements PreparationStartedSubscriber
+final class EmptyListCacheBeforeEach implements PreparationStartedSubscriber
 {
     private const int SCAN_COUNT = 1000;
 

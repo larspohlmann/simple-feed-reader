@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Service\Library\ListCache;
 
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
+use Monolog\Attribute\WithMonologChannel;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\Exception\CacheException;
 use Symfony\Component\Cache\Exception\InvalidArgumentException as CacheConnectionException;
 use Symfony\Contracts\Service\ResetInterface;
 
+#[WithMonologChannel('cache')]
 final class ListCacheConnection implements ResetInterface
 {
     public const int TTL_SECONDS = 1296000;
