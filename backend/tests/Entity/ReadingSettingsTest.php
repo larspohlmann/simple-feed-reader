@@ -26,6 +26,7 @@ final class ReadingSettingsTest extends TestCase
         self::assertSame(SidebarStyle::Airy, $settings->getSidebarStyle());
         self::assertSame(Theme::Graphite, $settings->getTheme());
         self::assertTrue($settings->isTrendingEnabled());
+        self::assertTrue($settings->isConfirmingMarkRead());
     }
 
     public function testApplyingASidebarStyleLeavesTheMagazineStyleAlone(): void
@@ -113,6 +114,25 @@ final class ReadingSettingsTest extends TestCase
         self::assertFalse($settings->isTrendingEnabled());
     }
 
+    public function testMarkReadConfirmationKeepsWhatItIsGiven(): void
+    {
+        $settings = UnsavedUserSettings::reading();
+
+        $settings->setConfirmingMarkRead(false);
+
+        self::assertFalse($settings->isConfirmingMarkRead());
+    }
+
+    public function testApplyTurnsTheMarkReadConfirmationOff(): void
+    {
+        $settings = UnsavedUserSettings::reading();
+
+        $settings->apply(new ReadingSettingsChange(confirmMarkRead: false));
+
+        self::assertFalse($settings->isConfirmingMarkRead());
+        self::assertTrue($settings->isTrendingEnabled());
+    }
+
     public function testApplyChangesOnlyTheGivenSettings(): void
     {
         $settings = UnsavedUserSettings::reading();
@@ -140,6 +160,7 @@ final class ReadingSettingsTest extends TestCase
         self::assertSame(MagazineStyle::Boxed, $settings->getMagazineStyle());
         self::assertSame(Handedness::Right, $settings->getHandedness());
         self::assertTrue($settings->isTrendingEnabled());
+        self::assertTrue($settings->isConfirmingMarkRead());
     }
 
     public function testItBelongsToTheUserItWasBuiltWith(): void

@@ -49,6 +49,7 @@ final class MeJson
             'readingWidth' => $settings->reading->getReadingWidth()->value,
             'passkeyOfferAnswered' => $passkeyOfferAnswered,
             'trendingEnabled' => $settings->reading->isTrendingEnabled(),
+            'confirmMarkRead' => $settings->reading->isConfirmingMarkRead(),
             'feedDirectoryScope' => [
                 'countries' => $settings->feedDirectoryScope->getCountries(),
                 'languages' => $settings->feedDirectoryScope->getLanguages(),

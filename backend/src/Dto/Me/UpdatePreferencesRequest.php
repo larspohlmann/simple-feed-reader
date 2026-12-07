@@ -22,6 +22,7 @@ final readonly class UpdatePreferencesRequest
         public ?Handedness $handedness = null,
         public ?ReadingWidth $readingWidth = null,
         public ?bool $trendingEnabled = null,
+        public ?bool $confirmMarkRead = null,
     ) {
     }
 
@@ -41,6 +42,7 @@ final readonly class UpdatePreferencesRequest
             handedness: $this->handedness,
             readingWidth: $this->readingWidth,
             trendingEnabled: $this->trendingEnabled,
+            confirmMarkRead: $this->confirmMarkRead,
         );
     }
 }
