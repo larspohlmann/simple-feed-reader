@@ -25,6 +25,7 @@ use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Social\Mastodon\Support\MastodonTimelinePage;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\FeedOutcomePersisters;
+use App\Tests\Support\ReadsEntryStates;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\TrendingFixtures;
@@ -34,6 +35,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class EntryControllerThreadTest extends ApiTestCase
 {
+    use ReadsEntryStates;
+
     private const string FEED_URL = 'social:mastodon:1:home';
 
     private KernelBrowser $client;
@@ -211,14 +214,18 @@ final class EntryControllerThreadTest extends ApiTestCase
         }
         $this->entityManager()->flush();
 
-        foreach (['liked' => 'isLiked', 'favorites' => 'isFavorite', 'viewed' => 'isViewed'] as $view => $flag) {
+        foreach (['liked', 'favorites', 'viewed'] as $view) {
             $page = $this->fetchPage('/api/entries?view=' . $view);
 
             self::assertSame([$this->root->requireId()], self::collectIds($page), $view);
             self::assertIsArray($page['entries']);
             self::assertIsArray($page['entries'][0]);
-            self::assertTrue($page['entries'][0][$flag], $view);
+            self::assertTrue($page['entries'][0]['isViewed'], $view);
         }
+        $rootId = $this->root->requireId();
+        $rootState = $this->fetchEntryStates($this->client, $this->headers, [$rootId])[$rootId];
+        self::assertTrue($rootState['isLiked']);
+        self::assertTrue($rootState['isFavorite']);
     }
 
     public function testAContinuationIdAnswersNotFound(): void

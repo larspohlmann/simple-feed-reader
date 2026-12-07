@@ -15,11 +15,14 @@ use App\Service\Operations\Backup\AccountBackupExporter;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\BackupArchiveReader;
 use App\Tests\Support\CorruptGzip;
+use App\Tests\Support\ReadsEntryStates;
 use App\Tests\Support\StateMarks;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class AccountBackupControllerTest extends ApiTestCase
 {
+    use ReadsEntryStates;
+
     /**
      * Seeds one tag, one feed, one subscription, one entry and a favourited
      * entry state for $user — the fixture every restore test in this file
@@ -228,7 +231,9 @@ final class AccountBackupControllerTest extends ApiTestCase
         $entry = $entriesBody['entries'][0];
         self::assertIsArray($entry);
         self::assertSame('Entry One', $entry['title']);
-        self::assertTrue($entry['isFavorite']);
+        self::assertIsInt($entry['id']);
+        $state = $this->fetchEntryStates($client, $targetHeaders, [$entry['id']])[$entry['id']];
+        self::assertTrue($state['isFavorite']);
     }
 
     public function testEntriesEndpointNeedsNoConfirmation(): void

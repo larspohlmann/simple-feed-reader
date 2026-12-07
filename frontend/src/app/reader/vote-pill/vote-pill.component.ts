@@ -18,26 +18,30 @@ import { VoteValue, nextVote } from './vote';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VotePillComponent {
-  readonly score = input.required<number>();
+  readonly score = input.required<number | null>();
   /** `framed` takes its height from `--vote-pill-height` and its colour from where it sits. */
   readonly variant = input<'framed' | 'bare'>('framed');
   readonly myVote = input<VoteValue | null>(null);
   /** Casts the vote; the tapped arrow shows the pending dots until what it returns settles. */
   readonly vote = input<((to: VoteValue) => Observable<unknown>) | null>(null);
+  readonly busy = input(false);
   protected readonly voting = new PendingAction<'up' | 'down'>();
 
   private readonly compactCount = inject(CompactCount);
 
-  protected readonly compactScore = computed(() => this.compactCount.format(this.score()));
+  protected readonly compactScore = computed(() => {
+    const score = this.score();
+    return score === null ? '–' : this.compactCount.format(score);
+  });
   protected readonly pointsKey = computed(() =>
-    pluralKey('reader.discussionCounts.points', this.score()),
+    pluralKey('reader.discussionCounts.points', this.score() ?? 0),
   );
 
   protected press(pressed: 'up' | 'down', event: Event): void {
     event.stopPropagation();
     const current = this.myVote();
     const vote = this.vote();
-    if (current === null || vote === null) return;
+    if (current === null || vote === null || this.busy()) return;
     this.voting.run(pressed, () => vote(nextVote(current, pressed)));
   }
 }

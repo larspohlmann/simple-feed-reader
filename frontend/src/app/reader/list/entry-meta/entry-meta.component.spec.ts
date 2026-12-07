@@ -65,6 +65,39 @@ describe('EntryMetaComponent', () => {
     expect(entryActions.vote).toHaveBeenCalledWith(votable, -1);
   });
 
+  describe('before the state lands (#2779)', () => {
+    const lemmy = (overrides: Partial<EntryDto>) =>
+      mount(
+        [],
+        anEntry({
+          community: { name: 'rust', url: 'https://lemmy.test/c/rust' },
+          score: null,
+          myVote: null,
+          ...overrides,
+        }),
+      ).nativeElement as HTMLElement;
+
+    it('a Lemmy row shows a busy vote pill before its state lands', () => {
+      const pill = lemmy({ stateLoaded: false }).querySelector('app-vote-pill');
+
+      expect(pill).not.toBeNull();
+      expect(pill?.querySelector('.pill')?.getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('no comment bubble before state lands', () => {
+      const element = lemmy({ stateLoaded: false, commentCount: 12 });
+
+      expect(element.querySelector('.comments')).toBeNull();
+    });
+
+    it('shows the comment bubble and an idle pill once it landed', () => {
+      const element = lemmy({ stateLoaded: true, score: 4, myVote: 0, commentCount: 12 });
+
+      expect(element.querySelector('.comments')).not.toBeNull();
+      expect(element.querySelector('app-vote-pill .pill')?.hasAttribute('aria-busy')).toBe(false);
+    });
+  });
+
   describe('discussion counts', () => {
     const discussionMeta = (overrides: Partial<EntryDto>) =>
       mount([], anEntry(overrides)).nativeElement as HTMLElement;

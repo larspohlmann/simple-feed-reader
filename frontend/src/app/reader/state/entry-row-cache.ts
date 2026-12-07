@@ -7,11 +7,16 @@ import { onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
 import { SocialPostApi, VoteAnswer } from '../social-post-api';
 import { VoteValue } from '../vote-pill/vote';
-import { EntryDto, EntryStatePatch } from '../models';
+import { EntryDto, EntryListRowDto, EntryStateDto, EntryStatePatch } from '../models';
 import { LabelPill, toLabelPill } from '../labels/labels.models';
 import { CompletedEntryDto, withCompleted } from './completed-entry';
 import { InFlightPatches, RowPatch, valuesBefore } from './in-flight-patches';
-import { buildLikePatch, buildVotePatch, localStatePatch } from './optimistic-patches';
+import {
+  buildLikePatch,
+  buildSharedPatch,
+  buildVotePatch,
+  localStatePatch,
+} from './optimistic-patches';
 import {
   InFlightLabelChanges,
   LabelChange,
@@ -19,7 +24,10 @@ import {
   withLabelChange,
 } from './in-flight-label-changes';
 import { HeldItem, heldItem } from './held-item';
+import { pickEntryState, withAdoptedState, withHeldState } from './entry-state';
 import { ListItem } from './list-item';
+import { collectCopyIds, collectIdsWithCopies, findCopies } from './item-copies';
+import { ChangedSince, LocalStateChanges } from './local-state-changes';
 
 /** What the caller of a row change hears: each attempt that goes on the wire (a dropped one never does), a retry's
  *  included; its save; and why it failed, once the row is rolled back. */
@@ -40,6 +48,9 @@ interface LikeAct<T> {
   readonly adopt: (row: EntryDto, answer: T) => EntryDto;
 }
 
+/** Lays a `GET /api/entries/{id}` answer's state over its row. */
+export type DetailStateAdopter = (entry: EntryDto) => void;
+
 const LIKE_FIELDS: (keyof RowPatch)[] = ['social', 'isLiked', 'myVote'];
 
 const NONE: ReadonlySet<number> = new Set();
@@ -54,18 +65,54 @@ export class EntryRowCache {
   private readonly holds = new Map<object, ReadonlySet<number>>();
   private readonly inFlight = new InFlightPatches();
   private readonly labelsInFlight = new InFlightLabelChanges();
+  private readonly localChanges = new LocalStateChanges();
 
   constructor() {
     onIdentityChange(() => {
       this.inFlight.clear();
       this.labelsInFlight.clear();
+      this.localChanges.clear();
     });
   }
 
   /** The items with their entries written over the cached ones, each change still on the wire laid back over them,
-   *  so a reload of any list keeps every list's optimistic state. Hold their `ids` at once. */
+   *  so a reload of any list keeps every list's optimistic state. An entry keeps the per-user state it last had, or
+   *  starts neutral and unloaded (#2779). Hold their `ids` at once. */
   cached<T extends ListItem>(items: readonly T[]): HeldItem<T>[] {
-    return items.map((item) => heldItem(item, (entry) => this.write(entry)) as HeldItem<T>);
+    return items.map((item) => heldItem(item, (row) => this.writeListRow(row)) as HeldItem<T>);
+  }
+
+  /** `cached` for `GET /api/entries/{id}`, whose entry carries its own state; its copies' state is left to the
+   *  state call. */
+  cachedDetail(entry: EntryDto, adoptState: DetailStateAdopter): HeldItem<EntryDto> {
+    const [held] = this.cached([entry]);
+    adoptState(entry);
+    return held;
+  }
+
+  /** Taken as `GET /api/entries/{id}` goes out: lays its answered entry's state over the row, but never over a
+   *  change made here since. */
+  detailStateAdopter(id: number): DetailStateAdopter {
+    const changedSince = this.changesSince([id]);
+    return (entry) => this.adoptStates([pickEntryState(entry)], [id], changedSince);
+  }
+
+  /** For a state request about to go out: which of `ids` a local change has overtaken by the time it answers. */
+  changesSince(ids: readonly number[]): ChangedSince {
+    return this.localChanges.since(ids);
+  }
+
+  /** Lays the answered state over each requested row, but never over a field whose change is on the wire, nor over a
+   *  row changed here since the request went out. A requested row the answer leaves out is loaded with what it has. */
+  adoptStates(states: readonly EntryStateDto[], ids: readonly number[], since: ChangedSince): void {
+    const answered = new Map(states.map((state) => [state.id, state]));
+    this.writeStateAnswer(ids, (entry) => {
+      const state = since(entry.id) ? undefined : answered.get(entry.id);
+      const labelsPending = this.labelsInFlight.isPending(entry.id);
+      return withAdoptedState(entry, state, (key) =>
+        key === 'labels' ? labelsPending : this.inFlight.onTheWire(entry.id, key),
+      );
+    });
   }
 
   /** `holder` now holds exactly `ids`; the entries it let go of and nobody else holds are dropped. */
@@ -163,7 +210,7 @@ export class EntryRowCache {
   }
 
   adoptPostHomeUrl(entryId: number, homeUrl: string): void {
-    this.patch(this.collectIdsWithCopies([entryId]), (entry) =>
+    this.patch(collectIdsWithCopies(this.records, [entryId]), (entry) =>
       entry.social && entry.social.homeUrl !== homeUrl
         ? { ...entry, social: { ...entry.social, homeUrl } }
         : entry,
@@ -191,7 +238,7 @@ export class EntryRowCache {
   /** Restyles entries as read in every list that holds them, with no request: the caller has marked them read on
    *  the server. */
   markHiddenLocally(ids: number[]): void {
-    this.patch(this.collectIdsWithCopies(ids), (entry) => ({ ...entry, isHidden: true }));
+    this.patch(collectIdsWithCopies(this.records, ids), (entry) => ({ ...entry, isHidden: true }));
   }
 
   /** Reflects a share the server already recorded, as for a repost; no request. */
@@ -211,9 +258,10 @@ export class EntryRowCache {
     this.patchLabelled(labelId, (labels) => labels.filter((label) => label.id !== labelId));
   }
 
-  private write(entry: EntryDto): Signal<EntryDto> {
+  private writeListRow(row: EntryListRowDto): Signal<EntryDto> {
+    const record = this.records.get(row.id);
+    const entry = withHeldState(row, record?.());
     const shown = this.labelsInFlight.overlay(this.inFlight.overlay(entry));
-    const record = this.records.get(entry.id);
     if (record) {
       record.set(shown);
       return record;
@@ -229,7 +277,7 @@ export class EntryRowCache {
     outcome.onStarted?.();
     return subscribeUntilSettled(this.optimistic(entry, act.patch, act.request()), {
       next: (answer) => {
-        this.patch(this.collectCopyIds(entry), (row) => act.adopt(row, answer));
+        this.patch(collectCopyIds(this.records, entry), (row) => act.adopt(row, answer));
         outcome.onSaved?.();
       },
       error: (error: HttpErrorResponse) => outcome.onFailed(parseProblem(error)),
@@ -253,7 +301,7 @@ export class EntryRowCache {
 
   private adoptHomeUrl(entry: EntryDto, homeUrl: string | null | undefined): void {
     if (homeUrl == null) return;
-    this.patch(this.collectCopyIds(entry), (row) =>
+    this.patch(collectCopyIds(this.records, entry), (row) =>
       row.discussionHomeUrl === null ? { ...row, discussionHomeUrl: homeUrl } : row,
     );
   }
@@ -263,7 +311,7 @@ export class EntryRowCache {
     field: keyof RowPatch,
     adopt: (entry: EntryDto) => EntryDto,
   ): void {
-    for (const id of this.collectIdsWithCopies([entryId])) {
+    for (const id of collectIdsWithCopies(this.records, [entryId])) {
       if (!this.inFlight.onTheWire(id, field)) this.patch([id], adopt);
     }
   }
@@ -271,7 +319,7 @@ export class EntryRowCache {
   /** Lays `patch` over `target` until `request$` settles, and puts the old values back if it fails. What the
    *  copies of one canonical item share goes onto each of them too (#2404). */
   private optimistic<T>(target: EntryDto, patch: RowPatch, request$: Observable<T>): Observable<T> {
-    const changes = [target, ...this.findCopies(target)].map((entry) => ({
+    const changes = [target, ...findCopies(this.records, target)].map((entry) => ({
       entry,
       patch: entry === target ? patch : buildSharedPatch(entry, patch),
     }));
@@ -289,38 +337,6 @@ export class EntryRowCache {
       }),
       finalize(() => releases.forEach((release) => release())),
     );
-  }
-
-  private findCopies(entry: EntryDto): EntryDto[] {
-    if (entry.canonicalItemId === null) return [];
-    return [...this.records.values()]
-      .map((record) => record())
-      .filter((row) => row.id !== entry.id && row.canonicalItemId === entry.canonicalItemId);
-  }
-
-  private collectCopyIds(entry: EntryDto): number[] {
-    return [entry.id, ...this.findCopies(entry).map((copy) => copy.id)];
-  }
-
-  private collectIdsWithCopies(ids: Iterable<number>): number[] {
-    const distinct = [...new Set(ids)];
-    const itemIds = distinct.map((id) => this.entry(id)?.canonicalItemId ?? null);
-    if (itemIds.every((itemId) => itemId === null)) return distinct;
-    const idsByItem = this.groupIdsByItem();
-    return distinct.flatMap((id, index) => {
-      const itemId = itemIds[index];
-      return (itemId === null ? undefined : idsByItem.get(itemId)) ?? [id];
-    });
-  }
-
-  private groupIdsByItem(): Map<number, number[]> {
-    const idsByItem = new Map<number, number[]>();
-    for (const [id, record] of this.records) {
-      const itemId = record().canonicalItemId;
-      if (itemId === null) continue;
-      idsByItem.set(itemId, [...(idsByItem.get(itemId) ?? []), id]);
-    }
-    return idsByItem;
   }
 
   private changeLabel(change: LabelChange, request$: Observable<unknown>): Observable<unknown> {
@@ -343,22 +359,17 @@ export class EntryRowCache {
     );
   }
 
-  /** An entry keeps its identity when `patch` hands it back, so nothing derived from it recomputes. */
+  /** Every write but a list row's and a state answer's: a change to the per-user state is counted as made here.
+   *  An entry keeps its identity when `patch` hands it back, so nothing derived from it recomputes. */
   private patch(ids: Iterable<number>, patch: (entry: EntryDto) => EntryDto): void {
-    for (const id of new Set(ids)) this.records.get(id)?.update(patch);
+    for (const id of new Set(ids)) {
+      const record = this.records.get(id);
+      if (record) this.localChanges.write(id, record, patch);
+    }
   }
-}
 
-const SHARED_KEYS = ['isHidden', 'isViewed', 'myVote', 'score'] as const;
-
-/** What of `patch` the copies of one item share: the read flags, the score and vote, and a network like. */
-function buildSharedPatch(copy: EntryDto, patch: RowPatch): RowPatch {
-  const shared: RowPatch = {};
-  for (const key of SHARED_KEYS) {
-    if (patch[key] !== undefined) Object.assign(shared, { [key]: patch[key] });
+  /** The one write that changes per-user state without counting it as made here. */
+  private writeStateAnswer(ids: Iterable<number>, adopt: (entry: EntryDto) => EntryDto): void {
+    for (const id of new Set(ids)) this.records.get(id)?.update(adopt);
   }
-  if (copy.social && patch.social) {
-    shared.social = { ...copy.social, isLiked: patch.social.isLiked };
-  }
-  return shared;
 }

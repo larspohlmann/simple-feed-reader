@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { EntryDto } from '../../models';
+import { EntryListRowDto } from '../../models';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
 import { SubscriptionRows } from '../../state/subscription-rows';
 import { entryNetwork, sourceNameOf } from '../../entry/entry-source/source-name';
@@ -13,14 +13,14 @@ import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 export const SHOWN_SHARERS = 3;
 
 interface Sharer {
-  share: EntryDto;
+  share: EntryListRowDto;
   name: string;
   network: SocialNetworkName | null;
   avatarUrl: string | null;
 }
 
 /** One account per network: the poster's profile, else the feed that posted it, else a profile-less poster's name. */
-function accountKey(share: EntryDto, sharer: Sharer): string {
+function accountKey(share: EntryListRowDto, sharer: Sharer): string {
   const account = share.poster
     ? (share.poster.url ?? `name:${sharer.name}`)
     : `feed:${share.subscriptionId}`;
@@ -36,7 +36,7 @@ function accountKey(share: EntryDto, sharer: Sharer): string {
   styleUrl: './story-sharers.component.scss',
 })
 export class StorySharersComponent {
-  readonly shares = input.required<EntryDto[]>();
+  readonly shares = input.required<EntryListRowDto[]>();
 
   private readonly actions = inject(EntryActionHandler);
   private readonly rows = inject(SubscriptionRows);
@@ -57,7 +57,7 @@ export class StorySharersComponent {
   );
   protected readonly hiddenCount = computed(() => this.all().length - this.shown().length);
 
-  private sharerOf(share: EntryDto): Sharer {
+  private sharerOf(share: EntryListRowDto): Sharer {
     const feed = this.rows.find(share.subscriptionId);
     return {
       share,
@@ -72,7 +72,7 @@ export class StorySharersComponent {
     this.expanded.set(true);
   }
 
-  open(share: EntryDto, event: Event): void {
+  open(share: EntryListRowDto, event: Event): void {
     event.stopPropagation();
     this.actions.open(share);
   }

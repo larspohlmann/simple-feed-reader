@@ -43,6 +43,7 @@ import { SubscriptionsStore } from '../state/subscriptions.store';
 import { SubscriptionRows } from '../state/subscription-rows';
 import { EntriesStore } from '../state/entries.store';
 import { EntryRowCache } from '../state/entry-row-cache';
+import { pickEntryState } from '../state/entry-state';
 import { ListContext } from '../state/list-context';
 import { StoryLayerComponent } from './story-layer/story-layer.component';
 import { storyRootState } from '../trending/story';
@@ -255,6 +256,13 @@ describe('ReaderShellComponent', () => {
     ctrl = TestBed.inject(HttpTestingController);
   }
 
+  /** Answers every state call on the wire with the state `entries` carry (#2779). */
+  function answerStates(...entries: EntryDto[]): void {
+    ctrl
+      .match('https://api.test/api/entries/state')
+      .forEach((request) => request.flush({ states: entries.map(pickEntryState) }));
+  }
+
   function boot(entryOverride: Partial<typeof entry> = {}, forYouUnread = 0) {
     const fixture = TestBed.createComponent(ReaderShellComponent);
     fixture.detectChanges(); // ngOnInit + initial effects
@@ -287,6 +295,7 @@ describe('ReaderShellComponent', () => {
     ctrl
       .expectOne((request) => request.url === 'https://api.test/api/entries')
       .flush({ entries: [{ ...entry, ...entryOverride }], nextCursor: null });
+    answerStates({ ...entry, ...entryOverride });
     // resume() fires on init to pick up a run left in flight by an earlier
     // session; 'none' means there is nothing to resume.
     ctrl.expectOne('https://api.test/api/recommendations/runs/current').flush({
@@ -1394,6 +1403,7 @@ describe('ReaderShellComponent', () => {
         ctrl
           .expectOne((request) => request.url === 'https://api.test/api/entries/saved-searches/9')
           .flush({ entries: [{ ...entry, isHidden: true, isViewed: true }], nextCursor: null });
+        answerStates(entry);
         fixture.detectChanges();
 
         // A saved search is not a direct search, so it never opens the search
@@ -1431,6 +1441,7 @@ describe('ReaderShellComponent', () => {
       ctrl
         .match((request) => request.url === 'https://api.test/api/entries/search')
         .forEach((testRequest) => testRequest.flush({ entries: [entry], nextCursor: null }));
+      answerStates(entry);
       fixture.detectChanges();
       expect(fixture.componentInstance.splitView()).toBe(false);
       expect(fixture.nativeElement.querySelector('app-sidebar input').value).toBe('angular');
@@ -2467,6 +2478,7 @@ describe('ReaderShellComponent', () => {
           testRequest.flush({
             entries: [],
             nextCursor: null,
+            states: [],
             labels: [],
             unlabeled: { favoriteCount: 0, keptCount: 0 },
           }),
@@ -3698,6 +3710,7 @@ describe('ReaderShellComponent', () => {
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [{ ...entry, ...entryOverride }], nextCursor: null });
+      answerStates({ ...entry, ...entryOverride });
       ctrl.expectOne('https://api.test/api/recommendations/runs/current').flush({
         status: 'none',
         batchesTotal: null,

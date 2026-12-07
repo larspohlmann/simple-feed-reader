@@ -99,6 +99,9 @@ final class TrendingJsonTest extends TestCase
         self::assertIsArray($shares);
         self::assertIsArray($shares[0]);
         self::assertSame($entryRow, array_keys($shares[0]));
+        self::assertSame([], array_intersect(['isFavorite', 'labels', 'myVote', 'score'], $entryRow));
+        self::assertSame([], array_intersect(['isFavorite', 'labels', 'myVote', 'score'], array_keys($article)));
+        self::assertSame([], array_intersect(['isFavorite', 'labels', 'myVote', 'score'], array_keys($shares[0])));
     }
 
     /** @return array<string, mixed> */

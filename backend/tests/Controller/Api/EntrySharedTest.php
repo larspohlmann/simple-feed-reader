@@ -10,11 +10,14 @@ use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ReadsEntryStates;
 use App\Tests\Support\StoredUserSettings;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 final class EntrySharedTest extends ApiTestCase
 {
+    use ReadsEntryStates;
+
     private KernelBrowser $client;
 
     protected function setUp(): void
@@ -51,7 +54,8 @@ final class EntrySharedTest extends ApiTestCase
         $entries = $this->payload($this->client)['entries'];
         self::assertIsArray($entries);
         self::assertSame([$first, $second], array_column($entries, 'id'));
-        self::assertSame([true, true], array_column($entries, 'isShared'));
+        $states = $this->fetchEntryStates($this->client, $headers, [$first, $second]);
+        self::assertSame([true, true], [$states[$first]['isShared'], $states[$second]['isShared']]);
     }
 
     public function testTheSharedListPagesBySharedAt(): void

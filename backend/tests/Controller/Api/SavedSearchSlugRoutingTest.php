@@ -11,10 +11,13 @@ use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ReadsEntryStates;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 final class SavedSearchSlugRoutingTest extends ApiTestCase
 {
+    use ReadsEntryStates;
+
     public function testCreateReturnsAnIdPrefixedSlug(): void
     {
         $client = self::createClient();
@@ -135,9 +138,10 @@ final class SavedSearchSlugRoutingTest extends ApiTestCase
         self::assertIsArray($body['entries']);
         $first = $body['entries'][0];
         self::assertIsArray($first);
+        self::assertIsInt($first['id']);
         self::assertSame(
             [['id' => $search->getId(), 'slug' => $search->getSlug(), 'term' => $search->getTerm()]],
-            $first['savedSearches'],
+            $this->fetchEntryStates($client, $headers, [$first['id']])[$first['id']]['savedSearches'],
         );
     }
 

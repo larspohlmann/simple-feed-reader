@@ -30,6 +30,7 @@ import {
   SubscriptionsResponse,
   SubscriptionUpdate,
   EntryStateDto,
+  SavedEntryStateDto,
   TagDto,
   TagInput,
   TagUpdate,
@@ -112,8 +113,18 @@ export class ReaderApi {
     return params;
   }
 
-  updateState(id: number, patch: EntryStatePatch): Observable<{ state: EntryStateDto }> {
-    return this.http.patch<{ state: EntryStateDto }>(`${this.base}/api/entries/${id}/state`, patch);
+  updateState(id: number, patch: EntryStatePatch): Observable<{ state: SavedEntryStateDto }> {
+    return this.http.patch<{ state: SavedEntryStateDto }>(
+      `${this.base}/api/entries/${id}/state`,
+      patch,
+    );
+  }
+
+  /** The per-user state of the rows a list shows (#2779); a row the reader may not see has none. */
+  entryStates(ids: readonly number[]): Observable<EntryStateDto[]> {
+    return this.http
+      .post<{ states: EntryStateDto[] }>(`${this.base}/api/entries/state`, { ids })
+      .pipe(map((answer) => answer.states));
   }
 
   markRead(target: ScopedMarkReadTarget, until: string): Observable<void> {

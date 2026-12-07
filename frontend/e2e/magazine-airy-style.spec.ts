@@ -1,7 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 import { presetLocalStorage, signInAsAdmin, stubMePreferences } from './support/auth';
+import type { EntryDto } from '../src/app/reader/models';
 import { imageEntries } from './support/images';
-import { entryWire } from './support/reader';
+import { entryWire, stubEntryStates } from './support/reader';
 
 /** The sticky list header is frosted glass: the page surface (--surface-0) at
  *  80%, over a blur (#758). It must stay the PAGE colour — never take a card
@@ -33,10 +34,11 @@ const IMAGE_ENTRIES = imageEntries(entry);
 async function stubAccount(
   page: Page,
   magazineStyle: 'boxed' | 'airy',
-  entries: unknown[],
+  entries: EntryDto[],
 ): Promise<void> {
   await stubMePreferences(page, () => ({ magazineStyle }));
 
+  await stubEntryStates(page, entries);
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {

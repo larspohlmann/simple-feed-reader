@@ -23,6 +23,11 @@ export class InFlightLabelChanges {
     this.changes.clear();
   }
 
+  isPending(entryId: number): boolean {
+    for (const change of this.changes) if (change.entryId === entryId) return true;
+    return false;
+  }
+
   /** `entry` itself when none of its labels is on the wire. */
   overlay(entry: EntryDto): EntryDto {
     let changed = entry;

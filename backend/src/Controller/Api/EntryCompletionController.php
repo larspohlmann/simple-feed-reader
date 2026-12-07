@@ -38,7 +38,7 @@ final readonly class EntryCompletionController
         $this->rateLimitGuard->enforceForUser($this->entryCompletionLimiter, $user);
 
         $userId = $user->requireId();
-        $rows = $this->enricher->enrich($this->completion->complete($userId, $request->ids), $userId);
+        $rows = $this->enricher->enrichContent($this->completion->complete($userId, $request->ids), $userId);
 
         return new JsonResponse(['entries' => array_map($this->entryJson->completed(...), $rows)]);
     }

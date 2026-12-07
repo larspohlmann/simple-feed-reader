@@ -50,7 +50,7 @@ final readonly class SavedSearchEntriesController
             page: $page->toListPage(),
         );
         $result = $this->entries->list($query);
-        $rows = $this->enricher->enrich($result->rows, $userId);
+        $rows = $this->enricher->enrichContent($result->rows, $userId);
 
         return new JsonResponse($this->savedSearchPage->from($result->withRows($rows), $query->page->limit));
     }
@@ -71,7 +71,7 @@ final readonly class SavedSearchEntriesController
             page: $page->toListPage(),
         );
         $result = $this->entries->list($query);
-        $rows = $this->enricher->enrich($result->rows, $userId);
+        $rows = $this->enricher->enrichContent($result->rows, $userId);
 
         return new JsonResponse($this->savedSearchPage->from($result->withRows($rows), $query->page->limit));
     }

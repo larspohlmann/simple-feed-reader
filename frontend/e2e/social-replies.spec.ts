@@ -2,7 +2,13 @@ import { expect, Page, test } from '@playwright/test';
 import { anEntryComment } from '../src/testing/entry-testing';
 import { CommentsResponse } from '../src/app/reader/entry-comment';
 import { presetLocalStorage } from './support/auth';
-import { entryDetailJson, entryWire, readerFailedJson, stubOneFeedReader } from './support/reader';
+import {
+  entryDetailJson,
+  entryWire,
+  readerFailedJson,
+  stubEntryStates,
+  stubOneFeedReader,
+} from './support/reader';
 import { plays, recordPlays } from './support/media';
 
 /**
@@ -55,6 +61,7 @@ async function stubPostWithReplies(
   await stubOneFeedReader(page, 'Fixture feed');
   await page.route('**/api/client-errors', (route) => route.fulfill({ status: 204 }));
   await page.route('https://media.invalid/**', (route) => route.fulfill({ status: 404 }));
+  await stubEntryStates(page, [POST]);
   await page.route(
     (url) => url.pathname === '/api/entries',
     (route) => route.fulfill({ json: { entries: [POST], nextCursor: null } }),

@@ -6,7 +6,6 @@ namespace App\Tests\Service\Library\EntryList;
 
 use App\Entity\CanonicalItem;
 use App\Entity\Category;
-use App\Entity\Discussion;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
 use App\Entity\EntryCategory;
@@ -643,6 +642,53 @@ final class EntryListRowEnricherTest extends DbTestCase
         self::assertSame([], $this->enrich([]));
 
         self::assertSame([], $recorder->queries());
+    }
+
+    public function testTheStateOfAPageLooksUpItsGroupingsAndSocialStateButNoContent(): void
+    {
+        $queued = $this->queued('state-queued', ShareEnrichmentKind::LinkCards);
+        $saved = $this->savedEntry('state-saved');
+        $this->category($queued, 0, 'Tech');
+        $this->card($saved, 0, 'https://a.test/');
+        $queued->selectDiscussionCounts()->recordSelfReplyCount(1);
+        $this->entityManager->flush();
+        $lemmy = $this->lemmyPost('state-lemmy', 98);
+        $recorder = $this->recorder();
+
+        $this->enricher()->enrichState(
+            [$this->row($queued), $this->row($saved), $this->row($lemmy)],
+            $this->user->requireId(),
+        );
+
+        $queries = implode("\n", $recorder->queries());
+        foreach (['entry_label', 'saved_search_entry', 'social_account', 'lemmy_post'] as $table) {
+            self::assertCount(1, $recorder->queriesSelectingFrom($table), $table . ":\n" . $queries);
+        }
+        self::assertCount(4, $recorder->queries(), $queries);
+    }
+
+    public function testTheStateOfARowCarriesItsGroupingsLikeAndVote(): void
+    {
+        $mastodonAccount = SocialFeeds::persistedAccount(
+            $this->entityManager,
+            SocialAccounts::mastodonOf($this->user),
+        );
+        $lemmyAccount = SocialFeeds::persistedAccount($this->entityManager, SocialAccounts::lemmyOf($this->user));
+        $liked = $this->postOn($this->mastodonFeed(), self::POST . 'state');
+        $this->likeOf($mastodonAccount, $this->user, $liked);
+        $voted = $this->lemmyPost('state-voted', 97);
+        $this->voteOn($voted, $lemmyAccount, VoteScore::Up);
+        $article = $this->entry('state-article');
+        $search = $this->savedSearchWithMember('climate', $article);
+
+        $rows = $this->enricher()->enrichState(
+            [$this->row($liked), $this->row($voted), $this->row($article)],
+            $this->user->requireId(),
+        );
+
+        self::assertEquals(new EntryListRowSocial(SocialNetwork::Mastodon, true, true), $rows[0]->enrichment->social);
+        self::assertSame(VoteScore::Up, $rows[1]->enrichment->lemmy?->myVote);
+        self::assertSame([$search->requireId()], array_column($rows[2]->enrichment->groupings->savedSearches, 'id'));
     }
 
     /**

@@ -6,6 +6,7 @@ import { anEntry } from '../../../testing/entry-testing';
 import { EntryDto } from '../models';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
 import { EntryRowCache } from '../state/entry-row-cache';
+import { pickEntryState } from '../state/entry-state';
 import { ReaderApi } from '../reader-api';
 import { SocialPostApi } from '../social-post-api';
 import { ToastService } from '../../shared/toast/toast.service';
@@ -283,6 +284,7 @@ describe('LabelMenuPanelComponent', () => {
       const row = anEntry({ id: 52, labels: [{ id: 1, name: 'Home', color: null, icon: null }] });
       rows.cached([row]);
       rows.hold(rows, new Set([row.id]));
+      rows.adoptStates([pickEntryState(row)], [row.id], rows.changesSince([row.id]));
       actions.detachLabel.mockImplementation((entry: EntryDto, label: LabelPill) =>
         rows.detachLabel(entry.id, label, NEVER).subscribe(),
       );

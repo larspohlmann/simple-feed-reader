@@ -14,13 +14,21 @@ import { API_BASE_URL } from '../../core/api';
 import { transientGatewayRetryInterceptor } from '../../core/http/retry-transient-gateway-errors';
 import { TokenStore } from '../../core/auth/token.store';
 import { EntriesStore } from './entries.store';
+import { EntryBodyService } from '../article/content/entry-body.service';
 import { EntryRowCache } from './entry-row-cache';
+import { pickEntryState } from './entry-state';
 import { LandedList } from './landed-list';
 import { EntryDetailDto, EntryDto } from '../models';
 import { VoteValue } from '../vote-pill/vote';
 import { CompletedEntryDto } from './completed-entry';
 import { markTerms } from '../../shared/marked-text/search-marks';
-import { aLinkCard, anEntry, aStory, aStoryArticle } from '../../../testing/entry-testing';
+import {
+  aLinkCard,
+  anEntry,
+  anEntryState,
+  aStory,
+  aStoryArticle,
+} from '../../../testing/entry-testing';
 import { TrendingStoryDto } from '../trending/trending.models';
 import { storyOf } from './list-item';
 import { listPageOf } from './list-page';
@@ -70,6 +78,13 @@ describe('EntriesStore', () => {
     rows = TestBed.inject(EntryRowCache);
     ctrl = TestBed.inject(HttpTestingController);
   });
+
+  /** Answers every state call on the wire with the state `entries` carry (#2779). */
+  const answerStates = (...entries: EntryDto[]): void => {
+    ctrl
+      .match('https://api.test/api/entries/state')
+      .forEach((request) => request.flush({ states: entries.map(pickEntryState) }));
+  };
 
   describe('beside another list on screen (#2329)', () => {
     const ENTRIES_URL = 'https://api.test/api/entries';
@@ -229,6 +244,68 @@ describe('EntriesStore', () => {
       expect(rows.entry(8)).toBeNull();
       expect(rows.entry(9)).not.toBeNull();
     });
+  });
+
+  it('fetches state for a landed page and for an appended page (#2779)', () => {
+    const stateUrl = 'https://api.test/api/entries/state';
+    store.load({ view: 'all' });
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ entries: [entry(1, { duplicates: [entry(2)] })], nextCursor: 'C1' });
+
+    const first = ctrl.expectOne(stateUrl);
+    expect(first.request.method).toBe('POST');
+    expect(first.request.body).toEqual({ ids: [1, 2] });
+    first.flush({ states: [anEntryState({ id: 2, isFavorite: true })] });
+    expect(rows.entry(2)).toEqual(expect.objectContaining({ isFavorite: true, stateLoaded: true }));
+
+    store.loadMore();
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ entries: [entry(3)], nextCursor: null });
+
+    expect(ctrl.expectOne(stateUrl).request.body).toEqual({ ids: [3] });
+  });
+
+  it('a reload asks again for a loaded row, which stays loaded and takes the fresh count (#2779)', () => {
+    const stateUrl = 'https://api.test/api/entries/state';
+    const landPage = () =>
+      ctrl
+        .expectOne((request) => request.url === 'https://api.test/api/entries')
+        .flush({ entries: [entry(1)], nextCursor: null });
+    store.load({ view: 'all' });
+    landPage();
+    ctrl.expectOne(stateUrl).flush({ states: [anEntryState({ id: 1, likeCount: 3 })] });
+
+    store.reload();
+    landPage();
+
+    expect(store.entries()[0]).toEqual(
+      expect.objectContaining({ likeCount: 3, stateLoaded: true }),
+    );
+    ctrl.expectOne(stateUrl).flush({ states: [anEntryState({ id: 1, likeCount: 5 })] });
+    expect(store.entries()[0]).toEqual(
+      expect.objectContaining({ likeCount: 5, stateLoaded: true }),
+    );
+  });
+
+  it('keeps a favourite that settled while the opened article was still loading (#2779)', async () => {
+    store.load({ view: 'all' });
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ entries: [entry(1)], nextCursor: null });
+    answerStates(entry(1));
+    TestBed.inject(EntryBodyService).body(1);
+    await Promise.resolve();
+
+    store.setState(1, { isFavorite: true });
+    ctrl.expectOne('https://api.test/api/entries/1/state').flush({ state: {} });
+    ctrl.expectOne('https://api.test/api/entries/1').flush({
+      entry: { ...entry(1, { isFavorite: false }), contentHtml: '' },
+      completed: { id: 1 },
+    });
+
+    expect(store.entries()[0].isFavorite).toBe(true);
   });
 
   it('loads a first page and records a next cursor', () => {
@@ -440,7 +517,10 @@ describe('EntriesStore', () => {
     // A refresh reloads the list from the top before page 2 comes back.
     store.load({ view: 'unread' });
     ctrl
-      .expectOne((request) => !request.params.get('cursor'))
+      .expectOne(
+        (request) =>
+          request.url === 'https://api.test/api/entries' && !request.params.get('cursor'),
+      )
       .flush({ entries: [entry(3), entry(4)], nextCursor: null });
 
     // The stale page 2 can never land late and append itself.
@@ -705,6 +785,7 @@ describe('EntriesStore', () => {
     ctrl
       .expectOne((request) => request.url === 'https://api.test/api/entries')
       .flush({ entries: [entry(1), entry(2), entry(3)], nextCursor: null });
+    answerStates(entry(1), entry(2), entry(3));
 
     rows.markHiddenLocally([1, 3]);
 
@@ -722,6 +803,7 @@ describe('EntriesStore', () => {
     ctrl
       .expectOne((request) => request.url === 'https://api.test/api/entries')
       .flush({ entries: [entry(1), entry(2)], nextCursor: null });
+    answerStates(entry(1), entry(2));
 
     rows.markSharedLocally(2);
 
@@ -827,7 +909,7 @@ describe('EntriesStore', () => {
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [entry(1)], nextCursor: null });
-      store.holdUnlisted(entry(9, { pending: true }));
+      store.holdUnlisted(entry(9, { pending: true }), rows.detailStateAdopter(9));
     });
 
     it('finds it by id without showing it in the list', () => {
@@ -836,19 +918,22 @@ describe('EntriesStore', () => {
     });
 
     it('keeps the body of a detail copy out of the row it holds', () => {
-      store.holdUnlisted({
-        ...entry(9),
-        contentHtml: '<p>Body</p>',
-        chapters: null,
-        transcript: null,
-      } as EntryDetailDto);
+      store.holdUnlisted(
+        {
+          ...entry(9),
+          contentHtml: '<p>Body</p>',
+          chapters: null,
+          transcript: null,
+        } as EntryDetailDto,
+        rows.detailStateAdopter(9),
+      );
 
       expect(store.entry(9)).not.toHaveProperty('contentHtml');
       expect(rows.entry(9)).not.toHaveProperty('contentHtml');
     });
 
     it('prefers the listed row once the list holds the same entry', () => {
-      store.holdUnlisted(entry(1, { title: 'Held copy' }));
+      store.holdUnlisted(entry(1, { title: 'Held copy' }), rows.detailStateAdopter(1));
 
       expect(store.entry(1)).toBe(store.entries()[0]);
     });
@@ -880,7 +965,7 @@ describe('EntriesStore', () => {
       store.setState(9, { isFavorite: true });
       const patch = ctrl.expectOne('https://api.test/api/entries/9/state');
 
-      store.holdUnlisted(entry(9));
+      store.holdUnlisted(entry(9), rows.detailStateAdopter(9));
 
       expect(store.entry(9)?.isFavorite).toBe(true);
       patch.flush({ state: {} });
@@ -898,7 +983,7 @@ describe('EntriesStore', () => {
       store.releaseUnlisted();
       expect(store.entry(9)).toBeNull();
 
-      store.holdUnlisted(entry(9));
+      store.holdUnlisted(entry(9), rows.detailStateAdopter(9));
       tokens.clear();
       TestBed.tick();
       expect(store.entry(9)).toBeNull();
@@ -1004,6 +1089,7 @@ describe('EntriesStore', () => {
       ctrl
         .expectOne((request) => request.params.get('view') === 'all')
         .flush({ entries: [entry(1)], nextCursor: null });
+      answerStates(entry(1));
 
       store.retry();
       ctrl.expectNone(() => true); // the failed load is no longer pending a retry
@@ -1176,6 +1262,7 @@ describe('EntriesStore', () => {
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [entry(1, { score: 10, myVote })], nextCursor: null });
+      answerStates(entry(1, { score: 10, myVote }));
     };
 
     it('setsAVoteAtOnceAndTakesTheScoreFromTheAnswer', () => {
@@ -1327,6 +1414,7 @@ describe('EntriesStore', () => {
           ],
           nextCursor: null,
         });
+      answerStates(entry(1, { score: 10, myVote: 0 }), entry(2, { score: 10, myVote: 0 }));
 
       rows.refreshVote(store.entries()[0]);
       ctrl.expectOne(votePath).flush({ myVote: 0, score: 10, discussionHomeUrl: homeUrl });
@@ -1346,6 +1434,7 @@ describe('EntriesStore', () => {
           ],
           nextCursor: null,
         });
+      answerStates(entry(1, { score: 10, myVote: 0 }), entry(2, { score: 10, myVote: 0 }));
 
       rows.refreshVote(store.entries()[0]);
       ctrl.expectOne(votePath).flush({ myVote: 0, score: 10, discussionHomeUrl: homeUrl });
@@ -1370,6 +1459,7 @@ describe('EntriesStore', () => {
           entries: [entry(1, { score: 42, myVote: 0, discussionHomeUrl: homeUrl })],
           nextCursor: null,
         });
+      answerStates(entry(1, { score: 42, myVote: 0 }));
       const before = store.entries()[0];
 
       rows.refreshVote(before);
@@ -1390,6 +1480,7 @@ describe('EntriesStore', () => {
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [post(isLiked)], nextCursor: null });
+      answerStates(post(isLiked));
     };
 
     it('likes optimistically on its own route and keeps the like once the server agrees', () => {
@@ -1507,6 +1598,7 @@ describe('EntriesStore', () => {
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [post(false)], nextCursor: null });
+      answerStates(post(false));
 
       expect(store.entries()[0].social?.isLiked).toBe(false);
     });
@@ -1541,6 +1633,7 @@ describe('EntriesStore', () => {
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [post(true)], nextCursor: null });
+      answerStates(post(true));
 
       expect(store.entries()[0].social?.isLiked).toBe(true);
     });
@@ -1570,6 +1663,7 @@ describe('EntriesStore', () => {
         ctrl
           .expectOne((request) => request.url === 'https://api.test/api/entries')
           .flush({ entries: [entry(1, { duplicates: [copy()] })], nextCursor: null });
+        answerStates(entry(1), copy());
       };
 
       it('likes the copy inside the row that holds it', () => {
@@ -1656,22 +1750,14 @@ describe('EntriesStore', () => {
     });
 
     it('keeps a local like for a post the user has no account to like from (#1615)', () => {
+      const unlikeable = entry(1, {
+        social: { network: 'bluesky', isLiked: false, canLike: false, isOwn: false },
+      });
       store.load({ view: 'all' });
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/entries')
-        .flush({
-          entries: [
-            entry(1, {
-              social: {
-                network: 'bluesky',
-                isLiked: false,
-                canLike: false,
-                isOwn: false,
-              },
-            }),
-          ],
-          nextCursor: null,
-        });
+        .flush({ entries: [unlikeable], nextCursor: null });
+      answerStates(unlikeable);
 
       rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
 
@@ -1694,6 +1780,7 @@ describe('EntriesStore', () => {
       ctrl
         .expectOne((request) => request.url === 'https://api.test/api/trending')
         .flush({ window, builtAt: null, stories });
+      answerStates(...stories.flatMap((story) => story.articles));
     };
     const firstStory = (): TrendingStoryDto => {
       const story = storyOf(store.items()[0]);

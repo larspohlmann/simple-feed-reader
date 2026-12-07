@@ -14,7 +14,8 @@ export function sourceNameOf(
 
 /** The post's own network, else its feed's (a Lemmy community's own feed names no other), else its links'. */
 export function entryNetwork(
-  entry: Pick<EntryDto, 'social' | 'subscriptionId' | 'community' | 'discussionHomeUrl'>,
+  entry: Pick<EntryDto, 'subscriptionId' | 'community' | 'discussionHomeUrl'> &
+    Partial<Pick<EntryDto, 'social'>>,
   rows: SubscriptionRows,
 ): SocialNetworkName | null {
   const feed = rows.find(entry.subscriptionId);

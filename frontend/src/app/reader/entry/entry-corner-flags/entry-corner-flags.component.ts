@@ -8,6 +8,7 @@ import {
   input,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { BusyDirective } from '../../../shared/busy/busy.directive';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { EntryActionHandler } from '../entry-actions/entry-action-handler';
@@ -18,7 +19,7 @@ import { EntryDto } from '../../models';
 /** The keep and favourite discs in an article's bottom-left corner, and the label disc while the entry takes labels. */
 @Component({
   selector: 'app-entry-corner-flags',
-  imports: [TranslocoPipe, FlagToggleDirective, IconComponent],
+  imports: [TranslocoPipe, FlagToggleDirective, BusyDirective, IconComponent],
   templateUrl: './entry-corner-flags.component.html',
   styleUrl: './entry-corner-flags.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

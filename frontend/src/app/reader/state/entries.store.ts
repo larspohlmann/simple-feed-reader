@@ -7,13 +7,14 @@ import { ReaderApi } from '../reader-api';
 import { TrendingApi } from '../trending/trending-api';
 import { EntryDetailDto, EntryDto, EntryQuery, EntryStatePatch } from '../models';
 import { ExclusionSurface, SURFACE_DESCRIPTOR } from '../feed-exclusions';
-import { articlesOf } from './list-item';
+import { ListItem, articlesOf } from './list-item';
 import { StoryRef } from '../trending/trending.models';
 import { RetryableFailure } from './retryable-failure';
 import { LandedList } from './landed-list';
 import { MatchedWords } from './matched-words';
-import { EntryRowCache, StateActOutcome } from './entry-row-cache';
+import { DetailStateAdopter, EntryRowCache, StateActOutcome } from './entry-row-cache';
 import { HeldItem } from './held-item';
+import { EntryStatesLoader } from './entry-states-loader';
 import { parseProblem } from '../../core/problem';
 
 /** `StateActOutcome` for a caller the list's banner already tells what failed. */
@@ -26,6 +27,7 @@ export class EntriesStore {
   private readonly api = inject(ReaderApi);
   private readonly trendingApi = inject(TrendingApi);
   private readonly rows = inject(EntryRowCache);
+  private readonly states = inject(EntryStatesLoader);
 
   private readonly heldItems = signal<HeldItem[]>([]);
   /** The open entry when the loaded list does not hold it, e.g. a deep link; `entries()` never shows it. */
@@ -78,7 +80,9 @@ export class EntriesStore {
     this.listRequest?.unsubscribe();
     this.listRequest = this.api.entries(query).subscribe({
       next: (page) => {
-        this.keep(this.rows.cached(page.items), this.unlisted());
+        const held = this.rows.cached(page.items);
+        this.keep(held, this.unlisted());
+        this.states.refresh(held.flatMap((item) => item.ids));
         this.nextCursor.set(page.nextCursor);
         this.searchMatches.replaceWith(page);
         this.loading.set(false);
@@ -138,7 +142,7 @@ export class EntriesStore {
     this.failure.abandonRetry();
     this.listRequest = this.api.entries(query, cursor).subscribe({
       next: (page) => {
-        this.keep([...this.heldItems(), ...this.rows.cached(page.items)], this.unlisted());
+        this.keep([...this.heldItems(), ...this.cachedWithState(page.items)], this.unlisted());
         this.nextCursor.set(page.nextCursor);
         this.searchMatches.addFrom(page);
         this.loadingMore.set(false);
@@ -158,8 +162,10 @@ export class EntriesStore {
     return held?.id === id ? held : null;
   }
 
-  holdUnlisted(entry: EntryDto): void {
-    this.keep(this.heldItems(), this.rows.cached([listRowOf(entry)])[0]);
+  holdUnlisted(entry: EntryDto, adoptState: DetailStateAdopter): void {
+    const held = this.rows.cachedDetail(listRowOf(entry), adoptState);
+    this.keep(this.heldItems(), held);
+    this.states.load(held.ids);
   }
 
   releaseUnlisted(): void {
@@ -226,6 +232,12 @@ export class EntriesStore {
   /** Clears the error banner and abandons its pending retry. */
   dismissError(): void {
     this.failure.clear();
+  }
+
+  private cachedWithState(items: readonly ListItem[]): HeldItem[] {
+    const held = this.rows.cached(items);
+    this.states.load(held.flatMap((item) => item.ids));
+    return held;
   }
 
   private keep(items: HeldItem[], unlisted: HeldItem<EntryDto> | null): void {

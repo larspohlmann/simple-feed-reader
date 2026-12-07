@@ -14,10 +14,13 @@ use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ReadsEntryStates;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class EntrySearchControllerTest extends ApiTestCase
 {
+    use ReadsEntryStates;
+
     /** Titles are "$titlePrefix Post $index", each entry on its own day, so ordering and cursor paging are real. */
     private function seedSubscribedFeedWithEntries(User $user, string $titlePrefix, int $count): Subscription
     {
@@ -152,9 +155,10 @@ final class EntrySearchControllerTest extends ApiTestCase
         self::assertIsArray($body['entries']);
         $first = $body['entries'][0];
         self::assertIsArray($first);
+        self::assertIsInt($first['id']);
         self::assertSame(
             [['id' => $search->getId(), 'slug' => $search->getSlug(), 'term' => $search->getTerm()]],
-            $first['savedSearches'],
+            $this->fetchEntryStates($client, $headers, [$first['id']])[$first['id']]['savedSearches'],
         );
     }
 

@@ -2,7 +2,8 @@ import { SocialNetworkName } from '../../core/social-network';
 import { EntryDto } from '../models';
 import { OwnInstanceLinks } from './own-instance-links.service';
 
-type LinkedEntry = Pick<EntryDto, 'social' | 'community' | 'discussionHomeUrl'>;
+type LinkedEntry = Pick<EntryDto, 'community' | 'discussionHomeUrl'> &
+  Partial<Pick<EntryDto, 'social'>>;
 type OpenedEntry = LinkedEntry & Pick<EntryDto, 'url' | 'discussionUrl'>;
 
 export function entryLinkNetwork(entry: LinkedEntry): SocialNetworkName | null {

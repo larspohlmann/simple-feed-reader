@@ -1,3 +1,4 @@
+@use '../../theme/busy';
 @use '../../theme/glass-rim';
 @use '../../theme/icon-lead';
 
@@ -56,6 +57,14 @@ button.arrow {
       inset: calc((100% - var(--tap-target)) / 2) 0;
     }
   }
+}
+
+button.arrow:disabled {
+  cursor: default;
+}
+
+.pill.busy {
+  @include busy.dimmed('button.arrow > *');
 }
 
 @media (hover: hover) {

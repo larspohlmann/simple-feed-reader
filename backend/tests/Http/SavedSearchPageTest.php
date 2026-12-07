@@ -39,7 +39,7 @@ final class SavedSearchPageTest extends TestCase
         self::assertNull(JsonMappers::savedSearchPage()->from($result, 50)['nextCursor']);
     }
 
-    public function testEachEntryCarriesItsOwnSavedSearchMembership(): void
+    public function testNoEntryCarriesItsSavedSearchMembership(): void
     {
         $row = $this->row(
             7,
@@ -51,7 +51,7 @@ final class SavedSearchPageTest extends TestCase
 
         $page = JsonMappers::savedSearchPage()->from($result, 50);
 
-        self::assertSame([['id' => 3, 'slug' => 'climate', 'term' => 'climate']], $page['entries'][0]['savedSearches']);
+        self::assertArrayNotHasKey('savedSearches', $page['entries'][0]);
     }
 
     private function row(int $id, EntryListRowEnrichment $enrichment = new EntryListRowEnrichment()): EntryListRow

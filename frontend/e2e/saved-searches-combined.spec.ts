@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signInAsAdmin } from './support/auth';
-import { entryWire } from './support/reader';
+import { entryWire, stubEntryStates } from './support/reader';
 
 /** Two saved searches. Both carry no unread matches of their own
  *  (`unreadEntryIds: []`), so the sidebar toggle's accessible name stays the
@@ -54,6 +54,7 @@ const UNREAD_ENTRIES = [entry(1, 'Fixture entry 1', CLIMATE)];
  * shared login helper's own boot request must not 401 and bounce to `/login`.
  */
 async function stubReaderData(page: Page): Promise<void> {
+  await stubEntryStates(page, [...UNREAD_ENTRIES, ...ALL_ENTRIES]);
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {

@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { EntryActionHandler } from './entry-action-handler';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent, IconSize } from '../../../shared/icon/icon.component';
+import { BusyDirective } from '../../../shared/busy/busy.directive';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
 import { EntryDto } from '../../models';
 import { AudioPlayerService } from '../../audio-player.service';
@@ -20,6 +21,7 @@ import { isLabellable } from '../../labels/labellable';
     EntryLikeComponent,
     TranslocoPipe,
     FlagToggleDirective,
+    BusyDirective,
     NgTemplateOutlet,
   ],
   templateUrl: './entry-actions.component.html',

@@ -107,6 +107,7 @@ export class EntryBodyService {
 
   private fetch(id: number, state: WritableSignal<EntryBodyState>): void {
     this.cancel(state);
+    const adoptState = this.rows.detailStateAdopter(id);
     const request = this.api
       .entry(id)
       .pipe(
@@ -117,6 +118,7 @@ export class EntryBodyService {
         next: (response) => {
           state.set(okBody(response.entry));
           this.rows.mergeCompleted([response.completed]);
+          adoptState(response.entry);
         },
         error: () => {
           if (state().status !== 'ok') state.set({ status: 'error' });

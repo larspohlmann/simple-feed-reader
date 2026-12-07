@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signInAsAdmin } from './support/auth';
-import { entryWire } from './support/reader';
+import { entryWire, stubEntryStates } from './support/reader';
 import { stubFixtureImages } from './support/images';
 
 /** A phone in portrait: the width the thumb's text column is narrowest at. */
@@ -42,6 +42,7 @@ const ENTRIES = Array.from({ length: 6 }, (_, index) => thumbEntry(index + 1));
 
 /** Matched on the pathname so `/api/entries/{id}` still reaches the backend. */
 async function stubThumbEntries(page: Page): Promise<void> {
+  await stubEntryStates(page, ENTRIES);
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {

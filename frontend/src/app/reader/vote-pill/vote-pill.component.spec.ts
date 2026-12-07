@@ -190,4 +190,45 @@ describe('VotePillComponent', () => {
       host.remove();
     });
   });
+
+  describe('busy', () => {
+    it('makes the arrows inert and the pill aria-busy without pending dots', () => {
+      const vote = jest.fn(() => EMPTY);
+      fixture.componentRef.setInput('vote', vote);
+      fixture.componentRef.setInput('busy', true);
+      const host = render(5, undefined, 1);
+
+      const arrows = Array.from(host.querySelectorAll<HTMLButtonElement>('button.arrow'));
+      expect(arrows.every((arrow) => arrow.disabled)).toBe(true);
+      expect(host.querySelector('.pill')?.getAttribute('aria-busy')).toBe('true');
+      expect(host.querySelector('.pill')?.classList).toContain('busy');
+      expect(host.querySelector('app-pending-dots')).toBeNull();
+      arrows[0].click();
+      expect(vote).not.toHaveBeenCalled();
+    });
+
+    it('renders a pill with no score yet', () => {
+      fixture.componentRef.setInput('busy', true);
+      fixture.componentRef.setInput('score', null);
+      fixture.componentRef.setInput('myVote', null);
+      fixture.detectChanges();
+
+      const host: HTMLElement = fixture.nativeElement;
+      expect(host.querySelector('.pill')).not.toBeNull();
+      expect(host.querySelector('.pill')?.getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('hides a busy pill with no score from assistive tech, as it has no name yet', () => {
+      fixture.componentRef.setInput('busy', true);
+      fixture.componentRef.setInput('score', null);
+      fixture.detectChanges();
+      const pill = (fixture.nativeElement as HTMLElement).querySelector('.pill');
+      expect(pill?.getAttribute('aria-hidden')).toBe('true');
+
+      fixture.componentRef.setInput('score', 3);
+      fixture.detectChanges();
+      expect(pill?.hasAttribute('aria-hidden')).toBe(false);
+      expect(pill?.getAttribute('aria-label')).not.toBeNull();
+    });
+  });
 });

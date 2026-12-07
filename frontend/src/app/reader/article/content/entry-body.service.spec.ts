@@ -5,22 +5,27 @@ import { API_BASE_URL } from '../../../core/api';
 import { TokenStore } from '../../../core/auth/token.store';
 import { EntryRowCache } from '../../state/entry-row-cache';
 import { EntryBodyService } from './entry-body.service';
+import { anEntry } from '../../../../testing/entry-testing';
 
 describe('EntryBodyService', () => {
   let store: EntryBodyService;
   let ctrl: HttpTestingController;
   let tokens: TokenStore;
   let mergeCompleted: jest.Mock;
+  let adoptState: jest.Mock;
+  let detailStateAdopter: jest.Mock;
 
   beforeEach(() => {
     localStorage.clear();
     mergeCompleted = jest.fn();
+    adoptState = jest.fn();
+    detailStateAdopter = jest.fn(() => adoptState);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: EntryRowCache, useValue: { mergeCompleted } },
+        { provide: EntryRowCache, useValue: { mergeCompleted, detailStateAdopter } },
       ],
     });
     tokens = TestBed.inject(TokenStore);
@@ -238,6 +243,19 @@ describe('EntryBodyService', () => {
         .flush({ entry: { transcript: null, id: 1, contentHtml: '' }, completed: { id: 1 } });
 
       expect(mergeCompleted.mock.calls).toEqual([[[{ id: 1 }]]]);
+    });
+
+    it('lays the state the detail carries over its row, unless changed since it was asked (#2779)', async () => {
+      store.body(1);
+      await settle();
+      const request = ctrl.expectOne('https://api.test/api/entries/1');
+      expect(detailStateAdopter).toHaveBeenCalledWith(1);
+      expect(adoptState).not.toHaveBeenCalled();
+      const entry = anEntry({ id: 1, isKept: true, savedSearches: [] });
+
+      request.flush({ entry, completed: { id: 1 } });
+
+      expect(adoptState).toHaveBeenCalledWith(entry);
     });
 
     it('fetches nothing for a body nobody has loaded', async () => {

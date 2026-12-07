@@ -1,6 +1,12 @@
 import { test, expect, Page } from '@playwright/test';
 import { A_READER_TOKEN, aLinkCard } from '../src/testing/entry-testing';
-import { entryDetailJson, entryWire, readerFailedJson, stubOneFeedReader } from './support/reader';
+import {
+  entryDetailJson,
+  entryWire,
+  readerFailedJson,
+  stubEntryStates,
+  stubOneFeedReader,
+} from './support/reader';
 
 const DESKTOP = { width: 1280, height: 900 };
 
@@ -30,6 +36,7 @@ test.use({ viewport: DESKTOP });
 
 async function stubLinkCardEntry(page: Page): Promise<void> {
   await stubOneFeedReader(page, 'Fixture feed');
+  await stubEntryStates(page, [ENTRY]);
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {

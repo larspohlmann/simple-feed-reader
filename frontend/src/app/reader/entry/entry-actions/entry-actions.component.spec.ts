@@ -148,6 +148,48 @@ describe('EntryActionsComponent', () => {
     });
   });
 
+  describe('before the state of an entry lands (#2779)', () => {
+    it('favorite, keep and like are disabled and aria-busy, and a click does nothing', () => {
+      const fixture = mountLiking(anEntry({ stateLoaded: false }));
+      const controls = buttons(fixture);
+
+      expect(controls.map((button) => button.getAttribute('aria-label'))).toEqual(
+        expect.arrayContaining(['Favorite', 'Keep']),
+      );
+      for (const button of controls.filter(
+        (each) => each.getAttribute('aria-label') !== 'Toggle read',
+      )) {
+        expect(button.disabled).toBe(true);
+        expect(button.getAttribute('aria-busy')).toBe('true');
+        button.click();
+      }
+      expect(fixture.componentInstance.favoriteCount).toBe(0);
+      expect(fixture.componentInstance.kept).toBeNull();
+      expect(fixture.componentInstance.liked).toBeNull();
+    });
+
+    it('disables the label button too', () => {
+      const fixture = mount(anEntry({ stateLoaded: false, isFavorite: true }));
+      const label = buttons(fixture).find(
+        (button) => button.getAttribute('aria-haspopup') === 'menu',
+      );
+
+      expect(label?.disabled).toBe(true);
+      expect(label?.getAttribute('aria-busy')).toBe('true');
+    });
+
+    it('enables them once the state is loaded', () => {
+      const fixture = mountLiking(anEntry({ stateLoaded: true }));
+
+      for (const button of buttons(fixture)) {
+        expect(button.disabled).toBe(false);
+        expect(button.hasAttribute('aria-busy')).toBe(false);
+      }
+      toggles(fixture)[0].click();
+      expect(fixture.componentInstance.favoriteCount).toBe(1);
+    });
+  });
+
   describe('the label button (#2581)', () => {
     const labels = (fixture: ReturnType<typeof mount>) =>
       buttons(fixture).map((button) => button.getAttribute('aria-label'));

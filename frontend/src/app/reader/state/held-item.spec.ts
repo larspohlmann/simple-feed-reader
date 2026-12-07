@@ -1,12 +1,12 @@
 import { WritableSignal, signal } from '@angular/core';
-import { EntryDto } from '../models';
+import { EntryDto, EntryListRowDto } from '../models';
 import { anEntry } from '../../../testing/entry-testing';
 import { heldItem } from './held-item';
 
 function recordInto(records: Map<number, WritableSignal<EntryDto>>) {
-  return (entry: EntryDto) => {
-    const record = signal(entry);
-    records.set(entry.id, record);
+  return (row: EntryListRowDto) => {
+    const record = signal({ ...anEntry(), ...row });
+    records.set(row.id, record);
     return record;
   };
 }

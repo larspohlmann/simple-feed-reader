@@ -33,6 +33,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\LemmyPostCopies;
 use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\NamesLabels;
+use App\Tests\Support\ReadsEntryStates;
 use App\Tests\Support\RecommendationRunFixtures;
 use App\Tests\Support\SeedsFeedEntries;
 use App\Tests\Support\SharedLinks;
@@ -45,6 +46,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class EntryControllerTest extends ApiTestCase
 {
     use NamesLabels;
+    use ReadsEntryStates;
     use SeedsFeedEntries;
     use SignsReaderUrls;
 
@@ -157,6 +159,27 @@ final class EntryControllerTest extends ApiTestCase
         self::assertSame('https://icon.example.com/f.png', $first['faviconUrl']);
         self::assertArrayHasKey('nextCursor', $body);
         self::assertNull($body['nextCursor']);
+    }
+
+    public function testListRowsCarryNoPerUserState(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('e-list-no-state@example.com');
+        $this->seedFeedWithEntries($user, 2);
+
+        $client->request('GET', '/api/entries', server: $headers);
+
+        self::assertResponseIsSuccessful();
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        self::assertIsArray($body['entries']);
+        self::assertCount(2, $body['entries']);
+        foreach ($body['entries'] as $row) {
+            self::assertIsArray($row);
+            self::assertArrayNotHasKey('isFavorite', $row);
+            self::assertArrayHasKey('isHidden', $row);
+            self::assertArrayHasKey('isViewed', $row);
+        }
     }
 
     private function seedLinkCards(Entry $entry): void
@@ -299,7 +322,7 @@ final class EntryControllerTest extends ApiTestCase
         self::assertSame([], $none['entry']['linkCards']);
     }
 
-    public function testEntryListCarriesSavedSearchMembership(): void
+    public function testEntryStateCarriesSavedSearchMembership(): void
     {
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('e-list-saved-search@example.com');
@@ -317,9 +340,10 @@ final class EntryControllerTest extends ApiTestCase
         self::assertIsArray($body['entries']);
         $first = $body['entries'][0];
         self::assertIsArray($first);
+        self::assertIsInt($first['id']);
         self::assertSame(
             [['id' => $search->getId(), 'slug' => $search->getSlug(), 'term' => $search->getTerm()]],
-            $first['savedSearches'],
+            $this->fetchEntryStates($client, $headers, [$first['id']])[$first['id']]['savedSearches'],
         );
     }
 
@@ -450,8 +474,10 @@ final class EntryControllerTest extends ApiTestCase
         self::assertIsArray($duplicate);
         self::assertIsArray($duplicate['community']);
         self::assertSame('retrogaming', $duplicate['community']['name']);
-        self::assertSame(12, $duplicate['score']);
-        self::assertSame(3, $duplicate['commentCount']);
+        self::assertIsInt($duplicate['id']);
+        $duplicateState = $this->fetchEntryStates($client, $headers, [$duplicate['id']])[$duplicate['id']];
+        self::assertSame(12, $duplicateState['score']);
+        self::assertSame(3, $duplicateState['commentCount']);
     }
 
     private function persistCrossPost(
@@ -1580,7 +1606,7 @@ final class EntryControllerTest extends ApiTestCase
         self::assertNull($decoded['entry']['canonicalItemId']);
     }
 
-    public function testListRowsCarryTheirLabelsInTheUsersOrder(): void
+    public function testStateRowsCarryTheirLabelsInTheUsersOrder(): void
     {
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('e-list-labels@example.com');
@@ -1597,12 +1623,15 @@ final class EntryControllerTest extends ApiTestCase
         [$newest, $oldest] = $this->entriesOf($client);
         self::assertIsArray($newest);
         self::assertIsArray($oldest);
-        self::assertIsArray($newest['labels']);
-        self::assertSame(['work', 'Read later'], array_column($newest['labels'], 'name'));
-        self::assertSame([], $oldest['labels']);
+        self::assertIsInt($newest['id']);
+        self::assertIsInt($oldest['id']);
+        $states = $this->fetchEntryStates($client, $headers, [$newest['id'], $oldest['id']]);
+        self::assertIsArray($states[$newest['id']]['labels']);
+        self::assertSame(['work', 'Read later'], array_column($states[$newest['id']]['labels'], 'name'));
+        self::assertSame([], $states[$oldest['id']]['labels']);
     }
 
-    public function testListRowLabelsCarryTheirStyle(): void
+    public function testStateRowLabelsCarryTheirStyle(): void
     {
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('e-list-label-style@example.com');
@@ -1615,9 +1644,10 @@ final class EntryControllerTest extends ApiTestCase
 
         [$row] = $this->entriesOf($client);
         self::assertIsArray($row);
+        self::assertIsInt($row['id']);
         self::assertSame(
             [['id' => $label->requireId(), 'name' => 'Recipes', 'color' => '#ff8800', 'icon' => 'restaurant']],
-            $row['labels'],
+            $this->fetchEntryStates($client, $headers, [$row['id']])[$row['id']]['labels'],
         );
     }
 
@@ -1633,7 +1663,8 @@ final class EntryControllerTest extends ApiTestCase
 
         [$row] = $this->entriesOf($client);
         self::assertIsArray($row);
-        self::assertSame([], $row['labels']);
+        self::assertIsInt($row['id']);
+        self::assertSame([], $this->fetchEntryStates($client, $headers, [$row['id']])[$row['id']]['labels']);
     }
 
     public function testEntryDetailCarriesLabels(): void

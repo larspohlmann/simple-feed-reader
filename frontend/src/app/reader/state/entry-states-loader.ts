@@ -1,0 +1,62 @@
+import { Injectable, inject } from '@angular/core';
+import { defer, finalize, retry } from 'rxjs';
+import { onIdentityChange } from '../../core/auth/session-identity';
+import { ReaderApi } from '../reader-api';
+import { EntryDto } from '../models';
+import { EntryRowCache } from './entry-row-cache';
+
+/** The most ids `POST /api/entries/state` takes: a page of 100 with its duplicates and folded shares. */
+const MAX_IDS = 300;
+
+/** Asks for the per-user state of the rows a list just showed (#2779), once per row; a row whose ask fails twice
+ *  shows what it has. */
+@Injectable({ providedIn: 'root' })
+export class EntryStatesLoader {
+  private readonly api = inject(ReaderApi);
+  private readonly rows = inject(EntryRowCache);
+  private asking = new Set<number>();
+
+  constructor() {
+    onIdentityChange(() => (this.asking = new Set()));
+  }
+
+  load(ids: readonly number[]): void {
+    this.askAbout(ids, (entry) => !entry.stateLoaded);
+  }
+
+  /** `load` for a list loaded afresh: rows already loaded are asked again too, and keep showing what they have
+   *  until the answer lands. */
+  refresh(ids: readonly number[]): void {
+    this.askAbout(ids, () => true);
+  }
+
+  private askAbout(ids: readonly number[], wanted: (entry: EntryDto) => boolean): void {
+    const unasked = [...new Set(ids)].filter((id) => {
+      const entry = this.rows.entry(id);
+      return entry !== null && wanted(entry) && !this.asking.has(id);
+    });
+    for (let start = 0; start < unasked.length; start += MAX_IDS) {
+      this.ask(unasked.slice(start, start + MAX_IDS));
+    }
+  }
+
+  /** An answer for an identity since left behind lands in its own `asking` set, never in the rows. */
+  private ask(ids: number[]): void {
+    const asking = this.asking;
+    const changedSince = this.rows.changesSince(ids);
+    ids.forEach((id) => asking.add(id));
+    defer(() => this.api.entryStates(ids))
+      .pipe(
+        retry(1),
+        finalize(() => ids.forEach((id) => asking.delete(id))),
+      )
+      .subscribe({
+        next: (states) => {
+          if (asking === this.asking) this.rows.adoptStates(states, ids, changedSince);
+        },
+        error: () => {
+          if (asking === this.asking) this.rows.adoptStates([], ids, changedSince);
+        },
+      });
+  }
+}

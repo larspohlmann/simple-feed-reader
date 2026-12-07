@@ -39,7 +39,7 @@ final readonly class YourStreamEntriesController
     ): JsonResponse {
         $userId = $user->requireId();
         $listPage = $page->toListPage();
-        $rows = $this->enricher->enrich($this->streamEntries->listMembers($userId, $listPage), $userId);
+        $rows = $this->enricher->enrichContent($this->streamEntries->listMembers($userId, $listPage), $userId);
 
         return new JsonResponse($this->entryPage->from($rows, $listPage->limit, EntryListSort::PublishedDate));
     }

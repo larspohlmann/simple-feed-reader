@@ -1,5 +1,5 @@
 import { Signal, computed } from '@angular/core';
-import { EntryDto } from '../models';
+import { EntryDto, EntryListRowDto } from '../models';
 import { StoryArticleDto, TrendingStoryDto } from '../trending/trending.models';
 import { ListItem, isStory } from './list-item';
 
@@ -11,8 +11,8 @@ export interface HeldItem<T extends ListItem = ListItem> {
   readonly ids: readonly number[];
 }
 
-/** Writes an entry into the cache and hands back its record. */
-export type EntryRecord = (entry: EntryDto) => Signal<EntryDto>;
+/** Writes a list row into the cache and hands back its record, which carries the entry's per-user state too. */
+export type EntryRecord = (row: EntryListRowDto) => Signal<EntryDto>;
 
 export function heldItem(item: ListItem, record: EntryRecord): HeldItem {
   return isStory(item) ? heldStory(item, record) : heldRow(item, record);

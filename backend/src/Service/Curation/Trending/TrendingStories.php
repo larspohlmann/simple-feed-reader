@@ -93,7 +93,7 @@ final readonly class TrendingStories
     {
         $rows = $this->entryList->rowsByIdsForUser($userId, $shownEntries->entryIds());
         $rowsByEntryId = [];
-        foreach ($this->enricher->enrich($rows, $userId) as $row) {
+        foreach ($this->enricher->enrichContent($rows, $userId) as $row) {
             $rowId = $row->entry->requireId();
             foreach ([$row, ...$row->duplicates] as $shown) {
                 $shownId = $shown->entry->requireId();

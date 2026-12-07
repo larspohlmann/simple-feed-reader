@@ -2,6 +2,7 @@
   type="button"
   class="corner-flag"
   [appFlagToggle]="entry().isKept"
+  [appFlagToggleBusy]="!entry().stateLoaded"
   [attr.aria-label]="'reader.keep' | transloco"
   [attr.title]="'reader.keep' | transloco"
   (click)="actions.keep(entry())"
@@ -12,6 +13,7 @@
   type="button"
   class="corner-flag"
   [appFlagToggle]="entry().isFavorite"
+  [appFlagToggleBusy]="!entry().stateLoaded"
   [attr.aria-label]="'reader.favorite' | transloco"
   [attr.title]="'reader.favorite' | transloco"
   (click)="actions.favorite(entry())"
@@ -27,6 +29,7 @@
     [attr.aria-expanded]="labelPicker.isOpenAt(labelTrigger)"
     [attr.aria-label]="'reader.labels.menu' | transloco"
     [attr.title]="'reader.labels.menu' | transloco"
+    [appBusy]="!entry().stateLoaded"
     [class.on]="entry().labels.length > 0"
     (click)="labelPicker.openBeside(entry(), labelTrigger, actions)"
   >
