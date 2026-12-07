@@ -23,10 +23,6 @@ unread counts load much faster on large databases. On MySQL 8.0, saved
 search lists, their sidebar counts and marking them read take a
 fraction of the time.
 
-**Images stay with their posts.** When a post puts its image and its
-title in the same block, the reader no longer drops the image along
-with the repeated title.
-
 ## [v1.11.6] - 2026-12-07
 
 ### Highlights
