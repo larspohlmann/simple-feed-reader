@@ -3,6 +3,9 @@ import { EMPTY, Observable, Subject } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { anEntry } from '../../../../testing/entry-testing';
 import { EntryDto } from '../../models';
+import { aSubscription } from '../../../../testing/subscription-testing';
+import { SocialNetworkName } from '../../../core/social-network';
+import { SubscriptionRows } from '../../state/subscription-rows';
 import { EntryActionHandler } from '../entry-actions/entry-action-handler';
 import { EntryLikeComponent } from './entry-like.component';
 
@@ -179,6 +182,69 @@ describe('EntryLikeComponent', () => {
 
       expect(host.querySelector('app-pending-dots')).toBeNull();
       expect(host.querySelector('app-icon')?.getAttribute('name')).toBe('thumb_up');
+    });
+  });
+  describe('on a row whose network keeps its likes (#2779)', () => {
+    function mountIn(network: SocialNetworkName | null, overrides: Partial<EntryDto>): HTMLElement {
+      actions.like.mockReset();
+      actions.like.mockReturnValue(EMPTY);
+      TestBed.configureTestingModule({
+        imports: [EntryLikeComponent, provideTranslocoTesting()],
+        providers: [{ provide: EntryActionHandler, useValue: actions }],
+      });
+      TestBed.inject(SubscriptionRows).stored.set([
+        aSubscription({
+          id: 1,
+          social: network === null ? null : { network, accountId: null, kind: 'profile' },
+        }),
+      ]);
+      const fixture = TestBed.createComponent(EntryLikeComponent);
+      fixture.componentRef.setInput('entry', anEntry({ subscriptionId: 1, ...overrides }));
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    const COMMUNITY = { name: 'rust', url: 'https://lemmy.test/c/rust' };
+
+    it('offers no thumb beside a Lemmy vote that has not loaded', () => {
+      const element = mountIn(null, {
+        community: COMMUNITY,
+        social: null,
+        myVote: null,
+        stateLoaded: false,
+      });
+
+      expect(button(element)).toBeNull();
+    });
+
+    it('keeps the local like on a Lemmy post whose state landed without a vote', () => {
+      const element = mountIn('lemmy', { social: null, myVote: null, stateLoaded: true });
+
+      expect(button(element).getAttribute('aria-label')).toBe('Like');
+      expect(button(element).disabled).toBe(false);
+    });
+
+    it('keeps the slot of a Bluesky like that has not loaded', () => {
+      const element = mountIn('bluesky', { social: null, myVote: null, stateLoaded: false });
+
+      expect(button(element)).not.toBeNull();
+    });
+
+    it('never likes locally a Bluesky post whose state never came', () => {
+      const element = mountIn('bluesky', { social: null, myVote: null, stateLoaded: true });
+
+      button(element).click();
+
+      expect(button(element).disabled).toBe(true);
+      expect(actions.like).not.toHaveBeenCalled();
+    });
+
+    it('still likes locally an article whose state never came', () => {
+      const element = mountIn(null, { social: null, myVote: null, stateLoaded: true });
+
+      button(element).click();
+
+      expect(actions.like).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -9,6 +9,8 @@ import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.dir
 import { EntryDto } from '../../models';
 import { formatLikeKey, likeToggle } from '../../entry-social';
 import { EntryActionHandler } from '../entry-actions/entry-action-handler';
+import { SubscriptionRows } from '../../state/subscription-rows';
+import { entryNetwork } from '../entry-source/source-name';
 
 /**
  * The like of an entry: on its network with the like count where the reader can like there (#1600),
@@ -30,7 +32,17 @@ export class EntryLikeComponent {
   readonly countSide = input<'start' | 'end'>('end');
   /** True while the entry's state has not loaded: the like is dimmed and inert, no pending dots. */
   readonly busy = input(false);
-  protected readonly toggle = computed(() => likeToggle(this.entry()));
+  private readonly subscriptions = inject(SubscriptionRows);
+  private readonly network = computed(() => entryNetwork(this.entry(), this.subscriptions));
+  /** A Lemmy vote still to come may stand alone; a network like that never came is not kept here instead (#2779). */
+  protected readonly toggle = computed(() =>
+    this.network() === 'lemmy' && !this.entry().stateLoaded ? null : likeToggle(this.entry()),
+  );
+  private readonly awaitsNetworkLike = computed(() => {
+    const network = this.network();
+    return network !== null && network !== 'lemmy' && this.entry().social === null;
+  });
+  protected readonly inert = computed(() => this.busy() || this.awaitsNetworkLike());
   protected readonly likeKey = computed(() => {
     const toggle = this.toggle();
     return toggle === null ? null : formatLikeKey(toggle.isLiked, toggle.target);
