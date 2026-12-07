@@ -103,3 +103,13 @@ services:
         autowire: true
         arguments:
             $clock: '@test.social.patient_clock'
+
+    App\Tests\Support\ListCache\CountingEntryListPages:
+        arguments:
+            $inner: '@App\Http\EntryListPageJson'
+
+    # The cache builds through the counter, so a test can prove a patched page came back without a list query.
+    App\Service\Library\ListCache\EntryListPages\CachedEntryListPages:
+        autowire: true
+        arguments:
+            $inner: '@App\Tests\Support\ListCache\CountingEntryListPages'

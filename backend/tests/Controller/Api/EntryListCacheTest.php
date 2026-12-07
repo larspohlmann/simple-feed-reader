@@ -19,6 +19,7 @@ use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ListCache\CountingEntryListPages;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\PointsRedisAtAClosedPort;
@@ -29,9 +30,37 @@ final class EntryListCacheTest extends ApiTestCase
 {
     use PointsRedisAtAClosedPort;
 
+    private const string LIST_URL = '/api/entries?limit=100&';
+
+    /** @var array<string, array{EntryView, ListOrder}> */
+    private const array MAIN_LISTS = [
+        'view=unread&order=desc' => [EntryView::Unread, ListOrder::NewestFirst],
+        'view=unread&order=asc' => [EntryView::Unread, ListOrder::OldestFirst],
+        'view=all&order=desc' => [EntryView::All, ListOrder::NewestFirst],
+        'view=all&order=asc' => [EntryView::All, ListOrder::OldestFirst],
+    ];
+
+    private const array PATCHED_EVERYWHERE = [
+        'view=unread&order=desc' => 0,
+        'view=unread&order=asc' => 0,
+        'view=all&order=desc' => 0,
+        'view=all&order=asc' => 0,
+    ];
+
+    private const array EVICTED_EVERYWHERE = [
+        'view=unread&order=desc' => 1,
+        'view=unread&order=asc' => 1,
+        'view=all&order=desc' => 1,
+        'view=all&order=asc' => 1,
+    ];
+
     private int $subscriptionId;
 
     private int $tagId;
+
+    private int $taggedEntryId;
+
+    private int $homeEntryId;
 
     protected function tearDown(): void
     {
@@ -136,6 +165,185 @@ final class EntryListCacheTest extends ApiTestCase
         );
     }
 
+    public function testMarkReadPatchesInPlace(): void
+    {
+        [$client, $user] = $this->warmMainLists('mark-read-cache@example.com');
+
+        $this->patchState($client, $this->taggedEntryId, ['isHidden' => true]);
+
+        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::PATCHED_EVERYWHERE);
+        self::assertStringNotContainsString('"id":' . $this->taggedEntryId . ',', $pages['view=unread&order=desc']);
+        self::assertStringContainsString('"id":' . $this->taggedEntryId . ',', $pages['view=all&order=desc']);
+    }
+
+    public function testMarkUnreadEvictsUnreadPages(): void
+    {
+        $client = self::createClient();
+        $user = $this->signIn($client, 'mark-unread-cache@example.com');
+        $this->seedLists($user);
+        $this->patchState($client, $this->taggedEntryId, ['isHidden' => true]);
+        $this->fetchMainLists($client);
+
+        $this->patchState($client, $this->taggedEntryId, ['isHidden' => false]);
+
+        $this->assertRefetchedPagesMatchDb($client, $user, [
+            'view=unread&order=desc' => 1,
+            'view=unread&order=asc' => 1,
+            'view=all&order=desc' => 0,
+            'view=all&order=asc' => 0,
+        ]);
+    }
+
+    public function testOpenMarksViewed(): void
+    {
+        [$client, $user] = $this->warmMainLists('open-cache@example.com');
+
+        $this->patchState($client, $this->taggedEntryId, ['isViewed' => true]);
+
+        $this->assertRefetchedPagesMatchDb($client, $user, self::PATCHED_EVERYWHERE);
+    }
+
+    public function testBatchMarkReadPatches(): void
+    {
+        [$client, $user] = $this->warmMainLists('batch-cache@example.com');
+
+        $this->sendJson($client, 'POST', '/api/entries/mark-read-batch', [
+            'ids' => [$this->taggedEntryId, $this->homeEntryId],
+        ]);
+
+        $this->assertRefetchedPagesMatchDb($client, $user, self::PATCHED_EVERYWHERE);
+    }
+
+    public function testStarEvicts(): void
+    {
+        [$client, $user] = $this->warmMainLists('star-cache@example.com');
+
+        $this->patchState($client, $this->taggedEntryId, ['isFavorite' => true]);
+
+        $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+    }
+
+    public function testMarkAllReadEvicts(): void
+    {
+        [$client, $user] = $this->warmMainLists('mark-all-cache@example.com');
+
+        $this->sendJson($client, 'POST', '/api/entries/mark-read', [
+            'scope' => 'all',
+            'until' => '2026-12-01T00:00:00Z',
+        ]);
+
+        $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+    }
+
+    public function testMuteTermEvicts(): void
+    {
+        [$client, $user] = $this->warmMainLists('mute-cache@example.com');
+
+        $this->sendJson($client, 'POST', '/api/me/muted-terms', ['kind' => 'words', 'term' => 'tagged']);
+
+        $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+    }
+
+    public function testUnsubscribeEvicts(): void
+    {
+        [$client, $user] = $this->warmMainLists('unsubscribe-cache@example.com');
+
+        $client->request('DELETE', '/api/subscriptions/' . $this->subscriptionId);
+        self::assertResponseIsSuccessful();
+
+        $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+    }
+
+    public function testSubscriptionRenameEvicts(): void
+    {
+        [$client, $user] = $this->warmMainLists('rename-cache@example.com');
+
+        $this->sendJson($client, 'PATCH', '/api/subscriptions/' . $this->subscriptionId, [
+            'customTitle' => 'Renamed feed',
+        ]);
+
+        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+        self::assertStringContainsString('Renamed feed', $pages['view=all&order=desc']);
+    }
+
+    /**
+     * @return array{KernelBrowser, User}
+     */
+    private function warmMainLists(string $email): array
+    {
+        $client = self::createClient();
+        $user = $this->signIn($client, $email);
+        $this->seedLists($user);
+        $this->fetchMainLists($client);
+
+        return [$client, $user];
+    }
+
+    private function fetchMainLists(KernelBrowser $client): void
+    {
+        if ('' === (string) getenv('REDIS_URL')) {
+            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
+        }
+
+        foreach (array_keys(self::MAIN_LISTS) as $parameters) {
+            $this->fetchList($client, self::LIST_URL . $parameters);
+            self::assertSame(1, $this->countingBuilds()->builds, $parameters . ' was not built on its first fetch');
+        }
+    }
+
+    /**
+     * @param array<string, int> $expectedBuilds the DB builds each refetch may take, by list parameters
+     *
+     * @return array<string, string> the refetched pages, by list parameters
+     */
+    private function assertRefetchedPagesMatchDb(KernelBrowser $client, User $user, array $expectedBuilds): array
+    {
+        $pages = [];
+        foreach (self::MAIN_LISTS as $parameters => [$view, $order]) {
+            $pages[$parameters] = $this->fetchList($client, self::LIST_URL . $parameters);
+            self::assertSame($expectedBuilds[$parameters], $this->countingBuilds()->builds, $parameters);
+            self::assertSame(
+                $this->pageJson()->buildPageJson(
+                    new EntryQuery($user->requireId(), $view, limit: EntryQuery::MAX_LIMIT, order: $order),
+                ),
+                $pages[$parameters],
+                $parameters,
+            );
+        }
+
+        return $pages;
+    }
+
+    /**
+     * @param array<string, bool> $change
+     */
+    private function patchState(KernelBrowser $client, int $entryId, array $change): void
+    {
+        $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', $change);
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    private function sendJson(KernelBrowser $client, string $method, string $url, array $body): void
+    {
+        $client->request(
+            $method,
+            $url,
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode($body, JSON_THROW_ON_ERROR),
+        );
+        self::assertResponseIsSuccessful();
+    }
+
+    private function countingBuilds(): CountingEntryListPages
+    {
+        $builds = self::getContainer()->get(CountingEntryListPages::class);
+        self::assertInstanceOf(CountingEntryListPages::class, $builds);
+
+        return $builds;
+    }
+
     private function fetchList(KernelBrowser $client, string $url): string
     {
         $client->request('GET', $url);
@@ -154,15 +362,17 @@ final class EntryListCacheTest extends ApiTestCase
         $tagged = $fixtures->subscribe($user, 'https://example.com/tagged.xml');
         $tagged->addTag($tag);
         $fixtures->persistPost($tagged, 'tagged-older', '2026-10-04T00:00:00Z');
-        $fixtures->persistPost($tagged, 'tagged-newer', '2026-10-05T00:00:00Z');
+        $taggedEntry = $fixtures->persistPost($tagged, 'tagged-newer', '2026-10-05T00:00:00Z');
 
         $home = $fixtures->subscribe($user, NetworkFeedSubscriptions::blueskyHome(1), SourceFormat::BLUESKY_API);
         $fixtures->persistPost($home, 'home-older', '2026-10-06T00:00:00Z');
-        $fixtures->persistPost($home, 'home-newer', '2026-10-07T00:00:00Z');
+        $homeEntry = $fixtures->persistPost($home, 'home-newer', '2026-10-07T00:00:00Z');
         $this->entityManager()->flush();
 
         $this->subscriptionId = $tagged->requireId();
         $this->tagId = $tag->requireId();
+        $this->taggedEntryId = $taggedEntry->requireId();
+        $this->homeEntryId = $homeEntry->requireId();
     }
 
     private function hasStoredPage(User $user, EntryQuery $query): bool
