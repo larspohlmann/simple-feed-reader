@@ -10,6 +10,19 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds a setting to skip the Mark all read confirmation and speeds up lists and saved searches.
+
+**Skip the Mark all read confirmation.** Turn it off in Settings →
+Preferences, or tick "Don't ask again" in the dialog. It covers Mark
+everything above as read too.
+
+**Faster lists and saved searches.** On SQLite installs, lists and
+unread counts load much faster on large databases. On MySQL 8.0, saved
+search lists, their sidebar counts and marking them read take a
+fraction of the time.
+
 ## [v1.11.6] - 2026-12-07
 
 ### Highlights
