@@ -700,7 +700,20 @@
         "checkNow": "Check for updates now",
         "checkFailed": "Could not check for updates.",
         "upToDate": "No newer release found.",
-        "lastUpdateAt": "Last update · {{when}}"
+        "lastUpdateAt": "Last update · {{when}}",
+        "addRedis": "Also add Redis (faster lists, 64–256 MB RAM)"
+      },
+      "redis": {
+        "heading": "Faster lists with Redis",
+        "body": "Redis keeps a copy of your lists in memory so they open faster. It needs about 64 MB of RAM (256 MB with MySQL). The stack restarts briefly.",
+        "add": "Add Redis",
+        "decline": "Not for this instance",
+        "addConfirmTitle": "Add Redis?",
+        "addConfirmMessage": "Redis starts next to the app and keeps a copy of your lists in memory. The stack restarts briefly and the app is unavailable for a moment.",
+        "addConfirm": "Add Redis",
+        "declineConfirmTitle": "Skip Redis for this instance?",
+        "declineConfirmMessage": "This instance runs without Redis and will not ask again. The stack restarts briefly and the app is unavailable for a moment.",
+        "declineConfirm": "Skip Redis"
       }
     },
     "reading": {

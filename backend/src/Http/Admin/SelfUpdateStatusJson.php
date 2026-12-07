@@ -16,6 +16,7 @@ final readonly class SelfUpdateStatusJson
      *     finishedAt: ?string,
      *     exitCode: ?int,
      *     log: string,
+     *     redisChoice: string,
      * }
      */
     public static function from(SelfUpdateStatusModel $status): array
@@ -27,6 +28,7 @@ final readonly class SelfUpdateStatusJson
             'finishedAt' => $status->currentRun?->finishedAt?->format(\DATE_ATOM),
             'exitCode' => $status->currentRun?->exitCode,
             'log' => $status->log,
+            'redisChoice' => $status->redisChoice->value,
         ];
     }
 }

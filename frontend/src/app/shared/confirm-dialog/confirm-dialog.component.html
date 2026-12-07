@@ -1,10 +1,10 @@
 <app-overlay-panel [heading]="data.title" cdkTrapFocus>
   <p class="msg">{{ data.message }}</p>
 
-  @if (data.offerDontAskAgain) {
-    <label class="dont-ask">
-      <input type="checkbox" [(ngModel)]="dontAskAgain" />
-      {{ 'dialog.dontAskAgain' | transloco }}
+  @if (data.checkbox; as checkbox) {
+    <label class="checkbox">
+      <input type="checkbox" [(ngModel)]="ticked" />
+      {{ checkbox.label ?? ('dialog.dontAskAgain' | transloco) }}
     </label>
   }
 

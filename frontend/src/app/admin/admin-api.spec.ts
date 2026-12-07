@@ -75,4 +75,27 @@ describe('AdminApi', () => {
     expect(testRequest.request.body).toEqual({ maxSubscriptions: null });
     testRequest.flush({ maxSubscriptions: null });
   });
+
+  it('POSTs an empty body to update without a Redis decision', () => {
+    api.requestUpdate().subscribe();
+    const testRequest = ctrl.expectOne('https://api.test/api/admin/update');
+    expect(testRequest.request.method).toBe('POST');
+    expect(testRequest.request.body).toEqual({});
+    testRequest.flush({});
+  });
+
+  it('POSTs the Redis decision with the update', () => {
+    api.requestUpdate('add').subscribe();
+    const testRequest = ctrl.expectOne('https://api.test/api/admin/update');
+    expect(testRequest.request.body).toEqual({ redis: 'add' });
+    testRequest.flush({});
+  });
+
+  it('POSTs the Redis decision to the configuration endpoint', () => {
+    api.requestConfiguration('decline').subscribe();
+    const testRequest = ctrl.expectOne('https://api.test/api/admin/update/configuration');
+    expect(testRequest.request.method).toBe('POST');
+    expect(testRequest.request.body).toEqual({ redis: 'decline' });
+    testRequest.flush({});
+  });
 });

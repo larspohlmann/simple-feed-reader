@@ -8,6 +8,7 @@ use App\Http\Problem\ApiProblem;
 use App\Http\Problem\ResolvedProblem;
 use App\Service\Operations\SelfUpdate\Exception\MalformedUpdateStateException;
 use App\Service\Operations\SelfUpdate\Exception\NoUpdateAvailableException;
+use App\Service\Operations\SelfUpdate\Exception\RedisAlreadyDecidedException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateInProgressException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateRequestNotSavedException;
 use App\Service\Operations\SelfUpdate\Exception\UpdaterUnavailableException;
@@ -33,6 +34,12 @@ final readonly class SelfUpdateProblems implements ExceptionProblemsInterface
             $exception instanceof NoUpdateAvailableException => new ResolvedProblem(new ApiProblem(
                 'no_update_available',
                 'No update available',
+                Response::HTTP_CONFLICT,
+                $exception->getMessage(),
+            )),
+            $exception instanceof RedisAlreadyDecidedException => new ResolvedProblem(new ApiProblem(
+                'redis_already_decided',
+                'Redis is already decided',
                 Response::HTTP_CONFLICT,
                 $exception->getMessage(),
             )),

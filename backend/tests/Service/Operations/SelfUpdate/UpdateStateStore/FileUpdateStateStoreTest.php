@@ -7,6 +7,7 @@ namespace App\Tests\Service\Operations\SelfUpdate\UpdateStateStore;
 use App\Service\Operations\SelfUpdate\Exception\MalformedUpdateStateException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateRequestNotSavedException;
 use App\Service\Operations\SelfUpdate\Model\SelfUpdatePhase;
+use App\Service\Operations\SelfUpdate\Model\UpdateRequestKind;
 use App\Service\Operations\SelfUpdate\Model\UpdateRequestModel;
 use App\Service\Operations\SelfUpdate\UpdateStateStore\FileUpdateStateStore;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,7 +22,7 @@ final class FileUpdateStateStoreTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->directory = sys_get_temp_dir() . '/update-state-' . uniqid();
+        $this->directory = sys_get_temp_dir() . '/update-state-' . uniqid('', true);
         $this->store = new FileUpdateStateStore($this->directory);
     }
 
@@ -193,6 +194,7 @@ final class FileUpdateStateStoreTest extends TestCase
                 'id' => '0123456789abcdef',
                 'requestedBy' => 'boss@example.com',
                 'requestedAt' => '2026-10-31T10:00:00+00:00',
+                'kind' => 'update',
             ],
             json_decode((string) file_get_contents($this->directory . '/inbox/request.json'), true),
         );
@@ -269,6 +271,7 @@ final class FileUpdateStateStoreTest extends TestCase
             '0123456789abcdef',
             'boss@example.com',
             new \DateTimeImmutable('2026-10-31 10:00:00'),
+            UpdateRequestKind::Update,
         );
     }
 

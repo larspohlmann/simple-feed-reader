@@ -498,10 +498,17 @@ prod_uses_updater() {
   [ "$(trim_whitespace "$(env_prod_get UPDATER_ENABLED)")" = 1 ]
 }
 
+# Whether the stack runs the Redis container (#2777). Tri-state in .env.prod:
+# 1 is on, 0 is declined, absent means nobody has been asked yet.
+prod_uses_redis() {
+  [ "$(trim_whitespace "$(env_prod_get REDIS_ENABLED)")" = 1 ]
+}
+
 # The compose profiles the stack runs with: 'mysql' for the bundled database,
 # 'meilisearch' for the bundled search engine, 'grafana' for the log
-# dashboard, 'updater' for the self-update container, comma-separated in
-# that order when more than one is on, nothing at all when none is.
+# dashboard, 'updater' for the self-update container, 'redis' for the cache,
+# comma-separated in that order when more than one is on, nothing at all when
+# none is.
 # docker-compose.prod.yml puts each service behind its own profile.
 prod_compose_profiles() {
   local profiles=''
@@ -516,6 +523,9 @@ prod_compose_profiles() {
   fi
   if prod_uses_updater; then
     profiles="${profiles:+${profiles},}updater"
+  fi
+  if prod_uses_redis; then
+    profiles="${profiles:+${profiles},}redis"
   fi
   printf '%s' "${profiles}"
 }
@@ -623,7 +633,7 @@ stop_disabled_grafana_containers() {
 }
 
 updater_choice_recorded() {
-  grep -qE '^UPDATER_ENABLED=' "${ENV_PROD_FILE}" 2>/dev/null
+  env_prod_has UPDATER_ENABLED
 }
 
 # Asks the updater question once on an install that predates it; without a
@@ -642,6 +652,51 @@ offer_updater_if_undecided() {
 stop_disabled_updater_container() {
   remove_containers_unless_enabled prod_uses_updater \
     'Updates from the app are disabled -- removing the updater container ...' updater
+}
+
+# A recorded 0 is a decline; an absent line is an install nobody has asked.
+redis_choice_recorded() {
+  env_prod_has REDIS_ENABLED
+}
+
+# SFR_REDIS_DECISION (add|decline) is the answer an admin gave in the app and
+# counts only while undecided; without it, only a terminal asks, and a headless
+# run records nothing so Settings -> About can still offer it.
+offer_redis_if_undecided() {
+  if redis_choice_recorded; then
+    return 0
+  fi
+  case "${SFR_REDIS_DECISION-}" in
+    add)
+      apply_redis_choice y
+      return 0
+      ;;
+    decline)
+      apply_redis_choice n
+      return 0
+      ;;
+  esac
+  if ! can_prompt; then
+    return 0
+  fi
+  configure_redis 'y'
+}
+
+stop_disabled_redis_container() {
+  remove_containers_unless_enabled prod_uses_redis \
+    'Redis is disabled -- removing its container (it keeps no data) ...' redis
+}
+
+# Redis is a cache: unreachable never stops a start, it only costs speed.
+warn_if_redis_unreachable() {
+  local output
+  if ! prod_uses_redis; then
+    return 0
+  fi
+  if output=$(prod_compose exec -T -u www-data php bin/console app:redis:check 2>&1); then
+    return 0
+  fi
+  warn "Redis is enabled but not reachable; the app keeps working from the database. ${output}"
 }
 
 # --- what an earlier production install leaves behind -----------------------
@@ -729,6 +784,11 @@ handle_previous_prod_install() {
     abort_for_previous_prod_install "${volumes}"
   fi
   remove_previous_prod_install
+}
+
+# Whether .env.prod has a KEY= line, whatever its value.
+env_prod_has() {
+  grep -qE "^${1}=" "${ENV_PROD_FILE}" 2>/dev/null
 }
 
 # The value of KEY in .env.prod, '' when absent. Surrounding double quotes are
@@ -1539,6 +1599,9 @@ package_question_follow_up() {
   tell ''
   tell "  ${_c_dim}All but Q can also add a Grafana log dashboard (Loki + Grafana),${_c_reset}"
   tell "  ${_c_dim}asked after the package.${_c_reset}"
+  tell ''
+  tell "  ${_c_dim}Every package includes Redis, a small cache for faster list loading;${_c_reset}"
+  tell "  ${_c_dim}only C asks whether to run it.${_c_reset}"
 }
 
 # What the stack needs, measured and not estimated: read from an idle, healthy
@@ -1849,6 +1912,57 @@ use_grafana() {
   fi
   say 'Using the bundled Grafana + Loki containers. The admin password is in'
   say '.env.prod (GRAFANA_ADMIN_PASSWORD).'
+}
+
+configure_redis() {
+  local default=$1 choice
+  if ! can_prompt; then
+    apply_redis_choice "${default}"
+    return 0
+  fi
+  say 'Run Redis?'
+  tell '  Redis caches lists for faster loading. It needs about 64 MB of memory'
+  tell '  (256 MB with MySQL). Declining keeps everything working from the database.'
+  choice=$(prompt_with_default 'Enable Redis? (y/n)' "${default}")
+  apply_redis_choice "${choice}"
+}
+
+apply_redis_choice() {
+  case "$1" in
+    [nN]*)
+      use_no_redis
+      ;;
+    *)
+      use_redis
+      ;;
+  esac
+}
+
+# The default configure_redis offers on a re-ask: only a recorded decline
+# reads as no, so an undecided install is offered yes.
+current_redis_choice() {
+  if [ "$(trim_whitespace "$(env_prod_get REDIS_ENABLED)")" = 0 ]; then
+    printf 'n'
+    return 0
+  fi
+  printf 'y'
+}
+
+use_no_redis() {
+  env_prod_set REDIS_ENABLED 0
+  env_prod_set REDIS_URL ''
+  say 'No Redis cache.'
+}
+
+use_redis() {
+  local maxmemory=64mb
+  if prod_uses_bundled_mysql; then
+    maxmemory=256mb
+  fi
+  env_prod_set REDIS_ENABLED 1
+  env_prod_set REDIS_URL 'redis://redis:6379'
+  env_prod_set REDIS_MAXMEMORY "${maxmemory}"
+  say "Using the bundled Redis container (${maxmemory} cache, nothing persisted)."
 }
 
 # The group that owns the Docker socket as containers see it -- not always the

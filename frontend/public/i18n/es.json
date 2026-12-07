@@ -700,7 +700,20 @@
         "checkNow": "Buscar actualizaciones ahora",
         "checkFailed": "No se pudo buscar actualizaciones.",
         "upToDate": "No hay ninguna versión más reciente.",
-        "lastUpdateAt": "Última actualización · {{when}}"
+        "lastUpdateAt": "Última actualización · {{when}}",
+        "addRedis": "Añadir también Redis (listas más rápidas, 64–256 MB de RAM)"
+      },
+      "redis": {
+        "heading": "Listas más rápidas con Redis",
+        "body": "Redis guarda una copia de tus listas en memoria para que se abran más rápido. Necesita unos 64 MB de RAM (256 MB con MySQL). El stack se reinicia brevemente.",
+        "add": "Añadir Redis",
+        "decline": "No para esta instancia",
+        "addConfirmTitle": "¿Añadir Redis?",
+        "addConfirmMessage": "Redis arranca junto a la app y guarda una copia de tus listas en memoria. El stack se reinicia brevemente y la app no está disponible un momento.",
+        "addConfirm": "Añadir Redis",
+        "declineConfirmTitle": "¿Prescindir de Redis en esta instancia?",
+        "declineConfirmMessage": "Esta instancia funcionará sin Redis y no volverá a preguntar. El stack se reinicia brevemente y la app no está disponible un momento.",
+        "declineConfirm": "Prescindir de Redis"
       }
     },
     "reading": {

@@ -131,6 +131,10 @@ export interface QueueDepthDto {
 
 export type SelfUpdatePhase = 'idle' | 'requested' | 'running' | 'succeeded' | 'failed';
 
+export type RedisChoice = 'undecided' | 'enabled' | 'declined';
+
+export type RedisDecision = 'add' | 'decline';
+
 export interface SelfUpdateStatusDto {
   updaterPresent: boolean;
   phase: SelfUpdatePhase;
@@ -138,4 +142,5 @@ export interface SelfUpdateStatusDto {
   finishedAt: string | null;
   exitCode: number | null;
   log: string;
+  redisChoice: RedisChoice;
 }

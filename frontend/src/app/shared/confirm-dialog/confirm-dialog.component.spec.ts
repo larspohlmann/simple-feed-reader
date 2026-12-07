@@ -43,15 +43,18 @@ describe('ConfirmDialogComponent', () => {
     expect(close).toHaveBeenCalledWith('confirmed');
   });
 
-  describe('"don\'t ask again"', () => {
-    const offering: ConfirmData = { ...data, offerDontAskAgain: true };
+  describe('checkbox', () => {
+    const offering: ConfirmData = {
+      ...data,
+      checkbox: { checked: false },
+    };
 
     it('offers no checkbox unless the caller asks for one', () => {
       const element: HTMLElement = render(data).nativeElement;
       expect(element.querySelector('input[type=checkbox]')).toBeNull();
     });
 
-    it('offers a labelled checkbox when the caller asks for one', () => {
+    it('labels a checkbox with the default wording when the caller gives none', () => {
       const element: HTMLElement = render(offering).nativeElement;
       expect(element.querySelector('input[type=checkbox]')).not.toBeNull();
       expect(element.textContent).toContain("Don't ask again");
@@ -63,11 +66,37 @@ describe('ConfirmDialogComponent', () => {
       expect(close).toHaveBeenCalledWith('confirmed');
     });
 
-    it('closes confirmedForGood when confirmed with the box ticked', () => {
+    it('closes confirmedChecked when confirmed with the box ticked', () => {
       const element: HTMLElement = render(offering).nativeElement;
       (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
       (element.querySelectorAll('button')[1] as HTMLButtonElement).click();
-      expect(close).toHaveBeenCalledWith('confirmedForGood');
+      expect(close).toHaveBeenCalledWith('confirmedChecked');
+    });
+
+    it('renders a checkbox that starts checked and closes confirmedChecked untouched', async () => {
+      const fixture = render({
+        ...data,
+        checkbox: { label: 'Also add Redis', checked: true },
+      });
+      await fixture.whenStable();
+      const element: HTMLElement = fixture.nativeElement;
+      const box = element.querySelector('input[type=checkbox]') as HTMLInputElement;
+      expect(box.checked).toBe(true);
+      expect(element.textContent).toContain('Also add Redis');
+      (element.querySelectorAll('button')[1] as HTMLButtonElement).click();
+      expect(close).toHaveBeenCalledWith('confirmedChecked');
+    });
+
+    it('closes confirmed when a checked box is unticked', async () => {
+      const fixture = render({
+        ...data,
+        checkbox: { label: 'Also add Redis', checked: true },
+      });
+      await fixture.whenStable();
+      const element: HTMLElement = fixture.nativeElement;
+      (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
+      (element.querySelectorAll('button')[1] as HTMLButtonElement).click();
+      expect(close).toHaveBeenCalledWith('confirmed');
     });
 
     it('closes cancelled when cancelled with the box ticked', () => {

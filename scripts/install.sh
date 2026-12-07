@@ -206,6 +206,7 @@ if quick_package_chosen; then
   use_no_grafana
   # The quick install includes the updater; a failed socket lookup records "no".
   use_updater || true
+  use_redis
 else
   configure_public_url
   if custom_package_chosen; then
@@ -223,6 +224,11 @@ else
   configure_grafana 'n'
   # 'n': the updater is root on the host, so it is never on by default.
   configure_updater 'n'
+  if custom_package_chosen; then
+    configure_redis 'y'
+  else
+    use_redis
+  fi
 fi
 
 # --- 7. start, or explain how to --------------------------------------------

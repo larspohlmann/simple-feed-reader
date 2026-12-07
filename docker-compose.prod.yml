@@ -66,6 +66,9 @@ x-app-environment: &app-environment
   GRAFANA_LOKI_USERNAME: ${GRAFANA_LOKI_USERNAME:-}
   GRAFANA_LOKI_TOKEN: ${GRAFANA_LOKI_TOKEN:-}
   GRAFANA_URL: ${GRAFANA_URL:-}
+  # Empty means no Redis: the app never requires it.
+  REDIS_URL: ${REDIS_URL:-}
+  REDIS_ENABLED: ${REDIS_ENABLED:-}
   GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
   GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
   APPLE_OAUTH_CLIENT_ID: ${APPLE_OAUTH_CLIENT_ID:-}
@@ -180,6 +183,15 @@ services:
       - grafana-data:/var/lib/grafana
     ports:
       - "${WEB_BIND_ADDRESS:-0.0.0.0}:${GRAFANA_PORT:-3000}:3000"
+
+  # The cache, enabled by REDIS_ENABLED=1 in .env.prod (prod_compose_profiles). Nothing depends
+  # on it: the app runs without it. No volume, no published port; it evicts least recently used
+  # keys at the ceiling.
+  redis:
+    image: valkey/valkey:8
+    profiles: ["redis"]
+    restart: unless-stopped
+    command: ["valkey-server", "--maxmemory", "${REDIS_MAXMEMORY:-64mb}", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
 
   php:
     <<: *php-image

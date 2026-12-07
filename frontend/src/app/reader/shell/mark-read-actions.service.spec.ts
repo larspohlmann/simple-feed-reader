@@ -305,7 +305,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
   });
 
   it('turns the confirmation off when the user confirms for good', () => {
-    setUp('confirmedForGood');
+    setUp('confirmedChecked');
 
     actions.confirmMarkAllRead();
 
@@ -315,7 +315,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
   });
 
   it('marks above read and turns the confirmation off when confirmed for good', () => {
-    setUp('confirmedForGood');
+    setUp('confirmedChecked');
 
     actions.confirmMarkAboveRead([1, 2], jest.fn());
 

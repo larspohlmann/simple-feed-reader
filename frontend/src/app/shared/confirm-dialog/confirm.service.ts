@@ -9,12 +9,16 @@ export class ConfirmService {
 
   ask(data: ConfirmData): Observable<boolean> {
     return this.open(data).pipe(
-      map((outcome) => outcome === 'confirmed' || outcome === 'confirmedForGood'),
+      map((outcome) => outcome === 'confirmed' || outcome === 'confirmedChecked'),
     );
   }
 
   askOrStopAsking(data: ConfirmData): Observable<ConfirmOutcome> {
-    return this.open({ ...data, offerDontAskAgain: true });
+    return this.open({ ...data, checkbox: { checked: false } });
+  }
+
+  askWithCheckbox(data: ConfirmData): Observable<ConfirmOutcome> {
+    return this.open(data);
   }
 
   confirmThen(data: ConfirmData, action: () => void): void {

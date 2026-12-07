@@ -10,6 +10,8 @@ final readonly class UpdateRequestModel
         public string $id,
         public string $requestedBy,
         public \DateTimeImmutable $requestedAt,
+        public UpdateRequestKind $kind,
+        public ?RedisDecision $redis = null,
     ) {
     }
 
@@ -19,6 +21,8 @@ final readonly class UpdateRequestModel
             'id' => $this->id,
             'requestedBy' => $this->requestedBy,
             'requestedAt' => $this->requestedAt->format(\DATE_ATOM),
+            'kind' => $this->kind->value,
+            ...(null === $this->redis ? [] : ['redis' => $this->redis->value]),
         ], \JSON_THROW_ON_ERROR);
     }
 }

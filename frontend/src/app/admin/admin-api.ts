@@ -13,6 +13,7 @@ import {
   CatalogImportCounts,
   ImportMode,
   QueueDepthDto,
+  RedisDecision,
   SelfUpdateStatusDto,
 } from './admin.models';
 
@@ -136,7 +137,14 @@ export class AdminApi {
     return this.http.get<SelfUpdateStatusDto>(`${this.base}/api/admin/update`);
   }
 
-  requestUpdate(): Observable<SelfUpdateStatusDto> {
-    return this.http.post<SelfUpdateStatusDto>(`${this.base}/api/admin/update`, {});
+  requestUpdate(redis?: RedisDecision): Observable<SelfUpdateStatusDto> {
+    const body = redis === undefined ? {} : { redis };
+    return this.http.post<SelfUpdateStatusDto>(`${this.base}/api/admin/update`, body);
+  }
+
+  requestConfiguration(redis: RedisDecision): Observable<SelfUpdateStatusDto> {
+    return this.http.post<SelfUpdateStatusDto>(`${this.base}/api/admin/update/configuration`, {
+      redis,
+    });
   }
 }

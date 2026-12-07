@@ -173,7 +173,7 @@ final class SharedLinkRepositoryTest extends DbTestCase
     /** @param array<string, SharedLink> $links 'carded' gets a card, 'quoted' a quote */
     private function reference(array $links): void
     {
-        $entry = $this->entry('referencing-' . uniqid());
+        $entry = $this->entry('referencing-' . uniqid('', true));
         if (isset($links['quoted'])) {
             $entry->shareQuotedPost(
                 new QuotedPostContent('https://q.example/1', 'Q', 'q.example', null, null, '', [], null),

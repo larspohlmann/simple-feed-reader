@@ -11,9 +11,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { filter, finalize, switchMap, take, timer } from 'rxjs';
+import { Observable, filter, finalize, map, switchMap, take, timer } from 'rxjs';
 import { AdminApi } from '../../../admin/admin-api';
-import { SelfUpdateStatusDto } from '../../../admin/admin.models';
+import { RedisDecision, SelfUpdateStatusDto } from '../../../admin/admin.models';
 import { parseProblem, problemMessage } from '../../../core/problem';
 import { isTabHidden, onTabVisibilityChange } from '../../../core/tab-visibility';
 import { LanguageService } from '../../../core/i18n/language.service';
@@ -21,6 +21,7 @@ import { PAGE_RELOAD } from '../../../core/page-reload';
 import { VersionService } from '../../../core/version.service';
 import { formatLongDateTime } from '../../../reader/format';
 import { ButtonComponent } from '../../../shared/button/button.component';
+import { ConfirmOutcome } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { DisclosureComponent } from '../../../shared/disclosure/disclosure.component';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
@@ -64,6 +65,13 @@ export class SelfUpdateComponent implements OnInit {
     return phase === 'requested' || phase === 'running';
   });
 
+  readonly offersRedis = computed(() => {
+    const current = this.status();
+    return (
+      current?.updaterPresent === true && current.redisChoice === 'undecided' && !this.inProgress()
+    );
+  });
+
   readonly finished = computed(() => {
     const phase = this.status()?.phase;
     return phase === 'succeeded' || phase === 'failed';
@@ -101,28 +109,12 @@ export class SelfUpdateComponent implements OnInit {
   }
 
   startUpdate(): void {
-    this.starting.set(true);
-    this.confirm
-      .ask({
-        title: this.i18n.translate('settings.about.update.confirmTitle'),
-        message: this.i18n.translate('settings.about.update.confirmMessage'),
-        confirmLabel: this.i18n.translate('settings.about.update.confirm'),
-      })
-      .pipe(
-        take(1),
-        filter(Boolean),
-        switchMap(() => {
-          this.refusal.set(null);
-          return this.api.requestUpdate();
-        }),
-        finalize(() => this.starting.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (status) => this.apply(status),
-        error: (error: HttpErrorResponse) =>
-          this.rereadAfterRefusal(problemMessage(parseProblem(error))),
-      });
+    const redisUndecided = this.status()?.redisChoice === 'undecided';
+    const decided = this.askToUpdate(redisUndecided).pipe(
+      filter((outcome) => outcome !== 'cancelled'),
+      map((outcome) => this.redisDecisionFor(outcome, redisUndecided)),
+    );
+    this.begin(decided, (decision) => this.api.requestUpdate(decision));
   }
 
   checkNow(): void {
@@ -137,6 +129,63 @@ export class SelfUpdateComponent implements OnInit {
       .subscribe({
         next: () => this.checkOutcome.set('succeeded'),
         error: () => this.checkOutcome.set('failed'),
+      });
+  }
+
+  configureRedis(decision: RedisDecision): void {
+    const confirmed = this.confirm
+      .ask({
+        title: this.i18n.translate(`settings.about.redis.${decision}ConfirmTitle`),
+        message: this.i18n.translate(`settings.about.redis.${decision}ConfirmMessage`),
+        confirmLabel: this.i18n.translate(`settings.about.redis.${decision}Confirm`),
+      })
+      .pipe(filter(Boolean));
+    this.begin(confirmed, () => this.api.requestConfiguration(decision));
+  }
+
+  private askToUpdate(redisUndecided: boolean): Observable<ConfirmOutcome> {
+    const question = {
+      title: this.i18n.translate('settings.about.update.confirmTitle'),
+      message: this.i18n.translate('settings.about.update.confirmMessage'),
+      confirmLabel: this.i18n.translate('settings.about.update.confirm'),
+    };
+    if (!redisUndecided) {
+      return this.confirm.ask(question).pipe(map((yes) => (yes ? 'confirmed' : 'cancelled')));
+    }
+    const checkbox = {
+      label: this.i18n.translate('settings.about.update.addRedis'),
+      checked: true,
+    };
+    return this.confirm.askWithCheckbox({ ...question, checkbox });
+  }
+
+  private redisDecisionFor(
+    outcome: ConfirmOutcome,
+    redisUndecided: boolean,
+  ): RedisDecision | undefined {
+    if (!redisUndecided) return undefined;
+    return outcome === 'confirmedChecked' ? 'add' : 'decline';
+  }
+
+  private begin<Answer>(
+    answered: Observable<Answer>,
+    send: (answer: Answer) => Observable<SelfUpdateStatusDto>,
+  ): void {
+    this.starting.set(true);
+    answered
+      .pipe(
+        take(1),
+        switchMap((answer) => {
+          this.refusal.set(null);
+          return send(answer);
+        }),
+        finalize(() => this.starting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (status) => this.apply(status),
+        error: (error: HttpErrorResponse) =>
+          this.rereadAfterRefusal(problemMessage(parseProblem(error))),
       });
   }
 
