@@ -22,6 +22,8 @@ final readonly class ListCacheInvalidationListener
         'api_entries_states',
         // Records a browser error report in the log; no list row reads it.
         'api_client_errors',
+        // Writes shared content, not the caller's state; the content-change flag rebuilds the page within a minute.
+        'api_entries_complete',
     ];
 
     private const array READ_METHODS = [Request::METHOD_GET, Request::METHOD_HEAD, Request::METHOD_OPTIONS];
