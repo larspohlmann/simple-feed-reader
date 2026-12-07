@@ -356,6 +356,10 @@ services:
         arguments:
             $inner: '@App\Http\EntryListPageJson'
 
+    App\Service\Library\ListCache\ListPageRebuilder:
+        arguments:
+            $pages: '@App\Http\EntryListPageJson'
+
     App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface:
         factory: ['@App\Service\Library\ListCache\ListCacheSelector', 'selectEntryListPages']
         arguments:

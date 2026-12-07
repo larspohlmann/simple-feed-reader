@@ -11,6 +11,7 @@ use App\Service\Operations\Worker\Message\CompleteQueuedTranscripts;
 use App\Service\Operations\Worker\Message\PollSocialNotifications;
 use App\Service\Operations\Worker\Message\PurgeFailedMessages;
 use App\Service\Operations\Worker\Message\RebuildDueTrendingStories;
+use App\Service\Operations\Worker\Message\RebuildListPages;
 use App\Service\Operations\Worker\Message\RefreshDueFeeds;
 use App\Service\Operations\Worker\Message\RefreshPlannerStatistics;
 use App\Service\Operations\Worker\Message\RefreshProfileImages;
@@ -70,6 +71,7 @@ final readonly class WorkerSchedule implements ScheduleProviderInterface
             ->add(RecurringMessage::every('1 minute', new SweepYourStream()))
             ->add(RecurringMessage::every('1 minute', new BackfillMutedTerms()))
             ->add(RecurringMessage::every('1 day', new RefreshPlannerStatistics()))
+            ->add(RecurringMessage::every('1 minute', new RebuildListPages()))
             ->stateful($this->schedulerStateCache)
             ->processOnlyLastMissedRun(true);
     }
