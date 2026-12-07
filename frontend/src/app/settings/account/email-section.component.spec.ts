@@ -59,6 +59,7 @@ function user(overrides: Partial<CurrentUser> = {}): CurrentUser {
       readingWidth: 'standard',
       sharing: SHARING_EVERYTHING,
       trendingEnabled: true,
+      confirmMarkRead: true,
     },
     ai: { ready: false, model: null, capabilities: null },
     mail: { enabled: true },

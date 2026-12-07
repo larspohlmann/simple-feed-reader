@@ -14,6 +14,7 @@ export interface ReadingPreferences {
   handedness: Handedness;
   readingWidth: ReadingWidth;
   trendingEnabled: boolean;
+  confirmMarkRead: boolean;
 }
 
 /**
