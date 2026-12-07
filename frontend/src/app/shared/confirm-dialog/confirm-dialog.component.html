@@ -1,5 +1,8 @@
 <app-overlay-panel [heading]="data.title" cdkTrapFocus>
   <p class="msg">{{ data.message }}</p>
+  @if (data.note) {
+    <p class="note">{{ data.note }}</p>
+  }
 
   @if (data.checkbox; as checkbox) {
     <label class="checkbox">

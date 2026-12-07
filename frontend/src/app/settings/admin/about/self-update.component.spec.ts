@@ -726,10 +726,8 @@ describe('SelfUpdateComponent', () => {
         button(fixture)?.click();
 
         expect(askWithCheckbox).toHaveBeenCalledWith(
-          expect.objectContaining({ message: expect.stringMatching(/\n\nExperimental: .*$/) }),
+          expect.objectContaining({ note: EXPERIMENTAL_NOTE }),
         );
-        const [{ message }] = askWithCheckbox.mock.calls[0] as [{ message: string }];
-        expect(message.endsWith(EXPERIMENTAL_NOTE)).toBe(true);
       });
 
       it('adds Redis to the update when the box stays ticked', () => {
@@ -766,7 +764,7 @@ describe('SelfUpdateComponent', () => {
             expect.not.objectContaining({ checkbox: expect.anything() }),
           );
           expect(ask).toHaveBeenCalledWith(
-            expect.objectContaining({ message: expect.not.stringContaining('Experimental') }),
+            expect.not.objectContaining({ note: expect.anything() }),
           );
           expect(requestUpdate).toHaveBeenCalledWith(undefined);
         },

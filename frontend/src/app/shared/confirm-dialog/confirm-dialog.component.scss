@@ -9,7 +9,11 @@
 
 .msg {
   margin: 0;
-  white-space: pre-line;
+  color: var(--text-secondary);
+}
+
+.note {
+  margin: var(--space-3) 0 0;
   color: var(--text-secondary);
 }
 
