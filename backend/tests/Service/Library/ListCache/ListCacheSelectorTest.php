@@ -25,7 +25,12 @@ final class ListCacheSelectorTest extends TestCase
     protected function setUp(): void
     {
         $this->plain = $this->createStub(EntryListPagesInterface::class);
-        $connection = new ListCacheConnection(new RedisConnectionFactory(''), new NullLogger(), 'selector-test:');
+        $connection = new ListCacheConnection(
+            new RedisConnectionFactory(''),
+            new NullLogger(),
+            'selector-test:',
+            'release',
+        );
         $store = new ListPageStore($connection);
         $this->cached = new CachedEntryListPages(
             $this->plain,

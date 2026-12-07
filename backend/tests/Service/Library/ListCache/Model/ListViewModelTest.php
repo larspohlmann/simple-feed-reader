@@ -75,7 +75,7 @@ final class ListViewModelTest extends TestCase
         $view = ListViewModel::fromQuery($query);
         self::assertNotNull($view);
 
-        $pageKey = $view->pageKey(ListOrder::OldestFirst);
+        $pageKey = $view->formatPageKey(ListOrder::OldestFirst);
 
         self::assertSame($view->toKey() . '|asc', $pageKey);
         self::assertEquals($view, ListViewModel::fromPageKey($pageKey));

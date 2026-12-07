@@ -40,7 +40,6 @@ final readonly class ListPageRebuilder
         }
     }
 
-    /** @return int the number of users whose opened views were rebuilt */
     public function rebuildEveryone(): int
     {
         if (!$this->store->isAvailable()) {
@@ -62,21 +61,22 @@ final readonly class ListPageRebuilder
             return;
         }
 
+        // Advanced first, so a web fill that read the generation before this rebuild cannot save over it.
+        $generation = $this->store->advanceGeneration($userId);
         foreach ($this->opens->findOpenedViewKeys($userId) as $viewKey) {
             $view = self::parseView($viewKey);
             if ($view !== null) {
-                $this->rebuildView($userId, $view);
+                $this->rebuildView($userId, $view, $generation);
             }
         }
         $this->entityManager->clear();
     }
 
-    private function rebuildView(int $userId, ListViewModel $view): void
+    private function rebuildView(int $userId, ListViewModel $view, int $generation): void
     {
         foreach (ListOrder::cases() as $order) {
-            $generation = $this->store->readGeneration($userId);
             $pageJson = $this->pages->buildPageJson($view->toQuery($userId, $order));
-            $this->store->savePageIfGeneration($userId, $view->pageKey($order), $pageJson, $generation);
+            $this->store->savePageIfGeneration($userId, $view->formatPageKey($order), $pageJson, $generation);
         }
     }
 

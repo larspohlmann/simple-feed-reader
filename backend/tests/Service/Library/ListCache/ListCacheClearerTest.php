@@ -30,6 +30,7 @@ final class ListCacheClearerTest extends RedisListCacheTestCase
             new RedisConnectionFactory('redis://127.0.0.1:1'),
             new NullLogger(),
             $this->prefix(),
+            'release',
         );
 
         new ListCacheClearer(new ListPageStore($connection))->clear('/unused');

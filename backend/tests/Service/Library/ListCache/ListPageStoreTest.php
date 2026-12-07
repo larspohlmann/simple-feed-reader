@@ -87,8 +87,51 @@ final class ListPageStoreTest extends RedisListCacheTestCase
         self::assertNull($store->findPage(2, self::PAGE_KEY));
     }
 
+    public function testAdvanceGenerationReturnsTheRaisedGeneration(): void
+    {
+        $store = $this->requireStore();
+        $generation = $store->readGeneration(1);
+
+        self::assertSame($generation + 1, $store->advanceGeneration(1));
+        self::assertSame($generation + 1, $store->readGeneration(1));
+    }
+
+    public function testEvictionAndPatchesFindPagesWhenTheIndexWasEvicted(): void
+    {
+        $store = $this->requireStore();
+        $generation = $store->readGeneration(1);
+        $store->savePageIfGeneration(1, 'all|desc', 'evicted', $generation);
+        $store->savePageIfGeneration(1, 'unread|desc', 'patched', $generation);
+        $this->dropKey($this->prefix() . 'u:1:pages');
+
+        $store->patchPages(1, static fn (string $pageKey, string $json): string => $json . '!');
+        self::assertSame('patched!', $store->findPage(1, 'unread|desc'));
+
+        $store->evictUser(1);
+        self::assertNull($store->findPage(1, 'all|desc'));
+        self::assertNull($store->findPage(1, 'unread|desc'));
+    }
+
+    public function testAReleaseReadsNoPageAnotherReleaseStored(): void
+    {
+        $connection = $this->requireConnection();
+        $older = new ListPageStore($connection);
+        $older->savePageIfGeneration(1, self::PAGE_KEY, 'old shape', $older->readGeneration(1));
+        $newer = new ListPageStore($this->requireConnection('newer-release'));
+
+        self::assertNull($newer->findPage(1, self::PAGE_KEY));
+
+        $newer->flushPages();
+        self::assertNull($older->findPage(1, self::PAGE_KEY));
+    }
+
     private function requireStore(): ListPageStore
     {
         return new ListPageStore($this->requireConnection());
+    }
+
+    private function dropKey(string $key): void
+    {
+        $this->requireConnection()->run(static fn (\Redis $redis): mixed => $redis->del($key), false);
     }
 }

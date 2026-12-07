@@ -33,7 +33,7 @@ final readonly class CachedEntryListPages implements EntryListPagesInterface
 
         // Read before the build, so a write landing during it makes the save a no-op.
         $generation = $this->pages->readGeneration($query->userId);
-        $pageKey = $view->pageKey($query->order);
+        $pageKey = $view->formatPageKey($query->order);
         $cachedPage = $this->pages->findPage($query->userId, $pageKey);
         if ($cachedPage !== null) {
             return $cachedPage;

@@ -45,7 +45,7 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
             foreach (ListOrder::cases() as $order) {
                 self::assertSame(
                     FakeEntryListPages::formatPage(self::view($view)->toQuery(self::USER_ID, $order)),
-                    $this->store->findPage(self::USER_ID, self::view($view)->pageKey($order)),
+                    $this->store->findPage(self::USER_ID, self::view($view)->formatPageKey($order)),
                 );
             }
         }
@@ -112,15 +112,34 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
         $rebuilder->rebuildUser(self::USER_ID);
 
         foreach (ListOrder::cases() as $order) {
-            self::assertNull($this->store->findPage(self::USER_ID, self::view(EntryView::Unread)->pageKey($order)));
+            $pageKey = self::view(EntryView::Unread)->formatPageKey($order);
+            self::assertNull($this->store->findPage(self::USER_ID, $pageKey));
         }
+    }
+
+    public function testAFillThatReadTheGenerationBeforeARebuildCannotSaveOverIt(): void
+    {
+        $rebuilder = $this->requireRebuilder();
+        $this->opens->recordOpen(self::USER_ID, self::view(EntryView::Unread)->toKey());
+        $pageKey = self::view(EntryView::Unread)->formatPageKey(ListOrder::NewestFirst);
+        $fillGeneration = $this->store->readGeneration(self::USER_ID);
+
+        $rebuilder->rebuildUser(self::USER_ID);
+
+        self::assertFalse($this->store->savePageIfGeneration(self::USER_ID, $pageKey, 'stale fill', $fillGeneration));
+        self::assertSame(
+            FakeEntryListPages::formatPage(
+                self::view(EntryView::Unread)->toQuery(self::USER_ID, ListOrder::NewestFirst),
+            ),
+            $this->store->findPage(self::USER_ID, $pageKey),
+        );
     }
 
     public function testRebuildEveryoneReplacesEveryPageWithTheOpenedViews(): void
     {
         $rebuilder = $this->requireRebuilder();
         $this->opens->recordOpen(self::USER_ID, self::view(EntryView::Unread)->toKey());
-        $stalePage = self::view(EntryView::All)->pageKey(ListOrder::NewestFirst);
+        $stalePage = self::view(EntryView::All)->formatPageKey(ListOrder::NewestFirst);
         $generation = $this->store->readGeneration(self::USER_ID);
         $this->store->savePageIfGeneration(self::USER_ID, $stalePage, 'stale', $generation);
 
@@ -128,13 +147,18 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
 
         self::assertNull($this->store->findPage(self::USER_ID, $stalePage));
         self::assertNotNull(
-            $this->store->findPage(self::USER_ID, self::view(EntryView::Unread)->pageKey(ListOrder::NewestFirst)),
+            $this->store->findPage(self::USER_ID, self::view(EntryView::Unread)->formatPageKey(ListOrder::NewestFirst)),
         );
     }
 
     public function testWithoutRedisNothingIsBuilt(): void
     {
-        $connection = new ListCacheConnection(new RedisConnectionFactory(''), new NullLogger(), $this->prefix());
+        $connection = new ListCacheConnection(
+            new RedisConnectionFactory(''),
+            new NullLogger(),
+            $this->prefix(),
+            'release',
+        );
         $rebuilder = $this->buildRebuilder($connection, $this->createStub(EntityManagerInterface::class));
 
         $rebuilder->rebuildUser(self::USER_ID);

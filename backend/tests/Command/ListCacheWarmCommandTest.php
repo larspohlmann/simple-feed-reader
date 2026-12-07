@@ -67,8 +67,8 @@ final class ListCacheWarmCommandTest extends TestCase
 
         self::assertSame(Command::SUCCESS, $tester->getStatusCode());
         self::assertStringContainsString('Warmed the list cache for 2 users.', $tester->getDisplay());
-        self::assertNotNull($this->store->findPage(1, $view->pageKey(ListOrder::NewestFirst)));
-        self::assertNotNull($this->store->findPage(2, $view->pageKey(ListOrder::OldestFirst)));
+        self::assertNotNull($this->store->findPage(1, $view->formatPageKey(ListOrder::NewestFirst)));
+        self::assertNotNull($this->store->findPage(2, $view->formatPageKey(ListOrder::OldestFirst)));
     }
 
     private function runWarm(string $url): CommandTester
@@ -82,7 +82,7 @@ final class ListCacheWarmCommandTest extends TestCase
     private function buildWarmCommand(string $url): ListCacheWarmCommand
     {
         $factory = new RedisConnectionFactory($url);
-        $connection = new ListCacheConnection($factory, new NullLogger(), ListCacheTestPrefix::build());
+        $connection = new ListCacheConnection($factory, new NullLogger(), ListCacheTestPrefix::build(), 'release');
         $this->store = new ListPageStore($connection);
         $this->opens = new ListOpens($connection, $this->store, new MockClock('2026-12-07T10:00:00Z'));
         $this->pages = new FakeEntryListPages();

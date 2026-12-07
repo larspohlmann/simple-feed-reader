@@ -15,7 +15,7 @@ final class ListCacheConnectionTest extends TestCase
 {
     public function testUnconfiguredConnectionIsUnavailableAndFallsBack(): void
     {
-        $connection = new ListCacheConnection(new RedisConnectionFactory(''), new NullLogger(), 'p:');
+        $connection = new ListCacheConnection(new RedisConnectionFactory(''), new NullLogger(), 'p:', 'release');
         $store = new ListPageStore($connection);
 
         self::assertFalse($connection->isAvailable());
@@ -37,7 +37,12 @@ final class ListCacheConnectionTest extends TestCase
                 }
             }
         };
-        $connection = new ListCacheConnection(new RedisConnectionFactory('redis://127.0.0.1:1'), $logger, 'p:');
+        $connection = new ListCacheConnection(
+            new RedisConnectionFactory('redis://127.0.0.1:1'),
+            $logger,
+            'p:',
+            'release',
+        );
         $store = new ListPageStore($connection);
 
         self::assertTrue($connection->isAvailable());
@@ -54,8 +59,8 @@ final class ListCacheConnectionTest extends TestCase
 
     public function testKeysCarryThePrefix(): void
     {
-        $connection = new ListCacheConnection(new RedisConnectionFactory(''), new NullLogger(), 'p:');
+        $connection = new ListCacheConnection(new RedisConnectionFactory(''), new NullLogger(), 'p:', 'release');
 
-        self::assertSame('p:dirty', $connection->key('dirty'));
+        self::assertSame('p:dirty', $connection->formatKey('dirty'));
     }
 }

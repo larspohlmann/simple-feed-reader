@@ -16,11 +16,10 @@ use App\Repository\EntryQuery;
 use App\Repository\NetworkScope;
 use App\Service\Library\ListCache\EntryListPages\CachedEntryListPages;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
+use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ListViewModel;
-use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\CountingEntryListPages;
-use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\PointsRedisAtAClosedPort;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -125,9 +124,7 @@ final class EntryListCacheTest extends ApiTestCase
     #[DataProvider('cacheableLists')]
     public function testCachedPageEqualsDbPage(string $parameters, \Closure $buildQuery): void
     {
-        if ('' === (string) getenv('REDIS_URL')) {
-            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
-        }
+        self::skipWithoutRedis();
 
         $client = self::createClient();
         $user = $this->signIn($client, 'cached-list@example.com');
@@ -178,6 +175,7 @@ final class EntryListCacheTest extends ApiTestCase
 
     public function testMarkUnreadEvictsUnreadPages(): void
     {
+        self::skipWithoutRedis();
         $client = self::createClient();
         $user = $this->signIn($client, 'mark-unread-cache@example.com');
         $this->seedLists($user);
@@ -279,11 +277,16 @@ final class EntryListCacheTest extends ApiTestCase
         return [$client, $user];
     }
 
-    private function fetchMainLists(KernelBrowser $client): void
+    private static function skipWithoutRedis(): void
     {
         if ('' === (string) getenv('REDIS_URL')) {
             self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
         }
+    }
+
+    private function fetchMainLists(KernelBrowser $client): void
+    {
+        self::skipWithoutRedis();
 
         foreach (array_keys(self::MAIN_LISTS) as $parameters) {
             $this->fetchList($client, self::LIST_URL . $parameters);
@@ -379,10 +382,10 @@ final class EntryListCacheTest extends ApiTestCase
     {
         $view = ListViewModel::fromQuery($query);
         self::assertNotNull($view);
-        $connection = (new RedisConnectionFactory((string) getenv('REDIS_URL')))->buildConnection();
-        $key = ListCacheTestPrefix::build() . 'u:' . $user->requireId() . ':p:' . $view->pageKey($query->order);
+        $store = self::getContainer()->get(ListPageStore::class);
+        self::assertInstanceOf(ListPageStore::class, $store);
 
-        return 1 === $connection->exists($key);
+        return $store->findPage($user->requireId(), $view->formatPageKey($query->order)) !== null;
     }
 
     private function pageJson(): EntryListPageJson

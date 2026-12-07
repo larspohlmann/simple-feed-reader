@@ -22,10 +22,10 @@ final readonly class ListOpens
     {
         return $this->connection->run(function (\Redis $redis) use ($userId, $viewKey): bool {
             $now = $this->clock->now()->getTimestamp();
-            $added = $redis->zAdd($this->opensKey($userId), $now, $viewKey);
-            $redis->expire($this->opensKey($userId), self::TTL_SECONDS);
-            $redis->zAdd($this->usersKey(), $now, (string) $userId);
-            $redis->expire($this->usersKey(), self::TTL_SECONDS);
+            $added = $redis->zAdd($this->formatOpensKey($userId), $now, $viewKey);
+            $redis->expire($this->formatOpensKey($userId), self::TTL_SECONDS);
+            $redis->zAdd($this->formatUsersKey(), $now, (string) $userId);
+            $redis->expire($this->formatUsersKey(), self::TTL_SECONDS);
 
             return 1 === $added;
         }, false);
@@ -38,7 +38,7 @@ final readonly class ListOpens
     {
         $staleViewKeys = $this->connection->run(
             fn (\Redis $redis): array => $this->members(
-                $redis->zRangeByScore($this->opensKey($userId), '-inf', (string) $this->cutoff()),
+                $redis->zRangeByScore($this->formatOpensKey($userId), '-inf', (string) $this->cutoff()),
             ),
             [],
         );
@@ -48,10 +48,10 @@ final readonly class ListOpens
 
         return $this->connection->run(function (\Redis $redis) use ($userId, $staleViewKeys): array {
             if ([] !== $staleViewKeys) {
-                $redis->zRem($this->opensKey($userId), ...$staleViewKeys);
+                $redis->zRem($this->formatOpensKey($userId), ...$staleViewKeys);
             }
 
-            return $this->members($redis->zRange($this->opensKey($userId), 0, -1));
+            return $this->members($redis->zRange($this->formatOpensKey($userId), 0, -1));
         }, []);
     }
 
@@ -61,9 +61,9 @@ final readonly class ListOpens
     public function findUsersWithOpens(): array
     {
         return $this->connection->run(function (\Redis $redis): array {
-            $redis->zRemRangeByScore($this->usersKey(), '-inf', (string) $this->cutoff());
+            $redis->zRemRangeByScore($this->formatUsersKey(), '-inf', (string) $this->cutoff());
 
-            return array_map(intval(...), $this->members($redis->zRange($this->usersKey(), 0, -1)));
+            return array_map(intval(...), $this->members($redis->zRange($this->formatUsersKey(), 0, -1)));
         }, []);
     }
 
@@ -80,13 +80,13 @@ final readonly class ListOpens
         return $this->clock->now()->getTimestamp() - self::RETENTION_SECONDS;
     }
 
-    private function opensKey(int $userId): string
+    private function formatOpensKey(int $userId): string
     {
-        return $this->connection->key('u:' . $userId . ':opens');
+        return $this->connection->formatKey('u:' . $userId . ':opens');
     }
 
-    private function usersKey(): string
+    private function formatUsersKey(): string
     {
-        return $this->connection->key('users');
+        return $this->connection->formatKey('users');
     }
 }

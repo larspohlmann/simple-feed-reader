@@ -15,7 +15,7 @@ final readonly class ListCacheMarks
     public function markUserDirty(int $userId): void
     {
         $this->connection->run(
-            fn (\Redis $redis): mixed => $redis->sAdd($this->connection->key('dirty'), (string) $userId),
+            fn (\Redis $redis): mixed => $redis->sAdd($this->connection->formatKey('dirty'), (string) $userId),
             false,
         );
     }
@@ -26,7 +26,7 @@ final readonly class ListCacheMarks
     public function takeDirtyUsers(int $limit): array
     {
         return $this->connection->run(function (\Redis $redis) use ($limit): array {
-            $userIds = $redis->sPop($this->connection->key('dirty'), $limit);
+            $userIds = $redis->sPop($this->connection->formatKey('dirty'), $limit);
 
             return \is_array($userIds)
                 ? array_map(intval(...), array_values(array_filter($userIds, \is_string(...))))
@@ -38,7 +38,7 @@ final readonly class ListCacheMarks
     {
         $this->connection->run(
             fn (\Redis $redis): mixed => $redis->set(
-                $this->connection->key('content'),
+                $this->connection->formatKey('content'),
                 '1',
                 ['EX' => self::FLAG_TTL_SECONDS],
             ),
@@ -49,7 +49,7 @@ final readonly class ListCacheMarks
     public function takeContentChanged(): bool
     {
         return $this->connection->run(
-            fn (\Redis $redis): bool => \is_string($redis->getDel($this->connection->key('content'))),
+            fn (\Redis $redis): bool => \is_string($redis->getDel($this->connection->formatKey('content'))),
             false,
         );
     }

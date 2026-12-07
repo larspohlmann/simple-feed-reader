@@ -17,13 +17,13 @@ abstract class RedisListCacheTestCase extends TestCase
         return ListCacheTestPrefix::build();
     }
 
-    protected function requireConnection(): ListCacheConnection
+    protected function requireConnection(string $release = 'release'): ListCacheConnection
     {
         $url = (string) getenv('REDIS_URL');
         if ('' === $url) {
             self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
         }
 
-        return new ListCacheConnection(new RedisConnectionFactory($url), new NullLogger(), $this->prefix());
+        return new ListCacheConnection(new RedisConnectionFactory($url), new NullLogger(), $this->prefix(), $release);
     }
 }

@@ -15,6 +15,7 @@ use App\Repository\NetworkScope;
 /** The user-independent, order-independent part of a cacheable first page of the entry list. */
 final readonly class ListViewModel
 {
+    private const string PAGE_KEY_SEPARATOR = '|';
     private const string KEY_PATTERN = '/^v=([a-z-]+);s=(\d*);t=(\d*);g=([a-z]*);n=([a-z]*)(?::([a-z]+))?$/';
 
     private function __construct(
@@ -71,11 +72,11 @@ final readonly class ListViewModel
     }
 
     /**
-     * @throws \InvalidArgumentException when the key is not one pageKey() wrote
+     * @throws \InvalidArgumentException when the key is not one formatPageKey() wrote
      */
     public static function fromPageKey(string $pageKey): self
     {
-        $separator = strrpos($pageKey, '|');
+        $separator = strrpos($pageKey, self::PAGE_KEY_SEPARATOR);
         if ($separator === false || ListOrder::tryFrom(substr($pageKey, $separator + 1)) === null) {
             throw new \InvalidArgumentException(sprintf('Malformed list page key "%s".', $pageKey));
         }
@@ -95,9 +96,14 @@ final readonly class ListViewModel
         );
     }
 
-    public function pageKey(ListOrder $order): string
+    public static function formatViewPageKey(string $viewKey, ListOrder $order): string
     {
-        return $this->toKey() . '|' . $order->value;
+        return $viewKey . self::PAGE_KEY_SEPARATOR . $order->value;
+    }
+
+    public function formatPageKey(ListOrder $order): string
+    {
+        return self::formatViewPageKey($this->toKey(), $order);
     }
 
     public function toQuery(int $userId, ListOrder $order): EntryQuery

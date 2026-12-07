@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Service\Library\ListCache;
 
 use App\Enum\ListOrder;
+use App\Service\Library\ListCache\Model\ListViewModel;
 
 final readonly class ListPageStore
 {
     private const int PAGE_TTL_SECONDS = 1296000;
-    private const int SCAN_BATCH = 500;
+    private const int SCAN_COUNT = 100;
 
     public function __construct(private ListCacheConnection $connection)
     {
@@ -23,7 +24,7 @@ final readonly class ListPageStore
     public function findPage(int $userId, string $pageKey): ?string
     {
         $page = $this->connection->run(
-            fn (\Redis $redis): mixed => $redis->get($this->pageKey($userId, $pageKey)),
+            fn (\Redis $redis): mixed => $redis->get($this->formatPageKey($userId, $pageKey)),
             false,
         );
 
@@ -33,16 +34,25 @@ final readonly class ListPageStore
     public function readGeneration(int $userId): int
     {
         return $this->connection->run(
-            fn (\Redis $redis): int => $this->readCounter($redis, $this->generationKey($userId)),
+            fn (\Redis $redis): int => $this->readCounter($redis, $this->formatGenerationKey($userId)),
             0,
         );
+    }
+
+    public function advanceGeneration(int $userId): int
+    {
+        return $this->connection->run(function (\Redis $redis) use ($userId): int {
+            $generation = $redis->incr($this->formatGenerationKey($userId));
+
+            return \is_int($generation) ? $generation : 0;
+        }, 0);
     }
 
     public function savePageIfGeneration(int $userId, string $pageKey, string $pageJson, int $generation): bool
     {
         return $this->connection->run(function (\Redis $redis) use ($userId, $pageKey, $pageJson, $generation): bool {
-            $redis->watch($this->generationKey($userId));
-            if ($this->readCounter($redis, $this->generationKey($userId)) !== $generation) {
+            $redis->watch($this->formatGenerationKey($userId));
+            if ($this->readCounter($redis, $this->formatGenerationKey($userId)) !== $generation) {
                 $redis->unwatch();
 
                 return false;
@@ -56,9 +66,7 @@ final readonly class ListPageStore
             }
 
             $result = $transaction
-                ->set($this->pageKey($userId, $pageKey), $pageJson, ['EX' => self::PAGE_TTL_SECONDS])
-                ->sAdd($this->pagesKey($userId), $pageKey)
-                ->expire($this->pagesKey($userId), self::PAGE_TTL_SECONDS)
+                ->set($this->formatPageKey($userId, $pageKey), $pageJson, ['EX' => self::PAGE_TTL_SECONDS])
                 ->exec();
 
             return false !== $result;
@@ -71,9 +79,10 @@ final readonly class ListPageStore
     public function patchPages(int $userId, \Closure $patch): void
     {
         $this->connection->run(function (\Redis $redis) use ($userId, $patch): bool {
-            $redis->incr($this->generationKey($userId));
-            foreach ($this->readPageKeys($redis, $userId) as $pageKey) {
-                $this->patchPage($redis, $userId, $pageKey, $patch);
+            $redis->incr($this->formatGenerationKey($userId));
+            $userPrefix = $this->formatPageKey($userId, '');
+            foreach ($this->scanKeys($redis, $userPrefix . '*') as $key) {
+                $this->patchPage($redis, $key, substr($key, \strlen($userPrefix)), $patch);
             }
 
             return true;
@@ -83,13 +92,8 @@ final readonly class ListPageStore
     public function evictUser(int $userId): void
     {
         $this->connection->run(function (\Redis $redis) use ($userId): bool {
-            $redis->incr($this->generationKey($userId));
-            $keys = array_map(
-                fn (string $pageKey): string => $this->pageKey($userId, $pageKey),
-                $this->readPageKeys($redis, $userId),
-            );
-            $keys[] = $this->pagesKey($userId);
-            $redis->del($keys);
+            $redis->incr($this->formatGenerationKey($userId));
+            $this->deleteKeys($redis, $this->scanKeys($redis, $this->formatPageKey($userId, '*')));
 
             return true;
         }, false);
@@ -97,28 +101,20 @@ final readonly class ListPageStore
 
     public function deleteViewPages(int $userId, string $viewKey): void
     {
-        $pageKeys = array_map(
-            static fn (ListOrder $order): string => $viewKey . '|' . $order->value,
+        $keys = array_map(
+            fn (ListOrder $order): string => $this->formatPageKey(
+                $userId,
+                ListViewModel::formatViewPageKey($viewKey, $order),
+            ),
             ListOrder::cases(),
         );
-        $this->connection->run(function (\Redis $redis) use ($userId, $pageKeys): bool {
-            $redis->del(array_map(fn (string $pageKey): string => $this->pageKey($userId, $pageKey), $pageKeys));
-            $redis->sRem($this->pagesKey($userId), ...$pageKeys);
-
-            return true;
-        }, false);
+        $this->connection->run(fn (\Redis $redis): mixed => $redis->del($keys), false);
     }
 
     public function flushPages(): void
     {
         $this->connection->run(function (\Redis $redis): bool {
-            $cursor = null;
-            do {
-                $keys = $redis->scan($cursor, $this->connection->key('u:*:p:*'), self::SCAN_BATCH);
-                if (\is_array($keys) && [] !== $keys) {
-                    $redis->del($keys);
-                }
-            } while (0 !== $cursor && null !== $cursor);
+            $this->deleteKeys($redis, $this->scanKeys($redis, $this->connection->formatKey('*:u:*:p:*')));
 
             return true;
         }, false);
@@ -127,14 +123,12 @@ final readonly class ListPageStore
     /**
      * @param \Closure(string, string): ?string $patch
      */
-    private function patchPage(\Redis $redis, int $userId, string $pageKey, \Closure $patch): void
+    private function patchPage(\Redis $redis, string $key, string $pageKey, \Closure $patch): void
     {
-        $key = $this->pageKey($userId, $pageKey);
         $redis->watch($key);
         $json = $redis->get($key);
         if (!\is_string($json)) {
             $redis->unwatch();
-            $redis->sRem($this->pagesKey($userId), $pageKey);
 
             return;
         }
@@ -148,7 +142,7 @@ final readonly class ListPageStore
         }
 
         if (null === $patched) {
-            $transaction->del($key)->sRem($this->pagesKey($userId), $pageKey);
+            $transaction->del($key);
         } else {
             $transaction->set($key, $patched, ['EX' => self::PAGE_TTL_SECONDS]);
         }
@@ -161,11 +155,28 @@ final readonly class ListPageStore
     /**
      * @return list<string>
      */
-    private function readPageKeys(\Redis $redis, int $userId): array
+    private function scanKeys(\Redis $redis, string $pattern): array
     {
-        $pageKeys = $redis->sMembers($this->pagesKey($userId));
+        $keys = [];
+        $cursor = null;
+        do {
+            $batch = $redis->scan($cursor, $pattern, self::SCAN_COUNT);
+            if (\is_array($batch)) {
+                array_push($keys, ...array_filter($batch, \is_string(...)));
+            }
+        } while (0 !== $cursor && null !== $cursor);
 
-        return \is_array($pageKeys) ? array_values(array_filter($pageKeys, \is_string(...))) : [];
+        return array_values(array_unique($keys));
+    }
+
+    /**
+     * @param list<string> $keys
+     */
+    private function deleteKeys(\Redis $redis, array $keys): void
+    {
+        if ([] !== $keys) {
+            $redis->del($keys);
+        }
     }
 
     private function readCounter(\Redis $redis, string $key): int
@@ -175,18 +186,13 @@ final readonly class ListPageStore
         return \is_string($value) ? (int) $value : 0;
     }
 
-    private function generationKey(int $userId): string
+    private function formatGenerationKey(int $userId): string
     {
-        return $this->connection->key('u:' . $userId . ':gen');
+        return $this->connection->formatKey('u:' . $userId . ':gen');
     }
 
-    private function pagesKey(int $userId): string
+    private function formatPageKey(int $userId, string $pageKey): string
     {
-        return $this->connection->key('u:' . $userId . ':pages');
-    }
-
-    private function pageKey(int $userId, string $pageKey): string
-    {
-        return $this->connection->key('u:' . $userId . ':p:' . $pageKey);
+        return $this->connection->formatReleaseKey('u:' . $userId . ':p:' . $pageKey);
     }
 }

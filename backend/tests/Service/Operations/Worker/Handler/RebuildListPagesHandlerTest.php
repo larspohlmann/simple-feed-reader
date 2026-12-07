@@ -119,7 +119,7 @@ final class RebuildListPagesHandlerTest extends ApiTestCase
         $pageJson = self::getContainer()->get(EntryListPageJson::class);
         self::assertInstanceOf(EntryListPageJson::class, $pageJson);
 
-        $page = $store->findPage($user->requireId(), $view->pageKey($query->order));
+        $page = $store->findPage($user->requireId(), $view->formatPageKey($query->order));
 
         self::assertSame($pageJson->buildPageJson($query), $page);
 

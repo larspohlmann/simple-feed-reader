@@ -20,6 +20,7 @@ final class ListCacheConnection implements ResetInterface
         private readonly RedisConnectionFactory $connectionFactory,
         private readonly LoggerInterface $logger,
         private readonly string $listCachePrefix,
+        private readonly string $listCacheRelease,
     ) {
     }
 
@@ -34,9 +35,14 @@ final class ListCacheConnection implements ResetInterface
         $this->down = false;
     }
 
-    public function key(string $name): string
+    public function formatKey(string $name): string
     {
         return $this->listCachePrefix . $name;
+    }
+
+    public function formatReleaseKey(string $name): string
+    {
+        return $this->formatKey($this->listCacheRelease . ':' . $name);
     }
 
     /**

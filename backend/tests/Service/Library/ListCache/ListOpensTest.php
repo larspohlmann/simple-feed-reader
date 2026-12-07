@@ -75,6 +75,7 @@ final class ListOpensTest extends RedisListCacheTestCase
             new RedisConnectionFactory(''),
             new NullLogger(),
             $this->prefix(),
+            'release',
         );
         $opens = new ListOpens($connection, new ListPageStore($connection), $this->clock);
 
