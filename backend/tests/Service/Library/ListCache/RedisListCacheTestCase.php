@@ -11,13 +11,15 @@ use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
-use PHPUnit\Framework\TestCase;
+use App\Tests\Support\ListCache\SwitchesListCache;
 use Psr\Log\NullLogger;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\MockClock;
 
-abstract class RedisListCacheTestCase extends TestCase
+abstract class RedisListCacheTestCase extends KernelTestCase
 {
     use RequiresListCacheRedis;
+    use SwitchesListCache;
 
     protected const string CLOCK_START = '2026-12-07T10:00:00Z';
 

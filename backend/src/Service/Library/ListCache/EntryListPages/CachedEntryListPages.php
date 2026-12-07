@@ -6,6 +6,7 @@ namespace App\Service\Library\ListCache\EntryListPages;
 
 use App\Repository\EntryQuery;
 use App\Service\Library\ListCache\ListCacheMarks;
+use App\Service\Library\ListCache\ListCacheSwitch;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ListViewModel;
@@ -17,13 +18,14 @@ final readonly class CachedEntryListPages implements EntryListPagesInterface
         private ListPageStore $pages,
         private ListOpens $opens,
         private ListCacheMarks $marks,
+        private ListCacheSwitch $switch,
     ) {
     }
 
     public function buildPageJson(EntryQuery $query): string
     {
         $view = ListViewModel::fromQuery($query);
-        if ($view === null || !$this->pages->isAvailable()) {
+        if ($view === null || !$this->switch->isOn() || !$this->pages->isAvailable()) {
             return $this->inner->buildPageJson($query);
         }
 

@@ -12,12 +12,15 @@ use App\Service\Library\ListCache\ListCacheSelector;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
-use PHPUnit\Framework\TestCase;
+use App\Tests\Support\ListCache\SwitchesListCache;
 use Psr\Log\NullLogger;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\MockClock;
 
-final class ListCacheSelectorTest extends TestCase
+final class ListCacheSelectorTest extends KernelTestCase
 {
+    use SwitchesListCache;
+
     private EntryListPagesInterface $plain;
 
     private CachedEntryListPages $cached;
@@ -37,6 +40,7 @@ final class ListCacheSelectorTest extends TestCase
             $store,
             new ListOpens($connection, $store, new MockClock()),
             new ListCacheMarks($connection),
+            self::buildListCacheSwitch(''),
         );
     }
 

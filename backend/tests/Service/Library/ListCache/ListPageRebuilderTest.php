@@ -9,6 +9,7 @@ use App\Enum\ListOrder;
 use App\Repository\EntryQuery;
 use App\Service\Library\ListCache\ListCacheConnection;
 use App\Service\Library\ListCache\ListCacheMarks;
+use App\Service\Library\ListCache\ListCacheSwitch;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageRebuilder;
 use App\Service\Library\ListCache\ListPageStore;
@@ -57,6 +58,7 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
         $clock = new MockClock(self::CLOCK_START);
         $rebuilder = $this->buildRebuilder(
             $this->requireConnection(),
+            self::buildListCacheSwitch(self::requireRedisUrl()),
             $this->createStub(EntityManagerInterface::class),
             $clock,
         );
@@ -177,13 +179,36 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
             $this->prefix(),
             'release',
         );
-        $rebuilder = $this->buildRebuilder($connection, $this->createStub(EntityManagerInterface::class));
+        $rebuilder = $this->buildRebuilder(
+            $connection,
+            self::buildListCacheSwitch(''),
+            $this->createStub(EntityManagerInterface::class),
+        );
 
         $rebuilder->rebuildUser(self::USER_ID);
         $rebuilder->rebuildDirty();
 
         self::assertSame(0, $rebuilder->rebuildEveryone());
         self::assertSame([], $this->pages->queries);
+    }
+
+    public function testOffRebuildsNothing(): void
+    {
+        $rebuilder = $this->requireRebuilder();
+        self::storeListCacheEnabled(false);
+        $this->opens->recordOpen(self::USER_ID, self::view(EntryView::Unread)->toKey());
+        $this->marks->markUserDirty(self::USER_ID);
+        $this->marks->markContentChanged();
+
+        $rebuilder->rebuildDirty();
+
+        self::assertSame(0, $rebuilder->rebuildEveryone());
+        self::assertSame([], $this->pages->queries);
+        self::assertNull(
+            $this->store->findPage(self::USER_ID, self::view(EntryView::Unread)->formatPageKey(ListOrder::NewestFirst)),
+        );
+        self::assertTrue($this->marks->takeContentChanged());
+        self::assertSame([self::USER_ID], $this->marks->takeDirtyUsers(10));
     }
 
     private static function view(EntryView $view): ListViewModel
@@ -206,12 +231,14 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
     {
         return $this->buildRebuilder(
             $this->requireConnection(),
+            self::buildListCacheSwitch(self::requireRedisUrl()),
             $entityManager ?? $this->createStub(EntityManagerInterface::class),
         );
     }
 
     private function buildRebuilder(
         ListCacheConnection $connection,
+        ListCacheSwitch $switch,
         EntityManagerInterface $entityManager,
         MockClock $clock = new MockClock(self::CLOCK_START),
     ): ListPageRebuilder {
@@ -220,6 +247,13 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
         $this->marks = new ListCacheMarks($connection);
         $this->pages = new FakeEntryListPages();
 
-        return new ListPageRebuilder($this->store, $this->opens, $this->marks, $this->pages, $entityManager);
+        return new ListPageRebuilder(
+            $this->store,
+            $this->opens,
+            $this->marks,
+            $this->pages,
+            $entityManager,
+            $switch,
+        );
     }
 }

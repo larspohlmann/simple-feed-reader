@@ -75,7 +75,13 @@ final class CachedEntryListPagesTest extends RedisListCacheTestCase
         $store = $this->buildStore();
         $this->marks = $this->buildMarks();
 
-        return new CachedEntryListPages($inner, $store, $this->buildOpens($store), $this->marks);
+        return new CachedEntryListPages(
+            $inner,
+            $store,
+            $this->buildOpens($store),
+            $this->marks,
+            self::buildListCacheSwitch(self::requireRedisUrl()),
+        );
     }
 
     /** @return list<string> */

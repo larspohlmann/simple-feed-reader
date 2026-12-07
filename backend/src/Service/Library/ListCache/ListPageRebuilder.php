@@ -19,12 +19,13 @@ final readonly class ListPageRebuilder
         private ListCacheMarks $marks,
         private EntryListPagesInterface $pages,
         private EntityManagerInterface $entityManager,
+        private ListCacheSwitch $switch,
     ) {
     }
 
     public function rebuildDirty(): void
     {
-        if (!$this->store->isAvailable()) {
+        if (!$this->isCaching()) {
             return;
         }
 
@@ -40,7 +41,7 @@ final readonly class ListPageRebuilder
 
     public function rebuildEveryone(): int
     {
-        if (!$this->store->isAvailable()) {
+        if (!$this->isCaching()) {
             return 0;
         }
 
@@ -66,6 +67,11 @@ final readonly class ListPageRebuilder
             }
         }
         $this->entityManager->clear();
+    }
+
+    private function isCaching(): bool
+    {
+        return $this->switch->isOn() && $this->store->isAvailable();
     }
 
     private function rebuildView(int $userId, ListViewModel $view, int $generation): void
