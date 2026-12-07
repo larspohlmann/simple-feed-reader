@@ -7,6 +7,7 @@ import {
   readerFailedJson,
   savedSearchesJson,
   savedSearchWire,
+  stubEntryStates,
   subscriptionsJson,
 } from './support/reader';
 
@@ -80,6 +81,7 @@ async function stubReader(page: Page): Promise<void> {
     }
     return json({});
   });
+  await stubEntryStates(page, [ENTRY]);
 }
 
 test.describe('saved-search reading layout', () => {

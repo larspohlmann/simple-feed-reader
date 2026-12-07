@@ -1,7 +1,13 @@
 import { expect, Page, test } from '@playwright/test';
 import { nextFrames, settleAnimations } from './support/animations';
 import { signInWithLayout, stubMePreferences } from './support/auth';
-import { entryDetailJson, entryWire, oneFeedJson, readerFailedJson } from './support/reader';
+import {
+  entryDetailJson,
+  entryWire,
+  oneFeedJson,
+  readerFailedJson,
+  stubEntryStates,
+} from './support/reader';
 import { liftTouch, touchDrag } from './support/scroll';
 import type { EntryDto } from '../src/app/reader/models';
 import type { TrendingResponseDto } from '../src/app/reader/trending/trending-page';
@@ -82,6 +88,7 @@ function storyPage(id: number, followed: boolean, over: Partial<StoryPageDto> = 
 
 /** The story's own page, over the stubbed one, with `rows` and the tally the server would count. */
 async function stubStoryPage(page: Page, over: Partial<StoryPageDto>): Promise<void> {
+  await stubEntryStates(page, over.entries ?? []);
   await page.route(
     (url) => url.pathname === `/api/entries/trending-stories/${STORY_ID}`,
     (route) => route.fulfill({ status: 200, json: storyPage(STORY_ID, false, over) }),
@@ -90,6 +97,7 @@ async function stubStoryPage(page: Page, over: Partial<StoryPageDto>): Promise<v
 
 /** Kept, owned by the spec: `entries`, so nothing beneath the story is the seeded account's. */
 async function stubKept(page: Page, entries: EntryDto[] = []): Promise<void> {
+  await stubEntryStates(page, entries);
   await page.route(
     (url) => url.pathname === '/api/entries' && url.searchParams.get('view') === 'kept',
     (route) => route.fulfill({ status: 200, json: { entries, nextCursor: null } }),
@@ -653,6 +661,7 @@ test.describe("a story's list is a list of its own (desktop)", () => {
     let keptRequests = 0;
     const markReads: string[] = [];
     await stubStories(page, false);
+    await stubEntryStates(page, [shared, onlyBeneath]);
     await page.route(
       (url) => url.pathname === `/api/entries/trending-stories/${STORY_ID}`,
       (route) =>

@@ -11,6 +11,7 @@ import {
   oneFeedJson,
   readerFailedJson,
   stubOneFeedReader,
+  stubEntryStates,
 } from './support/reader';
 
 const ENTRY = entryWire({ id: 1, title: 'A story worth sharing' });
@@ -86,6 +87,7 @@ async function stubShareableEntry(
   await page.route(/\/api\/subscriptions(?:[?#]|$)/, (route) =>
     route.fulfill({ json: { ...oneFeedJson('Fixture feed'), socialAccounts: accounts } }),
   );
+  await stubEntryStates(page, [ENTRY]);
   await page.route(
     (url) => url.pathname === '/api/entries',
     (route) => route.fulfill({ json: { entries: [ENTRY], nextCursor: null } }),

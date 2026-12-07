@@ -22,6 +22,7 @@ import {
   entryWire,
   oneFeedJson,
   readerFailedJson,
+  stubEntryStates,
   stubOneFeedReader,
   subscriptionsJson,
 } from './reader';
@@ -93,6 +94,7 @@ export async function stubMagazine(
   feed: Partial<SubscriptionDto> = {},
 ): Promise<void> {
   await stubFeedReader(page, feed);
+  await stubEntryStates(page, entries);
   await page.route(
     (url) => url.pathname === '/api/entries',
     (route) => route.fulfill({ json: { entries, nextCursor: null } }),
@@ -112,6 +114,7 @@ export async function stubArticle(
 ): Promise<void> {
   await stubFeedReader(page, feed);
   await page.route('**/api/client-errors', (route) => route.fulfill({ status: 204 }));
+  await stubEntryStates(page, [post]);
   await page.route(
     (url) => url.pathname === '/api/entries',
     (route) => route.fulfill({ json: { entries: [post], nextCursor: null } }),

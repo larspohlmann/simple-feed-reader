@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { presetLocalStorage } from './support/auth';
-import { entryWire, stubOneFeedReader } from './support/reader';
+import { entryWire, stubOneFeedReader, stubEntryStates } from './support/reader';
 
 /**
  * #2599: the thumb_up glyph fills more of its box than the star, bookmark and tick, so the
@@ -10,6 +10,7 @@ const ARTICLE = entryWire({ id: 1, title: 'An article to like', social: null });
 
 async function openList(page: Page, layout: 'list' | 'magazine'): Promise<void> {
   await stubOneFeedReader(page, 'Fixture feed');
+  await stubEntryStates(page, [ARTICLE]);
   await page.route(
     (url) => url.pathname === '/api/entries',
     (route) => route.fulfill({ json: { entries: [ARTICLE], nextCursor: null } }),

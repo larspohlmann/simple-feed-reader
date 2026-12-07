@@ -1,6 +1,12 @@
 import { expect, Page, Route, test } from '@playwright/test';
 import { presetLocalStorage } from './support/auth';
-import { entryDetailJson, entryWire, readerFailedJson, stubOneFeedReader } from './support/reader';
+import {
+  entryDetailJson,
+  entryWire,
+  readerFailedJson,
+  stubOneFeedReader,
+  stubEntryStates,
+} from './support/reader';
 
 /**
  * #1615: a social post's article ends in a right-aligned row of its live
@@ -18,6 +24,7 @@ type CountsAnswer = Parameters<Route['fulfill']>[0];
 async function stubPost(page: Page, counts: CountsAnswer): Promise<void> {
   await stubOneFeedReader(page, 'Fixture feed');
   await page.route('**/api/client-errors', (route) => route.fulfill({ status: 204 }));
+  await stubEntryStates(page, [POST]);
   await page.route(
     (url) => url.pathname === '/api/entries',
     (route) => route.fulfill({ json: { entries: [POST], nextCursor: null } }),

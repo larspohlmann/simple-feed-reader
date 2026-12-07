@@ -11,6 +11,7 @@ import type {
 import type { TrackDetails } from '../../src/app/reader/audio/audio-track';
 import { NO_YOUR_STREAM_TALLY } from '../../src/app/reader/sidebar-totals';
 import type { EntryDetailResponse } from '../../src/app/reader/state/completed-entry';
+import { ENTRY_STATE_KEYS } from '../../src/app/reader/entry-state.models';
 import { anEntry } from '../../src/testing/entry-testing';
 import { aSubscription } from '../../src/testing/subscription-testing';
 import { stubAuthToken } from './auth';
@@ -201,7 +202,31 @@ export function countsJson(response: SubscriptionsResponse) {
   };
 }
 
+const statesServed = new WeakMap<Page, Map<number, EntryDto>>();
+
+/** Answers `POST /api/entries/state` with the per-user fields of the entries a spec serves (#2779).
+ *  A page's later calls add entries, so one spec can stub several lists and each is answered. */
+export async function stubEntryStates(page: Page, entries: readonly EntryDto[]): Promise<void> {
+  const known = statesServed.get(page) ?? new Map<number, EntryDto>();
+  for (const entry of entries) known.set(entry.id, entry);
+  if (statesServed.has(page)) return;
+  statesServed.set(page, known);
+  await page.route(
+    (url) => url.pathname === '/api/entries/state',
+    async (route) => {
+      const { ids } = route.request().postDataJSON() as { ids: number[] };
+      const states = ids.flatMap((id) => {
+        const entry = known.get(id);
+        if (entry === undefined) return [];
+        return [{ id, ...Object.fromEntries(ENTRY_STATE_KEYS.map((key) => [key, entry[key]])) }];
+      });
+      await route.fulfill({ json: { states } });
+    },
+  );
+}
+
 export async function stubOneArticle(page: Page, entry: EntryDto, body: string): Promise<void> {
+  await stubEntryStates(page, [entry]);
   await page.route('**/api/entries/mark-read-batch', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/entries/*/reader', async (route) =>
     route.fulfill({ status: 200, json: readerFailedJson() }),

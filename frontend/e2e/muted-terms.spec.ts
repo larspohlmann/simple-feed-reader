@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signInAsAdmin } from './support/auth';
-import { entryWire } from './support/reader';
+import { entryWire, stubEntryStates } from './support/reader';
 
 const LIST_ENTRIES = [
   entryWire({ id: 1, title: 'Fixture entry one' }),
@@ -19,6 +19,7 @@ const HIDING_TERM = { id: 5, kind: 'words', term: '(g+)', mutedCount: 1, backfil
 /** Answers the muted list with one row, and records the term each muted request narrowed to. */
 async function stubEntries(page: Page): Promise<(string | null)[]> {
   const mutedTerms: (string | null)[] = [];
+  await stubEntryStates(page, [MUTED_ENTRY, ...LIST_ENTRIES]);
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {

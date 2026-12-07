@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signInWithLayout } from './support/auth';
-import { entryWire } from './support/reader';
+import { entryWire, stubEntryStates } from './support/reader';
 import { stubFixtureImages } from './support/images';
 
 type SavedSearchPill = { id: number; slug: string; term: string };
@@ -46,6 +46,7 @@ function audioEntry(id: number, savedSearches: SavedSearchPill[]) {
 /** Matched on the pathname so `/api/entries/{id}` still reaches the backend. */
 async function stubAudioEntries(page: Page, savedSearches: SavedSearchPill[]): Promise<void> {
   const entries = Array.from({ length: 6 }, (_, index) => audioEntry(index + 1, savedSearches));
+  await stubEntryStates(page, entries);
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {

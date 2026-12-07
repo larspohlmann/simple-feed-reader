@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { signInAsAdmin } from './support/auth';
-import { entryWire } from './support/reader';
+import { entryWire, stubEntryStates } from './support/reader';
 import { stubFixtureImages } from './support/images';
 
 /**
@@ -69,6 +69,7 @@ async function stubEntries(page: Page): Promise<void> {
     },
   );
 
+  await stubEntryStates(page, ENTRIES);
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {
@@ -196,6 +197,7 @@ function splitEntry(id: number) {
 const SPLIT_ENTRIES = Array.from({ length: 6 }, (_, index) => splitEntry(index + 1));
 
 async function stubSplitEntries(page: Page): Promise<void> {
+  await stubEntryStates(page, SPLIT_ENTRIES);
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {
