@@ -12,30 +12,25 @@ final readonly class ListCacheReleasePass implements CompilerPassInterface
 {
     public const string PARAMETER = 'app.list_cache_release';
 
-    private const array FIXED_FILES = ['config/services.yaml', 'vendor/composer/installed.php'];
-
     public function process(ContainerBuilder $container): void
     {
-        $container->setParameter(self::PARAMETER, self::fingerprint($container->getParameter('kernel.project_dir')));
+        $container->setParameter(
+            self::PARAMETER,
+            self::buildFingerprint($container->getParameter('kernel.project_dir')),
+        );
     }
 
-    public static function fingerprint(string $projectDir): string
+    public static function buildFingerprint(string $projectDir): string
     {
-        $hash = hash_init('xxh64');
-        foreach (self::findSourceFiles($projectDir) as $file) {
-            hash_update($hash, substr($file, \strlen($projectDir)));
-            hash_update_file($hash, $file);
-        }
-
-        return hash_final($hash);
+        return SourceFiles::buildFingerprint($projectDir, self::collectSourceFiles($projectDir));
     }
 
     /**
      * @return list<string>
      */
-    private static function findSourceFiles(string $projectDir): array
+    private static function collectSourceFiles(string $projectDir): array
     {
-        $files = array_map(static fn (string $path): string => $projectDir . '/' . $path, self::FIXED_FILES);
+        $files = array_map(static fn (string $path): string => $projectDir . '/' . $path, SourceFiles::WIRING_FILES);
         $sources = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($projectDir . '/src', \FilesystemIterator::SKIP_DOTS),
         );
@@ -44,9 +39,7 @@ final readonly class ListCacheReleasePass implements CompilerPassInterface
                 $files[] = $source->getPathname();
             }
         }
-        $files = array_values(array_filter($files, is_file(...)));
-        sort($files);
 
-        return $files;
+        return array_values(array_filter($files, is_file(...)));
     }
 }
