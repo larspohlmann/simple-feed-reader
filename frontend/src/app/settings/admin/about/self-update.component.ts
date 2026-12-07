@@ -109,19 +109,12 @@ export class SelfUpdateComponent implements OnInit {
   }
 
   startUpdate(): void {
-    const decided = this.askToUpdate().pipe(
+    const redisUndecided = this.status()?.redisChoice === 'undecided';
+    const decided = this.askToUpdate(redisUndecided).pipe(
       filter((outcome) => outcome !== 'cancelled'),
-      map((outcome) => this.redisDecisionFor(outcome)),
+      map((outcome) => this.redisDecisionFor(outcome, redisUndecided)),
     );
     this.begin(decided, (decision) => this.api.requestUpdate(decision));
-  }
-
-  addRedis(): void {
-    this.configureRedis('add');
-  }
-
-  declineRedis(): void {
-    this.configureRedis('decline');
   }
 
   checkNow(): void {
@@ -139,7 +132,7 @@ export class SelfUpdateComponent implements OnInit {
       });
   }
 
-  private configureRedis(decision: RedisDecision): void {
+  configureRedis(decision: RedisDecision): void {
     const confirmed = this.confirm
       .ask({
         title: this.i18n.translate(`settings.about.redis.${decision}ConfirmTitle`),
@@ -150,13 +143,13 @@ export class SelfUpdateComponent implements OnInit {
     this.begin(confirmed, () => this.api.requestConfiguration(decision));
   }
 
-  private askToUpdate(): Observable<ConfirmOutcome> {
+  private askToUpdate(redisUndecided: boolean): Observable<ConfirmOutcome> {
     const question = {
       title: this.i18n.translate('settings.about.update.confirmTitle'),
       message: this.i18n.translate('settings.about.update.confirmMessage'),
       confirmLabel: this.i18n.translate('settings.about.update.confirm'),
     };
-    if (this.status()?.redisChoice !== 'undecided') {
+    if (!redisUndecided) {
       return this.confirm.ask(question).pipe(map((yes) => (yes ? 'confirmed' : 'cancelled')));
     }
     const checkbox = {
@@ -166,8 +159,11 @@ export class SelfUpdateComponent implements OnInit {
     return this.confirm.askWithCheckbox({ ...question, checkbox });
   }
 
-  private redisDecisionFor(outcome: ConfirmOutcome): RedisDecision | undefined {
-    if (this.status()?.redisChoice !== 'undecided') return undefined;
+  private redisDecisionFor(
+    outcome: ConfirmOutcome,
+    redisUndecided: boolean,
+  ): RedisDecision | undefined {
+    if (!redisUndecided) return undefined;
     return outcome === 'confirmedChecked' ? 'add' : 'decline';
   }
 
