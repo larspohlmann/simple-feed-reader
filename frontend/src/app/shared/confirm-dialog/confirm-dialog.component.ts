@@ -19,7 +19,7 @@ export interface ConfirmData {
    * a single click is too cheap for that.
    */
   requireText?: string;
-  checkbox?: { label: string; checked: boolean };
+  checkbox?: { label?: string; checked: boolean };
 }
 
 @Component({

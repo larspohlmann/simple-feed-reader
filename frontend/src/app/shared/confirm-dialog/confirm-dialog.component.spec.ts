@@ -46,7 +46,7 @@ describe('ConfirmDialogComponent', () => {
   describe('checkbox', () => {
     const offering: ConfirmData = {
       ...data,
-      checkbox: { label: "Don't ask again", checked: false },
+      checkbox: { checked: false },
     };
 
     it('offers no checkbox unless the caller asks for one', () => {
@@ -54,7 +54,7 @@ describe('ConfirmDialogComponent', () => {
       expect(element.querySelector('input[type=checkbox]')).toBeNull();
     });
 
-    it('offers a labelled checkbox when the caller asks for one', () => {
+    it('labels a checkbox with the default wording when the caller gives none', () => {
       const element: HTMLElement = render(offering).nativeElement;
       expect(element.querySelector('input[type=checkbox]')).not.toBeNull();
       expect(element.textContent).toContain("Don't ask again");

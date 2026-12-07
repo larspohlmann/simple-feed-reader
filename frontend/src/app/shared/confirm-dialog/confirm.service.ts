@@ -1,13 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
-import { TranslocoService } from '@jsverse/transloco';
 import { Observable, map } from 'rxjs';
 import { ConfirmData, ConfirmDialogComponent, ConfirmOutcome } from './confirm-dialog.component';
 
 @Injectable({ providedIn: 'root' })
 export class ConfirmService {
   private readonly dialog = inject(Dialog);
-  private readonly i18n = inject(TranslocoService);
 
   ask(data: ConfirmData): Observable<boolean> {
     return this.open(data).pipe(
@@ -16,8 +14,7 @@ export class ConfirmService {
   }
 
   askOrStopAsking(data: ConfirmData): Observable<ConfirmOutcome> {
-    const checkbox = { label: this.i18n.translate('dialog.dontAskAgain'), checked: false };
-    return this.open({ ...data, checkbox });
+    return this.open({ ...data, checkbox: { checked: false } });
   }
 
   askWithCheckbox(data: ConfirmData): Observable<ConfirmOutcome> {

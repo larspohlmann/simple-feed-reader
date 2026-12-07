@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
 import { of } from 'rxjs';
-import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { ConfirmDialogComponent, ConfirmOutcome } from './confirm-dialog.component';
 import { ConfirmService } from './confirm.service';
 
@@ -14,7 +13,6 @@ describe('ConfirmService', () => {
   } {
     const open = jest.fn(() => ({ closed: of(result) }));
     TestBed.configureTestingModule({
-      imports: [provideTranslocoTesting()],
       providers: [{ provide: Dialog, useValue: { open } }],
     });
     return { service: TestBed.inject(ConfirmService), open };
@@ -62,7 +60,7 @@ describe('ConfirmService', () => {
     const { service, open } = serviceClosingWith('confirmed');
     service.askOrStopAsking(data).subscribe();
     expect(open).toHaveBeenCalledWith(ConfirmDialogComponent, {
-      data: { ...data, checkbox: { label: "Don't ask again", checked: false } },
+      data: { ...data, checkbox: { checked: false } },
       role: 'alertdialog',
       panelClass: 'app-dialog',
     });

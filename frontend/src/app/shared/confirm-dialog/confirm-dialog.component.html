@@ -2,9 +2,9 @@
   <p class="msg">{{ data.message }}</p>
 
   @if (data.checkbox; as checkbox) {
-    <label class="dont-ask">
+    <label class="checkbox">
       <input type="checkbox" [(ngModel)]="ticked" />
-      {{ checkbox.label }}
+      {{ checkbox.label ?? ('dialog.dontAskAgain' | transloco) }}
     </label>
   }
 
