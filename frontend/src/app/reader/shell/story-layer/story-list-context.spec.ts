@@ -68,7 +68,12 @@ describe('StoryListContext (#2329)', () => {
       .flush({ entries, nextCursor: null });
   }
 
-  afterEach(() => ctrl.verify());
+  afterEach(() => {
+    ctrl
+      .match('https://api.test/api/entries/state')
+      .forEach((request) => request.flush({ states: [] }));
+    ctrl.verify();
+  });
 
   it("loads the open story's own rows, in its order, apart from the list beneath", () => {
     const context = mount();

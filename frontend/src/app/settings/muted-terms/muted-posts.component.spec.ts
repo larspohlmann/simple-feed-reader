@@ -6,6 +6,8 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
+import { SocialNetworkName } from '../../core/social-network';
+import { SubscriptionDto } from '../../reader/models';
 import { SubscriptionRows } from '../../reader/state/subscription-rows';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { makeSubscription } from '../../reader/testing/subscription.factory';
@@ -26,13 +28,17 @@ function aPost(over: Partial<MutedPostDto> = {}): MutedPostDto {
     poster: null,
     faviconUrl: 'https://coindesk.example/favicon.ico',
     imageUrl: null,
-    social: null,
     community: null,
     discussionHomeUrl: null,
     subscriptionId: 1,
     mutedBy: { kind: 'words', term: 'crypto' },
     ...over,
   };
+}
+
+/** A muted post carries no network of its own (#2779): its feed names it. */
+function networkFeed(id: number, title: string, network: SocialNetworkName): SubscriptionDto {
+  return makeSubscription({ id, title, social: { network, accountId: null, kind: 'profile' } });
 }
 
 describe('MutedPostsComponent (#2649)', () => {
@@ -127,25 +133,18 @@ describe('MutedPostsComponent (#2649)', () => {
   it("names a network post by its author and feed, behind the network's logo", () => {
     mount();
     subscriptionRows.stored.set([
-      makeSubscription({
-        id: 9,
-        title: 'politics - Lemmy.World',
-        social: { network: 'lemmy', accountId: null, kind: 'profile' },
-      }),
+      networkFeed(9, 'politics - Lemmy.World', 'lemmy'),
+      networkFeed(10, 'Home', 'mastodon'),
+      networkFeed(11, 'Bluesky search', 'bluesky'),
     ]);
     flush([
       aPost({
         id: 1,
+        subscriptionId: 10,
         source: 'Home',
         poster: { name: 'Alice', url: null, imageUrl: null },
-        social: { network: 'mastodon', isLiked: false, canLike: true, isOwn: false },
       }),
-      aPost({
-        id: 2,
-        source: 'Bluesky search',
-        author: 'bob.bsky.social',
-        social: { network: 'bluesky', isLiked: false, canLike: false, isOwn: false },
-      }),
+      aPost({ id: 2, subscriptionId: 11, source: 'Bluesky search', author: 'bob.bsky.social' }),
       aPost({
         id: 3,
         source: 'Lemmy feed',
@@ -175,10 +174,13 @@ describe('MutedPostsComponent (#2649)', () => {
 
   it("tells a post's copies in two feeds apart by the feed", () => {
     mount();
-    const social = { network: 'mastodon', isLiked: false, canLike: true, isOwn: false } as const;
+    subscriptionRows.stored.set([
+      networkFeed(10, 'Home', 'mastodon'),
+      networkFeed(12, 'Local', 'mastodon'),
+    ]);
     flush([
-      aPost({ id: 1, source: 'Home', author: 'Alice', social }),
-      aPost({ id: 2, source: 'Local', author: 'Alice', social }),
+      aPost({ id: 1, subscriptionId: 10, source: 'Home', author: 'Alice' }),
+      aPost({ id: 2, subscriptionId: 12, source: 'Local', author: 'Alice' }),
     ]);
 
     const bylines = rows().map((row) => row.querySelector('.byline-text')?.textContent ?? '');
@@ -188,13 +190,8 @@ describe('MutedPostsComponent (#2649)', () => {
 
   it("names a profile feed's post once when the author is the feed", () => {
     mount();
-    flush([
-      aPost({
-        source: 'Alice',
-        author: 'Alice',
-        social: { network: 'bluesky', isLiked: false, canLike: false, isOwn: false },
-      }),
-    ]);
+    subscriptionRows.stored.set([networkFeed(11, 'Alice', 'bluesky')]);
+    flush([aPost({ subscriptionId: 11, source: 'Alice', author: 'Alice' })]);
 
     expect(rows()[0].querySelector('.byline-text')?.textContent).toMatch(/^Alice · \S/);
     expect(rows()[0].querySelector('.byline-text')?.textContent).not.toContain('Alice · Alice');

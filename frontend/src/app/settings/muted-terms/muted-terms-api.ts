@@ -26,7 +26,6 @@ export interface MutedPostDto extends Pick<
   | 'poster'
   | 'faviconUrl'
   | 'imageUrl'
-  | 'social'
   | 'community'
   | 'discussionHomeUrl'
   | 'subscriptionId'

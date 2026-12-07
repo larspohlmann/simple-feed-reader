@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
-import { anEntry } from '../../../testing/entry-testing';
+import { anEntry, anEntryState } from '../../../testing/entry-testing';
 import { ReaderApi } from '../reader-api';
 import { SocialPostApi } from '../social-post-api';
 import { EntryDto } from '../models';
 import { EntryRowCache } from './entry-row-cache';
+import { pickEntryState } from './entry-state';
 
 describe('EntryRowCache', () => {
   let readerApi: { updateState: jest.Mock };
@@ -20,7 +21,9 @@ describe('EntryRowCache', () => {
   ) => anEntry({ id, canonicalItemId, social, myVote: 0, score: 10, ...overrides });
   const holdEntries = (...entries: EntryDto[]) => {
     const held = cache.cached(entries);
-    cache.hold(held, new Set(entries.map((entry) => entry.id)));
+    const ids = entries.map((entry) => entry.id);
+    cache.hold(held, new Set(ids));
+    cache.adoptStates(entries.map(pickEntryState), ids);
   };
   const readShownEntry = (id: number) => cache.entry(id) as EntryDto;
 
@@ -525,6 +528,104 @@ describe('EntryRowCache', () => {
 
       expect(readShownEntry(1).labels).toEqual([home]);
       expect(readShownEntry(2).labels).toEqual([]);
+    });
+  });
+
+  describe('per-user state (#2779)', () => {
+    const work = { id: 3, name: 'Work', color: null, icon: null };
+    const cacheRows = (...entries: EntryDto[]) => {
+      const held = cache.cached(entries);
+      cache.hold(held, new Set(entries.map((entry) => entry.id)));
+    };
+
+    it('strips state keys from a list row and starts it unloaded', () => {
+      cacheRows(anEntry({ id: 1, isFavorite: true, labels: [work], likeCount: 4 }));
+
+      expect(readShownEntry(1)).toEqual(
+        expect.objectContaining({
+          isFavorite: false,
+          labels: [],
+          likeCount: null,
+          stateLoaded: false,
+        }),
+      );
+    });
+
+    it('keeps last-known state on a reload', () => {
+      cacheRows(anEntry({ id: 1 }));
+      cache.adoptStates([anEntryState({ id: 1, isFavorite: true })], [1]);
+
+      cacheRows(anEntry({ id: 1, isFavorite: false }));
+
+      expect(readShownEntry(1)).toEqual(
+        expect.objectContaining({ isFavorite: true, stateLoaded: true }),
+      );
+    });
+
+    it('adoptStates never overwrites a field on the wire', () => {
+      readerApi.updateState.mockReturnValue(new Subject());
+      cacheRows(anEntry({ id: 1 }));
+
+      cache.saveState(1, { isFavorite: true }, { onFailed: jest.fn() });
+      cache.adoptStates([anEntryState({ id: 1, isFavorite: false, isKept: true })], [1]);
+
+      expect(readShownEntry(1)).toEqual(
+        expect.objectContaining({ isFavorite: true, isKept: true, stateLoaded: true }),
+      );
+    });
+
+    it('adoptStates skips labels while a label change is pending', () => {
+      cacheRows(anEntry({ id: 1 }));
+
+      cache.attachLabel(1, work, new Subject()).subscribe();
+      cache.adoptStates([anEntryState({ id: 1, labels: [], isKept: true })], [1]);
+
+      expect(readShownEntry(1)).toEqual(
+        expect.objectContaining({ labels: [work], isKept: true, stateLoaded: true }),
+      );
+    });
+
+    it('adoptStates marks requested ids missing from the answer as loaded', () => {
+      cacheRows(anEntry({ id: 1 }), anEntry({ id: 2 }), anEntry({ id: 3 }));
+
+      cache.adoptStates([anEntryState({ id: 1, isKept: true })], [1, 2]);
+
+      expect(readShownEntry(2)).toEqual(
+        expect.objectContaining({ isKept: false, stateLoaded: true }),
+      );
+      expect(readShownEntry(3).stateLoaded).toBe(false);
+    });
+
+    it('settleStates marks rows loaded with what they have', () => {
+      cacheRows(anEntry({ id: 1 }), anEntry({ id: 2 }));
+
+      cache.settleStates([1]);
+
+      expect(readShownEntry(1)).toEqual(
+        expect.objectContaining({ isFavorite: false, stateLoaded: true }),
+      );
+      expect(readShownEntry(2).stateLoaded).toBe(false);
+    });
+
+    it('a detail answer writes its own state, loaded', () => {
+      const held = cache.cachedDetail(anEntry({ id: 1, isFavorite: true }));
+      cache.hold(held, new Set(held.ids));
+
+      expect(readShownEntry(1)).toEqual(
+        expect.objectContaining({ isFavorite: true, stateLoaded: true }),
+      );
+    });
+
+    it('a detail answer leaves its copies to the state call', () => {
+      const held = cache.cachedDetail(
+        anEntry({ id: 1, duplicates: [anEntry({ id: 2, isFavorite: true })] }),
+      );
+      cache.hold(held, new Set(held.ids));
+
+      expect(held.ids).toEqual([1, 2]);
+      expect(readShownEntry(2)).toEqual(
+        expect.objectContaining({ isFavorite: false, stateLoaded: false }),
+      );
     });
   });
 });

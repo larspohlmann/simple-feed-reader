@@ -1,5 +1,5 @@
 import { EntryCommentDto, EntryCommentPostDto } from '../app/reader/entry-comment';
-import { EntryDto } from '../app/reader/models';
+import { EntryDto, EntryStateDto } from '../app/reader/models';
 import { QuotedPostDto } from '../app/reader/quoted-post/quoted-post';
 import { LinkCardDto } from '../app/reader/link-card/link-card';
 import {
@@ -57,6 +57,26 @@ export function anEntry(overrides: Partial<EntryDto> = {}): EntryDto {
     myVote: null,
     commentCount: null,
     likeCount: null,
+    stateLoaded: true,
+    ...overrides,
+  };
+}
+
+/** What `POST /api/entries/state` answers for an entry with nothing marked; `overrides` name what a test is about. */
+export function anEntryState(overrides: Partial<EntryStateDto> = {}): EntryStateDto {
+  return {
+    id: 1,
+    isFavorite: false,
+    isKept: false,
+    isLiked: false,
+    isShared: false,
+    savedSearches: [],
+    labels: [],
+    social: null,
+    myVote: null,
+    score: null,
+    likeCount: null,
+    commentCount: null,
     ...overrides,
   };
 }

@@ -23,6 +23,13 @@ export type {
 } from './feed-discovery';
 export type { ChapterDto, TranscriptDto, TranscriptParagraphDto } from './episode-detail';
 export type { HeroImageDto, ReaderArticle, ReaderContent, ReaderFailure } from './reader-content';
+export { ENTRY_STATE_KEYS } from './entry-state.models';
+export type {
+  EntryListRowDto,
+  EntryStateDto,
+  EntryStateKey,
+  SavedEntryStateDto,
+} from './entry-state.models';
 export type {
   NotificationCountDto,
   SidebarTotalsDto,
@@ -302,6 +309,8 @@ export interface EntryDto {
   foldedShares?: EntryDto[];
   /** Only on a followed story's row (#2272): when it, or the latest copy of it the reader sees, joined the story. */
   joinedAt?: string;
+  /** Client-only: the row's per-user state has answered, or given up asking; until then it shows neutral (#2779). */
+  stateLoaded: boolean;
 }
 
 /** The `/api/entries/{id}` detail shape: every list field plus the full body,
@@ -320,19 +329,6 @@ export interface EntriesPage {
    *  unreachable). The typo-tolerant engine can match rows the literal term never
    *  appears in, so highlighting must prefer this over splitting the typed term. */
   matchedWords?: string[];
-}
-
-export interface EntryStateDto {
-  entryId: number;
-  isHidden: boolean;
-  isFavorite: boolean;
-  isKept: boolean;
-  isShared: boolean;
-  sharedAt: string | null;
-  hiddenAt: string | null;
-  isViewed: boolean;
-  viewedAt: string | null;
-  isDeleted: boolean;
 }
 
 /** How far a refresh RUN has got, straight from the server.

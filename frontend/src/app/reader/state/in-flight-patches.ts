@@ -24,10 +24,11 @@ export class InFlightPatches {
     this.patches.clear();
   }
 
-  onTheWire(entryId: number, ...fields: (keyof RowPatch)[]): boolean {
+  onTheWire(entryId: number, ...fields: (keyof EntryDto)[]): boolean {
     for (const inFlight of this.patches) {
       if (inFlight.entryId !== entryId) continue;
-      if (fields.some((field) => inFlight.patch[field] !== undefined)) return true;
+      const patch: Partial<EntryDto> = inFlight.patch;
+      if (fields.some((field) => patch[field] !== undefined)) return true;
     }
     return false;
   }

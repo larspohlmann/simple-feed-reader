@@ -8,7 +8,13 @@ import { leadOf } from './state/list-item';
 import { PAGE_SIZE } from './list/paging';
 import { ReaderContent } from './models';
 import { Observable } from 'rxjs';
-import { A_READER_TOKEN, anEntry, aStory, aStoryArticle } from '../../testing/entry-testing';
+import {
+  A_READER_TOKEN,
+  anEntry,
+  anEntryState,
+  aStory,
+  aStoryArticle,
+} from '../../testing/entry-testing';
 import { refreshReport } from '../../testing/refresh-report';
 
 describe('ReaderApi', () => {
@@ -270,6 +276,17 @@ describe('ReaderApi', () => {
     expect(testRequest.request.params.get('view')).toBe('favorites');
     expect(testRequest.request.params.has('q')).toBe(false);
     testRequest.flush({ entries: [], nextCursor: null });
+  });
+
+  it('entryStates POSTs ids and unwraps states', () => {
+    let states: unknown;
+    api.entryStates([4, 2]).subscribe((answer) => (states = answer));
+    const testRequest = ctrl.expectOne('https://api.test/api/entries/state');
+    expect(testRequest.request.method).toBe('POST');
+    expect(testRequest.request.body).toEqual({ ids: [4, 2] });
+    testRequest.flush({ states: [anEntryState({ id: 4 })] });
+
+    expect(states).toEqual([anEntryState({ id: 4 })]);
   });
 
   it('PATCHes entry state', () => {

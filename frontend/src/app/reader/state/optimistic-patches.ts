@@ -25,3 +25,17 @@ export function localStatePatch(patch: EntryStatePatch): EntryStatePatch {
   if (patch.isHidden === false) return { ...patch, isViewed: false };
   return patch;
 }
+
+const SHARED_KEYS = ['isHidden', 'isViewed', 'myVote', 'score'] as const;
+
+/** What of `patch` the copies of one item share: the read flags, the score and vote, and a network like. */
+export function buildSharedPatch(copy: EntryDto, patch: RowPatch): RowPatch {
+  const shared: RowPatch = {};
+  for (const key of SHARED_KEYS) {
+    if (patch[key] !== undefined) Object.assign(shared, { [key]: patch[key] });
+  }
+  if (copy.social && patch.social) {
+    shared.social = { ...copy.social, isLiked: patch.social.isLiked };
+  }
+  return shared;
+}
