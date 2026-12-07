@@ -15,7 +15,7 @@ final class RedisProbeTest extends TestCase
         $probe = new RedisProbe(new RedisConnectionFactory(''));
 
         self::assertFalse($probe->isConfigured());
-        self::assertStringContainsString('not configured', (string) $probe->findFailure());
+        self::assertSame('Redis is not configured.', $probe->findFailure());
     }
 
     public function testUnreachableServerReportsAFailure(): void

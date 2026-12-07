@@ -19,10 +19,6 @@ final readonly class RedisProbe
 
     public function findFailure(): ?string
     {
-        if (!$this->isConfigured()) {
-            return 'Redis is not configured.';
-        }
-
         try {
             $this->connectionFactory->buildConnection()->ping();
         } catch (\Exception $exception) {
