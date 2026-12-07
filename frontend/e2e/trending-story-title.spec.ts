@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { nextFrames, settleAnimations } from './support/animations';
-import { signInWithLayout } from './support/auth';
+import { signInWithLayout, stubMePreferences } from './support/auth';
 import { entryDetailJson, entryWire, oneFeedJson, readerFailedJson } from './support/reader';
 import { liftTouch, touchDrag } from './support/scroll';
 import type { EntryDto } from '../src/app/reader/models';
@@ -136,6 +136,7 @@ async function stubStories(page: Page, followed: boolean): Promise<Stubbed> {
 }
 
 async function signIn(page: Page, layout: 'magazine' | 'list' | 'pane'): Promise<void> {
+  await stubMePreferences(page, () => ({ confirmMarkRead: true }));
   test.skip(
     !(await signInWithLayout(page, layout)),
     'seeded admin login unavailable (run app:e2e:seed-admin against the stack)',

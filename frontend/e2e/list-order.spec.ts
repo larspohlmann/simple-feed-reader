@@ -1,5 +1,5 @@
 import { expect, Page, Request, test } from '@playwright/test';
-import { signInAsAdmin } from './support/auth';
+import { signInAsAdmin, stubMePreferences } from './support/auth';
 import { entryWire, oneFeedJson } from './support/reader';
 import { scrollPageTo } from './support/scroll';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
@@ -122,6 +122,7 @@ test.describe('list order (#1143)', () => {
     page,
   }) => {
     const recorded = await stubReaderData(page);
+    await stubMePreferences(page, () => ({ confirmMarkRead: true }));
     test.skip(!(await signInAsAdmin(page)), 'seeded admin login unavailable');
 
     await listLoadedBy(page, TAG_NEWEST, () => page.goto(`/?tag=${TAG.id}`));

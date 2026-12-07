@@ -48,6 +48,7 @@ function account(preferences: Partial<UserPreferences> = {}): CurrentUser {
       readingWidth: 'standard',
       sharing: SHARING_EVERYTHING,
       trendingEnabled: true,
+      confirmMarkRead: true,
       ...preferences,
     },
     ai: { ready: false, model: null, capabilities: null },
@@ -194,6 +195,61 @@ describe('PreferencesService', () => {
 
       expect(preferencesService.trendingEnabled()).toBe(true);
       expect(preferencesService.trendingSaveFailed()).toBe(false);
+    });
+  });
+
+  describe('confirming mark read', () => {
+    it('asks by default', () => {
+      expect(service().confirmMarkRead()).toBe(true);
+    });
+
+    it('applies the value locally and writes only that preference through', () => {
+      const preferencesService = service();
+
+      preferencesService.setConfirmMarkRead(false);
+
+      expect(preferencesService.confirmMarkRead()).toBe(false);
+      expect(writer.written).toEqual([{ confirmMarkRead: false }]);
+    });
+
+    it('flags a failed write, keeping the local value', () => {
+      writer.result = false;
+      const preferencesService = service();
+
+      preferencesService.setConfirmMarkRead(false);
+
+      expect(preferencesService.confirmMarkRead()).toBe(false);
+      expect(preferencesService.confirmMarkReadSaveFailed()).toBe(true);
+    });
+
+    it('adopts the account value', () => {
+      const preferencesService = service();
+
+      preferencesService.adopt(account({ confirmMarkRead: false }));
+
+      expect(preferencesService.confirmMarkRead()).toBe(false);
+    });
+
+    it('asks when an older server sends no value', () => {
+      const preferencesService = service();
+      preferencesService.setConfirmMarkRead(false);
+      const fromAnOlderServer: Partial<UserPreferences> = account().preferences;
+      delete fromAnOlderServer.confirmMarkRead;
+
+      preferencesService.adopt({ ...account(), preferences: fromAnOlderServer as UserPreferences });
+
+      expect(preferencesService.confirmMarkRead()).toBe(true);
+    });
+
+    it('asks again for the next account after a sign-out', () => {
+      writer.result = false;
+      const preferencesService = service();
+      preferencesService.setConfirmMarkRead(false);
+
+      preferencesService.reset();
+
+      expect(preferencesService.confirmMarkRead()).toBe(true);
+      expect(preferencesService.confirmMarkReadSaveFailed()).toBe(false);
     });
   });
 });

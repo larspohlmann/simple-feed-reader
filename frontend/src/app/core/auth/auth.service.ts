@@ -38,6 +38,7 @@ export interface UserPreferences {
   readingWidth: string;
   sharing: SharingSettings;
   trendingEnabled: boolean;
+  confirmMarkRead: boolean;
   feedDirectoryScope?: FeedDirectoryScope;
 }
 

@@ -51,6 +51,10 @@ export class PreferencesService {
 
   readonly trendingSaveFailed = signal(false);
 
+  private readonly confirmingMarkRead = signal(true);
+  readonly confirmMarkRead = this.confirmingMarkRead.asReadonly();
+  readonly confirmMarkReadSaveFailed = signal(false);
+
   setScrapeFallbackEnabled(enabled: boolean): void {
     this.scrapeFallbackEnabled.set(enabled);
     writeTracked(this.writer, { scrapeFallbackEnabled: enabled }, this.saveFailed);
@@ -61,6 +65,11 @@ export class PreferencesService {
     writeTracked(this.writer, { trendingEnabled: enabled }, this.trendingSaveFailed);
   }
 
+  setConfirmMarkRead(confirm: boolean): void {
+    this.confirmingMarkRead.set(confirm);
+    writeTracked(this.writer, { confirmMarkRead: confirm }, this.confirmMarkReadSaveFailed);
+  }
+
   /**
    * Take the account's values, typically right after `AuthService.loadMe()`.
    * Caches only — a value that just arrived from the server is never PATCHed
@@ -69,6 +78,7 @@ export class PreferencesService {
   adopt(user: CurrentUser): void {
     this.scrapeFallbackEnabled.set(user.preferences.scrapeFallbackEnabled);
     this.applyTrending(user.preferences.trendingEnabled ?? true);
+    this.confirmingMarkRead.set(user.preferences.confirmMarkRead ?? true);
   }
 
   /**
@@ -84,6 +94,8 @@ export class PreferencesService {
     this.trending.set(cachedTrendingEnabled(this.trendingCacheKey()));
     this.trendingFromAccount.set(false);
     this.trendingSaveFailed.set(false);
+    this.confirmingMarkRead.set(true);
+    this.confirmMarkReadSaveFailed.set(false);
   }
 
   private applyTrending(enabled: boolean): void {

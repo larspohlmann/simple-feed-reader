@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
 import { of } from 'rxjs';
-import { ConfirmDialogComponent } from './confirm-dialog.component';
+import { ConfirmDialogComponent, ConfirmOutcome } from './confirm-dialog.component';
 import { ConfirmService } from './confirm.service';
 
 describe('ConfirmService', () => {
   const data = { title: 'Delete?', message: 'Gone for good.', confirmLabel: 'Delete' };
 
-  function serviceClosingWith(result: boolean | undefined): {
+  function serviceClosingWith(result: ConfirmOutcome | undefined): {
     service: ConfirmService;
     open: jest.Mock;
   } {
@@ -17,7 +17,7 @@ describe('ConfirmService', () => {
   }
 
   it('opens the confirm dialog as an alert dialog', () => {
-    const { service, open } = serviceClosingWith(true);
+    const { service, open } = serviceClosingWith('confirmed');
     service.confirmThen(data, () => undefined);
     expect(open).toHaveBeenCalledWith(ConfirmDialogComponent, {
       data,
@@ -28,22 +28,58 @@ describe('ConfirmService', () => {
 
   it('runs the action only on confirm', () => {
     const action = jest.fn();
-    serviceClosingWith(true).service.confirmThen(data, action);
+    serviceClosingWith('confirmed').service.confirmThen(data, action);
     expect(action).toHaveBeenCalledTimes(1);
   });
 
-  it.each([false, undefined])('skips the action when the dialog closes with %s', (result) => {
-    const action = jest.fn();
-    serviceClosingWith(result).service.confirmThen(data, action);
-    expect(action).not.toHaveBeenCalled();
+  it.each(['cancelled', undefined] as const)(
+    'skips the action when the dialog closes with %s',
+    (result) => {
+      const action = jest.fn();
+      serviceClosingWith(result).service.confirmThen(data, action);
+      expect(action).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['confirmed', true],
+    ['confirmedForGood', true],
+    ['cancelled', false],
+    [undefined, false],
+  ] as const)('ask() maps %s to %s', (outcome, expected) => {
+    const emitted: boolean[] = [];
+    serviceClosingWith(outcome)
+      .service.ask(data)
+      .subscribe((confirmed) => emitted.push(confirmed));
+    expect(emitted).toEqual([expected]);
   });
 
-  it('ask() maps a dismissed dialog to false', (done) => {
+  it('askOrStopAsking() opens the dialog offering the checkbox', () => {
+    const { service, open } = serviceClosingWith('confirmed');
+    service.askOrStopAsking(data).subscribe();
+    expect(open).toHaveBeenCalledWith(ConfirmDialogComponent, {
+      data: { ...data, offerDontAskAgain: true },
+      role: 'alertdialog',
+      panelClass: 'app-dialog',
+    });
+  });
+
+  it.each(['confirmed', 'confirmedForGood', 'cancelled'] as const)(
+    'askOrStopAsking() passes %s through',
+    (outcome) => {
+      const emitted: ConfirmOutcome[] = [];
+      serviceClosingWith(outcome)
+        .service.askOrStopAsking(data)
+        .subscribe((value) => emitted.push(value));
+      expect(emitted).toEqual([outcome]);
+    },
+  );
+
+  it('askOrStopAsking() maps a dismissed dialog to cancelled', () => {
+    const emitted: ConfirmOutcome[] = [];
     serviceClosingWith(undefined)
-      .service.ask(data)
-      .subscribe((confirmed) => {
-        expect(confirmed).toBe(false);
-        done();
-      });
+      .service.askOrStopAsking(data)
+      .subscribe((value) => emitted.push(value));
+    expect(emitted).toEqual(['cancelled']);
   });
 });

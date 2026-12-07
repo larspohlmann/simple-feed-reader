@@ -325,7 +325,7 @@ describe('PasskeysGroupComponent', () => {
 
     it('opens a confirm dialog naming the passkey, and removes only once confirmed', () => {
       passkeyService = passkeyServiceStub([TOUCH_ID]);
-      dialogStub.open.mockReturnValue({ closed: of(true) });
+      dialogStub.open.mockReturnValue({ closed: of('confirmed') });
       const fixture = mount();
       passkeyService.list.mockReturnValue(of([]));
 
@@ -352,7 +352,7 @@ describe('PasskeysGroupComponent', () => {
 
     it('sends no request when the removal confirmation is dismissed', () => {
       passkeyService = passkeyServiceStub([TOUCH_ID]);
-      dialogStub.open.mockReturnValue({ closed: of(false) });
+      dialogStub.open.mockReturnValue({ closed: of('cancelled') });
       const fixture = mount();
 
       clickRemove(fixture);
@@ -365,7 +365,7 @@ describe('PasskeysGroupComponent', () => {
 
     it('renders the lock-out message from the problem body on a 409', () => {
       passkeyService = passkeyServiceStub([TOUCH_ID]);
-      dialogStub.open.mockReturnValue({ closed: of(true) });
+      dialogStub.open.mockReturnValue({ closed: of('confirmed') });
       // remove() issues a plain HttpClient.delete() with no catch, so a
       // failure reaches this component as a raw HttpErrorResponse -- what
       // parseProblem() expects, matching AccountSectionComponent's 409 spec.

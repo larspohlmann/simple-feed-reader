@@ -40,7 +40,7 @@ describe('TagActions', () => {
   afterEach(() => http.verify());
 
   it('deleteTag: on confirm, DELETEs then reloads tags + subs', () => {
-    closed = true;
+    closed = 'confirmed';
     const tagSpy = jest
       .spyOn(TestBed.inject(TagsStore), 'load')
       .mockImplementation(() => undefined);

@@ -23,6 +23,7 @@ final readonly class ReadingSettingsLineModel
         public Handedness $handedness,
         public ReadingWidth $readingWidth,
         public bool $trendingEnabled,
+        public bool $confirmMarkRead,
     ) {
     }
 
@@ -50,6 +51,7 @@ final readonly class ReadingSettingsLineModel
                 LineFieldWithDefault::string($line, 'readingWidth', ReadingWidth::Standard->value),
             ) ?? ReadingWidth::Standard,
             trendingEnabled: LineFieldWithDefault::bool($line, 'trendingEnabled', true),
+            confirmMarkRead: LineFieldWithDefault::bool($line, 'confirmMarkRead', true),
         );
     }
 
@@ -63,6 +65,7 @@ final readonly class ReadingSettingsLineModel
             handedness: $settings->getHandedness(),
             readingWidth: $settings->getReadingWidth(),
             trendingEnabled: $settings->isTrendingEnabled(),
+            confirmMarkRead: $settings->isConfirmingMarkRead(),
         );
     }
 }

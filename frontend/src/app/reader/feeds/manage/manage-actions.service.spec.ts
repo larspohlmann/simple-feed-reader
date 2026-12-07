@@ -160,7 +160,7 @@ describe('ManageActions', () => {
 
   it('opens the unsubscribe confirmation when the edit dialog asks for it', () => {
     open.mockReturnValueOnce({ closed: of(UNSUBSCRIBE_REQUESTED) });
-    closed = true; // the confirmation that follows returns true
+    closed = 'confirmed'; // the confirmation that follows returns true
     const spy = jest
       .spyOn(TestBed.inject(SubscriptionsStore), 'reloadQuietly')
       .mockImplementation(() => undefined);
@@ -171,7 +171,7 @@ describe('ManageActions', () => {
   });
 
   it('unsubscribe: on confirm, DELETEs then reloads', () => {
-    closed = true; // confirm dialog returned true
+    closed = 'confirmed'; // confirm dialog returned true
     const spy = jest
       .spyOn(TestBed.inject(SubscriptionsStore), 'reloadQuietly')
       .mockImplementation(() => undefined);

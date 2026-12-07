@@ -1059,7 +1059,7 @@ describe('AiSectionComponent', () => {
     const fixture = mount();
     ai.configs.set([config({ id: 1 })]);
     fixture.detectChanges();
-    dialogStub.open.mockReturnValue({ closed: of(true) });
+    dialogStub.open.mockReturnValue({ closed: of('confirmed') });
 
     expandRow(fixture, 0);
     (row(fixture, 0).querySelector('.delete') as HTMLButtonElement).click();
@@ -1072,7 +1072,7 @@ describe('AiSectionComponent', () => {
     const fixture = mount();
     ai.configs.set([config({ id: 1 })]);
     fixture.detectChanges();
-    dialogStub.open.mockReturnValue({ closed: of(false) });
+    dialogStub.open.mockReturnValue({ closed: of('cancelled') });
 
     expandRow(fixture, 0);
     (row(fixture, 0).querySelector('.delete') as HTMLButtonElement).click();
@@ -1089,7 +1089,7 @@ describe('AiSectionComponent', () => {
     const fixture = mount();
     ai.configs.set([config({ id: 1 })]);
     fixture.detectChanges();
-    dialogStub.open.mockReturnValue({ closed: of(false) });
+    dialogStub.open.mockReturnValue({ closed: of('cancelled') });
 
     expandRow(fixture, 0);
     (row(fixture, 0).querySelector('.delete') as HTMLButtonElement).click();

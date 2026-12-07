@@ -6,6 +6,8 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
+import { PreferencesService } from '../../core/preferences/preferences.service';
+import type { ConfirmOutcome } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { ReaderApi } from '../reader-api';
 import { SubscriptionDto } from '../models';
@@ -20,6 +22,8 @@ import { MarkReadActions } from './mark-read-actions.service';
 import { ListCover } from './list-cover';
 import type { ListHeading } from './list-heading.service';
 import { TestListContext, provideRouteListForTest } from '../../../testing/list-context-testing';
+import { ToastService } from '../../shared/toast/toast.service';
+import en from '../../../../public/i18n/en.json';
 
 const subscription = (
   id: number,
@@ -63,7 +67,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         {
           provide: ConfirmService,
-          useValue: { confirmThen: (_: unknown, run: () => void) => run() },
+          useValue: { askOrStopAsking: () => of('confirmed' as const) },
         },
         ...provideRouteListForTest(
           {
@@ -244,5 +248,109 @@ describe('MarkReadActions recounting after a mark-read', () => {
     it('offers mark all read for the story', () => {
       expect(actions.canMarkAllRead()).toBe(true);
     });
+  });
+});
+
+describe('MarkReadActions confirmation (#2768)', () => {
+  let actions: MarkReadActions;
+  let preferences: PreferencesService;
+  let askOrStopAsking: jest.Mock;
+  let markRead: jest.SpyInstance;
+  let markEntriesRead: jest.SpyInstance;
+  let showToast: jest.Mock;
+
+  const setUp = (outcome: ConfirmOutcome) => {
+    showToast = jest.fn();
+    askOrStopAsking = jest.fn(() => of(outcome));
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [
+        MarkReadActions,
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: 'https://api.test' },
+        { provide: ConfirmService, useValue: { askOrStopAsking } },
+        { provide: ToastService, useValue: { show: showToast } },
+        ...provideRouteListForTest(
+          {
+            loadedAt: () => '2026-10-16T10:00:00Z',
+            entries: () => [{ id: 3 }],
+            load: jest.fn(),
+            runThenReload: (mutation: Observable<void>, reload: () => void) =>
+              mutation.subscribe({ next: reload, error: () => undefined }),
+            withMutatingCue: <T>(mutation: T) => mutation,
+          },
+          signal<Selection>({ kind: 'all', unread: true }) as Signal<Selection>,
+        ),
+        { provide: SavedSearchesStore, useValue: { load: jest.fn() } },
+        { provide: EntryRowCache, useValue: { markHiddenLocally: jest.fn() } },
+      ],
+    });
+    const api = TestBed.inject(ReaderApi);
+    markRead = jest.spyOn(api, 'markRead').mockReturnValue(of(undefined));
+    markEntriesRead = jest.spyOn(api, 'markEntriesRead').mockReturnValue(of(undefined));
+    jest.spyOn(TestBed.inject(SubscriptionsStore), 'reloadCountsQuietly').mockImplementation();
+    preferences = TestBed.inject(PreferencesService);
+    actions = TestBed.inject(MarkReadActions);
+  };
+
+  it('marks all read after a plain confirmation and keeps asking', () => {
+    setUp('confirmed');
+
+    actions.confirmMarkAllRead();
+
+    expect(markRead).toHaveBeenCalledTimes(1);
+    expect(preferences.confirmMarkRead()).toBe(true);
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it('turns the confirmation off when the user confirms for good', () => {
+    setUp('confirmedForGood');
+
+    actions.confirmMarkAllRead();
+
+    expect(markRead).toHaveBeenCalledTimes(1);
+    expect(preferences.confirmMarkRead()).toBe(false);
+    expect(showToast).toHaveBeenCalledWith({ message: en.reader.markReadConfirmationOff });
+  });
+
+  it('marks above read and turns the confirmation off when confirmed for good', () => {
+    setUp('confirmedForGood');
+
+    actions.confirmMarkAboveRead([1, 2], jest.fn());
+
+    expect(markEntriesRead).toHaveBeenCalledWith([1, 2]);
+    expect(preferences.confirmMarkRead()).toBe(false);
+  });
+
+  it('marks nothing and keeps asking when the user cancels', () => {
+    setUp('cancelled');
+
+    actions.confirmMarkAllRead();
+    actions.confirmMarkAboveRead([1, 2], jest.fn());
+
+    expect(markRead).not.toHaveBeenCalled();
+    expect(markEntriesRead).not.toHaveBeenCalled();
+    expect(preferences.confirmMarkRead()).toBe(true);
+  });
+
+  it('marks all read without asking when the account turned the confirmation off', () => {
+    setUp('cancelled');
+    preferences.setConfirmMarkRead(false);
+
+    actions.confirmMarkAllRead();
+
+    expect(askOrStopAsking).not.toHaveBeenCalled();
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks above read without asking when the account turned the confirmation off', () => {
+    setUp('cancelled');
+    preferences.setConfirmMarkRead(false);
+
+    actions.confirmMarkAboveRead([1, 2], jest.fn());
+
+    expect(askOrStopAsking).not.toHaveBeenCalled();
+    expect(markEntriesRead).toHaveBeenCalledWith([1, 2]);
   });
 });

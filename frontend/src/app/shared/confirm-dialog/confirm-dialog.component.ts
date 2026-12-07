@@ -6,6 +6,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonComponent } from '../button/button.component';
 import { OverlayPanelComponent } from '../overlay-panel/overlay-panel.component';
 
+export type ConfirmOutcome = 'cancelled' | 'confirmed' | 'confirmedForGood';
+
 export interface ConfirmData {
   title: string;
   message: string;
@@ -17,6 +19,7 @@ export interface ConfirmData {
    * a single click is too cheap for that.
    */
   requireText?: string;
+  offerDontAskAgain?: boolean;
 }
 
 @Component({
@@ -26,12 +29,17 @@ export interface ConfirmData {
   styleUrl: './confirm-dialog.component.scss',
 })
 export class ConfirmDialogComponent {
-  readonly ref = inject<DialogRef<boolean>>(DialogRef);
+  readonly ref = inject<DialogRef<ConfirmOutcome>>(DialogRef);
   readonly data = inject<ConfirmData>(DIALOG_DATA);
 
   readonly typed = signal('');
+  readonly dontAskAgain = signal(false);
 
   readonly canConfirm = computed(
     () => !this.data.requireText || this.typed() === this.data.requireText,
   );
+
+  confirm(): void {
+    this.ref.close(this.dontAskAgain() ? 'confirmedForGood' : 'confirmed');
+  }
 }

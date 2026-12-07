@@ -119,6 +119,7 @@ final class RestoreLoadPass
         $this->accountSettings->sharing->setHiddenTargets($line->hiddenShareTargets);
         $this->accountSettings->sharing->setRememberingShares($line->rememberShares);
         $this->accountSettings->reading->setTrendingEnabled($line->reading->trendingEnabled);
+        $this->accountSettings->reading->setConfirmingMarkRead($line->reading->confirmMarkRead);
         $this->accountSettings->feedDirectoryScope->change(
             $line->feedDirectoryScope->countries,
             $line->feedDirectoryScope->languages,

@@ -190,6 +190,7 @@ final class MeControllerTest extends ApiTestCase
                 'readingWidth' => 'standard',
                 'passkeyOfferAnswered' => false,
                 'trendingEnabled' => true,
+                'confirmMarkRead' => true,
                 'feedDirectoryScope' => ['countries' => [], 'languages' => []],
                 'sharing' => ['enabled' => true, 'hiddenTargets' => [], 'rememberShares' => true],
                 'digest' => [
@@ -220,6 +221,7 @@ final class MeControllerTest extends ApiTestCase
             'handedness' => 'left',
             'readingWidth' => 'wide',
             'trendingEnabled' => false,
+            'confirmMarkRead' => false,
         ]);
         $this->patch($client, '/api/me/feed-directory-scope', ['countries' => ['DE'], 'languages' => ['de']]);
         $this->patch(
@@ -234,7 +236,7 @@ final class MeControllerTest extends ApiTestCase
         );
         $expected = '{"scrapeFallbackEnabled":true,"magazineStyle":"airy","sidebarStyle":"boxed","theme":"classic",'
             . '"handedness":"left","readingWidth":"wide",'
-            . '"passkeyOfferAnswered":true,"trendingEnabled":false,'
+            . '"passkeyOfferAnswered":true,"trendingEnabled":false,"confirmMarkRead":false,'
             . '"feedDirectoryScope":{"countries":["DE"],"languages":["de"]},'
             . '"sharing":{"enabled":false,"hiddenTargets":["x","email"],"rememberShares":false},'
             . '"digest":{"enabled":true,"cadence":"weekly","format":"text","sendHour":9,"weekday":3,"timezone":"UTC"}}';
