@@ -61,6 +61,7 @@ services:
             string $userAgent: '%outbound_user_agent%'
             string $redisUrl: '%env(REDIS_URL)%'
             string $redisEnabled: '%env(REDIS_ENABLED)%'
+            string $listCachePrefix: 'list-cache%env(default::TEST_TOKEN)%:'
 
     # A plain application interface gets no tag from autoconfigure, so an #[AutowireIterator] over it collects
     # nothing, silently. Each collected interface below is tagged here.
