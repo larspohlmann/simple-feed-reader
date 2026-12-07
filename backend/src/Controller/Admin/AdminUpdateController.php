@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
-use App\Dto\Admin\ConfigureRedisRequest;
 use App\Dto\Admin\SelfUpdateRequest;
 use App\Entity\User;
 use App\Http\Admin\SelfUpdateStatusJson;
@@ -12,6 +11,7 @@ use App\Service\Operations\SelfUpdate\SelfUpdater;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
@@ -41,9 +41,12 @@ final readonly class AdminUpdateController
     #[Route('/configuration', name: 'api_admin_update_configuration', methods: ['POST'])]
     public function configure(
         #[CurrentUser] User $admin,
-        #[MapRequestPayload] ConfigureRedisRequest $request,
+        #[MapRequestPayload] SelfUpdateRequest $request,
     ): JsonResponse {
-        $this->updater->requestConfiguration($admin->getEmail(), $request->redis);
+        $this->updater->requestConfiguration(
+            $admin->getEmail(),
+            $request->redis ?? throw new UnprocessableEntityHttpException('A Redis decision is required.'),
+        );
 
         return new JsonResponse(SelfUpdateStatusJson::from($this->updater->status()), Response::HTTP_ACCEPTED);
     }
