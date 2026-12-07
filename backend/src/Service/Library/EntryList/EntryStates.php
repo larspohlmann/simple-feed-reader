@@ -22,6 +22,6 @@ final readonly class EntryStates
      */
     public function findForUser(int $userId, array $entryIds): array
     {
-        return $this->enricher->enrich($this->entryList->findCompletionRowsForUser($userId, $entryIds), $userId);
+        return $this->enricher->enrichState($this->entryList->findCompletionRowsForUser($userId, $entryIds), $userId);
     }
 }
