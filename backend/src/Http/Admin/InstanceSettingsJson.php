@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Admin;
 
 use App\Service\Identity\Auth\RegistrationPolicy;
+use App\Service\Library\ListCache\ListCacheSwitch;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Service\Operations\Settings\PasskeyRelyingParty\PasskeyRelyingPartyInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -19,6 +20,7 @@ final readonly class InstanceSettingsJson
         private RegistrationPolicy $policy,
         private InstanceSettings $settings,
         private PasskeyRelyingPartyInterface $relyingParty,
+        private ListCacheSwitch $listCacheSwitch,
         #[Autowire('%env(APP_FRONTEND_URL)%')]
         private string $publicBaseUrlDefault,
     ) {
@@ -35,6 +37,8 @@ final readonly class InstanceSettingsJson
      *     passkeyRpName: string|null,
      *     passkeyRpIdEffective: string,
      *     passkeySignInEnabled: bool,
+     *     listCacheEnabled: bool,
+     *     listCacheAvailable: bool,
      * }
      */
     public function current(): array
@@ -49,6 +53,8 @@ final readonly class InstanceSettingsJson
             'passkeyRpName' => $this->settings->getPasskeyRpName(),
             'passkeyRpIdEffective' => $this->relyingParty->id(),
             'passkeySignInEnabled' => $this->settings->passkeySignInEnabled(),
+            'listCacheEnabled' => $this->settings->listCacheEnabled(),
+            'listCacheAvailable' => $this->listCacheSwitch->isAvailable(),
         ];
     }
 }

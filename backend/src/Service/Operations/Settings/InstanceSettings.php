@@ -6,8 +6,10 @@ namespace App\Service\Operations\Settings;
 
 use App\Entity\InstanceSetting;
 use App\Entity\InstanceSettingsUpdate;
+use App\Event\ListCacheSwitched;
 use App\Repository\InstanceSettingRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
@@ -21,6 +23,7 @@ final class InstanceSettings implements ResetInterface
     public function __construct(
         private readonly InstanceSettingRepository $storedSettings,
         private readonly EntityManagerInterface $entityManager,
+        private readonly EventDispatcherInterface $events,
     ) {
     }
 
@@ -54,6 +57,11 @@ final class InstanceSettings implements ResetInterface
         return $this->settings()->passkeySignInEnabled();
     }
 
+    public function listCacheEnabled(): bool
+    {
+        return $this->settings()->listCacheEnabled();
+    }
+
     public function update(InstanceSettingsUpdate $update): void
     {
         $setting = $this->storedSettings->findSingleton();
@@ -63,9 +71,14 @@ final class InstanceSettings implements ResetInterface
             $this->entityManager->persist($setting);
         }
 
+        $wasListCacheEnabled = $setting->listCacheEnabled();
         $setting->apply($update);
         $this->entityManager->flush();
         $this->memoisedSettings = null;
+
+        if ($wasListCacheEnabled !== $setting->listCacheEnabled()) {
+            $this->events->dispatch(new ListCacheSwitched());
+        }
     }
 
     public function reset(): void

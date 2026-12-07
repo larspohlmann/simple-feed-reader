@@ -53,6 +53,10 @@ final class InstanceSetting
     #[ORM\Column(name: 'passkey_sign_in_enabled', options: ['default' => false])]
     private bool $passkeySignInEnabled = false;
 
+    /** The same default sits in this column's DEFAULT and in InstanceSettingsUpdate's constructor: change all three. */
+    #[ORM\Column(name: 'list_cache_enabled', options: ['default' => true])]
+    private bool $listCacheEnabled = true;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -88,6 +92,11 @@ final class InstanceSetting
         return $this->passkeySignInEnabled;
     }
 
+    public function listCacheEnabled(): bool
+    {
+        return $this->listCacheEnabled;
+    }
+
     public function apply(InstanceSettingsUpdate $update): void
     {
         $this->requireEmailConfirmation = $update->requireEmailConfirmation;
@@ -96,5 +105,6 @@ final class InstanceSetting
         $this->passkeyRpId = $update->passkeyRpId;
         $this->passkeyRpName = $update->passkeyRpName;
         $this->passkeySignInEnabled = $update->passkeySignInEnabled;
+        $this->listCacheEnabled = $update->listCacheEnabled;
     }
 }
