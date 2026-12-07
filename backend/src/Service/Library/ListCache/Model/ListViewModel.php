@@ -49,24 +49,28 @@ final readonly class ListViewModel
      */
     public static function fromKey(string $key): self
     {
+        return self::tryFromKey($key) ?? throw self::buildMalformedKeyException($key);
+    }
+
+    public static function tryFromKey(string $key): ?self
+    {
         if (preg_match(self::KEY_PATTERN, $key, $parts) !== 1) {
-            throw new \InvalidArgumentException(sprintf('Malformed list view key "%s".', $key));
+            return null;
         }
 
         $view = EntryView::tryFrom($parts[1]);
         $feedGroup = $parts[4] === '' ? null : FeedGroup::tryFrom($parts[4]);
-        if ($view === null || ($parts[4] !== '' && $feedGroup === null)) {
-            throw new \InvalidArgumentException(sprintf('Malformed list view key "%s".', $key));
+        $network = self::parseNetwork($parts[5], $parts[6] ?? '');
+        if ($view === null || ($parts[4] !== '' && $feedGroup === null) || $network === null) {
+            return null;
         }
-
-        [$network, $feedKind] = self::parseNetwork($parts[5], $parts[6] ?? '', $key);
 
         return new self(
             $view,
             $parts[2] === '' ? null : (int) $parts[2],
             $parts[3] === '' ? null : (int) $parts[3],
-            $network,
-            $feedKind,
+            $network[0],
+            $network[1],
             $feedGroup,
         );
     }
@@ -78,7 +82,7 @@ final readonly class ListViewModel
     {
         $separator = strrpos($pageKey, self::PAGE_KEY_SEPARATOR);
         if ($separator === false || ListOrder::tryFrom(substr($pageKey, $separator + 1)) === null) {
-            throw new \InvalidArgumentException(sprintf('Malformed list page key "%s".', $pageKey));
+            throw self::buildMalformedKeyException($pageKey);
         }
 
         return self::fromKey(substr($pageKey, 0, $separator));
@@ -136,20 +140,22 @@ final readonly class ListViewModel
     }
 
     /**
-     * @return array{?SocialNetwork, ?NetworkFeedKind}
+     * @return array{?SocialNetwork, ?NetworkFeedKind}|null null when either part is not one formatNetworkScope() wrote
      */
-    private static function parseNetwork(string $network, string $feedKind, string $key): array
+    private static function parseNetwork(string $network, string $feedKind): ?array
     {
         $socialNetwork = $network === '' ? null : SocialNetwork::tryFrom($network);
         $kind = $feedKind === '' ? null : NetworkFeedKind::tryFrom($feedKind);
         $isUnknown = ($network !== '' && $socialNetwork === null)
             || ($feedKind !== '' && $kind === null)
             || ($socialNetwork === null && $kind !== null);
-        if ($isUnknown) {
-            throw new \InvalidArgumentException(sprintf('Malformed list view key "%s".', $key));
-        }
 
-        return [$socialNetwork, $kind];
+        return $isUnknown ? null : [$socialNetwork, $kind];
+    }
+
+    private static function buildMalformedKeyException(string $key): \InvalidArgumentException
+    {
+        return new \InvalidArgumentException(sprintf('Malformed list key "%s".', $key));
     }
 
     private function buildNetworkScope(): ?NetworkScope

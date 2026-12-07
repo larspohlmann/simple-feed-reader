@@ -10,7 +10,6 @@ final readonly class ListOpens
 {
     public const int MAX_OPENS_PER_USER = 40;
 
-    private const int TTL_SECONDS = 1296000;
     private const int RETENTION_SECONDS = 1209600;
 
     public function __construct(
@@ -25,9 +24,9 @@ final readonly class ListOpens
         $isNew = $this->connection->run(function (\Redis $redis) use ($userId, $viewKey): bool {
             $now = $this->clock->now()->getTimestamp();
             $added = $redis->zAdd($this->formatOpensKey($userId), $now, $viewKey);
-            $redis->expire($this->formatOpensKey($userId), self::TTL_SECONDS);
+            $redis->expire($this->formatOpensKey($userId), ListCacheConnection::TTL_SECONDS);
             $redis->zAdd($this->formatUsersKey(), $now, (string) $userId);
-            $redis->expire($this->formatUsersKey(), self::TTL_SECONDS);
+            $redis->expire($this->formatUsersKey(), ListCacheConnection::TTL_SECONDS);
 
             return 1 === $added;
         }, false);
@@ -54,7 +53,7 @@ final readonly class ListOpens
     public function findOpenedViewKeys(int $userId): array
     {
         $staleViewKeys = $this->connection->run(
-            fn (\Redis $redis): array => $this->members(
+            fn (\Redis $redis): array => ListCacheConnection::collectStrings(
                 $redis->zRangeByScore($this->formatOpensKey($userId), '-inf', (string) $this->cutoff()),
             ),
             [],
@@ -68,7 +67,7 @@ final readonly class ListOpens
                 $redis->zRem($this->formatOpensKey($userId), ...$staleViewKeys);
             }
 
-            return $this->members($redis->zRange($this->formatOpensKey($userId), 0, -1));
+            return ListCacheConnection::collectStrings($redis->zRange($this->formatOpensKey($userId), 0, -1));
         }, []);
     }
 
@@ -79,15 +78,16 @@ final readonly class ListOpens
     {
         return $this->connection->run(function (\Redis $redis): array {
             $redis->zRemRangeByScore($this->formatUsersKey(), '-inf', (string) $this->cutoff());
+            $userIds = ListCacheConnection::collectStrings($redis->zRange($this->formatUsersKey(), 0, -1));
 
-            return array_map(intval(...), $this->members($redis->zRange($this->formatUsersKey(), 0, -1)));
+            return array_map(intval(...), $userIds);
         }, []);
     }
 
     private function dropOpensBeyondTheCap(int $userId): void
     {
         $droppedViewKeys = $this->connection->run(function (\Redis $redis) use ($userId): array {
-            $viewKeys = $this->members(
+            $viewKeys = ListCacheConnection::collectStrings(
                 $redis->zRange($this->formatOpensKey($userId), 0, -(self::MAX_OPENS_PER_USER + 1)),
             );
             if ([] !== $viewKeys) {
@@ -99,14 +99,6 @@ final readonly class ListOpens
         foreach ($droppedViewKeys as $viewKey) {
             $this->pages->deleteViewPages($userId, $viewKey);
         }
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function members(mixed $members): array
-    {
-        return \is_array($members) ? array_values(array_filter($members, \is_string(...))) : [];
     }
 
     private function cutoff(): int

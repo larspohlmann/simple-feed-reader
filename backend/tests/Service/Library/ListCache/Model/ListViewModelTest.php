@@ -122,6 +122,12 @@ final class ListViewModelTest extends TestCase
         ListViewModel::fromKey($key);
     }
 
+    #[DataProvider('malformedKeys')]
+    public function testTriesAMalformedKeyAsNull(string $key): void
+    {
+        self::assertNull(ListViewModel::tryFromKey($key));
+    }
+
     /**
      * @return iterable<string, array{string}>
      */

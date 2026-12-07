@@ -57,14 +57,10 @@ final readonly class ListPageRebuilder
 
     public function rebuildUser(int $userId): void
     {
-        if (!$this->store->isAvailable()) {
-            return;
-        }
-
         // Advanced first, so a web fill that read the generation before this rebuild cannot save over it.
         $generation = $this->store->advanceGeneration($userId);
         foreach ($this->opens->findOpenedViewKeys($userId) as $viewKey) {
-            $view = self::parseView($viewKey);
+            $view = ListViewModel::tryFromKey($viewKey);
             if ($view !== null) {
                 $this->rebuildView($userId, $view, $generation);
             }
@@ -77,15 +73,6 @@ final readonly class ListPageRebuilder
         foreach (ListOrder::cases() as $order) {
             $pageJson = $this->pages->buildPageJson($view->toQuery($userId, $order));
             $this->store->savePageIfGeneration($userId, $view->formatPageKey($order), $pageJson, $generation);
-        }
-    }
-
-    private static function parseView(string $viewKey): ?ListViewModel
-    {
-        try {
-            return ListViewModel::fromKey($viewKey);
-        } catch (\InvalidArgumentException) {
-            return null;
         }
     }
 }

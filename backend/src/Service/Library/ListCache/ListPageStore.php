@@ -9,8 +9,7 @@ use App\Service\Library\ListCache\Model\ListViewModel;
 
 final readonly class ListPageStore
 {
-    private const int PAGE_TTL_SECONDS = 1296000;
-    private const int SCAN_COUNT = 100;
+    private const int SCAN_COUNT = 1000;
 
     public function __construct(private ListCacheConnection $connection)
     {
@@ -58,18 +57,14 @@ final readonly class ListPageStore
                 return false;
             }
 
-            $transaction = $redis->multi();
-            if (!$transaction instanceof \Redis) {
-                $redis->unwatch();
-
-                return false;
-            }
-
-            $result = $transaction
-                ->set($this->formatPageKey($userId, $pageKey), $pageJson, ['EX' => self::PAGE_TTL_SECONDS])
-                ->exec();
-
-            return false !== $result;
+            return $this->commitWatched(
+                $redis,
+                fn (\Redis $transaction): mixed => $transaction->set(
+                    $this->formatPageKey($userId, $pageKey),
+                    $pageJson,
+                    ['EX' => ListCacheConnection::TTL_SECONDS],
+                ),
+            );
         }, false);
     }
 
@@ -93,7 +88,7 @@ final readonly class ListPageStore
     {
         $this->connection->run(function (\Redis $redis) use ($userId): bool {
             $redis->incr($this->formatGenerationKey($userId));
-            $this->deleteKeys($redis, $this->scanKeys($redis, $this->formatPageKey($userId, '*')));
+            $this->deleteMatchingKeys($redis, $this->formatPageKey($userId, '*'));
 
             return true;
         }, false);
@@ -114,7 +109,7 @@ final readonly class ListPageStore
     public function flushPages(): void
     {
         $this->connection->run(function (\Redis $redis): bool {
-            $this->deleteKeys($redis, $this->scanKeys($redis, $this->connection->formatKey('*:u:*:p:*')));
+            $this->deleteMatchingKeys($redis, $this->connection->formatKey('*:u:*:p:*'));
 
             return true;
         }, false);
@@ -134,21 +129,39 @@ final readonly class ListPageStore
         }
 
         $patched = $patch($pageKey, $json);
+        $isCommitted = $this->commitWatched(
+            $redis,
+            static fn (\Redis $transaction): mixed => null === $patched
+                ? $transaction->del($key)
+                : $transaction->set($key, $patched, ['EX' => ListCacheConnection::TTL_SECONDS]),
+        );
+        if (!$isCommitted) {
+            $redis->del($key);
+        }
+    }
+
+    /**
+     * @param \Closure(\Redis): mixed $queueWrites
+     */
+    private function commitWatched(\Redis $redis, \Closure $queueWrites): bool
+    {
         $transaction = $redis->multi();
         if (!$transaction instanceof \Redis) {
-            $redis->del($key);
+            $redis->unwatch();
 
-            return;
+            return false;
         }
 
-        if (null === $patched) {
-            $transaction->del($key);
-        } else {
-            $transaction->set($key, $patched, ['EX' => self::PAGE_TTL_SECONDS]);
-        }
+        $queueWrites($transaction);
 
-        if (false === $transaction->exec()) {
-            $redis->del($key);
+        return false !== $transaction->exec();
+    }
+
+    private function deleteMatchingKeys(\Redis $redis, string $pattern): void
+    {
+        $keys = $this->scanKeys($redis, $pattern);
+        if ([] !== $keys) {
+            $redis->del($keys);
         }
     }
 
@@ -161,22 +174,10 @@ final readonly class ListPageStore
         $cursor = null;
         do {
             $batch = $redis->scan($cursor, $pattern, self::SCAN_COUNT);
-            if (\is_array($batch)) {
-                array_push($keys, ...array_filter($batch, \is_string(...)));
-            }
+            array_push($keys, ...ListCacheConnection::collectStrings($batch));
         } while (0 !== $cursor && null !== $cursor);
 
         return array_values(array_unique($keys));
-    }
-
-    /**
-     * @param list<string> $keys
-     */
-    private function deleteKeys(\Redis $redis, array $keys): void
-    {
-        if ([] !== $keys) {
-            $redis->del($keys);
-        }
     }
 
     private function readCounter(\Redis $redis, string $key): int

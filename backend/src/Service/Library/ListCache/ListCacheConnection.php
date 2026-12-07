@@ -12,6 +12,8 @@ use Symfony\Contracts\Service\ResetInterface;
 
 final class ListCacheConnection implements ResetInterface
 {
+    public const int TTL_SECONDS = 1296000;
+
     private ?\Redis $connection = null;
 
     private bool $down = false;
@@ -33,6 +35,14 @@ final class ListCacheConnection implements ResetInterface
     {
         $this->connection = null;
         $this->down = false;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function collectStrings(mixed $reply): array
+    {
+        return \is_array($reply) ? array_values(array_filter($reply, \is_string(...))) : [];
     }
 
     public function formatKey(string $name): string

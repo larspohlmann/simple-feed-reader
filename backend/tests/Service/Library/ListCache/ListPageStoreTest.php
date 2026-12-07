@@ -96,13 +96,12 @@ final class ListPageStoreTest extends RedisListCacheTestCase
         self::assertSame($generation + 1, $store->readGeneration(1));
     }
 
-    public function testEvictionAndPatchesFindPagesWhenTheIndexWasEvicted(): void
+    public function testEvictionAndPatchesFindPagesByScan(): void
     {
         $store = $this->requireStore();
         $generation = $store->readGeneration(1);
         $store->savePageIfGeneration(1, 'all|desc', 'evicted', $generation);
         $store->savePageIfGeneration(1, 'unread|desc', 'patched', $generation);
-        $this->dropKey($this->prefix() . 'u:1:pages');
 
         $store->patchPages(1, static fn (string $pageKey, string $json): string => $json . '!');
         self::assertSame('patched!', $store->findPage(1, 'unread|desc'));
@@ -128,10 +127,5 @@ final class ListPageStoreTest extends RedisListCacheTestCase
     private function requireStore(): ListPageStore
     {
         return new ListPageStore($this->requireConnection());
-    }
-
-    private function dropKey(string $key): void
-    {
-        $this->requireConnection()->run(static fn (\Redis $redis): mixed => $redis->del($key), false);
     }
 }
