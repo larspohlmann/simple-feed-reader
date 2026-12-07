@@ -6,6 +6,7 @@ namespace App\Tests\Service\Social\Share\Support;
 
 use App\Service\Foundation\Html\Support\HtmlDocumentParser;
 use App\Service\Social\Share\Support\OwnProse;
+use App\Service\Social\Share\Support\ShareAttribution;
 use PHPUnit\Framework\TestCase;
 
 final class OwnProseTest extends TestCase
@@ -62,6 +63,18 @@ final class OwnProseTest extends TestCase
             'Read the post now.',
             self::ownProse('<p>Read <a href="https://example.com/a"><span>the post</span></a> now.</p>'),
         );
+    }
+
+    public function testLeavesOutTheTrailingShareAttribution(): void
+    {
+        $body = '<p>Words.</p>' . ShareAttribution::boost('@carol@mastodon.example', 'https://mastodon.example/@carol');
+
+        self::assertSame('Words.', self::ownProse($body));
+    }
+
+    public function testKeepsAttributionWordingThatIsNotTheLastLine(): void
+    {
+        self::assertSame("Boosted by Carol\nWords.", self::ownProse('<p>Boosted by Carol</p><p>Words.</p>'));
     }
 
     public function testReadsNothingFromNoBody(): void

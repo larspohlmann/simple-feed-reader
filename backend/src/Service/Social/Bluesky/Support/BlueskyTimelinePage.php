@@ -13,8 +13,8 @@ use App\Service\Social\BlueskyPost\Support\AtPostUri;
 use App\Service\Social\BlueskyPost\Support\BlueskyPostView;
 use App\Service\Social\BlueskyPost\Support\BlueskyRichText;
 use App\Service\Social\Completion\Model\KnownSharesModel;
+use App\Service\Social\Share\Support\ShareAttribution;
 use App\Service\Social\Social\Model\TimelinePageModel;
-use App\Service\Social\Social\Support\ShareAttribution;
 
 /** A timeline, list, feed or author-feed answer as entries naming their parents, post views kept for embeds. */
 final class BlueskyTimelinePage
@@ -146,8 +146,7 @@ final class BlueskyTimelinePage
         }
         $reposter = $item->node('reason')->node('by');
 
-        $attribution = ShareAttribution::line(
-            'Reposted by',
+        $attribution = ShareAttribution::repost(
             BlueskyAuthor::name($reposter),
             BlueskyAuthor::profile($reposter),
         );
