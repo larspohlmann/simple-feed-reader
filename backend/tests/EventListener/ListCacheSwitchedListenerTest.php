@@ -4,45 +4,41 @@ declare(strict_types=1);
 
 namespace App\Tests\EventListener;
 
-use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
-use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use App\Tests\Support\ListCache\SwitchesListCache;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class ListCacheSwitchedListenerTest extends ApiTestCase
+final class ListCacheSwitchedListenerTest extends KernelTestCase
 {
     use ReadsListCacheServices;
     use RequiresListCacheRedis;
+    use SwitchesListCache;
 
-    private const string SETTINGS = '/api/admin/settings';
     private const string PAGE_KEY = 'v=all;s=;t=;g=;n=|desc';
     private const int READER_ID = 9002;
-
-    private KernelBrowser $client;
 
     protected function setUp(): void
     {
         parent::setUp();
         self::requireRedisUrl();
-        $this->client = self::createClient();
-        $this->authenticate($this->client, $this->admin());
     }
 
     public function testTurningItOffFlushes(): void
     {
         $this->storePage();
 
-        $this->putListCacheEnabled(false);
+        self::storeListCacheEnabled(false);
 
         self::assertNull($this->store()->findPage(self::READER_ID, self::PAGE_KEY));
     }
 
     public function testTurningItOnFlushesToo(): void
     {
-        $this->putListCacheEnabled(false);
+        self::storeListCacheEnabled(false);
         $this->storePage();
 
-        $this->putListCacheEnabled(true);
+        self::storeListCacheEnabled(true);
 
         self::assertNull($this->store()->findPage(self::READER_ID, self::PAGE_KEY));
     }
@@ -51,7 +47,7 @@ final class ListCacheSwitchedListenerTest extends ApiTestCase
     {
         $this->storePage();
 
-        $this->putListCacheEnabled(true);
+        self::storeListCacheEnabled(true);
 
         self::assertSame('page', $this->store()->findPage(self::READER_ID, self::PAGE_KEY));
     }
@@ -65,19 +61,5 @@ final class ListCacheSwitchedListenerTest extends ApiTestCase
             'page',
             $store->readGeneration(self::READER_ID),
         ));
-    }
-
-    private function putListCacheEnabled(bool $enabled): void
-    {
-        $this->client->jsonRequest('PUT', self::SETTINGS, [
-            'requireEmailConfirmation' => true,
-            'requireApproval' => true,
-            'publicBaseUrl' => null,
-            'passkeyRpId' => null,
-            'passkeyRpName' => null,
-            'passkeySignInEnabled' => false,
-            'listCacheEnabled' => $enabled,
-        ]);
-        self::assertResponseIsSuccessful();
     }
 }

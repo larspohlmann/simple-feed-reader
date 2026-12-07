@@ -6,7 +6,6 @@ namespace App\Tests\EventListener;
 
 use App\Entity\User;
 use App\EventListener\ListCacheInvalidationListener;
-use App\Service\Library\ListCache\ListCacheMarks;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
@@ -203,14 +202,6 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertInstanceOf(ListCacheInvalidationListener::class, $listener);
 
         return $listener;
-    }
-
-    private function marks(): ListCacheMarks
-    {
-        $marks = self::getContainer()->get(ListCacheMarks::class);
-        self::assertInstanceOf(ListCacheMarks::class, $marks);
-
-        return $marks;
     }
 
     /**
