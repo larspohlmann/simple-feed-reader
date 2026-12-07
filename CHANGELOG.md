@@ -14,23 +14,15 @@ lives in the git log and the merged pull requests.
 
 This release adds muting by category and speeds up Mark all read and several lists.
 
-**Mute by category.** Muted terms get a fourth kind, Category, beside
-Words, Account and Title. It hides articles by the categories their feed
-gives them, the list under the article. A term matches a whole category,
-so `sport` leaves "Motorsport" alone, and `*` and `?` work as in Title
-terms. Account backups now include these categories too, so category
-mutes also apply to restored articles.
+**Mute by category.** Hide articles by the categories their feed gives
+them. `*` and `?` work as wildcards, and account backups now include
+categories.
 
-**Faster Mark all read and lists.** After Mark all read, the list's
-unread badge drops to zero at once instead of waiting for the recount.
-Counting unread articles per subscription takes about a sixth of the
-time it did. Favourites, search and other busy lists load faster. On
-SQLite installs, a few lists that could take minutes now open in a
-fraction of a second.
+**Faster Mark all read and lists.** The unread badge drops to zero at
+once, and unread counts, favourites and search load faster.
 
-**Better social links.** On iPhone, Mastodon profiles, mentions and the
-article's own post open in the Mastodon app instead of Safari. In Bluesky
-posts from a profile RSS feed, hashtags and @mentions are now links.
+**Better social links.** On iPhone, Mastodon links open in the Mastodon
+app. Hashtags and mentions in Bluesky RSS posts are now links.
 
 ## [v1.11.5] - 2026-12-05
 
