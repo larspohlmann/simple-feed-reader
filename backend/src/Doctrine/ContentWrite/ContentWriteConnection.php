@@ -25,16 +25,17 @@ final class ContentWriteConnection extends AbstractConnectionMiddleware
     public function prepare(string $sql): Statement
     {
         $statement = parent::prepare($sql);
-        $tables = WrittenTables::fromSql($sql);
+        $table = WrittenTables::parseTable($sql);
 
-        return $tables === [] ? $statement : new ContentWriteStatement($statement, $this, $tables);
+        return $table === null ? $statement : new ContentWriteStatement($statement, $this, $table);
     }
 
     public function exec(string $sql): int|string
     {
         $affectedRows = parent::exec($sql);
-        if ((int) $affectedRows > 0) {
-            $this->recordWrites(WrittenTables::fromSql($sql));
+        $table = (int) $affectedRows > 0 ? WrittenTables::parseTable($sql) : null;
+        if ($table !== null) {
+            $this->recordWrite($table);
         }
 
         return $affectedRows;
@@ -62,19 +63,13 @@ final class ContentWriteConnection extends AbstractConnectionMiddleware
         parent::rollBack();
     }
 
-    /** @param list<string> $tables */
-    public function recordWrites(array $tables): void
+    public function recordWrite(string $table): void
     {
-        if ($tables === []) {
-            return;
-        }
         if ($this->transactionTables === null) {
-            $this->observer->recordWrites($tables);
+            $this->observer->recordWrites([$table]);
 
             return;
         }
-        foreach ($tables as $table) {
-            $this->transactionTables[$table] = true;
-        }
+        $this->transactionTables[$table] = true;
     }
 }

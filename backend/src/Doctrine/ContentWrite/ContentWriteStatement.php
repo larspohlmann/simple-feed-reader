@@ -10,11 +10,10 @@ use Doctrine\DBAL\Driver\Statement;
 
 final class ContentWriteStatement extends AbstractStatementMiddleware
 {
-    /** @param list<string> $tables */
     public function __construct(
         Statement $wrappedStatement,
         private readonly ContentWriteConnection $connection,
-        private readonly array $tables,
+        private readonly string $table,
     ) {
         parent::__construct($wrappedStatement);
     }
@@ -23,7 +22,7 @@ final class ContentWriteStatement extends AbstractStatementMiddleware
     {
         $result = parent::execute();
         if ((int) $result->rowCount() > 0) {
-            $this->connection->recordWrites($this->tables);
+            $this->connection->recordWrite($this->table);
         }
 
         return $result;

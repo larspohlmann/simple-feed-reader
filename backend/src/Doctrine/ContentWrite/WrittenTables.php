@@ -11,19 +11,15 @@ final readonly class WrittenTables
     private const string WRITTEN_TABLE = '/^(?:INSERT\s+(?:OR\s+\w+\s+|IGNORE\s+)?INTO|REPLACE\s+INTO'
         . '|UPDATE(?:\s+OR\s+\w+|\s+IGNORE)?|DELETE\s+FROM)\s+[`"]?(\w+)/i';
 
-    /**
-     * Runs on every statement, so a read costs a prefix check and never a regex.
-     *
-     * @return list<string>
-     */
-    public static function fromSql(string $sql): array
+    /** Runs on every statement, so a read costs a prefix check and never a regex. */
+    public static function parseTable(string $sql): ?string
     {
         $statement = self::skipLeadingComments($sql);
         if (!self::startsWithWriteKeyword($statement)) {
-            return [];
+            return null;
         }
 
-        return preg_match(self::WRITTEN_TABLE, $statement, $match) === 1 ? [strtolower($match[1])] : [];
+        return preg_match(self::WRITTEN_TABLE, $statement, $match) === 1 ? strtolower($match[1]) : null;
     }
 
     private static function startsWithWriteKeyword(string $statement): bool

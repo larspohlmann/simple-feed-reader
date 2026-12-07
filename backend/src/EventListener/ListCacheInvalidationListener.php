@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Service\Library\ListCache\ListPageInvalidator;
 use App\Service\Library\ListCache\Model\ReadStateModel;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -28,7 +29,6 @@ final readonly class ListCacheInvalidationListener
 
     public const string WRITING_USER_ID = '_list_cache_writing_user_id';
 
-    private const array READ_METHODS = [Request::METHOD_GET, Request::METHOD_HEAD, Request::METHOD_OPTIONS];
     private const array READ_STATE_FIELDS = ['isHidden', 'isViewed'];
 
     public function __construct(private ListPageInvalidator $invalidator, private TokenStorageInterface $tokens)
@@ -56,7 +56,7 @@ final readonly class ListCacheInvalidationListener
     {
         $request = $event->getRequest();
         $userId = $request->attributes->get(self::WRITING_USER_ID);
-        $route = $request->attributes->get('_route');
+        $route = $request->attributes->getString('_route');
         $isHandled = $event->isMainRequest()
             && $event->getResponse()->isSuccessful()
             && \is_int($userId)
@@ -68,7 +68,7 @@ final readonly class ListCacheInvalidationListener
         match ($route) {
             'api_me_delete' => $this->invalidator->forgetUser($userId),
             'api_admin_users_delete' => $this->forgetDeletedUser($userId, $request->attributes->getInt('id')),
-            default => $this->invalidateOwnPages($userId, $request, $event->getResponse()),
+            default => $this->invalidateOwnPages($userId, $route, $event),
         };
     }
 
@@ -78,11 +78,11 @@ final readonly class ListCacheInvalidationListener
         $this->invalidator->evictUser($adminId);
     }
 
-    private function invalidateOwnPages(int $userId, Request $request, Response $response): void
+    private function invalidateOwnPages(int $userId, string $route, ResponseEvent $event): void
     {
-        $states = match ($request->attributes->get('_route')) {
-            'api_entries_state' => self::parseEntryState($request, $response),
-            'api_entries_mark_read_batch' => self::parseBatchMarkRead($request),
+        $states = match ($route) {
+            'api_entries_state' => self::parseEntryState($event->getRequest(), $event->getResponse()),
+            'api_entries_mark_read_batch' => self::parseBatchMarkRead($event->getRequest()),
             default => null,
         };
         if ($states === null) {
@@ -96,7 +96,7 @@ final readonly class ListCacheInvalidationListener
 
     private static function isApiWrite(Request $request): bool
     {
-        return !\in_array($request->getMethod(), self::READ_METHODS, true)
+        return !$request->isMethodSafe()
             && str_starts_with($request->getPathInfo(), '/api/');
     }
 
@@ -105,8 +105,8 @@ final readonly class ListCacheInvalidationListener
      */
     private static function parseEntryState(Request $request, Response $response): ?array
     {
-        $change = self::parseJsonObject((string) $request->getContent());
-        $answer = self::parseJsonObject((string) $response->getContent());
+        $change = self::parseRequestBody($request);
+        $answer = self::parseResponseBody($response);
         $state = $answer['state'] ?? null;
         if ($change === null || !\is_array($state) || self::changesMoreThanReadState($change)) {
             return null;
@@ -127,7 +127,7 @@ final readonly class ListCacheInvalidationListener
      */
     private static function parseBatchMarkRead(Request $request): ?array
     {
-        $ids = self::parseJsonObject((string) $request->getContent())['ids'] ?? null;
+        $ids = self::parseRequestBody($request)['ids'] ?? null;
         if (!\is_array($ids) || $ids === []) {
             return null;
         }
@@ -158,10 +158,22 @@ final readonly class ListCacheInvalidationListener
     /**
      * @return array<mixed>|null
      */
-    private static function parseJsonObject(string $json): ?array
+    private static function parseRequestBody(Request $request): ?array
     {
         try {
-            $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            return $request->getPayload()->all();
+        } catch (JsonException) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array<mixed>|null
+     */
+    private static function parseResponseBody(Response $response): ?array
+    {
+        try {
+            $decoded = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
             return null;
         }
