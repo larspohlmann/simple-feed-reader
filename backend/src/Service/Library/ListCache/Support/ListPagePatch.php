@@ -27,7 +27,7 @@ final class ListPagePatch
             return null;
         }
 
-        $page = json_decode($pageJson, false, 512, JSON_THROW_ON_ERROR);
+        $page = json_decode($pageJson, flags: JSON_THROW_ON_ERROR);
         if (!$page instanceof \stdClass || !is_array($page->entries ?? null)) {
             return $pageJson;
         }

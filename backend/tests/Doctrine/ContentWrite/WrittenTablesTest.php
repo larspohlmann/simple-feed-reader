@@ -54,6 +54,9 @@ final class WrittenTablesTest extends TestCase
         yield 'lower-case keywords after whitespace' => ["\n  \tinsert into tag (name) values (?)", 'tag'];
         yield 'after a line comment' => ["-- seed\nDELETE FROM tag", 'tag'];
         yield 'after a block comment' => ['/* sweep */ UPDATE feed SET title = ?', 'feed'];
+        yield 'right after a block comment' => ['/* sweep */UPDATE feed SET title = ?', 'feed'];
+        yield 'after two comments' => ["-- seed\n/* sweep */ DELETE FROM tag", 'tag'];
+        yield 'inside a block comment that never ends' => ['/* INSERT INTO entry', null];
         yield 'a select' => ['SELECT id FROM entry WHERE id IN (SELECT entry_id FROM link_card)', null];
         yield 'a select that names a write keyword' => ["SELECT 'DELETE FROM entry'", null];
         yield 'a savepoint' => ['SAVEPOINT DOCTRINE_2', null];

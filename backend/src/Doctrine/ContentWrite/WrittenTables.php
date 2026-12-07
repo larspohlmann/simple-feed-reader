@@ -38,11 +38,12 @@ final readonly class WrittenTables
     {
         $statement = ltrim($sql);
         while (str_starts_with($statement, '--') || str_starts_with($statement, '/*')) {
-            $end = str_starts_with($statement, '--') ? strpos($statement, "\n") : strpos($statement, '*/');
+            $terminator = str_starts_with($statement, '--') ? "\n" : '*/';
+            $end = strpos($statement, $terminator);
             if ($end === false) {
                 return '';
             }
-            $statement = ltrim(substr($statement, $end + ($statement[0] === '-' ? 1 : 2)));
+            $statement = ltrim(substr($statement, $end + \strlen($terminator)));
         }
 
         return $statement;

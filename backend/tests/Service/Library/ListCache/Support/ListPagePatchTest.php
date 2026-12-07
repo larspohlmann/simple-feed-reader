@@ -35,11 +35,11 @@ final class ListPagePatchTest extends TestCase
     {
         $page = $this->encodePage([$this->row(1, foldedShares: [$this->row(4)])]);
 
-        $patched = ListPagePatch::withReadStates($page, [4 => new ReadStateModel(null, false)], false);
+        $patched = ListPagePatch::withReadStates($page, [4 => new ReadStateModel(null, true)], false);
 
         self::assertNotNull($patched);
         $share = $this->decode($patched)['entries'][0]['foldedShares'][0];
-        self::assertFalse($share['isViewed']);
+        self::assertTrue($share['isViewed']);
         self::assertFalse($share['isHidden']);
     }
 
@@ -52,7 +52,28 @@ final class ListPagePatchTest extends TestCase
         self::assertNotNull($patched);
         $decoded = $this->decode($patched);
         self::assertSame([1, 3], array_column($decoded['entries'], 'id'));
+        self::assertStringStartsWith('{"entries":[{', $patched);
         self::assertSame('cursor-token', $decoded['nextCursor']);
+    }
+
+    public function testUnreadViewKeepsRowsWithoutAHiddenFlag(): void
+    {
+        $page = '{"entries":[{"id":1,"isViewed":false},{"id":2,"isHidden":false,"isViewed":false}],"nextCursor":null}';
+
+        $patched = ListPagePatch::withReadStates($page, [2 => new ReadStateModel(null, true)], true);
+
+        self::assertNotNull($patched);
+        self::assertSame([1, 2], array_column($this->decode($patched)['entries'], 'id'));
+    }
+
+    public function testPatchesAPageWhereOnlyADuplicateChanges(): void
+    {
+        $page = $this->encodePage([$this->row(1, duplicates: [$this->row(9)])]);
+
+        $patched = ListPagePatch::withReadStates($page, [9 => new ReadStateModel(true, null)], false);
+
+        self::assertNotNull($patched);
+        self::assertTrue($this->decode($patched)['entries'][0]['duplicates'][0]['isHidden']);
     }
 
     public function testUnreadViewEvictsOnMarkUnread(): void
@@ -93,15 +114,30 @@ final class ListPagePatchTest extends TestCase
         self::assertSame($page, ListPagePatch::withReadStates($page, [500 => new ReadStateModel(true, true)], true));
     }
 
+    public function testAPageWhoseRowsAlreadyMatchComesBackInItsOwnEncoding(): void
+    {
+        $page = '{"entries": [{"id": 1, "isHidden": true, "isViewed": true, "title": "<b>",'
+            . ' "duplicates": [{"id": 2, "isHidden": true, "isViewed": true}], "foldedShares": []}],'
+            . ' "nextCursor": null}';
+
+        self::assertSame($page, ListPagePatch::withReadStates($page, [1 => new ReadStateModel(true, true)], false));
+        self::assertSame($page, ListPagePatch::withReadStates($page, [2 => new ReadStateModel(true, true)], true));
+        self::assertSame($page, ListPagePatch::withReadStates($page, [7 => new ReadStateModel(true, true)], true));
+    }
+
     public function testEncodesWithJsonResponsesDefaultFlags(): void
     {
-        $page = '{"entries":[{"id":1,"isHidden":false,"isViewed":false,"title":"<a href=\"https://example.test/\">&\'","duplicates":[],'
+        $page = '{"entries":[{"id":1,"isHidden":false,"isViewed":false,'
+            . '"title":"<a href=\"https://example.test/\">&\'","duplicates":[],'
             . '"foldedShares":[]}],"nextCursor":null}';
 
         $patched = ListPagePatch::withReadStates($page, [1 => new ReadStateModel(true, null)], false);
 
         self::assertNotNull($patched);
-        self::assertStringContainsString('\\u003Ca href=\\u0022https:\\/\\/example.test\\/\\u0022\\u003E\\u0026\\u0027', $patched);
+        self::assertStringContainsString(
+            '\\u003Ca href=\\u0022https:\\/\\/example.test\\/\\u0022\\u003E\\u0026\\u0027',
+            $patched,
+        );
     }
 
     /**
