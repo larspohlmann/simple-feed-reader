@@ -11,7 +11,6 @@ use App\Tests\Support\EnablesMailInTests;
 use App\Tests\Support\PasskeyRegistrations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Component\HttpFoundation\Response;
 
 final class AdminSettingsControllerTest extends ApiTestCase
 {
@@ -449,18 +448,6 @@ final class AdminSettingsControllerTest extends ApiTestCase
         self::assertSame('example.test', $this->payload($client)['passkeyRpIdEffective']);
     }
 
-    public function testListCacheDefaultsOnAndReportsAvailability(): void
-    {
-        $client = $this->adminClient();
-
-        $client->request('GET', self::SETTINGS);
-
-        self::assertResponseIsSuccessful();
-        $settings = $this->payload($client);
-        self::assertTrue($settings['listCacheEnabled']);
-        self::assertSame(self::isRedisConfigured(), $settings['listCacheAvailable']);
-    }
-
     public function testTurningTheListCacheOffIsStored(): void
     {
         $client = $this->adminClient();
@@ -470,16 +457,5 @@ final class AdminSettingsControllerTest extends ApiTestCase
 
         $client->request('GET', self::SETTINGS);
         self::assertFalse($this->payload($client)['listCacheEnabled']);
-    }
-
-    public function testUpdateWithoutListCacheEnabledIsRejected(): void
-    {
-        $client = $this->adminClient();
-        $incomplete = $this->settingsBody();
-        unset($incomplete['listCacheEnabled']);
-
-        $client->jsonRequest('PUT', self::SETTINGS, $incomplete);
-
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 }

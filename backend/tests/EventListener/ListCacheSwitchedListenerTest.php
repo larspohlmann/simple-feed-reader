@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\EventListener;
 
-use App\Service\Library\ListCache\ListPageStore;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 final class ListCacheSwitchedListenerTest extends ApiTestCase
 {
+    use ReadsListCacheServices;
     use RequiresListCacheRedis;
 
     private const string SETTINGS = '/api/admin/settings';
@@ -78,13 +79,5 @@ final class ListCacheSwitchedListenerTest extends ApiTestCase
             'listCacheEnabled' => $enabled,
         ]);
         self::assertResponseIsSuccessful();
-    }
-
-    private function store(): ListPageStore
-    {
-        $store = self::getContainer()->get(ListPageStore::class);
-        self::assertInstanceOf(ListPageStore::class, $store);
-
-        return $store;
     }
 }

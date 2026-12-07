@@ -16,13 +16,12 @@ use App\Repository\EntryQuery;
 use App\Repository\NetworkScope;
 use App\Service\Library\ListCache\EntryListPages\CachedEntryListPages;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
-use App\Service\Library\ListCache\ListOpens;
-use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\CountingEntryListPages;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
@@ -34,6 +33,7 @@ final class EntryListCacheTest extends ApiTestCase
 {
     use PointsRedisAtAClosedPort;
     use RequiresListCacheRedis;
+    use ReadsListCacheServices;
     use SwitchesListCache;
 
     private const string LIST_URL = '/api/entries?limit=100&';
@@ -452,22 +452,6 @@ final class EntryListCacheTest extends ApiTestCase
             \is_array($keys) ? $keys : [],
             static fn (string $key): bool => preg_match($userKey, $key) === 1,
         ));
-    }
-
-    private function opens(): ListOpens
-    {
-        $opens = self::getContainer()->get(ListOpens::class);
-        self::assertInstanceOf(ListOpens::class, $opens);
-
-        return $opens;
-    }
-
-    private function store(): ListPageStore
-    {
-        $store = self::getContainer()->get(ListPageStore::class);
-        self::assertInstanceOf(ListPageStore::class, $store);
-
-        return $store;
     }
 
     private function hasStoredPage(User $user, EntryQuery $query): bool

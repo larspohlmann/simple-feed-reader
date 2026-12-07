@@ -7,9 +7,8 @@ namespace App\Tests\EventListener;
 use App\Entity\User;
 use App\EventListener\ListCacheInvalidationListener;
 use App\Service\Library\ListCache\ListCacheMarks;
-use App\Service\Library\ListCache\ListOpens;
-use App\Service\Library\ListCache\ListPageStore;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
@@ -25,6 +24,7 @@ use Symfony\Component\Routing\RouterInterface;
 final class ListCacheInvalidationListenerTest extends ApiTestCase
 {
     use RequiresListCacheRedis;
+    use ReadsListCacheServices;
     use SwitchesListCache;
 
     private const string UNREAD_PAGE = 'v=unread;s=;t=;g=;n=|desc';
@@ -213,14 +213,6 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         return $marks;
     }
 
-    private function opens(): ListOpens
-    {
-        $opens = self::getContainer()->get(ListOpens::class);
-        self::assertInstanceOf(ListOpens::class, $opens);
-
-        return $opens;
-    }
-
     /**
      * @return array{KernelBrowser, User, int}
      */
@@ -254,13 +246,5 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode($body, JSON_THROW_ON_ERROR),
         );
-    }
-
-    private function store(): ListPageStore
-    {
-        $store = self::getContainer()->get(ListPageStore::class);
-        self::assertInstanceOf(ListPageStore::class, $store);
-
-        return $store;
     }
 }

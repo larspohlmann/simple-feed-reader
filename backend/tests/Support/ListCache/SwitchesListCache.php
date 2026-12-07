@@ -9,17 +9,18 @@ use App\Service\Library\ListCache\ListCacheSwitch;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Service\Operations\Settings\InstanceSettings;
 
-/** Turns the list cache on or off through the real instance setting, for a KernelTestCase. */
 trait SwitchesListCache
 {
     protected static function storeListCacheEnabled(bool $enabled): void
     {
-        self::instanceSettings()->update(new InstanceSettingsUpdate(
-            requireEmailConfirmation: true,
-            requireApproval: true,
-            publicBaseUrl: null,
-            passkeyRpId: null,
-            passkeyRpName: null,
+        $settings = self::instanceSettings();
+        $settings->update(new InstanceSettingsUpdate(
+            requireEmailConfirmation: $settings->requireEmailConfirmation(),
+            requireApproval: $settings->requireApproval(),
+            publicBaseUrl: $settings->getPublicBaseUrl(),
+            passkeyRpId: $settings->getPasskeyRpId(),
+            passkeyRpName: $settings->getPasskeyRpName(),
+            passkeySignInEnabled: $settings->passkeySignInEnabled(),
             listCacheEnabled: $enabled,
         ));
     }
