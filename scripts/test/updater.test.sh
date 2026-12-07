@@ -124,6 +124,36 @@ bash "${updater}/run.sh" 00000000000000ab
 [ "$(status_field phase)" = succeeded ] || fail 'a zero update.sh succeeds the run'
 [ "$(status_field exitCode)" = 0 ] || fail 'a succeeded run records exit code 0'
 
+
+for script in update prod-start; do
+  # shellcheck disable=SC2016 # the stub expands its own variables
+  printf '#!/usr/bin/env bash\nprintf "%%s decision=%%s\\n" "%s" "${SFR_REDIS_DECISION-unset}" >> "${STUB_RAN}"\n' "${script}" > "${work}/repo/scripts/${script}.sh"
+  chmod +x "${work}/repo/scripts/${script}.sh"
+done
+export STUB_RAN="${work}/ran"
+unset SFR_REDIS_DECISION
+run_with() {
+  : > "${STUB_RAN}"
+  printf '%s' "$1" > "${work}/state/inbox/request.json"
+  bash "${updater}/run.sh" 00000000000000ab
+  [ "$(status_field phase)" = succeeded ] || fail "the run for $1 succeeds"
+}
+
+run_with '{"id":"00000000000000ab","kind":"configure","redis":"add"}'
+[ "$(cat "${STUB_RAN}")" = 'prod-start decision=add' ] || fail 'a configure request runs prod-start.sh alone with the decision'
+run_with '{"id":"00000000000000ab","redis":"decline"}'
+[ "$(cat "${STUB_RAN}")" = 'update decision=decline' ] || fail 'an update request carries a decline'
+run_with '{"id":"00000000000000ab"}'
+[ "$(cat "${STUB_RAN}")" = 'update decision=unset' ] || fail 'a request without the fields is a plain update'
+run_with '{"id":"00000000000000ab","kind":"update","redis":"add"}'
+[ "$(cat "${STUB_RAN}")" = 'update decision=add' ] || fail 'an update request carries an add'
+# shellcheck disable=SC2016 # the values must reach run.sh unexpanded
+run_with '{"id":"00000000000000ab","kind":"configure; rm -rf /","redis":"$(touch pwned)"}'
+[ "$(cat "${STUB_RAN}")" = 'update decision=unset' ] || fail 'hostile kind and redis values are ignored'
+[ ! -e pwned ] && [ ! -e "${work}/pwned" ] && [ ! -e "${outbox}/pwned" ] || fail 'a redis value is never executed'
+run_with '{"id":"00000000000000ab","kind":"configure","redis":"ADD"}'
+[ "$(cat "${STUB_RAN}")" = 'prod-start decision=unset' ] || fail 'only the literal add/decline pass'
+
 # shellcheck disable=SC2016 # the id must reach the watcher unexpanded
 for bad_id in '$(touch pwned)' 0123456789abcde 0123456789abcdef0 0123456789ABCDEF; do
   : > "${STUB_RUNNING}"

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2329 # the can_prompt stubs are called by lib.sh
 set -euo pipefail
 
 # Unit test for the installer's Redis question in lib.sh (#2777), on the
@@ -125,5 +126,31 @@ assert_profiles 'mysql'
 
 printf 'DATABASE_URL=sqlite:///x.db\nREDIS_ENABLED=1\n' > "${ENV_PROD_FILE}"
 assert_profiles 'redis'
+
+# --- 8. offer_redis_if_undecided --------------------------------------------
+offer_with() {
+  (unset SFR_REDIS_DECISION; "$@"; offer_redis_if_undecided) > /dev/null 2>&1
+}
+can_prompt() { return 1; }
+printf 'DATABASE_URL=\n' > "${ENV_PROD_FILE}"
+offer_with true
+if grep -q '^REDIS_ENABLED' "${ENV_PROD_FILE}"; then
+  fail 'a headless offer on an undecided install must record nothing'
+fi
+printf 'DATABASE_URL=\nREDIS_ENABLED=1\n' > "${ENV_PROD_FILE}"
+SFR_REDIS_DECISION=decline offer_redis_if_undecided > /dev/null 2>&1
+assert_env REDIS_ENABLED 0
+SFR_REDIS_DECISION=add offer_redis_if_undecided > /dev/null 2>&1
+assert_env REDIS_ENABLED 1
+printf 'DATABASE_URL=\nREDIS_ENABLED=0\n' > "${ENV_PROD_FILE}"
+offer_with true
+assert_env REDIS_ENABLED 0
+can_prompt() { return 0; }
+offer_with true
+assert_env REDIS_ENABLED 0
+printf 'DATABASE_URL=\n' > "${ENV_PROD_FILE}"
+printf '\n' > "${queue}"
+offer_redis_if_undecided > /dev/null 2>&1
+assert_env REDIS_ENABLED 1
 
 printf 'ok: configure_redis\n'

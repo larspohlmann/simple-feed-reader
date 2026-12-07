@@ -77,6 +77,7 @@ fi
 warn_if_prod_ports_busy
 
 offer_updater_if_undecided
+offer_redis_if_undecided
 ensure_update_state_directory
 
 # Stamp the real release version into the images this build produces, so the
@@ -94,6 +95,7 @@ run_step 'Starting the production stack (a build takes a few minutes)' \
 stop_disabled_search_engine_container
 stop_disabled_grafana_containers
 stop_disabled_updater_container
+stop_disabled_redis_container
 
 # The web entrypoint picks HTTP or TLS mode by checking docker/certs-prod/
 # once, at container start. That directory is a bind mount, so dropping
@@ -129,6 +131,8 @@ run_step 'Verifying the database schema is up to date' \
   || die 'The database schema is behind the running code -- a migration did not apply. Re-run ./scripts/prod-start.sh (safe, idempotent). If it recurs, check:  docker compose -p simple-feed-reader-prod logs php'
 
 run_step 'Starting the worker' start_worker prod_compose "${PROD_BUILD_OPTION}"
+
+warn_if_redis_unreachable
 
 if ! wait_for_health "$(prod_base_url)/api/health"; then
   warn 'The API did not report healthy in time. It may still be starting.'

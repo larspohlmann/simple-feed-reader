@@ -405,6 +405,12 @@ terminal of an install that never answered it; without a terminal (an update
 started from the app, a cron job) it asks nothing and prints a hint. Turn the
 updater on at any time with `./scripts/prod-configure.sh`.
 
+After an update that brings Redis, an admin sees an offer on Settings → About
+to add the Redis cache. Accepting runs `./scripts/prod-start.sh` through the
+updater with that answer; later update dialogs carry the same choice as a
+checkbox while it is undecided. A decline is remembered (`REDIS_ENABLED=0`),
+so nothing asks again; `./scripts/prod-configure.sh` changes it at any time.
+
 The updater does the same job as `./scripts/update.sh`, with the same access to Docker, and the app can only ask it
 for the latest release; [security.md](security.md#self-update-updater) has the details.
 

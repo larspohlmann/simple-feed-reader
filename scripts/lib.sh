@@ -659,9 +659,41 @@ redis_choice_recorded() {
   grep -qE '^REDIS_ENABLED=' "${ENV_PROD_FILE}" 2>/dev/null
 }
 
+# SFR_REDIS_DECISION (add|decline) is the answer an admin gave in the app;
+# without it, only a terminal asks, and a headless run records nothing so
+# Settings -> About can still offer it.
+offer_redis_if_undecided() {
+  case "${SFR_REDIS_DECISION-}" in
+    add)
+      use_redis
+      return 0
+      ;;
+    decline)
+      use_no_redis
+      return 0
+      ;;
+  esac
+  if redis_choice_recorded || ! can_prompt; then
+    return 0
+  fi
+  configure_redis 'y'
+}
+
 stop_disabled_redis_container() {
   remove_containers_unless_enabled prod_uses_redis \
     'Redis is disabled -- removing its container (it keeps no data) ...' redis
+}
+
+# Redis is a cache: unreachable never stops a start, it only costs speed.
+warn_if_redis_unreachable() {
+  local output
+  if ! prod_uses_redis; then
+    return 0
+  fi
+  if output=$(prod_compose exec -T -u www-data php bin/console app:redis:check 2>&1); then
+    return 0
+  fi
+  warn "Redis is enabled but not reachable; the app keeps working from the database. ${output}"
 }
 
 # --- what an earlier production install leaves behind -----------------------
