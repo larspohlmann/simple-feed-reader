@@ -3,11 +3,7 @@
 
   @if (data.offerDontAskAgain) {
     <label class="dont-ask">
-      <input
-        type="checkbox"
-        [ngModel]="dontAskAgain()"
-        (ngModelChange)="dontAskAgain.set($event)"
-      />
+      <input type="checkbox" [(ngModel)]="dontAskAgain" />
       {{ 'dialog.dontAskAgain' | transloco }}
     </label>
   }
