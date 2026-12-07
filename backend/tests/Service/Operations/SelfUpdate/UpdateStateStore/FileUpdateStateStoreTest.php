@@ -22,7 +22,7 @@ final class FileUpdateStateStoreTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->directory = sys_get_temp_dir() . '/update-state-' . uniqid();
+        $this->directory = sys_get_temp_dir() . '/update-state-' . uniqid('', true);
         $this->store = new FileUpdateStateStore($this->directory);
     }
 
