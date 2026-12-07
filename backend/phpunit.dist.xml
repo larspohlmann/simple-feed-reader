@@ -66,5 +66,6 @@
 
     <extensions>
         <bootstrap class="DAMA\DoctrineTestBundle\PHPUnit\PHPUnitExtension"/>
+        <bootstrap class="App\Tests\Support\ListCache\EmptyListCacheExtension"/>
     </extensions>
 </phpunit>

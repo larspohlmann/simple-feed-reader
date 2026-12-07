@@ -42,6 +42,8 @@ parameters:
     social_replies_max_depth: 6
     social_replies_max_count: 100
 
+    list_cache_prefix: 'list-cache%env(default::TEST_TOKEN)%:'
+
 services:
     # default configuration for services in *this* file
     _defaults:
@@ -61,6 +63,8 @@ services:
             string $userAgent: '%outbound_user_agent%'
             string $redisUrl: '%env(REDIS_URL)%'
             string $redisEnabled: '%env(REDIS_ENABLED)%'
+            string $listCachePrefix: '%list_cache_prefix%'
+            string $listCacheRelease: '%app.list_cache_release%'
 
     # A plain application interface gets no tag from autoconfigure, so an #[AutowireIterator] over it collects
     # nothing, silently. Each collected interface below is tagged here.
@@ -349,6 +353,19 @@ services:
         arguments:
             $rules: !tagged_iterator app.cross_post_key_rule
 
+    App\Service\Library\ListCache\EntryListPages\CachedEntryListPages:
+        arguments:
+            $inner: '@App\Http\EntryListPageJson'
+
+    App\Service\Library\ListCache\ListPageRebuilder:
+        arguments:
+            $pages: '@App\Http\EntryListPageJson'
+
+    App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface:
+        factory: ['@App\Service\Library\ListCache\ListCacheSelector', 'selectEntryListPages']
+        arguments:
+            $plain: '@App\Http\EntryListPageJson'
+
     App\Service\Operations\Logging\Loki\LokiPushHandler:
         arguments:
             $appLabel: 'simple-feed-reader'
@@ -356,5 +373,7 @@ services:
 
 when@test:
     parameters:
+        # Docker's test run shares the dev app's Redis, and test user ids restart at 1 on every run.
+        list_cache_prefix: 'list-cache-test%env(default::TEST_TOKEN)%:'
         # The kernel cache directory is shared by every parallel worker; CACHE_DIRECTORY carries the TEST_TOKEN.
         update_state_directory: '%env(resolve:CACHE_DIRECTORY)%-update-state'

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App;
 
 use App\DependencyInjection\DisableHttpServerPushPass;
+use App\DependencyInjection\ListCacheReleasePass;
 use App\DependencyInjection\ReaderOutputVersionPass;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -18,6 +19,7 @@ class Kernel extends BaseKernel
     {
         $container->addCompilerPass(new DisableHttpServerPushPass());
         $container->addCompilerPass(new ReaderOutputVersionPass());
+        $container->addCompilerPass(new ListCacheReleasePass());
     }
 
     public function boot(): void

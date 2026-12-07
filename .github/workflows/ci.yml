@@ -275,6 +275,22 @@ jobs:
         with:
           coverage: pcov
 
+      # Only the Redis tests kill the list cache's mutants; without a server they skip (#2780).
+      - name: Start Valkey
+        if: steps.src.outputs.changed == 'true'
+        run: |
+          docker run --detach --name valkey --publish 6379:6379 valkey/valkey:8 >/dev/null
+          for _ in $(seq 1 30); do
+            if [ "$(docker exec valkey valkey-cli ping 2>/dev/null)" = PONG ]; then
+              echo 'REDIS_URL=redis://127.0.0.1:6379' >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs valkey
+          echo 'Valkey did not answer PING within 30s.' >&2
+          exit 1
+
       # Not Infection's own serial initial run: Symfony 8.1 collects cycles at every
       # kernel shutdown, and each pass walks the whole coverage map (#2188); a
       # ParaTest worker's map is small. A red suite fails here instead.

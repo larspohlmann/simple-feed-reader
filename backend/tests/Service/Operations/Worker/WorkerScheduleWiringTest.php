@@ -11,6 +11,7 @@ use App\Service\Operations\Worker\Message\CompleteQueuedTranscripts;
 use App\Service\Operations\Worker\Message\PollSocialNotifications;
 use App\Service\Operations\Worker\Message\PurgeFailedMessages;
 use App\Service\Operations\Worker\Message\RebuildDueTrendingStories;
+use App\Service\Operations\Worker\Message\RebuildListPages;
 use App\Service\Operations\Worker\Message\RefreshDueFeeds;
 use App\Service\Operations\Worker\Message\RefreshPlannerStatistics;
 use App\Service\Operations\Worker\Message\RefreshProfileImages;
@@ -44,7 +45,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
 
         $recurringMessages = $provider->getSchedule()->getRecurringMessages();
 
-        self::assertCount(21, $recurringMessages);
+        self::assertCount(22, $recurringMessages);
         $classes = array_map(
             static fn ($recurring) => self::firstMessageClass($recurring),
             $recurringMessages,
@@ -72,6 +73,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
                 SweepYourStream::class,
                 BackfillMutedTerms::class,
                 RefreshPlannerStatistics::class,
+                RebuildListPages::class,
             ],
             $classes,
         );
@@ -104,12 +106,13 @@ final class WorkerScheduleWiringTest extends KernelTestCase
                 'every 1 minute',
                 'every 1 minute',
                 'every 1 day',
+                'every 1 minute',
             ],
             $frequencies,
         );
     }
 
-    public function testThePlannerStatisticsRefreshIsScheduledLast(): void
+    public function testTheListPageRebuildIsScheduledLast(): void
     {
         self::bootKernel();
         $provider = self::getContainer()->get(WorkerSchedule::class);
@@ -118,8 +121,8 @@ final class WorkerScheduleWiringTest extends KernelTestCase
         $last = array_last($provider->getSchedule()->getRecurringMessages());
         self::assertNotNull($last);
 
-        self::assertSame(RefreshPlannerStatistics::class, self::firstMessageClass($last));
-        self::assertSame('every 1 day', (string) $last->getTrigger());
+        self::assertSame(RebuildListPages::class, self::firstMessageClass($last));
+        self::assertSame('every 1 minute', (string) $last->getTrigger());
     }
 
     /** Without a persistent pool the daily entry never fires: an in-process checkpoint re-anchors at each restart. */

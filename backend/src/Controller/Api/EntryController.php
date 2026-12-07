@@ -25,6 +25,7 @@ use App\Repository\MutedTermRepository;
 use App\Repository\NetworkScope;
 use App\Service\Curation\Recommendation\Feed\ForYouFeed;
 use App\Service\Library\EntryList\EntryListRowEnricher;
+use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
 use App\Service\Library\Reading\EntryStateUpdater;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -46,6 +47,7 @@ final readonly class EntryController
         private RecommendationFeedJson $recommendationFeedJson,
         private MutedEntryRepository $mutedEntries,
         private MutedTermRepository $mutedTerms,
+        private EntryListPagesInterface $pages,
     ) {
     }
 
@@ -99,8 +101,8 @@ final readonly class EntryController
             $query = $query->withLabelScope($labelScope);
         }
 
-        $sort = EntryListSort::forView($entryView);
         if ($mutedList->muted) {
+            $sort = EntryListSort::forView($entryView);
             $query = $query->requireMutedListing();
             $mutedTerm = $mutedList->mutedTerm === null
                 ? null
@@ -113,9 +115,7 @@ final readonly class EntryController
             return new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm));
         }
 
-        $rows = $this->enricher->enrichContent($this->entryList->listForUser($query), $userId);
-
-        return new JsonResponse($this->entryPage->from($rows, $query->limit, $sort));
+        return JsonResponse::fromJsonString($this->pages->buildPageJson($query));
     }
 
     #[Route('/{id}/state', name: 'api_entries_state', methods: ['PATCH'], requirements: ['id' => '\d+'])]

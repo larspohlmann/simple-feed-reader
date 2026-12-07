@@ -15,7 +15,7 @@ final readonly class ReaderOutputSources
 
     private const string RESPONSE_MAPPER = 'src/Http/ReaderJson.php';
 
-    private const array FIXED_FILES = [self::RESPONSE_MAPPER, 'config/services.yaml', 'vendor/composer/installed.php'];
+    private const array FIXED_FILES = [self::RESPONSE_MAPPER, ...SourceFiles::WIRING_FILES];
 
     /**
      * @param list<string> $moduleDirectories
@@ -48,21 +48,6 @@ final readonly class ReaderOutputSources
 
     public function fingerprint(): string
     {
-        $hash = hash_init('xxh128');
-        foreach ($this->everyFile() as $file) {
-            hash_update($hash, substr($file, \strlen($this->projectDir)));
-            hash_update_file($hash, $file);
-        }
-
-        return hash_final($hash);
-    }
-
-    /** @return list<string> */
-    private function everyFile(): array
-    {
-        $files = [...$this->files, ...$this->moduleFiles];
-        sort($files);
-
-        return $files;
+        return SourceFiles::buildFingerprint($this->projectDir, [...$this->files, ...$this->moduleFiles]);
     }
 }

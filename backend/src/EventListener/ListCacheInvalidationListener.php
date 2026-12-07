@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\EventListener;
+
+use App\Entity\User;
+use App\Service\Library\ListCache\ListPageInvalidator;
+use App\Service\Library\ListCache\Model\ReadStateModel;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\Exception\JsonException;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+
+final readonly class ListCacheInvalidationListener
+{
+    public const array NEUTRAL_ROUTES = [
+        // Answers the per-user state of listed rows; it writes nothing.
+        'api_entries_states',
+        // Records a browser error report in the log; no list row reads it.
+        'api_client_errors',
+        // Writes shared content, not the caller's state; the content-change flag rebuilds the page within a minute.
+        'api_entries_complete',
+    ];
+
+    public const string WRITING_USER_ID = '_list_cache_writing_user_id';
+
+    private const array READ_STATE_FIELDS = ['isHidden', 'isViewed'];
+
+    public function __construct(private ListPageInvalidator $invalidator, private TokenStorageInterface $tokens)
+    {
+    }
+
+    // Read before the controller runs: deleting the account nulls the entity's id by the time the response leaves.
+    #[AsEventListener(event: KernelEvents::REQUEST)]
+    public function onRequest(RequestEvent $event): void
+    {
+        $request = $event->getRequest();
+        if (!$event->isMainRequest() || !self::isApiWrite($request)) {
+            return;
+        }
+
+        $user = $this->tokens->getToken()?->getUser();
+        $userId = $user instanceof User ? $user->getId() : null;
+        if ($userId !== null) {
+            $request->attributes->set(self::WRITING_USER_ID, $userId);
+        }
+    }
+
+    #[AsEventListener(event: KernelEvents::RESPONSE)]
+    public function onResponse(ResponseEvent $event): void
+    {
+        $request = $event->getRequest();
+        $userId = $request->attributes->get(self::WRITING_USER_ID);
+        $route = $request->attributes->getString('_route');
+        $isHandled = $event->isMainRequest()
+            && $event->getResponse()->isSuccessful()
+            && \is_int($userId)
+            && !\in_array($route, self::NEUTRAL_ROUTES, true);
+        if (!$isHandled) {
+            return;
+        }
+
+        match ($route) {
+            'api_me_delete' => $this->invalidator->forgetUser($userId),
+            'api_admin_users_delete' => $this->forgetDeletedUser($userId, $request->attributes->getInt('id')),
+            default => $this->invalidateOwnPages($userId, $route, $event),
+        };
+    }
+
+    private function forgetDeletedUser(int $adminId, int $deletedUserId): void
+    {
+        $this->invalidator->forgetUser($deletedUserId);
+        $this->invalidator->evictUser($adminId);
+    }
+
+    private function invalidateOwnPages(int $userId, string $route, ResponseEvent $event): void
+    {
+        $states = match ($route) {
+            'api_entries_state' => self::parseEntryState($event->getRequest(), $event->getResponse()),
+            'api_entries_mark_read_batch' => self::parseBatchMarkRead($event->getRequest()),
+            default => null,
+        };
+        if ($states === null) {
+            $this->invalidator->evictUser($userId);
+
+            return;
+        }
+
+        $this->invalidator->patchReadStates($userId, $states);
+    }
+
+    private static function isApiWrite(Request $request): bool
+    {
+        return !$request->isMethodSafe()
+            && str_starts_with($request->getPathInfo(), '/api/');
+    }
+
+    /**
+     * @return array<int, ReadStateModel>|null null when the change reaches beyond read state, or a body is not one
+     */
+    private static function parseEntryState(Request $request, Response $response): ?array
+    {
+        $change = self::parseRequestBody($request);
+        $answer = self::parseResponseBody($response);
+        $state = $answer['state'] ?? null;
+        if ($change === null || !\is_array($state) || self::changesMoreThanReadState($change)) {
+            return null;
+        }
+
+        $isReadStateAnswer = \is_int($state['entryId'] ?? null)
+            && \is_bool($state['isHidden'] ?? null)
+            && \is_bool($state['isViewed'] ?? null)
+            && ($state['isDeleted'] ?? null) === false;
+
+        return $isReadStateAnswer
+            ? [$state['entryId'] => new ReadStateModel($state['isHidden'], $state['isViewed'])]
+            : null;
+    }
+
+    /**
+     * @return array<int, ReadStateModel>|null
+     */
+    private static function parseBatchMarkRead(Request $request): ?array
+    {
+        $ids = self::parseRequestBody($request)['ids'] ?? null;
+        if (!\is_array($ids) || $ids === []) {
+            return null;
+        }
+
+        $states = [];
+        foreach ($ids as $id) {
+            if (!\is_int($id)) {
+                return null;
+            }
+            $states[$id] = new ReadStateModel(true, null);
+        }
+
+        return $states;
+    }
+
+    /**
+     * @param array<mixed> $change
+     */
+    private static function changesMoreThanReadState(array $change): bool
+    {
+        return array_any(
+            $change,
+            static fn (mixed $value, int|string $field): bool => $value !== null
+                && !\in_array($field, self::READ_STATE_FIELDS, true),
+        );
+    }
+
+    /**
+     * @return array<mixed>|null
+     */
+    private static function parseRequestBody(Request $request): ?array
+    {
+        try {
+            return $request->getPayload()->all();
+        } catch (JsonException) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array<mixed>|null
+     */
+    private static function parseResponseBody(Response $response): ?array
+    {
+        try {
+            $decoded = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
+
+        return \is_array($decoded) ? $decoded : null;
+    }
+}
