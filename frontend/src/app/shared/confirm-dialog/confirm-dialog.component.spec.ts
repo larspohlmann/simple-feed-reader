@@ -34,13 +34,48 @@ describe('ConfirmDialogComponent', () => {
     expect(element.textContent).toContain('Delete');
   });
 
-  it('closes true on confirm and false on cancel', () => {
+  it('closes confirmed on confirm and cancelled on cancel', () => {
     const element: HTMLElement = render(data).nativeElement;
     const buttons = element.querySelectorAll('button');
     (buttons[0] as HTMLButtonElement).click(); // Cancel
-    expect(close).toHaveBeenCalledWith(false);
+    expect(close).toHaveBeenCalledWith('cancelled');
     (buttons[1] as HTMLButtonElement).click(); // Confirm
-    expect(close).toHaveBeenCalledWith(true);
+    expect(close).toHaveBeenCalledWith('confirmed');
+  });
+
+  describe('"don\'t ask again"', () => {
+    const offering: ConfirmData = { ...data, offerDontAskAgain: true };
+
+    it('offers no checkbox unless the caller asks for one', () => {
+      const element: HTMLElement = render(data).nativeElement;
+      expect(element.querySelector('input[type=checkbox]')).toBeNull();
+    });
+
+    it('offers a labelled checkbox when the caller asks for one', () => {
+      const element: HTMLElement = render(offering).nativeElement;
+      expect(element.querySelector('input[type=checkbox]')).not.toBeNull();
+      expect(element.textContent).toContain("Don't ask again");
+    });
+
+    it('closes confirmed when confirmed with the box unticked', () => {
+      const element: HTMLElement = render(offering).nativeElement;
+      (element.querySelectorAll('button')[1] as HTMLButtonElement).click();
+      expect(close).toHaveBeenCalledWith('confirmed');
+    });
+
+    it('closes confirmedForGood when confirmed with the box ticked', () => {
+      const element: HTMLElement = render(offering).nativeElement;
+      (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
+      (element.querySelectorAll('button')[1] as HTMLButtonElement).click();
+      expect(close).toHaveBeenCalledWith('confirmedForGood');
+    });
+
+    it('closes cancelled when cancelled with the box ticked', () => {
+      const element: HTMLElement = render(offering).nativeElement;
+      (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
+      (element.querySelectorAll('button')[0] as HTMLButtonElement).click();
+      expect(close).toHaveBeenCalledWith('cancelled');
+    });
   });
 
   // The CDK's focus trap calls focus() on whatever carries cdkFocusInitial, and

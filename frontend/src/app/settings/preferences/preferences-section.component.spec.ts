@@ -256,6 +256,29 @@ describe('PreferencesSectionComponent', () => {
     expect(fixture.nativeElement.textContent).toContain(en.settings.trendingSaveFailed);
   });
 
+  it('surfaces a banner when the mark-read confirmation write failed', () => {
+    const fixture = mount();
+    preferences.confirmMarkReadSaveFailed.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(en.settings.confirmMarkReadSaveFailed);
+  });
+
+  it('writes the mark-read confirmation preference when toggled', () => {
+    const fixture = mount();
+    const write = jest.spyOn(TestBed.inject(PREFERENCES_WRITER), 'write');
+    const toggle = fixture.nativeElement.querySelector(
+      '#confirm-mark-read-toggle',
+    ) as HTMLInputElement;
+
+    expect(toggle.checked).toBe(true);
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(preferences.confirmMarkRead()).toBe(false);
+    expect(write).toHaveBeenCalledWith({ confirmMarkRead: false });
+  });
+
   it('offers list autoplay, switched on by default', () => {
     const fixture = mount();
     const toggle = fixture.nativeElement.querySelector('#list-autoplay-toggle') as HTMLInputElement;

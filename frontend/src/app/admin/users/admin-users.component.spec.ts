@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
 import { Subject } from 'rxjs';
+import { ConfirmOutcome } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -31,7 +32,7 @@ const user = (id: number, over: Partial<AdminUserDto> = {}): AdminUserDto => ({
 
 describe('AdminUsersComponent', () => {
   let ctrl: HttpTestingController;
-  let dialogClosed: Subject<boolean | undefined>;
+  let dialogClosed: Subject<ConfirmOutcome | undefined>;
   const dialogOpen = jest.fn(() => ({ closed: dialogClosed }));
 
   function mount(currentId = 99, lang: Lang = 'en') {
@@ -62,7 +63,7 @@ describe('AdminUsersComponent', () => {
   }
 
   beforeEach(() => {
-    dialogClosed = new Subject<boolean | undefined>();
+    dialogClosed = new Subject<ConfirmOutcome | undefined>();
     dialogOpen.mockClear();
   });
 
@@ -193,7 +194,7 @@ describe('AdminUsersComponent', () => {
     expect(dialogOpen).toHaveBeenCalled();
     ctrl.expectNone('https://api.test/api/admin/users/1/reject');
 
-    dialogClosed.next(true);
+    dialogClosed.next('confirmed');
     ctrl.expectOne('https://api.test/api/admin/users/1/reject').flush({});
     ctrl.expectOne('https://api.test/api/admin/users').flush({ users: [] });
   });
@@ -202,7 +203,7 @@ describe('AdminUsersComponent', () => {
     const fixture = mountWith([user(1)]);
 
     fixture.componentInstance.confirmThenReject(user(1));
-    dialogClosed.next(false);
+    dialogClosed.next('cancelled');
     ctrl.expectNone('https://api.test/api/admin/users/1/reject');
   });
 

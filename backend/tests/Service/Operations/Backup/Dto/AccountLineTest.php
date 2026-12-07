@@ -44,6 +44,20 @@ final class AccountLineTest extends TestCase
         self::assertFalse($line->reading->trendingEnabled);
     }
 
+    public function testAnOlderBackupAsksBeforeMarkingRead(): void
+    {
+        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+
+        self::assertTrue($line->reading->confirmMarkRead);
+    }
+
+    public function testItReadsTheMarkReadConfirmation(): void
+    {
+        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'confirmMarkRead' => false]);
+
+        self::assertFalse($line->reading->confirmMarkRead);
+    }
+
     public function testAnOlderBackupHasNoFeedDirectoryScope(): void
     {
         $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);

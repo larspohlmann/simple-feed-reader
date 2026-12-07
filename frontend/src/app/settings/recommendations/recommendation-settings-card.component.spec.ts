@@ -689,7 +689,7 @@ describe('RecommendationSettingsCardComponent', () => {
   describe('clearing recommendations', () => {
     it('does nothing until the confirm dialog resolves true', () => {
       const fixture = mount();
-      dialogStub.open.mockReturnValue({ closed: of(false) });
+      dialogStub.open.mockReturnValue({ closed: of('cancelled') });
 
       fixture.componentInstance.confirmPurge();
 
@@ -699,7 +699,7 @@ describe('RecommendationSettingsCardComponent', () => {
     it('purges, refreshes the recommendation status and shows the confirmation line', () => {
       const fixture = mount();
       const reloadCounts = jest.spyOn(TestBed.inject(SubscriptionsStore), 'reloadCountsQuietly');
-      dialogStub.open.mockReturnValue({ closed: of(true) });
+      dialogStub.open.mockReturnValue({ closed: of('confirmed') });
 
       fixture.componentInstance.confirmPurge();
 
@@ -734,7 +734,7 @@ describe('RecommendationSettingsCardComponent', () => {
 
     it('shows the 409 detail when a run is active instead of a generic error', () => {
       const fixture = mount();
-      dialogStub.open.mockReturnValue({ closed: of(true) });
+      dialogStub.open.mockReturnValue({ closed: of('confirmed') });
 
       fixture.componentInstance.confirmPurge();
 
@@ -757,7 +757,7 @@ describe('RecommendationSettingsCardComponent', () => {
 
     it('passes the purge copy to the confirm dialog', () => {
       const fixture = mount();
-      dialogStub.open.mockReturnValue({ closed: of(false) });
+      dialogStub.open.mockReturnValue({ closed: of('cancelled') });
 
       fixture.componentInstance.confirmPurge();
 

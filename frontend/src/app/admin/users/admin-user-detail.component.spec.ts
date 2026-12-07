@@ -10,7 +10,7 @@ import { API_BASE_URL } from '../../core/api';
 import { AuthService } from '../../core/auth/auth.service';
 import { Lang } from '../../core/i18n/language';
 import { LanguageService } from '../../core/i18n/language.service';
-import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
+import { ConfirmData, ConfirmOutcome } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { AdminUserDetailComponent } from './admin-user-detail.component';
 import { AdminUserLimitsComponent } from './admin-user-limits.component';
 
@@ -75,7 +75,7 @@ function buttonLabels(root: Element | null | undefined): string[] {
 
 describe('AdminUserDetailComponent', () => {
   let ctrl: HttpTestingController;
-  let dialogClosed: Subject<boolean | undefined>;
+  let dialogClosed: Subject<ConfirmOutcome | undefined>;
   const dialogOpen = jest.fn(() => ({ closed: dialogClosed }));
 
   function mount(currentId = 99, id = '7', lang: Lang = 'en') {
@@ -123,7 +123,7 @@ describe('AdminUserDetailComponent', () => {
   }
 
   beforeEach(() => {
-    dialogClosed = new Subject<boolean | undefined>();
+    dialogClosed = new Subject<ConfirmOutcome | undefined>();
     dialogOpen.mockClear();
   });
 
@@ -303,7 +303,7 @@ describe('AdminUserDetailComponent', () => {
     expect(dialogOpen).toHaveBeenCalled();
     ctrl.expectNone('https://api.test/api/admin/users/7/suspend');
 
-    dialogClosed.next(true);
+    dialogClosed.next('confirmed');
     ctrl.expectOne('https://api.test/api/admin/users/7/suspend').flush({ status: 'suspended' });
     ctrl.expectOne('https://api.test/api/admin/users/7').flush(detail);
   });
@@ -312,7 +312,7 @@ describe('AdminUserDetailComponent', () => {
     const { fixture } = mountLoaded();
 
     fixture.componentInstance.confirmThenAct('suspend');
-    dialogClosed.next(false);
+    dialogClosed.next('cancelled');
     ctrl.expectNone('https://api.test/api/admin/users/7/suspend');
   });
 
@@ -330,7 +330,7 @@ describe('AdminUserDetailComponent', () => {
     const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     (group(root, 'Danger zone').querySelector('button') as HTMLElement).click();
-    dialogClosed.next(true);
+    dialogClosed.next('confirmed');
 
     const request = ctrl.expectOne('https://api.test/api/admin/users/7');
     expect(request.request.method).toBe('DELETE');
@@ -354,7 +354,7 @@ describe('AdminUserDetailComponent', () => {
     const { fixture } = mountLoaded();
 
     fixture.componentInstance.confirmThenDelete();
-    dialogClosed.next(false);
+    dialogClosed.next('cancelled');
     ctrl.expectNone('https://api.test/api/admin/users/7');
   });
 

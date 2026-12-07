@@ -3914,7 +3914,7 @@ describe('ReaderShellComponent', () => {
 
     it('calls the search mark-read endpoint with the term verbatim, then reloads entries, counts and saved searches', () => {
       const fixture = bootWithSearchSelected();
-      const ref = { closed: of(true) };
+      const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
@@ -3935,7 +3935,7 @@ describe('ReaderShellComponent', () => {
 
     it('does nothing when the dialog is cancelled', () => {
       const fixture = bootWithSearchSelected();
-      const ref = { closed: of(false) };
+      const ref = { closed: of('cancelled') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
@@ -3967,7 +3967,9 @@ describe('ReaderShellComponent', () => {
       expect(list.request.params.get('network')).toBe('bluesky');
       list.flush({ entries: [], nextCursor: null });
       fixture.detectChanges();
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: of(true) } as never);
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('confirmed') } as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
 
@@ -4006,7 +4008,7 @@ describe('ReaderShellComponent', () => {
 
     it('calls the for-you endpoint, then reloads the list and the counts beside it', () => {
       const fixture = bootWithForYouSelected();
-      const ref = { closed: of(true) };
+      const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
@@ -4035,7 +4037,7 @@ describe('ReaderShellComponent', () => {
       fixture.detectChanges();
       const subscriptions = TestBed.inject(SubscriptionsStore);
       expect(subscriptions.forYouUnread()).toBe(5);
-      const ref = { closed: of(true) };
+      const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
@@ -4055,7 +4057,7 @@ describe('ReaderShellComponent', () => {
     // reach that endpoint (#665, and the reason the backend split them).
     it('never falls back to the watermark endpoint', () => {
       const fixture = bootWithForYouSelected();
-      const ref = { closed: of(true) };
+      const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
@@ -4074,7 +4076,7 @@ describe('ReaderShellComponent', () => {
     // wait until its response reloaded the list. The cue must rise on confirm.
     it('raises the list loading cue on confirm, before the mark-read resolves', () => {
       const fixture = bootWithForYouSelected();
-      const ref = { closed: of(true) };
+      const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
       expect(TestBed.inject(EntriesStore).loading()).toBe(false);
 
@@ -4267,7 +4269,9 @@ describe('ReaderShellComponent', () => {
 
     it('marks it read via its by-id endpoint, then reloads entries, counts and saved searches', () => {
       const fixture = bootSingleSavedSearch();
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: of(true) } as never);
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('confirmed') } as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
 
@@ -4283,7 +4287,9 @@ describe('ReaderShellComponent', () => {
 
     it('offers a Remove that deletes the search and returns to the combined list', () => {
       const fixture = bootSingleSavedSearch();
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: of(true) } as never);
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('confirmed') } as never);
       const nav = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
       expect(fixture.componentInstance.savedSearch.current()?.id).toBe(4);
@@ -4455,7 +4461,7 @@ describe('ReaderShellComponent', () => {
 
     it('calls the saved-searches endpoint with only a watermark, then reloads entries, counts and saved searches', () => {
       const fixture = bootWithSavedSearchesSelected();
-      const ref = { closed: of(true) };
+      const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
@@ -4474,7 +4480,7 @@ describe('ReaderShellComponent', () => {
 
     it('does nothing when the dialog is cancelled', () => {
       const fixture = bootWithSavedSearchesSelected();
-      const ref = { closed: of(false) };
+      const ref = { closed: of('cancelled') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.markRead.confirmMarkAllRead();
@@ -4499,7 +4505,9 @@ describe('ReaderShellComponent', () => {
       const fixture = bootUnreadView();
       const api = TestBed.inject(ReaderApi);
       jest.spyOn(api, 'markEntriesRead').mockReturnValue(of(undefined));
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: of(true) } as never);
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('confirmed') } as never);
       const load = jest.spyOn(TestBed.inject(EntriesStore), 'load');
       const list = fixture.debugElement.query(By.directive(EntryListComponent))
         .componentInstance as EntryListComponent;
@@ -4521,7 +4529,9 @@ describe('ReaderShellComponent', () => {
       jest
         .spyOn(api, 'markEntriesRead')
         .mockReturnValue(throwError(() => new HttpErrorResponse({ error: problem, status: 500 })));
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: of(true) } as never);
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('confirmed') } as never);
       const list = fixture.debugElement.query(By.directive(EntryListComponent))
         .componentInstance as EntryListComponent;
       const hideAboveMarked = jest.spyOn(list, 'hideAboveMarked');
@@ -4544,7 +4554,9 @@ describe('ReaderShellComponent', () => {
         const fixture = bootUnreadView();
         const response = new Subject<void>();
         jest.spyOn(TestBed.inject(ReaderApi), 'markEntriesRead').mockReturnValue(response);
-        jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: of(true) } as never);
+        jest
+          .spyOn(TestBed.inject(Dialog), 'open')
+          .mockReturnValue({ closed: of('confirmed') } as never);
 
         fixture.componentInstance.onMarkAboveRead([1, 2]);
         expect(TestBed.inject(EntriesStore).mutating()).toBe(true);
@@ -4559,7 +4571,9 @@ describe('ReaderShellComponent', () => {
       const fixture = boot();
       const api = TestBed.inject(ReaderApi);
       jest.spyOn(api, 'markEntriesRead').mockReturnValue(of(undefined));
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: of(true) } as never);
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('confirmed') } as never);
       const markHiddenLocally = jest.spyOn(TestBed.inject(EntryRowCache), 'markHiddenLocally');
       const load = jest.spyOn(TestBed.inject(EntriesStore), 'load');
 
@@ -4577,7 +4591,9 @@ describe('ReaderShellComponent', () => {
       jest
         .spyOn(api, 'markEntriesRead')
         .mockReturnValue(throwError(() => new HttpErrorResponse({ error: problem, status: 500 })));
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: of(true) } as never);
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('confirmed') } as never);
       const markHiddenLocally = jest.spyOn(TestBed.inject(EntryRowCache), 'markHiddenLocally');
       const load = jest.spyOn(TestBed.inject(EntriesStore), 'load');
 
@@ -4592,7 +4608,9 @@ describe('ReaderShellComponent', () => {
       const fixture = boot();
       const api = TestBed.inject(ReaderApi);
       jest.spyOn(api, 'markEntriesRead').mockReturnValue(of(undefined));
-      jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: of(false) } as never);
+      jest
+        .spyOn(TestBed.inject(Dialog), 'open')
+        .mockReturnValue({ closed: of('cancelled') } as never);
 
       fixture.componentInstance.onMarkAboveRead([1, 2]);
 
@@ -4734,7 +4752,7 @@ describe('ReaderShellComponent', () => {
     it('removes the saved search when the current one is already saved and the removal is confirmed', () => {
       const fixture = bootWithSearchSelected([savedClimate]);
       expect(fixture.componentInstance.savedSearch.current()).toEqual(savedClimateView);
-      const ref = { closed: of(true) };
+      const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.savedSearch.toggle();
@@ -4749,7 +4767,7 @@ describe('ReaderShellComponent', () => {
 
     it('does not remove the saved search when the removal is cancelled', () => {
       const fixture = bootWithSearchSelected([savedClimate]);
-      const ref = { closed: of(false) };
+      const ref = { closed: of('cancelled') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
 
       fixture.componentInstance.savedSearch.toggle();
@@ -4762,7 +4780,7 @@ describe('ReaderShellComponent', () => {
 
     it('enables the digest for a row when confirmed, keyed by the row id and its flipped flag', () => {
       const fixture = bootWithSearchSelected([savedClimate]);
-      const ref = { closed: of(true) };
+      const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
       const setIncludeInDigest = jest
         .spyOn(fixture.componentInstance.savedSearchesStore, 'setIncludeInDigest')
@@ -4775,7 +4793,7 @@ describe('ReaderShellComponent', () => {
 
     it('disables the digest for a row already included, when confirmed', () => {
       const fixture = bootWithSearchSelected([savedClimate]);
-      const ref = { closed: of(true) };
+      const ref = { closed: of('confirmed') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
       const setIncludeInDigest = jest
         .spyOn(fixture.componentInstance.savedSearchesStore, 'setIncludeInDigest')
@@ -4791,7 +4809,7 @@ describe('ReaderShellComponent', () => {
 
     it('does nothing when the digest toggle confirmation is cancelled', () => {
       const fixture = bootWithSearchSelected([savedClimate]);
-      const ref = { closed: of(false) };
+      const ref = { closed: of('cancelled') };
       jest.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue(ref as never);
       const setIncludeInDigest = jest
         .spyOn(fixture.componentInstance.savedSearchesStore, 'setIncludeInDigest')

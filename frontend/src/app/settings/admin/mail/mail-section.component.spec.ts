@@ -535,7 +535,7 @@ describe('MailSectionComponent', () => {
     const fixture = mount(
       state({ host: 'smtp.example.com', hasSavedConfig: true, envFallbackConfigured: true }),
     );
-    dialogStub.open.mockReturnValue({ closed: of(true) });
+    dialogStub.open.mockReturnValue({ closed: of('confirmed') });
 
     resetToEnvironmentButton(fixture)?.click();
     fixture.detectChanges();
@@ -547,7 +547,7 @@ describe('MailSectionComponent', () => {
     const fixture = mount(
       state({ host: 'smtp.example.com', hasSavedConfig: true, envFallbackConfigured: true }),
     );
-    dialogStub.open.mockReturnValue({ closed: of(false) });
+    dialogStub.open.mockReturnValue({ closed: of('cancelled') });
     const resetSpy = jest.spyOn(fixture.componentInstance.svc, 'reset');
 
     resetToEnvironmentButton(fixture)?.click();

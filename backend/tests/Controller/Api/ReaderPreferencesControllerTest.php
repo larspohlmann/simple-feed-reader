@@ -21,6 +21,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         'handedness' => 'right',
         'readingWidth' => 'standard',
         'trendingEnabled' => true,
+        'confirmMarkRead' => true,
     ];
 
     private function patchScope(KernelBrowser $client, string $body): void
@@ -68,6 +69,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
             'handedness' => $preferences['handedness'],
             'readingWidth' => $preferences['readingWidth'],
             'trendingEnabled' => $preferences['trendingEnabled'],
+            'confirmMarkRead' => $preferences['confirmMarkRead'],
         ];
     }
 
@@ -90,6 +92,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
                 'readingWidth' => 'standard',
                 'passkeyOfferAnswered' => false,
                 'trendingEnabled' => true,
+                'confirmMarkRead' => true,
                 'feedDirectoryScope' => ['countries' => [], 'languages' => []],
                 'sharing' => ['enabled' => true, 'hiddenTargets' => [], 'rememberShares' => true],
                 'digest' => [
@@ -120,6 +123,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
         yield 'handedness' => ['handedness', 'left'];
         yield 'reading width' => ['readingWidth', 'full'];
         yield 'trending' => ['trendingEnabled', false];
+        yield 'mark-read confirmation' => ['confirmMarkRead', false];
     }
 
     #[DataProvider('readingSettingChangedAlone')]
@@ -183,6 +187,7 @@ final class ReaderPreferencesControllerTest extends ApiTestCase
     {
         yield 'a string for scrape fallback' => ['{"scrapeFallbackEnabled":"yes"}'];
         yield 'a string for trending' => ['{"trendingEnabled":"false"}'];
+        yield 'a string for mark-read confirmation' => ['{"confirmMarkRead":"false"}'];
         yield 'an unknown magazine style' => ['{"magazineStyle":"cards"}'];
         yield 'an unknown sidebar style' => ['{"sidebarStyle":"cards"}'];
         yield 'an unknown theme' => ['{"theme":"sepia"}'];

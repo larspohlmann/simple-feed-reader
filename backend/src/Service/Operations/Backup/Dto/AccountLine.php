@@ -84,6 +84,7 @@ final readonly class AccountLine
             'hiddenShareTargets' => $this->hiddenShareTargets,
             'rememberShares' => $this->rememberShares,
             'trendingEnabled' => $this->reading->trendingEnabled,
+            'confirmMarkRead' => $this->reading->confirmMarkRead,
             'feedDirectoryScope' => [
                 'countries' => $this->feedDirectoryScope->countries,
                 'languages' => $this->feedDirectoryScope->languages,

@@ -116,6 +116,7 @@ export const ACCOUNT_PREFERENCES = {
   handedness: 'right',
   readingWidth: 'standard',
   trendingEnabled: true,
+  confirmMarkRead: true,
 };
 
 /** What a stubbed profile changes beyond its preferences, and the promise its answer waits for. */
