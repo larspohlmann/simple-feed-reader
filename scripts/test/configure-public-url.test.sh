@@ -93,6 +93,7 @@ assert_told() {
 configure_fresh 1 localhost 80
 assert_env PUBLIC_URL 'http://localhost'
 assert_env WEB_HTTP_PORT 80
+assert_env WEB_BIND_ADDRESS ''
 
 configure_fresh 1 reader.example.org 8080
 assert_env PUBLIC_URL 'http://reader.example.org:8080'
@@ -103,6 +104,7 @@ configure_fresh 2 reader.example.org 443
 assert_env PUBLIC_URL 'https://reader.example.org'
 assert_env WEB_TLS_PORT 443
 assert_env WEB_HTTP_PORT 80
+assert_env WEB_BIND_ADDRESS ''
 # The web container reads its mode off these files, so an HTTPS PUBLIC_URL over
 # an empty docker/certs-prod/ serves plain HTTP. Choosing 2 must never leave
 # that unsaid -- it is the whole reason the question exists.
@@ -174,11 +176,17 @@ assert_env WEB_HTTP_PORT 8080
 assert_env WEB_TLS_PORT 8443
 assert_env WEB_BIND_ADDRESS '127.0.0.1'
 
-seed_env 'https://reader.example.org:8443' 80 8443 0.0.0.0
+seed_env 'https://reader.example.org:8443' 80 8443 ''
 queue_answers '' '' ''
 configure_public_url > "${told}" 2>&1
 assert_env PUBLIC_URL 'https://reader.example.org:8443'
 assert_env WEB_TLS_PORT 8443
-assert_env WEB_BIND_ADDRESS '0.0.0.0'
+assert_env WEB_BIND_ADDRESS ''
+
+# An empty bind address is a direct install, not a proxy: the scheme decides.
+seed_env 'https://reader.example.org' 80 443 ''
+[ "$(current_topology)" = tls ] || fail "empty bind address with https read as '$(current_topology)'"
+seed_env 'http://reader.example.org' 3333 443 ''
+[ "$(current_topology)" = http ] || fail "empty bind address with http read as '$(current_topology)'"
 
 printf 'ok: configure_public_url\n'

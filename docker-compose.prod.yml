@@ -182,7 +182,7 @@ services:
       - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "${WEB_BIND_ADDRESS:-0.0.0.0}:${GRAFANA_PORT:-3000}:3000"
+      - "${WEB_BIND_ADDRESS:+${WEB_BIND_ADDRESS}:}${GRAFANA_PORT:-3000}:3000"
 
   # The cache, enabled by REDIS_ENABLED=1 in .env.prod (prod_compose_profiles). Nothing depends
   # on it: the app runs without it. No volume, no published port; it evicts least recently used
@@ -268,9 +268,10 @@ services:
     ports:
       # The only published ports besides Grafana's GRAFANA_PORT -- mysql, php-fpm and the
       # rest stay internal. Behind a local reverse proxy, set WEB_BIND_ADDRESS=127.0.0.1:
-      # it binds these and Grafana's port, so nothing but the proxy can reach them.
-      - "${WEB_BIND_ADDRESS:-0.0.0.0}:${WEB_HTTP_PORT:-80}:80"
-      - "${WEB_BIND_ADDRESS:-0.0.0.0}:${WEB_TLS_PORT:-443}:443"
+      # it binds these and Grafana's port, so nothing but the proxy can reach them. Empty
+      # publishes on every IPv4 and IPv6 interface.
+      - "${WEB_BIND_ADDRESS:+${WEB_BIND_ADDRESS}:}${WEB_HTTP_PORT:-80}:80"
+      - "${WEB_BIND_ADDRESS:+${WEB_BIND_ADDRESS}:}${WEB_TLS_PORT:-443}:443"
     volumes:
       - ./docker/certs-prod:/etc/nginx/certs:ro
     depends_on:
