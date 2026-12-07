@@ -35,7 +35,7 @@ final readonly class EntrySearchController
     {
         $query = $this->requestFactory->fromRequest($request, $user);
         $result = $this->search->search($query);
-        $rows = $this->enricher->enrich($result->rows, $user->requireId());
+        $rows = $this->enricher->enrichContent($result->rows, $user->requireId());
 
         return new JsonResponse($this->searchPage->from($result->withRows($rows), $query->limit));
     }

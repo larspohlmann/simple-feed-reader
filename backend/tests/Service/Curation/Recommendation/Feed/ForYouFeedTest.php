@@ -112,7 +112,7 @@ final class ForYouFeedTest extends DbTestCase
         self::assertSame(['World'], $first['categories']);
     }
 
-    public function testEntrySavedSearchesAreEnrichedOnTheForYouFeed(): void
+    public function testEntrySavedSearchesAreLeftToTheStateCallOnTheForYouFeed(): void
     {
         $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['headline.title' => 'Title g1']);
         self::assertInstanceOf(Entry::class, $entry);
@@ -127,10 +127,7 @@ final class ForYouFeedTest extends DbTestCase
 
         $first = $this->firstEntry();
 
-        self::assertSame(
-            [['id' => $search->requireId(), 'slug' => $search->getSlug(), 'term' => $search->getTerm()]],
-            $first['savedSearches'],
-        );
+        self::assertArrayNotHasKey('savedSearches', $first);
     }
 
     /** @return array<string, mixed> */

@@ -46,18 +46,19 @@ use App\Service\Social\AuthorHandle\AuthorHandles;
  *   publishedAt: string|null,
  *   createdAt: string, subscriptionId: int, source: string, faviconUrl: string|null,
  *   poster: array{name: string, url: string|null, imageUrl: string|null}|null,
- *   isHidden: bool, isFavorite: bool, isKept: bool, isLiked: bool, isShared: bool, isViewed: bool,
+ *   isHidden: bool, isViewed: bool,
  *   shortPlayerUrl: string|null, titleDerived: bool,
  *   share: 'link'|'media'|'quote'|null,
  *   quote: QuoteRow|null,
- *   savedSearches: list<array{id: int, slug: string, term: string}>,
- *   labels: list<array{id: int, name: string, color: ?string, icon: ?string}>, pending: bool,
- *   social: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
- *   myVote: int|null, community: array{name: string, url: string}|null,
+ *   pending: bool, community: array{name: string, url: string}|null,
  *   duplicates: list<array<string, mixed>>,
  *   foldedShares: list<array<string, mixed>>,
  *   discussionUrl: string|null, discussionHomeUrl: string|null, comments: 'auto'|'manual'|null,
- *   score: int|null, commentCount: int|null, likeCount: int|null,
+ *   isFavorite?: bool, isKept?: bool, isLiked?: bool, isShared?: bool,
+ *   savedSearches?: list<array{id: int, slug: string, term: string}>,
+ *   labels?: list<array{id: int, name: string, color: ?string, icon: ?string}>,
+ *   social?: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
+ *   myVote?: int|null, score?: int|null, likeCount?: int|null, commentCount?: int|null,
  * }
  * @phpstan-type EntryStateRow array{
  *   id: int|null, isFavorite: bool, isKept: bool, isLiked: bool, isShared: bool,
@@ -103,7 +104,7 @@ final readonly class EntryJson
             'canonicalItemId' => $entry->getCanonicalItemId(),
             'title' => $entry->getTitle(),
             'url' => $entry->getUrl(),
-        ] + self::buildDiscussionRow($row) + self::buildCountsRow($row) + [
+        ] + self::buildDiscussionRow($row) + [
             'author' => $author->getName(),
             'authorHandle' => $this->authorHandles
                 ->findHandle($entry->getFeed()->getNetwork(), $author->getProfileUrl())
@@ -119,17 +120,9 @@ final readonly class EntryJson
             // The feed is fetch-joined in the row query, so this adds no N+1.
             'faviconUrl' => $row->enrichment->origin->faviconUrl ?? $entry->getFeed()->getFaviconUrl(),
             'isHidden' => $row->marks->isHidden,
-            'isFavorite' => $row->marks->isFavorite,
-            'isKept' => $row->marks->isKept,
-            'isLiked' => $row->marks->isLiked,
-            'isShared' => $row->marks->isShared(),
             'isViewed' => $row->marks->isViewed(),
             'shortPlayerUrl' => $shortPlayerUrl,
             'titleDerived' => $entry->isTitleDerived(),
-            'savedSearches' => $row->enrichment->groupings->savedSearches,
-            'labels' => $row->enrichment->groupings->labels,
-            'social' => self::buildSocialRow($row),
-            'myVote' => $row->enrichment->lemmy?->myVote?->value,
             'community' => self::buildCommunityRow($row),
             'duplicates' => array_map($this->listRow(...), $row->duplicates),
             'foldedShares' => array_map($this->listRow(...), $row->foldedShares),
@@ -196,7 +189,7 @@ final readonly class EntryJson
     {
         $contentHtml = $served->contentHtml;
 
-        return $this->listRow($row) + [
+        return $this->listRow($row) + $this->stateRow($row) + [
             'contentHtml' => $contentHtml === null ? null : $this->servedHtmlSanitizer->sanitize($contentHtml),
             'chapters' => ChaptersJson::from($served->chapters),
             'transcript' => EntryTranscriptJson::from($transcript),

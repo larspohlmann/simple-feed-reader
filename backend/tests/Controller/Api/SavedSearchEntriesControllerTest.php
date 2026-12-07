@@ -13,12 +13,16 @@ use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ReadsEntryStates;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /**
  * The combined saved-search list and its mark-read.
  */
 final class SavedSearchEntriesControllerTest extends ApiTestCase
 {
+    use ReadsEntryStates;
+
     private function seedSubscribedFeed(User $user): Feed
     {
         $entityManager = $this->entityManager();
@@ -150,9 +154,10 @@ final class SavedSearchEntriesControllerTest extends ApiTestCase
         self::assertIsArray($body['entries']);
         $first = $body['entries'][0];
         self::assertIsArray($first);
+        self::assertIsInt($first['id']);
         self::assertSame(
             [['id' => $search->getId(), 'slug' => $search->getSlug(), 'term' => $search->getTerm()]],
-            $first['savedSearches'],
+            $this->fetchEntryStates($client, $headers, [$first['id']])[$first['id']]['savedSearches'],
         );
     }
 
@@ -206,40 +211,55 @@ final class SavedSearchEntriesControllerTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $body = $this->payload($client);
         self::assertIsArray($body['entries']);
-        self::assertSame([$climateSearch->getId()], $this->savedSearchIdsByTitle($body, 'Climate report'));
-        self::assertSame([$rocketSearch->getId()], $this->savedSearchIdsByTitle($body, 'Rocket launch'));
+        self::assertSame(
+            [$climateSearch->getId()],
+            $this->savedSearchIdsOf($client, $headers, $this->entryIdByTitle($body, 'Climate report')),
+        );
+        self::assertSame(
+            [$rocketSearch->getId()],
+            $this->savedSearchIdsOf($client, $headers, $this->entryIdByTitle($body, 'Rocket launch')),
+        );
         // Matches both searches: they must both be listed, newest-saved first
         // (findForUser's stable id-DESC order — not the sidebar's unread-first
         // re-ranking), proving the pill order follows that order and not insertion.
         self::assertSame(
             [$rocketSearch->getId(), $climateSearch->getId()],
-            $this->savedSearchIdsByTitle($body, 'Climate rocket'),
+            $this->savedSearchIdsOf($client, $headers, $this->entryIdByTitle($body, 'Climate rocket')),
         );
     }
 
-    /**
-     * @param array<string, mixed> $body
-     *
-     * @return list<int>
-     */
-    private function savedSearchIdsByTitle(array $body, string $title): array
+    /** @param array<string, mixed> $body */
+    private function entryIdByTitle(array $body, string $title): int
     {
         self::assertIsArray($body['entries']);
         foreach ($body['entries'] as $entry) {
             self::assertIsArray($entry);
             if ($entry['title'] === $title) {
-                self::assertIsArray($entry['savedSearches']);
+                self::assertIsInt($entry['id']);
 
-                return array_values(array_map(static function (mixed $savedSearch): int {
-                    self::assertIsArray($savedSearch);
-                    self::assertIsInt($savedSearch['id']);
-
-                    return $savedSearch['id'];
-                }, $entry['savedSearches']));
+                return $entry['id'];
             }
         }
 
         self::fail(\sprintf('No entry titled "%s" in the response.', $title));
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return list<int>
+     */
+    private function savedSearchIdsOf(KernelBrowser $client, array $headers, int $entryId): array
+    {
+        $savedSearches = $this->fetchEntryStates($client, $headers, [$entryId])[$entryId]['savedSearches'];
+        self::assertIsArray($savedSearches);
+
+        return array_values(array_map(static function (mixed $savedSearch): int {
+            self::assertIsArray($savedSearch);
+            self::assertIsInt($savedSearch['id']);
+
+            return $savedSearch['id'];
+        }, $savedSearches));
     }
 
     public function testUnreadFlagNarrowsTheList(): void

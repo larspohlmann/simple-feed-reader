@@ -47,7 +47,7 @@ final readonly class ForYouFeed
      */
     private function enrichedRows(array $rows, int $userId): array
     {
-        $entryRows = $this->enricher->enrich(
+        $entryRows = $this->enricher->enrichContent(
             array_map(static fn (RecommendationFeedRow $row): EntryListRow => $row->row, $rows),
             $userId,
         );

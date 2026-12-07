@@ -45,7 +45,7 @@ final readonly class TrendingStoryEntriesController
             page: $page->toListPage(),
         );
         $result = $this->entries->list($query);
-        $rows = $this->enricher->enrich($result->rows, $userId);
+        $rows = $this->enricher->enrichContent($result->rows, $userId);
 
         return new JsonResponse($this->storyPage->from($result->withRows($rows), $query->page->limit));
     }

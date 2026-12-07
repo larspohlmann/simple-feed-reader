@@ -46,23 +46,43 @@ final readonly class EntryListRowEnricher
      */
     public function enrich(array $rows, int $userId): array
     {
-        $enrichments = $this->enrichmentsByEntryId($rows, $userId);
+        $entryIds = array_keys(self::entriesById($rows));
+        $enrichments = $this->enrichmentsByEntryId(
+            $rows,
+            $userId,
+            $this->memberships->savedSearchesByEntry($userId, $entryIds),
+            $this->entryLabels->findLabelsByEntryIds($userId, $entryIds),
+        );
+
+        return array_map(static fn (EntryListRow $row): EntryListRow => $row->enrichedFrom($enrichments), $rows);
+    }
+
+    /**
+     * The same as enrich() without the saved-search and label lookups, which only the per-user state carries.
+     *
+     * @param list<EntryListRow> $rows
+     *
+     * @return list<EntryListRow>
+     */
+    public function enrichContent(array $rows, int $userId): array
+    {
+        $enrichments = $this->enrichmentsByEntryId($rows, $userId, [], []);
 
         return array_map(static fn (EntryListRow $row): EntryListRow => $row->enrichedFrom($enrichments), $rows);
     }
 
     /**
      * @param list<EntryListRow> $rows
+     * @param array<int, list<array{id: int, slug: string, term: string}>> $savedSearches
+     * @param array<int, list<array{id: int, name: string, color: ?string, icon: ?string}>> $labels
      *
      * @return array<int, EntryListRowEnrichment>
      */
-    private function enrichmentsByEntryId(array $rows, int $userId): array
+    private function enrichmentsByEntryId(array $rows, int $userId, array $savedSearches, array $labels): array
     {
         $entries = self::entriesById($rows);
         $entryIds = array_keys($entries);
         $categories = $this->categories->labelsByEntryIds($entryIds);
-        $savedSearches = $this->memberships->savedSearchesByEntry($userId, $entryIds);
-        $labels = $this->entryLabels->findLabelsByEntryIds($userId, $entryIds);
         $linkCards = $this->linkCards->contentsByEntryIds($entryIds);
         $threads = $this->threadChains->findChainsByRootIds(self::collectSelfRepliedIds($entries));
         $pendingIds = array_flip($this->shareEnrichments->findPendingEntryIds(self::collectTopLevelEntryIds($rows)));

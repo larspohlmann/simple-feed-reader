@@ -14,6 +14,7 @@ use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ReadsEntryStates;
 use App\Tests\Support\TrendingFixtures;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\Clock\MockClock;
@@ -21,6 +22,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class TrendingStoryEntriesControllerTest extends ApiTestCase
 {
+    use ReadsEntryStates;
+
     private const string ARTICLE = 'https://news.example/article';
 
     private KernelBrowser $client;
@@ -604,7 +607,14 @@ final class TrendingStoryEntriesControllerTest extends ApiTestCase
 
         $entries = $this->entries($this->page($story));
 
-        self::assertSame([true, false], array_column($entries, 'isFavorite'));
+        $entryIds = array_map(static function (mixed $entry): int {
+            self::assertArrayNotHasKey('isFavorite', $entry);
+            self::assertIsInt($entry['id']);
+
+            return $entry['id'];
+        }, $entries);
+        $states = $this->fetchEntryStates($this->client, [], $entryIds);
+        self::assertSame([true, false], array_column($states, 'isFavorite'));
         self::assertSame([[], ['https://news.example/card']], array_map(
             static fn (mixed $cards): array => \is_array($cards) ? array_column($cards, 'url') : [],
             array_column($entries, 'linkCards'),

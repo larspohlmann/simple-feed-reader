@@ -11,6 +11,7 @@ use App\Service\Outbound\Fetch\Model\FetchResponseModel;
 use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\PrivateFeedsWiring;
+use App\Tests\Support\ReadsEntryStates;
 use App\Tests\Support\RefreshRunners;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SocialAccounts;
@@ -23,6 +24,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 /** A Lemmy timeline read by a refresh round, then listed: its posts are Lemmy threads the reader votes on. */
 final class EntryLemmyTimelineTest extends ApiTestCase
 {
+    use ReadsEntryStates;
+
     private const string SUBSCRIBED
         = 'GET https://lemmy.example/api/v3/post/list?type_=Subscribed&sort=New&limit=50';
     private const string POST_LIST = __DIR__ . '/../../Fixtures/lemmy/post-list.json';
@@ -53,25 +56,27 @@ final class EntryLemmyTimelineTest extends ApiTestCase
         $entries = $this->payload($client)['entries'];
         self::assertIsArray($entries);
         self::assertCount(3, $entries);
+        $entryIds = [];
         foreach ($entries as $entry) {
             self::assertIsArray($entry);
-            self::assertNotNull($entry['myVote']);
-            self::assertNull($entry['social']);
             self::assertSame(['name' => 'rss', 'url' => 'https://feddit.example/c/rss'], $entry['community']);
-            self::assertIsInt($entry['score']);
+            self::assertIsInt($entry['id']);
+            $entryIds[] = $entry['id'];
         }
-        $first = $entries[0];
-        self::assertIsArray($first);
-
-        $firstId = $first['id'];
-        self::assertIsInt($firstId);
+        $states = $this->fetchEntryStates($client, [], $entryIds);
+        foreach ($states as $state) {
+            self::assertNotNull($state['myVote']);
+            self::assertNull($state['social']);
+            self::assertIsInt($state['score']);
+        }
+        $firstId = $entryIds[0];
 
         $client->request('GET', '/api/entries/' . $firstId);
 
         $detail = $this->payload($client)['entry'];
         self::assertIsArray($detail);
         self::assertSame(['name' => 'rss', 'url' => 'https://feddit.example/c/rss'], $detail['community']);
-        self::assertSame($first['score'], $detail['score']);
+        self::assertSame($states[$firstId]['score'], $detail['score']);
     }
 
     private static function homepage(): StubFeedFetcher

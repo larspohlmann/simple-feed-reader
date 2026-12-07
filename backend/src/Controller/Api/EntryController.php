@@ -106,14 +106,14 @@ final readonly class EntryController
                 ? null
                 : $this->mutedTerms->requireOneForUser($userId, $mutedList->mutedTerm);
             $query = $query->withMutedTerm($mutedTerm?->requireId());
-            $rows = $this->enricher->enrich($this->entryList->listMutedForUser($query), $userId);
+            $rows = $this->enricher->enrichContent($this->entryList->listMutedForUser($query), $userId);
             $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));
             $page = $this->entryPage->fromMuted($rows, $reasons, $query->limit, $sort);
 
             return new JsonResponse($this->entryPage->withMutedTerm($page, $mutedTerm));
         }
 
-        $rows = $this->enricher->enrich($this->entryList->listForUser($query), $userId);
+        $rows = $this->enricher->enrichContent($this->entryList->listForUser($query), $userId);
 
         return new JsonResponse($this->entryPage->from($rows, $query->limit, $sort));
     }

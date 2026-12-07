@@ -43,6 +43,10 @@ final class EntryJsonTest extends TestCase
     use AssignsEntityIds;
 
     private const string LEMMY_POST = 'https://lemmy.world/post/9';
+    private const array STATE_KEYS = [
+        'isFavorite', 'isKept', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social', 'myVote',
+        'score', 'likeCount', 'commentCount',
+    ];
     private const string HOME_POST = 'https://home.example/post/42';
 
     public function testEmitsMediaAndAttachmentsAsStructuredArrays(): void
@@ -390,13 +394,19 @@ final class EntryJsonTest extends TestCase
             ),
             $copies,
         );
+        [$firstState, $secondState] = array_map(
+            fn (Entry $copy): array => JsonMappers::entryJson()->stateRow(
+                $this->row($copy, new EntryListRowEnrichment(lemmy: $lemmy)),
+            ),
+            $copies,
+        );
 
         self::assertSame(41, $first['canonicalItemId']);
         self::assertSame($first['canonicalItemId'], $second['canonicalItemId']);
-        self::assertSame(5, $first['commentCount']);
-        self::assertSame($first['commentCount'], $second['commentCount']);
-        self::assertSame($first['myVote'], $second['myVote']);
-        self::assertSame($first['score'], $second['score']);
+        self::assertSame(5, $firstState['commentCount']);
+        self::assertSame($firstState['commentCount'], $secondState['commentCount']);
+        self::assertSame($firstState['myVote'], $secondState['myVote']);
+        self::assertSame($firstState['score'], $secondState['score']);
     }
 
     public function testAPostsLikeCountIsEmitted(): void
@@ -412,7 +422,7 @@ final class EntryJsonTest extends TestCase
         }
 
         [$first, $second] = array_map(
-            fn (Entry $copy): array => JsonMappers::entryJson()->listRow($this->row($copy)),
+            fn (Entry $copy): array => JsonMappers::entryJson()->stateRow($this->row($copy)),
             $copies,
         );
 
@@ -428,6 +438,32 @@ final class EntryJsonTest extends TestCase
         self::assertNull($json['canonicalItemId']);
     }
 
+    public function testListRowCarriesNoStateKey(): void
+    {
+        $row = $this->row($this->entryTitled('Article'))
+            ->withDuplicates([$this->row($this->entryTitled('Copy'))])
+            ->withFoldedShares([$this->row($this->entryTitled('Post'))]);
+
+        $json = JsonMappers::entryJson()->listRow($row);
+
+        self::assertSame([], array_intersect_key($json, array_flip(self::STATE_KEYS)));
+        self::assertSame([], array_intersect_key($json['duplicates'][0], array_flip(self::STATE_KEYS)));
+        self::assertSame([], array_intersect_key($json['foldedShares'][0], array_flip(self::STATE_KEYS)));
+        self::assertArrayHasKey('isHidden', $json);
+        self::assertArrayHasKey('isViewed', $json);
+    }
+
+    public function testDetailStillCarriesTheState(): void
+    {
+        $json = JsonMappers::entryJson()->detail(
+            $this->row($this->entryTitled('Article')),
+            new ServedChaptersModel([], null),
+            null,
+        );
+
+        self::assertSame([], array_diff(self::STATE_KEYS, array_keys($json)));
+    }
+
     public function testStateRowCarriesExactlyTheStateKeys(): void
     {
         $keys = array_keys(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Article'))));
@@ -440,7 +476,7 @@ final class EntryJsonTest extends TestCase
 
     public function testAnEntryWithoutASocialStateSaysSo(): void
     {
-        self::assertNull(JsonMappers::entryJson()->listRow($this->row($this->entryTitled('Article')))['social']);
+        self::assertNull(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Article')))['social']);
     }
 
     public function testASocialPostCarriesItsNetworkWhetherTheUserLikedItAndWhetherTheyCan(): void
@@ -452,7 +488,7 @@ final class EntryJsonTest extends TestCase
 
         self::assertSame(
             ['network' => 'bluesky', 'isLiked' => true, 'canLike' => true, 'isOwn' => false],
-            JsonMappers::entryJson()->detail($row, new ServedChaptersModel([], null), null)['social'],
+            JsonMappers::entryJson()->stateRow($row)['social'],
         );
     }
 
@@ -461,7 +497,7 @@ final class EntryJsonTest extends TestCase
         $lemmy = new EntryListRowLemmy(null, null, VoteScore::Down);
         $row = $this->row($this->entryTitled('Post'), new EntryListRowEnrichment(lemmy: $lemmy));
 
-        self::assertSame(-1, JsonMappers::entryJson()->listRow($row)['myVote']);
+        self::assertSame(-1, JsonMappers::entryJson()->stateRow($row)['myVote']);
     }
 
     public function testALemmyPostNamesItsCommunity(): void
@@ -469,9 +505,10 @@ final class EntryJsonTest extends TestCase
         $row = $this->lemmyRow();
 
         $json = JsonMappers::entryJson()->listRow($row);
+        $state = JsonMappers::entryJson()->stateRow($row);
 
         self::assertSame(['name' => 'technology', 'url' => 'https://lemmy.world/c/technology'], $json['community']);
-        self::assertSame(5, $json['score']);
+        self::assertSame(5, $state['score']);
     }
 
     public function testAnArticleHasNoCommunity(): void
@@ -479,14 +516,14 @@ final class EntryJsonTest extends TestCase
         $json = JsonMappers::entryJson()->listRow($this->row($this->entryTitled('Article')));
 
         self::assertNull($json['community']);
-        self::assertNull($json['score']);
+        self::assertNull(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Article')))['score']);
     }
 
     public function testAnEntryTheReaderCannotVoteOnSendsNoVote(): void
     {
         $row = $this->row($this->entryTitled('Article'));
 
-        self::assertNull(JsonMappers::entryJson()->listRow($row)['myVote']);
+        self::assertNull(JsonMappers::entryJson()->stateRow($row)['myVote']);
     }
 
     public function testMyOwnPostSaysItIsMine(): void
@@ -498,7 +535,7 @@ final class EntryJsonTest extends TestCase
 
         self::assertSame(
             ['network' => 'bluesky', 'isLiked' => false, 'canLike' => true, 'isOwn' => true],
-            JsonMappers::entryJson()->listRow($row)['social'],
+            JsonMappers::entryJson()->stateRow($row)['social'],
         );
     }
 
@@ -511,7 +548,7 @@ final class EntryJsonTest extends TestCase
 
         self::assertSame(
             ['network' => 'mastodon', 'isLiked' => false, 'canLike' => false, 'isOwn' => false],
-            JsonMappers::entryJson()->listRow($row)['social'],
+            JsonMappers::entryJson()->stateRow($row)['social'],
         );
     }
 
@@ -609,7 +646,7 @@ final class EntryJsonTest extends TestCase
         $entry = $this->entryTitled('Post');
         $entry->selectDiscussionCounts()->recordCounts(DiscussionCounts::fromScoreAndComments(-3, 0));
 
-        $json = JsonMappers::entryJson()->listRow($this->row($entry));
+        $json = JsonMappers::entryJson()->stateRow($this->row($entry));
 
         self::assertNull($json['score']);
         self::assertSame(0, $json['commentCount']);
@@ -617,7 +654,7 @@ final class EntryJsonTest extends TestCase
 
     public function testAPlainEntryHasNoDiscussionCounts(): void
     {
-        $json = JsonMappers::entryJson()->listRow($this->row($this->entryTitled('Article')));
+        $json = JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Article')));
 
         self::assertNull($json['score']);
         self::assertNull($json['commentCount']);
@@ -632,7 +669,7 @@ final class EntryJsonTest extends TestCase
         self::assertNull($json['discussionUrl']);
     }
 
-    public function testListRowCarriesTheLocalLike(): void
+    public function testStateRowCarriesTheLocalLike(): void
     {
         $liked = new EntryListRow(
             $this->entryTitled('Liked'),
@@ -648,8 +685,8 @@ final class EntryJsonTest extends TestCase
             null,
         );
 
-        self::assertTrue(JsonMappers::entryJson()->listRow($liked)['isLiked']);
-        self::assertFalse(JsonMappers::entryJson()->listRow($this->row($this->entryTitled('Plain')))['isLiked']);
+        self::assertTrue(JsonMappers::entryJson()->stateRow($liked)['isLiked']);
+        self::assertFalse(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Plain')))['isLiked']);
     }
 
     public function testListRowKeepsItsShapeAndCarriesTheEnrichment(): void
@@ -684,18 +721,19 @@ final class EntryJsonTest extends TestCase
                 'id', 'pending', 'summary', 'excerpt', 'imageUrl', 'imageWidth', 'imageHeight',
                 'imageRenditions', 'media', 'linkCards', 'thread', 'threadLength', 'share', 'quote',
                 'canonicalItemId', 'title', 'url', 'discussionUrl', 'discussionHomeUrl',
-                'comments', 'score', 'commentCount', 'likeCount',
+                'comments',
                 'author', 'authorHandle', 'imageAspectRatio', 'attachments', 'categories', 'publishedAt', 'createdAt',
                 'subscriptionId', 'source', 'poster',
-                'faviconUrl', 'isHidden', 'isFavorite', 'isKept', 'isLiked', 'isShared', 'isViewed',
-                'shortPlayerUrl', 'titleDerived', 'savedSearches', 'labels', 'social', 'myVote', 'community',
+                'faviconUrl', 'isHidden', 'isViewed',
+                'shortPlayerUrl', 'titleDerived', 'community',
                 'duplicates', 'foldedShares',
             ],
             array_keys($json),
         );
         self::assertSame(['Politics'], $json['categories']);
-        self::assertSame([$savedSearch], $json['savedSearches']);
-        self::assertSame([$label], $json['labels']);
+        $state = JsonMappers::entryJson()->stateRow($row);
+        self::assertSame([$savedSearch], $state['savedSearches']);
+        self::assertSame([$label], $state['labels']);
         self::assertSame(['https://i.example/chart'], array_column($json['linkCards'], 'url'));
         self::assertTrue($json['pending']);
     }

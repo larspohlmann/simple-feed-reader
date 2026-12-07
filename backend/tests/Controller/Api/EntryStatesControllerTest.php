@@ -8,7 +8,6 @@ use App\Dto\Entry\EntryStatesRequest;
 use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\Subscription;
-use App\Entity\User;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\NamesLabels;
 use App\Tests\Support\SeedsFeedEntries;
