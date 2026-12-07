@@ -275,7 +275,7 @@ describe('AdminCatalogComponent', () => {
     fixture.componentInstance.confirmDeleteFeed(fixture.componentInstance.feeds()[0]);
     ctrl.expectNone('https://api.test/api/admin/catalog/feeds/10');
 
-    dialogClosed.next(true);
+    dialogClosed.next('confirmed');
     ctrl.expectOne('https://api.test/api/admin/catalog/feeds/10').flush({});
     expect(fixture.componentInstance.feeds().length).toBe(0);
   });
@@ -285,7 +285,7 @@ describe('AdminCatalogComponent', () => {
     fixture.componentInstance.confirmDeleteCategory(fixture.componentInstance.categories()[0]);
     ctrl.expectNone('https://api.test/api/admin/catalog/categories/1');
 
-    dialogClosed.next(true);
+    dialogClosed.next('confirmed');
     ctrl.expectOne('https://api.test/api/admin/catalog/categories/1').flush({});
     expect(fixture.componentInstance.categories().length).toBe(0);
   });

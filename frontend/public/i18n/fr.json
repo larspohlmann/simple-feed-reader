@@ -1133,6 +1133,7 @@
     "cancel": "Annuler",
     "close": "Fermer",
     "typeToConfirm": "Saisissez {{text}} pour confirmer",
+    "dontAskAgain": "Ne plus demander",
     "addFeed": {
       "title": "Ajouter un flux",
       "urlLabel": "URL du flux ou du site",

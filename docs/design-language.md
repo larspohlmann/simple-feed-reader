@@ -865,6 +865,7 @@ from-a-row-menu case routes through this rather than growing its own dialog.
 | `confirmLabel` | `string` (required) | — |
 | `danger` | `boolean` | `false` — weights the confirm button `danger` instead of `primary` |
 | `requireText` | `string` | `undefined` — see below |
+| `offerDontAskAgain` | `boolean` | `false` — adds a "Don't ask again" checkbox; the dialog then closes `ConfirmOutcome` (`cancelled`, `confirmed`, `confirmedForGood`). Use `ConfirmService.askOrStopAsking()` |
 
 ```ts
 const ref = this.dialog.open<boolean>(ConfirmDialogComponent, {

@@ -1133,6 +1133,7 @@
     "cancel": "Abbrechen",
     "close": "Schließen",
     "typeToConfirm": "Tippe {{text}}, um zu bestätigen",
+    "dontAskAgain": "Nicht mehr fragen",
     "addFeed": {
       "title": "Feed hinzufügen",
       "urlLabel": "Feed- oder Seiten-URL",

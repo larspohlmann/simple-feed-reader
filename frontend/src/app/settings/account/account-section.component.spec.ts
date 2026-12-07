@@ -111,7 +111,7 @@ describe('AccountSectionComponent', () => {
 
   it('deletes the account and logs out once confirmed', () => {
     const fixture = mount(user);
-    dialogStub.open.mockReturnValue({ closed: of(true) });
+    dialogStub.open.mockReturnValue({ closed: of('confirmed') });
 
     fixture.componentInstance.confirmThenDelete();
 
@@ -125,7 +125,7 @@ describe('AccountSectionComponent', () => {
   it("forgets this account's device settings once the delete succeeds", () => {
     const fixture = mount(user);
     localStorage.setItem(`sfr.user.${user.id}.unread-only`, '1');
-    dialogStub.open.mockReturnValue({ closed: of(true) });
+    dialogStub.open.mockReturnValue({ closed: of('confirmed') });
 
     fixture.componentInstance.confirmThenDelete();
     httpMock.expectOne(`${base}/api/me`).flush(null, { status: 204, statusText: 'No Content' });
@@ -135,7 +135,7 @@ describe('AccountSectionComponent', () => {
 
   it('does nothing when the dialog is dismissed', () => {
     const fixture = mount(user);
-    dialogStub.open.mockReturnValue({ closed: of(false) });
+    dialogStub.open.mockReturnValue({ closed: of('cancelled') });
 
     fixture.componentInstance.confirmThenDelete();
 
@@ -145,7 +145,7 @@ describe('AccountSectionComponent', () => {
 
   it('passes the account email as the required confirmation text', () => {
     const fixture = mount(user);
-    dialogStub.open.mockReturnValue({ closed: of(false) });
+    dialogStub.open.mockReturnValue({ closed: of('cancelled') });
 
     fixture.componentInstance.confirmThenDelete();
     httpMock.expectNone(`${base}/api/me`);
@@ -160,7 +160,7 @@ describe('AccountSectionComponent', () => {
   it('shows the problem detail in an error banner when the delete request fails', () => {
     const fixture = mount(user);
     localStorage.setItem(`sfr.user.${user.id}.unread-only`, '1');
-    dialogStub.open.mockReturnValue({ closed: of(true) });
+    dialogStub.open.mockReturnValue({ closed: of('confirmed') });
 
     fixture.componentInstance.confirmThenDelete();
 
@@ -187,7 +187,7 @@ describe('AccountSectionComponent', () => {
 
   it('falls back to the problem title when the response has no detail', () => {
     const fixture = mount(user);
-    dialogStub.open.mockReturnValue({ closed: of(true) });
+    dialogStub.open.mockReturnValue({ closed: of('confirmed') });
 
     fixture.componentInstance.confirmThenDelete();
 

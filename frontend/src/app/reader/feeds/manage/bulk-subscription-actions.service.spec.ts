@@ -35,7 +35,7 @@ describe('BulkSubscriptionActions', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  function setup(options: { confirmAnswer?: boolean } = {}) {
+  function setup(options: { confirmAnswer?: 'confirmed' | 'cancelled' } = {}) {
     const closed = new ReplaySubject<unknown>(1);
     const dialogOpen = jest.fn<
       { closed: ReplaySubject<unknown> },
@@ -218,7 +218,7 @@ describe('BulkSubscriptionActions', () => {
   });
 
   it('writes nothing when the confirmation is dismissed', () => {
-    const { actions, http } = setup({ confirmAnswer: false });
+    const { actions, http } = setup({ confirmAnswer: 'cancelled' });
     let outcome: boolean | undefined;
 
     actions.bulkUnsubscribe(subscriptions(2)).subscribe((ok) => (outcome = ok));
@@ -228,7 +228,9 @@ describe('BulkSubscriptionActions', () => {
   });
 
   it('unsubscribes and reloads after a confirmed bulk unsubscribe', () => {
-    const { actions, http, reloadSubscriptions, reloadLabels } = setup({ confirmAnswer: true });
+    const { actions, http, reloadSubscriptions, reloadLabels } = setup({
+      confirmAnswer: 'confirmed',
+    });
 
     actions.bulkUnsubscribe(subscriptions(2)).subscribe();
     const testRequest = http.expectOne(`${BASE}/api/subscriptions/bulk-unsubscribe`);

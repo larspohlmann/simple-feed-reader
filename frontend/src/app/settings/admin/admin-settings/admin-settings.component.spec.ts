@@ -500,7 +500,7 @@ describe('AdminSettingsComponent', () => {
     });
 
     it('opens a confirm dialog quoting the invalidated count on a 409, and resends only on confirmation', () => {
-      dialogStub.open.mockReturnValue({ closed: of(true) });
+      dialogStub.open.mockReturnValue({ closed: of('confirmed') });
       const fixture = mount();
       flushInitial(fixture);
 
@@ -550,7 +550,7 @@ describe('AdminSettingsComponent', () => {
     });
 
     it('sends nothing when the invalidation confirmation is dismissed', () => {
-      dialogStub.open.mockReturnValue({ closed: of(false) });
+      dialogStub.open.mockReturnValue({ closed: of('cancelled') });
       const fixture = mount();
       flushInitial(fixture);
 

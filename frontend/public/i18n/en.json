@@ -1133,6 +1133,7 @@
     "cancel": "Cancel",
     "close": "Close",
     "typeToConfirm": "Type {{text}} to confirm",
+    "dontAskAgain": "Don't ask again",
     "addFeed": {
       "title": "Add a feed",
       "urlLabel": "Feed or site URL",

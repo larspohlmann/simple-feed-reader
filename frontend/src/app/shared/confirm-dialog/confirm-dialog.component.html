@@ -1,6 +1,17 @@
 <app-overlay-panel [heading]="data.title" cdkTrapFocus>
   <p class="msg">{{ data.message }}</p>
 
+  @if (data.offerDontAskAgain) {
+    <label class="dont-ask">
+      <input
+        type="checkbox"
+        [checked]="dontAskAgain()"
+        (change)="dontAskAgain.set($any($event.target).checked)"
+      />
+      {{ 'dialog.dontAskAgain' | transloco }}
+    </label>
+  }
+
   @if (data.requireText) {
     <label class="confirm-field">
       <span class="confirm-field__label">
@@ -18,7 +29,7 @@
     </label>
   }
 
-  <app-button footer (click)="ref.close(false)">
+  <app-button footer (click)="ref.close('cancelled')">
     {{ 'dialog.cancel' | transloco }}
   </app-button>
   <app-button
@@ -27,7 +38,7 @@
     data-testid="confirm"
     [disabled]="!canConfirm()"
     [variant]="data.danger ? 'danger' : 'primary'"
-    (click)="ref.close(true)"
+    (click)="confirm()"
   >
     {{ data.confirmLabel }}
   </app-button>
