@@ -95,13 +95,13 @@ final class ListPagePatchTest extends TestCase
 
     public function testEncodesWithJsonResponsesDefaultFlags(): void
     {
-        $page = '{"entries":[{"id":1,"isHidden":false,"isViewed":false,"title":"<a href=\"x\">&\'","duplicates":[],'
+        $page = '{"entries":[{"id":1,"isHidden":false,"isViewed":false,"title":"<a href=\"https://example.test/\">&\'","duplicates":[],'
             . '"foldedShares":[]}],"nextCursor":null}';
 
         $patched = ListPagePatch::withReadStates($page, [1 => new ReadStateModel(true, null)], false);
 
         self::assertNotNull($patched);
-        self::assertStringContainsString('\\u003Ca href=\\u0022x\\u0022\\u003E\\u0026\\u0027', $patched);
+        self::assertStringContainsString('\\u003Ca href=\\u0022https:\\/\\/example.test\\/\\u0022\\u003E\\u0026\\u0027', $patched);
     }
 
     /**
