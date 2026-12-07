@@ -36,7 +36,7 @@ final class ShareAttribution
         }
         $sharer = null === $profileUrl ? HtmlEscape::text($name) : HtmlAnchor::to($profileUrl, $name);
 
-        return '<p>' . HtmlEscape::text($lead) . ' ' . $sharer . '</p>';
+        return '<p>' . $lead . ' ' . $sharer . '</p>';
     }
 
     private function __construct()
