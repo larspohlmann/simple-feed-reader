@@ -907,6 +907,13 @@ carry_over_renamed_env_vars() {
   carry_over_renamed_env MAILER_DSN MAILER_FALLBACK_DSN
 }
 
+carry_over_ipv4_only_bind_address() {
+  if [ "$(env_prod_get WEB_BIND_ADDRESS)" = '0.0.0.0' ]; then
+    env_prod_set WEB_BIND_ADDRESS ''
+    say 'WEB_BIND_ADDRESS was 0.0.0.0: the web ports now publish on IPv6 as well as IPv4.'
+  fi
+}
+
 # Generate MEILISEARCH_KEY when it is still empty, never regenerate one that
 # exists -- the same rule as ensure_ai_key_secret above, for the same reason
 # (rotating it would make Meilisearch reject the app's own requests). Unlike
@@ -1410,7 +1417,7 @@ apply_direct_origin() {
   else
     env_prod_set WEB_HTTP_PORT "${port}"
   fi
-  env_prod_set WEB_BIND_ADDRESS '0.0.0.0'
+  env_prod_set WEB_BIND_ADDRESS ''
   say "The app will serve on port ${port}."
 }
 
@@ -1434,7 +1441,7 @@ apply_proxy_origin() {
   say 'Point the proxy at it. A Caddyfile needs two lines:'
   # Printed bare, without the say() prefix: this is a snippet to copy.
   printf '\n    %s {\n        reverse_proxy 127.0.0.1:%s\n    }\n\n' "${hostname}" "${port}"
-  say 'Runs the proxy on another machine? Set WEB_BIND_ADDRESS=0.0.0.0 in .env.prod.'
+  say 'Runs the proxy on another machine? Set WEB_BIND_ADDRESS empty in .env.prod.'
 }
 
 # --- the certificate for choice 2 -------------------------------------------

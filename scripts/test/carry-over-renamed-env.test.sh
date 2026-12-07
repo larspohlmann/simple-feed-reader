@@ -43,4 +43,21 @@ carry_over_renamed_env_vars
 [ -z "$(env_prod_get INSTANCE_SECRET_KEY)" ] || fail 'INSTANCE_SECRET_KEY appeared from nowhere'
 [ -z "$(env_prod_get MAILER_FALLBACK_DSN)" ] || fail 'MAILER_FALLBACK_DSN appeared from nowhere'
 
+# --- an IPv4-only bind address is carried over to empty (#2783) ---------------
+printf 'WEB_BIND_ADDRESS=0.0.0.0\n' > "${ENV_PROD_FILE}"
+told=$(carry_over_ipv4_only_bind_address)
+case "${told}" in *'IPv6 as well as IPv4'*) ;; *) fail "the rewrite of 0.0.0.0 was not announced: ${told}" ;; esac
+grep -qx 'WEB_BIND_ADDRESS=' "${ENV_PROD_FILE}" || fail "0.0.0.0 was not carried over to empty: $(cat "${ENV_PROD_FILE}")"
+
+for kept in '' 127.0.0.1 192.168.1.10; do
+  printf 'WEB_BIND_ADDRESS=%s\n' "${kept}" > "${ENV_PROD_FILE}"
+  told=$(carry_over_ipv4_only_bind_address)
+  [ -z "${told}" ] || fail "a kept ${kept} printed: ${told}"
+  [ "$(env_prod_get WEB_BIND_ADDRESS)" = "${kept}" ] || fail "WEB_BIND_ADDRESS=${kept} was rewritten to: $(env_prod_get WEB_BIND_ADDRESS)"
+done
+
+printf 'PUBLIC_URL=https://example.test\n' > "${ENV_PROD_FILE}"
+carry_over_ipv4_only_bind_address
+[ "$(grep -c '^WEB_BIND_ADDRESS=' "${ENV_PROD_FILE}" || true)" = 0 ] || fail 'WEB_BIND_ADDRESS appeared from nowhere'
+
 echo 'carry-over-renamed-env: OK'

@@ -56,6 +56,7 @@ fi
 # without a shell round-trip. The summary prints it while no admin exists.
 ensure_admin_setup_secret
 carry_over_renamed_env_vars
+carry_over_ipv4_only_bind_address
 ensure_ai_key_secret
 
 mode=$(prod_web_mode)

@@ -66,7 +66,7 @@ assert_equals 80 "$(env_prod_get WEB_HTTP_PORT)" 'TLS keeps the redirect listene
 
 # An install that already answered keeps its own port, so re-running
 # prod-configure.sh and pressing return changes nothing.
-printf 'PUBLIC_URL=http://reader.example.org:8080\nWEB_HTTP_PORT=8080\nWEB_TLS_PORT=8443\nWEB_BIND_ADDRESS=0.0.0.0\n' > "${ENV_PROD_FILE}"
+printf 'PUBLIC_URL=http://reader.example.org:8080\nWEB_HTTP_PORT=8080\nWEB_TLS_PORT=8443\nWEB_BIND_ADDRESS=\n' > "${ENV_PROD_FILE}"
 assert_equals 8080 "$(default_port_for http)" 'stored port wins for the current topology'
 # ... but not for a topology it was never chosen for.
 assert_equals 3333 "$(default_port_for proxy)" 'stored port is not offered for another topology'
