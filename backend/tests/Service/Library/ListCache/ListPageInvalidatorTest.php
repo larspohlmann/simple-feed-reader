@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\ListCache;
 
 use App\Service\Library\ListCache\ListCacheMarks;
+use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageInvalidator;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ReadStateModel;
+use Symfony\Component\Clock\MockClock;
 
 final class ListPageInvalidatorTest extends RedisListCacheTestCase
 {
@@ -23,12 +25,15 @@ final class ListPageInvalidatorTest extends RedisListCacheTestCase
 
     private ListPageInvalidator $invalidator;
 
+    private ListOpens $opens;
+
     protected function setUp(): void
     {
         $connection = $this->requireConnection();
         $this->store = new ListPageStore($connection);
         $this->marks = new ListCacheMarks($connection);
-        $this->invalidator = new ListPageInvalidator($this->store, $this->marks);
+        $this->opens = new ListOpens($connection, $this->store, new MockClock('2026-12-07T10:00:00Z'));
+        $this->invalidator = new ListPageInvalidator($this->store, $this->opens, $this->marks);
     }
 
     public function testPatchReadStatesRewritesEveryPageAndMarksTheUserDirty(): void
@@ -81,6 +86,19 @@ final class ListPageInvalidatorTest extends RedisListCacheTestCase
         self::assertNull($this->store->findPage(self::USER_ID, self::UNREAD_PAGE));
         self::assertSame($generation + 1, $this->store->readGeneration(self::USER_ID));
         self::assertSame([self::USER_ID], $this->marks->takeDirtyUsers(10));
+    }
+
+    public function testForgetUserDropsTheirPagesAndOpensWithoutMarkingThemDirty(): void
+    {
+        $this->opens->recordOpen(self::USER_ID, 'v=all;s=;t=;g=;n=');
+        $this->savePages([self::ALL_PAGE => self::PAGE]);
+
+        $this->invalidator->forgetUser(self::USER_ID);
+
+        self::assertNull($this->store->findPage(self::USER_ID, self::ALL_PAGE));
+        self::assertSame([], $this->opens->findOpenedViewKeys(self::USER_ID));
+        self::assertSame([], $this->opens->findUsersWithOpens());
+        self::assertSame([], $this->marks->takeDirtyUsers(10));
     }
 
     /**

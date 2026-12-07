@@ -10,11 +10,11 @@ use App\Service\Library\ListCache\Model\ReadStateModel;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
-/** A reader's own successful API write patches their cached list pages when it only reads entries, else evicts them. */
 final readonly class ListCacheInvalidationListener
 {
     public const array NEUTRAL_ROUTES = [
@@ -26,6 +26,8 @@ final readonly class ListCacheInvalidationListener
         'api_entries_complete',
     ];
 
+    public const string WRITING_USER_ID = '_list_cache_writing_user_id';
+
     private const array READ_METHODS = [Request::METHOD_GET, Request::METHOD_HEAD, Request::METHOD_OPTIONS];
     private const array READ_STATE_FIELDS = ['isHidden', 'isViewed'];
 
@@ -33,19 +35,54 @@ final readonly class ListCacheInvalidationListener
     {
     }
 
-    #[AsEventListener(event: KernelEvents::RESPONSE)]
-    public function onResponse(ResponseEvent $event): void
+    // Read before the controller runs: deleting the account nulls the entity's id by the time the response leaves.
+    #[AsEventListener(event: KernelEvents::REQUEST)]
+    public function onRequest(RequestEvent $event): void
     {
-        $user = $this->findWritingUser($event);
-        $route = $event->getRequest()->attributes->get('_route');
-        if ($user === null || \in_array($route, self::NEUTRAL_ROUTES, true)) {
+        $request = $event->getRequest();
+        if (!$event->isMainRequest() || !self::isApiWrite($request)) {
             return;
         }
 
-        $userId = $user->requireId();
-        $states = match ($route) {
-            'api_entries_state' => self::parseEntryState($event->getRequest(), $event->getResponse()),
-            'api_entries_mark_read_batch' => self::parseBatchMarkRead($event->getRequest()),
+        $user = $this->tokens->getToken()?->getUser();
+        $userId = $user instanceof User ? $user->getId() : null;
+        if ($userId !== null) {
+            $request->attributes->set(self::WRITING_USER_ID, $userId);
+        }
+    }
+
+    #[AsEventListener(event: KernelEvents::RESPONSE)]
+    public function onResponse(ResponseEvent $event): void
+    {
+        $request = $event->getRequest();
+        $userId = $request->attributes->get(self::WRITING_USER_ID);
+        $route = $request->attributes->get('_route');
+        $isHandled = $event->isMainRequest()
+            && $event->getResponse()->isSuccessful()
+            && \is_int($userId)
+            && !\in_array($route, self::NEUTRAL_ROUTES, true);
+        if (!$isHandled) {
+            return;
+        }
+
+        match ($route) {
+            'api_me_delete' => $this->invalidator->forgetUser($userId),
+            'api_admin_users_delete' => $this->forgetDeletedUser($userId, $request->attributes->getInt('id')),
+            default => $this->invalidateOwnPages($userId, $request, $event->getResponse()),
+        };
+    }
+
+    private function forgetDeletedUser(int $adminId, int $deletedUserId): void
+    {
+        $this->invalidator->forgetUser($deletedUserId);
+        $this->invalidator->evictUser($adminId);
+    }
+
+    private function invalidateOwnPages(int $userId, Request $request, Response $response): void
+    {
+        $states = match ($request->attributes->get('_route')) {
+            'api_entries_state' => self::parseEntryState($request, $response),
+            'api_entries_mark_read_batch' => self::parseBatchMarkRead($request),
             default => null,
         };
         if ($states === null) {
@@ -57,16 +94,10 @@ final readonly class ListCacheInvalidationListener
         $this->invalidator->patchReadStates($userId, $states);
     }
 
-    private function findWritingUser(ResponseEvent $event): ?User
+    private static function isApiWrite(Request $request): bool
     {
-        $request = $event->getRequest();
-        $isWrite = $event->isMainRequest()
-            && $event->getResponse()->isSuccessful()
-            && !\in_array($request->getMethod(), self::READ_METHODS, true)
+        return !\in_array($request->getMethod(), self::READ_METHODS, true)
             && str_starts_with($request->getPathInfo(), '/api/');
-        $user = $isWrite ? $this->tokens->getToken()?->getUser() : null;
-
-        return $user instanceof User ? $user : null;
     }
 
     /**

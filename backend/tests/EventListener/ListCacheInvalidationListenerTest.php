@@ -6,16 +6,24 @@ namespace App\Tests\EventListener;
 
 use App\Entity\User;
 use App\EventListener\ListCacheInvalidationListener;
+use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\RouterInterface;
 
 final class ListCacheInvalidationListenerTest extends ApiTestCase
 {
     private const string UNREAD_PAGE = 'v=unread;s=;t=;g=;n=|desc';
+    private const int DIRECT_USER_ID = 9001;
+    private const string DIRECT_PAGE = '{"entries":[],"nextCursor":null}';
 
     public function testEveryNeutralRouteExists(): void
     {
@@ -47,6 +55,107 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         $this->sendJson($client, 'POST', '/api/entries/mark-read-batch', ['ids' => [$entryId]]);
         self::assertResponseIsSuccessful();
         self::assertSame($generation + 1, $this->store()->readGeneration($user->requireId()));
+    }
+
+    public function testDeletingTheirAccountForgetsTheReadersPagesAndOpens(): void
+    {
+        [$client, $user] = $this->warmUnreadPage();
+        $userId = $user->requireId();
+
+        $client->request('DELETE', '/api/me');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertNull($this->store()->findPage($userId, self::UNREAD_PAGE));
+        self::assertSame([], $this->opens()->findOpenedViewKeys($userId));
+        self::assertNotContains($userId, $this->opens()->findUsersWithOpens());
+    }
+
+    public function testAnAnonymousWriteChangesNoPage(): void
+    {
+        $this->savePage();
+        $request = self::buildRequest('POST', 'api_entries_mark_read_batch', '{"ids":[5]}');
+
+        $this->listener()->onRequest(
+            new RequestEvent(self::requireKernel(), $request, HttpKernelInterface::MAIN_REQUEST),
+        );
+        $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
+
+        self::assertSame(0, $this->store()->readGeneration(self::DIRECT_USER_ID));
+        self::assertSame(self::DIRECT_PAGE, $this->store()->findPage(self::DIRECT_USER_ID, self::UNREAD_PAGE));
+    }
+
+    public function testASubRequestChangesNoPage(): void
+    {
+        $this->savePage();
+        $request = self::buildRequest('PATCH', 'api_entries_state', '{"isHidden":true}');
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, self::DIRECT_USER_ID);
+
+        $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::SUB_REQUEST));
+
+        self::assertSame(0, $this->store()->readGeneration(self::DIRECT_USER_ID));
+        self::assertSame(self::DIRECT_PAGE, $this->store()->findPage(self::DIRECT_USER_ID, self::UNREAD_PAGE));
+    }
+
+    public function testASuccessfulWriteWithAnUnparseableBodyEvicts(): void
+    {
+        $this->savePage();
+        $request = self::buildRequest('PATCH', 'api_entries_state', '{"isHidden":');
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, self::DIRECT_USER_ID);
+
+        $this->listener()->onResponse(
+            self::buildResponseEvent($request, 'not json', HttpKernelInterface::MAIN_REQUEST),
+        );
+
+        self::assertSame(1, $this->store()->readGeneration(self::DIRECT_USER_ID));
+        self::assertNull($this->store()->findPage(self::DIRECT_USER_ID, self::UNREAD_PAGE));
+    }
+
+    private static function buildRequest(string $method, string $route, string $body): Request
+    {
+        $request = Request::create('/api/entries', $method, content: $body);
+        $request->attributes->set('_route', $route);
+
+        return $request;
+    }
+
+    private static function buildResponseEvent(Request $request, string $body, int $requestType): ResponseEvent
+    {
+        return new ResponseEvent(self::requireKernel(), $request, $requestType, new Response($body));
+    }
+
+    private static function requireKernel(): KernelInterface
+    {
+        self::assertNotNull(self::$kernel);
+
+        return self::$kernel;
+    }
+
+    private function savePage(): void
+    {
+        if ('' === (string) getenv('REDIS_URL')) {
+            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
+        }
+
+        self::bootKernel();
+        self::assertTrue(
+            $this->store()->savePageIfGeneration(self::DIRECT_USER_ID, self::UNREAD_PAGE, self::DIRECT_PAGE, 0),
+        );
+    }
+
+    private function listener(): ListCacheInvalidationListener
+    {
+        $listener = self::getContainer()->get(ListCacheInvalidationListener::class);
+        self::assertInstanceOf(ListCacheInvalidationListener::class, $listener);
+
+        return $listener;
+    }
+
+    private function opens(): ListOpens
+    {
+        $opens = self::getContainer()->get(ListOpens::class);
+        self::assertInstanceOf(ListOpens::class, $opens);
+
+        return $opens;
     }
 
     /**

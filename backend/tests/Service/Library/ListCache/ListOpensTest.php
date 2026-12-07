@@ -69,6 +69,39 @@ final class ListOpensTest extends RedisListCacheTestCase
         self::assertSame(['all'], $opens->findOpenedViewKeys(1));
     }
 
+    public function testOnlyTheNewestOpensAreKeptAndTheOldestViewsLoseTheirPages(): void
+    {
+        $opens = $this->requireOpens();
+        $viewKeys = array_map(static fn (int $index): string => 'view-' . $index, range(1, 45));
+        foreach ($viewKeys as $viewKey) {
+            $this->pages->savePageIfGeneration(1, $viewKey . '|desc', 'page', $this->pages->readGeneration(1));
+        }
+
+        foreach ($viewKeys as $viewKey) {
+            $opens->recordOpen(1, $viewKey);
+            $this->clock->modify('+1 second');
+        }
+
+        self::assertSame(array_slice($viewKeys, 5), $opens->findOpenedViewKeys(1));
+        foreach (array_slice($viewKeys, 0, 5) as $droppedViewKey) {
+            self::assertNull($this->pages->findPage(1, $droppedViewKey . '|desc'), $droppedViewKey);
+        }
+        self::assertSame('page', $this->pages->findPage(1, 'view-6|desc'));
+        self::assertSame(ListOpens::MAX_OPENS_PER_USER, \count($opens->findOpenedViewKeys(1)));
+    }
+
+    public function testForgetUserDropsTheirOpensOnly(): void
+    {
+        $opens = $this->requireOpens();
+        $opens->recordOpen(1, 'all');
+        $opens->recordOpen(2, 'all');
+
+        $opens->forgetUser(1);
+
+        self::assertSame([], $opens->findOpenedViewKeys(1));
+        self::assertSame([2], $opens->findUsersWithOpens());
+    }
+
     public function testUnconfiguredOpensRecordNothing(): void
     {
         $connection = new ListCacheConnection(

@@ -8,11 +8,13 @@ use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Library\ListCache\Model\ReadStateModel;
 use App\Service\Library\ListCache\Support\ListPagePatch;
 
-/** Brings a reader's cached pages in line with a write they made; a dirty mark has the worker rebuild the rest. */
 final readonly class ListPageInvalidator
 {
-    public function __construct(private ListPageStore $pages, private ListCacheMarks $marks)
-    {
+    public function __construct(
+        private ListPageStore $pages,
+        private ListOpens $opens,
+        private ListCacheMarks $marks,
+    ) {
     }
 
     /**
@@ -39,6 +41,16 @@ final readonly class ListPageInvalidator
 
         $this->pages->evictUser($userId);
         $this->marks->markUserDirty($userId);
+    }
+
+    public function forgetUser(int $userId): void
+    {
+        if (!$this->pages->isAvailable()) {
+            return;
+        }
+
+        $this->pages->evictUser($userId);
+        $this->opens->forgetUser($userId);
     }
 
     /**
