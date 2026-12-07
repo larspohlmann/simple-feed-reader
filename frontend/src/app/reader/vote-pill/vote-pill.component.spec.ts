@@ -217,5 +217,18 @@ describe('VotePillComponent', () => {
       expect(host.querySelector('.pill')).not.toBeNull();
       expect(host.querySelector('.pill')?.getAttribute('aria-busy')).toBe('true');
     });
+
+    it('hides a busy pill with no score from assistive tech, as it has no name yet', () => {
+      fixture.componentRef.setInput('busy', true);
+      fixture.componentRef.setInput('score', null);
+      fixture.detectChanges();
+      const pill = (fixture.nativeElement as HTMLElement).querySelector('.pill');
+      expect(pill?.getAttribute('aria-hidden')).toBe('true');
+
+      fixture.componentRef.setInput('score', 3);
+      fixture.detectChanges();
+      expect(pill?.hasAttribute('aria-hidden')).toBe(false);
+      expect(pill?.getAttribute('aria-label')).not.toBeNull();
+    });
   });
 });

@@ -29,6 +29,7 @@
   [class.busy]="busy()"
   [attr.role]="vote === null ? 'img' : 'group'"
   [attr.aria-busy]="voting.pending() !== null || busy() || null"
+  [attr.aria-hidden]="(busy() && score() === null) || null"
   [attr.aria-label]="score() === null ? null : (pointsKey() | transloco: { count: score() })"
 >
   <ng-container

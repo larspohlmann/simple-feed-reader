@@ -16,4 +16,8 @@ button.flag-toggle.on {
 button.flag-toggle.busy {
   opacity: 0.35;
   cursor: default;
+
+  > * {
+    pointer-events: none;
+  }
 }

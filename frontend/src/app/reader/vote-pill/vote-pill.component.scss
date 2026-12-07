@@ -64,6 +64,10 @@ button.arrow:disabled {
 
 .pill.busy {
   opacity: 0.35;
+
+  button.arrow > * {
+    pointer-events: none;
+  }
 }
 
 @media (hover: hover) {
