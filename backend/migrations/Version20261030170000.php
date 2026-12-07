@@ -20,7 +20,10 @@ final class Version20261030170000 extends AbstractMigration
 
     public function up(Schema $schema): void
     {
-        $this->skipIf(!$this->isSqlite(), 'MySQL compares search terms through its utf8mb4_0900_ai_ci collation.');
+        // MySQL compares search terms through its utf8mb4_0900_ai_ci collation. Not skipIf(): a skip is never recorded.
+        if (!$this->isSqlite()) {
+            return;
+        }
         $version = $this->connection->fetchOne('SELECT sqlite_version()');
         $this->abortIf(
             !\is_string($version) || version_compare($version, self::MINIMUM_SQLITE_VERSION, '<'),
@@ -34,7 +37,9 @@ final class Version20261030170000 extends AbstractMigration
 
     public function down(Schema $schema): void
     {
-        $this->skipIf(!$this->isSqlite(), 'MySQL has no search index.');
+        if (!$this->isSqlite()) {
+            return;
+        }
 
         foreach (EntrySearchIndex::uninstall() as $statement) {
             $this->addSql($statement);
