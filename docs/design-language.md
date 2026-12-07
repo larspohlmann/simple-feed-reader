@@ -1694,6 +1694,11 @@ the rows read on the page, on a card and inside an `<app-overlay-panel>` alike
 **Not for:** a non-list fetch — use `<app-spinner>`, which does not pretend to
 know the shape of what is coming.
 
+**Controls whose state loads after the row** (favorite, keep, label, like, vote;
+#2779): dimmed (`opacity: 0.35`, the `.ib:disabled` idiom), `disabled` and
+`aria-busy="true"` until the state lands; no pulse, no pending dots. A toggle takes
+`[appFlagToggleBusy]`, the like and the vote pill take `[busy]`.
+
 ---
 
 ### `<app-avatar>`

@@ -88,6 +88,19 @@ describe('EntryLikeComponent', () => {
     expect(button(element).getAttribute('aria-label')).toBe('Like');
   });
 
+  it('busy disables the like button', () => {
+    const fixture = mount({ social: null, myVote: null });
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(button(element).disabled).toBe(true);
+    expect(button(element).getAttribute('aria-busy')).toBe('true');
+    expect(element.querySelector('app-pending-dots')).toBeNull();
+    button(element).click();
+    expect(actions.like).not.toHaveBeenCalled();
+  });
+
   describe('countSide', () => {
     const host = (fixture: ComponentFixture<EntryLikeComponent>): HTMLElement =>
       fixture.nativeElement as HTMLElement;

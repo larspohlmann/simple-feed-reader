@@ -1,9 +1,15 @@
 @let score = entry().score;
-@let commentBubble = comments();
-@if (score !== null || commentBubble !== null) {
+@let isPillShown = entry().community !== null || score !== null;
+@let commentBubble = entry().stateLoaded ? comments() : null;
+@if (isPillShown || commentBubble !== null) {
   <span class="discussion">
-    @if (score !== null) {
-      <app-vote-pill [score]="score" [myVote]="entry().myVote" [vote]="voteOnEntry" />
+    @if (isPillShown) {
+      <app-vote-pill
+        [score]="score"
+        [myVote]="entry().myVote"
+        [vote]="voteOnEntry"
+        [busy]="!entry().stateLoaded"
+      />
     }
     @if (commentBubble !== null) {
       <span

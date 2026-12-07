@@ -28,6 +28,8 @@ export class EntryLikeComponent {
   readonly entry = input.required<EntryDto>();
   readonly size = input<Extract<IconSize, 'sm' | 'md'>>('sm');
   readonly countSide = input<'start' | 'end'>('end');
+  /** True while the entry's state has not loaded: the like is dimmed and inert, no pending dots. */
+  readonly busy = input(false);
   protected readonly toggle = computed(() => likeToggle(this.entry()));
   protected readonly likeKey = computed(() => {
     const toggle = this.toggle();

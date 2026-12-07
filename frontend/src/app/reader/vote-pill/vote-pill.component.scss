@@ -58,6 +58,14 @@ button.arrow {
   }
 }
 
+button.arrow:disabled {
+  cursor: default;
+}
+
+.pill.busy {
+  opacity: 0.35;
+}
+
 @media (hover: hover) {
   .pill:not(.up, .down) button.arrow:hover {
     color: var(--text-primary);

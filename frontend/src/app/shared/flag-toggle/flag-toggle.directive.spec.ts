@@ -4,10 +4,13 @@ import { FlagToggleDirective } from './flag-toggle.directive';
 
 @Component({
   imports: [FlagToggleDirective],
-  template: `<button type="button" [appFlagToggle]="active()">Keep</button>`,
+  template: `<button type="button" [appFlagToggle]="active()" [appFlagToggleBusy]="busy()">
+    Keep
+  </button>`,
 })
 class Host {
   readonly active = signal(false);
+  readonly busy = signal(false);
 }
 
 describe('FlagToggleDirective', () => {
@@ -35,5 +38,26 @@ describe('FlagToggleDirective', () => {
     fixture.componentInstance.active.set(false);
     fixture.detectChanges();
     expect(button.classList).not.toContain('on');
+  });
+
+  it('is enabled and not busy by default', () => {
+    const { button } = mount();
+    expect(button.disabled).toBe(false);
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+    expect(button.classList).not.toContain('busy');
+  });
+
+  it('disables itself and reports busy while its state is not loaded', () => {
+    const { fixture, button } = mount();
+    fixture.componentInstance.busy.set(true);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.classList).toContain('busy');
+
+    fixture.componentInstance.busy.set(false);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    expect(button.hasAttribute('aria-busy')).toBe(false);
   });
 });

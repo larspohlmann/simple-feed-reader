@@ -12,3 +12,8 @@ button.flag-toggle {
 button.flag-toggle.on {
   color: var(--accent);
 }
+
+button.flag-toggle.busy {
+  opacity: 0.35;
+  cursor: default;
+}

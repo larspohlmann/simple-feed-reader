@@ -31,6 +31,7 @@
     type="button"
     [attr.aria-label]="'reader.keep' | transloco"
     [appFlagToggle]="e.isKept"
+    [appFlagToggleBusy]="!e.stateLoaded"
     (click)="actions.keep(e)"
   >
     <app-icon name="bookmark" size="sm" [fill]="e.isKept" />
@@ -43,6 +44,7 @@
     type="button"
     [attr.aria-label]="'reader.favorite' | transloco"
     [appFlagToggle]="e.isFavorite"
+    [appFlagToggleBusy]="!e.stateLoaded"
     (click)="actions.favorite(e)"
   >
     <app-icon name="star" size="sm" [fill]="e.isFavorite" />
