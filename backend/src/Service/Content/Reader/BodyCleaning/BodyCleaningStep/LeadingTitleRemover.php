@@ -41,16 +41,14 @@ final readonly class LeadingTitleRemover implements BodyCleaningStepInterface
 
     private function removeTitleKeepingMedia(Element $titleBlock): void
     {
-        if ($titleBlock->querySelector(self::MEDIA) === null) {
-            $titleBlock->remove();
-
-            return;
-        }
-
-        foreach (iterator_to_array($titleBlock->childNodes, false) as $child) {
+        foreach ([...$titleBlock->childNodes] as $child) {
             if (!$this->carriesMedia($child)) {
                 $titleBlock->removeChild($child);
             }
+        }
+
+        if (!$titleBlock->hasChildNodes()) {
+            $titleBlock->remove();
         }
     }
 

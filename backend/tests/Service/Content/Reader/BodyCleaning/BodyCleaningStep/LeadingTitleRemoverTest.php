@@ -141,8 +141,8 @@ final class LeadingTitleRemoverTest extends TestCase
 
     public function testKeepsTheImageThatSharesTheTitleParagraph(): void
     {
-        $image = '<a href="https://example.com/comic.jpg"><img src="https://example.com/thumb.jpg"';
-        $content = '<div><p>' . $image . ' alt=""></a><br><b>My Article</b></p><p>Body.</p></div>';
+        $image = '<a href="https://example.com/comic.jpg"><img src="https://example.com/thumb.jpg" alt=""></a>';
+        $content = '<div><p>' . $image . '<br><b>My Article</b></p><p>Body.</p></div>';
 
         $result = $this->removeFrom($content, ['My Article']);
 
