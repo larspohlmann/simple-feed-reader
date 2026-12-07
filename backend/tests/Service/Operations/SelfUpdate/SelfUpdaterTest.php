@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\SelfUpdate;
 
+use App\Service\Operations\Redis\RedisInstallation;
 use App\Service\Operations\SelfUpdate\Exception\NoUpdateAvailableException;
+use App\Service\Operations\SelfUpdate\Exception\RedisAlreadyDecidedException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateInProgressException;
 use App\Service\Operations\SelfUpdate\Exception\UpdaterUnavailableException;
+use App\Service\Operations\SelfUpdate\Model\RedisDecision;
 use App\Service\Operations\SelfUpdate\Model\SelfUpdatePhase;
+use App\Service\Operations\SelfUpdate\Model\UpdateRequestKind;
 use App\Service\Operations\SelfUpdate\Model\UpdateRunModel;
 use App\Service\Operations\SelfUpdate\SelfUpdater;
 use App\Service\Operations\Version\Model\LatestReleaseModel;
@@ -110,7 +114,7 @@ final class SelfUpdaterTest extends TestCase
     {
         $this->expectException(UpdaterUnavailableException::class);
 
-        $this->updater()->request('boss@example.com');
+        $this->updater()->request('boss@example.com', null);
     }
 
     public function testARequestWhileARequestIsPendingIsRefused(): void
@@ -120,7 +124,7 @@ final class SelfUpdaterTest extends TestCase
 
         $this->expectException(UpdateInProgressException::class);
 
-        $this->updater()->request('boss@example.com');
+        $this->updater()->request('boss@example.com', null);
     }
 
     public function testARequestWhileARunIsRunningIsRefused(): void
@@ -131,7 +135,7 @@ final class SelfUpdaterTest extends TestCase
 
         $this->expectException(UpdateInProgressException::class);
 
-        $this->updater()->request('boss@example.com');
+        $this->updater()->request('boss@example.com', null);
     }
 
     public function testARequestWithoutANewerReleaseIsRefused(): void
@@ -141,7 +145,7 @@ final class SelfUpdaterTest extends TestCase
         $this->expectException(NoUpdateAvailableException::class);
 
         $this->updater(new LatestReleaseModel('v1.0.0', 'https://github.test/releases/tag/v1.0.0'))
-            ->request('boss@example.com');
+            ->request('boss@example.com', null);
     }
 
     #[DataProvider('finishedPhases')]
@@ -151,13 +155,86 @@ final class SelfUpdaterTest extends TestCase
         $this->state->pendingRequestId = 'abc';
         $this->state->lastRun = $this->runOf('abc', $finished);
 
-        $this->updater()->request('boss@example.com');
+        $this->updater()->request('boss@example.com', null);
 
         self::assertCount(1, $this->state->savedRequests);
         $request = $this->state->savedRequests[0];
         self::assertSame('boss@example.com', $request->requestedBy);
         self::assertEquals(new \DateTimeImmutable(self::NOW), $request->requestedAt);
         self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $request->id);
+        self::assertSame(UpdateRequestKind::Update, $request->kind);
+        self::assertNull($request->redis);
+    }
+
+    public function testARequestPassesItsRedisDecisionIntoTheSavedModel(): void
+    {
+        $this->state->heartbeat = $this->secondsAgo(10);
+
+        $this->updater()->request('boss@example.com', RedisDecision::Add);
+
+        self::assertSame(RedisDecision::Add, $this->state->savedRequests[0]->redis);
+    }
+
+    public function testAConfigurationRequestIsSavedWithTheDecision(): void
+    {
+        $this->state->heartbeat = $this->secondsAgo(10);
+
+        $this->updater()->requestConfiguration('boss@example.com', RedisDecision::Decline);
+
+        self::assertCount(1, $this->state->savedRequests);
+        $request = $this->state->savedRequests[0];
+        self::assertSame(UpdateRequestKind::Configure, $request->kind);
+        self::assertSame(RedisDecision::Decline, $request->redis);
+        self::assertSame('boss@example.com', $request->requestedBy);
+        self::assertEquals(new \DateTimeImmutable(self::NOW), $request->requestedAt);
+    }
+
+    public function testAConfigurationRequestNeedsNoNewerRelease(): void
+    {
+        $this->state->heartbeat = $this->secondsAgo(10);
+
+        $this->updater(new LatestReleaseModel('v1.0.0', 'https://github.test/releases/tag/v1.0.0'))
+            ->requestConfiguration('boss@example.com', RedisDecision::Add);
+
+        self::assertCount(1, $this->state->savedRequests);
+    }
+
+    public function testAConfigurationRequestWithoutAnUpdaterIsRefused(): void
+    {
+        $this->expectException(UpdaterUnavailableException::class);
+
+        $this->updater()->requestConfiguration('boss@example.com', RedisDecision::Add);
+    }
+
+    public function testAConfigurationRequestWhileARunIsRunningIsRefused(): void
+    {
+        $this->state->heartbeat = $this->secondsAgo(10);
+        $this->state->pendingRequestId = 'abc';
+        $this->state->lastRun = $this->runOf('abc', SelfUpdatePhase::Running);
+
+        $this->expectException(UpdateInProgressException::class);
+
+        $this->updater()->requestConfiguration('boss@example.com', RedisDecision::Add);
+    }
+
+    #[DataProvider('decidedChoices')]
+    public function testAConfigurationRequestAfterRedisWasDecidedIsRefusedAndNotQueued(string $redisEnabled): void
+    {
+        $this->state->heartbeat = $this->secondsAgo(10);
+
+        try {
+            $this->updater(redisEnabled: $redisEnabled)->requestConfiguration('boss@example.com', RedisDecision::Add);
+            self::fail('Expected RedisAlreadyDecidedException.');
+        } catch (RedisAlreadyDecidedException) {
+            self::assertSame([], $this->state->savedRequests);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function decidedChoices(): iterable
+    {
+        yield 'enabled' => ['1'];
+        yield 'declined' => ['0'];
     }
 
     /** @return iterable<string, array{SelfUpdatePhase}> */
@@ -169,11 +246,13 @@ final class SelfUpdaterTest extends TestCase
 
     private function updater(
         LatestReleaseModel $latest = new LatestReleaseModel('v1.1.0', 'https://github.test/releases/tag/v1.1.0'),
+        string $redisEnabled = '',
     ): SelfUpdater {
         return new SelfUpdater(
             $this->state,
             VersionReporters::reporting(new ReleaseVersionModel('v1.0.0', 'abc123', '2026-01-01T00:00:00Z'), $latest),
             new MockClock(self::NOW),
+            new RedisInstallation($redisEnabled),
         );
     }
 

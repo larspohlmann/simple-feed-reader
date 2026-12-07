@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\SelfUpdate;
 
+use App\Service\Operations\Redis\Model\RedisChoice;
+use App\Service\Operations\Redis\RedisInstallation;
 use App\Service\Operations\SelfUpdate\Exception\NoUpdateAvailableException;
+use App\Service\Operations\SelfUpdate\Exception\RedisAlreadyDecidedException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateInProgressException;
 use App\Service\Operations\SelfUpdate\Exception\UpdaterUnavailableException;
+use App\Service\Operations\SelfUpdate\Model\RedisDecision;
 use App\Service\Operations\SelfUpdate\Model\SelfUpdatePhase;
 use App\Service\Operations\SelfUpdate\Model\SelfUpdateStatusModel;
+use App\Service\Operations\SelfUpdate\Model\UpdateRequestKind;
 use App\Service\Operations\SelfUpdate\Model\UpdateRequestModel;
 use App\Service\Operations\SelfUpdate\Model\UpdateRunModel;
 use App\Service\Operations\SelfUpdate\UpdateStateStore\UpdateStateStoreInterface;
@@ -23,6 +28,7 @@ final readonly class SelfUpdater
         private UpdateStateStoreInterface $state,
         private VersionReporter $versions,
         private ClockInterface $clock,
+        private RedisInstallation $redis,
     ) {
     }
 
@@ -36,10 +42,31 @@ final readonly class SelfUpdater
             self::phase($currentRun, $pendingRequestId),
             $currentRun,
             null === $currentRun ? '' : $this->state->logTail(),
+            $this->redis->choice(),
         );
     }
 
-    public function request(string $requestedBy): void
+    public function request(string $requestedBy, ?RedisDecision $redis): void
+    {
+        $this->requireIdleUpdater();
+        if (!$this->versions->report()->updateAvailable) {
+            throw new NoUpdateAvailableException('This install already runs the latest release.');
+        }
+
+        $this->saveRequest($requestedBy, UpdateRequestKind::Update, $redis);
+    }
+
+    public function requestConfiguration(string $requestedBy, RedisDecision $redis): void
+    {
+        $this->requireIdleUpdater();
+        if (RedisChoice::Undecided !== $this->redis->choice()) {
+            throw new RedisAlreadyDecidedException('Redis was already decided for this install.');
+        }
+
+        $this->saveRequest($requestedBy, UpdateRequestKind::Configure, $redis);
+    }
+
+    private function requireIdleUpdater(): void
     {
         if (!$this->updaterPresent()) {
             throw new UpdaterUnavailableException('No updater container is running.');
@@ -48,12 +75,12 @@ final readonly class SelfUpdater
         if (self::phase($this->currentRun($pendingRequestId), $pendingRequestId)->isUnderway()) {
             throw new UpdateInProgressException('An update is already under way.');
         }
-        if (!$this->versions->report()->updateAvailable) {
-            throw new NoUpdateAvailableException('This install already runs the latest release.');
-        }
+    }
 
+    private function saveRequest(string $requestedBy, UpdateRequestKind $kind, ?RedisDecision $redis): void
+    {
         $this->state->saveRequest(
-            new UpdateRequestModel(bin2hex(random_bytes(8)), $requestedBy, $this->clock->now()),
+            new UpdateRequestModel(bin2hex(random_bytes(8)), $requestedBy, $this->clock->now(), $kind, $redis),
         );
     }
 

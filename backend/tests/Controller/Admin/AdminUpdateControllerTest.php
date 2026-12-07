@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Admin;
 
 use App\Controller\Admin\AdminUpdateController;
+use App\Service\Operations\Redis\RedisInstallation;
 use App\Service\Operations\SelfUpdate\SelfUpdater;
 use App\Service\Operations\Version\Model\LatestReleaseModel;
 use App\Service\Operations\Version\Model\ReleaseVersionModel;
@@ -60,6 +61,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
                 'finishedAt' => null,
                 'exitCode' => null,
                 'log' => '',
+                'redisChoice' => 'undecided',
             ],
             $this->payload($this->client),
         );
@@ -106,9 +108,10 @@ final class AdminUpdateControllerTest extends ApiTestCase
                 new LatestReleaseModel('v1.1.0', 'https://github.test/releases/tag/v1.1.0'),
             ),
             new MockClock('2026-10-31 10:00:00'),
+            new RedisInstallation(''),
         );
 
-        $response = (new AdminUpdateController($updater))->request($this->admin());
+        $response = (new AdminUpdateController($updater))->request($this->admin(), null);
 
         self::assertSame(Response::HTTP_ACCEPTED, $response->getStatusCode());
         $payload = json_decode((string) $response->getContent(), true);
@@ -118,9 +121,97 @@ final class AdminUpdateControllerTest extends ApiTestCase
         self::assertSame('boss@example.com', $state->savedRequests[0]->requestedBy);
     }
 
-    private function postAsAdmin(): void
+    public function testConfiguringRedisWritesAConfigureRequest(): void
     {
-        $this->client->request('POST', self::UPDATE, server: $this->bearerFor($this->admin()));
+        $this->writeState('outbox/heartbeat', (string) time());
+        (new Filesystem())->mkdir($this->stateDirectory . '/inbox');
+
+        $this->postConfiguration('{"redis":"add"}');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        self::assertSame('requested', $this->payload($this->client)['phase']);
+        $request = json_decode((string) file_get_contents($this->stateDirectory . '/inbox/request.json'), true);
+        self::assertIsArray($request);
+        self::assertSame('configure', $request['kind']);
+        self::assertSame('add', $request['redis']);
+        self::assertSame('boss@example.com', $request['requestedBy']);
+    }
+
+    public function testConfiguringRedisWithAnUnknownDecisionIsUnprocessable(): void
+    {
+        $this->writeState('outbox/heartbeat', (string) time());
+
+        $this->postConfiguration('{"redis":"maybe"}');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertFileDoesNotExist($this->stateDirectory . '/inbox/request.json');
+    }
+
+    public function testConfiguringRedisWithoutADecisionIsUnprocessable(): void
+    {
+        $this->postConfiguration('{}');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function testConfiguringRedisWhileARequestIsPendingIsAConflict(): void
+    {
+        $this->writeState('outbox/heartbeat', (string) time());
+        $this->writeState('inbox/request.json', '{"id":"0123456789abcdef","requestedBy":"boss@example.com"}');
+
+        $this->postConfiguration('{"redis":"decline"}');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('update_in_progress', $this->payload($this->client)['type']);
+    }
+
+    public function testConfiguringRedisAsANonAdminIsForbidden(): void
+    {
+        $this->client->request(
+            'POST',
+            self::UPDATE . '/configuration',
+            server: $this->bearerFor($this->factory()->create('reader@example.com'))
+                + ['CONTENT_TYPE' => 'application/json'],
+            content: '{"redis":"add"}',
+        );
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+    }
+
+    public function testRequestingWithAnUnknownRedisDecisionIsUnprocessable(): void
+    {
+        $this->writeState('outbox/heartbeat', (string) time());
+
+        $this->postAsAdmin('{"redis":"maybe"}');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function testAnEmptyJsonBodyIsAValidUpdateRequest(): void
+    {
+        $this->postAsAdmin('{}');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_SERVICE_UNAVAILABLE);
+    }
+
+    private function postConfiguration(string $body): void
+    {
+        $this->client->request(
+            'POST',
+            self::UPDATE . '/configuration',
+            server: $this->bearerFor($this->admin()) + ['CONTENT_TYPE' => 'application/json'],
+            content: $body,
+        );
+    }
+
+    private function postAsAdmin(?string $body = null): void
+    {
+        $this->client->request(
+            'POST',
+            self::UPDATE,
+            server: $this->bearerFor($this->admin()) + (null === $body ? [] : ['CONTENT_TYPE' => 'application/json']),
+            content: $body,
+        );
     }
 
     private function writeState(string $name, string $contents): void

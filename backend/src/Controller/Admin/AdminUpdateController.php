@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Dto\Admin\ConfigureRedisRequest;
+use App\Dto\Admin\SelfUpdateRequest;
 use App\Entity\User;
 use App\Http\Admin\SelfUpdateStatusJson;
 use App\Service\Operations\SelfUpdate\SelfUpdater;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
@@ -26,9 +29,21 @@ final readonly class AdminUpdateController
     }
 
     #[Route('', name: 'api_admin_update_request', methods: ['POST'])]
-    public function request(#[CurrentUser] User $admin): JsonResponse
-    {
-        $this->updater->request($admin->getEmail());
+    public function request(
+        #[CurrentUser] User $admin,
+        #[MapRequestPayload] ?SelfUpdateRequest $request = null,
+    ): JsonResponse {
+        $this->updater->request($admin->getEmail(), $request?->toRedisDecision());
+
+        return new JsonResponse(SelfUpdateStatusJson::from($this->updater->status()), Response::HTTP_ACCEPTED);
+    }
+
+    #[Route('/configuration', name: 'api_admin_update_configuration', methods: ['POST'])]
+    public function configure(
+        #[CurrentUser] User $admin,
+        #[MapRequestPayload] ConfigureRedisRequest $request,
+    ): JsonResponse {
+        $this->updater->requestConfiguration($admin->getEmail(), $request->toRedisDecision());
 
         return new JsonResponse(SelfUpdateStatusJson::from($this->updater->status()), Response::HTTP_ACCEPTED);
     }
