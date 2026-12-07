@@ -22,6 +22,18 @@ final class ListCacheMarksTest extends RedisListCacheTestCase
         self::assertSame([], $marks->takeDirtyUsers(10));
     }
 
+    public function testMarkUsersDirtyMarksEveryUserGiven(): void
+    {
+        $marks = new ListCacheMarks($this->requireConnection());
+        $marks->markUsersDirty([]);
+        $marks->markUsersDirty([3, 4]);
+
+        $taken = $marks->takeDirtyUsers(10);
+        sort($taken);
+
+        self::assertSame([3, 4], $taken);
+    }
+
     public function testContentFlagIsTakenOnce(): void
     {
         $marks = new ListCacheMarks($this->requireConnection());

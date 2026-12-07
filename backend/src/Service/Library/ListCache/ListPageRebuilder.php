@@ -30,9 +30,7 @@ final readonly class ListPageRebuilder
 
         // Taken before any build, so a write landing during this tick raises the flag again for the next one.
         if ($this->marks->takeContentChanged()) {
-            foreach ($this->opens->findUsersWithOpens() as $userId) {
-                $this->marks->markUserDirty($userId);
-            }
+            $this->marks->markUsersDirty($this->opens->findUsersWithOpens());
         }
 
         foreach ($this->marks->takeDirtyUsers(self::USERS_PER_TICK) as $userId) {

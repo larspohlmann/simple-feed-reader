@@ -94,15 +94,21 @@ final readonly class ListPageStore
         }, false);
     }
 
-    public function deleteViewPages(int $userId, string $viewKey): void
+    /**
+     * @param list<string> $viewKeys
+     */
+    public function deleteViewPages(int $userId, array $viewKeys): void
     {
-        $keys = array_map(
-            fn (ListOrder $order): string => $this->formatPageKey(
-                $userId,
-                ListViewModel::formatViewPageKey($viewKey, $order),
-            ),
-            ListOrder::cases(),
-        );
+        $keys = [];
+        foreach ($viewKeys as $viewKey) {
+            foreach (ListOrder::cases() as $order) {
+                $keys[] = $this->formatPageKey($userId, ListViewModel::formatViewPageKey($viewKey, $order));
+            }
+        }
+        if ([] === $keys) {
+            return;
+        }
+
         $this->connection->run(fn (\Redis $redis): mixed => $redis->del($keys), false);
     }
 

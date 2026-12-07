@@ -12,8 +12,23 @@ final readonly class ListCacheMarks
 
     public function markUserDirty(int $userId): void
     {
+        $this->markUsersDirty([$userId]);
+    }
+
+    /**
+     * @param list<int> $userIds
+     */
+    public function markUsersDirty(array $userIds): void
+    {
+        if ([] === $userIds) {
+            return;
+        }
+
         $this->connection->run(
-            fn (\Redis $redis): mixed => $redis->sAdd($this->connection->formatKey('dirty'), (string) $userId),
+            fn (\Redis $redis): mixed => $redis->sAddArray(
+                $this->connection->formatKey('dirty'),
+                array_map(strval(...), $userIds),
+            ),
             false,
         );
     }

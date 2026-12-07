@@ -60,18 +60,20 @@ final class ListPageStoreTest extends RedisListCacheTestCase
         self::assertSame('theirs', $store->findPage(2, self::PAGE_KEY));
     }
 
-    public function testDeleteViewPagesDropsBothOrdersOnly(): void
+    public function testDeleteViewPagesDropsBothOrdersOfTheGivenViewsOnly(): void
     {
         $store = $this->requireStore();
         $generation = $store->readGeneration(1);
         $store->savePageIfGeneration(1, 'all|desc', 'page', $generation);
         $store->savePageIfGeneration(1, 'all|asc', 'page', $generation);
+        $store->savePageIfGeneration(1, 'tag|asc', 'page', $generation);
         $store->savePageIfGeneration(1, 'unread|desc', 'kept', $generation);
 
-        $store->deleteViewPages(1, 'all');
+        $store->deleteViewPages(1, ['all', 'tag']);
 
         self::assertNull($store->findPage(1, 'all|desc'));
         self::assertNull($store->findPage(1, 'all|asc'));
+        self::assertNull($store->findPage(1, 'tag|asc'));
         self::assertSame('kept', $store->findPage(1, 'unread|desc'));
     }
 
