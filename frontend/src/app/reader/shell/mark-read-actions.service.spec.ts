@@ -22,6 +22,8 @@ import { MarkReadActions } from './mark-read-actions.service';
 import { ListCover } from './list-cover';
 import type { ListHeading } from './list-heading.service';
 import { TestListContext, provideRouteListForTest } from '../../../testing/list-context-testing';
+import { ToastService } from '../../shared/toast/toast.service';
+import en from '../../../../public/i18n/en.json';
 
 const subscription = (
   id: number,
@@ -255,8 +257,10 @@ describe('MarkReadActions confirmation (#2768)', () => {
   let askOrStopAsking: jest.Mock;
   let markRead: jest.SpyInstance;
   let markEntriesRead: jest.SpyInstance;
+  let showToast: jest.Mock;
 
   const setUp = (outcome: ConfirmOutcome) => {
+    showToast = jest.fn();
     askOrStopAsking = jest.fn(() => of(outcome));
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
@@ -266,6 +270,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: ConfirmService, useValue: { askOrStopAsking } },
+        { provide: ToastService, useValue: { show: showToast } },
         ...provideRouteListForTest(
           {
             loadedAt: () => '2026-10-16T10:00:00Z',
@@ -296,6 +301,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
 
     expect(markRead).toHaveBeenCalledTimes(1);
     expect(preferences.confirmMarkRead()).toBe(true);
+    expect(showToast).not.toHaveBeenCalled();
   });
 
   it('turns the confirmation off when the user confirms for good', () => {
@@ -305,6 +311,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
 
     expect(markRead).toHaveBeenCalledTimes(1);
     expect(preferences.confirmMarkRead()).toBe(false);
+    expect(showToast).toHaveBeenCalledWith({ message: en.reader.markReadConfirmationOff });
   });
 
   it('marks above read and turns the confirmation off when confirmed for good', () => {

@@ -1723,6 +1723,7 @@
     "markAboveRead": "Marquer tout ce qui précède comme lu",
     "markAboveReadConfirm": "Marquer les articles précédents comme lus ?",
     "markAboveReadConfirmAction": "Marquer comme lu",
+    "markReadConfirmationOff": "Confirmation désactivée. Vous pouvez la réactiver dans Paramètres → Préférences.",
     "markAboveReadConfirmMessage": "Marquer comme lus les {{count}} articles que vous avez fait défiler ? Les autres restent non lus.",
     "allCaughtUp": "Vous êtes à jour.",
     "nothingHere": "Rien ici pour l'instant.",

@@ -1723,6 +1723,7 @@
     "markAboveRead": "Alles darüber als gelesen markieren",
     "markAboveReadConfirm": "Einträge darüber als gelesen markieren?",
     "markAboveReadConfirmAction": "Markieren",
+    "markReadConfirmationOff": "Es wird nicht mehr nachgefragt. Wieder einschalten unter Einstellungen → Voreinstellungen.",
     "markAboveReadConfirmMessage": "Die {{count}} Einträge, an denen du vorbeigescrollt bist, als gelesen markieren? Die übrigen bleiben ungelesen.",
     "allCaughtUp": "Alles gelesen.",
     "nothingHere": "Noch nichts vorhanden.",

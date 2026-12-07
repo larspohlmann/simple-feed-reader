@@ -1723,6 +1723,7 @@
     "markAboveRead": "Mark everything above as read",
     "markAboveReadConfirm": "Mark entries above as read?",
     "markAboveReadConfirmAction": "Mark as read",
+    "markReadConfirmationOff": "Won't ask again. Turn it back on in Settings → Preferences.",
     "markAboveReadConfirmMessage": "Mark the {{count}} entries you have scrolled past as read? The rest stay unread.",
     "allCaughtUp": "You're all caught up.",
     "nothingHere": "Nothing here yet.",

@@ -6,6 +6,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
+import { ToastService } from '../../shared/toast/toast.service';
 import { ReaderApi } from '../reader-api';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
@@ -21,6 +22,7 @@ export class MarkReadActions {
   private readonly api = inject(ReaderApi);
   private readonly confirm = inject(ConfirmService);
   private readonly preferences = inject(PreferencesService);
+  private readonly toast = inject(ToastService);
   private readonly i18n = inject(TranslocoService);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
@@ -59,9 +61,14 @@ export class MarkReadActions {
     }
     this.confirm.askOrStopAsking(question).subscribe((outcome) => {
       if (outcome === 'cancelled') return;
-      if (outcome === 'confirmedForGood') this.preferences.setConfirmMarkRead(false);
+      if (outcome === 'confirmedForGood') this.stopAsking();
       run();
     });
+  }
+
+  private stopAsking(): void {
+    this.preferences.setConfirmMarkRead(false);
+    this.toast.show({ message: this.i18n.translate('reader.markReadConfirmationOff') });
   }
 
   /** Never a re-fetch: a reload lets the magazine planner lift newer posts above the boundary. */

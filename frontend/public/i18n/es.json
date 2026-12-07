@@ -1723,6 +1723,7 @@
     "markAboveRead": "Marcar como leído todo lo anterior",
     "markAboveReadConfirm": "¿Marcar como leídas las entradas anteriores?",
     "markAboveReadConfirmAction": "Marcar como leídas",
+    "markReadConfirmationOff": "No volveremos a preguntar. Puedes reactivarlo en Configuración → Preferencias.",
     "markAboveReadConfirmMessage": "¿Marcar como leídas las {{count}} entradas que ya has pasado? El resto sigue sin leer.",
     "allCaughtUp": "Estás al día.",
     "nothingHere": "Aún no hay nada aquí.",
