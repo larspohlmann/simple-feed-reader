@@ -44,4 +44,16 @@ fi
 [ ! -s "${work}/confirm.out" ] \
   || fail "install-dev confirm printed without a terminal: $(cat "${work}/confirm.out")"
 
+mkdir -p "${work}/install" "${work}/bin"
+cp -R "${scripts}" "${work}/install/scripts"
+: > "${work}/install/.env.prod"
+printf '#!/bin/sh\nexit 0\n' > "${work}/bin/docker"
+chmod +x "${work}/bin/docker"
+if PATH="${work}/bin:${PATH}" without_tty bash "${work}/install/scripts/prod-configure.sh" \
+  >"${work}/configure.out" 2>&1; then
+  fail 'prod-configure.sh ran without a controlling terminal'
+fi
+grep -q 'needs a terminal' "${work}/configure.out" \
+  || fail "prod-configure.sh did not refuse for want of a terminal: $(cat "${work}/configure.out")"
+
 printf 'ok\n'
