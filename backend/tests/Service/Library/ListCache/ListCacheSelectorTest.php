@@ -10,7 +10,6 @@ use App\Service\Library\ListCache\ListCacheConnection;
 use App\Service\Library\ListCache\ListCacheMarks;
 use App\Service\Library\ListCache\ListCacheSelector;
 use App\Service\Library\ListCache\ListOpens;
-use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use Psr\Log\NullLogger;
@@ -34,13 +33,12 @@ final class ListCacheSelectorTest extends KernelTestCase
             'selector-test:',
             'release',
         );
-        $store = new ListPageStore($connection);
+        $store = self::buildListPageStore($connection, '');
         $this->cached = new CachedEntryListPages(
             $this->plain,
             $store,
             new ListOpens($connection, $store, new MockClock()),
             new ListCacheMarks($connection),
-            self::buildListCacheSwitch(''),
         );
     }
 

@@ -113,19 +113,17 @@ final class ListCacheWarmCommandTest extends KernelTestCase
     {
         $factory = new RedisConnectionFactory($url);
         $connection = new ListCacheConnection($factory, new NullLogger(), ListCacheTestPrefix::build(), 'release');
-        $this->store = new ListPageStore($connection);
+        $this->store = self::buildListPageStore($connection, $url);
         $this->opens = new ListOpens($connection, $this->store, new MockClock('2026-12-07T10:00:00Z'));
         $this->pages = new FakeEntryListPages();
-        $switch = self::buildListCacheSwitch($url);
         $rebuilder = new ListPageRebuilder(
             $this->store,
             $this->opens,
             new ListCacheMarks($connection),
             $this->pages,
             $this->createStub(EntityManagerInterface::class),
-            $switch,
         );
 
-        return new ListCacheWarmCommand(new RedisProbe($factory), $rebuilder, $switch);
+        return new ListCacheWarmCommand(new RedisProbe($factory), $rebuilder, self::buildListCacheSwitch($url));
     }
 }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\EventListener;
 
 use App\Entity\User;
-use App\Service\Library\ListCache\ListCacheSwitch;
 use App\Service\Library\ListCache\ListPageInvalidator;
 use App\Service\Library\ListCache\Model\ReadStateModel;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -35,7 +34,6 @@ final readonly class ListCacheInvalidationListener
     public function __construct(
         private ListPageInvalidator $invalidator,
         private TokenStorageInterface $tokens,
-        private ListCacheSwitch $switch,
     ) {
     }
 
@@ -84,10 +82,6 @@ final readonly class ListCacheInvalidationListener
 
     private function invalidateOwnPages(int $userId, string $route, ResponseEvent $event): void
     {
-        if (!$this->switch->isOn()) {
-            return;
-        }
-
         $states = match ($route) {
             'api_entries_state' => self::parseEntryState($event->getRequest(), $event->getResponse()),
             'api_entries_mark_read_batch' => self::parseBatchMarkRead($event->getRequest()),

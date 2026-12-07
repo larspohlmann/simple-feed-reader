@@ -5,18 +5,20 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\ListCache;
 
 use App\Service\Library\ListCache\ListCacheConnection;
-use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
-use PHPUnit\Framework\TestCase;
+use App\Tests\Support\ListCache\SwitchesListCache;
 use Psr\Log\AbstractLogger;
 use Psr\Log\NullLogger;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class ListCacheConnectionTest extends TestCase
+final class ListCacheConnectionTest extends KernelTestCase
 {
+    use SwitchesListCache;
+
     public function testUnconfiguredConnectionIsUnavailableAndFallsBack(): void
     {
         $connection = new ListCacheConnection(new RedisConnectionFactory(''), new NullLogger(), 'p:', 'release');
-        $store = new ListPageStore($connection);
+        $store = self::buildListPageStore($connection, '');
 
         self::assertFalse($connection->isAvailable());
         self::assertSame('fallback', $connection->run(static fn (\Redis $redis): string => 'live', 'fallback'));
@@ -43,7 +45,7 @@ final class ListCacheConnectionTest extends TestCase
             'p:',
             'release',
         );
-        $store = new ListPageStore($connection);
+        $store = self::buildListPageStore($connection, 'redis://127.0.0.1:1');
 
         self::assertTrue($connection->isAvailable());
         self::assertNull($store->findPage(1, 'all|desc'));

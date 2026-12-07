@@ -110,7 +110,7 @@ final class ListOpensTest extends RedisListCacheTestCase
             $this->prefix(),
             'release',
         );
-        $opens = new ListOpens($connection, new ListPageStore($connection), $this->clock);
+        $opens = new ListOpens($connection, self::buildListPageStore($connection, ''), $this->clock);
 
         self::assertFalse($opens->recordOpen(1, 'all'));
         self::assertSame([], $opens->findOpenedViewKeys(1));

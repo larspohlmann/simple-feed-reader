@@ -80,7 +80,6 @@ final class CachedEntryListPagesTest extends RedisListCacheTestCase
             $store,
             $this->buildOpens($store),
             $this->marks,
-            self::buildListCacheSwitch(self::requireRedisUrl()),
         );
     }
 

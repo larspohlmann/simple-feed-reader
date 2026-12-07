@@ -13,7 +13,6 @@ final class ListCacheSwitchTest extends KernelTestCase
 
     public function testOffWithoutRedis(): void
     {
-        self::storeListCacheEnabled(true);
         $switch = self::buildListCacheSwitch('');
 
         self::assertFalse($switch->isAvailable());

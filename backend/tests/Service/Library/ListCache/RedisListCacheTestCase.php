@@ -40,7 +40,7 @@ abstract class RedisListCacheTestCase extends KernelTestCase
 
     protected function buildStore(): ListPageStore
     {
-        return new ListPageStore($this->requireConnection());
+        return self::buildListPageStore($this->requireConnection(), self::requireRedisUrl());
     }
 
     protected function buildOpens(ListPageStore $store, MockClock $clock = new MockClock(self::CLOCK_START)): ListOpens

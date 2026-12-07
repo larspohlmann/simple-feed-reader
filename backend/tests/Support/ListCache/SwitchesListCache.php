@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Support\ListCache;
 
 use App\Entity\InstanceSettingsUpdate;
+use App\Service\Library\ListCache\ListCacheConnection;
 use App\Service\Library\ListCache\ListCacheSwitch;
+use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Service\Operations\Settings\InstanceSettings;
 
@@ -28,6 +30,11 @@ trait SwitchesListCache
     protected static function buildListCacheSwitch(string $redisUrl): ListCacheSwitch
     {
         return new ListCacheSwitch(new RedisConnectionFactory($redisUrl), self::instanceSettings());
+    }
+
+    protected static function buildListPageStore(ListCacheConnection $connection, string $redisUrl): ListPageStore
+    {
+        return new ListPageStore($connection, self::buildListCacheSwitch($redisUrl));
     }
 
     protected static function instanceSettings(): InstanceSettings

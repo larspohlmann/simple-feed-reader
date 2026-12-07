@@ -22,6 +22,10 @@ final readonly class ListPageInvalidator
      */
     public function patchReadStates(int $userId, array $states): void
     {
+        if (!$this->pages->isAvailable()) {
+            return;
+        }
+
         $this->pages->patchPages(
             $userId,
             static fn (string $pageKey, string $pageJson): ?string => self::patchPage($pageKey, $pageJson, $states),
@@ -31,6 +35,10 @@ final readonly class ListPageInvalidator
 
     public function evictUser(int $userId): void
     {
+        if (!$this->pages->isAvailable()) {
+            return;
+        }
+
         $this->pages->evictUser($userId);
         $this->marks->markUserDirty($userId);
     }
