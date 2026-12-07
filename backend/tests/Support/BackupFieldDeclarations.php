@@ -53,7 +53,7 @@ final class BackupFieldDeclarations
             'handedness' => 'handedness',
             'readingWidth' => 'readingWidth',
             'trendingEnabled' => 'trendingEnabled',
-            'confirmMarkRead' => 'confirmMarkRead',
+            'confirmingMarkRead' => 'confirmMarkRead',
         ],
         FeedDirectoryScope::class => [
             'countries' => ['feedDirectoryScope', 'feedDirectoryScope.countries'],

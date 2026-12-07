@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 
 final class ReadingSettingsTest extends TestCase
 {
-    public function testANewRowHasScrapingOffBoxedMagazineAirySidebarAndTrendingOn(): void
+    public function testANewRowHasScrapingOffBoxedMagazineAirySidebarAndTrendingAndMarkReadConfirmationOn(): void
     {
         $settings = UnsavedUserSettings::reading();
 

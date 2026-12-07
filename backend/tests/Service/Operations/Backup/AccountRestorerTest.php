@@ -632,9 +632,7 @@ final class AccountRestorerTest extends DbTestCase
             ReadingSettings::class,
             $sourceRows['readingSettings'],
             $targetRows['readingSettings'],
-            ['confirmMarkRead'],
         );
-        self::assertFalse($targetRows['readingSettings']->isConfirmingMarkRead());
         $this->assertFieldsRoundTripped(
             SharingSettings::class,
             $sourceRows['sharingSettings'],

@@ -41,8 +41,8 @@ final class ReadingSettings
     #[ORM\Column(options: ['default' => true])]
     private bool $trendingEnabled = true;
 
-    #[ORM\Column(options: ['default' => true])]
-    private bool $confirmMarkRead = true;
+    #[ORM\Column(name: 'confirm_mark_read', options: ['default' => true])]
+    private bool $confirmingMarkRead = true;
 
     public function apply(ReadingSettingsChange $change): void
     {
@@ -53,7 +53,7 @@ final class ReadingSettings
         $this->handedness = $change->handedness ?? $this->handedness;
         $this->readingWidth = $change->readingWidth ?? $this->readingWidth;
         $this->trendingEnabled = $change->trendingEnabled ?? $this->trendingEnabled;
-        $this->confirmMarkRead = $change->confirmMarkRead ?? $this->confirmMarkRead;
+        $this->confirmingMarkRead = $change->confirmMarkRead ?? $this->confirmingMarkRead;
     }
 
     public function isScrapeFallbackEnabled(): bool
@@ -128,11 +128,11 @@ final class ReadingSettings
 
     public function isConfirmingMarkRead(): bool
     {
-        return $this->confirmMarkRead;
+        return $this->confirmingMarkRead;
     }
 
     public function setConfirmingMarkRead(bool $confirming): void
     {
-        $this->confirmMarkRead = $confirming;
+        $this->confirmingMarkRead = $confirming;
     }
 }
