@@ -48,7 +48,14 @@ final readonly class ListPageStore
                 return false;
             }
 
-            $result = $redis->multi()
+            $transaction = $redis->multi();
+            if (!$transaction instanceof \Redis) {
+                $redis->unwatch();
+
+                return false;
+            }
+
+            $result = $transaction
                 ->set($this->pageKey($userId, $pageKey), $pageJson, ['EX' => self::PAGE_TTL_SECONDS])
                 ->sAdd($this->pagesKey($userId), $pageKey)
                 ->expire($this->pagesKey($userId), self::PAGE_TTL_SECONDS)
@@ -134,6 +141,12 @@ final readonly class ListPageStore
 
         $patched = $patch($pageKey, $json);
         $transaction = $redis->multi();
+        if (!$transaction instanceof \Redis) {
+            $redis->del($key);
+
+            return;
+        }
+
         if (null === $patched) {
             $transaction->del($key)->sRem($this->pagesKey($userId), $pageKey);
         } else {

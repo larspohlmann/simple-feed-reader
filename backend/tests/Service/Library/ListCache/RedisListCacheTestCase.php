@@ -11,8 +11,6 @@ use Psr\Log\NullLogger;
 
 abstract class RedisListCacheTestCase extends TestCase
 {
-    protected const string PREFIX = 'list-cache-test:';
-
     protected function setUp(): void
     {
         $url = (string) getenv('REDIS_URL');
@@ -21,10 +19,15 @@ abstract class RedisListCacheTestCase extends TestCase
         }
 
         $connection = (new RedisConnectionFactory($url))->buildConnection();
-        $keys = $connection->keys(self::PREFIX . '*');
+        $keys = $connection->keys($this->prefix() . '*');
         if (\is_array($keys) && [] !== $keys) {
             $connection->del($keys);
         }
+    }
+
+    protected function prefix(): string
+    {
+        return 'list-cache-test' . (getenv('TEST_TOKEN') ?: '') . ':';
     }
 
     protected function requireConnection(): ListCacheConnection
@@ -34,6 +37,6 @@ abstract class RedisListCacheTestCase extends TestCase
             self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
         }
 
-        return new ListCacheConnection(new RedisConnectionFactory($url), new NullLogger(), self::PREFIX);
+        return new ListCacheConnection(new RedisConnectionFactory($url), new NullLogger(), $this->prefix());
     }
 }

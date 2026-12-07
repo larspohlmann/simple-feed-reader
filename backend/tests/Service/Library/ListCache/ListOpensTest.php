@@ -57,12 +57,24 @@ final class ListOpensTest extends RedisListCacheTestCase
         self::assertSame([], $opens->findUsersWithOpens());
     }
 
+    public function testFlushPagesKeepsOpens(): void
+    {
+        $opens = $this->requireOpens();
+        $opens->recordOpen(1, 'all');
+        $this->pages->savePageIfGeneration(1, 'all|desc', 'page', $this->pages->readGeneration(1));
+
+        $this->pages->flushPages();
+
+        self::assertNull($this->pages->findPage(1, 'all|desc'));
+        self::assertSame(['all'], $opens->findOpenedViewKeys(1));
+    }
+
     public function testUnconfiguredOpensRecordNothing(): void
     {
         $connection = new ListCacheConnection(
             new RedisConnectionFactory(''),
             new NullLogger(),
-            self::PREFIX,
+            $this->prefix(),
         );
         $opens = new ListOpens($connection, new ListPageStore($connection), $this->clock);
 
