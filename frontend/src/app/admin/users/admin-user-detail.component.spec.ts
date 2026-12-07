@@ -5,13 +5,12 @@ import { Dialog } from '@angular/cdk/dialog';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
-import { ConfirmOutcome } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { API_BASE_URL } from '../../core/api';
 import { AuthService } from '../../core/auth/auth.service';
 import { Lang } from '../../core/i18n/language';
 import { LanguageService } from '../../core/i18n/language.service';
-import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
+import { ConfirmData, ConfirmOutcome } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { AdminUserDetailComponent } from './admin-user-detail.component';
 import { AdminUserLimitsComponent } from './admin-user-limits.component';
 
