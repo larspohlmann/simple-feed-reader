@@ -24,7 +24,7 @@
     "trendingHint": "Show stories several of your feeds cover, above For you.",
     "trendingSaveFailed": "The Trending setting changed on this device, but could not be saved to your account.",
     "confirmMarkRead": "Confirm before marking read",
-    "confirmMarkReadHint": "Asks before “Mark all read” and “Mark above as read”.",
+    "confirmMarkReadHint": "Asks before “Mark all read” and “Mark everything above as read”.",
     "confirmMarkReadSaveFailed": "The confirmation setting changed on this device, but could not be saved to your account.",
     "listAutoplay": "Autoplay videos in lists and comments",
     "listAutoplayHint": "Starts muted, one at a time. Saved on this device.",
