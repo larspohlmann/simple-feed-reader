@@ -15,6 +15,7 @@ use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Sanitize\TrailingBlankRemover;
 use App\Service\Social\BlueskyPost\BlueskyPendingEmbed;
 use App\Service\Social\Share\EntryShareClassifier;
+use App\Service\Social\Share\Support\ShareAttribution;
 use App\Tests\Support\ReadsFixtures;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -349,6 +350,15 @@ final class EntryShareClassifierTest extends TestCase
 
         self::assertSame(ShareKind::Link, $atLimit->getShareKind());
         self::assertNull($overLimit->getShareKind());
+    }
+
+    public function testABoostIsMeasuredWithoutItsBoostLine(): void
+    {
+        $link = ' <a href="https://example.com/a">https://example.com/a</a>';
+        $boostLine = ShareAttribution::boost('@carol@mastodon.example', 'https://mastodon.example/@carol');
+        $entry = $this->classified(self::post('<p>' . str_repeat('a', 500) . $link . '</p>' . $boostLine));
+
+        self::assertSame(ShareKind::Link, $entry->getShareKind());
     }
 
     public function testAPostIsMeasuredInCharactersNotBytes(): void

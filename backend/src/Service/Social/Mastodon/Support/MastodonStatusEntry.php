@@ -15,7 +15,7 @@ use App\Service\Ingestion\Parser\Model\VisualMediaKind;
 use App\Service\Ingestion\Parser\Support\DateParser;
 use App\Service\Ingestion\Parser\Support\EntryTitle;
 use App\Service\Outbound\Image\Model\DeclaredImageModel;
-use App\Service\Social\Social\Support\ShareAttribution;
+use App\Service\Social\Share\Support\ShareAttribution;
 
 /** One status, or the original a boost carries, as an entry. */
 final class MastodonStatusEntry
@@ -74,8 +74,7 @@ final class MastodonStatusEntry
         }
         $booster = $status->node('account');
 
-        return ($body ?? '') . ShareAttribution::line(
-            'Boosted by',
+        return ($body ?? '') . ShareAttribution::boost(
             MastodonAuthor::mention($booster) ?? MastodonAuthor::name($booster),
             MastodonAuthor::profile($booster),
         );
