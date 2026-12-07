@@ -80,6 +80,10 @@ app-reader-header.hidden {
   --pane-rule-inset: var(--space-3);
 }
 
+.body.is-narrow {
+  --pane-rule-inset: 0rem;
+}
+
 .sidebar.sidebar-airy {
   --airy-sheet: var(--surface-2);
   --airy-rule: var(--border);
