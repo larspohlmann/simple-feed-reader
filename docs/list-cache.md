@@ -13,17 +13,23 @@ while it is unreachable, every list is built from the database; Redis never fail
 
 ## Key layout
 
-Every key starts with `list-cache:` (`list-cache-test<TEST_TOKEN>:` in the test env).
+Every key starts with `list-cache:` (`list-cache-test<TEST_TOKEN>:` in the test env). Page keys then carry the
+release, a fingerprint of `src/`, `config/services.yaml` and the installed packages taken when the container
+compiles (`ListCacheReleasePass`), so a new release never reads a page an older one stored, even when a deploy
+skips the warm. The other keys carry no release, so the readers' opens survive a deploy.
 
 | Key | Holds |
 |---|---|
-| `u:{user}:p:{view}\|{order}` | a page's JSON, for 15 days; `{view}` is e.g. `v=unread;s=;t=;g=;n=`, `{order}` is `desc` or `asc` |
-| `u:{user}:pages` | the page keys a reader has stored |
-| `u:{user}:gen` | the reader's generation counter |
-| `u:{user}:opens` | the views a reader opened, scored by when; opens older than 14 days drop with their pages |
+| `{release}:u:{user}:p:{view}\|{order}` | a page's JSON, for 15 days; `{view}` is e.g. `v=unread;s=;t=;g=;n=`, `{order}` is `desc` or `asc` |
+| `u:{user}:gen` | the reader's generation counter; it has no TTL |
+| `u:{user}:opens` | the views a reader opened, scored by when: the newest 40; older ones, and opens older than 14 days, drop with their pages |
 | `users` | every reader with an open, scored by when |
 | `dirty` | readers whose pages the worker rebuilds next |
 | `content` | the "content changed" flag |
+
+A reader's pages are found by `SCAN`ning `{release}:u:{user}:p:*`, not through an index set: Valkey runs
+`allkeys-lru`, and an evicted index would leave a stale page unpatched. Under memory pressure LRU may still drop
+the `content` flag or the `dirty` set; that only delays a rebuild until the next watched write.
 
 ## Freshness
 
@@ -35,17 +41,22 @@ Every key starts with `list-cache:` (`list-cache-test<TEST_TOKEN>:` in the test 
 3. **The worker.** Once a minute `RebuildListPages` takes the flag (marking every reader with opens dirty) and
    then rebuilds both orders of every opened view for up to 20 dirty readers; the rest wait for the next tick.
 
-**The generation guard.** Every patch or eviction bumps the reader's generation. A build reads it first and saves
-only if it is unchanged, so a build that started before a write never overwrites the newer state.
+**The generation guard.** Every patch or eviction bumps the reader's generation. A web fill reads it first and saves
+only if it is unchanged, so a build that started before a write never overwrites the newer state. A worker rebuild
+bumps it at its start and saves under the new value, so a web fill already in flight cannot overwrite the rebuild.
+
+**Deleted accounts.** Deleting an account, one's own or as an admin, drops that reader's pages and opens.
 
 ## Cost
 
 While a reader is active, the worker rebuilds their opened views at most once a minute: one page build per
-opened view and order. A content write anywhere marks every reader with opens dirty, so on a busy install each
-active reader costs one rebuild a minute.
+opened view and order, for at most 40 views. A content write anywhere marks every reader with opens dirty, and the
+worker rebuilds at most 20 readers a tick, so with N active readers above 20 each is refreshed about every N/20
+minutes. A reader's own write `SCAN`s the Redis keyspace in batches of 100 to find their pages, one round trip per
+batch, so its cost grows with every key the instance's Redis holds.
 
 ## Clearing it
 
-`bin/console cache:clear` drops every page (`ListCacheClearer`); `bin/console app:list-cache:warm` drops them and
+`bin/console cache:clear` drops every page of every release (`ListCacheClearer`); `bin/console app:list-cache:warm` drops them and
 rebuilds every opened view at once. `prod-start.sh` runs the warm after the migrations, so a deploy that changes
 a list row's JSON serves no old shape. Opens survive both, so the readers' views come back warm.
