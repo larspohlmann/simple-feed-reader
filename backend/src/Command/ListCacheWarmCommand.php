@@ -42,7 +42,8 @@ final class ListCacheWarmCommand extends Command
             return Command::SUCCESS;
         }
 
-        $io->writeln(sprintf('Warmed the list cache for %d users.', $this->rebuilder->rebuildEveryone()));
+        $userCount = $this->rebuilder->rebuildEveryone();
+        $io->writeln(sprintf('Warmed the list cache for %d %s.', $userCount, 1 === $userCount ? 'user' : 'users'));
 
         return Command::SUCCESS;
     }

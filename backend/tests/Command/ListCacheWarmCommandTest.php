@@ -71,6 +71,20 @@ final class ListCacheWarmCommandTest extends TestCase
         self::assertNotNull($this->store->findPage(2, $view->formatPageKey(ListOrder::OldestFirst)));
     }
 
+    public function testOneWarmedUserIsNamedInTheSingular(): void
+    {
+        $url = (string) getenv('REDIS_URL');
+        if ('' === $url) {
+            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
+        }
+        $this->buildWarmCommand($url);
+        $view = ListViewModel::fromQuery(new EntryQuery(1, EntryView::Unread, limit: EntryQuery::MAX_LIMIT));
+        self::assertNotNull($view);
+        $this->opens->recordOpen(1, $view->toKey());
+
+        self::assertStringContainsString('Warmed the list cache for 1 user.', $this->runWarm($url)->getDisplay());
+    }
+
     private function runWarm(string $url): CommandTester
     {
         $tester = new CommandTester($this->buildWarmCommand($url));

@@ -101,8 +101,8 @@ final readonly class EntryController
             $query = $query->withLabelScope($labelScope);
         }
 
-        $sort = EntryListSort::forView($entryView);
         if ($mutedList->muted) {
+            $sort = EntryListSort::forView($entryView);
             $query = $query->requireMutedListing();
             $mutedTerm = $mutedList->mutedTerm === null
                 ? null
