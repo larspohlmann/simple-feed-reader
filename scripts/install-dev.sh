@@ -84,7 +84,7 @@ TARGET_DIR=${TARGET_DIR:-simple-feed-reader}
 # script itself when this runs through `curl | bash`.
 confirm() {
   local prompt="$1" answer
-  if [ ! -r /dev/tty ]; then
+  if ! { : </dev/tty; } 2>/dev/null; then
     return 1
   fi
   printf '%s [y/N] ' "${prompt}" >/dev/tty

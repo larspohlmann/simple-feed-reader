@@ -426,6 +426,11 @@ jobs:
       - name: carry-over-renamed-env
         run: scripts/test/carry-over-renamed-env.test.sh
 
+      # A headless run (ssh without -t) has a readable /dev/tty that will not
+      # open; asking there records every question's default as an answer (#2785).
+      - name: can-prompt
+        run: scripts/test/can-prompt.test.sh
+
       # The search engine question (#432). Its answer decides which compose
       # profile the stack runs with, alongside the database's own, so the
       # combined profile list has to come out right in every combination -- a
