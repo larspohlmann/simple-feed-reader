@@ -6,28 +6,15 @@ namespace App\Tests\Service\Library\ListCache;
 
 use App\Service\Library\ListCache\ListCacheConnection;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
+use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
 abstract class RedisListCacheTestCase extends TestCase
 {
-    protected function setUp(): void
-    {
-        $url = (string) getenv('REDIS_URL');
-        if ('' === $url) {
-            return;
-        }
-
-        $connection = (new RedisConnectionFactory($url))->buildConnection();
-        $keys = $connection->keys($this->prefix() . '*');
-        if (\is_array($keys) && [] !== $keys) {
-            $connection->del($keys);
-        }
-    }
-
     protected function prefix(): string
     {
-        return 'list-cache-test' . (getenv('TEST_TOKEN') ?: '') . ':';
+        return ListCacheTestPrefix::build();
     }
 
     protected function requireConnection(): ListCacheConnection

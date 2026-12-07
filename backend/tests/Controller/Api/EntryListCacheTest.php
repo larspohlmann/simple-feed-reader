@@ -19,6 +19,7 @@ use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\PointsRedisAtAClosedPort;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,21 +32,6 @@ final class EntryListCacheTest extends ApiTestCase
     private int $subscriptionId;
 
     private int $tagId;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $url = (string) getenv('REDIS_URL');
-        if ('' === $url) {
-            return;
-        }
-
-        $connection = (new RedisConnectionFactory($url))->buildConnection();
-        $keys = $connection->keys($this->prefix() . '*');
-        if (\is_array($keys) && [] !== $keys) {
-            $connection->del($keys);
-        }
-    }
 
     protected function tearDown(): void
     {
@@ -184,7 +170,7 @@ final class EntryListCacheTest extends ApiTestCase
         $view = ListViewModel::fromQuery($query);
         self::assertNotNull($view);
         $connection = (new RedisConnectionFactory((string) getenv('REDIS_URL')))->buildConnection();
-        $key = $this->prefix() . 'u:' . $user->requireId() . ':p:' . $view->pageKey($query->order);
+        $key = ListCacheTestPrefix::build() . 'u:' . $user->requireId() . ':p:' . $view->pageKey($query->order);
 
         return 1 === $connection->exists($key);
     }
@@ -195,10 +181,5 @@ final class EntryListCacheTest extends ApiTestCase
         self::assertInstanceOf(EntryListPageJson::class, $pageJson);
 
         return $pageJson;
-    }
-
-    private function prefix(): string
-    {
-        return 'list-cache-test' . (getenv('TEST_TOKEN') ?: '') . ':';
     }
 }
