@@ -16,14 +16,22 @@ use App\Entity\PostCommunity;
 use App\Entity\QuotedPostContent;
 use App\Entity\SavedEntryOrigin;
 use App\Entity\ShareEnrichment;
+use App\Entity\SocialFeed;
 use App\Entity\SocialLike;
 use App\Entity\Subscription;
+use App\Entity\Tag;
 use App\Entity\User;
+use App\Enum\EntryView;
+use App\Enum\FeedGroup;
+use App\Enum\ListOrder;
 use App\Enum\ShareEnrichmentKind;
+use App\Enum\SocialFeedKind;
+use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
 use App\Enum\VoteScore;
 use App\Http\EntryListPageJson;
 use App\Repository\EntryQuery;
+use App\Repository\NetworkScope;
 use App\Service\Library\ListCache\ListCacheConnection;
 use App\Service\Library\ListCache\ListCacheMarks;
 use App\Service\Library\ListCache\ListContentWrites;
@@ -36,6 +44,7 @@ use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ListContentWritesTest extends DbTestCase
 {
@@ -43,20 +52,94 @@ final class ListContentWritesTest extends DbTestCase
 
     private const string PUBLISHED = '2026-11-14T09:00:00Z';
 
-    public function testWatchedTablesCoverEveryTableAPageReads(): void
+    private const string TABLE = '[`"]?\\w+[`"]?(?:\\s+(?:AS\\s+)?\\w+)?';
+
+    /** A FROM or JOIN with every table it lists, comma joins included: `FROM a x, b y`. */
+    private const string TABLE_LIST_PATTERN = '/\\b(?:FROM|JOIN)\\s+' . self::TABLE
+        . '(?:\\s*,\\s*' . self::TABLE . ')*/i';
+
+    private const string TABLE_PATTERN = '/(?:\\b(?:FROM|JOIN)\\s+|,\\s*)[`"]?(\\w+)/i';
+
+    /** @return iterable<string, array{string, ListOrder}> */
+    public static function cacheableShapes(): iterable
+    {
+        $shapes = [
+            'all',
+            'unread',
+            'subscription',
+            'tag',
+            'group-tags',
+            'group-feeds',
+            'network-whole',
+            'network-profiles',
+            'network-searches',
+        ];
+        foreach ($shapes as $shape) {
+            foreach (ListOrder::cases() as $order) {
+                yield $shape . ' ' . $order->value => [$shape, $order];
+            }
+        }
+    }
+
+    #[DataProvider('cacheableShapes')]
+    public function testWatchedTablesCoverEveryTableAPageReads(string $shape, ListOrder $order): void
     {
         $user = $this->user('pinned-tables@example.com');
-        $this->seedEveryEnrichment($user);
+        $subscription = $this->seedEveryEnrichment($user);
+        $query = $this->buildShapeQuery($shape, $order, $user->requireId(), $subscription);
         $this->entityManager->clear();
         $recorder = $this->recorder();
+
+        $page = $this->pages()->buildPageJson($query);
+
+        self::assertStringContainsString('"entries":[{', $page);
+        $readTables = $this->collectReadTables($recorder->queries());
+        self::assertContains('entry', $readTables);
+        self::assertSame([], array_values(array_diff($readTables, ListContentWrites::WATCHED_TABLES)));
+    }
+
+    public function testTheUnscopedPageCarriesEveryEnrichment(): void
+    {
+        $user = $this->user('pinned-enrichments@example.com');
+        $this->seedEveryEnrichment($user);
+        $this->entityManager->clear();
 
         $page = $this->pages()->buildPageJson(new EntryQuery($user->requireId(), limit: EntryQuery::MAX_LIMIT));
 
         self::assertStringContainsString('"duplicates":[{', $page);
         self::assertStringContainsString('"thread":[{', $page);
-        $readTables = $this->collectReadTables($recorder->queries());
-        self::assertContains('link_card', $readTables);
-        self::assertSame([], array_values(array_diff($readTables, ListContentWrites::WATCHED_TABLES)));
+        self::assertStringContainsString('"linkCards":[{', $page);
+        self::assertStringContainsString('"community":{', $page);
+    }
+
+    private function buildShapeQuery(
+        string $shape,
+        ListOrder $order,
+        int $userId,
+        Subscription $subscription,
+    ): EntryQuery {
+        $tag = $subscription->getTags()[0] ?? null;
+        self::assertInstanceOf(Tag::class, $tag);
+
+        return new EntryQuery(
+            $userId,
+            $shape === 'unread' ? EntryView::Unread : EntryView::All,
+            subscriptionId: $shape === 'subscription' ? $subscription->requireId() : null,
+            tagId: $shape === 'tag' ? $tag->requireId() : null,
+            limit: EntryQuery::MAX_LIMIT,
+            order: $order,
+            networkScope: match ($shape) {
+                'network-whole' => NetworkScope::whole(SocialNetwork::Mastodon),
+                'network-profiles' => NetworkScope::profiles(SocialNetwork::Mastodon),
+                'network-searches' => NetworkScope::searches(SocialNetwork::Mastodon),
+                default => null,
+            },
+            feedGroup: match ($shape) {
+                'group-tags' => FeedGroup::Tags,
+                'group-feeds' => FeedGroup::Feeds,
+                default => null,
+            },
+        );
     }
 
     public function testAWatchedWriteRaisesTheFlag(): void
@@ -93,9 +176,14 @@ final class ListContentWritesTest extends DbTestCase
         self::assertTrue($marks->takeContentChanged());
     }
 
-    private function seedEveryEnrichment(User $user): void
+    private function seedEveryEnrichment(User $user): Subscription
     {
         $feed = $this->subscribedFeed($user, 'https://f.test/root');
+        $subscription = $this->entityManager->getRepository(Subscription::class)->findOneBy(['feed' => $feed]);
+        self::assertInstanceOf(Subscription::class, $subscription);
+        $tag = new Tag($user, 'pinned');
+        $this->entityManager->persist($tag);
+        $subscription->addTag($tag);
         $root = $this->entryIn($feed, 'root', 'url-hash-root');
         $this->category($root);
         $this->card($root, 'https://card.test/root');
@@ -115,6 +203,8 @@ final class ListContentWritesTest extends DbTestCase
         $this->seedLemmyCrossPosts($user);
         $this->seedSavedArticle($user);
         $this->entityManager->flush();
+
+        return $subscription;
     }
 
     private function seedSocialPost(User $user): void
@@ -128,6 +218,10 @@ final class ListContentWritesTest extends DbTestCase
         self::assertNotNull($item);
         $published = new \DateTimeImmutable(self::PUBLISHED);
         $this->entityManager->persist(new SocialLike($user, $item, $account, '1', $published));
+        $searchFeed = $this->subscribedFeed($user, sprintf('social:mastodon:%d:search:pinned', $account->requireId()));
+        $searchFeed->setSourceFormat(SourceFormat::MASTODON_API);
+        $this->entryIn($searchFeed, 'mastodon-search', null);
+        $this->entityManager->persist(new SocialFeed($account, $searchFeed, SocialFeedKind::Search, 'pinned'));
     }
 
     private function seedLemmyCrossPosts(User $user): void
@@ -208,8 +302,11 @@ final class ListContentWritesTest extends DbTestCase
     {
         $tables = [];
         foreach ($queries as $query) {
-            preg_match_all('/\b(?:FROM|JOIN)\s+[`"]?(\w+)/i', $query, $matches);
-            array_push($tables, ...array_map(strtolower(...), $matches[1]));
+            preg_match_all(self::TABLE_LIST_PATTERN, $query, $matches);
+            foreach ($matches[0] as $tableList) {
+                preg_match_all(self::TABLE_PATTERN, $tableList, $named);
+                array_push($tables, ...array_map(strtolower(...), $named[1]));
+            }
         }
 
         return array_values(array_unique($tables));

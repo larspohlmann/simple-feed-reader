@@ -27,6 +27,7 @@ final readonly class ListContentWrites implements ContentWriteObserverInterface
         'share_enrichment',
         'shared_link',
         'social_account',
+        'social_feed',
         'social_like',
         'subscription',
         'subscription_tag',
