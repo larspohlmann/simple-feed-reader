@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.6] - 2026-12-07
+
 ### Highlights
 
 This release adds muting by category and speeds up Mark all read and several lists.
@@ -23,6 +25,21 @@ once, and unread counts, favourites and search load faster.
 
 **Better social links.** On iPhone, Mastodon links open in the Mastodon
 app. Hashtags and mentions in Bluesky RSS posts are now links.
+
+## What's Changed
+* Mute by category by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2746
+* Account backup carries entry categories by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2750
+* Bluesky RSS posts: link hashtags and mentions by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2752
+* fix(#2751): open Mastodon links in the Mastodon app on iPhone by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2754
+* Mark all read: counts update at once, counts query 3 s → 0.5 s by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2758
+* Delete a saved-feed post on the tap that clears its last flag by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2757
+* SQL performance suite: catch query-plan regressions on the hot queries by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2759
+* fix(#2761): pane bar hairline spans the full width on mobile by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2762
+* fix(#2760): boost attribution line no longer counts as own prose by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2763
+* docs(#2764): v1.11.6 highlights by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2765
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.5...v1.11.6
 
 ## [v1.11.5] - 2026-12-05
 
