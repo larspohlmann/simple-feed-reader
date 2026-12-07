@@ -698,7 +698,7 @@ describe('SelfUpdateComponent', () => {
 
         expect(askWithCheckbox).toHaveBeenCalledWith(
           expect.objectContaining({
-            checkbox: { label: 'Also add Redis (faster lists, about 64 MB RAM)', checked: true },
+            checkbox: { label: 'Also add Redis (faster lists, 64–256 MB RAM)', checked: true },
           }),
         );
         expect(ask).not.toHaveBeenCalled();

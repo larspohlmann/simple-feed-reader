@@ -701,7 +701,7 @@
         "checkFailed": "Could not check for updates.",
         "upToDate": "No newer release found.",
         "lastUpdateAt": "Last update · {{when}}",
-        "addRedis": "Also add Redis (faster lists, about 64 MB RAM)"
+        "addRedis": "Also add Redis (faster lists, 64–256 MB RAM)"
       },
       "redis": {
         "heading": "Faster lists with Redis",
