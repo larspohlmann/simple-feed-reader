@@ -309,7 +309,8 @@ Enforced mechanically by `composer check` and `composer md`:
   that skip this make entries show up as "now".
 - **SQLite search runs on the `entry_search` FTS5 index**, kept by triggers on `entry` and
   `entry_transcript` (`App\Doctrine\EntrySearchIndex`). A SQLite migration that rebuilds either
-  table drops those triggers: run `EntrySearchIndex::install()` again in the same migration.
+  table drops those triggers: run `EntrySearchIndex::install()` again in the same migration. A rebuild of
+  `entry` also recreates `idx_entry_parent` without its `WHERE`: run `EntryParentIndex::installPartial()` too.
 - **Never nest `cdkDropList`s.** Nesting silently breaks cross-list drag; use
   sibling lists.
 - **Migrations need their own verification.** `tests/bootstrap.php` builds the
