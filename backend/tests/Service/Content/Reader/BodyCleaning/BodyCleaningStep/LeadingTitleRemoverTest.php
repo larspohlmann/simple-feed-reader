@@ -139,6 +139,28 @@ final class LeadingTitleRemoverTest extends TestCase
         self::assertStringContainsString('Welcome to our July tribute', $result);
     }
 
+    public function testKeepsTheImageThatSharesTheTitleParagraph(): void
+    {
+        $image = '<a href="https://example.com/comic.jpg"><img src="https://example.com/thumb.jpg"';
+        $content = '<div><p>' . $image . ' alt=""></a><br><b>My Article</b></p><p>Body.</p></div>';
+
+        $result = $this->removeFrom($content, ['My Article']);
+
+        self::assertStringContainsString($image, $result);
+        self::assertStringNotContainsString('My Article', $result);
+        self::assertStringContainsString('Body.', $result);
+    }
+
+    public function testKeepsABareImageInTheTitleParagraph(): void
+    {
+        $content = '<div><p><img src="https://example.com/lead.jpg" alt=""> My Article</p><p>Body.</p></div>';
+
+        $result = $this->removeFrom($content, ['My Article']);
+
+        self::assertStringContainsString('<img src="https://example.com/lead.jpg"', $result);
+        self::assertStringNotContainsString('My Article', $result);
+    }
+
     /**
      * Parses the fragment, runs the in-place removal, and serialises the shared
      * document — mirroring the parse-once/serialise-once window ReaderBodyCleaner

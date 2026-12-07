@@ -8,14 +8,17 @@ use App\Service\Content\Reader\BodyCleaning\Pass\BodyCleaningPass;
 use App\Service\Foundation\Text\Support\Whitespace;
 use Dom\Element;
 use Dom\HTMLDocument;
+use Dom\Node;
 
 /**
  * Drops the first heading or paragraph when it repeats a title candidate: the reader renders the title itself, and
- * readability misses a headline in its own wrapper block. Several candidates, because the page <title> can be an SEO
- * variant of the headline the feed title matches.
+ * readability misses a headline in its own wrapper block. Media sharing that block stays. Several candidates,
+ * because the page <title> can be an SEO variant of the headline the feed title matches.
  */
 final readonly class LeadingTitleRemover implements BodyCleaningStepInterface
 {
+    private const string MEDIA = 'img, picture, svg, video, audio, iframe';
+
     public function cleanIn(BodyCleaningPass $pass): void
     {
         $this->removeFrom($pass->document, $pass->input->titleCandidates);
@@ -33,7 +36,28 @@ final readonly class LeadingTitleRemover implements BodyCleaningStepInterface
             return;
         }
 
-        $firstTextBlock->remove();
+        $this->removeTitleKeepingMedia($firstTextBlock);
+    }
+
+    private function removeTitleKeepingMedia(Element $titleBlock): void
+    {
+        if ($titleBlock->querySelector(self::MEDIA) === null) {
+            $titleBlock->remove();
+
+            return;
+        }
+
+        foreach (iterator_to_array($titleBlock->childNodes, false) as $child) {
+            if (!$this->carriesMedia($child)) {
+                $titleBlock->removeChild($child);
+            }
+        }
+    }
+
+    private function carriesMedia(Node $node): bool
+    {
+        return $node instanceof Element
+            && ($node->matches(self::MEDIA) || $node->querySelector(self::MEDIA) !== null);
     }
 
     /**
