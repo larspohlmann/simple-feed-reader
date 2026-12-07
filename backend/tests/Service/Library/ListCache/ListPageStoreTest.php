@@ -12,7 +12,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
     public function testSavesAndFindsAPage(): void
     {
-        $store = $this->requireStore();
+        $store = $this->buildStore();
 
         self::assertNull($store->findPage(1, self::PAGE_KEY));
         self::assertTrue($store->savePageIfGeneration(1, self::PAGE_KEY, '{"items":[]}', $store->readGeneration(1)));
@@ -21,7 +21,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
     public function testStaleGenerationIsNotSaved(): void
     {
-        $store = $this->requireStore();
+        $store = $this->buildStore();
         $generation = $store->readGeneration(1);
 
         $store->evictUser(1);
@@ -32,7 +32,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
     public function testPatchBumpsGenerationAndRewritesPages(): void
     {
-        $store = $this->requireStore();
+        $store = $this->buildStore();
         $generation = $store->readGeneration(1);
         $store->savePageIfGeneration(1, 'all|desc', 'one', $generation);
         $store->savePageIfGeneration(1, 'unread|desc', 'two', $generation);
@@ -50,7 +50,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
     public function testEvictUserLeavesOtherUsers(): void
     {
-        $store = $this->requireStore();
+        $store = $this->buildStore();
         $store->savePageIfGeneration(1, self::PAGE_KEY, 'mine', $store->readGeneration(1));
         $store->savePageIfGeneration(2, self::PAGE_KEY, 'theirs', $store->readGeneration(2));
 
@@ -62,7 +62,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
     public function testDeleteViewPagesDropsBothOrdersOfTheGivenViewsOnly(): void
     {
-        $store = $this->requireStore();
+        $store = $this->buildStore();
         $generation = $store->readGeneration(1);
         $store->savePageIfGeneration(1, 'all|desc', 'page', $generation);
         $store->savePageIfGeneration(1, 'all|asc', 'page', $generation);
@@ -79,7 +79,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
     public function testAFillThatReadTheGenerationBeforeItsViewWasDroppedIsNotSaved(): void
     {
-        $store = $this->requireStore();
+        $store = $this->buildStore();
         $generation = $store->readGeneration(1);
 
         $store->deleteViewPages(1, ['all']);
@@ -90,7 +90,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
     public function testFlushPagesDropsEveryUsersPages(): void
     {
-        $store = $this->requireStore();
+        $store = $this->buildStore();
         $store->savePageIfGeneration(1, self::PAGE_KEY, 'page', $store->readGeneration(1));
         $store->savePageIfGeneration(2, self::PAGE_KEY, 'page', $store->readGeneration(2));
 
@@ -102,7 +102,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
     public function testAdvanceGenerationReturnsTheRaisedGeneration(): void
     {
-        $store = $this->requireStore();
+        $store = $this->buildStore();
         $generation = $store->readGeneration(1);
 
         self::assertSame($generation + 1, $store->advanceGeneration(1));
@@ -111,7 +111,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
     public function testEvictionAndPatchesFindPagesByScan(): void
     {
-        $store = $this->requireStore();
+        $store = $this->buildStore();
         $generation = $store->readGeneration(1);
         $store->savePageIfGeneration(1, 'all|desc', 'evicted', $generation);
         $store->savePageIfGeneration(1, 'unread|desc', 'patched', $generation);
@@ -135,10 +135,5 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
         $newer->flushPages();
         self::assertNull($older->findPage(1, self::PAGE_KEY));
-    }
-
-    private function requireStore(): ListPageStore
-    {
-        return new ListPageStore($this->requireConnection());
     }
 }

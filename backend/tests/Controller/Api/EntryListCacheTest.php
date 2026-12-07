@@ -20,6 +20,7 @@ use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\CountingEntryListPages;
+use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\PointsRedisAtAClosedPort;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,6 +29,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 final class EntryListCacheTest extends ApiTestCase
 {
     use PointsRedisAtAClosedPort;
+    use RequiresListCacheRedis;
 
     private const string LIST_URL = '/api/entries?limit=100&';
 
@@ -37,20 +39,6 @@ final class EntryListCacheTest extends ApiTestCase
         'view=unread&order=asc' => [EntryView::Unread, ListOrder::OldestFirst],
         'view=all&order=desc' => [EntryView::All, ListOrder::NewestFirst],
         'view=all&order=asc' => [EntryView::All, ListOrder::OldestFirst],
-    ];
-
-    private const array PATCHED_EVERYWHERE = [
-        'view=unread&order=desc' => 0,
-        'view=unread&order=asc' => 0,
-        'view=all&order=desc' => 0,
-        'view=all&order=asc' => 0,
-    ];
-
-    private const array EVICTED_EVERYWHERE = [
-        'view=unread&order=desc' => 1,
-        'view=unread&order=asc' => 1,
-        'view=all&order=desc' => 1,
-        'view=all&order=asc' => 1,
     ];
 
     private int $subscriptionId;
@@ -124,7 +112,7 @@ final class EntryListCacheTest extends ApiTestCase
     #[DataProvider('cacheableLists')]
     public function testCachedPageEqualsDbPage(string $parameters, \Closure $buildQuery): void
     {
-        self::skipWithoutRedis();
+        self::requireRedisUrl();
 
         $client = self::createClient();
         $user = $this->signIn($client, 'cached-list@example.com');
@@ -168,14 +156,14 @@ final class EntryListCacheTest extends ApiTestCase
 
         $this->patchState($client, $this->taggedEntryId, ['isHidden' => true]);
 
-        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::PATCHED_EVERYWHERE);
+        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
         self::assertStringNotContainsString('"id":' . $this->taggedEntryId . ',', $pages['view=unread&order=desc']);
         self::assertStringContainsString('"id":' . $this->taggedEntryId . ',', $pages['view=all&order=desc']);
     }
 
     public function testMarkUnreadEvictsUnreadPages(): void
     {
-        self::skipWithoutRedis();
+        self::requireRedisUrl();
         $client = self::createClient();
         $user = $this->signIn($client, 'mark-unread-cache@example.com');
         $this->seedLists($user);
@@ -198,7 +186,7 @@ final class EntryListCacheTest extends ApiTestCase
 
         $this->patchState($client, $this->taggedEntryId, ['isViewed' => true]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::PATCHED_EVERYWHERE);
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
     public function testBatchMarkReadPatches(): void
@@ -209,7 +197,7 @@ final class EntryListCacheTest extends ApiTestCase
             'ids' => [$this->taggedEntryId, $this->homeEntryId],
         ]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::PATCHED_EVERYWHERE);
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
     public function testStarEvicts(): void
@@ -218,7 +206,7 @@ final class EntryListCacheTest extends ApiTestCase
 
         $this->patchState($client, $this->taggedEntryId, ['isFavorite' => true]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
     }
 
     public function testMarkAllReadEvicts(): void
@@ -230,7 +218,7 @@ final class EntryListCacheTest extends ApiTestCase
             'until' => '2026-12-01T00:00:00Z',
         ]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
     }
 
     public function testMuteTermEvicts(): void
@@ -239,7 +227,7 @@ final class EntryListCacheTest extends ApiTestCase
 
         $this->sendJson($client, 'POST', '/api/me/muted-terms', ['kind' => 'words', 'term' => 'tagged']);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
     }
 
     public function testUnsubscribeEvicts(): void
@@ -249,7 +237,7 @@ final class EntryListCacheTest extends ApiTestCase
         $client->request('DELETE', '/api/subscriptions/' . $this->subscriptionId);
         self::assertResponseIsSuccessful();
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
     }
 
     public function testSubscriptionRenameEvicts(): void
@@ -260,7 +248,7 @@ final class EntryListCacheTest extends ApiTestCase
             'customTitle' => 'Renamed feed',
         ]);
 
-        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::EVICTED_EVERYWHERE);
+        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
         self::assertStringContainsString('Renamed feed', $pages['view=all&order=desc']);
     }
 
@@ -277,16 +265,17 @@ final class EntryListCacheTest extends ApiTestCase
         return [$client, $user];
     }
 
-    private static function skipWithoutRedis(): void
+    /**
+     * @return array<string, int>
+     */
+    private static function expectBuildsOnEveryList(int $builds): array
     {
-        if ('' === (string) getenv('REDIS_URL')) {
-            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
-        }
+        return array_fill_keys(array_keys(self::MAIN_LISTS), $builds);
     }
 
     private function fetchMainLists(KernelBrowser $client): void
     {
-        self::skipWithoutRedis();
+        self::requireRedisUrl();
 
         foreach (array_keys(self::MAIN_LISTS) as $parameters) {
             $this->fetchList($client, self::LIST_URL . $parameters);

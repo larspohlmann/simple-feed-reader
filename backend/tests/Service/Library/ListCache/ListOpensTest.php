@@ -20,7 +20,7 @@ final class ListOpensTest extends RedisListCacheTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->clock = new MockClock('2026-12-07T10:00:00Z');
+        $this->clock = new MockClock(self::CLOCK_START);
     }
 
     public function testRecordOpenIsNewOnlyOnce(): void
@@ -119,9 +119,8 @@ final class ListOpensTest extends RedisListCacheTestCase
 
     private function requireOpens(): ListOpens
     {
-        $connection = $this->requireConnection();
-        $this->pages = new ListPageStore($connection);
+        $this->pages = $this->buildStore();
 
-        return new ListOpens($connection, $this->pages, $this->clock);
+        return $this->buildOpens($this->pages, $this->clock);
     }
 }

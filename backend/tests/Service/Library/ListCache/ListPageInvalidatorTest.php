@@ -9,7 +9,6 @@ use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageInvalidator;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ReadStateModel;
-use Symfony\Component\Clock\MockClock;
 
 final class ListPageInvalidatorTest extends RedisListCacheTestCase
 {
@@ -29,10 +28,9 @@ final class ListPageInvalidatorTest extends RedisListCacheTestCase
 
     protected function setUp(): void
     {
-        $connection = $this->requireConnection();
-        $this->store = new ListPageStore($connection);
-        $this->marks = new ListCacheMarks($connection);
-        $this->opens = new ListOpens($connection, $this->store, new MockClock('2026-12-07T10:00:00Z'));
+        $this->store = $this->buildStore();
+        $this->marks = $this->buildMarks();
+        $this->opens = $this->buildOpens($this->store);
         $this->invalidator = new ListPageInvalidator($this->store, $this->opens, $this->marks);
     }
 

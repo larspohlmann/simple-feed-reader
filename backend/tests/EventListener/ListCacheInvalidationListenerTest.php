@@ -9,6 +9,7 @@ use App\EventListener\ListCacheInvalidationListener;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,6 +22,8 @@ use Symfony\Component\Routing\RouterInterface;
 
 final class ListCacheInvalidationListenerTest extends ApiTestCase
 {
+    use RequiresListCacheRedis;
+
     private const string UNREAD_PAGE = 'v=unread;s=;t=;g=;n=|desc';
     private const int DIRECT_USER_ID = 9001;
     private const string DIRECT_PAGE = '{"entries":[],"nextCursor":null}';
@@ -68,6 +71,27 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNull($this->store()->findPage($userId, self::UNREAD_PAGE));
         self::assertSame([], $this->opens()->findOpenedViewKeys($userId));
         self::assertNotContains($userId, $this->opens()->findUsersWithOpens());
+    }
+
+    public function testAnAdminDeletingAReaderForgetsTheirPagesAndOpensAndEvictsTheAdminsOwn(): void
+    {
+        [$client, $reader] = $this->warmUnreadPage();
+        $readerId = $reader->requireId();
+        $admin = $this->admin();
+        $adminId = $admin->requireId();
+        $this->authenticate($client, $admin);
+        $client->request('GET', '/api/entries?view=unread&limit=100');
+        self::assertNotNull($this->store()->findPage($adminId, self::UNREAD_PAGE));
+        $adminGeneration = $this->store()->readGeneration($adminId);
+
+        $client->request('DELETE', '/api/admin/users/' . $readerId);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertNull($this->store()->findPage($readerId, self::UNREAD_PAGE));
+        self::assertSame([], $this->opens()->findOpenedViewKeys($readerId));
+        self::assertNotContains($readerId, $this->opens()->findUsersWithOpens());
+        self::assertNull($this->store()->findPage($adminId, self::UNREAD_PAGE));
+        self::assertSame($adminGeneration + 1, $this->store()->readGeneration($adminId));
     }
 
     public function testAnAnonymousWriteChangesNoPage(): void
@@ -132,9 +156,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
 
     private function savePage(): void
     {
-        if ('' === (string) getenv('REDIS_URL')) {
-            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
-        }
+        self::requireRedisUrl();
 
         self::bootKernel();
         self::assertTrue(
@@ -163,9 +185,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
      */
     private function warmUnreadPage(): array
     {
-        if ('' === (string) getenv('REDIS_URL')) {
-            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
-        }
+        self::requireRedisUrl();
 
         $client = self::createClient();
         $user = $this->signIn($client, 'quiet-requests@example.com');

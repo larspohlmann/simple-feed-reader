@@ -16,7 +16,7 @@ final class ListCacheClearerTest extends RedisListCacheTestCase
 
     public function testClearDropsEveryPage(): void
     {
-        $store = new ListPageStore($this->requireConnection());
+        $store = $this->buildStore();
         $store->savePageIfGeneration(3, self::PAGE_KEY, 'page', $store->readGeneration(3));
 
         new ListCacheClearer($store)->clear('/unused');

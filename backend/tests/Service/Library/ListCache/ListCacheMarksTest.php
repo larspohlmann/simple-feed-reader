@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\ListCache;
 
-use App\Service\Library\ListCache\ListCacheMarks;
-
 final class ListCacheMarksTest extends RedisListCacheTestCase
 {
     public function testDirtyUsersAreTakenOnce(): void
     {
-        $marks = new ListCacheMarks($this->requireConnection());
+        $marks = $this->buildMarks();
         $marks->markUserDirty(1);
         $marks->markUserDirty(1);
         $marks->markUserDirty(2);
@@ -24,7 +22,7 @@ final class ListCacheMarksTest extends RedisListCacheTestCase
 
     public function testMarkUsersDirtyMarksEveryUserGiven(): void
     {
-        $marks = new ListCacheMarks($this->requireConnection());
+        $marks = $this->buildMarks();
         $marks->markUsersDirty([]);
         $marks->markUsersDirty([3, 4]);
 
@@ -36,7 +34,7 @@ final class ListCacheMarksTest extends RedisListCacheTestCase
 
     public function testContentFlagIsTakenOnce(): void
     {
-        $marks = new ListCacheMarks($this->requireConnection());
+        $marks = $this->buildMarks();
 
         self::assertFalse($marks->takeContentChanged());
         $marks->markContentChanged();

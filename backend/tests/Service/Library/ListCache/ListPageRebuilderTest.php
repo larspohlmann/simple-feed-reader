@@ -54,7 +54,7 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
 
     public function testARebuildThatDropsAnExpiredViewSavesTheOthers(): void
     {
-        $clock = new MockClock('2026-12-07T10:00:00Z');
+        $clock = new MockClock(self::CLOCK_START);
         $rebuilder = $this->buildRebuilder(
             $this->requireConnection(),
             $this->createStub(EntityManagerInterface::class),
@@ -213,7 +213,7 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
     private function buildRebuilder(
         ListCacheConnection $connection,
         EntityManagerInterface $entityManager,
-        MockClock $clock = new MockClock('2026-12-07T10:00:00Z'),
+        MockClock $clock = new MockClock(self::CLOCK_START),
     ): ListPageRebuilder {
         $this->store = new ListPageStore($connection);
         $this->opens = new ListOpens($connection, $this->store, $clock);

@@ -18,6 +18,7 @@ use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Service\Operations\Redis\RedisProbe;
 use App\Tests\Support\ListCache\FakeEntryListPages;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
+use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -27,6 +28,8 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 final class ListCacheWarmCommandTest extends TestCase
 {
+    use RequiresListCacheRedis;
+
     private ListPageStore $store;
 
     private ListOpens $opens;
@@ -53,10 +56,7 @@ final class ListCacheWarmCommandTest extends TestCase
 
     public function testWarmsEveryUserWithOpens(): void
     {
-        $url = (string) getenv('REDIS_URL');
-        if ('' === $url) {
-            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
-        }
+        $url = self::requireRedisUrl();
         $this->buildWarmCommand($url);
         $view = ListViewModel::fromQuery(new EntryQuery(1, EntryView::Unread, limit: EntryQuery::MAX_LIMIT));
         self::assertNotNull($view);
@@ -73,10 +73,7 @@ final class ListCacheWarmCommandTest extends TestCase
 
     public function testOneWarmedUserIsNamedInTheSingular(): void
     {
-        $url = (string) getenv('REDIS_URL');
-        if ('' === $url) {
-            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
-        }
+        $url = self::requireRedisUrl();
         $this->buildWarmCommand($url);
         $view = ListViewModel::fromQuery(new EntryQuery(1, EntryView::Unread, limit: EntryQuery::MAX_LIMIT));
         self::assertNotNull($view);

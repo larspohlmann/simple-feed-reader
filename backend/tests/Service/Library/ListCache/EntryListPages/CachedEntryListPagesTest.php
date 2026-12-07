@@ -10,11 +10,8 @@ use App\Repository\EntryQuery;
 use App\Service\Library\ListCache\EntryListPages\CachedEntryListPages;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
 use App\Service\Library\ListCache\ListCacheMarks;
-use App\Service\Library\ListCache\ListOpens;
-use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\Service\Library\ListCache\RedisListCacheTestCase;
-use Symfony\Component\Clock\MockClock;
 
 final class CachedEntryListPagesTest extends RedisListCacheTestCase
 {
@@ -75,16 +72,10 @@ final class CachedEntryListPagesTest extends RedisListCacheTestCase
 
     private function requirePages(EntryListPagesInterface $inner): CachedEntryListPages
     {
-        $connection = $this->requireConnection();
-        $store = new ListPageStore($connection);
-        $this->marks = new ListCacheMarks($connection);
+        $store = $this->buildStore();
+        $this->marks = $this->buildMarks();
 
-        return new CachedEntryListPages(
-            $inner,
-            $store,
-            new ListOpens($connection, $store, new MockClock('2026-12-07T10:00:00Z')),
-            $this->marks,
-        );
+        return new CachedEntryListPages($inner, $store, $this->buildOpens($store), $this->marks);
     }
 
     /** @return list<string> */

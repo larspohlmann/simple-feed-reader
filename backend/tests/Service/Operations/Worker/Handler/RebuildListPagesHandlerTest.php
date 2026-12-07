@@ -21,10 +21,13 @@ use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Operations\Worker\Handler\RebuildListPagesHandler;
 use App\Service\Operations\Worker\Message\RebuildListPages;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use App\Tests\Support\NetworkFeedSubscriptions;
 
 final class RebuildListPagesHandlerTest extends ApiTestCase
 {
+    use RequiresListCacheRedis;
+
     public function testNewEntryShowsAfterOneTick(): void
     {
         [$user, $subscription] = $this->warmUnreadList('new-entry-tick@example.com');
@@ -58,9 +61,7 @@ final class RebuildListPagesHandlerTest extends ApiTestCase
      */
     private function warmUnreadList(string $email): array
     {
-        if ('' === (string) getenv('REDIS_URL')) {
-            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
-        }
+        self::requireRedisUrl();
 
         $client = self::createClient();
         $user = $this->signIn($client, $email);

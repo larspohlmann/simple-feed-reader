@@ -32,13 +32,13 @@ use App\Enum\VoteScore;
 use App\Http\EntryListPageJson;
 use App\Repository\EntryQuery;
 use App\Repository\NetworkScope;
-use App\Service\Library\ListCache\ListCacheConnection;
 use App\Service\Library\ListCache\ListCacheMarks;
 use App\Service\Library\ListCache\ListContentWrites;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\LemmyPostEntries;
+use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
@@ -48,6 +48,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ListContentWritesTest extends DbTestCase
 {
+    use RequiresListCacheRedis;
     use SeedsUsers;
 
     private const string PUBLISHED = '2026-11-14T09:00:00Z';
@@ -314,11 +315,7 @@ final class ListContentWritesTest extends DbTestCase
 
     private function requireMarks(): ListCacheMarks
     {
-        $connection = self::getContainer()->get(ListCacheConnection::class);
-        self::assertInstanceOf(ListCacheConnection::class, $connection);
-        if (!$connection->isAvailable()) {
-            self::markTestSkipped('REDIS_URL is empty on this leg; the list cache runs against Docker.');
-        }
+        self::requireRedisUrl();
         $marks = self::getContainer()->get(ListCacheMarks::class);
         self::assertInstanceOf(ListCacheMarks::class, $marks);
 
