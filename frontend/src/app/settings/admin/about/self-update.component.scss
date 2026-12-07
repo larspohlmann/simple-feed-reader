@@ -27,6 +27,25 @@
   gap: var(--space-2);
 }
 
+.redis-offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-self: stretch;
+}
+
+.redis-offer__heading {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+
+.redis-offer__body {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
 .last-update {
   align-self: stretch;
 }

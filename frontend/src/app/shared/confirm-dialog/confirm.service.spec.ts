@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
 import { of } from 'rxjs';
+import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { ConfirmDialogComponent, ConfirmOutcome } from './confirm-dialog.component';
 import { ConfirmService } from './confirm.service';
 
@@ -12,7 +13,10 @@ describe('ConfirmService', () => {
     open: jest.Mock;
   } {
     const open = jest.fn(() => ({ closed: of(result) }));
-    TestBed.configureTestingModule({ providers: [{ provide: Dialog, useValue: { open } }] });
+    TestBed.configureTestingModule({
+      imports: [provideTranslocoTesting()],
+      providers: [{ provide: Dialog, useValue: { open } }],
+    });
     return { service: TestBed.inject(ConfirmService), open };
   }
 
@@ -43,7 +47,7 @@ describe('ConfirmService', () => {
 
   it.each([
     ['confirmed', true],
-    ['confirmedForGood', true],
+    ['confirmedChecked', true],
     ['cancelled', false],
     [undefined, false],
   ] as const)('ask() maps %s to %s', (outcome, expected) => {
@@ -58,13 +62,13 @@ describe('ConfirmService', () => {
     const { service, open } = serviceClosingWith('confirmed');
     service.askOrStopAsking(data).subscribe();
     expect(open).toHaveBeenCalledWith(ConfirmDialogComponent, {
-      data: { ...data, offerDontAskAgain: true },
+      data: { ...data, checkbox: { label: "Don't ask again", checked: false } },
       role: 'alertdialog',
       panelClass: 'app-dialog',
     });
   });
 
-  it.each(['confirmed', 'confirmedForGood', 'cancelled'] as const)(
+  it.each(['confirmed', 'confirmedChecked', 'cancelled'] as const)(
     'askOrStopAsking() passes %s through',
     (outcome) => {
       const emitted: ConfirmOutcome[] = [];
@@ -81,5 +85,18 @@ describe('ConfirmService', () => {
       .service.askOrStopAsking(data)
       .subscribe((value) => emitted.push(value));
     expect(emitted).toEqual(['cancelled']);
+  });
+
+  it("askWithCheckbox() opens the dialog with the caller's checkbox untouched", () => {
+    const withBox = { ...data, checkbox: { label: 'Also add Redis', checked: true } };
+    const { service, open } = serviceClosingWith('confirmedChecked');
+    const emitted: ConfirmOutcome[] = [];
+    service.askWithCheckbox(withBox).subscribe((value) => emitted.push(value));
+    expect(open).toHaveBeenCalledWith(ConfirmDialogComponent, {
+      data: withBox,
+      role: 'alertdialog',
+      panelClass: 'app-dialog',
+    });
+    expect(emitted).toEqual(['confirmedChecked']);
   });
 });

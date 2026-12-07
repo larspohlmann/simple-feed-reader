@@ -61,7 +61,7 @@ export class MarkReadActions {
     }
     this.confirm.askOrStopAsking(question).subscribe((outcome) => {
       if (outcome === 'cancelled') return;
-      if (outcome === 'confirmedForGood') this.stopAsking();
+      if (outcome === 'confirmedChecked') this.stopAsking();
       run();
     });
   }

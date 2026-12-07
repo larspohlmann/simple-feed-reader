@@ -4,9 +4,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { AdminApi } from '../../../admin/admin-api';
-import { SelfUpdatePhase, SelfUpdateStatusDto } from '../../../admin/admin.models';
+import { RedisDecision, SelfUpdatePhase, SelfUpdateStatusDto } from '../../../admin/admin.models';
 import { PAGE_RELOAD } from '../../../core/page-reload';
 import { LatestRelease, VersionService } from '../../../core/version.service';
+import { ConfirmOutcome } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
 import { SELF_UPDATE_POLL_INTERVAL_MS, SelfUpdateComponent } from './self-update.component';
 
@@ -21,14 +22,17 @@ function status(
     finishedAt: null,
     exitCode: null,
     log: '',
+    redisChoice: 'enabled',
     ...overrides,
   };
 }
 
 describe('SelfUpdateComponent', () => {
   const updateStatus = jest.fn<Observable<SelfUpdateStatusDto>, []>();
-  const requestUpdate = jest.fn<Observable<SelfUpdateStatusDto>, []>();
+  const requestUpdate = jest.fn<Observable<SelfUpdateStatusDto>, [RedisDecision?]>();
+  const requestConfiguration = jest.fn<Observable<SelfUpdateStatusDto>, [RedisDecision]>();
   const ask = jest.fn<Observable<boolean>, [unknown]>();
+  const askWithCheckbox = jest.fn<Observable<ConfirmOutcome>, [unknown]>();
   const reload = jest.fn();
   const checkNow = jest.fn<Observable<void>, []>();
   const updateAvailable = signal(false);
@@ -39,10 +43,10 @@ describe('SelfUpdateComponent', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
-        { provide: AdminApi, useValue: { updateStatus, requestUpdate } },
+        { provide: AdminApi, useValue: { updateStatus, requestUpdate, requestConfiguration } },
         { provide: VersionService, useValue: { checkNow, updateAvailable, latest } },
         { provide: PAGE_RELOAD, useValue: reload },
-        { provide: ConfirmService, useValue: { ask } },
+        { provide: ConfirmService, useValue: { ask, askWithCheckbox } },
       ],
     });
     const fixture = TestBed.createComponent(SelfUpdateComponent);
@@ -100,7 +104,9 @@ describe('SelfUpdateComponent', () => {
     });
     updateStatus.mockReset();
     requestUpdate.mockReset();
+    requestConfiguration.mockReset();
     ask.mockReset();
+    askWithCheckbox.mockReset();
     reload.mockReset();
     checkNow.mockReset();
     updateAvailable.set(false);
@@ -168,6 +174,7 @@ describe('SelfUpdateComponent', () => {
       }),
     );
     expect(requestUpdate).toHaveBeenCalledTimes(1);
+    expect(requestUpdate).toHaveBeenCalledWith(undefined);
   });
 
   it('requests nothing when the admin backs out', () => {
@@ -577,5 +584,163 @@ describe('SelfUpdateComponent', () => {
 
     expect(element(fixture).textContent).toContain('Update finished.');
     expect(element(fixture).querySelector('app-error-banner')).toBeNull();
+  });
+
+  describe('Redis', () => {
+    function offer(fixture: ComponentFixture<SelfUpdateComponent>): HTMLElement | null {
+      return element(fixture).querySelector('[data-testid="redis-offer"]');
+    }
+
+    it('offers Redis when the choice is undecided and the updater is present', () => {
+      updateStatus.mockReturnValue(of(status('idle', { redisChoice: 'undecided' })));
+      const fixture = mount();
+
+      expect(offer(fixture)?.textContent).toContain('Faster lists with Redis');
+      expect(offer(fixture)?.textContent).toContain('about 64 MB of RAM (256 MB with MySQL)');
+      expect(buttonLabelled(fixture, 'Add Redis')).not.toBeNull();
+      expect(buttonLabelled(fixture, 'Not for this instance')).not.toBeNull();
+    });
+
+    it.each([
+      ['enabled', status('idle', { redisChoice: 'enabled' })],
+      ['declined', status('idle', { redisChoice: 'declined' })],
+      ['no updater', status('idle', { redisChoice: 'undecided', updaterPresent: false })],
+      ['a run in progress', status('running', { redisChoice: 'undecided' })],
+      ['a run requested', status('requested', { redisChoice: 'undecided' })],
+    ])('hides the offer for %s', (_label, current) => {
+      updateStatus.mockReturnValue(of(current));
+      const fixture = mount();
+
+      expect(offer(fixture)).toBeNull();
+    });
+
+    it('adds Redis after confirming, then follows the run', () => {
+      updateStatus
+        .mockReturnValueOnce(of(status('idle', { redisChoice: 'undecided' })))
+        .mockReturnValue(of(status('succeeded', { redisChoice: 'enabled' })));
+      ask.mockReturnValue(of(true));
+      requestConfiguration.mockReturnValue(of(status('requested', { redisChoice: 'undecided' })));
+      const fixture = mount();
+
+      buttonLabelled(fixture, 'Add Redis')?.click();
+      fixture.detectChanges();
+
+      expect(ask).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Add Redis?', confirmLabel: 'Add Redis' }),
+      );
+      expect(requestConfiguration).toHaveBeenCalledWith('add');
+      expect(requestUpdate).not.toHaveBeenCalled();
+      expect(element(fixture).querySelector('.underway')).not.toBeNull();
+
+      advancePoll(fixture);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('declines Redis after confirming, warning about the restart', () => {
+      updateStatus.mockReturnValue(of(status('idle', { redisChoice: 'undecided' })));
+      ask.mockReturnValue(of(true));
+      requestConfiguration.mockReturnValue(of(status('requested', { redisChoice: 'undecided' })));
+      const fixture = mount();
+
+      buttonLabelled(fixture, 'Not for this instance')?.click();
+
+      expect(ask).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining('restarts briefly') }),
+      );
+      expect(requestConfiguration).toHaveBeenCalledWith('decline');
+    });
+
+    it.each(['Add Redis', 'Not for this instance'])(
+      'sends nothing when the admin backs out of "%s"',
+      (label) => {
+        updateStatus.mockReturnValue(of(status('idle', { redisChoice: 'undecided' })));
+        ask.mockReturnValue(of(false));
+        const fixture = mount();
+
+        buttonLabelled(fixture, label)?.click();
+
+        expect(requestConfiguration).not.toHaveBeenCalled();
+      },
+    );
+
+    it('shows a refusal when the configuration request fails', () => {
+      updateStatus.mockReturnValue(of(status('idle', { redisChoice: 'undecided' })));
+      ask.mockReturnValue(of(true));
+      requestConfiguration.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { type: 'redis_already_decided', title: 'Conflict', detail: 'Decided.' },
+            }),
+        ),
+      );
+      const fixture = mount();
+
+      buttonLabelled(fixture, 'Add Redis')?.click();
+      fixture.detectChanges();
+
+      expect(element(fixture).querySelector('app-error-banner')).not.toBeNull();
+    });
+
+    describe('in the update dialog', () => {
+      beforeEach(() => {
+        offerUpdate();
+        requestUpdate.mockReturnValue(of(status('requested')));
+      });
+
+      it('offers a ticked "Also add Redis" checkbox while undecided', () => {
+        updateStatus.mockReturnValue(of(status('idle', { redisChoice: 'undecided' })));
+        askWithCheckbox.mockReturnValue(of('cancelled'));
+        const fixture = mount();
+
+        button(fixture)?.click();
+
+        expect(askWithCheckbox).toHaveBeenCalledWith(
+          expect.objectContaining({
+            checkbox: { label: 'Also add Redis (faster lists, about 64 MB RAM)', checked: true },
+          }),
+        );
+        expect(ask).not.toHaveBeenCalled();
+        expect(requestUpdate).not.toHaveBeenCalled();
+      });
+
+      it('adds Redis to the update when the box stays ticked', () => {
+        updateStatus.mockReturnValue(of(status('idle', { redisChoice: 'undecided' })));
+        askWithCheckbox.mockReturnValue(of('confirmedChecked'));
+        const fixture = mount();
+
+        button(fixture)?.click();
+
+        expect(requestUpdate).toHaveBeenCalledWith('add');
+      });
+
+      it('declines Redis for the update when the box is unticked', () => {
+        updateStatus.mockReturnValue(of(status('idle', { redisChoice: 'undecided' })));
+        askWithCheckbox.mockReturnValue(of('confirmed'));
+        const fixture = mount();
+
+        button(fixture)?.click();
+
+        expect(requestUpdate).toHaveBeenCalledWith('decline');
+      });
+
+      it.each(['enabled', 'declined'] as const)(
+        'shows no checkbox and sends no decision once %s',
+        (redisChoice) => {
+          updateStatus.mockReturnValue(of(status('idle', { redisChoice })));
+          ask.mockReturnValue(of(true));
+          const fixture = mount();
+
+          button(fixture)?.click();
+
+          expect(askWithCheckbox).not.toHaveBeenCalled();
+          expect(ask).toHaveBeenCalledWith(
+            expect.not.objectContaining({ checkbox: expect.anything() }),
+          );
+          expect(requestUpdate).toHaveBeenCalledWith(undefined);
+        },
+      );
+    });
   });
 });
