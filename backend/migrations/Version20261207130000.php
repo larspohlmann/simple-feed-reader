@@ -9,7 +9,7 @@ use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
-final class Version20261207120000 extends AbstractMigration
+final class Version20261207130000 extends AbstractMigration
 {
     public function getDescription(): string
     {

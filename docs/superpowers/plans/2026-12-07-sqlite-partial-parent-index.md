@@ -33,10 +33,10 @@
 
 **Files:**
 - Create: `backend/src/Doctrine/EntryParentIndex.php`
-- Create: `backend/migrations/Version20261207120000.php`
+- Create: `backend/migrations/Version20261207130000.php`
 - Modify: `backend/tests/bootstrap.php` (next to the `EntrySearchIndex::install()` loop)
 - Modify: `CLAUDE.md` (Gotchas, the FTS5 bullet)
-- Test: `backend/tests/Doctrine/EntryParentIndexTest.php`, `backend/tests/Migrations/Version20261207120000Test.php`
+- Test: `backend/tests/Doctrine/EntryParentIndexTest.php`, `backend/tests/Migrations/Version20261207130000Test.php`
 
 **Interfaces:**
 - Produces: `final readonly class EntryParentIndex` with `public const string NAME = 'idx_entry_parent'`, `public static function installPartial(): array` (`list<string>`: `DROP INDEX IF EXISTS idx_entry_parent`, then the partial CREATE from Global Constraints) and `public static function installFull(): array` (`list<string>`: the DROP, then `CREATE INDEX idx_entry_parent ON entry (parent_id)`). Docblock: one line saying DBAL cannot map the partial shape, so a SQLite migration that rebuilds `entry` runs `installPartial()` again.
@@ -47,11 +47,11 @@
     - `testThreadRootsArePlannedWithoutTheIndex`: after `installPartial()` + `ANALYZE`, the `detail` column of `EXPLAIN QUERY PLAN SELECT id FROM entry WHERE parent_id IS NULL` contains no `idx_entry_parent`.
     - `testChildLookupStillUsesTheIndex`: same setup, `EXPLAIN QUERY PLAN SELECT id FROM entry WHERE parent_id = 5` contains `idx_entry_parent`.
     - `testInstallFullRestoresThePlainIndex`: after `installPartial()` then `installFull()`, the `sqlite_master` sql equals `CREATE INDEX idx_entry_parent ON entry (parent_id)`.
-  - `Version20261207120000Test` (pattern of `Version20261206120000Test`, `require_once` the migration):
+  - `Version20261207130000Test` (pattern of `Version20261206120000Test`, `require_once` the migration):
     - `testUpMakesTheIndexPartialOnSqlite` / `testDownMakesItPlainAgain`: `sqlite_master` sql as above.
     - `testMySqlKeepsThePlainIndex`: connection `DriverManager::getConnection(['driver' => 'pdo_mysql', 'serverVersion' => '8.0.36'])` (no server needed for the platform); `up(new Schema())` throws `Doctrine\Migrations\Exception\SkipMigration`.
 - [ ] **Step 2: Run them to verify they fail**
-  Run: `php bin/phpunit tests/Doctrine/EntryParentIndexTest.php tests/Migrations/Version20261207120000Test.php` → errors: class `EntryParentIndex` / migration file not found.
+  Run: `php bin/phpunit tests/Doctrine/EntryParentIndexTest.php tests/Migrations/Version20261207130000Test.php` → errors: class `EntryParentIndex` / migration file not found.
 - [ ] **Step 3: Implement** `EntryParentIndex` (Interfaces above) and the migration: description `Partial idx_entry_parent on SQLite (#2772).`; `up`/`down` first `skipIf(DatabasePlatform-is-MySQL, 'MySQL has no partial indexes; it keeps the plain idx_entry_parent.')` (check via `AbstractMySQLPlatform` as the sibling migrations do), then `addSql` each statement of `installPartial()` / `installFull()`; `isTransactional()` true (SQLite only reaches the DDL).
 - [ ] **Step 4:** In `tests/bootstrap.php`, run `EntryParentIndex::installPartial()` on `$sqlite` after the search index loop; extend that loop's comment to name both. In `CLAUDE.md` Gotchas, extend the FTS5 bullet: such a migration also runs `EntryParentIndex::installPartial()`, as DBAL's rebuild recreates the index without its `WHERE`.
 - [ ] **Step 5: Run the tests** → PASS. Break-test each pin: drop the `WHERE` in `installPartial()` (quote the two FAILs), restore from a scratchpad copy; remove the `skipIf` (quote the MySQL FAIL), restore. Also run `php bin/phpunit tests/Repository/EntryListTest.php` → PASS (suite on the new bootstrap shape).
@@ -59,7 +59,7 @@
 - [ ] **Step 7: Lint and commit** — `composer cs`, `composer stan` on the changed files → clean.
 
   ```bash
-  git add backend/src/Doctrine/EntryParentIndex.php backend/migrations/Version20261207120000.php backend/tests/bootstrap.php backend/tests/Doctrine/EntryParentIndexTest.php backend/tests/Migrations/Version20261207120000Test.php CLAUDE.md
+  git add backend/src/Doctrine/EntryParentIndex.php backend/migrations/Version20261207130000.php backend/tests/bootstrap.php backend/tests/Doctrine/EntryParentIndexTest.php backend/tests/Migrations/Version20261207130000Test.php CLAUDE.md
   git commit -m "perf(#2772): sqlite indexes only parented entries in idx_entry_parent"
   ```
 

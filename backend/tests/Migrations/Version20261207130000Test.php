@@ -7,18 +7,18 @@ namespace App\Tests\Migrations;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
-use DoctrineMigrations\Version20261207120000;
+use DoctrineMigrations\Version20261207130000;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 
-final class Version20261207120000Test extends TestCase
+final class Version20261207130000Test extends TestCase
 {
     private Connection $connection;
 
     protected function setUp(): void
     {
         // Migration classes are deliberately excluded from Composer's autoloader (doctrine_migrations.yaml).
-        require_once \dirname(__DIR__, 2) . '/migrations/Version20261207120000.php';
+        require_once \dirname(__DIR__, 2) . '/migrations/Version20261207130000.php';
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $this->connection->executeStatement('CREATE TABLE entry (id INTEGER PRIMARY KEY, parent_id INTEGER DEFAULT NULL)');
         $this->connection->executeStatement('CREATE INDEX idx_entry_parent ON entry (parent_id)');
@@ -62,12 +62,12 @@ final class Version20261207120000Test extends TestCase
         $this->execute($migration);
     }
 
-    private function buildMigration(Connection $connection): Version20261207120000
+    private function buildMigration(Connection $connection): Version20261207130000
     {
-        return new Version20261207120000($connection, new NullLogger());
+        return new Version20261207130000($connection, new NullLogger());
     }
 
-    private function execute(Version20261207120000 $migration): void
+    private function execute(Version20261207130000 $migration): void
     {
         foreach ($migration->getSql() as $query) {
             $this->connection->executeStatement($query->getStatement());
