@@ -46,24 +46,20 @@ final readonly class EntryListRowEnricher
      */
     public function enrich(array $rows, int $userId): array
     {
-        $groupings = $this->collectGroupings($userId, array_keys(self::entriesById($rows)));
-        $enrichments = $this->enrichmentsByEntryId($rows, $userId, $groupings);
+        $entries = self::entriesById($rows);
+        $groupings = $this->collectGroupings($userId, array_keys($entries));
 
-        return array_map(static fn (EntryListRow $row): EntryListRow => $row->enrichedFrom($enrichments), $rows);
+        return self::applyEnrichments($rows, $this->enrichmentsByEntryId($rows, $entries, $userId, $groupings));
     }
 
     /**
-     * The same as enrich() without the saved-search and label lookups, which only the per-user state carries.
-     *
      * @param list<EntryListRow> $rows
      *
      * @return list<EntryListRow>
      */
     public function enrichContent(array $rows, int $userId): array
     {
-        $enrichments = $this->enrichmentsByEntryId($rows, $userId, []);
-
-        return array_map(static fn (EntryListRow $row): EntryListRow => $row->enrichedFrom($enrichments), $rows);
+        return self::applyEnrichments($rows, $this->enrichmentsByEntryId($rows, self::entriesById($rows), $userId, []));
     }
 
     /**
@@ -88,6 +84,17 @@ final readonly class EntryListRowEnricher
             );
         }
 
+        return self::applyEnrichments($rows, $enrichments);
+    }
+
+    /**
+     * @param list<EntryListRow> $rows
+     * @param array<int, EntryListRowEnrichment> $enrichments
+     *
+     * @return list<EntryListRow>
+     */
+    private static function applyEnrichments(array $rows, array $enrichments): array
+    {
         return array_map(static fn (EntryListRow $row): EntryListRow => $row->enrichedFrom($enrichments), $rows);
     }
 
@@ -111,13 +118,13 @@ final readonly class EntryListRowEnricher
 
     /**
      * @param list<EntryListRow> $rows
+     * @param array<int, Entry> $entries
      * @param array<int, EntryListRowGroupings> $groupings
      *
      * @return array<int, EntryListRowEnrichment>
      */
-    private function enrichmentsByEntryId(array $rows, int $userId, array $groupings): array
+    private function enrichmentsByEntryId(array $rows, array $entries, int $userId, array $groupings): array
     {
-        $entries = self::entriesById($rows);
         $entryIds = array_keys($entries);
         $categories = $this->categories->labelsByEntryIds($entryIds);
         $linkCards = $this->linkCards->contentsByEntryIds($entryIds);
@@ -129,15 +136,15 @@ final readonly class EntryListRowEnricher
         $enrichments = [];
         foreach ($entryIds as $entryId) {
             $enrichments[$entryId] = new EntryListRowEnrichment(
-                $categories[$entryId] ?? [],
-                $groupings[$entryId] ?? new EntryListRowGroupings(),
-                $linkCards[$entryId] ?? [],
-                isset($pendingIds[$entryId]),
-                $states->social[$entryId] ?? null,
-                self::buildDiscussionRow($entries[$entryId], $states->social[$entryId] ?? null),
-                $origins[$entryId] ?? null,
-                $threads[$entryId] ?? [],
-                $states->lemmy[$entryId] ?? null,
+                categories: $categories[$entryId] ?? [],
+                groupings: $groupings[$entryId] ?? new EntryListRowGroupings(),
+                linkCards: $linkCards[$entryId] ?? [],
+                pending: isset($pendingIds[$entryId]),
+                social: $states->social[$entryId] ?? null,
+                discussion: self::buildDiscussionRow($entries[$entryId], $states->social[$entryId] ?? null),
+                origin: $origins[$entryId] ?? null,
+                threadPosts: $threads[$entryId] ?? [],
+                lemmy: $states->lemmy[$entryId] ?? null,
             );
         }
 
