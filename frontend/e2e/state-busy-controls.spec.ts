@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { nextFrames } from './support/animations';
 import { presetLocalStorage } from './support/auth';
 import { entryWire, stubOneFeedReader } from './support/reader';
 
@@ -54,7 +55,11 @@ test('a busy favorite swallows an icon click, then enables when the state lands'
   await expect(favorite).toHaveAttribute('aria-busy', 'true');
 
   const url = page.url();
-  await favorite.locator('app-icon').click({ force: true });
+  const icon = favorite.locator('app-icon');
+  await expect(icon).toHaveCSS('pointer-events', 'none');
+  const box = (await icon.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  for (let frame = 0; frame < 15; frame++) await nextFrames(page);
   await expect(page.locator('app-reader-view')).toHaveCount(0);
   expect(page.url()).toBe(url);
 

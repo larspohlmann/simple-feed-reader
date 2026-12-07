@@ -4,8 +4,8 @@ import {
   entryDetailJson,
   entryWire,
   readerFailedJson,
-  stubOneFeedReader,
   stubEntryStates,
+  stubOneFeedReader,
 } from './support/reader';
 
 const DESKTOP = { width: 1280, height: 900 };

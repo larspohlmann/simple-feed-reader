@@ -10,8 +10,8 @@ import {
   entryWire,
   oneFeedJson,
   readerFailedJson,
-  stubOneFeedReader,
   stubEntryStates,
+  stubOneFeedReader,
 } from './support/reader';
 
 const ENTRY = entryWire({ id: 1, title: 'A story worth sharing' });

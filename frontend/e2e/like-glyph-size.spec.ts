@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { presetLocalStorage } from './support/auth';
-import { entryWire, stubOneFeedReader, stubEntryStates } from './support/reader';
+import { entryWire, stubEntryStates, stubOneFeedReader } from './support/reader';
 
 /**
  * #2599: the thumb_up glyph fills more of its box than the star, bookmark and tick, so the

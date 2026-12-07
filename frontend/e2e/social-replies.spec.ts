@@ -6,8 +6,8 @@ import {
   entryDetailJson,
   entryWire,
   readerFailedJson,
-  stubOneFeedReader,
   stubEntryStates,
+  stubOneFeedReader,
 } from './support/reader';
 import { plays, recordPlays } from './support/media';
 

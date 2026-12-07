@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { STUB_PROFILE } from './support/auth';
-import { entryWire, stubOneArticle, stubOneFeedReader, stubEntryStates } from './support/reader';
+import { entryWire, stubEntryStates, stubOneArticle, stubOneFeedReader } from './support/reader';
 import { scrollPageTo } from './support/scroll';
 
 const ENTRIES = Array.from({ length: 30 }, (_, index) => entryWire({ id: index + 1 }));
