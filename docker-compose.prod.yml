@@ -185,12 +185,9 @@ services:
     ports:
       - "${WEB_BIND_ADDRESS:-0.0.0.0}:${GRAFANA_PORT:-3000}:3000"
 
-  # The cache, behind its own profile: prod_compose_profiles in scripts/lib.sh
-  # enables it exactly while REDIS_ENABLED in .env.prod is 1. No depends_on:
-  # the app runs correctly whether or not this container is up. No volume and
-  # no snapshots: it holds only what the database can rebuild, and evicts the
-  # least recently used key at the ceiling. No published port: only php and
-  # worker reach it, on the internal compose network.
+  # The cache, enabled by REDIS_ENABLED=1 in .env.prod (prod_compose_profiles). Nothing depends
+  # on it: the app runs without it. No volume, no published port; it evicts least recently used
+  # keys at the ceiling.
   redis:
     image: valkey/valkey:8
     profiles: ["redis"]

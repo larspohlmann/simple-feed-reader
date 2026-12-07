@@ -175,6 +175,20 @@ jobs:
           echo 'MySQL accepted no TCP connection within 90s.' >&2
           exit 1
 
+      - name: Wait for Valkey
+        if: matrix.database == 'mysql'
+        run: |
+          for _ in $(seq 1 30); do
+            if [ "$(docker exec valkey valkey-cli ping 2>/dev/null)" = PONG ]; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/valkey-start.log"
+          docker logs valkey
+          echo 'Valkey did not answer PING within 30s.' >&2
+          exit 1
+
       # Proves what the PHPUnit step structurally cannot. tests/bootstrap.php
       # builds its schema with doctrine:schema:create, straight from ORM
       # metadata, so no test ever executes a migration — a migration that is

@@ -55,8 +55,8 @@ services:
       MAILER_FALLBACK_DSN: "smtp://mailpit:1025"
       MAILER_FORCE_FALLBACK: "${MAILER_FORCE_FALLBACK:-0}"
       MEILISEARCH_URL: "http://meilisearch:7700"
-      REDIS_URL: "redis://redis:6379"
       MEILISEARCH_KEY: "dev-master-key-not-a-secret"
+      REDIS_URL: "redis://redis:6379"
       GRAFANA_LOKI_PUSH_URL: "http://loki:3100/loki/api/v1/push"
       GRAFANA_URL: "http://localhost:3000"
     extra_hosts:
@@ -132,8 +132,8 @@ services:
       MAILER_FALLBACK_DSN: "smtp://mailpit:1025"
       MAILER_FORCE_FALLBACK: "${MAILER_FORCE_FALLBACK:-0}"
       MEILISEARCH_URL: "http://meilisearch:7700"
-      REDIS_URL: "redis://redis:6379"
       MEILISEARCH_KEY: "dev-master-key-not-a-secret"
+      REDIS_URL: "redis://redis:6379"
       GRAFANA_LOKI_PUSH_URL: "http://loki:3100/loki/api/v1/push"
       GRAFANA_URL: "http://localhost:3000"
     extra_hosts:
