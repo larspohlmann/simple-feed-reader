@@ -8,7 +8,8 @@ in [`docker-compose.prod.yml`](../docker-compose.prod.yml). A Meilisearch
 container joins them for the L package, or for a C install that enables
 full-content search (§1); the app answers searches from the database whenever
 it is absent. Loki and Grafana join them when the installer's
-Grafana question is answered yes (§1). It is completely
+Grafana question is answered yes (§1), and a Redis cache container joins them
+for every package but a C install that declines it. It is completely
 separate from the [development stack](local-docker.md): its own compose file,
 its own project name (`simple-feed-reader-prod`), its own volumes. Both can
 run on the same machine.
@@ -150,6 +151,13 @@ values only you know:
   `GRAFANA_ADMIN_PASSWORD` the installer writes into `.env.prod`. Declining
   leaves the logs in `docker compose logs`.
   `./scripts/prod-configure.sh` asks again at any time.
+- **Whether to run Redis** — included in S, M, L and Q; only **C** asks, with
+  **yes** as the default. Redis (a Valkey container) caches lists for faster
+  loading and needs about 64 MB of memory (256 MB with MySQL, written as
+  `REDIS_MAXMEMORY`). It stores nothing on disk, and declining or losing it
+  changes nothing but speed: everything is served from the database.
+  `REDIS_ENABLED` in `.env.prod` is `1` (on), `0` (declined) or absent (not
+  asked yet). `./scripts/prod-configure.sh` asks again at any time.
 
 Once the stack is up, the installer fills the **onboarding catalog** from the
 document this release ships. Only the installer does this: from then on the
@@ -185,7 +193,7 @@ and both installers, prints `--help`.
 | Update to the latest release (prod and/or dev) | `./scripts/update.sh` |
 | Update to a branch or tag instead | `./scripts/update.sh --ref <branch-or-tag>` |
 | Start / stop the production stack | `./scripts/prod-start.sh` / `./scripts/prod-stop.sh` |
-| Change the public origin, search engine, mail or Grafana settings | `./scripts/prod-configure.sh` |
+| Change the public origin, search engine, mail, Grafana or Redis settings | `./scripts/prod-configure.sh` |
 | Start / stop the dev frontend (:4200) | `./scripts/frontend-start.sh` / `./scripts/frontend-stop.sh` |
 | Stop the dev stack (keeps your data) | `docker compose down` |
 
@@ -409,8 +417,8 @@ and only interactively.
 
 ## 7. Reconfigure
 
-To change the public origin, the search engine, the mail settings or the
-Grafana dashboard later, re-run the
+To change the public origin, the search engine, the mail settings, the
+Grafana dashboard or Redis later, re-run the
 installer's questions against the existing install. Every question offers the
 current value, so pressing return through all of them changes nothing;
 answering the port question differently re-publishes the stack on the new

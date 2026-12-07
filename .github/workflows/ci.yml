@@ -415,6 +415,11 @@ jobs:
       - name: configure_updater
         run: scripts/test/configure-updater.test.sh
 
+      # The Redis question (#2777): tri-state, so an update can tell an
+      # install nobody asked from one that declined.
+      - name: configure_redis
+        run: scripts/test/configure-redis.test.sh
+
       # The mail question, whose default decides whether a new instance can
       # send account mail at all. A wrong answer here is invisible until the
       # first registration nobody receives.
