@@ -442,10 +442,11 @@ user, with a read-only root filesystem, every capability dropped, 64 MiB of memo
 only `request.json`; it is the one place php can write (mode 1777, mounted read-only into the updater). `outbox/`
 holds `heartbeat`, `status.json` and `run.log`; it belongs to the host user the updater runs as (mode 0755, mounted
 read-only into php), so neither php nor another local user can plant a file or a symlink the updater would write
-through. The watcher reads only the `id` of `request.json`, refuses a symlinked or non-regular file and bounds the read, ignores any request whose id is not 16 lowercase hex
-digits before it reaches `status.json` or the `docker run` arguments, ignores `requestedBy` and every field but `kind` and `redis`,
-and runs only the fixed `scripts/update.sh`, or `scripts/prod-start.sh` for a `configure` request. `kind` and `redis`
-pass only as the exact literals `configure`, `add` and `decline`. Because only the inbox is world-writable, a local
+through. The watcher reads only the `id` of `request.json`, refuses a symlinked or non-regular file and bounds the read,
+and ignores any request whose id is not 16 lowercase hex digits before it reaches `status.json` or the `docker run`
+arguments. The run then reads `kind` and `redis` the same way, ignores `requestedBy` and every other field, and runs only
+the fixed `scripts/update.sh`, or `scripts/prod-start.sh` for a `configure` request on an undecided install. `kind`
+and `redis` pass only as the exact literals `configure`, `add` and `decline`. Because only the inbox is world-writable, a local
 user on the host can request an update to the latest release and, while the Redis choice is undecided
 (no `REDIS_ENABLED` line in `.env.prod`), make that choice once (add or decline), which restarts the stack once.
 A recorded choice cannot be changed this way. The backend endpoint is admin-only. Keep the
