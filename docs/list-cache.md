@@ -53,7 +53,7 @@ saves under the new value, so a web fill already in flight cannot overwrite the 
 While a reader is active, the worker rebuilds their opened views at most once a minute: one page build per
 opened view and order, for at most 40 views. A content write anywhere marks every reader with opens dirty, and the
 worker rebuilds at most 20 readers a tick, so with N active readers above 20 each is refreshed about every N/20
-minutes. A reader's own write `SCAN`s the Redis keyspace in batches of 100 to find their pages, one round trip per
+minutes. A reader's own write `SCAN`s the Redis keyspace in batches of 1000 to find their pages, one round trip per
 batch, so its cost grows with every key the instance's Redis holds.
 
 ## Clearing it
