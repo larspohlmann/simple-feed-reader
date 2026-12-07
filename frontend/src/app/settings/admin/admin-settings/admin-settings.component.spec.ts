@@ -19,6 +19,8 @@ const BASE_SETTINGS: InstanceSettings = {
   passkeyRpName: null,
   passkeyRpIdEffective: 'example.com',
   passkeySignInEnabled: true,
+  listCacheEnabled: true,
+  listCacheAvailable: true,
 };
 
 const BASE_UPDATE: InstanceSettingsUpdate = {
@@ -29,6 +31,7 @@ const BASE_UPDATE: InstanceSettingsUpdate = {
   passkeyRpName: null,
   invalidateExistingPasskeys: false,
   passkeySignInEnabled: true,
+  listCacheEnabled: true,
 };
 
 describe('AdminSettingsComponent', () => {
@@ -90,7 +93,7 @@ describe('AdminSettingsComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     const checkboxes = element.querySelectorAll('input[type="checkbox"]');
-    expect(checkboxes.length).toBe(3);
+    expect(checkboxes.length).toBe(4);
   });
 
   it('disables the email-confirmation control and shows an explanation when mail is off', () => {
@@ -204,7 +207,46 @@ describe('AdminSettingsComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelectorAll('app-settings-group').length).toBe(1);
-    expect(element.querySelectorAll('app-settings-row app-toggle').length).toBe(3);
+    expect(element.querySelectorAll('app-settings-row app-toggle').length).toBe(4);
+  });
+
+  it('shows the list cache toggle when Redis is available', () => {
+    const fixture = mount();
+    flushInitial(fixture, { ...BASE_SETTINGS, listCacheEnabled: true, listCacheAvailable: true });
+
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '#list-cache-enabled-toggle',
+    );
+    expect(toggle).not.toBeNull();
+    expect(toggle!.checked).toBe(true);
+  });
+
+  it('hides the list cache toggle without Redis', () => {
+    const fixture = mount();
+    flushInitial(fixture, { ...BASE_SETTINGS, listCacheAvailable: false });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('#list-cache-enabled-toggle'),
+    ).toBeNull();
+  });
+
+  it('toggling the list cache saves the whole update with listCacheEnabled flipped', () => {
+    const fixture = mount();
+    flushInitial(fixture);
+
+    const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '#list-cache-enabled-toggle',
+    )!;
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+
+    const testRequest = ctrl.expectOne('https://api.test/api/admin/settings');
+    expect(testRequest.request.method).toBe('PUT');
+    expect(testRequest.request.body).toEqual({ ...BASE_UPDATE, listCacheEnabled: false });
+    testRequest.flush({ ...BASE_SETTINGS, listCacheEnabled: false });
+
+    fixture.detectChanges();
+    expect(fixture.componentInstance.listCacheEnabled()).toBe(false);
   });
 
   it('toggles the control when the visible label text is clicked, not only the switch', () => {
@@ -214,8 +256,8 @@ describe('AdminSettingsComponent', () => {
 
     const labels = element.querySelectorAll<HTMLLabelElement>('.row-title label');
     const checkboxes = element.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    // Three toggle rows plus the text rows (publicBaseUrl, passkeyRpId, passkeyRpName).
-    expect(labels.length).toBe(6);
+    // Four toggle rows plus the text rows (publicBaseUrl, passkeyRpId, passkeyRpName).
+    expect(labels.length).toBe(7);
     expect(labels[0].htmlFor).toBe(checkboxes[0].id);
     expect(labels[1].htmlFor).toBe(checkboxes[1].id);
 

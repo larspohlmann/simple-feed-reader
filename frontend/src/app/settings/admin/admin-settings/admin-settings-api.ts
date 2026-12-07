@@ -27,6 +27,10 @@ export interface InstanceSettings {
    *  every passkey endpoint server-side, regardless of what the frontend
    *  shows -- see PasskeySignInAvailability. */
   passkeySignInEnabled: boolean;
+  /** The Redis list-cache switch (#2790). */
+  listCacheEnabled: boolean;
+  /** Whether the server has Redis configured; the switch only shows then. */
+  listCacheAvailable: boolean;
 }
 
 /**
@@ -42,6 +46,7 @@ export interface InstanceSettingsUpdate {
   passkeyRpName: string | null;
   invalidateExistingPasskeys: boolean;
   passkeySignInEnabled: boolean;
+  listCacheEnabled: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

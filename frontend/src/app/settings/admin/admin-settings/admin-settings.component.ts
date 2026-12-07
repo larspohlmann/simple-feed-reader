@@ -46,6 +46,8 @@ export class AdminSettingsComponent implements OnInit {
   // passkey endpoint server-side, not just this frontend's buttons -- see
   // PasskeySignInAvailability. Starts false (the backend default) until load().
   readonly passkeySignInEnabled = signal(false);
+  readonly listCacheEnabled = signal(false);
+  readonly listCacheAvailable = signal(false);
   // The external base URL for links in outgoing email; null falls back to the
   // APP_FRONTEND_URL deploy env (#636).
   readonly publicBaseUrl = signal<string | null>(null);
@@ -128,6 +130,10 @@ export class AdminSettingsComponent implements OnInit {
     this.save({ ...this.currentUpdate(), passkeySignInEnabled: !this.passkeySignInEnabled() });
   }
 
+  toggleListCache(): void {
+    this.save({ ...this.currentUpdate(), listCacheEnabled: !this.listCacheEnabled() });
+  }
+
   onSave(): void {
     this.save({
       ...this.currentUpdate(),
@@ -155,6 +161,7 @@ export class AdminSettingsComponent implements OnInit {
       passkeyRpName: this.passkeyRpName(),
       invalidateExistingPasskeys: false,
       passkeySignInEnabled: this.passkeySignInEnabled(),
+      listCacheEnabled: this.listCacheEnabled(),
     };
   }
 
@@ -213,6 +220,8 @@ export class AdminSettingsComponent implements OnInit {
     this.passkeyRpName.set(settings.passkeyRpName);
     this.passkeyRpIdEffective.set(settings.passkeyRpIdEffective);
     this.passkeySignInEnabled.set(settings.passkeySignInEnabled);
+    this.listCacheEnabled.set(settings.listCacheEnabled);
+    this.listCacheAvailable.set(settings.listCacheAvailable);
   }
 }
 
