@@ -805,8 +805,8 @@ footer's start area and the footer itself each hide when empty.
 <app-overlay-panel [heading]="data.title" cdkTrapFocus>
   <p class="msg">{{ data.message }}</p>
 
-  <app-button footer (click)="ref.close(false)">{{ 'dialog.cancel' | transloco }}</app-button>
-  <app-button footer focusInitial variant="danger" (click)="ref.close(true)">
+  <app-button footer (click)="ref.close('cancelled')">{{ 'dialog.cancel' | transloco }}</app-button>
+  <app-button footer focusInitial variant="danger" (click)="ref.close('confirmed')">
     {{ data.confirmLabel }}
   </app-button>
 </app-overlay-panel>
@@ -852,7 +852,7 @@ because a file runs to hundreds of rows. The icon overlay (#2708) is the fifth:
 **Not for:** a non-modal popover or dropdown menu. The panel declares
 `role="dialog" aria-modal="true"`.
 
-### `<app-confirm-dialog>` (via `Dialog.open(ConfirmDialogComponent, { data })`)
+### `<app-confirm-dialog>` (via `ConfirmService.ask()` / `confirmThen()`)
 
 The app's one confirmation prompt: a title, a message and a Cancel/confirm pair,
 built on `<app-overlay-panel>`. Every destructive action that isn't a delete-tag-
@@ -868,11 +868,10 @@ from-a-row-menu case routes through this rather than growing its own dialog.
 | `offerDontAskAgain` | `boolean` | `false` — adds a "Don't ask again" checkbox; the dialog then closes `ConfirmOutcome` (`cancelled`, `confirmed`, `confirmedForGood`). Use `ConfirmService.askOrStopAsking()` |
 
 ```ts
-const ref = this.dialog.open<boolean>(ConfirmDialogComponent, {
-  data: { title, message, confirmLabel, danger: true, requireText: user.email },
-  role: 'alertdialog',
-  panelClass: 'app-dialog',
-});
+this.confirm.confirmThen(
+  { title, message, confirmLabel, danger: true, requireText: user.email },
+  () => this.remove(),
+);
 ```
 
 `requireText` gates the confirm button behind a typed match: the dialog renders a
