@@ -8,13 +8,13 @@ use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 
 final readonly class RedisProbe
 {
-    public function __construct(private RedisConnectionFactory $connections)
+    public function __construct(private RedisConnectionFactory $connectionFactory)
     {
     }
 
     public function isConfigured(): bool
     {
-        return $this->connections->isConfigured();
+        return $this->connectionFactory->isConfigured();
     }
 
     public function findFailure(): ?string
@@ -24,7 +24,7 @@ final readonly class RedisProbe
         }
 
         try {
-            $this->connections->buildConnection()->ping();
+            $this->connectionFactory->buildConnection()->ping();
         } catch (\Exception $exception) {
             return $exception->getMessage();
         }
