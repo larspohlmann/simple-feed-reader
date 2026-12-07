@@ -958,9 +958,10 @@ url_encode() {
 
 # Whether there is a terminal to ask a question on. The single place that
 # decides it, so a caller that must behave differently without one asks the
-# same question the prompts themselves ask.
+# same question the prompts themselves ask. Opens it: without a controlling
+# terminal /dev/tty is readable yet unopenable (#2785).
 can_prompt() {
-  [ -r /dev/tty ]
+  { : </dev/tty; } 2>/dev/null
 }
 
 # The y/n default a re-ask offers: whether the predicate it runs holds.

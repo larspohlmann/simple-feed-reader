@@ -50,7 +50,7 @@ if [ ! -f "${ENV_PROD_FILE}" ]; then
   die 'No .env.prod found -- nothing to reconfigure. Run scripts/install.sh first, or copy .env.prod.example to .env.prod.'
 fi
 
-if [ ! -r /dev/tty ]; then
+if ! can_prompt; then
   die 'prod-configure.sh is interactive and needs a terminal.'
 fi
 
