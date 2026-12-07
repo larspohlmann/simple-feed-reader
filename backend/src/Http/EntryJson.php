@@ -59,6 +59,13 @@ use App\Service\Social\AuthorHandle\AuthorHandles;
  *   discussionUrl: string|null, discussionHomeUrl: string|null, comments: 'auto'|'manual'|null,
  *   score: int|null, commentCount: int|null, likeCount: int|null,
  * }
+ * @phpstan-type EntryStateRow array{
+ *   id: int|null, isFavorite: bool, isKept: bool, isLiked: bool, isShared: bool,
+ *   savedSearches: list<array{id: int, slug: string, term: string}>,
+ *   labels: list<array{id: int, name: string, color: ?string, icon: ?string}>,
+ *   social: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
+ *   myVote: int|null, score: int|null, likeCount: int|null, commentCount: int|null,
+ * }
  * @phpstan-type CompletedEntryRow array{
  *   id: int|null, pending: bool, summary: string|null, excerpt: string,
  *   imageUrl: string|null, imageWidth: int|null, imageHeight: int|null,
@@ -96,7 +103,7 @@ final readonly class EntryJson
             'canonicalItemId' => $entry->getCanonicalItemId(),
             'title' => $entry->getTitle(),
             'url' => $entry->getUrl(),
-        ] + self::buildDiscussionRow($row) + [
+        ] + self::buildDiscussionRow($row) + self::buildCountsRow($row) + [
             'author' => $author->getName(),
             'authorHandle' => $this->authorHandles
                 ->findHandle($entry->getFeed()->getNetwork(), $author->getProfileUrl())
@@ -127,6 +134,24 @@ final readonly class EntryJson
             'duplicates' => array_map($this->listRow(...), $row->duplicates),
             'foldedShares' => array_map($this->listRow(...), $row->foldedShares),
         ];
+    }
+
+    /**
+     * @return EntryStateRow
+     */
+    public function stateRow(EntryListRow $row): array
+    {
+        return [
+            'id' => $row->entry->getId(),
+            'isFavorite' => $row->marks->isFavorite,
+            'isKept' => $row->marks->isKept,
+            'isLiked' => $row->marks->isLiked,
+            'isShared' => $row->marks->isShared(),
+            'savedSearches' => $row->enrichment->groupings->savedSearches,
+            'labels' => $row->enrichment->groupings->labels,
+            'social' => self::buildSocialRow($row),
+            'myVote' => $row->enrichment->lemmy?->myVote?->value,
+        ] + self::buildCountsRow($row);
     }
 
     /**
@@ -179,10 +204,7 @@ final readonly class EntryJson
     }
 
     /**
-     * @return array{
-     *   discussionUrl: string|null, discussionHomeUrl: string|null, comments: 'auto'|'manual'|null,
-     *   score: int|null, commentCount: int|null, likeCount: int|null
-     * }
+     * @return array{discussionUrl: string|null, discussionHomeUrl: string|null, comments: 'auto'|'manual'|null}
      */
     private static function buildDiscussionRow(EntryListRow $row): array
     {
@@ -193,6 +215,13 @@ final readonly class EntryJson
             'discussionUrl' => $discussion->url,
             'discussionHomeUrl' => self::findHomeUrl($row),
             'comments' => $discussion->commentsLoad?->value,
+        ];
+    }
+
+    /** @return array{score: int|null, commentCount: int|null, likeCount: int|null} */
+    private static function buildCountsRow(EntryListRow $row): array
+    {
+        return [
             'score' => $row->enrichment->lemmy?->score,
             'commentCount' => $row->entry->selectDiscussionCounts()->getCommentCount(),
             'likeCount' => $row->entry->getCanonicalItem()?->getLikeCount(),

@@ -428,6 +428,16 @@ final class EntryJsonTest extends TestCase
         self::assertNull($json['canonicalItemId']);
     }
 
+    public function testStateRowCarriesExactlyTheStateKeys(): void
+    {
+        $keys = array_keys(JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Article'))));
+
+        self::assertEqualsCanonicalizing([
+            'id', 'isFavorite', 'isKept', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social', 'myVote',
+            'score', 'likeCount', 'commentCount',
+        ], $keys);
+    }
+
     public function testAnEntryWithoutASocialStateSaysSo(): void
     {
         self::assertNull(JsonMappers::entryJson()->listRow($this->row($this->entryTitled('Article')))['social']);
