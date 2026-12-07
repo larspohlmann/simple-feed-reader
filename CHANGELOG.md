@@ -10,6 +10,20 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds muting by category and speeds up Mark all read and several lists.
+
+**Mute by category.** Hide articles by the categories their feed gives
+them. `*` and `?` work as wildcards, and account backups now include
+categories.
+
+**Faster Mark all read and lists.** The unread badge drops to zero at
+once, and unread counts, favourites and search load faster.
+
+**Better social links.** On iPhone, Mastodon links open in the Mastodon
+app. Hashtags and mentions in Bluesky RSS posts are now links.
+
 ## [v1.11.5] - 2026-12-05
 
 ### Highlights
