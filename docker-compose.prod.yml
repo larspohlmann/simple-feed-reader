@@ -268,8 +268,7 @@ services:
     ports:
       # The only published ports besides Grafana's GRAFANA_PORT -- mysql, php-fpm and the
       # rest stay internal. Behind a local reverse proxy, set WEB_BIND_ADDRESS=127.0.0.1:
-      # it binds these and Grafana's port, so nothing but the proxy can reach them. Empty
-      # publishes on every IPv4 and IPv6 interface.
+      # it binds these and Grafana's port, so nothing but the proxy can reach them (empty: IPv4 and IPv6).
       - "${WEB_BIND_ADDRESS:+${WEB_BIND_ADDRESS}:}${WEB_HTTP_PORT:-80}:80"
       - "${WEB_BIND_ADDRESS:+${WEB_BIND_ADDRESS}:}${WEB_TLS_PORT:-443}:443"
     volumes:
