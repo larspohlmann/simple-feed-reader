@@ -633,7 +633,7 @@ stop_disabled_grafana_containers() {
 }
 
 updater_choice_recorded() {
-  grep -qE '^UPDATER_ENABLED=' "${ENV_PROD_FILE}" 2>/dev/null
+  env_prod_has UPDATER_ENABLED
 }
 
 # Asks the updater question once on an install that predates it; without a
@@ -656,7 +656,7 @@ stop_disabled_updater_container() {
 
 # A recorded 0 is a decline; an absent line is an install nobody has asked.
 redis_choice_recorded() {
-  grep -qE '^REDIS_ENABLED=' "${ENV_PROD_FILE}" 2>/dev/null
+  env_prod_has REDIS_ENABLED
 }
 
 # SFR_REDIS_DECISION (add|decline) is the answer an admin gave in the app and
@@ -668,11 +668,11 @@ offer_redis_if_undecided() {
   fi
   case "${SFR_REDIS_DECISION-}" in
     add)
-      use_redis
+      apply_redis_choice y
       return 0
       ;;
     decline)
-      use_no_redis
+      apply_redis_choice n
       return 0
       ;;
   esac
@@ -784,6 +784,11 @@ handle_previous_prod_install() {
     abort_for_previous_prod_install "${volumes}"
   fi
   remove_previous_prod_install
+}
+
+# Whether .env.prod has a KEY= line, whatever its value.
+env_prod_has() {
+  grep -qE "^${1}=" "${ENV_PROD_FILE}" 2>/dev/null
 }
 
 # The value of KEY in .env.prod, '' when absent. Surrounding double quotes are
