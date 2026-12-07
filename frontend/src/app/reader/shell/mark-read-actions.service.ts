@@ -3,6 +3,8 @@ import { wireTimestamp } from '../../core/wire-timestamp';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { TranslocoService } from '@jsverse/transloco';
+import { PreferencesService } from '../../core/preferences/preferences.service';
+import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { ReaderApi } from '../reader-api';
 import { SubscriptionsStore } from '../state/subscriptions.store';
@@ -18,6 +20,7 @@ import { injectListOnScreen } from './list-cover';
 export class MarkReadActions {
   private readonly api = inject(ReaderApi);
   private readonly confirm = inject(ConfirmService);
+  private readonly preferences = inject(PreferencesService);
   private readonly i18n = inject(TranslocoService);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
@@ -35,7 +38,7 @@ export class MarkReadActions {
       message: this.i18n.translate('reader.markAllReadConfirmMessage'),
       confirmLabel: this.i18n.translate('reader.markAllReadConfirmAction'),
     };
-    this.confirm.confirmThen(question, () => this.markAllReadNow(list, target));
+    this.confirmThenRun(question, () => this.markAllReadNow(list, target));
   }
 
   confirmMarkAboveRead(ids: number[], hideInUnreadList: () => void): void {
@@ -46,7 +49,19 @@ export class MarkReadActions {
       message: this.i18n.translate('reader.markAboveReadConfirmMessage', { count: ids.length }),
       confirmLabel: this.i18n.translate('reader.markAboveReadConfirmAction'),
     };
-    this.confirm.confirmThen(question, () => this.markAboveReadNow(list, ids, hideInUnreadList));
+    this.confirmThenRun(question, () => this.markAboveReadNow(list, ids, hideInUnreadList));
+  }
+
+  private confirmThenRun(question: ConfirmData, run: () => void): void {
+    if (!this.preferences.confirmMarkRead()) {
+      run();
+      return;
+    }
+    this.confirm.askOrStopAsking(question).subscribe((outcome) => {
+      if (outcome === 'cancelled') return;
+      if (outcome === 'confirmedForGood') this.preferences.setConfirmMarkRead(false);
+      run();
+    });
   }
 
   /** Never a re-fetch: a reload lets the magazine planner lift newer posts above the boundary. */
