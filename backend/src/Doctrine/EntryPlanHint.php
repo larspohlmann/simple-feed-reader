@@ -22,6 +22,9 @@ enum EntryPlanHint
     /** Drives the saved-search tallies from the memberships; unhinted, MySQL may walk every subscribed root. */
     case SavedSearchMemberWalk;
 
+    /** Keeps a membership-filtered read off idx_entry_feed_root; with it, MySQL 8.0 walks every subscribed root (#2769). */
+    case SavedSearchMembershipFilter;
+
     public const string URL_HASH_INDEX_NAME = 'idx_entry_url_hash';
 
     public const string ARTICLE_HASH_INDEX_NAME = 'idx_entry_article_hash';
@@ -48,6 +51,7 @@ enum EntryPlanHint
             self::DuplicateLookup => $joinPrefix . ' ' . $forceIndex(self::URL_HASH_INDEX_NAME),
             self::ArticleShareLookup => $joinPrefix . ' ' . $forceIndex(self::ARTICLE_HASH_INDEX_NAME),
             self::FeedRootWalk => $forceIndex(self::FEED_ROOT_INDEX_NAME),
+            self::SavedSearchMembershipFilter => 'NO_INDEX(' . $entryAlias . ' ' . self::FEED_ROOT_INDEX_NAME . ')',
             self::SavedSearchMemberWalk => 'JOIN_PREFIX('
                 . $resolveSqlAlias(self::SAVED_SEARCH_DQL_ALIAS) . ', '
                 . $resolveSqlAlias(self::MEMBERSHIP_DQL_ALIAS) . ', '

@@ -15,6 +15,7 @@ use App\Service\Library\Reading\SavedSearchMarkReadService;
 use App\Service\Library\Reading\SearchMarkReadService;
 use App\Service\Library\Reading\TrendingStoryMarkReadService;
 use App\Service\Library\Reading\YourStreamMarkReadService;
+use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 use App\Tests\Performance\Seed\SeedMarker;
 use Doctrine\ORM\EntityManagerInterface;
@@ -22,6 +23,8 @@ use Doctrine\ORM\EntityManagerInterface;
 final class MarkReadScenarioTest extends PerfTestCase
 {
     private const int MARKED_ENTRY_COUNT = 50;
+
+    private const string UNREAD_MEMBERS_UP_TO = 'SavedSearchEntryRepository::unreadMemberIdsUpTo';
 
     public function testMarkAllItemsRead(): void
     {
@@ -84,7 +87,12 @@ final class MarkReadScenarioTest extends PerfTestCase
         $service = $this->service(SavedSearchMarkReadService::class);
         $user = $this->mainUser();
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, new \DateTimeImmutable()));
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $service->mark($user, new \DateTimeImmutable()),
+            new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
+            new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'entry', 'PRIMARY'),
+        );
     }
 
     public function testMarkOneSavedSearchRead(): void
@@ -96,6 +104,8 @@ final class MarkReadScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             fn () => $service->markOne($user, $savedSearchId, new \DateTimeImmutable()),
+            new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
+            new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'entry', 'PRIMARY'),
         );
     }
 

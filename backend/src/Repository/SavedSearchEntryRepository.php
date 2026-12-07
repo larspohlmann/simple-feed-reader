@@ -11,6 +11,7 @@ use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -55,7 +56,7 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
         $this->projection->applyCursor($qb, $query->page->cursor, $ordering);
 
         /** @var list<array<array-key, mixed>> $rows */
-        $rows = $qb->getQuery()->getResult();
+        $rows = $this->buildMembershipFilteredQuery($qb)->getResult();
 
         return array_map(fn (array $row): EntryListRow => $this->rowHydrator->hydrate($row), $rows);
     }
@@ -89,7 +90,7 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
         $this->collapse->apply($qb, CollapseScope::fromScope($this->applyMembership(...)), $userId);
 
         /** @var list<array{id: int, searchId: int}> $rows */
-        $rows = $qb->getQuery()->getScalarResult();
+        $rows = $this->buildMembershipFilteredQuery($qb)->getScalarResult();
         foreach ($rows as $row) {
             $idsBySearch[(int) $row['searchId']][] = (int) $row['id'];
         }
@@ -157,7 +158,10 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
             ->setParameter('until', $until);
         $this->restrictToMembers($qb, $savedSearchIds, $userId);
 
-        return $this->projection->scalarIds($qb);
+        /** @var list<array{id: int}> $rows */
+        $rows = $this->buildMembershipFilteredQuery($qb)->getScalarResult();
+
+        return $this->projection->toIds($rows);
     }
 
     /**
@@ -173,7 +177,10 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
             ->setParameter('since', $since);
         $this->restrictToMembers($qb, [$savedSearchId], $userId);
 
-        return $this->projection->scalarIds($this->projection->newestFirst($qb));
+        /** @var list<array{id: int}> $rows */
+        $rows = $this->buildMembershipFilteredQuery($this->projection->newestFirst($qb))->getScalarResult();
+
+        return $this->projection->toIds($rows);
     }
 
     /**
@@ -217,6 +224,15 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
         }
 
         return $byEntry;
+    }
+
+    /** @return Query<mixed, mixed> */
+    private function buildMembershipFilteredQuery(QueryBuilder $qb): Query
+    {
+        $query = $qb->getQuery();
+        EntryPlanHintWalker::apply($query, EntryPlanHint::SavedSearchMembershipFilter);
+
+        return $query;
     }
 
     /**
