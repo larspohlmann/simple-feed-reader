@@ -13,8 +13,8 @@ use App\Service\Social\BlueskyPost\Support\AtPostUri;
 use App\Service\Social\BlueskyPost\Support\BlueskyPostView;
 use App\Service\Social\BlueskyPost\Support\BlueskyRichText;
 use App\Service\Social\Completion\Model\KnownSharesModel;
-use App\Service\Social\Social\Model\TimelinePageModel;
 use App\Service\Social\Share\Support\ShareAttribution;
+use App\Service\Social\Social\Model\TimelinePageModel;
 
 /** A timeline, list, feed or author-feed answer as entries naming their parents, post views kept for embeds. */
 final class BlueskyTimelinePage
