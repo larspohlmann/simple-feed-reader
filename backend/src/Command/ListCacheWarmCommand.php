@@ -31,7 +31,7 @@ final class ListCacheWarmCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        if (!$this->probe->isConfigured()) {
+        if (!$this->switch->isAvailable()) {
             $io->writeln('Redis is not configured.');
 
             return Command::SUCCESS;
