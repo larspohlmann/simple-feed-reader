@@ -244,6 +244,54 @@ final class SavedSearchMembershipReadsTest extends DbTestCase
         self::assertCount(1, $hinted);
     }
 
+    public function testTheListSkipsTheFeedRootWalk(): void
+    {
+        $climate = $this->search('climate');
+        $this->recorder()->reset();
+
+        $this->repository()->listMembers($this->query([$climate]));
+
+        $this->assertOneStatementSkipsTheFeedRootWalk();
+    }
+
+    public function testTheBadgeIdsSkipTheFeedRootWalk(): void
+    {
+        $climate = $this->search('climate');
+        $this->recorder()->reset();
+
+        $this->repository()->unreadMemberIdsBySavedSearch($this->user->requireId(), [$climate->requireId()]);
+
+        $this->assertOneStatementSkipsTheFeedRootWalk();
+    }
+
+    public function testTheMarkReadSetSkipsTheFeedRootWalk(): void
+    {
+        $climate = $this->search('climate');
+        $this->recorder()->reset();
+
+        $this->repository()->unreadMemberIdsUpTo(
+            $this->user->requireId(),
+            [$climate->requireId()],
+            new \DateTimeImmutable('2026-07-09T00:00:00Z'),
+        );
+
+        $this->assertOneStatementSkipsTheFeedRootWalk();
+    }
+
+    public function testTheDigestWindowSkipsTheFeedRootWalk(): void
+    {
+        $climate = $this->search('climate');
+        $this->recorder()->reset();
+
+        $this->repository()->unreadMemberIdsForUserSince(
+            $this->user->requireId(),
+            $climate->requireId(),
+            new \DateTimeImmutable('2026-07-08T00:00:00Z'),
+        );
+
+        $this->assertOneStatementSkipsTheFeedRootWalk();
+    }
+
     public function testMemberCountsIgnoreAnotherUsersSearches(): void
     {
         $theirs = new SavedSearch($this->stranger, 'climate', false);
@@ -405,6 +453,26 @@ final class SavedSearchMembershipReadsTest extends DbTestCase
     private function ids(array $rows): array
     {
         return array_map(static fn (EntryListRow $row): ?int => $row->entry->getId(), $rows);
+    }
+
+    private function recorder(): QueryRecorder
+    {
+        /** @var QueryRecorder $recorder */
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+
+        return $recorder;
+    }
+
+    private function assertOneStatementSkipsTheFeedRootWalk(): void
+    {
+        $hinted = array_values(array_filter(
+            $this->recorder()->queries(),
+            static fn (string $sql): bool => preg_match(
+                '#^SELECT /\*\+ NO_INDEX\((\w+) idx_entry_feed_root\) \*/ .* FROM entry \1 #',
+                $sql,
+            ) === 1,
+        ));
+        self::assertCount(1, $hinted);
     }
 
     private function repository(): SavedSearchEntryRepository

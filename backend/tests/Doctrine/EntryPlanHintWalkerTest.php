@@ -33,6 +33,7 @@ final class EntryPlanHintWalkerTest extends DbTestCase
         yield 'duplicate lookup' => [EntryPlanHint::DuplicateLookup];
         yield 'article share lookup' => [EntryPlanHint::ArticleShareLookup];
         yield 'feed root walk' => [EntryPlanHint::FeedRootWalk];
+        yield 'saved-search membership filter' => [EntryPlanHint::SavedSearchMembershipFilter];
     }
 
     /**
@@ -54,6 +55,10 @@ final class EntryPlanHintWalkerTest extends DbTestCase
             'JOIN_PREFIX(%1$s) INDEX(%1$s idx_entry_article_hash)',
         ];
         yield 'feed root walk' => [EntryPlanHint::FeedRootWalk, 'INDEX(%1$s idx_entry_feed_root)'];
+        yield 'saved-search membership filter' => [
+            EntryPlanHint::SavedSearchMembershipFilter,
+            'NO_INDEX(%1$s idx_entry_feed_root)',
+        ];
     }
 
     public function testTheSavedSearchMemberWalkNamesTheSearchMembershipAndEntryAliasesInThatOrder(): void
