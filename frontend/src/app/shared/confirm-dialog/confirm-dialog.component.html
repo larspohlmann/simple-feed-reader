@@ -5,8 +5,8 @@
     <label class="dont-ask">
       <input
         type="checkbox"
-        [checked]="dontAskAgain()"
-        (change)="dontAskAgain.set($any($event.target).checked)"
+        [ngModel]="dontAskAgain()"
+        (ngModelChange)="dontAskAgain.set($event)"
       />
       {{ 'dialog.dontAskAgain' | transloco }}
     </label>
