@@ -52,6 +52,24 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
         self::assertCount(4, $this->pages->queries);
     }
 
+    public function testARebuildThatDropsAnExpiredViewSavesTheOthers(): void
+    {
+        $clock = new MockClock('2026-12-07T10:00:00Z');
+        $rebuilder = $this->buildRebuilder(
+            $this->requireConnection(),
+            $this->createStub(EntityManagerInterface::class),
+            $clock,
+        );
+        $this->opens->recordOpen(self::USER_ID, self::view(EntryView::All)->toKey());
+        $clock->modify('+15 days');
+        $this->opens->recordOpen(self::USER_ID, self::view(EntryView::Unread)->toKey());
+
+        $rebuilder->rebuildUser(self::USER_ID);
+
+        $pageKey = self::view(EntryView::Unread)->formatPageKey(ListOrder::NewestFirst);
+        self::assertNotNull($this->store->findPage(self::USER_ID, $pageKey));
+    }
+
     public function testMalformedOpenIsSkipped(): void
     {
         $rebuilder = $this->requireRebuilder();
@@ -195,9 +213,10 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
     private function buildRebuilder(
         ListCacheConnection $connection,
         EntityManagerInterface $entityManager,
+        MockClock $clock = new MockClock('2026-12-07T10:00:00Z'),
     ): ListPageRebuilder {
         $this->store = new ListPageStore($connection);
-        $this->opens = new ListOpens($connection, $this->store, new MockClock('2026-12-07T10:00:00Z'));
+        $this->opens = new ListOpens($connection, $this->store, $clock);
         $this->marks = new ListCacheMarks($connection);
         $this->pages = new FakeEntryListPages();
 

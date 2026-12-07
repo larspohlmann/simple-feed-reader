@@ -77,6 +77,17 @@ final class ListPageStoreTest extends RedisListCacheTestCase
         self::assertSame('kept', $store->findPage(1, 'unread|desc'));
     }
 
+    public function testAFillThatReadTheGenerationBeforeItsViewWasDroppedIsNotSaved(): void
+    {
+        $store = $this->requireStore();
+        $generation = $store->readGeneration(1);
+
+        $store->deleteViewPages(1, ['all']);
+
+        self::assertFalse($store->savePageIfGeneration(1, 'all|desc', 'late', $generation));
+        self::assertNull($store->findPage(1, 'all|desc'));
+    }
+
     public function testFlushPagesDropsEveryUsersPages(): void
     {
         $store = $this->requireStore();

@@ -109,7 +109,12 @@ final readonly class ListPageStore
             return;
         }
 
-        $this->connection->run(fn (\Redis $redis): mixed => $redis->del($keys), false);
+        $this->connection->run(function (\Redis $redis) use ($userId, $keys): bool {
+            $redis->incr($this->formatGenerationKey($userId));
+            $redis->del($keys);
+
+            return true;
+        }, false);
     }
 
     public function flushPages(): void

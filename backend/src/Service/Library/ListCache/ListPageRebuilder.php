@@ -55,9 +55,11 @@ final readonly class ListPageRebuilder
 
     public function rebuildUser(int $userId): void
     {
-        // Advanced first, so a web fill that read the generation before this rebuild cannot save over it.
+        // Dropping expired views bumps the generation too, so the opens are read before this rebuild's own bump.
+        $viewKeys = $this->opens->findOpenedViewKeys($userId);
+        // Advanced before any build, so a web fill that read the generation earlier cannot save over the rebuild.
         $generation = $this->store->advanceGeneration($userId);
-        foreach ($this->opens->findOpenedViewKeys($userId) as $viewKey) {
+        foreach ($viewKeys as $viewKey) {
             $view = ListViewModel::tryFromKey($viewKey);
             if ($view !== null) {
                 $this->rebuildView($userId, $view, $generation);

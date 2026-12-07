@@ -41,9 +41,10 @@ the `content` flag or the `dirty` set; that only delays a rebuild until the next
 3. **The worker.** Once a minute `RebuildListPages` takes the flag (marking every reader with opens dirty) and
    then rebuilds both orders of every opened view for up to 20 dirty readers; the rest wait for the next tick.
 
-**The generation guard.** Every patch or eviction bumps the reader's generation. A web fill reads it first and saves
-only if it is unchanged, so a build that started before a write never overwrites the newer state. A worker rebuild
-bumps it at its start and saves under the new value, so a web fill already in flight cannot overwrite the rebuild.
+**The generation guard.** Every patch or eviction, and every view dropped from the opens, bumps the reader's
+generation. A web fill reads it first and saves only if it is unchanged, so a build that started before a write
+never overwrites the newer state. A worker rebuild reads the opens, then bumps the generation before any build and
+saves under the new value, so a web fill already in flight cannot overwrite the rebuild.
 
 **Deleted accounts.** Deleting an account, one's own or as an admin, drops that reader's pages and opens.
 
