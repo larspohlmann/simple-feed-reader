@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { EMPTY, Observable } from 'rxjs';
-import { EntryDto } from '../../models';
+import { EntryDto, EntryListRowDto } from '../../models';
 import { VoteValue } from '../../vote-pill/vote';
 import { LabelPill } from '../../labels/labels.models';
 
@@ -13,7 +13,7 @@ export abstract class EntryActionHandler {
   abstract keep(entry: EntryDto): void;
   abstract unshare(entry: EntryDto): void;
   abstract toggleRead(entry: EntryDto): void;
-  abstract open(entry: EntryDto): void;
+  abstract open(entry: EntryListRowDto): void;
   abstract deletePost(entry: EntryDto): void;
   abstract attachLabel(entry: EntryDto, label: LabelPill): void;
   abstract detachLabel(entry: EntryDto, label: LabelPill): void;

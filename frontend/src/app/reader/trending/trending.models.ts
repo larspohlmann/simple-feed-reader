@@ -1,4 +1,4 @@
-import type { EntriesPage, EntryDto } from '../models';
+import type { EntriesPage, EntryDto, EntryListRowDto } from '../models';
 
 export type TrendingWindow = 'day' | 'week';
 
@@ -9,7 +9,7 @@ export interface TrendingUnopened {
 }
 
 /** A Trending article: its list row, and the posts that share it. */
-export type StoryArticleDto = EntryDto & { shares: EntryDto[] };
+export type StoryArticleDto = EntryDto & { shares: EntryListRowDto[] };
 
 /** A Trending story as its card shows it (#2447), on the Trending page and on the story's own page. */
 export interface StoryCard {

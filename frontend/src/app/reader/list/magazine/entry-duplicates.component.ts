@@ -2,7 +2,7 @@ import { Observable } from 'rxjs';
 import { Component, computed, forwardRef, inject, input, signal } from '@angular/core';
 import { CdkConnectedOverlay, ConnectedPosition } from '@angular/cdk/overlay';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { EntryDto } from '../../models';
+import { EntryDto, EntryListRowDto } from '../../models';
 import { VoteValue } from '../../vote-pill/vote';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
 import { LabelPill } from '../../labels/labels.models';
@@ -126,7 +126,7 @@ export class EntryDuplicatesComponent implements EntryActionHandler {
     this.open(copy);
   }
 
-  open(copy: EntryDto): void {
+  open(copy: EntryListRowDto): void {
     this.shellActions.open(copy);
     this.close();
   }

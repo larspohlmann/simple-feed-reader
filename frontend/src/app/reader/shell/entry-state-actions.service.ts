@@ -15,7 +15,7 @@ import { Selection } from '../query/query';
 import { MARKS, MARK_NAMES, isMark } from '../state/marks';
 import { entryParam } from '../query/slug';
 import { entryChangeParams } from '../query/link-param';
-import { EntryDto, EntryStatePatch } from '../models';
+import { EntryDto, EntryListRowDto, EntryStatePatch } from '../models';
 import { isEntryLiked } from '../entry-social';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ReaderRouteState } from './reader-route-state.service';
@@ -120,7 +120,7 @@ export class EntryStateActions implements EntryActionHandler {
     this.saveState(entry, { isViewed: viewed }, viewed ? this.viewOptimistically(entry) : {});
   }
 
-  open(entry: EntryDto): void {
+  open(entry: EntryListRowDto): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: entryChangeParams(entryParam(entry.id, entry.title)),
