@@ -33,7 +33,7 @@ final readonly class AdminUpdateController
         #[CurrentUser] User $admin,
         #[MapRequestPayload] ?SelfUpdateRequest $request = null,
     ): JsonResponse {
-        $this->updater->request($admin->getEmail(), $request?->toRedisDecision());
+        $this->updater->request($admin->getEmail(), $request?->redis);
 
         return new JsonResponse(SelfUpdateStatusJson::from($this->updater->status()), Response::HTTP_ACCEPTED);
     }
@@ -43,7 +43,7 @@ final readonly class AdminUpdateController
         #[CurrentUser] User $admin,
         #[MapRequestPayload] ConfigureRedisRequest $request,
     ): JsonResponse {
-        $this->updater->requestConfiguration($admin->getEmail(), $request->toRedisDecision());
+        $this->updater->requestConfiguration($admin->getEmail(), $request->redis);
 
         return new JsonResponse(SelfUpdateStatusJson::from($this->updater->status()), Response::HTTP_ACCEPTED);
     }

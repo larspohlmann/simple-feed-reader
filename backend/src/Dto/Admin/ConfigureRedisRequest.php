@@ -11,9 +11,4 @@ final readonly class ConfigureRedisRequest
     public function __construct(public RedisDecision $redis)
     {
     }
-
-    public function toRedisDecision(): RedisDecision
-    {
-        return $this->redis;
-    }
 }

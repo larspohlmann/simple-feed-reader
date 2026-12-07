@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Admin;
 
 use App\Controller\Admin\AdminUpdateController;
+use App\Entity\User;
 use App\Service\Operations\SelfUpdate\SelfUpdater;
 use App\Service\Operations\Version\Model\LatestReleaseModel;
 use App\Service\Operations\Version\Model\ReleaseVersionModel;
@@ -19,6 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
 final class AdminUpdateControllerTest extends ApiTestCase
 {
     private const string UPDATE = '/api/admin/update';
+
+    private const string CONFIGURATION = self::UPDATE . '/configuration';
 
     private KernelBrowser $client;
 
@@ -68,7 +71,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
 
     public function testRequestingWithoutAnUpdaterIsServiceUnavailable(): void
     {
-        $this->postAsAdmin();
+        $this->postJson(self::UPDATE);
 
         self::assertResponseStatusCodeSame(Response::HTTP_SERVICE_UNAVAILABLE);
         self::assertSame('updater_unavailable', $this->payload($this->client)['type']);
@@ -79,7 +82,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
         $this->writeState('outbox/heartbeat', (string) time());
         $this->writeState('inbox/request.json', '{"id":"0123456789abcdef","requestedBy":"boss@example.com"}');
 
-        $this->postAsAdmin();
+        $this->postJson(self::UPDATE);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('update_in_progress', $this->payload($this->client)['type']);
@@ -90,7 +93,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
     {
         $this->writeState('outbox/heartbeat', (string) time());
 
-        $this->postAsAdmin();
+        $this->postJson(self::UPDATE);
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('no_update_available', $this->payload($this->client)['type']);
@@ -125,7 +128,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
         $this->writeState('outbox/heartbeat', (string) time());
         (new Filesystem())->mkdir($this->stateDirectory . '/inbox');
 
-        $this->postConfiguration('{"redis":"add"}');
+        $this->postJson(self::CONFIGURATION, '{"redis":"add"}');
 
         self::assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
         self::assertSame('requested', $this->payload($this->client)['phase']);
@@ -140,7 +143,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
     {
         $this->writeState('outbox/heartbeat', (string) time());
 
-        $this->postConfiguration('{"redis":"maybe"}');
+        $this->postJson(self::CONFIGURATION, '{"redis":"maybe"}');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertFileDoesNotExist($this->stateDirectory . '/inbox/request.json');
@@ -148,7 +151,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
 
     public function testConfiguringRedisWithoutADecisionIsUnprocessable(): void
     {
-        $this->postConfiguration('{}');
+        $this->postJson(self::CONFIGURATION, '{}');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
     }
@@ -158,7 +161,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
         $this->writeState('outbox/heartbeat', (string) time());
         $this->writeState('inbox/request.json', '{"id":"0123456789abcdef","requestedBy":"boss@example.com"}');
 
-        $this->postConfiguration('{"redis":"decline"}');
+        $this->postJson(self::CONFIGURATION, '{"redis":"decline"}');
 
         self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
         self::assertSame('update_in_progress', $this->payload($this->client)['type']);
@@ -171,7 +174,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
         $_SERVER['REDIS_ENABLED'] = $_ENV['REDIS_ENABLED'] = '1';
 
         try {
-            $this->postConfiguration('{"redis":"decline"}');
+            $this->postJson(self::CONFIGURATION, '{"redis":"decline"}');
         } finally {
             $this->restoreRedisEnabled($previous);
         }
@@ -183,13 +186,7 @@ final class AdminUpdateControllerTest extends ApiTestCase
 
     public function testConfiguringRedisAsANonAdminIsForbidden(): void
     {
-        $this->client->request(
-            'POST',
-            self::UPDATE . '/configuration',
-            server: $this->bearerFor($this->factory()->create('reader@example.com'))
-                + ['CONTENT_TYPE' => 'application/json'],
-            content: '{"redis":"add"}',
-        );
+        $this->postJson(self::CONFIGURATION, '{"redis":"add"}', $this->factory()->create('reader@example.com'));
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
     }
@@ -198,14 +195,14 @@ final class AdminUpdateControllerTest extends ApiTestCase
     {
         $this->writeState('outbox/heartbeat', (string) time());
 
-        $this->postAsAdmin('{"redis":"maybe"}');
+        $this->postJson(self::UPDATE, '{"redis":"maybe"}');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testAnEmptyJsonBodyIsAValidUpdateRequest(): void
     {
-        $this->postAsAdmin('{}');
+        $this->postJson(self::UPDATE, '{}');
 
         self::assertResponseStatusCodeSame(Response::HTTP_SERVICE_UNAVAILABLE);
     }
@@ -224,22 +221,13 @@ final class AdminUpdateControllerTest extends ApiTestCase
         }
     }
 
-    private function postConfiguration(string $body): void
+    private function postJson(string $path, ?string $body = null, ?User $as = null): void
     {
+        $headers = null === $body ? [] : ['CONTENT_TYPE' => 'application/json'];
         $this->client->request(
             'POST',
-            self::UPDATE . '/configuration',
-            server: $this->bearerFor($this->admin()) + ['CONTENT_TYPE' => 'application/json'],
-            content: $body,
-        );
-    }
-
-    private function postAsAdmin(?string $body = null): void
-    {
-        $this->client->request(
-            'POST',
-            self::UPDATE,
-            server: $this->bearerFor($this->admin()) + (null === $body ? [] : ['CONTENT_TYPE' => 'application/json']),
+            $path,
+            server: $this->bearerFor($as ?? $this->admin()) + $headers,
             content: $body,
         );
     }

@@ -11,9 +11,4 @@ final readonly class SelfUpdateRequest
     public function __construct(public ?RedisDecision $redis = null)
     {
     }
-
-    public function toRedisDecision(): ?RedisDecision
-    {
-        return $this->redis;
-    }
 }
