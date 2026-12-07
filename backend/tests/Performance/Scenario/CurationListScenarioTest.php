@@ -23,6 +23,10 @@ final class CurationListScenarioTest extends PerfTestCase
 {
     private const string MEMBER_COUNTS = 'SavedSearchEntryRepository::memberCountsBySavedSearch';
 
+    private const string UNREAD_MEMBER_IDS = 'SavedSearchEntryRepository::unreadMemberIdsBySavedSearch';
+
+    private const string LIST_MEMBERS = 'SavedSearchEntryRepository::listMembers';
+
     public function testForYouPage(): void
     {
         $feed = $this->service(ForYouFeed::class);
@@ -50,6 +54,8 @@ final class CurationListScenarioTest extends PerfTestCase
             fn () => $tallies->forAll($savedSearches, $userId),
             new PlanPin(self::MEMBER_COUNTS, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
             new PlanPin(self::MEMBER_COUNTS, 'entry', 'PRIMARY'),
+            new PlanPin(self::UNREAD_MEMBER_IDS, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
+            new PlanPin(self::UNREAD_MEMBER_IDS, 'entry', 'PRIMARY'),
         );
     }
 
@@ -59,7 +65,12 @@ final class CurationListScenarioTest extends PerfTestCase
         $userId = $this->mainUser()->requireId();
         $query = new SavedSearchListQuery($userId, $this->seededIds()->findSavedSearchIds($userId));
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $entries->list($query));
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $entries->list($query),
+            new PlanPin(self::LIST_MEMBERS, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
+            new PlanPin(self::LIST_MEMBERS, 'entry', 'PRIMARY'),
+        );
     }
 
     public function testSavedSearchEntriesOne(): void
@@ -68,7 +79,12 @@ final class CurationListScenarioTest extends PerfTestCase
         $userId = $this->mainUser()->requireId();
         $query = new SavedSearchListQuery($userId, [$this->seededIds()->findSavedSearchIds($userId)[0]]);
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $entries->list($query));
+        $this->assertScenario(
+            ScenarioKind::Request,
+            fn () => $entries->list($query),
+            new PlanPin(self::LIST_MEMBERS, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
+            new PlanPin(self::LIST_MEMBERS, 'entry', 'PRIMARY'),
+        );
     }
 
     public function testTrendingStories(): void
