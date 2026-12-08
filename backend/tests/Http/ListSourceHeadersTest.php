@@ -70,8 +70,9 @@ final class ListSourceHeadersTest extends KernelTestCase
         $response = $this->buildHeaders($this->buildUnreachableConnection(), DebugAudience::Everyone, $request)
             ->addSourceHeaders(new JsonResponse(), ListPageSource::DatabaseUncached, null);
 
-        self::assertMatchesRegularExpression('/^app;dur=(\d+)$/', (string) $response->headers->get('Server-Timing'));
-        $milliseconds = (int) substr((string) $response->headers->get('Server-Timing'), \strlen('app;dur='));
+        $serverTiming = (string) $response->headers->get('Server-Timing');
+        self::assertMatchesRegularExpression('/^app;dur=\d+$/', $serverTiming);
+        $milliseconds = (int) substr($serverTiming, \strlen('app;dur='));
         self::assertGreaterThanOrEqual(250, $milliseconds);
         self::assertLessThan(2000, $milliseconds);
     }
