@@ -126,12 +126,12 @@ final readonly class EntryController
             );
         }
 
-        $listPage = $this->pages->buildPage($query);
+        $builtPage = $this->pages->buildPage($query);
 
         return $this->sourceHeaders->addSourceHeaders(
-            JsonResponse::fromJsonString($listPage->json),
-            $listPage->source,
-            $listPage->pageKey,
+            JsonResponse::fromJsonString($builtPage->json),
+            $builtPage->source,
+            $builtPage->pageKey,
         );
     }
 
