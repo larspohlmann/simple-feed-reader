@@ -454,7 +454,8 @@ Losing it is not fatal — `app:search:reindex` rebuilds the whole index from
 the database — but back it up anyway if you would rather not run that command
 by hand after a restore. The Grafana dashboard adds `loki-data` and
 `grafana-data`: logs and Grafana's own state, neither of which the app needs to
-run. A database dump before major updates:
+run. `content-state` holds only the change marker the next import rewrites, and
+needs no backup. A database dump before major updates:
 
 ```bash
 docker compose -p simple-feed-reader-prod -f docker-compose.prod.yml --env-file .env.prod \

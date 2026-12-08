@@ -208,6 +208,8 @@ services:
       # Logs and cache pools outlive the container; JWT keys outlive rebuilds.
       - php-var:/app/var
       - jwt-keys:/app/config/jwt
+      # The change marker the worker writes and web serves (#720, #2795).
+      - content-state:/app/public/state
       - ./.update-state/inbox:/app/update-state/inbox
       - ./.update-state/outbox:/app/update-state/outbox:ro
     depends_on:
@@ -242,6 +244,7 @@ services:
     volumes:
       - php-var:/app/var
       - jwt-keys:/app/config/jwt
+      - content-state:/app/public/state
     depends_on:
       mysql:
         condition: service_healthy
@@ -273,6 +276,7 @@ services:
       - "${WEB_BIND_ADDRESS:+${WEB_BIND_ADDRESS}:}${WEB_TLS_PORT:-443}:443"
     volumes:
       - ./docker/certs-prod:/etc/nginx/certs:ro
+      - content-state:/usr/share/nginx/html/state:ro
     depends_on:
       - php
 
@@ -313,3 +317,4 @@ volumes:
   grafana-data:
   php-var:
   jwt-keys:
+  content-state:
