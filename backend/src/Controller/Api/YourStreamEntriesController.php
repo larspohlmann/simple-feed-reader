@@ -8,9 +8,11 @@ use App\Dto\Entry\EntryPageParameters;
 use App\Dto\Entry\MarkYourStreamReadRequest;
 use App\Entity\User;
 use App\Http\EntryPage;
+use App\Http\ListSourceHeaders;
 use App\Repository\EntryListSort;
 use App\Repository\YourStreamEntryRepository;
 use App\Service\Library\EntryList\EntryListRowEnricher;
+use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\Reading\YourStreamMarkReadService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +30,7 @@ final readonly class YourStreamEntriesController
         private EntryListRowEnricher $enricher,
         private EntryPage $entryPage,
         private YourStreamMarkReadService $markRead,
+        private ListSourceHeaders $sourceHeaders,
     ) {
     }
 
@@ -41,7 +44,11 @@ final readonly class YourStreamEntriesController
         $listPage = $page->toListPage();
         $rows = $this->enricher->enrichContent($this->streamEntries->listMembers($userId, $listPage), $userId);
 
-        return new JsonResponse($this->entryPage->from($rows, $listPage->limit, EntryListSort::PublishedDate));
+        return $this->sourceHeaders->addSourceHeaders(
+            new JsonResponse($this->entryPage->from($rows, $listPage->limit, EntryListSort::PublishedDate)),
+            ListPageSource::DatabaseUncached,
+            null,
+        );
     }
 
     #[Route('/mark-read', name: 'api_entries_your_stream_mark_read', methods: ['POST'])]
