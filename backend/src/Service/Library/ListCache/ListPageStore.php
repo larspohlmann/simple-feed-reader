@@ -250,7 +250,7 @@ final readonly class ListPageStore
 
     private function buildUtcTime(int $timestamp): \DateTimeImmutable
     {
-        return new \DateTimeImmutable('@' . $timestamp)->setTimezone(new \DateTimeZone('UTC'));
+        return new \DateTimeImmutable('@' . $timestamp);
     }
 
     private function formatBuiltKey(int $userId, string $pageKey): string
