@@ -6,10 +6,12 @@ namespace App\Tests\Service\Operations\Settings;
 
 use App\Entity\InstanceSetting;
 use App\Entity\InstanceSettingsUpdate;
+use App\Event\ListCacheSwitched;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Tests\Support\QueryRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 final class InstanceSettingsTest extends KernelTestCase
 {
@@ -163,5 +165,37 @@ final class InstanceSettingsTest extends KernelTestCase
         self::assertSame(1, $count);
         self::assertTrue($this->settings->requireEmailConfirmation());
         self::assertFalse($this->settings->requireApproval());
+    }
+
+    public function testAnUpdateLeavesTheListCacheOnUnlessToldOtherwise(): void
+    {
+        self::assertTrue((new InstanceSettingsUpdate(true, true, null, null, null))->listCacheEnabled);
+    }
+
+    public function testOnlyAChangedListCacheSettingIsAnnounced(): void
+    {
+        $dispatcher = self::getContainer()->get(EventDispatcherInterface::class);
+        self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
+        $announcements = new \ArrayObject();
+        $dispatcher->addListener(
+            ListCacheSwitched::class,
+            static function (ListCacheSwitched $event) use ($announcements): void {
+                $announcements->append($event);
+            },
+        );
+
+        $this->settings->update($this->buildUpdate(listCacheEnabled: true));
+        self::assertCount(0, $announcements);
+        $this->settings->update($this->buildUpdate(listCacheEnabled: false));
+        self::assertCount(1, $announcements);
+        $this->settings->update($this->buildUpdate(listCacheEnabled: false));
+        self::assertCount(1, $announcements);
+        $this->settings->update($this->buildUpdate(listCacheEnabled: true));
+        self::assertCount(2, $announcements);
+    }
+
+    private function buildUpdate(bool $listCacheEnabled): InstanceSettingsUpdate
+    {
+        return new InstanceSettingsUpdate(true, true, null, null, null, listCacheEnabled: $listCacheEnabled);
     }
 }
