@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds an optional Redis cache that makes lists open faster, publishes Docker installs on IPv6 and fixes Refresh all on SQLite.
+
+**Faster lists with Redis (experimental).** Docker installs can now run a small Redis container that serves the first page of each list from a cache. The installer asks about it, and installs updated from the app offer "Add Redis" under Settings → About. Admins can turn the cache off.
+
+**IPv6 for Docker installs.** The web ports now listen on IPv6 as well as IPv4. Clients that try IPv6 first, such as those reaching a .local name, no longer wait out a failed connection.
+
+**Refresh all on SQLite.** A refresh no longer fails now and then with "Some feeds could not be fetched." when the worker writes at the same moment.
+
 ## [v1.11.7] - 2026-12-07
 
 ### Highlights
