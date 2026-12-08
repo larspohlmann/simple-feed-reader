@@ -21,6 +21,7 @@ const BASE_SETTINGS: InstanceSettings = {
   passkeySignInEnabled: true,
   listCacheEnabled: true,
   listCacheAvailable: true,
+  debugInformation: 'off',
 };
 
 const BASE_UPDATE: InstanceSettingsUpdate = {
@@ -32,6 +33,7 @@ const BASE_UPDATE: InstanceSettingsUpdate = {
   invalidateExistingPasskeys: false,
   passkeySignInEnabled: true,
   listCacheEnabled: true,
+  debugInformation: 'off',
 };
 
 describe('AdminSettingsComponent', () => {
@@ -247,6 +249,44 @@ describe('AdminSettingsComponent', () => {
 
     fixture.detectChanges();
     expect(fixture.componentInstance.listCacheEnabled()).toBe(false);
+  });
+
+  it('shows the debug-information choice with the stored value', () => {
+    const fixture = mount();
+    flushInitial(fixture, {
+      ...BASE_SETTINGS,
+      debugInformation: 'admins',
+      listCacheAvailable: false,
+    });
+
+    const options = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'app-segmented-choice button.option',
+      ),
+    );
+    expect(options.map((option) => option.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+  });
+
+  it('picking a debug audience saves it with the rest of the settings', () => {
+    const fixture = mount();
+    flushInitial(fixture);
+
+    const everyone = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      'app-segmented-choice button.option',
+    )[2];
+    everyone.click();
+
+    const testRequest = ctrl.expectOne('https://api.test/api/admin/settings');
+    expect(testRequest.request.method).toBe('PUT');
+    expect(testRequest.request.body).toEqual({ ...BASE_UPDATE, debugInformation: 'everyone' });
+    testRequest.flush({ ...BASE_SETTINGS, debugInformation: 'everyone' });
+
+    fixture.detectChanges();
+    expect(fixture.componentInstance.debugInformation()).toBe('everyone');
   });
 
   it('toggles the control when the visible label text is clicked, not only the switch', () => {

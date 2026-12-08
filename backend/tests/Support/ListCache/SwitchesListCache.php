@@ -10,6 +10,8 @@ use App\Service\Library\ListCache\ListCacheSwitch;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Service\Operations\Settings\InstanceSettings;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\MockClock;
 
 trait SwitchesListCache
 {
@@ -24,6 +26,7 @@ trait SwitchesListCache
             passkeyRpName: $settings->getPasskeyRpName(),
             passkeySignInEnabled: $settings->passkeySignInEnabled(),
             listCacheEnabled: $enabled,
+            debugAudience: $settings->debugAudience(),
         ));
     }
 
@@ -32,9 +35,12 @@ trait SwitchesListCache
         return new ListCacheSwitch(new RedisConnectionFactory($redisUrl), self::instanceSettings());
     }
 
-    protected static function buildListPageStore(ListCacheConnection $connection, string $redisUrl): ListPageStore
-    {
-        return new ListPageStore($connection, self::buildListCacheSwitch($redisUrl));
+    protected static function buildListPageStore(
+        ListCacheConnection $connection,
+        string $redisUrl,
+        ClockInterface $clock = new MockClock('2026-12-07T10:00:00Z'),
+    ): ListPageStore {
+        return new ListPageStore($connection, self::buildListCacheSwitch($redisUrl), $clock);
     }
 
     protected static function instanceSettings(): InstanceSettings

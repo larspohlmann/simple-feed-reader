@@ -13,6 +13,7 @@ use App\Enum\FeedGroup;
 use App\Enum\ListOrder;
 use App\Http\EntryPage;
 use App\Http\EntryStateJson;
+use App\Http\ListSourceHeaders;
 use App\Http\RecommendationFeedJson;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
@@ -48,6 +49,7 @@ final readonly class EntryController
         private MutedEntryRepository $mutedEntries,
         private MutedTermRepository $mutedTerms,
         private EntryListPagesInterface $pages,
+        private ListSourceHeaders $sourceHeaders,
     ) {
     }
 
@@ -79,9 +81,11 @@ final readonly class EntryController
 
         // Score-ranked, with its own cursor.
         if ($entryView === EntryView::ForYou) {
-            return new JsonResponse($this->recommendationFeedJson->page($this->forYouFeed->page(
-                new ForYouFeedQuery($user, $page->cursor, $page->limit, $page->unread),
-            )));
+            return $this->sourceHeaders->addUncachedHeaders(
+                new JsonResponse($this->recommendationFeedJson->page($this->forYouFeed->page(
+                    new ForYouFeedQuery($user, $page->cursor, $page->limit, $page->unread),
+                ))),
+            );
         }
 
         $userId = $user->requireId();
@@ -112,10 +116,18 @@ final readonly class EntryController
             $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));
             $mutedPage = $this->entryPage->fromMuted($rows, $reasons, $query->limit, $sort);
 
-            return new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm));
+            return $this->sourceHeaders->addUncachedHeaders(
+                new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm)),
+            );
         }
 
-        return JsonResponse::fromJsonString($this->pages->buildPageJson($query));
+        $builtPage = $this->pages->buildPage($query);
+
+        return $this->sourceHeaders->addSourceHeaders(
+            JsonResponse::fromJsonString($builtPage->json),
+            $builtPage->source,
+            $builtPage->pageKey,
+        );
     }
 
     #[Route('/{id}/state', name: 'api_entries_state', methods: ['PATCH'], requirements: ['id' => '\d+'])]

@@ -7,6 +7,7 @@ namespace App\Controller\Api;
 use App\Dto\Entry\EntryPageParameters;
 use App\Dto\Entry\MarkSavedSearchesReadRequest;
 use App\Entity\User;
+use App\Http\ListSourceHeaders;
 use App\Http\SavedSearchPage;
 use App\Repository\SavedSearchListQuery;
 use App\Repository\SavedSearchRepository;
@@ -34,6 +35,7 @@ final readonly class SavedSearchEntriesController
         private EntryListRowEnricher $enricher,
         private SavedSearchMarkReadService $markRead,
         private SavedSearchPage $savedSearchPage,
+        private ListSourceHeaders $sourceHeaders,
     ) {
     }
 
@@ -52,7 +54,9 @@ final readonly class SavedSearchEntriesController
         $result = $this->entries->list($query);
         $rows = $this->enricher->enrichContent($result->rows, $userId);
 
-        return new JsonResponse($this->savedSearchPage->from($result->withRows($rows), $query->page->limit));
+        return $this->sourceHeaders->addUncachedHeaders(
+            new JsonResponse($this->savedSearchPage->from($result->withRows($rows), $query->page->limit)),
+        );
     }
 
     #[Route('/{id}', name: 'api_entries_saved_search_one', methods: ['GET'], requirements: ['id' => '\d+'])]
@@ -73,7 +77,9 @@ final readonly class SavedSearchEntriesController
         $result = $this->entries->list($query);
         $rows = $this->enricher->enrichContent($result->rows, $userId);
 
-        return new JsonResponse($this->savedSearchPage->from($result->withRows($rows), $query->page->limit));
+        return $this->sourceHeaders->addUncachedHeaders(
+            new JsonResponse($this->savedSearchPage->from($result->withRows($rows), $query->page->limit)),
+        );
     }
 
     #[Route('/mark-read', name: 'api_entries_saved_searches_mark_read', methods: ['POST'])]

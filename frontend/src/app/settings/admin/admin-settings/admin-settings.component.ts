@@ -12,7 +12,13 @@ import { SettingsSaveBarComponent } from '../../../shared/settings/save-bar/save
 import { SettingsStackComponent } from '../../../shared/settings/stack/settings-stack.component';
 import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
 import { ToggleComponent } from '../../../shared/toggle/toggle.component';
-import { AdminSettingsApi, InstanceSettings, InstanceSettingsUpdate } from './admin-settings-api';
+import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segmented-choice.component';
+import {
+  AdminSettingsApi,
+  DebugInformation,
+  InstanceSettings,
+  InstanceSettingsUpdate,
+} from './admin-settings-api';
 
 /** The registration-gate toggles (#224): whether a new signup needs email
  *  confirmation and/or admin approval before it becomes active. Plus the
@@ -27,6 +33,7 @@ import { AdminSettingsApi, InstanceSettings, InstanceSettingsUpdate } from './ad
     SettingsGroupComponent,
     SettingsRowComponent,
     SettingsSaveBarComponent,
+    SegmentedChoiceComponent,
     SettingsStackComponent,
     SkeletonComponent,
     ToggleComponent,
@@ -48,6 +55,8 @@ export class AdminSettingsComponent implements OnInit {
   readonly passkeySignInEnabled = signal(false);
   readonly listCacheEnabled = signal(false);
   readonly listCacheAvailable = signal(false);
+  readonly debugInformation = signal<DebugInformation>('off');
+  readonly debugAudiences: readonly DebugInformation[] = ['off', 'admins', 'everyone'];
   // The external base URL for links in outgoing email; null falls back to the
   // APP_FRONTEND_URL deploy env (#636).
   readonly publicBaseUrl = signal<string | null>(null);
@@ -134,6 +143,10 @@ export class AdminSettingsComponent implements OnInit {
     this.save({ ...this.currentUpdate(), listCacheEnabled: !this.listCacheEnabled() });
   }
 
+  pickDebugInformation(audience: DebugInformation): void {
+    this.save({ ...this.currentUpdate(), debugInformation: audience });
+  }
+
   onSave(): void {
     this.save({
       ...this.currentUpdate(),
@@ -162,6 +175,7 @@ export class AdminSettingsComponent implements OnInit {
       invalidateExistingPasskeys: false,
       passkeySignInEnabled: this.passkeySignInEnabled(),
       listCacheEnabled: this.listCacheEnabled(),
+      debugInformation: this.debugInformation(),
     };
   }
 
@@ -222,6 +236,7 @@ export class AdminSettingsComponent implements OnInit {
     this.passkeySignInEnabled.set(settings.passkeySignInEnabled);
     this.listCacheEnabled.set(settings.listCacheEnabled);
     this.listCacheAvailable.set(settings.listCacheAvailable);
+    this.debugInformation.set(settings.debugInformation);
   }
 }
 

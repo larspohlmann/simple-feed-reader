@@ -16,6 +16,7 @@ import { DetailStateAdopter, EntryRowCache, StateActOutcome } from './entry-row-
 import { HeldItem } from './held-item';
 import { EntryStatesLoader } from './entry-states-loader';
 import { parseProblem } from '../../core/problem';
+import { ListDebug } from './list-debug';
 
 /** `StateActOutcome` for a caller the list's banner already tells what failed. */
 export type StateSaveOutcome = Partial<StateActOutcome>;
@@ -44,6 +45,8 @@ export class EntriesStore {
   readonly loadingMore = accountSignal(false);
   readonly error = this.failure.problem;
   readonly loadedAt = accountSignal<string>('');
+  /** Where the first page came from and how long it took; a later page never replaces it. */
+  readonly listDebug = accountSignal<ListDebug | null>(null);
   private readonly searchMatches = new MatchedWords();
   readonly matchedWords = this.searchMatches.words;
   private readonly landedLists = new Subject<LandedList>();
@@ -84,6 +87,7 @@ export class EntriesStore {
         this.keep(held, this.unlisted());
         this.states.refresh(held.flatMap((item) => item.ids));
         this.nextCursor.set(page.nextCursor);
+        this.listDebug.set(page.debug ?? null);
         this.searchMatches.replaceWith(page);
         this.loading.set(false);
         this.landedLists.next({ query, page });
@@ -92,6 +96,7 @@ export class EntriesStore {
         // Drop the retained rows: loading ends here, so they would un-dim and
         // turn interactive again while belonging to a view the user has left.
         this.keep([], this.unlisted());
+        this.listDebug.set(null);
         this.searchMatches.clear();
         this.failure.report(error, () => this.load(query));
         this.loading.set(false);
@@ -104,6 +109,7 @@ export class EntriesStore {
     this.listRequest?.unsubscribe();
     this.query.set(null);
     this.nextCursor.set(null);
+    this.listDebug.set(null);
     this.loading.set(false);
     this.loadingMore.set(false);
     this.failure.clear();

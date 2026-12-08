@@ -753,6 +753,13 @@
       "passkeySignInEnabledHint": "Permet de se connecter avec une clé d'accès au lieu d'un mot de passe. Désactivé par défaut — activez-le une fois que le domaine ci-dessous est correct.",
       "listCacheEnabled": "Mettre les listes en cache dans Redis (expérimental)",
       "listCacheEnabledHint": "Conserve les premières pages de liste de chaque lecteur dans Redis pour que les listes s'ouvrent plus vite. Expérimental : désactivez-le si les listes semblent périmées. Le désactiver vide le cache.",
+      "debugInformation": "Afficher les informations de débogage",
+      "debugInformationHint": "Affiche au-dessus de chaque liste une ligne indiquant si elle vient du cache ou de la base de données, avec ses temps.",
+      "debugAudience": {
+        "off": "Désactivé",
+        "admins": "Admins uniquement",
+        "everyone": "Tout le monde"
+      },
       "passkeyRpId": "Domaine des clés d'accès",
       "passkeyRpIdHint": "Le domaine auquel appartiennent vos clés d'accès. Laissez vide pour utiliser {{host}}.",
       "passkeyRpName": "Nom affiché des clés d'accès",
@@ -1658,6 +1665,14 @@
     "tagFallback": "Étiquette",
     "feedFallback": "Flux",
     "forYouGeneratedAt": "Généré {{ago}}",
+    "listSource": {
+      "cache": "cache · construite {{built}} · dernière écriture {{written}}",
+      "databaseCached": "base de données · mise en cache maintenant",
+      "databaseNotStored": "base de données · pas mise en cache cette fois",
+      "databaseUncached": "base de données · cette liste n'est pas mise en cache",
+      "databaseCacheOff": "base de données · cache désactivé",
+      "timings": "{{server}} ms serveur · {{total}} ms au total"
+    },
     "feedPosts": "Publications",
     "tags": "Étiquettes",
     "toggleTags": "Afficher/masquer les étiquettes",

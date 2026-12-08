@@ -71,7 +71,7 @@ final readonly class ListPageRebuilder
     private function rebuildView(int $userId, ListViewModel $view, int $generation): void
     {
         foreach (ListOrder::cases() as $order) {
-            $pageJson = $this->pages->buildPageJson($view->toQuery($userId, $order));
+            $pageJson = $this->pages->buildPage($view->toQuery($userId, $order))->json;
             $this->store->savePageIfGeneration($userId, $view->formatPageKey($order), $pageJson, $generation);
         }
     }

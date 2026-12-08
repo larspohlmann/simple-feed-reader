@@ -1,0 +1,27 @@
+@use '../../../theme/breakpoints' as bp;
+
+/* Its height never follows the copy: the list restores a raw scrollTop, so a reload whose line
+   wraps differently would move every row under it. One line wide, two reserved on a phone. */
+.line {
+  margin: 0;
+  padding: var(--space-2) var(--card-pad-x, var(--row-pad-comfy-x)) 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (width <= bp.$bp-sm) {
+  .line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    box-sizing: content-box;
+    height: calc(2 * var(--lh-normal) * var(--fs-xs));
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

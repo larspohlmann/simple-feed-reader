@@ -6,6 +6,8 @@ namespace App\Tests\Support\ListCache;
 
 use App\Repository\EntryQuery;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
+use App\Service\Library\ListCache\Model\ListPageModel;
+use App\Service\Library\ListCache\Model\ListPageSource;
 
 /** Builds a page that names its query, and can run a write in the middle of the build. */
 final class FakeEntryListPages implements EntryListPagesInterface
@@ -34,13 +36,13 @@ final class FakeEntryListPages implements EntryListPagesInterface
         $this->duringBuild = $write;
     }
 
-    public function buildPageJson(EntryQuery $query): string
+    public function buildPage(EntryQuery $query): ListPageModel
     {
         $this->queries[] = $query;
         if ($this->duringBuild !== null) {
             ($this->duringBuild)($query);
         }
 
-        return self::formatPage($query);
+        return new ListPageModel(self::formatPage($query), ListPageSource::DatabaseCacheOff);
     }
 }

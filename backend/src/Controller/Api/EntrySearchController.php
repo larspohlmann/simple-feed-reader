@@ -7,6 +7,7 @@ namespace App\Controller\Api;
 use App\Dto\Search\MarkSearchReadRequest;
 use App\Entity\User;
 use App\Http\Factory\EntrySearchRequestFactory;
+use App\Http\ListSourceHeaders;
 use App\Http\SearchPage;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Service\Library\Reading\SearchMarkReadService;
@@ -27,6 +28,7 @@ final readonly class EntrySearchController
         private EntryListRowEnricher $enricher,
         private SearchMarkReadService $searchMarkRead,
         private SearchPage $searchPage,
+        private ListSourceHeaders $sourceHeaders,
     ) {
     }
 
@@ -37,7 +39,9 @@ final readonly class EntrySearchController
         $result = $this->search->search($query);
         $rows = $this->enricher->enrichContent($result->rows, $user->requireId());
 
-        return new JsonResponse($this->searchPage->from($result->withRows($rows), $query->limit));
+        return $this->sourceHeaders->addUncachedHeaders(
+            new JsonResponse($this->searchPage->from($result->withRows($rows), $query->limit)),
+        );
     }
 
     #[Route('/mark-read', name: 'api_entries_search_mark_read', methods: ['POST'])]

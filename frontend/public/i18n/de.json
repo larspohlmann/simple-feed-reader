@@ -753,6 +753,13 @@
       "passkeySignInEnabledHint": "Ermöglicht die Anmeldung per Passkey statt mit Passwort. Standardmäßig aus — schalte sie ein, sobald die Domain unten stimmt.",
       "listCacheEnabled": "Listenansichten in Redis zwischenspeichern (experimentell)",
       "listCacheEnabledHint": "Hält die ersten Listenseiten jedes Lesers in Redis, damit Listen schneller öffnen. Experimentell: schalte es aus, wenn Listen veraltet wirken. Beim Ausschalten wird der Cache geleert.",
+      "debugInformation": "Debug-Informationen anzeigen",
+      "debugInformationHint": "Zeigt über jeder Liste eine Zeile, die sagt, ob sie aus dem Cache oder aus der Datenbank kam, samt Zeiten.",
+      "debugAudience": {
+        "off": "Aus",
+        "admins": "Nur Admins",
+        "everyone": "Alle"
+      },
       "passkeyRpId": "Passkey-Domain",
       "passkeyRpIdHint": "Die Domain, zu der deine Passkeys gehören. Leer lassen, um {{host}} zu verwenden.",
       "passkeyRpName": "Passkey-Anzeigename",
@@ -1658,6 +1665,14 @@
     "tagFallback": "Tag",
     "feedFallback": "Feed",
     "forYouGeneratedAt": "Erstellt {{ago}}",
+    "listSource": {
+      "cache": "Cache · erstellt {{built}} · zuletzt geschrieben {{written}}",
+      "databaseCached": "Datenbank · jetzt gecacht",
+      "databaseNotStored": "Datenbank · diesmal nicht gecacht",
+      "databaseUncached": "Datenbank · diese Liste wird nicht gecacht",
+      "databaseCacheOff": "Datenbank · Cache aus",
+      "timings": "{{server}} ms Server · {{total}} ms gesamt"
+    },
     "feedPosts": "Beiträge",
     "tags": "Tags",
     "toggleTags": "Tags ein-/ausklappen",

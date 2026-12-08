@@ -242,7 +242,7 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
         EntityManagerInterface $entityManager,
         MockClock $clock = new MockClock(self::CLOCK_START),
     ): ListPageRebuilder {
-        $this->store = new ListPageStore($connection, $switch);
+        $this->store = new ListPageStore($connection, $switch, $clock);
         $this->opens = new ListOpens($connection, $this->store, $clock);
         $this->marks = new ListCacheMarks($connection);
         $this->pages = new FakeEntryListPages();

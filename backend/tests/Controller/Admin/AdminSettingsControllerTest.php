@@ -11,6 +11,7 @@ use App\Tests\Support\EnablesMailInTests;
 use App\Tests\Support\PasskeyRegistrations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpFoundation\Response;
 
 final class AdminSettingsControllerTest extends ApiTestCase
 {
@@ -68,6 +69,7 @@ final class AdminSettingsControllerTest extends ApiTestCase
             'passkeyRpName' => null,
             'passkeySignInEnabled' => false,
             'listCacheEnabled' => true,
+            'debugInformation' => 'off',
             ...$changes,
         ];
     }
@@ -119,6 +121,7 @@ final class AdminSettingsControllerTest extends ApiTestCase
                 'passkeySignInEnabled' => false,
                 'listCacheEnabled' => true,
                 'listCacheAvailable' => self::isRedisConfigured(),
+                'debugInformation' => 'off',
             ],
             $this->payload($client),
         );
@@ -144,6 +147,7 @@ final class AdminSettingsControllerTest extends ApiTestCase
                 'passkeySignInEnabled' => false,
                 'listCacheEnabled' => true,
                 'listCacheAvailable' => self::isRedisConfigured(),
+                'debugInformation' => 'off',
             ],
             $this->payload($client),
         );
@@ -164,6 +168,7 @@ final class AdminSettingsControllerTest extends ApiTestCase
                 'passkeySignInEnabled' => false,
                 'listCacheEnabled' => true,
                 'listCacheAvailable' => self::isRedisConfigured(),
+                'debugInformation' => 'off',
             ],
             $this->payload($client),
         );
@@ -254,6 +259,7 @@ final class AdminSettingsControllerTest extends ApiTestCase
         yield 'passkeyRpName' => ['passkeyRpName'];
         yield 'passkeySignInEnabled' => ['passkeySignInEnabled'];
         yield 'listCacheEnabled' => ['listCacheEnabled'];
+        yield 'debugInformation' => ['debugInformation'];
     }
 
     #[DataProvider('settingsBodyKeys')]
@@ -457,5 +463,28 @@ final class AdminSettingsControllerTest extends ApiTestCase
 
         $client->request('GET', self::SETTINGS);
         self::assertFalse($this->payload($client)['listCacheEnabled']);
+    }
+
+    public function testDebugInformationDefaultsToOffAndRoundTrips(): void
+    {
+        $client = $this->adminClient();
+
+        $client->request('GET', self::SETTINGS);
+        self::assertSame('off', $this->payload($client)['debugInformation']);
+
+        $client->jsonRequest('PUT', self::SETTINGS, $this->settingsBody(['debugInformation' => 'everyone']));
+        self::assertResponseIsSuccessful();
+
+        $client->request('GET', self::SETTINGS);
+        self::assertSame('everyone', $this->payload($client)['debugInformation']);
+    }
+
+    public function testAnUnknownDebugInformationValueIsRejected(): void
+    {
+        $client = $this->adminClient();
+
+        $client->jsonRequest('PUT', self::SETTINGS, $this->settingsBody(['debugInformation' => 'sometimes']));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 }

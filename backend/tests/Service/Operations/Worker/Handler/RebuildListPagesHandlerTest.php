@@ -122,7 +122,7 @@ final class RebuildListPagesHandlerTest extends ApiTestCase
 
         $page = $store->findPage($user->requireId(), $view->formatPageKey($query->order));
 
-        self::assertSame($pageJson->buildPageJson($query), $page);
+        self::assertSame($pageJson->buildPage($query)->json, $page);
 
         return $page;
     }

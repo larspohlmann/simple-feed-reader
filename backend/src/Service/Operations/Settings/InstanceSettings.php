@@ -6,6 +6,7 @@ namespace App\Service\Operations\Settings;
 
 use App\Entity\InstanceSetting;
 use App\Entity\InstanceSettingsUpdate;
+use App\Enum\DebugAudience;
 use App\Event\ListCacheSwitched;
 use App\Repository\InstanceSettingRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -60,6 +61,11 @@ final class InstanceSettings implements ResetInterface
     public function listCacheEnabled(): bool
     {
         return $this->settings()->listCacheEnabled();
+    }
+
+    public function debugAudience(): DebugAudience
+    {
+        return $this->settings()->debugAudience();
     }
 
     public function update(InstanceSettingsUpdate $update): void

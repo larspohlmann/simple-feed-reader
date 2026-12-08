@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\DebugAudience;
 use App\Repository\InstanceSettingRepository;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -57,6 +58,10 @@ final class InstanceSetting
     #[ORM\Column(name: 'list_cache_enabled', options: ['default' => true])]
     private bool $listCacheEnabled = true;
 
+    /** The same default sits in this column's DEFAULT and in InstanceSettingsUpdate's constructor: change all three. */
+    #[ORM\Column(name: 'debug_audience', length: 16, enumType: DebugAudience::class, options: ['default' => 'off'])]
+    private DebugAudience $debugAudience = DebugAudience::Off;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -97,6 +102,11 @@ final class InstanceSetting
         return $this->listCacheEnabled;
     }
 
+    public function debugAudience(): DebugAudience
+    {
+        return $this->debugAudience;
+    }
+
     public function apply(InstanceSettingsUpdate $update): void
     {
         $this->requireEmailConfirmation = $update->requireEmailConfirmation;
@@ -106,5 +116,6 @@ final class InstanceSetting
         $this->passkeyRpName = $update->passkeyRpName;
         $this->passkeySignInEnabled = $update->passkeySignInEnabled;
         $this->listCacheEnabled = $update->listCacheEnabled;
+        $this->debugAudience = $update->debugAudience;
     }
 }

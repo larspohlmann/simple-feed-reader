@@ -90,6 +90,9 @@
       [style.transform]="pull.revealTransform()"
       #rows
     >
+      @if (listDebug(); as debug) {
+        <div class="source-line"><app-list-source-line [debug]="debug" /></div>
+      }
       @if (topBlock(); as block) {
         <!-- Wrapped in an element this component owns, so the column's own
              `.rows.magazine > *` sizing reaches it: ng-container renders no node,
@@ -146,6 +149,9 @@
       [style.transform]="pull.revealTransform()"
       #rows
     >
+      @if (listDebug(); as debug) {
+        <div class="source-line"><app-list-source-line [debug]="debug" /></div>
+      }
       @if (topBlock(); as block) {
         <!-- Wrapped in an element this component owns, so the column's own
              `.rows.magazine > *` sizing reaches it: ng-container renders no node,

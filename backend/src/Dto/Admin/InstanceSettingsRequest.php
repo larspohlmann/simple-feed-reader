@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Dto\Admin;
 
 use App\Entity\InstanceSettingsUpdate;
+use App\Enum\DebugAudience;
 use App\Http\FullReplacePayload;
 use App\Service\Operations\Settings\Model\RelyingPartyIdChoiceModel;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -36,6 +37,9 @@ final readonly class InstanceSettingsRequest
         #[Assert\NotNull]
         #[Assert\Type('bool')]
         public bool $listCacheEnabled,
+        #[Assert\NotNull]
+        #[Assert\Choice(callback: [DebugAudience::class, 'values'])]
+        public string $debugInformation,
         public bool $invalidateExistingPasskeys = false,
     ) {
     }
@@ -50,6 +54,7 @@ final readonly class InstanceSettingsRequest
             passkeyRpName: $this->passkeyRpName,
             passkeySignInEnabled: $this->passkeySignInEnabled,
             listCacheEnabled: $this->listCacheEnabled,
+            debugAudience: DebugAudience::from($this->debugInformation),
         );
     }
 
