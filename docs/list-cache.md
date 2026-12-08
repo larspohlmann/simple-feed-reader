@@ -35,7 +35,9 @@ the `content` flag or the `dirty` set; that only delays a rebuild until the next
 
 1. **The reader's own writes.** After a request that changes the caller's state, a response listener
    (`ListCacheInvalidationListener`) patches the read state into their pages or evicts them, and marks the
-   reader dirty.
+   reader dirty. A manual refresh is the exception: its slices that leave feeds due only mark the reader dirty,
+   and the slice that completes the run rebuilds every view they opened before it answers, so the list the app
+   reloads afterwards is already warm (#2801).
 2. **Content writes.** A DBAL middleware raises the `content` flag after every committed write to a table a
    page reads (`ListContentWrites::WATCHED_TABLES`). A rolled-back write raises nothing.
 3. **The worker.** Once a minute `RebuildListPages` takes the flag (marking every reader with opens dirty) and

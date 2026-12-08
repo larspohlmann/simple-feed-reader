@@ -14,7 +14,21 @@ final readonly class ListPageInvalidator
         private ListPageStore $pages,
         private ListOpens $opens,
         private ListCacheMarks $marks,
+        private ListPageRebuilder $rebuilder,
     ) {
+    }
+
+    public function rebuildUser(int $userId): void
+    {
+        if (!$this->pages->isAvailable()) {
+            return;
+        }
+        $this->rebuilder->rebuildUser($userId);
+    }
+
+    public function deferRebuild(int $userId): void
+    {
+        $this->marks->markUserDirty($userId);
     }
 
     /**

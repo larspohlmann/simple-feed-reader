@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\EventListener;
 
 use App\Entity\User;
+use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
 use App\Service\Library\ListCache\ListPageInvalidator;
 use App\Service\Library\ListCache\Model\ReadStateModel;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -70,6 +71,7 @@ final readonly class ListCacheInvalidationListener
         match ($route) {
             'api_me_delete' => $this->invalidator->forgetUser($userId),
             'api_admin_users_delete' => $this->forgetDeletedUser($userId, $request->attributes->getInt('id')),
+            'api_refresh' => $this->settleRefreshSlice($userId, $event->getResponse()),
             default => $this->invalidateOwnPages($userId, $route, $event),
         };
     }
@@ -78,6 +80,17 @@ final readonly class ListCacheInvalidationListener
     {
         $this->invalidator->forgetUser($deletedUserId);
         $this->invalidator->evictUser($adminId);
+    }
+
+    /** A slice that leaves feeds due changes nothing on screen yet; the one that completes the run warms the pages. */
+    private function settleRefreshSlice(int $userId, Response $response): void
+    {
+        if ((self::parseResponseBody($response)['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED) {
+            $this->invalidator->rebuildUser($userId);
+
+            return;
+        }
+        $this->invalidator->deferRebuild($userId);
     }
 
     private function invalidateOwnPages(int $userId, string $route, ResponseEvent $event): void
