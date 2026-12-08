@@ -40,6 +40,11 @@ final readonly class ListSourceHeaders
         return $response;
     }
 
+    public function addUncachedHeaders(JsonResponse $response): JsonResponse
+    {
+        return $this->addSourceHeaders($response, ListPageSource::DatabaseUncached, null);
+    }
+
     private function addPageTimes(JsonResponse $response, int $userId, string $pageKey): void
     {
         $times = $this->pages->findPageTimes($userId, $pageKey);

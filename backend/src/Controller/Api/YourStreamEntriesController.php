@@ -12,7 +12,6 @@ use App\Http\ListSourceHeaders;
 use App\Repository\EntryListSort;
 use App\Repository\YourStreamEntryRepository;
 use App\Service\Library\EntryList\EntryListRowEnricher;
-use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\Reading\YourStreamMarkReadService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -44,10 +43,8 @@ final readonly class YourStreamEntriesController
         $listPage = $page->toListPage();
         $rows = $this->enricher->enrichContent($this->streamEntries->listMembers($userId, $listPage), $userId);
 
-        return $this->sourceHeaders->addSourceHeaders(
+        return $this->sourceHeaders->addUncachedHeaders(
             new JsonResponse($this->entryPage->from($rows, $listPage->limit, EntryListSort::PublishedDate)),
-            ListPageSource::DatabaseUncached,
-            null,
         );
     }
 

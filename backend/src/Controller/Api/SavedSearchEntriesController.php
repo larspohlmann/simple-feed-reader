@@ -12,7 +12,6 @@ use App\Http\SavedSearchPage;
 use App\Repository\SavedSearchListQuery;
 use App\Repository\SavedSearchRepository;
 use App\Service\Library\EntryList\EntryListRowEnricher;
-use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\Reading\SavedSearchMarkReadService;
 use App\Service\Library\Search\SavedSearchEntries;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -55,10 +54,8 @@ final readonly class SavedSearchEntriesController
         $result = $this->entries->list($query);
         $rows = $this->enricher->enrichContent($result->rows, $userId);
 
-        return $this->sourceHeaders->addSourceHeaders(
+        return $this->sourceHeaders->addUncachedHeaders(
             new JsonResponse($this->savedSearchPage->from($result->withRows($rows), $query->page->limit)),
-            ListPageSource::DatabaseUncached,
-            null,
         );
     }
 
@@ -80,10 +77,8 @@ final readonly class SavedSearchEntriesController
         $result = $this->entries->list($query);
         $rows = $this->enricher->enrichContent($result->rows, $userId);
 
-        return $this->sourceHeaders->addSourceHeaders(
+        return $this->sourceHeaders->addUncachedHeaders(
             new JsonResponse($this->savedSearchPage->from($result->withRows($rows), $query->page->limit)),
-            ListPageSource::DatabaseUncached,
-            null,
         );
     }
 

@@ -10,7 +10,6 @@ use App\Http\Factory\EntrySearchRequestFactory;
 use App\Http\ListSourceHeaders;
 use App\Http\SearchPage;
 use App\Service\Library\EntryList\EntryListRowEnricher;
-use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\Reading\SearchMarkReadService;
 use App\Service\Library\Search\EntrySearch\EntrySearchInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -40,10 +39,8 @@ final readonly class EntrySearchController
         $result = $this->search->search($query);
         $rows = $this->enricher->enrichContent($result->rows, $user->requireId());
 
-        return $this->sourceHeaders->addSourceHeaders(
+        return $this->sourceHeaders->addUncachedHeaders(
             new JsonResponse($this->searchPage->from($result->withRows($rows), $query->limit)),
-            ListPageSource::DatabaseUncached,
-            null,
         );
     }
 

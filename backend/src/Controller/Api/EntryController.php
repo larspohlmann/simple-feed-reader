@@ -27,7 +27,6 @@ use App\Repository\NetworkScope;
 use App\Service\Curation\Recommendation\Feed\ForYouFeed;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
-use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\Reading\EntryStateUpdater;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -82,12 +81,10 @@ final readonly class EntryController
 
         // Score-ranked, with its own cursor.
         if ($entryView === EntryView::ForYou) {
-            return $this->sourceHeaders->addSourceHeaders(
+            return $this->sourceHeaders->addUncachedHeaders(
                 new JsonResponse($this->recommendationFeedJson->page($this->forYouFeed->page(
                     new ForYouFeedQuery($user, $page->cursor, $page->limit, $page->unread),
                 ))),
-                ListPageSource::DatabaseUncached,
-                null,
             );
         }
 
@@ -119,10 +116,8 @@ final readonly class EntryController
             $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));
             $mutedPage = $this->entryPage->fromMuted($rows, $reasons, $query->limit, $sort);
 
-            return $this->sourceHeaders->addSourceHeaders(
+            return $this->sourceHeaders->addUncachedHeaders(
                 new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm)),
-                ListPageSource::DatabaseUncached,
-                null,
             );
         }
 

@@ -68,7 +68,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         $request->server->set('REQUEST_TIME_FLOAT', microtime(true) - 0.25);
 
         $response = $this->buildHeaders($this->buildUnreachableConnection(), DebugAudience::Everyone, $request)
-            ->addSourceHeaders(new JsonResponse(), ListPageSource::DatabaseUncached, null);
+            ->addUncachedHeaders(new JsonResponse());
 
         $serverTiming = (string) $response->headers->get('Server-Timing');
         self::assertMatchesRegularExpression('/^app;dur=\d+$/', $serverTiming);
@@ -83,7 +83,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         $request->server->set('REQUEST_TIME_FLOAT', '1.5');
 
         $response = $this->buildHeaders($this->buildUnreachableConnection(), DebugAudience::Everyone, $request)
-            ->addSourceHeaders(new JsonResponse(), ListPageSource::DatabaseUncached, null);
+            ->addUncachedHeaders(new JsonResponse());
 
         self::assertSame('app;dur=0', $response->headers->get('Server-Timing'));
     }
@@ -102,8 +102,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         ListCacheConnection $connection,
         DebugAudience $audience,
         ?Request $request = null,
-    ): ListSourceHeaders
-    {
+    ): ListSourceHeaders {
         self::bootKernel();
         $settings = self::getContainer()->get(InstanceSettings::class);
         self::assertInstanceOf(InstanceSettings::class, $settings);
