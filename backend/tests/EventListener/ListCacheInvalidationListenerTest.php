@@ -186,18 +186,21 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
             'fresh-post',
             '2026-10-05T00:00:00Z',
         );
+        $this->marks()->takeDirtyUsers(100);
 
         $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
 
         $page = $this->store()->findPage($user->requireId(), self::UNREAD_PAGE);
         self::assertNotNull($page);
         self::assertContains($fresh->requireId(), self::readEntryIds($page));
+        self::assertSame([], $this->marks()->takeDirtyUsers(100));
     }
 
     public function testARefreshThatStopsEarlyLeavesTheRebuildToTheWorker(): void
     {
         [, $user] = $this->warmUnreadPage();
         $generation = $this->store()->readGeneration($user->requireId());
+        $this->marks()->takeDirtyUsers(100);
 
         $this->respondToRefreshSlice($user, '{"status":"aborted","remaining":3}');
 
