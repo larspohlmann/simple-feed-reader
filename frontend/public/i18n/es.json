@@ -754,7 +754,7 @@
       "listCacheEnabled": "Guardar las listas en caché en Redis (experimental)",
       "listCacheEnabledHint": "Guarda las primeras páginas de lista de cada lector en Redis para que las listas se abran más rápido. Experimental: desactívalo si las listas parecen desactualizadas. Al desactivarlo se vacía el caché.",
       "debugInformation": "Mostrar información de depuración",
-      "debugInformationHint": "Muestra sobre cada lista una línea que indica si vino de la caché o de la base de datos, con sus tiempos.",
+      "debugInformationHint": "Muestra sobre cada lista una línea que indica si vino del caché o de la base de datos, con sus tiempos.",
       "debugAudience": {
         "off": "Desactivado",
         "admins": "Solo admins",
@@ -1666,11 +1666,11 @@
     "feedFallback": "Feed",
     "forYouGeneratedAt": "Generado {{ago}}",
     "listSource": {
-      "cache": "Cache · creada {{built}} · última escritura {{written}}",
-      "databaseCached": "base de datos · guardada en cache ahora",
-      "databaseNotStored": "base de datos · sin cache esta vez",
-      "databaseUncached": "base de datos · esta lista no usa cache",
-      "databaseCacheOff": "base de datos · cache desactivada",
+      "cache": "caché · creada {{built}} · última escritura {{written}}",
+      "databaseCached": "base de datos · guardada en caché ahora",
+      "databaseNotStored": "base de datos · sin caché esta vez",
+      "databaseUncached": "base de datos · esta lista no usa caché",
+      "databaseCacheOff": "base de datos · caché desactivado",
       "timings": "{{server}} ms servidor · {{total}} ms en total"
     },
     "feedPosts": "Publicaciones",
