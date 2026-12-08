@@ -24,8 +24,8 @@ if [ "$#" -gt 0 ]; then
 fi
 
 rm -f var/.ready
-mkdir -p var/cache var/log var/cache-pools config/jwt
-chown -R www-data:www-data var config/jwt
+mkdir -p var/cache var/log var/cache-pools config/jwt public/shared
+chown -R www-data:www-data var config/jwt public/shared
 
 rm -rf var/cache/prod
 su-exec www-data php bin/console cache:warmup --no-interaction

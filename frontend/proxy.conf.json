@@ -6,7 +6,7 @@
       "Host": "localhost"
     }
   },
-  "/state": {
+  "/shared": {
     "target": "https://nginx",
     "secure": false,
     "headers": {

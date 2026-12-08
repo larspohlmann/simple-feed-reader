@@ -23,7 +23,7 @@ final readonly class ContentChangeMarker implements ContentChangeMarkerInterface
 
     public function markChanged(): void
     {
-        $directory = $this->projectDir . '/public/state';
+        $directory = $this->projectDir . '/public/shared';
         if (!$this->ensureDirectory($directory)) {
             return;
         }
