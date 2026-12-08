@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.8] - 2026-12-08
+
 ### Highlights
 
 This release adds an optional Redis cache that makes lists open faster, publishes Docker installs on IPv6 and fixes Refresh all on SQLite.
@@ -19,6 +21,25 @@ This release adds an optional Redis cache that makes lists open faster, publishe
 **IPv6 for Docker installs.** The web ports now listen on IPv6 as well as IPv4. Clients that try IPv6 first, such as those reaching a .local name, no longer wait out a failed connection.
 
 **Refresh all on SQLite.** A refresh no longer fails now and then with "Some feeds could not be fetched." when the worker writes at the same moment.
+
+## What's Changed
+* Redis container as an install option (#2777) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2782
+* Publish the web ports on IPv6 as well (#2783) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2784
+* fix(#2785): ask installer questions only when the terminal opens by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2786
+* Per-user entry state loads after the rows (#2779) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2787
+* Cache each reader's first list pages in Redis (#2780) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2791
+* Admins can turn off the Redis list cache; mark it experimental (#2790) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2792
+* Swipe-back no longer replays the story's slide-in (#2788) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2793
+* fix(#2789): run the e2e smokes on 3 workers by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2794
+* fix(#2795): share the change marker between worker and web in the prod Docker stack by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2796
+* feat(#2797): a debug line shows where a list came from and how long it took by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2798
+* fix(#2799): SQLite transactions take the write lock when they begin by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2800
+* fix(#2801): a refresh warms the cached lists when it completes by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2802
+* fix(#2803): the completing refresh slice rebuilds the cached lists after its response by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2804
+* docs(#2805): highlights for v1.11.8 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2806
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.7...v1.11.8
 
 ## [v1.11.7] - 2026-12-07
 
