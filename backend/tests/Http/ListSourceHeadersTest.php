@@ -98,7 +98,11 @@ final class ListSourceHeadersTest extends KernelTestCase
         );
     }
 
-    private function buildHeaders(ListCacheConnection $connection, DebugAudience $audience, ?Request $request = null): ListSourceHeaders
+    private function buildHeaders(
+        ListCacheConnection $connection,
+        DebugAudience $audience,
+        ?Request $request = null,
+    ): ListSourceHeaders
     {
         self::bootKernel();
         $settings = self::getContainer()->get(InstanceSettings::class);
