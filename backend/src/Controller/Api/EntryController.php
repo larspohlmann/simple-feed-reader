@@ -13,6 +13,7 @@ use App\Enum\FeedGroup;
 use App\Enum\ListOrder;
 use App\Http\EntryPage;
 use App\Http\EntryStateJson;
+use App\Http\ListSourceHeaders;
 use App\Http\RecommendationFeedJson;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
@@ -26,6 +27,7 @@ use App\Repository\NetworkScope;
 use App\Service\Curation\Recommendation\Feed\ForYouFeed;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
+use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\Reading\EntryStateUpdater;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,6 +50,7 @@ final readonly class EntryController
         private MutedEntryRepository $mutedEntries,
         private MutedTermRepository $mutedTerms,
         private EntryListPagesInterface $pages,
+        private ListSourceHeaders $sourceHeaders,
     ) {
     }
 
@@ -79,9 +82,13 @@ final readonly class EntryController
 
         // Score-ranked, with its own cursor.
         if ($entryView === EntryView::ForYou) {
-            return new JsonResponse($this->recommendationFeedJson->page($this->forYouFeed->page(
-                new ForYouFeedQuery($user, $page->cursor, $page->limit, $page->unread),
-            )));
+            return $this->sourceHeaders->withSource(
+                new JsonResponse($this->recommendationFeedJson->page($this->forYouFeed->page(
+                    new ForYouFeedQuery($user, $page->cursor, $page->limit, $page->unread),
+                ))),
+                ListPageSource::DatabaseUncached,
+                null,
+            );
         }
 
         $userId = $user->requireId();
@@ -112,10 +119,20 @@ final readonly class EntryController
             $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));
             $mutedPage = $this->entryPage->fromMuted($rows, $reasons, $query->limit, $sort);
 
-            return new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm));
+            return $this->sourceHeaders->withSource(
+                new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm)),
+                ListPageSource::DatabaseUncached,
+                null,
+            );
         }
 
-        return JsonResponse::fromJsonString($this->pages->buildPage($query)->json);
+        $listPage = $this->pages->buildPage($query);
+
+        return $this->sourceHeaders->withSource(
+            JsonResponse::fromJsonString($listPage->json),
+            $listPage->source,
+            $listPage->pageKey,
+        );
     }
 
     #[Route('/{id}/state', name: 'api_entries_state', methods: ['PATCH'], requirements: ['id' => '\d+'])]
