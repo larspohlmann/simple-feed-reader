@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\ListCache;
 
+use App\Service\Library\ListCache\ListCacheConnection;
+use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
+use Symfony\Component\Clock\MockClock;
+
 final class ListPageStoreTest extends RedisListCacheTestCase
 {
     private const string PAGE_KEY = 'all|desc';
@@ -26,6 +30,94 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
         self::assertFalse($store->savePageIfGeneration(1, self::PAGE_KEY, '{}', $generation));
         self::assertNull($store->findPage(1, self::PAGE_KEY));
+    }
+
+    public function testAStaleGenerationSavesNoCompanion(): void
+    {
+        $store = $this->buildStore();
+        $generation = $store->readGeneration(1);
+        $store->advanceGeneration(1);
+
+        $store->savePageIfGeneration(1, self::PAGE_KEY, '{}', $generation);
+
+        self::assertSame(0, $this->countExisting($this->formatBuiltKey(1, self::PAGE_KEY)));
+    }
+
+    public function testASavedPageReportsItsBuildTimeAsBothTimes(): void
+    {
+        $store = $this->buildStore(new MockClock('2026-12-08T08:41:00Z'));
+        $store->savePageIfGeneration(1, self::PAGE_KEY, 'page', $store->readGeneration(1));
+
+        $times = $store->findPageTimes(1, self::PAGE_KEY);
+
+        self::assertNotNull($times);
+        self::assertEquals(new \DateTimeImmutable('2026-12-08T08:41:00Z'), $times->builtAt);
+        self::assertEquals(new \DateTimeImmutable('2026-12-08T08:41:00Z'), $times->writtenAt);
+    }
+
+    public function testAPatchKeepsTheBuildTimeAndMovesTheWriteTime(): void
+    {
+        $clock = new MockClock('2026-12-08T08:41:00Z');
+        $store = $this->buildStore($clock);
+        $store->savePageIfGeneration(1, self::PAGE_KEY, 'page', $store->readGeneration(1));
+        $this->expireKeys(1, self::PAGE_KEY, 120);
+        $clock->modify('+2 minutes');
+
+        $store->patchPages(1, static fn (string $pageKey, string $json): string => $json . '!');
+        $times = $store->findPageTimes(1, self::PAGE_KEY);
+
+        self::assertNotNull($times);
+        self::assertEquals(new \DateTimeImmutable('2026-12-08T08:41:00Z'), $times->builtAt);
+        self::assertEquals(new \DateTimeImmutable('2026-12-08T08:43:00Z'), $times->writtenAt);
+        self::assertSame(ListCacheConnection::TTL_SECONDS, $this->readTtl($this->formatBuiltKey(1, self::PAGE_KEY)));
+    }
+
+    public function testAPageWithoutACompanionHasNoBuildTime(): void
+    {
+        $store = $this->buildStore(new MockClock('2026-12-08T08:41:00Z'));
+        $this->buildRedis()->set(
+            $this->formatBuiltKey(1, self::PAGE_KEY, 'p'),
+            'page',
+            ['EX' => ListCacheConnection::TTL_SECONDS],
+        );
+
+        $times = $store->findPageTimes(1, self::PAGE_KEY);
+
+        self::assertNotNull($times);
+        self::assertNull($times->builtAt);
+        self::assertEquals(new \DateTimeImmutable('2026-12-08T08:41:00Z'), $times->writtenAt);
+    }
+
+    public function testAMissingPageHasNoTimes(): void
+    {
+        self::assertNull($this->buildStore()->findPageTimes(1, self::PAGE_KEY));
+    }
+
+    public function testEvictionViewDropsAndFlushRemoveTheCompanion(): void
+    {
+        $store = $this->buildStore();
+        foreach (['evictUser', 'deleteViewPages', 'flushPages'] as $removal) {
+            $store->savePageIfGeneration(1, 'all|desc', 'page', $store->readGeneration(1));
+            self::assertSame(1, $this->countExisting($this->formatBuiltKey(1, 'all|desc')));
+
+            match ($removal) {
+                'evictUser' => $store->evictUser(1),
+                'deleteViewPages' => $store->deleteViewPages(1, ['all']),
+                'flushPages' => $store->flushPages(),
+            };
+
+            self::assertSame(0, $this->countExisting($this->formatBuiltKey(1, 'all|desc')), $removal);
+        }
+    }
+
+    public function testAPatchThatDeletesAPageDeletesItsCompanion(): void
+    {
+        $store = $this->buildStore();
+        $store->savePageIfGeneration(1, self::PAGE_KEY, 'page', $store->readGeneration(1));
+
+        $store->patchPages(1, static fn (): ?string => null);
+
+        self::assertSame(0, $this->countExisting($this->formatBuiltKey(1, self::PAGE_KEY)));
     }
 
     public function testPatchBumpsGenerationAndRewritesPages(): void
@@ -133,5 +225,32 @@ final class ListPageStoreTest extends RedisListCacheTestCase
 
         $newer->flushPages();
         self::assertNull($older->findPage(1, self::PAGE_KEY));
+    }
+
+    private function buildRedis(): \Redis
+    {
+        return new RedisConnectionFactory(self::requireRedisUrl())->buildConnection();
+    }
+
+    private function formatBuiltKey(int $userId, string $pageKey, string $role = 'b'): string
+    {
+        return $this->prefix() . 'release:u:' . $userId . ':' . $role . ':' . $pageKey;
+    }
+
+    private function countExisting(string $key): int
+    {
+        return (int) $this->buildRedis()->exists($key);
+    }
+
+    private function readTtl(string $key): int
+    {
+        return (int) $this->buildRedis()->ttl($key);
+    }
+
+    private function expireKeys(int $userId, string $pageKey, int $seconds): void
+    {
+        $redis = $this->buildRedis();
+        $redis->expire($this->formatBuiltKey($userId, $pageKey, 'p'), ListCacheConnection::TTL_SECONDS - $seconds);
+        $redis->expire($this->formatBuiltKey($userId, $pageKey), ListCacheConnection::TTL_SECONDS - $seconds);
     }
 }

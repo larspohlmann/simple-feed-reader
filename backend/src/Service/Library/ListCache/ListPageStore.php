@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Service\Library\ListCache;
 
 use App\Enum\ListOrder;
+use App\Service\Library\ListCache\Model\ListPageTimesModel;
 use App\Service\Library\ListCache\Model\ListViewModel;
+use Psr\Clock\ClockInterface;
 
 final readonly class ListPageStore
 {
@@ -14,6 +16,7 @@ final readonly class ListPageStore
     public function __construct(
         private ListCacheConnection $connection,
         private ListCacheSwitch $switch,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -30,6 +33,26 @@ final readonly class ListPageStore
         );
 
         return \is_string($page) ? $page : null;
+    }
+
+    public function findPageTimes(int $userId, string $pageKey): ?ListPageTimesModel
+    {
+        $replies = $this->connection->run(fn (\Redis $redis): array => [
+            $redis->ttl($this->formatPageKey($userId, $pageKey)),
+            $redis->get($this->formatBuiltKey($userId, $pageKey)),
+        ], null);
+        $remaining = $replies[0] ?? -2;
+        if (!\is_int($remaining) || $remaining < 0) {
+            return null;
+        }
+
+        $builtAt = $replies[1] ?? null;
+        $now = $this->clock->now()->getTimestamp();
+
+        return new ListPageTimesModel(
+            \is_string($builtAt) ? $this->formatUtcTime((int) $builtAt) : null,
+            $this->formatUtcTime($now - (ListCacheConnection::TTL_SECONDS - $remaining)),
+        );
     }
 
     public function readGeneration(int $userId): int
@@ -61,11 +84,7 @@ final readonly class ListPageStore
 
             return $this->commitWatched(
                 $redis,
-                fn (\Redis $transaction): mixed => $transaction->set(
-                    $this->formatPageKey($userId, $pageKey),
-                    $pageJson,
-                    ['EX' => ListCacheConnection::TTL_SECONDS],
-                ),
+                fn (\Redis $transaction) => $this->queuePageWrite($transaction, $userId, $pageKey, $pageJson),
             );
         }, false);
     }
@@ -79,7 +98,7 @@ final readonly class ListPageStore
             $redis->incr($this->formatGenerationKey($userId));
             $userPrefix = $this->formatPageKey($userId, '');
             foreach ($this->scanKeys($redis, $userPrefix . '*') as $key) {
-                $this->patchPage($redis, $key, substr($key, \strlen($userPrefix)), $patch);
+                $this->patchPage($redis, $userId, substr($key, \strlen($userPrefix)), $patch);
             }
 
             return true;
@@ -91,6 +110,7 @@ final readonly class ListPageStore
         $this->connection->run(function (\Redis $redis) use ($userId): bool {
             $redis->incr($this->formatGenerationKey($userId));
             $this->deleteMatchingKeys($redis, $this->formatPageKey($userId, '*'));
+            $this->deleteMatchingKeys($redis, $this->formatBuiltKey($userId, '*'));
 
             return true;
         }, false);
@@ -104,7 +124,9 @@ final readonly class ListPageStore
         $keys = [];
         foreach ($viewKeys as $viewKey) {
             foreach (ListOrder::cases() as $order) {
-                $keys[] = $this->formatPageKey($userId, ListViewModel::formatViewPageKey($viewKey, $order));
+                $pageKey = ListViewModel::formatViewPageKey($viewKey, $order);
+                $keys[] = $this->formatPageKey($userId, $pageKey);
+                $keys[] = $this->formatBuiltKey($userId, $pageKey);
             }
         }
         if ([] === $keys) {
@@ -123,6 +145,7 @@ final readonly class ListPageStore
     {
         $this->connection->run(function (\Redis $redis): bool {
             $this->deleteMatchingKeys($redis, $this->connection->formatKey('*:u:*:p:*'));
+            $this->deleteMatchingKeys($redis, $this->connection->formatKey('*:u:*:b:*'));
 
             return true;
         }, false);
@@ -131,8 +154,10 @@ final readonly class ListPageStore
     /**
      * @param \Closure(string, string): ?string $patch
      */
-    private function patchPage(\Redis $redis, string $key, string $pageKey, \Closure $patch): void
+    private function patchPage(\Redis $redis, int $userId, string $pageKey, \Closure $patch): void
     {
+        $key = $this->formatPageKey($userId, $pageKey);
+        $builtKey = $this->formatBuiltKey($userId, $pageKey);
         $redis->watch($key);
         $json = $redis->get($key);
         if (!\is_string($json)) {
@@ -144,12 +169,19 @@ final readonly class ListPageStore
         $patched = $patch($pageKey, $json);
         $isCommitted = $this->commitWatched(
             $redis,
-            static fn (\Redis $transaction): mixed => null === $patched
-                ? $transaction->del($key)
-                : $transaction->set($key, $patched, ['EX' => ListCacheConnection::TTL_SECONDS]),
+            static function (\Redis $transaction) use ($key, $builtKey, $patched): void {
+                if (null === $patched) {
+                    $transaction->del([$key, $builtKey]);
+
+                    return;
+                }
+
+                $transaction->set($key, $patched, ['EX' => ListCacheConnection::TTL_SECONDS]);
+                $transaction->expire($builtKey, ListCacheConnection::TTL_SECONDS);
+            },
         );
         if (!$isCommitted) {
-            $redis->del($key);
+            $redis->del([$key, $builtKey]);
         }
     }
 
@@ -203,6 +235,27 @@ final readonly class ListPageStore
     private function formatGenerationKey(int $userId): string
     {
         return $this->connection->formatKey('u:' . $userId . ':gen');
+    }
+
+    private function queuePageWrite(\Redis $transaction, int $userId, string $pageKey, string $pageJson): void
+    {
+        $expiry = ['EX' => ListCacheConnection::TTL_SECONDS];
+        $transaction->set($this->formatPageKey($userId, $pageKey), $pageJson, $expiry);
+        $transaction->set(
+            $this->formatBuiltKey($userId, $pageKey),
+            (string) $this->clock->now()->getTimestamp(),
+            $expiry,
+        );
+    }
+
+    private function formatUtcTime(int $timestamp): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('@' . $timestamp)->setTimezone(new \DateTimeZone('UTC'));
+    }
+
+    private function formatBuiltKey(int $userId, string $pageKey): string
+    {
+        return $this->connection->formatReleaseKey('u:' . $userId . ':b:' . $pageKey);
     }
 
     private function formatPageKey(int $userId, string $pageKey): string
