@@ -39,6 +39,7 @@ final readonly class InstanceSettingsJson
      *     passkeySignInEnabled: bool,
      *     listCacheEnabled: bool,
      *     listCacheAvailable: bool,
+     *     debugInformation: string,
      * }
      */
     public function current(): array
@@ -55,6 +56,7 @@ final readonly class InstanceSettingsJson
             'passkeySignInEnabled' => $this->settings->passkeySignInEnabled(),
             'listCacheEnabled' => $this->settings->listCacheEnabled(),
             'listCacheAvailable' => $this->listCacheSwitch->isAvailable(),
+            'debugInformation' => $this->settings->debugAudience()->value,
         ];
     }
 }

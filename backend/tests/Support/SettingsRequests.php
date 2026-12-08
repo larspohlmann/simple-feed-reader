@@ -93,6 +93,7 @@ final class SettingsRequests
         bool $passkeySignInEnabled = false,
         bool $invalidateExistingPasskeys = false,
         bool $listCacheEnabled = true,
+        string $debugInformation = 'off',
     ): InstanceSettingsRequest {
         return new InstanceSettingsRequest(
             requireEmailConfirmation: $requireEmailConfirmation,
@@ -102,6 +103,7 @@ final class SettingsRequests
             passkeyRpName: $passkeyRpName,
             passkeySignInEnabled: $passkeySignInEnabled,
             listCacheEnabled: $listCacheEnabled,
+            debugInformation: $debugInformation,
             invalidateExistingPasskeys: $invalidateExistingPasskeys,
         );
     }
