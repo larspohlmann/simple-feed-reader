@@ -24,7 +24,7 @@ final readonly class ListSourceHeaders
     ) {
     }
 
-    public function withSource(JsonResponse $response, ListPageSource $source, ?string $pageKey): JsonResponse
+    public function addSourceHeaders(JsonResponse $response, ListPageSource $source, ?string $pageKey): JsonResponse
     {
         $user = $this->security->getUser();
         if (!$user instanceof User || !$this->debugInformation->isShownTo($user)) {

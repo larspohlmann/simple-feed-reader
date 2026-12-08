@@ -33,7 +33,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         $connection = $this->buildUnreachableConnection();
 
         $response = $this->buildHeaders($connection, DebugAudience::Admins)
-            ->withSource(new JsonResponse(), ListPageSource::Cache, 'all|desc');
+            ->addSourceHeaders(new JsonResponse(), ListPageSource::Cache, 'all|desc');
 
         self::assertTrue($connection->isAvailable(), 'the store was asked for the page times');
         self::assertFalse($response->headers->has('X-List-Source'));
@@ -44,7 +44,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         $connection = $this->buildUnreachableConnection();
 
         $response = $this->buildHeaders($connection, DebugAudience::Everyone)
-            ->withSource(new JsonResponse(), ListPageSource::Cache, 'all|desc');
+            ->addSourceHeaders(new JsonResponse(), ListPageSource::Cache, 'all|desc');
 
         self::assertFalse($connection->isAvailable());
         self::assertSame('cache', $response->headers->get('X-List-Source'));
@@ -56,7 +56,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         $connection = $this->buildUnreachableConnection();
 
         $response = $this->buildHeaders($connection, DebugAudience::Everyone)
-            ->withSource(new JsonResponse(), ListPageSource::DatabaseCached, null);
+            ->addSourceHeaders(new JsonResponse(), ListPageSource::DatabaseCached, null);
 
         self::assertTrue($connection->isAvailable());
         self::assertSame('database-cached', $response->headers->get('X-List-Source'));

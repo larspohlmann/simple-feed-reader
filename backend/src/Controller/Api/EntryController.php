@@ -82,7 +82,7 @@ final readonly class EntryController
 
         // Score-ranked, with its own cursor.
         if ($entryView === EntryView::ForYou) {
-            return $this->sourceHeaders->withSource(
+            return $this->sourceHeaders->addSourceHeaders(
                 new JsonResponse($this->recommendationFeedJson->page($this->forYouFeed->page(
                     new ForYouFeedQuery($user, $page->cursor, $page->limit, $page->unread),
                 ))),
@@ -119,7 +119,7 @@ final readonly class EntryController
             $reasons = $this->mutedEntries->findReasonsForUser($userId, EntryListRow::collectEntryIds($rows));
             $mutedPage = $this->entryPage->fromMuted($rows, $reasons, $query->limit, $sort);
 
-            return $this->sourceHeaders->withSource(
+            return $this->sourceHeaders->addSourceHeaders(
                 new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm)),
                 ListPageSource::DatabaseUncached,
                 null,
@@ -128,7 +128,7 @@ final readonly class EntryController
 
         $listPage = $this->pages->buildPage($query);
 
-        return $this->sourceHeaders->withSource(
+        return $this->sourceHeaders->addSourceHeaders(
             JsonResponse::fromJsonString($listPage->json),
             $listPage->source,
             $listPage->pageKey,
