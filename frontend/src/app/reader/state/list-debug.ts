@@ -32,12 +32,9 @@ export function parseListDebug(headers: HttpHeaders, totalMs: number): ListDebug
   };
 }
 
+const APP_DURATION = /(?:^|,)\s*app(?:;[^,]*?)?;\s*dur=(\d+(?:\.\d+)?)/;
+
 function parseAppDuration(serverTiming: string | null): number | null {
-  const app = serverTiming
-    ?.split(',')
-    .map((metric) => metric.trim().split(';'))
-    .find(([name]) => name.trim() === 'app');
-  const duration = app?.find((parameter) => parameter.trim().startsWith('dur='));
-  const milliseconds = Number(duration?.trim().slice('dur='.length));
-  return duration === undefined || Number.isNaN(milliseconds) ? null : milliseconds;
+  const duration = serverTiming?.match(APP_DURATION)?.[1];
+  return duration === undefined ? null : Number(duration);
 }

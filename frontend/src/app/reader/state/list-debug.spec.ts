@@ -28,6 +28,15 @@ describe('parseListDebug', () => {
     expect(parseListDebug(headers, 20)).toMatchObject({ serverMs: 12, builtAt: null });
   });
 
+  it('reads a fractional app duration ahead of other timings', () => {
+    const headers = new HttpHeaders({
+      'X-List-Source': 'cache',
+      'Server-Timing': 'app;dur=12.4, db;dur=3',
+    });
+
+    expect(parseListDebug(headers, 20)?.serverMs).toBe(12.4);
+  });
+
   it('has no server duration without an app timing', () => {
     const headers = new HttpHeaders({ 'X-List-Source': 'database-cache-off' });
 
