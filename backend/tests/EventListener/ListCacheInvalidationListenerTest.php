@@ -201,6 +201,16 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertSame([], $this->marks()->takeDirtyUsers(100));
     }
 
+    public function testTheRebuildAfterTheResponseRaisesAnExistingTimeLimit(): void
+    {
+        self::assertSame('300', $this->rebuildAfterResponseUnderTimeLimit('30'));
+    }
+
+    public function testTheRebuildAfterTheResponseAddsNoTimeLimitWhereNoneApplies(): void
+    {
+        self::assertSame('0', $this->rebuildAfterResponseUnderTimeLimit('0'));
+    }
+
     public function testAResponseThatIsNotACompletedRefreshRebuildsNothingAfterward(): void
     {
         [, $user] = $this->warmUnreadPage();
@@ -222,6 +232,21 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
 
         self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
         self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers(100));
+    }
+
+    private function rebuildAfterResponseUnderTimeLimit(string $seconds): string
+    {
+        [, $user] = $this->warmUnreadPage();
+        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+        $previous = (string) ini_get('max_execution_time');
+        ini_set('max_execution_time', $seconds);
+        try {
+            $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+            return (string) ini_get('max_execution_time');
+        } finally {
+            set_time_limit((int) $previous);
+        }
     }
 
     private function respondToRefreshSlice(User $user, string $body): Request
