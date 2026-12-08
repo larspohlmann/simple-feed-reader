@@ -1,4 +1,10 @@
-import { PAGE_MOVING_CLASS, PAGE_PINNED_CLASS, PAGE_PIN_TOP, PageLayer } from './page-layer';
+import {
+  PAGE_ENTERED_CLASS,
+  PAGE_MOVING_CLASS,
+  PAGE_PINNED_CLASS,
+  PAGE_PIN_TOP,
+  PageLayer,
+} from './page-layer';
 
 describe('PageLayer', () => {
   const element = document.createElement('section');
@@ -85,5 +91,15 @@ describe('PageLayer', () => {
 
     layer.stopMoving();
     expect(element.classList).not.toContain(PAGE_MOVING_CLASS);
+  });
+
+  it('stays entered once a layer has covered it, so coming back never replays its slide-in (#2788)', () => {
+    const layer = new PageLayer(element);
+    expect(element.classList).not.toContain(PAGE_ENTERED_CLASS);
+
+    layer.pinAt(0);
+    layer.unpin();
+
+    expect(element.classList).toContain(PAGE_ENTERED_CLASS);
   });
 });

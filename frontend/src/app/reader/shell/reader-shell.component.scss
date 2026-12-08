@@ -245,6 +245,12 @@ app-reader-header.hidden {
   transition: display 0s $layer-slide allow-discrete;
 }
 
+/* Leaving display: none restarts a layer's animations, so a covered layer coming back slid in again (#2788). */
+.main > .page-entered:not(.article-leave),
+.main > .page-entered:not(.article-leave) > app-story-layer {
+  animation: none;
+}
+
 /* The list pane's width is user-owned: dragged on the divider below, persisted
    per device (PaneSplitService, #810). `--list-width` is written by the
    divider; 42% is only the fallback before its effect writes the saved value. */

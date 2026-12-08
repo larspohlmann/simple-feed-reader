@@ -562,7 +562,8 @@ test.describe("a story's article goes back to the story beneath it (phone)", () 
     await page.locator('.main > section.list').evaluate((trending) => {
       window.trendingPainted = [];
       const sample = (): void => {
-        if (getComputedStyle(trending).visibility !== 'hidden')
+        const style = getComputedStyle(trending);
+        if (style.display !== 'none' && style.visibility !== 'hidden')
           window.trendingPainted.push('painted');
         if (document.querySelector('.article-overlay:not(.story-overlay)'))
           requestAnimationFrame(sample);
