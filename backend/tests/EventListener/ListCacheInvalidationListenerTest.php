@@ -166,6 +166,65 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNull($this->store()->findPage(self::DIRECT_USER_ID, self::UNREAD_PAGE));
     }
 
+    public function testARefreshSliceThatLeavesFeedsDueKeepsThePages(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $generation = $this->store()->readGeneration($user->requireId());
+
+        $this->respondToRefreshSlice($user, '{"status":"partial","remaining":3}');
+
+        self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
+        self::assertNotNull($this->store()->findPage($user->requireId(), self::UNREAD_PAGE));
+    }
+
+    public function testTheSliceThatCompletesARefreshRebuildsThePagesWithTheNewEntries(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+        $fresh = $fixtures->persistPost(
+            $fixtures->subscribe($user, 'https://example.com/fresh.xml'),
+            'fresh-post',
+            '2026-10-05T00:00:00Z',
+        );
+
+        $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+
+        $page = $this->store()->findPage($user->requireId(), self::UNREAD_PAGE);
+        self::assertNotNull($page);
+        self::assertContains($fresh->requireId(), self::readEntryIds($page));
+    }
+
+    public function testARefreshThatStopsEarlyLeavesTheRebuildToTheWorker(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $generation = $this->store()->readGeneration($user->requireId());
+
+        $this->respondToRefreshSlice($user, '{"status":"aborted","remaining":3}');
+
+        self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
+        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers(100));
+    }
+
+    private function respondToRefreshSlice(User $user, string $body): void
+    {
+        $request = self::buildRequest('POST', 'api_refresh', '');
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
+
+        $this->listener()->onResponse(self::buildResponseEvent($request, $body, HttpKernelInterface::MAIN_REQUEST));
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private static function readEntryIds(string $pageJson): array
+    {
+        $page = json_decode($pageJson, true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($page);
+        self::assertIsArray($page['entries'] ?? null);
+
+        return array_column($page['entries'], 'id');
+    }
+
     private static function buildRequest(string $method, string $route, string $body): Request
     {
         $request = Request::create('/api/entries', $method, content: $body);

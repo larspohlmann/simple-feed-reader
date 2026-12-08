@@ -7,8 +7,11 @@ namespace App\Tests\Service\Library\ListCache;
 use App\Service\Library\ListCache\ListCacheMarks;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageInvalidator;
+use App\Service\Library\ListCache\ListPageRebuilder;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ReadStateModel;
+use App\Tests\Support\ListCache\FakeEntryListPages;
+use Doctrine\ORM\EntityManagerInterface;
 
 final class ListPageInvalidatorTest extends RedisListCacheTestCase
 {
@@ -31,7 +34,34 @@ final class ListPageInvalidatorTest extends RedisListCacheTestCase
         $this->store = $this->buildStore();
         $this->marks = $this->buildMarks();
         $this->opens = $this->buildOpens($this->store);
-        $this->invalidator = new ListPageInvalidator($this->store, $this->opens, $this->marks);
+        $this->invalidator = new ListPageInvalidator(
+            $this->store,
+            $this->opens,
+            $this->marks,
+            new ListPageRebuilder(
+                $this->store,
+                $this->opens,
+                $this->marks,
+                new FakeEntryListPages(),
+                $this->createStub(EntityManagerInterface::class),
+            ),
+        );
+    }
+
+    public function testRebuildUserAdvancesTheGenerationAtOnce(): void
+    {
+        $this->invalidator->rebuildUser(self::USER_ID);
+
+        self::assertSame(1, $this->store->readGeneration(self::USER_ID));
+        self::assertSame([], $this->marks->takeDirtyUsers(10));
+    }
+
+    public function testDeferRebuildOnlyMarksTheUserDirty(): void
+    {
+        $this->invalidator->deferRebuild(self::USER_ID);
+
+        self::assertSame(0, $this->store->readGeneration(self::USER_ID));
+        self::assertSame([self::USER_ID], $this->marks->takeDirtyUsers(10));
     }
 
     public function testPatchReadStatesRewritesEveryPageAndMarksTheUserDirty(): void

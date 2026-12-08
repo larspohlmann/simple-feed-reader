@@ -8,6 +8,10 @@ final readonly class RefreshReportModel
 {
     public const string STATUS_ABORTED = 'aborted';
 
+    public const string STATUS_PARTIAL = 'partial';
+
+    public const string STATUS_COMPLETED = 'completed';
+
     /** The global refresh lock was held, or another pass held every due feed: NO slice ran, every counter is zero. */
     public const string STATUS_BUSY = 'busy';
 
@@ -41,7 +45,7 @@ final readonly class RefreshReportModel
         int $pruned,
     ): self {
         return new self(
-            $remaining > 0 ? 'partial' : 'completed',
+            $remaining > 0 ? self::STATUS_PARTIAL : self::STATUS_COMPLETED,
             $total,
             $fetched,
             $notModified,
