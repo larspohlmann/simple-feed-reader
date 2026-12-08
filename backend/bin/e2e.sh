@@ -111,6 +111,7 @@ settings_body() {
       "passkeyRpId" => $s["passkeyRpId"] ?? null,
       "passkeyRpName" => $s["passkeyRpName"] ?? null,
       "passkeySignInEnabled" => (bool) ($s["passkeySignInEnabled"] ?? false),
+      "debugInformation" => $s["debugInformation"] ?? "off",
     ]);
   ' "$1" "$2"
 }
