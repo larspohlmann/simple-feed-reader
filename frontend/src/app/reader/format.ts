@@ -141,6 +141,8 @@ export function formatDayInMonth(iso: string, locale = 'en'): string {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date);
 }
 
+const CLOCK: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+
 /**
  * A zero-padded 24-hour `HH:MM` clock time, browser timezone. `hourCycle: 'h23'`
  * is forced regardless of locale — the debug log reads as a timeline
@@ -149,14 +151,9 @@ export function formatDayInMonth(iso: string, locale = 'en'): string {
 export function formatTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(date);
+  return new Intl.DateTimeFormat(undefined, CLOCK).format(date);
 }
 
-const CLOCK: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
 const DATED_CLOCK: Intl.DateTimeFormatOptions = { ...CLOCK, day: 'numeric', month: 'short' };
 
 /** A 24-hour `HH:MM` in the browser's time zone, with a short date ahead of it unless the instant is today. */
