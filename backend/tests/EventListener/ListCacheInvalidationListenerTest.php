@@ -16,6 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\RouterInterface;
@@ -177,9 +178,10 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNotNull($this->store()->findPage($user->requireId(), self::UNREAD_PAGE));
     }
 
-    public function testTheSliceThatCompletesARefreshRebuildsThePagesWithTheNewEntries(): void
+    public function testTheSliceThatCompletesARefreshRebuildsThePagesAfterItsResponse(): void
     {
         [, $user] = $this->warmUnreadPage();
+        $generation = $this->store()->readGeneration($user->requireId());
         $fixtures = new NetworkFeedSubscriptions($this->entityManager());
         $fresh = $fixtures->persistPost(
             $fixtures->subscribe($user, 'https://example.com/fresh.xml'),
@@ -188,12 +190,36 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         );
         $this->marks()->takeDirtyUsers(100);
 
-        $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+        self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
+
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
 
         $page = $this->store()->findPage($user->requireId(), self::UNREAD_PAGE);
         self::assertNotNull($page);
         self::assertContains($fresh->requireId(), self::readEntryIds($page));
         self::assertSame([], $this->marks()->takeDirtyUsers(100));
+    }
+
+    public function testTheRebuildAfterTheResponseRaisesAnExistingTimeLimit(): void
+    {
+        self::assertSame('300', $this->rebuildAfterResponseUnderTimeLimit('30'));
+    }
+
+    public function testTheRebuildAfterTheResponseAddsNoTimeLimitWhereNoneApplies(): void
+    {
+        self::assertSame('0', $this->rebuildAfterResponseUnderTimeLimit('0'));
+    }
+
+    public function testAResponseThatIsNotACompletedRefreshRebuildsNothingAfterward(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $generation = $this->store()->readGeneration($user->requireId());
+
+        $request = $this->respondToRefreshSlice($user, '{"status":"partial","remaining":3}');
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
     }
 
     public function testARefreshThatStopsEarlyLeavesTheRebuildToTheWorker(): void
@@ -208,12 +234,29 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers(100));
     }
 
-    private function respondToRefreshSlice(User $user, string $body): void
+    private function rebuildAfterResponseUnderTimeLimit(string $seconds): string
+    {
+        [, $user] = $this->warmUnreadPage();
+        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+        $previous = (string) ini_get('max_execution_time');
+        ini_set('max_execution_time', $seconds);
+        try {
+            $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+            return (string) ini_get('max_execution_time');
+        } finally {
+            set_time_limit((int) $previous);
+        }
+    }
+
+    private function respondToRefreshSlice(User $user, string $body): Request
     {
         $request = self::buildRequest('POST', 'api_refresh', '');
         $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
 
         $this->listener()->onResponse(self::buildResponseEvent($request, $body, HttpKernelInterface::MAIN_REQUEST));
+
+        return $request;
     }
 
     /**
