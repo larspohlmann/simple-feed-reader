@@ -109,8 +109,7 @@ final readonly class ListPageStore
     {
         $this->connection->run(function (\Redis $redis) use ($userId): bool {
             $redis->incr($this->formatGenerationKey($userId));
-            $this->deleteMatchingKeys($redis, $this->formatPageKey($userId, '*'));
-            $this->deleteMatchingKeys($redis, $this->formatBuiltKey($userId, '*'));
+            $this->deletePagesWithBuiltKeys($redis, $this->formatPageKey($userId, '*'));
 
             return true;
         }, false);
@@ -144,8 +143,7 @@ final readonly class ListPageStore
     public function flushPages(): void
     {
         $this->connection->run(function (\Redis $redis): bool {
-            $this->deleteMatchingKeys($redis, $this->connection->formatKey('*:u:*:p:*'));
-            $this->deleteMatchingKeys($redis, $this->connection->formatKey('*:u:*:b:*'));
+            $this->deletePagesWithBuiltKeys($redis, $this->connection->formatKey('*:u:*:p:*'));
 
             return true;
         }, false);
@@ -202,12 +200,16 @@ final readonly class ListPageStore
         return false !== $transaction->exec();
     }
 
-    private function deleteMatchingKeys(\Redis $redis, string $pattern): void
+    private function deletePagesWithBuiltKeys(\Redis $redis, string $pagePattern): void
     {
-        $keys = $this->scanKeys($redis, $pattern);
-        if ([] !== $keys) {
-            $redis->del($keys);
+        foreach (array_chunk($this->scanKeys($redis, $pagePattern), self::SCAN_COUNT) as $pageKeys) {
+            $redis->del([...$pageKeys, ...array_map($this->deriveBuiltKey(...), $pageKeys)]);
         }
+    }
+
+    private function deriveBuiltKey(string $pageKey): string
+    {
+        return preg_replace('/:u:(\d+):p:/', ':u:$1:b:', $pageKey, 1) ?? $pageKey;
     }
 
     /**
