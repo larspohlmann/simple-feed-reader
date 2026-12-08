@@ -2,15 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { formatInteger, formatShortDateTime } from '../../format';
-import { ListDebug, ListSource } from '../../state/list-debug';
-
-const SOURCE_KEYS: Record<ListSource, string> = {
-  cache: 'reader.listSource.cache',
-  'database-cached': 'reader.listSource.databaseCached',
-  'database-not-stored': 'reader.listSource.databaseNotStored',
-  'database-uncached': 'reader.listSource.databaseUncached',
-  'database-cache-off': 'reader.listSource.databaseCacheOff',
-};
+import { LIST_SOURCE_KEYS, ListDebug } from '../../state/list-debug';
 
 const UNKNOWN = '—';
 
@@ -27,7 +19,7 @@ export class ListSourceLineComponent {
 
   private readonly language = inject(LanguageService);
 
-  readonly sourceKey = computed(() => SOURCE_KEYS[this.debug().source]);
+  readonly sourceKey = computed(() => LIST_SOURCE_KEYS[this.debug().source]);
   readonly sourceParams = computed(() => {
     const { builtAt, writtenAt } = this.debug();
     return { built: this.formatStamp(builtAt), written: this.formatStamp(writtenAt) };
