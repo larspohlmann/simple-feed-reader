@@ -50,8 +50,8 @@ final readonly class ListPageStore
         $now = $this->clock->now()->getTimestamp();
 
         return new ListPageTimesModel(
-            \is_string($builtAt) ? $this->formatUtcTime((int) $builtAt) : null,
-            $this->formatUtcTime($now - (ListCacheConnection::TTL_SECONDS - $remaining)),
+            \is_string($builtAt) ? $this->buildUtcTime((int) $builtAt) : null,
+            $this->buildUtcTime($now - (ListCacheConnection::TTL_SECONDS - $remaining)),
         );
     }
 
@@ -248,7 +248,7 @@ final readonly class ListPageStore
         );
     }
 
-    private function formatUtcTime(int $timestamp): \DateTimeImmutable
+    private function buildUtcTime(int $timestamp): \DateTimeImmutable
     {
         return new \DateTimeImmutable('@' . $timestamp)->setTimezone(new \DateTimeZone('UTC'));
     }
