@@ -9,6 +9,7 @@ use App\Tests\Support\PlannerProbeTable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Connection as DriverConnection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 
 /**
  * The pragmas are read back from the connection the APPLICATION uses, not from
@@ -67,6 +68,29 @@ final class SqlitePragmaTest extends DbTestCase
         self::assertSame(100, $connection->query('SELECT COUNT(*) FROM planner_probe')->fetchOne());
         self::assertLessThan(1000, $elapsedMilliseconds);
         $fixture->executeStatement('ROLLBACK');
+    }
+
+    /**
+     * A deferred transaction that reads and then writes fails at once, without waiting, when another connection
+     * commits in between; the worker's heartbeat does every ten seconds (#2799).
+     */
+    public function testATransactionHoldsTheWriteLockFromItsStart(): void
+    {
+        $fixture = $this->createFilledProbeDatabase();
+        $fixture->executeStatement('PRAGMA busy_timeout = 0');
+        $connection = $this->open();
+
+        $connection->beginTransaction();
+        $connection->query('SELECT COUNT(*) FROM planner_probe')->fetchOne();
+        try {
+            $fixture->executeStatement('DELETE FROM planner_probe WHERE 0');
+            self::fail('Another connection wrote while the transaction was open.');
+        } catch (LockWaitTimeoutException) {
+            $connection->exec('DELETE FROM planner_probe WHERE 0');
+        } finally {
+            $connection->rollBack();
+        }
+        self::assertSame(100, $fixture->fetchOne('SELECT COUNT(*) FROM planner_probe'));
     }
 
     /** Built outside the middleware, so the file has no statistics until the application opens it. */

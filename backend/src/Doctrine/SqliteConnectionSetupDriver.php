@@ -8,6 +8,7 @@ use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
+use Pdo\Sqlite as PdoSqlite;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
 
@@ -40,12 +41,26 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
         foreach (self::PRAGMAS as $pragma) {
             $connection->exec($pragma);
         }
+        $this->beginTransactionsImmediately($connection);
         if (!$this->hasStatisticsTable($connection)) {
             $this->gatherFirstPlannerStatistics($connection);
         }
         $this->registerSearchFunctions($connection);
 
         return $connection;
+    }
+
+    /**
+     * A deferred transaction that reads before it writes fails at once, past busy_timeout, when another connection
+     * commits in between; the worker writes its heartbeat every ten seconds (#2799).
+     */
+    private function beginTransactionsImmediately(Connection $connection): void
+    {
+        $nativeConnection = $connection->getNativeConnection();
+        if (!$nativeConnection instanceof PdoSqlite) {
+            return;
+        }
+        $nativeConnection->setAttribute(PdoSqlite::ATTR_TRANSACTION_MODE, PdoSqlite::TRANSACTION_MODE_IMMEDIATE);
     }
 
     private function hasStatisticsTable(Connection $connection): bool
@@ -79,7 +94,7 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
     private function registerSearchFunctions(Connection $connection): void
     {
         $nativeConnection = $connection->getNativeConnection();
-        if (!$nativeConnection instanceof \Pdo\Sqlite) {
+        if (!$nativeConnection instanceof PdoSqlite) {
             return;
         }
 
