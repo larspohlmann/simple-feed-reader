@@ -1,5 +1,7 @@
 /** The class a pinned layer carries; the reader shell's stylesheet fixes it in place. */
 export const PAGE_PINNED_CLASS = 'page-pinned';
+/** The class a layer keeps once a layer has covered it: its slide-in is over and never runs again (#2788). */
+export const PAGE_ENTERED_CLASS = 'page-entered';
 /** The class a layer carries while a gesture moves it; the layers pinned beneath it are painted then. */
 export const PAGE_MOVING_CLASS = 'page-moving';
 /** How far the page had scrolled into a pinned layer; its pinned box is shifted up by it. */
@@ -39,7 +41,7 @@ export class PageLayer {
   pinAt(top: number): void {
     if (!this.pinned) {
       this.documentTop = this.element.getBoundingClientRect().top + top;
-      this.element.classList.add(PAGE_PINNED_CLASS);
+      this.element.classList.add(PAGE_PINNED_CLASS, PAGE_ENTERED_CLASS);
     }
     this.hold(top);
   }
