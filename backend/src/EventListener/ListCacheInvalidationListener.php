@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
@@ -29,6 +30,11 @@ final readonly class ListCacheInvalidationListener
     ];
 
     public const string WRITING_USER_ID = '_list_cache_writing_user_id';
+
+    private const string REBUILD_AFTER_RESPONSE = '_list_cache_rebuild_after_response';
+
+    /** A reader's opened views take longer to rebuild than PHP's 30 s request limit allows on a large install (#2803). */
+    private const int REBUILD_SECONDS = 300;
 
     private const array READ_STATE_FIELDS = ['isHidden', 'isViewed'];
 
@@ -71,7 +77,7 @@ final readonly class ListCacheInvalidationListener
         match ($route) {
             'api_me_delete' => $this->invalidator->forgetUser($userId),
             'api_admin_users_delete' => $this->forgetDeletedUser($userId, $request->attributes->getInt('id')),
-            'api_refresh' => $this->settleRefreshSlice($userId, $event->getResponse()),
+            'api_refresh' => $this->settleRefreshSlice($userId, $request, $event->getResponse()),
             default => $this->invalidateOwnPages($userId, $route, $event),
         };
     }
@@ -82,11 +88,31 @@ final readonly class ListCacheInvalidationListener
         $this->invalidator->evictUser($adminId);
     }
 
+    // Runs once PHP-FPM has sent the response, so the refresh answers at once and the rebuild has its own time limit.
+    #[AsEventListener(event: KernelEvents::TERMINATE)]
+    public function onTerminate(TerminateEvent $event): void
+    {
+        $userId = $event->getRequest()->attributes->get(self::REBUILD_AFTER_RESPONSE);
+        if (!\is_int($userId)) {
+            return;
+        }
+        self::extendTimeLimit();
+        $this->invalidator->rebuildUser($userId);
+    }
+
+    // Never sets a limit where none applies, as in the CLI: set_time_limit() would impose one on the whole process.
+    private static function extendTimeLimit(): void
+    {
+        if ((int) ini_get('max_execution_time') !== 0) {
+            set_time_limit(self::REBUILD_SECONDS);
+        }
+    }
+
     /** A slice that leaves feeds due changes nothing on screen yet; the one that completes the run warms the pages. */
-    private function settleRefreshSlice(int $userId, Response $response): void
+    private function settleRefreshSlice(int $userId, Request $request, Response $response): void
     {
         if ((self::parseResponseBody($response)['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED) {
-            $this->invalidator->rebuildUser($userId);
+            $request->attributes->set(self::REBUILD_AFTER_RESPONSE, $userId);
 
             return;
         }
