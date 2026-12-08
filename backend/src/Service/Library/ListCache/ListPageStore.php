@@ -37,10 +37,21 @@ final readonly class ListPageStore
 
     public function findPageTimes(int $userId, string $pageKey): ?ListPageTimesModel
     {
-        $replies = $this->connection->run(fn (\Redis $redis): array => [
-            $redis->ttl($this->formatPageKey($userId, $pageKey)),
-            $redis->get($this->formatBuiltKey($userId, $pageKey)),
-        ], null);
+        $replies = $this->connection->run(function (\Redis $redis) use ($userId, $pageKey): mixed {
+            $pipeline = $redis->multi(\Redis::PIPELINE);
+            if (!$pipeline instanceof \Redis) {
+                return null;
+            }
+
+            $pipeline->ttl($this->formatPageKey($userId, $pageKey));
+            $pipeline->get($this->formatBuiltKey($userId, $pageKey));
+
+            return $pipeline->exec();
+        }, null);
+        if (!\is_array($replies)) {
+            return null;
+        }
+
         $remaining = $replies[0] ?? -2;
         if (!\is_int($remaining) || $remaining < 0) {
             return null;
