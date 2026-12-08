@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api';
 
+export type DebugInformation = 'off' | 'admins' | 'everyone';
+
 export interface InstanceSettings {
   requireEmailConfirmation: boolean;
   requireApproval: boolean;
@@ -31,6 +33,8 @@ export interface InstanceSettings {
   listCacheEnabled: boolean;
   /** Whether the server has Redis configured; the switch only shows then. */
   listCacheAvailable: boolean;
+  /** Who sees the list source and timings line (#2797). */
+  debugInformation: DebugInformation;
 }
 
 /**
@@ -47,6 +51,7 @@ export interface InstanceSettingsUpdate {
   invalidateExistingPasskeys: boolean;
   passkeySignInEnabled: boolean;
   listCacheEnabled: boolean;
+  debugInformation: DebugInformation;
 }
 
 @Injectable({ providedIn: 'root' })

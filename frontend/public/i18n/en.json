@@ -753,6 +753,13 @@
       "passkeySignInEnabledHint": "Lets people sign in with a passkey instead of a password. Off by default — turn it on once the domain below is right.",
       "listCacheEnabled": "Cache list views in Redis (experimental)",
       "listCacheEnabledHint": "Keeps each reader's first list pages in Redis so lists open faster. Experimental: turn it off if lists look out of date. Turning it off clears the cache.",
+      "debugInformation": "Show debug information",
+      "debugInformationHint": "Opens every list with a line saying whether it came from the cache or the database, with its timings.",
+      "debugAudience": {
+        "off": "Off",
+        "admins": "Admins only",
+        "everyone": "Everyone"
+      },
       "passkeyRpId": "Passkey domain",
       "passkeyRpIdHint": "The domain your passkeys belong to. Leave empty to use {{host}}.",
       "passkeyRpName": "Passkey display name",

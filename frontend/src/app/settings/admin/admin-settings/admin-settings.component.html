@@ -90,6 +90,20 @@
       }
 
       <app-settings-row
+        [title]="'settings.instance.debugInformation' | transloco"
+        [description]="'settings.instance.debugInformationHint' | transloco"
+        [stackable]="true"
+      >
+        <app-segmented-choice
+          [options]="debugAudiences"
+          [selected]="debugInformation()"
+          ariaLabelKey="settings.instance.debugInformation"
+          labelPrefix="settings.instance.debugAudience."
+          (pick)="pickDebugInformation($event)"
+        />
+      </app-settings-row>
+
+      <app-settings-row
         [title]="'settings.instance.passkeyRpId' | transloco"
         [description]="
           'settings.instance.passkeyRpIdHint' | transloco: { host: passkeyRpIdEffective() }

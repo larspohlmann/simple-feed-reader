@@ -753,6 +753,13 @@
       "passkeySignInEnabledHint": "Permite iniciar sesión con una llave de acceso en lugar de una contraseña. Desactivado por defecto: actívalo cuando el dominio de abajo sea correcto.",
       "listCacheEnabled": "Guardar las listas en caché en Redis (experimental)",
       "listCacheEnabledHint": "Guarda las primeras páginas de lista de cada lector en Redis para que las listas se abran más rápido. Experimental: desactívalo si las listas parecen desactualizadas. Al desactivarlo se vacía el caché.",
+      "debugInformation": "Mostrar información de depuración",
+      "debugInformationHint": "Muestra sobre cada lista una línea que indica si vino de la caché o de la base de datos, con sus tiempos.",
+      "debugAudience": {
+        "off": "Desactivado",
+        "admins": "Solo admins",
+        "everyone": "Todos"
+      },
       "passkeyRpId": "Dominio de las llaves de acceso",
       "passkeyRpIdHint": "El dominio al que pertenecen tus llaves de acceso. Déjalo vacío para usar {{host}}.",
       "passkeyRpName": "Nombre visible de las llaves de acceso",
