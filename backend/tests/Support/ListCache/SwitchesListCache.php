@@ -26,6 +26,7 @@ trait SwitchesListCache
             passkeyRpName: $settings->getPasskeyRpName(),
             passkeySignInEnabled: $settings->passkeySignInEnabled(),
             listCacheEnabled: $enabled,
+            debugAudience: $settings->debugAudience(),
         ));
     }
 

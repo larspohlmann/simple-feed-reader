@@ -85,16 +85,7 @@ final class EntryListSourceHeadersTest extends ApiTestCase
     public function testTheSwitchedOffCacheSaysSo(): void
     {
         $client = $this->signInReader('cache-off@example.com', DebugAudience::Everyone);
-        $settings = self::instanceSettings();
-        $settings->update(new InstanceSettingsUpdate(
-            true,
-            true,
-            null,
-            null,
-            null,
-            listCacheEnabled: false,
-            debugAudience: DebugAudience::Everyone,
-        ));
+        self::storeListCacheEnabled(false);
 
         $client->request('GET', self::LIST_URL);
 
