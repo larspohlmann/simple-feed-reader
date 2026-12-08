@@ -91,7 +91,7 @@ final class ListContentWritesTest extends DbTestCase
         $this->entityManager->clear();
         $recorder = $this->recorder();
 
-        $page = $this->pages()->buildPageJson($query);
+        $page = $this->pages()->buildPage($query)->json;
 
         self::assertStringContainsString('"entries":[{', $page);
         $readTables = $this->collectReadTables($recorder->queries());
@@ -105,7 +105,7 @@ final class ListContentWritesTest extends DbTestCase
         $this->seedEveryEnrichment($user);
         $this->entityManager->clear();
 
-        $page = $this->pages()->buildPageJson(new EntryQuery($user->requireId(), limit: EntryQuery::MAX_LIMIT));
+        $page = $this->pages()->buildPage(new EntryQuery($user->requireId(), limit: EntryQuery::MAX_LIMIT))->json;
 
         self::assertStringContainsString('"duplicates":[{', $page);
         self::assertStringContainsString('"thread":[{', $page);

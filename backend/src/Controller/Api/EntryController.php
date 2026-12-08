@@ -115,7 +115,7 @@ final readonly class EntryController
             return new JsonResponse($this->entryPage->withMutedTerm($mutedPage, $mutedTerm));
         }
 
-        return JsonResponse::fromJsonString($this->pages->buildPageJson($query));
+        return JsonResponse::fromJsonString($this->pages->buildPage($query)->json);
     }
 
     #[Route('/{id}/state', name: 'api_entries_state', methods: ['PATCH'], requirements: ['id' => '\d+'])]

@@ -133,7 +133,7 @@ final class EntryListCacheTest extends ApiTestCase
         $second = $this->fetchList($client, $url);
 
         self::assertSame($first, $second);
-        self::assertSame($this->pageJson()->buildPageJson($query), $second);
+        self::assertSame($this->pageJson()->buildPage($query)->json, $second);
         self::assertNotSame('{"entries":[],"nextCursor":null}', $second);
         self::assertTrue($this->hasStoredPage($user, $query));
     }
@@ -149,9 +149,9 @@ final class EntryListCacheTest extends ApiTestCase
 
         self::assertInstanceOf(CachedEntryListPages::class, self::getContainer()->get(EntryListPagesInterface::class));
         self::assertSame(
-            $this->pageJson()->buildPageJson(
+            $this->pageJson()->buildPage(
                 new EntryQuery($user->requireId(), EntryView::Unread, limit: EntryQuery::MAX_LIMIT),
-            ),
+            )->json,
             $page,
         );
     }
@@ -265,7 +265,7 @@ final class EntryListCacheTest extends ApiTestCase
         $first = $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
         $second = $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
 
-        $databasePage = $this->pageJson()->buildPageJson(self::buildUnreadQuery($user));
+        $databasePage = $this->pageJson()->buildPage(self::buildUnreadQuery($user))->json;
         self::assertSame($databasePage, $first);
         self::assertSame($databasePage, $second);
         self::assertSame([], $this->findUserKeys($user));
@@ -288,7 +288,7 @@ final class EntryListCacheTest extends ApiTestCase
 
         $page = $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
 
-        self::assertSame($this->pageJson()->buildPageJson($query), $page);
+        self::assertSame($this->pageJson()->buildPage($query)->json, $page);
     }
 
     public function testTurningItBackOnStartsCold(): void
@@ -348,9 +348,9 @@ final class EntryListCacheTest extends ApiTestCase
             $pages[$parameters] = $this->fetchList($client, self::LIST_URL . $parameters);
             self::assertSame($expectedBuilds[$parameters], $this->countingBuilds()->builds, $parameters);
             self::assertSame(
-                $this->pageJson()->buildPageJson(
+                $this->pageJson()->buildPage(
                     new EntryQuery($user->requireId(), $view, limit: EntryQuery::MAX_LIMIT, order: $order),
-                ),
+                )->json,
                 $pages[$parameters],
                 $parameters,
             );
