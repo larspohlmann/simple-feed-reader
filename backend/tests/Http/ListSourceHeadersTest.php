@@ -15,9 +15,11 @@ use App\Service\Operations\Settings\DebugInformation;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -27,6 +29,7 @@ final class ListSourceHeadersTest extends KernelTestCase
     use SwitchesListCache;
 
     private const string UNREACHABLE_REDIS = 'redis://127.0.0.1:1';
+    private const float NOW_SECONDS = 1796719260.5;
 
     public function testAnUncoveredAccountCostsNoCacheRead(): void
     {
@@ -62,19 +65,29 @@ final class ListSourceHeadersTest extends KernelTestCase
         self::assertSame('database-cached', $response->headers->get('X-List-Source'));
     }
 
-    public function testTheServerTimeIsTheMillisecondsSinceTheRequestStarted(): void
-    {
+    #[DataProvider('provideElapsedSeconds')]
+    public function testTheServerTimeIsTheWholeMillisecondsSinceTheRequestStarted(
+        float $elapsedSeconds,
+        string $expected,
+    ): void {
         $request = Request::create('/api/entries');
-        $request->server->set('REQUEST_TIME_FLOAT', microtime(true) - 0.25);
+        $request->server->set('REQUEST_TIME_FLOAT', self::NOW_SECONDS - $elapsedSeconds);
 
         $response = $this->buildHeaders($this->buildUnreachableConnection(), DebugAudience::Everyone, $request)
             ->addUncachedHeaders(new JsonResponse());
 
-        $serverTiming = (string) $response->headers->get('Server-Timing');
-        self::assertMatchesRegularExpression('/^app;dur=\d+$/', $serverTiming);
-        $milliseconds = (int) substr($serverTiming, \strlen('app;dur='));
-        self::assertGreaterThanOrEqual(250, $milliseconds);
-        self::assertLessThan(2000, $milliseconds);
+        self::assertSame($expected, $response->headers->get('Server-Timing'));
+    }
+
+    /**
+     * @return iterable<string, array{float, string}>
+     */
+    public static function provideElapsedSeconds(): iterable
+    {
+        yield 'ten seconds' => [10.0004, 'app;dur=10000'];
+        yield 'rounds up' => [0.2496, 'app;dur=250'];
+        yield 'rounds down' => [0.2504, 'app;dur=250'];
+        yield 'a start time in the future' => [-0.5, 'app;dur=0'];
     }
 
     public function testARequestWithoutAStartTimeReportsNoServerTime(): void
@@ -84,6 +97,15 @@ final class ListSourceHeadersTest extends KernelTestCase
 
         $response = $this->buildHeaders($this->buildUnreachableConnection(), DebugAudience::Everyone, $request)
             ->addUncachedHeaders(new JsonResponse());
+
+        self::assertSame('app;dur=0', $response->headers->get('Server-Timing'));
+    }
+
+    public function testAResponseOutsideARequestReportsNoServerTime(): void
+    {
+        $connection = $this->buildUnreachableConnection();
+        $headers = $this->buildHeaders($connection, DebugAudience::Everyone, new RequestStack());
+        $response = $headers->addUncachedHeaders(new JsonResponse());
 
         self::assertSame('app;dur=0', $response->headers->get('Server-Timing'));
     }
@@ -101,7 +123,7 @@ final class ListSourceHeadersTest extends KernelTestCase
     private function buildHeaders(
         ListCacheConnection $connection,
         DebugAudience $audience,
-        ?Request $request = null,
+        Request|RequestStack $request = new Request(),
     ): ListSourceHeaders {
         self::bootKernel();
         $settings = self::getContainer()->get(InstanceSettings::class);
@@ -114,13 +136,14 @@ final class ListSourceHeadersTest extends KernelTestCase
         $entityManager->flush();
         $security = $this->createStub(Security::class);
         $security->method('getUser')->willReturn($user);
-        $requests = new RequestStack([$request ?? Request::create('/api/entries')]);
+        $requests = $request instanceof RequestStack ? $request : new RequestStack([$request]);
 
         return new ListSourceHeaders(
             $security,
             $requests,
             new DebugInformation($settings),
             self::buildListPageStore($connection, self::UNREACHABLE_REDIS),
+            new MockClock('@' . self::NOW_SECONDS),
         );
     }
 }

@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Operations\Settings\DebugInformation;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -21,6 +22,7 @@ final readonly class ListSourceHeaders
         private RequestStack $requests,
         private DebugInformation $debugInformation,
         private ListPageStore $pages,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -61,7 +63,10 @@ final readonly class ListSourceHeaders
     private function measureServerMilliseconds(): int
     {
         $started = $this->requests->getMainRequest()?->server->get('REQUEST_TIME_FLOAT');
+        if (!\is_float($started)) {
+            return 0;
+        }
 
-        return \is_float($started) ? max(0, (int) round((microtime(true) - $started) * 1000)) : 0;
+        return max(0, (int) round(((float) $this->clock->now()->format('U.u') - $started) * 1000));
     }
 }
