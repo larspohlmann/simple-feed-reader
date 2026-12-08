@@ -32,7 +32,12 @@ const ENTRIES = Array.from({ length: 30 }, (_, index) =>
   entryWire({ id: 9101 + index, title: `Source line fixture ${index + 1}`, subscriptionId: 1 }),
 );
 
-async function stubList(page: Page, layout: ReadingLayout, headers: Record<string, string>) {
+/** Answers the n-th list request with the n-th header set, and every later one with the last. */
+async function stubList(
+  page: Page,
+  layout: ReadingLayout,
+  ...responseHeaders: Record<string, string>[]
+) {
   await stubOneFeedReader(page, 'Fixture feed');
   await presetLocalStorage(page, { 'sfr.layout': layout });
   await stubEntryStates(page, ENTRIES);
@@ -47,10 +52,12 @@ async function stubList(page: Page, layout: ReadingLayout, headers: Record<strin
     const entry = ENTRIES.find((each) => each.id === id) ?? ENTRIES[0];
     await route.fulfill({ json: entryDetailJson(entry, '<p>Fixture body.</p>'.repeat(80)) });
   });
+  let served = 0;
   await page.route(
     (url) => url.pathname === '/api/entries',
     async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
+      const headers = responseHeaders[Math.min(served++, responseHeaders.length - 1)];
       await route.fulfill({ json: { entries: ENTRIES, nextCursor: null }, headers });
     },
   );
@@ -109,3 +116,42 @@ test('the source line leaves the place a closed article returns to', async ({ pa
     .toBeLessThanOrEqual(1);
   await expect(sourceLine(page)).toHaveText(LINE);
 });
+
+/** The offset the list's scroll handler last wrote; a reload restores this, not `scrollY`. */
+function rememberedListScroll(page: Page): Promise<string | undefined> {
+  return page.evaluate(
+    () =>
+      Object.entries(sessionStorage).find(([key]) =>
+        key.startsWith('feed-reader:list-scroll:'),
+      )?.[1],
+  );
+}
+
+const DATABASE_CACHED_HEADERS = {
+  'X-List-Source': 'database-cached',
+  'Server-Timing': 'app;dur=6',
+};
+
+for (const layout of ['list', 'magazine'] as const) {
+  test(`a reload whose source line reads longer keeps the ${layout} rows in place on a phone`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await stubList(page, layout, DATABASE_CACHED_HEADERS, DEBUG_HEADERS);
+    await page.goto('/');
+    await expect(sourceLine(page)).toContainText('database · cached now');
+    const shortLine = (await sourceLine(page).boundingBox())!.height;
+
+    await scrollPageTo(page, 600);
+    const row = page.locator('.rows').getByText('Source line fixture 6', { exact: true });
+    const before = (await row.boundingBox())!.y;
+    await expect.poll(() => rememberedListScroll(page)).toBe('600');
+
+    await page.reload();
+    await expect(sourceLine(page)).toHaveText(LINE);
+    await expect
+      .poll(async () => Math.abs((await row.boundingBox())!.y - before))
+      .toBeLessThanOrEqual(1);
+    expect((await sourceLine(page).boundingBox())!.height).toBe(shortLine);
+  });
+}
