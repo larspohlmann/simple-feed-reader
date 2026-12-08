@@ -8,6 +8,7 @@ use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
+use Pdo\Sqlite as PdoSqlite;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
 
@@ -56,10 +57,10 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
     private function beginTransactionsImmediately(Connection $connection): void
     {
         $nativeConnection = $connection->getNativeConnection();
-        if (!$nativeConnection instanceof \Pdo\Sqlite) {
+        if (!$nativeConnection instanceof PdoSqlite) {
             return;
         }
-        $nativeConnection->setAttribute(\Pdo\Sqlite::ATTR_TRANSACTION_MODE, \Pdo\Sqlite::TRANSACTION_MODE_IMMEDIATE);
+        $nativeConnection->setAttribute(PdoSqlite::ATTR_TRANSACTION_MODE, PdoSqlite::TRANSACTION_MODE_IMMEDIATE);
     }
 
     private function hasStatisticsTable(Connection $connection): bool
@@ -93,7 +94,7 @@ final class SqliteConnectionSetupDriver extends AbstractDriverMiddleware
     private function registerSearchFunctions(Connection $connection): void
     {
         $nativeConnection = $connection->getNativeConnection();
-        if (!$nativeConnection instanceof \Pdo\Sqlite) {
+        if (!$nativeConnection instanceof PdoSqlite) {
             return;
         }
 
