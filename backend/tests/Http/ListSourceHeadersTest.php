@@ -62,6 +62,31 @@ final class ListSourceHeadersTest extends KernelTestCase
         self::assertSame('database-cached', $response->headers->get('X-List-Source'));
     }
 
+    public function testTheServerTimeIsTheMillisecondsSinceTheRequestStarted(): void
+    {
+        $request = Request::create('/api/entries');
+        $request->server->set('REQUEST_TIME_FLOAT', microtime(true) - 0.25);
+
+        $response = $this->buildHeaders($this->buildUnreachableConnection(), DebugAudience::Everyone, $request)
+            ->addSourceHeaders(new JsonResponse(), ListPageSource::DatabaseUncached, null);
+
+        self::assertMatchesRegularExpression('/^app;dur=(\d+)$/', (string) $response->headers->get('Server-Timing'));
+        $milliseconds = (int) substr((string) $response->headers->get('Server-Timing'), \strlen('app;dur='));
+        self::assertGreaterThanOrEqual(250, $milliseconds);
+        self::assertLessThan(2000, $milliseconds);
+    }
+
+    public function testARequestWithoutAStartTimeReportsNoServerTime(): void
+    {
+        $request = Request::create('/api/entries');
+        $request->server->set('REQUEST_TIME_FLOAT', '1.5');
+
+        $response = $this->buildHeaders($this->buildUnreachableConnection(), DebugAudience::Everyone, $request)
+            ->addSourceHeaders(new JsonResponse(), ListPageSource::DatabaseUncached, null);
+
+        self::assertSame('app;dur=0', $response->headers->get('Server-Timing'));
+    }
+
     private function buildUnreachableConnection(): ListCacheConnection
     {
         return new ListCacheConnection(
@@ -72,7 +97,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         );
     }
 
-    private function buildHeaders(ListCacheConnection $connection, DebugAudience $audience): ListSourceHeaders
+    private function buildHeaders(ListCacheConnection $connection, DebugAudience $audience, ?Request $request = null): ListSourceHeaders
     {
         self::bootKernel();
         $settings = self::getContainer()->get(InstanceSettings::class);
@@ -85,7 +110,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         $entityManager->flush();
         $security = $this->createStub(Security::class);
         $security->method('getUser')->willReturn($user);
-        $requests = new RequestStack([Request::create('/api/entries')]);
+        $requests = new RequestStack([$request ?? Request::create('/api/entries')]);
 
         return new ListSourceHeaders(
             $security,
