@@ -701,11 +701,12 @@
         "checkFailed": "Could not check for updates.",
         "upToDate": "No newer release found.",
         "lastUpdateAt": "Last update · {{when}}",
-        "addRedis": "Also add Redis (faster lists, 64–256 MB RAM)"
+        "addRedis": "Also add Redis (experimental; faster lists, 64–256 MB RAM)"
       },
       "redis": {
-        "heading": "Faster lists with Redis",
+        "heading": "Faster lists with Redis (experimental)",
         "body": "Redis keeps a copy of your lists in memory so they open faster. It needs about 64 MB of RAM (256 MB with MySQL). The stack restarts briefly.",
+        "experimental": "Experimental: Redis list caching is new. You can turn it off any time in the instance settings.",
         "add": "Add Redis",
         "decline": "Not for this instance",
         "addConfirmTitle": "Add Redis?",
@@ -750,6 +751,8 @@
       "publicBaseUrlHint": "The address used to build links in outgoing email. Set this to the URL that works from outside — a phone off the network, another machine — not the local serving address. Leave empty to use the deploy default.",
       "passkeySignInEnabled": "Allow passkey sign-in",
       "passkeySignInEnabledHint": "Lets people sign in with a passkey instead of a password. Off by default — turn it on once the domain below is right.",
+      "listCacheEnabled": "Cache list views in Redis (experimental)",
+      "listCacheEnabledHint": "Keeps each reader's first list pages in Redis so lists open faster. Experimental: turn it off if lists look out of date. Turning it off clears the cache.",
       "passkeyRpId": "Passkey domain",
       "passkeyRpIdHint": "The domain your passkeys belong to. Leave empty to use {{host}}.",
       "passkeyRpName": "Passkey display name",

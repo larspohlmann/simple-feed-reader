@@ -701,11 +701,12 @@
         "checkFailed": "Impossible de rechercher des mises à jour.",
         "upToDate": "Aucune version plus récente trouvée.",
         "lastUpdateAt": "Dernière mise à jour · {{when}}",
-        "addRedis": "Ajouter aussi Redis (listes plus rapides, 64 à 256 Mo de RAM)"
+        "addRedis": "Ajouter aussi Redis (expérimental ; listes plus rapides, 64 à 256 Mo de RAM)"
       },
       "redis": {
-        "heading": "Des listes plus rapides avec Redis",
+        "heading": "Des listes plus rapides avec Redis (expérimental)",
         "body": "Redis garde une copie de vos listes en mémoire pour qu'elles s'ouvrent plus vite. Il demande environ 64 Mo de RAM (256 Mo avec MySQL). La stack redémarre brièvement.",
+        "experimental": "Expérimental : la mise en cache des listes dans Redis est nouvelle. Vous pouvez la désactiver à tout moment dans les paramètres de l'instance.",
         "add": "Ajouter Redis",
         "decline": "Pas pour cette instance",
         "addConfirmTitle": "Ajouter Redis ?",
@@ -750,6 +751,8 @@
       "publicBaseUrlHint": "L'adresse utilisée pour construire les liens des e-mails sortants. Indiquez l'URL qui fonctionne depuis l'extérieur — un téléphone hors du réseau, une autre machine — et non l'adresse de service locale. Laissez vide pour utiliser la valeur par défaut du déploiement.",
       "passkeySignInEnabled": "Autoriser la connexion par clé d'accès",
       "passkeySignInEnabledHint": "Permet de se connecter avec une clé d'accès au lieu d'un mot de passe. Désactivé par défaut — activez-le une fois que le domaine ci-dessous est correct.",
+      "listCacheEnabled": "Mettre les listes en cache dans Redis (expérimental)",
+      "listCacheEnabledHint": "Conserve les premières pages de liste de chaque lecteur dans Redis pour que les listes s'ouvrent plus vite. Expérimental : désactivez-le si les listes semblent périmées. Le désactiver vide le cache.",
       "passkeyRpId": "Domaine des clés d'accès",
       "passkeyRpIdHint": "Le domaine auquel appartiennent vos clés d'accès. Laissez vide pour utiliser {{host}}.",
       "passkeyRpName": "Nom affiché des clés d'accès",

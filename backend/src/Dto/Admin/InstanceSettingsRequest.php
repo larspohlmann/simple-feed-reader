@@ -33,6 +33,9 @@ final readonly class InstanceSettingsRequest
         #[Assert\NotNull]
         #[Assert\Type('bool')]
         public bool $passkeySignInEnabled,
+        #[Assert\NotNull]
+        #[Assert\Type('bool')]
+        public bool $listCacheEnabled,
         public bool $invalidateExistingPasskeys = false,
     ) {
     }
@@ -46,6 +49,7 @@ final readonly class InstanceSettingsRequest
             passkeyRpId: $this->passkeyRpId,
             passkeyRpName: $this->passkeyRpName,
             passkeySignInEnabled: $this->passkeySignInEnabled,
+            listCacheEnabled: $this->listCacheEnabled,
         );
     }
 

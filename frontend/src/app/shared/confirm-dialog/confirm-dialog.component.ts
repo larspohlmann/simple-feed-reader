@@ -11,6 +11,7 @@ export type ConfirmOutcome = 'cancelled' | 'confirmed' | 'confirmedChecked';
 export interface ConfirmData {
   title: string;
   message: string;
+  note?: string;
   confirmLabel: string;
   danger?: boolean;
   /**

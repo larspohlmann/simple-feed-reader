@@ -1,8 +1,8 @@
 # The list cache
 
-With Redis on (`REDIS_URL` set), the first page of each main entry list a reader opened in the last 14 days
-comes straight from Redis, byte for byte the page the database would build. The code lives in
-`backend/src/Service/Library/ListCache/`.
+With Redis on (`REDIS_URL` set), the list cache (experimental) serves the first page of each main entry list a
+reader opened in the last 14 days straight from Redis, byte for byte the page the database would build. The code
+lives in `backend/src/Service/Library/ListCache/`.
 
 ## What is cached, and when it is not
 
@@ -55,9 +55,19 @@ opened view and order, for at most 40 views. A content write anywhere marks ever
 worker rebuilds at most 20 readers a tick, so with N active readers above 20 each is refreshed about every N/20
 minutes. A reader's own write `SCAN`s the Redis keyspace in batches of 1000 to find their pages, one round trip per
 batch, so its cost grows with every key the instance's Redis holds.
+With Redis configured, each request that reads or writes the cache reads the instance-settings row once (memoised
+for the request), so the switch takes effect without a restart.
 
 ## Clearing it
 
 `bin/console cache:clear` drops every page of every release (`ListCacheClearer`); `bin/console app:list-cache:warm` drops them and
 rebuilds every opened view at once. `prod-start.sh` runs the warm after the migrations, so a deploy that changes
 a list row's JSON serves no old shape. Opens survive both, so the readers' views come back warm.
+
+## Turning it off
+
+An admin can switch the cache off under "Cache list views in Redis (experimental)" in the instance settings; the
+row shows only when `REDIS_URL` is set. Off, every list is built from the database: the cache wrapper passes
+through, a reader's own writes leave Redis alone, and the worker rebuild and `app:list-cache:warm` do nothing
+(the content-write flag may still be raised, harmlessly). Every change of the setting flushes the cached pages.
+After turning it on, lists start cold and the worker warms the views readers open.

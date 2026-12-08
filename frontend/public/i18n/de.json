@@ -701,11 +701,12 @@
         "checkFailed": "Die Suche nach Updates ist fehlgeschlagen.",
         "upToDate": "Kein neueres Release gefunden.",
         "lastUpdateAt": "Letztes Update · {{when}}",
-        "addRedis": "Redis ebenfalls hinzufügen (schnellere Listen, 64–256 MB RAM)"
+        "addRedis": "Redis ebenfalls hinzufügen (experimentell; schnellere Listen, 64–256 MB RAM)"
       },
       "redis": {
-        "heading": "Schnellere Listen mit Redis",
+        "heading": "Schnellere Listen mit Redis (experimentell)",
         "body": "Redis hält eine Kopie deiner Listen im Arbeitsspeicher, damit sie schneller öffnen. Es braucht etwa 64 MB RAM (256 MB mit MySQL). Der Stack wird kurz neu gestartet.",
+        "experimental": "Experimentell: Das Zwischenspeichern von Listen in Redis ist neu. Du kannst es jederzeit in den Instanzeinstellungen ausschalten.",
         "add": "Redis hinzufügen",
         "decline": "Nicht für diese Instanz",
         "addConfirmTitle": "Redis hinzufügen?",
@@ -750,6 +751,8 @@
       "publicBaseUrlHint": "Die Adresse, aus der Links in ausgehenden E-Mails gebaut werden. Trage die URL ein, die von außen funktioniert — ein Handy außerhalb des Netzwerks, ein anderer Rechner — nicht die lokale Adresse. Leer lassen, um den Standard aus dem Deployment zu verwenden.",
       "passkeySignInEnabled": "Passkey-Anmeldung erlauben",
       "passkeySignInEnabledHint": "Ermöglicht die Anmeldung per Passkey statt mit Passwort. Standardmäßig aus — schalte sie ein, sobald die Domain unten stimmt.",
+      "listCacheEnabled": "Listenansichten in Redis zwischenspeichern (experimentell)",
+      "listCacheEnabledHint": "Hält die ersten Listenseiten jedes Lesers in Redis, damit Listen schneller öffnen. Experimentell: schalte es aus, wenn Listen veraltet wirken. Beim Ausschalten wird der Cache geleert.",
       "passkeyRpId": "Passkey-Domain",
       "passkeyRpIdHint": "Die Domain, zu der deine Passkeys gehören. Leer lassen, um {{host}} zu verwenden.",
       "passkeyRpName": "Passkey-Anzeigename",

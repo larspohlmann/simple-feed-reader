@@ -31,8 +31,10 @@ final readonly class ListCacheInvalidationListener
 
     private const array READ_STATE_FIELDS = ['isHidden', 'isViewed'];
 
-    public function __construct(private ListPageInvalidator $invalidator, private TokenStorageInterface $tokens)
-    {
+    public function __construct(
+        private ListPageInvalidator $invalidator,
+        private TokenStorageInterface $tokens,
+    ) {
     }
 
     // Read before the controller runs: deleting the account nulls the entity's id by the time the response leaves.

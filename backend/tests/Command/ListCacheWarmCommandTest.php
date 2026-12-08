@@ -19,16 +19,18 @@ use App\Service\Operations\Redis\RedisProbe;
 use App\Tests\Support\ListCache\FakeEntryListPages;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
+use App\Tests\Support\ListCache\SwitchesListCache;
 use Doctrine\ORM\EntityManagerInterface;
-use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
-final class ListCacheWarmCommandTest extends TestCase
+final class ListCacheWarmCommandTest extends KernelTestCase
 {
     use RequiresListCacheRedis;
+    use SwitchesListCache;
 
     private ListPageStore $store;
 
@@ -82,6 +84,23 @@ final class ListCacheWarmCommandTest extends TestCase
         self::assertStringContainsString('Warmed the list cache for 1 user.', $this->runWarm($url)->getDisplay());
     }
 
+    public function testOffWarmsNothing(): void
+    {
+        $url = self::requireRedisUrl();
+        $this->buildWarmCommand($url);
+        self::storeListCacheEnabled(false);
+        $view = ListViewModel::fromQuery(new EntryQuery(1, EntryView::Unread, limit: EntryQuery::MAX_LIMIT));
+        self::assertNotNull($view);
+        $this->opens->recordOpen(1, $view->toKey());
+
+        $tester = $this->runWarm($url);
+
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode());
+        self::assertStringContainsString('List cache is turned off in the admin settings.', $tester->getDisplay());
+        self::assertSame([], $this->pages->queries);
+        self::assertNull($this->store->findPage(1, $view->formatPageKey(ListOrder::NewestFirst)));
+    }
+
     private function runWarm(string $url): CommandTester
     {
         $tester = new CommandTester($this->buildWarmCommand($url));
@@ -94,7 +113,7 @@ final class ListCacheWarmCommandTest extends TestCase
     {
         $factory = new RedisConnectionFactory($url);
         $connection = new ListCacheConnection($factory, new NullLogger(), ListCacheTestPrefix::build(), 'release');
-        $this->store = new ListPageStore($connection);
+        $this->store = self::buildListPageStore($connection, $url);
         $this->opens = new ListOpens($connection, $this->store, new MockClock('2026-12-07T10:00:00Z'));
         $this->pages = new FakeEntryListPages();
         $rebuilder = new ListPageRebuilder(
@@ -105,6 +124,6 @@ final class ListCacheWarmCommandTest extends TestCase
             $this->createStub(EntityManagerInterface::class),
         );
 
-        return new ListCacheWarmCommand(new RedisProbe($factory), $rebuilder);
+        return new ListCacheWarmCommand(new RedisProbe($factory), $rebuilder, self::buildListCacheSwitch($url));
     }
 }

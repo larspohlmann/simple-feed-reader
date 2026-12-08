@@ -11,13 +11,15 @@ final readonly class ListPageStore
 {
     private const int SCAN_COUNT = 1000;
 
-    public function __construct(private ListCacheConnection $connection)
-    {
+    public function __construct(
+        private ListCacheConnection $connection,
+        private ListCacheSwitch $switch,
+    ) {
     }
 
     public function isAvailable(): bool
     {
-        return $this->connection->isAvailable();
+        return $this->connection->isAvailable() && $this->switch->isOn();
     }
 
     public function findPage(int $userId, string $pageKey): ?string

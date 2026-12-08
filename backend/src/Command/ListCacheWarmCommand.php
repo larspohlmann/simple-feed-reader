@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Service\Library\ListCache\ListCacheSwitch;
 use App\Service\Library\ListCache\ListPageRebuilder;
 use App\Service\Operations\Redis\RedisProbe;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -21,6 +22,7 @@ final class ListCacheWarmCommand extends Command
     public function __construct(
         private readonly RedisProbe $probe,
         private readonly ListPageRebuilder $rebuilder,
+        private readonly ListCacheSwitch $switch,
     ) {
         parent::__construct();
     }
@@ -29,8 +31,14 @@ final class ListCacheWarmCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        if (!$this->probe->isConfigured()) {
+        if (!$this->switch->isAvailable()) {
             $io->writeln('Redis is not configured.');
+
+            return Command::SUCCESS;
+        }
+
+        if (!$this->switch->isOn()) {
+            $io->writeln('List cache is turned off in the admin settings.');
 
             return Command::SUCCESS;
         }

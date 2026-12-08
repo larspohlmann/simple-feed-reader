@@ -67,6 +67,7 @@ final class AdminSettingsControllerTest extends ApiTestCase
             'passkeyRpId' => null,
             'passkeyRpName' => null,
             'passkeySignInEnabled' => false,
+            'listCacheEnabled' => true,
             ...$changes,
         ];
     }
@@ -91,6 +92,11 @@ final class AdminSettingsControllerTest extends ApiTestCase
         return $passkey;
     }
 
+    private static function isRedisConfigured(): bool
+    {
+        return '' !== trim((string) getenv('REDIS_URL'));
+    }
+
     public function testGetReturnsCurrentSettingsForAnAdmin(): void
     {
         $client = $this->adminClient();
@@ -111,6 +117,8 @@ final class AdminSettingsControllerTest extends ApiTestCase
                 'passkeyRpIdEffective' => 'localhost',
                 // Off by default: a fresh install hides passkey sign-in until an admin opts in.
                 'passkeySignInEnabled' => false,
+                'listCacheEnabled' => true,
+                'listCacheAvailable' => self::isRedisConfigured(),
             ],
             $this->payload($client),
         );
@@ -134,6 +142,8 @@ final class AdminSettingsControllerTest extends ApiTestCase
                 'passkeyRpName' => null,
                 'passkeyRpIdEffective' => 'localhost',
                 'passkeySignInEnabled' => false,
+                'listCacheEnabled' => true,
+                'listCacheAvailable' => self::isRedisConfigured(),
             ],
             $this->payload($client),
         );
@@ -152,6 +162,8 @@ final class AdminSettingsControllerTest extends ApiTestCase
                 'passkeyRpName' => null,
                 'passkeyRpIdEffective' => 'localhost',
                 'passkeySignInEnabled' => false,
+                'listCacheEnabled' => true,
+                'listCacheAvailable' => self::isRedisConfigured(),
             ],
             $this->payload($client),
         );
@@ -241,6 +253,7 @@ final class AdminSettingsControllerTest extends ApiTestCase
         yield 'passkeyRpId' => ['passkeyRpId'];
         yield 'passkeyRpName' => ['passkeyRpName'];
         yield 'passkeySignInEnabled' => ['passkeySignInEnabled'];
+        yield 'listCacheEnabled' => ['listCacheEnabled'];
     }
 
     #[DataProvider('settingsBodyKeys')]
@@ -433,5 +446,16 @@ final class AdminSettingsControllerTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame('example.test', $this->payload($client)['passkeyRpIdEffective']);
+    }
+
+    public function testTurningTheListCacheOffIsStored(): void
+    {
+        $client = $this->adminClient();
+
+        $client->jsonRequest('PUT', self::SETTINGS, $this->settingsBody(['listCacheEnabled' => false]));
+        self::assertResponseIsSuccessful();
+
+        $client->request('GET', self::SETTINGS);
+        self::assertFalse($this->payload($client)['listCacheEnabled']);
     }
 }

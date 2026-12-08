@@ -6,10 +6,10 @@ namespace App\Tests\EventListener;
 
 use App\Entity\User;
 use App\EventListener\ListCacheInvalidationListener;
-use App\Service\Library\ListCache\ListOpens;
-use App\Service\Library\ListCache\ListPageStore;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
+use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,6 +23,8 @@ use Symfony\Component\Routing\RouterInterface;
 final class ListCacheInvalidationListenerTest extends ApiTestCase
 {
     use RequiresListCacheRedis;
+    use ReadsListCacheServices;
+    use SwitchesListCache;
 
     private const string UNREAD_PAGE = 'v=unread;s=;t=;g=;n=|desc';
     private const int DIRECT_USER_ID = 9001;
@@ -92,6 +94,36 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNotContains($readerId, $this->opens()->findUsersWithOpens());
         self::assertNull($this->store()->findPage($adminId, self::UNREAD_PAGE));
         self::assertSame($adminGeneration + 1, $this->store()->readGeneration($adminId));
+    }
+
+    public function testOffLeavesPagesAlone(): void
+    {
+        [$client, $user, $entryId] = $this->warmUnreadPage();
+        $userId = $user->requireId();
+        self::storeListCacheEnabled(false);
+        $this->marks()->takeDirtyUsers(100);
+        $generation = $this->store()->readGeneration($userId);
+
+        $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isHidden' => true]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame($generation, $this->store()->readGeneration($userId));
+        self::assertSame([], $this->marks()->takeDirtyUsers(100));
+    }
+
+    public function testDeletingAUserWhileOffStillForgetsTheirOpens(): void
+    {
+        [$client, $reader] = $this->warmUnreadPage();
+        $readerId = $reader->requireId();
+        self::assertNotSame([], $this->opens()->findOpenedViewKeys($readerId));
+        $this->authenticate($client, $this->admin());
+        self::storeListCacheEnabled(false);
+
+        $client->request('DELETE', '/api/admin/users/' . $readerId);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame([], $this->opens()->findOpenedViewKeys($readerId));
+        self::assertNotContains($readerId, $this->opens()->findUsersWithOpens());
     }
 
     public function testAnAnonymousWriteChangesNoPage(): void
@@ -172,14 +204,6 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         return $listener;
     }
 
-    private function opens(): ListOpens
-    {
-        $opens = self::getContainer()->get(ListOpens::class);
-        self::assertInstanceOf(ListOpens::class, $opens);
-
-        return $opens;
-    }
-
     /**
      * @return array{KernelBrowser, User, int}
      */
@@ -213,13 +237,5 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode($body, JSON_THROW_ON_ERROR),
         );
-    }
-
-    private function store(): ListPageStore
-    {
-        $store = self::getContainer()->get(ListPageStore::class);
-        self::assertInstanceOf(ListPageStore::class, $store);
-
-        return $store;
     }
 }

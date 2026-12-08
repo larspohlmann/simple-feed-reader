@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\ListCache;
 
-use App\Service\Library\ListCache\ListPageStore;
-
 final class ListPageStoreTest extends RedisListCacheTestCase
 {
     private const string PAGE_KEY = 'all|desc';
@@ -127,9 +125,9 @@ final class ListPageStoreTest extends RedisListCacheTestCase
     public function testAReleaseReadsNoPageAnotherReleaseStored(): void
     {
         $connection = $this->requireConnection();
-        $older = new ListPageStore($connection);
+        $older = self::buildListPageStore($connection, self::requireRedisUrl());
         $older->savePageIfGeneration(1, self::PAGE_KEY, 'old shape', $older->readGeneration(1));
-        $newer = new ListPageStore($this->requireConnection('newer-release'));
+        $newer = self::buildListPageStore($this->requireConnection('newer-release'), self::requireRedisUrl());
 
         self::assertNull($newer->findPage(1, self::PAGE_KEY));
 

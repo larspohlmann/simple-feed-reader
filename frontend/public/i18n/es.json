@@ -701,11 +701,12 @@
         "checkFailed": "No se pudo buscar actualizaciones.",
         "upToDate": "No hay ninguna versión más reciente.",
         "lastUpdateAt": "Última actualización · {{when}}",
-        "addRedis": "Añadir también Redis (listas más rápidas, 64–256 MB de RAM)"
+        "addRedis": "Añadir también Redis (experimental; listas más rápidas, 64–256 MB de RAM)"
       },
       "redis": {
-        "heading": "Listas más rápidas con Redis",
+        "heading": "Listas más rápidas con Redis (experimental)",
         "body": "Redis guarda una copia de tus listas en memoria para que se abran más rápido. Necesita unos 64 MB de RAM (256 MB con MySQL). El stack se reinicia brevemente.",
+        "experimental": "Experimental: el caché de listas en Redis es nuevo. Puedes desactivarlo en cualquier momento en los ajustes de la instancia.",
         "add": "Añadir Redis",
         "decline": "No para esta instancia",
         "addConfirmTitle": "¿Añadir Redis?",
@@ -750,6 +751,8 @@
       "publicBaseUrlHint": "La dirección con la que se crean los enlaces de los correos salientes. Pon la URL que funciona desde fuera (un teléfono fuera de la red, otro equipo), no la dirección local del servidor. Déjala vacía para usar el valor predeterminado del despliegue.",
       "passkeySignInEnabled": "Permitir iniciar sesión con llave de acceso",
       "passkeySignInEnabledHint": "Permite iniciar sesión con una llave de acceso en lugar de una contraseña. Desactivado por defecto: actívalo cuando el dominio de abajo sea correcto.",
+      "listCacheEnabled": "Guardar las listas en caché en Redis (experimental)",
+      "listCacheEnabledHint": "Guarda las primeras páginas de lista de cada lector en Redis para que las listas se abran más rápido. Experimental: desactívalo si las listas parecen desactualizadas. Al desactivarlo se vacía el caché.",
       "passkeyRpId": "Dominio de las llaves de acceso",
       "passkeyRpIdHint": "El dominio al que pertenecen tus llaves de acceso. Déjalo vacío para usar {{host}}.",
       "passkeyRpName": "Nombre visible de las llaves de acceso",

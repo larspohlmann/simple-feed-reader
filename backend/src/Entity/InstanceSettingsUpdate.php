@@ -15,6 +15,7 @@ final readonly class InstanceSettingsUpdate
         public ?string $passkeyRpName,
         // Matches InstanceSetting's column default: a test that needs working passkeys must pass true.
         public bool $passkeySignInEnabled = false,
+        public bool $listCacheEnabled = true,
     ) {
     }
 }

@@ -6,7 +6,6 @@ namespace App\Tests\Service\Library\ListCache;
 
 use App\Service\Library\ListCache\ListCacheClearer;
 use App\Service\Library\ListCache\ListCacheConnection;
-use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use Psr\Log\NullLogger;
 
@@ -33,7 +32,7 @@ final class ListCacheClearerTest extends RedisListCacheTestCase
             'release',
         );
 
-        new ListCacheClearer(new ListPageStore($connection))->clear('/unused');
+        new ListCacheClearer(self::buildListPageStore($connection, 'redis://127.0.0.1:1'))->clear('/unused');
 
         self::assertFalse($connection->isAvailable());
     }

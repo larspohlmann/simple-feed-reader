@@ -152,11 +152,14 @@ export class SelfUpdateComponent implements OnInit {
     if (!redisUndecided) {
       return this.confirm.ask(question).pipe(map((yes) => (yes ? 'confirmed' : 'cancelled')));
     }
-    const checkbox = {
-      label: this.i18n.translate('settings.about.update.addRedis'),
-      checked: true,
-    };
-    return this.confirm.askWithCheckbox({ ...question, checkbox });
+    return this.confirm.askWithCheckbox({
+      ...question,
+      note: this.i18n.translate('settings.about.redis.experimental'),
+      checkbox: {
+        label: this.i18n.translate('settings.about.update.addRedis'),
+        checked: true,
+      },
+    });
   }
 
   private redisDecisionFor(

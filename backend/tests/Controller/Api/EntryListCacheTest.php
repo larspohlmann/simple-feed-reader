@@ -16,11 +16,14 @@ use App\Repository\EntryQuery;
 use App\Repository\NetworkScope;
 use App\Service\Library\ListCache\EntryListPages\CachedEntryListPages;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
-use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ListViewModel;
+use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\CountingEntryListPages;
+use App\Tests\Support\ListCache\ListCacheTestPrefix;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
+use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\PointsRedisAtAClosedPort;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -30,8 +33,11 @@ final class EntryListCacheTest extends ApiTestCase
 {
     use PointsRedisAtAClosedPort;
     use RequiresListCacheRedis;
+    use ReadsListCacheServices;
+    use SwitchesListCache;
 
     private const string LIST_URL = '/api/entries?limit=100&';
+    private const string UNREAD_LIST = 'view=unread&order=desc';
 
     /** @var array<string, array{EntryView, ListOrder}> */
     private const array MAIN_LISTS = [
@@ -252,6 +258,53 @@ final class EntryListCacheTest extends ApiTestCase
         self::assertStringContainsString('Renamed feed', $pages['view=all&order=desc']);
     }
 
+    public function testOffServesTheDatabasePageWithoutTouchingRedis(): void
+    {
+        [$client, $user] = $this->seedSwitchedOff('off-cache@example.com');
+
+        $first = $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
+        $second = $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
+
+        $databasePage = $this->pageJson()->buildPageJson(self::buildUnreadQuery($user));
+        self::assertSame($databasePage, $first);
+        self::assertSame($databasePage, $second);
+        self::assertSame([], $this->findUserKeys($user));
+        self::assertSame([], $this->opens()->findOpenedViewKeys($user->requireId()));
+    }
+
+    public function testAPageFilledWhileOffIsNeverServed(): void
+    {
+        [$client, $user] = $this->seedSwitchedOff('filled-while-off@example.com');
+        $query = self::buildUnreadQuery($user);
+        $view = ListViewModel::fromQuery($query);
+        self::assertNotNull($view);
+        $store = $this->store();
+        self::assertTrue($store->savePageIfGeneration(
+            $user->requireId(),
+            $view->formatPageKey($query->order),
+            '{"entries":[],"nextCursor":"doctored"}',
+            $store->readGeneration($user->requireId()),
+        ));
+
+        $page = $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
+
+        self::assertSame($this->pageJson()->buildPageJson($query), $page);
+    }
+
+    public function testTurningItBackOnStartsCold(): void
+    {
+        [$client, $user] = $this->seedSwitchedOff('back-on-cache@example.com');
+        $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
+
+        self::storeListCacheEnabled(true);
+
+        $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
+        self::assertSame(1, $this->countingBuilds()->builds);
+        self::assertTrue($this->hasStoredPage($user, self::buildUnreadQuery($user)));
+        $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
+        self::assertSame(0, $this->countingBuilds()->builds);
+    }
+
     /**
      * @return array{KernelBrowser, User}
      */
@@ -367,14 +420,46 @@ final class EntryListCacheTest extends ApiTestCase
         $this->homeEntryId = $homeEntry->requireId();
     }
 
+    /**
+     * @return array{KernelBrowser, User}
+     */
+    private function seedSwitchedOff(string $email): array
+    {
+        self::requireRedisUrl();
+        $client = self::createClient();
+        $user = $this->signIn($client, $email);
+        $this->seedLists($user);
+        self::storeListCacheEnabled(false);
+
+        return [$client, $user];
+    }
+
+    private static function buildUnreadQuery(User $user): EntryQuery
+    {
+        return new EntryQuery($user->requireId(), EntryView::Unread, limit: EntryQuery::MAX_LIMIT);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findUserKeys(User $user): array
+    {
+        $redis = new RedisConnectionFactory(self::requireRedisUrl())->buildConnection();
+        $keys = $redis->keys(ListCacheTestPrefix::build() . '*');
+        $userKey = '/(^|:)u:' . $user->requireId() . ':/';
+
+        return array_values(array_filter(
+            \is_array($keys) ? $keys : [],
+            static fn (string $key): bool => preg_match($userKey, $key) === 1,
+        ));
+    }
+
     private function hasStoredPage(User $user, EntryQuery $query): bool
     {
         $view = ListViewModel::fromQuery($query);
         self::assertNotNull($view);
-        $store = self::getContainer()->get(ListPageStore::class);
-        self::assertInstanceOf(ListPageStore::class, $store);
 
-        return $store->findPage($user->requireId(), $view->formatPageKey($query->order)) !== null;
+        return $this->store()->findPage($user->requireId(), $view->formatPageKey($query->order)) !== null;
     }
 
     private function pageJson(): EntryListPageJson

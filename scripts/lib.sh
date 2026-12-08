@@ -1931,6 +1931,8 @@ configure_redis() {
   say 'Run Redis?'
   tell '  Redis caches lists for faster loading. It needs about 64 MB of memory'
   tell '  (256 MB with MySQL). Declining keeps everything working from the database.'
+  tell '  Experimental: list caching is new. You can turn it off later in the'
+  tell '  admin settings, without reinstalling.'
   choice=$(prompt_with_default 'Enable Redis? (y/n)' "${default}")
   apply_redis_choice "${choice}"
 }

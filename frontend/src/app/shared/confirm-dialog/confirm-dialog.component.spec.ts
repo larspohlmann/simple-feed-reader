@@ -34,6 +34,15 @@ describe('ConfirmDialogComponent', () => {
     expect(element.textContent).toContain('Delete');
   });
 
+  it('renders a note under the message only when given', () => {
+    const plain: HTMLElement = render(data).nativeElement;
+    expect(plain.querySelector('.note')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const noted: HTMLElement = render({ ...data, note: 'Experimental.' }).nativeElement;
+    expect(noted.querySelector('.msg + .note')?.textContent).toBe('Experimental.');
+  });
+
   it('closes confirmed on confirm and cancelled on cancel', () => {
     const element: HTMLElement = render(data).nativeElement;
     const buttons = element.querySelectorAll('button');
