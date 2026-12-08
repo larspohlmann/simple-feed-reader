@@ -76,7 +76,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
     {
         $store = $this->buildStore(new MockClock('2026-12-08T08:41:00Z'));
         $this->buildRedis()->set(
-            $this->formatBuiltKey(1, self::PAGE_KEY, 'p'),
+            $this->formatPageKey(1, self::PAGE_KEY),
             'page',
             ['EX' => ListCacheConnection::TTL_SECONDS],
         );
@@ -232,9 +232,14 @@ final class ListPageStoreTest extends RedisListCacheTestCase
         return new RedisConnectionFactory(self::requireRedisUrl())->buildConnection();
     }
 
-    private function formatBuiltKey(int $userId, string $pageKey, string $role = 'b'): string
+    private function formatPageKey(int $userId, string $pageKey): string
     {
-        return $this->prefix() . 'release:u:' . $userId . ':' . $role . ':' . $pageKey;
+        return $this->prefix() . 'release:u:' . $userId . ':p:' . $pageKey;
+    }
+
+    private function formatBuiltKey(int $userId, string $pageKey): string
+    {
+        return $this->prefix() . 'release:u:' . $userId . ':b:' . $pageKey;
     }
 
     private function countExisting(string $key): int
@@ -250,7 +255,7 @@ final class ListPageStoreTest extends RedisListCacheTestCase
     private function expireKeys(int $userId, string $pageKey, int $seconds): void
     {
         $redis = $this->buildRedis();
-        $redis->expire($this->formatBuiltKey($userId, $pageKey, 'p'), ListCacheConnection::TTL_SECONDS - $seconds);
+        $redis->expire($this->formatPageKey($userId, $pageKey), ListCacheConnection::TTL_SECONDS - $seconds);
         $redis->expire($this->formatBuiltKey($userId, $pageKey), ListCacheConnection::TTL_SECONDS - $seconds);
     }
 }
