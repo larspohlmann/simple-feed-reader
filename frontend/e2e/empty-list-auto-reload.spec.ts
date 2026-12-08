@@ -31,7 +31,7 @@ async function stubFillingFeed(page: Page): Promise<() => void> {
       json: countsJson(oneFeedJson(FEED_TITLE, { unreadCount: filled ? ENTRIES.length : 0 })),
     }),
   );
-  await page.route('**/state/change-marker.json**', (route) =>
+  await page.route('**/shared/change-marker.json**', (route) =>
     route.fulfill({ contentType: 'application/json', body: `{"moved":${++markerReads}}` }),
   );
 

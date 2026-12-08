@@ -209,7 +209,7 @@ services:
       - php-var:/app/var
       - jwt-keys:/app/config/jwt
       # Files the app writes for web to serve as-is; today the change marker (#720, #2795).
-      - shared:/app/public/state
+      - shared:/app/public/shared
       - ./.update-state/inbox:/app/update-state/inbox
       - ./.update-state/outbox:/app/update-state/outbox:ro
     depends_on:
@@ -244,7 +244,7 @@ services:
     volumes:
       - php-var:/app/var
       - jwt-keys:/app/config/jwt
-      - shared:/app/public/state
+      - shared:/app/public/shared
     depends_on:
       mysql:
         condition: service_healthy
@@ -276,7 +276,7 @@ services:
       - "${WEB_BIND_ADDRESS:+${WEB_BIND_ADDRESS}:}${WEB_TLS_PORT:-443}:443"
     volumes:
       - ./docker/certs-prod:/etc/nginx/certs:ro
-      - shared:/usr/share/nginx/html/state:ro
+      - shared:/usr/share/nginx/html/shared:ro
     depends_on:
       - php
 

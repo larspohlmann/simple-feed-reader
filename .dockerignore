@@ -24,7 +24,7 @@ backend/config/secrets
 
 # Host-side build products; the images install/build their own.
 backend/var
-backend/public/state
+backend/public/shared
 backend/vendor
 frontend/node_modules
 frontend/dist
