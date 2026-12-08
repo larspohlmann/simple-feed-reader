@@ -120,6 +120,21 @@ final class ListPageStoreTest extends RedisListCacheTestCase
         self::assertSame(0, $this->countExisting($this->formatBuiltKey(1, self::PAGE_KEY)));
     }
 
+    public function testAPatchThatLosesTheRaceDropsThePageAndItsCompanion(): void
+    {
+        $store = $this->buildStore();
+        $store->savePageIfGeneration(1, self::PAGE_KEY, 'page', $store->readGeneration(1));
+
+        $store->patchPages(1, function (string $pageKey, string $json): string {
+            $this->buildRedis()->set($this->formatPageKey(1, $pageKey), 'written meanwhile');
+
+            return $json . '!';
+        });
+
+        self::assertSame(0, $this->countExisting($this->formatPageKey(1, self::PAGE_KEY)));
+        self::assertSame(0, $this->countExisting($this->formatBuiltKey(1, self::PAGE_KEY)));
+    }
+
     public function testPatchBumpsGenerationAndRewritesPages(): void
     {
         $store = $this->buildStore();
