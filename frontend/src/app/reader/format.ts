@@ -156,6 +156,17 @@ export function formatTime(iso: string): string {
   }).format(date);
 }
 
+const CLOCK: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+const DATED_CLOCK: Intl.DateTimeFormatOptions = { ...CLOCK, day: 'numeric', month: 'short' };
+
+/** A 24-hour `HH:MM` in the browser's time zone, with a short date ahead of it unless the instant is today. */
+export function formatShortDateTime(iso: string, locale: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const today = date.toDateString() === now.toDateString();
+  return new Intl.DateTimeFormat(locale, today ? CLOCK : DATED_CLOCK).format(date);
+}
+
 /**
  * Whether a trial's end date has passed. No trial (`iso === null`) is never
  * "expired" — that only describes one that ran out of time. Shared by the sidebar

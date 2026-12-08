@@ -2,7 +2,7 @@ import { SocialNetworkName } from '../core/social-network';
 import { SavedSearchDraft, SavedSearchesResponse } from './saved-search-api-shapes';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, defer, map } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
 import { retryingTransientGatewayErrors } from '../core/http/retry-transient-gateway-errors';
 import { PAGE_SIZE } from './list/paging';
@@ -36,6 +36,7 @@ import {
   TagUpdate,
 } from './models';
 import { listPageOf, ListPage } from './state/list-page';
+import { parseListDebug } from './state/list-debug';
 import { StoryPageDto, TrendingWindow } from './trending/trending.models';
 import { BulkSubscriptionUpdate } from './subscription-bulk';
 import { TrendingApi } from './trending/trending-api';
@@ -97,12 +98,21 @@ export class ReaderApi {
       return this.trendingApi.page(query.window);
     }
     const { path, params } = listRequest(query, this.pageParams(query, cursor));
-    return this.http
-      .get<EntriesPage | StoryPageDto>(`${this.base}/api/entries${path}`, {
-        params,
-        context: retryingTransientGatewayErrors(),
-      })
-      .pipe(map(listPageOf));
+    return defer(() => {
+      const startedAt = performance.now();
+      return this.http
+        .get<EntriesPage | StoryPageDto>(`${this.base}/api/entries${path}`, {
+          params,
+          context: retryingTransientGatewayErrors(),
+          observe: 'response',
+        })
+        .pipe(
+          map((response) => ({
+            ...listPageOf(response.body!),
+            debug: parseListDebug(response.headers, Math.round(performance.now() - startedAt)),
+          })),
+        );
+    });
   }
 
   private pageParams(query: EntryQuery, cursor?: string | null): HttpParams {

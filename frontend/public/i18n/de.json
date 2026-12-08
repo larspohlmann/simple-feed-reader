@@ -1665,6 +1665,14 @@
     "tagFallback": "Tag",
     "feedFallback": "Feed",
     "forYouGeneratedAt": "Erstellt {{ago}}",
+    "listSource": {
+      "cache": "Cache · erstellt {{built}} · zuletzt geschrieben {{written}}",
+      "databaseCached": "Datenbank · jetzt gecacht",
+      "databaseNotStored": "Datenbank · diesmal nicht gecacht",
+      "databaseUncached": "Datenbank · diese Liste wird nicht gecacht",
+      "databaseCacheOff": "Datenbank · Cache aus",
+      "timings": "{{server}} ms Server · {{total}} ms gesamt"
+    },
     "feedPosts": "Beiträge",
     "tags": "Tags",
     "toggleTags": "Tags ein-/ausklappen",

@@ -58,6 +58,8 @@ import { FeedLanguage } from '../../feed-language';
 import { StoryContextDirective } from '../../trending/story-context';
 import { ListItem, leadOf, storyOf } from '../../state/list-item';
 import { StoryTitleComponent } from '../../trending/story-title/story-title.component';
+import { ListSourceLineComponent } from '../list-source-line/list-source-line.component';
+import { ListDebug } from '../../state/list-debug';
 
 // How long a reload or a command may run before it earns the overlay. One that
 // lands sooner would only flash it, which reads as a glitch rather than as progress.
@@ -84,6 +86,7 @@ const WAIT_OVERLAY_DELAY_MS = 150;
     ListEmptyStateComponent,
     ToTopButtonComponent,
     ProgressRailComponent,
+    ListSourceLineComponent,
   ],
   templateUrl: './entry-list.component.html',
   styleUrl: './entry-list.component.scss',
@@ -157,6 +160,8 @@ export class EntryListComponent {
    *  magazine or list rows) so it scrolls away with the list instead of
    *  occupying a fixed bar above it (#321). Owned by the shell. */
   readonly topBlock = input<TemplateRef<unknown> | null>(null);
+  /** Where the list's first page came from, shown above its first row; null for an account the debug setting leaves out. */
+  readonly listDebug = input<ListDebug | null>(null);
   /** Rendered right-aligned in the list header, after the built-in tools — the
    *  shell's per-selection actions (For You run/stop, saved-search Save/Remove),
    *  keeping this generic list unaware of them (#581); same pattern as `topBlock`. */

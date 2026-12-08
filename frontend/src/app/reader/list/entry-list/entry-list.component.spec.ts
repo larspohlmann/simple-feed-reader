@@ -266,6 +266,33 @@ describe('EntryListComponent', () => {
     });
   });
 
+  describe('list source line (#2797)', () => {
+    const listDebug = {
+      source: 'database-cached',
+      builtAt: null,
+      writtenAt: null,
+      serverMs: 4,
+      totalMs: 20,
+    };
+
+    it.each(['list', 'magazine'])(
+      'renders the source line above the first row in the %s layout',
+      (layout) => {
+        const tb = topBlockTemplate();
+        const element = mount({ topBlock: tb, layout, listDebug }).nativeElement as HTMLElement;
+        const rows = element.querySelector('.rows')!;
+        expect(rows.children[0].classList).toContain('source-line');
+        expect(rows.children[0].textContent).toContain('database · cached now');
+        expect(rows.children[1].classList).toContain('top-block');
+      },
+    );
+
+    it('renders no source line without list debug', () => {
+      const element = mount({ layout: 'list' }).nativeElement as HTMLElement;
+      expect(element.querySelector('.source-line')).toBeNull();
+    });
+  });
+
   describe('recommendation strip', () => {
     const recommended = [
       entry(1, { recommendationReason: 'because you read src', recommendationScore: 910 }),

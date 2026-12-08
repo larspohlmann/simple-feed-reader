@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../core/api';
 import { transientGatewayRetryInterceptor } from '../core/http/retry-transient-gateway-errors';
 import { ReaderApi } from './reader-api';
 import { leadOf } from './state/list-item';
+import { ListPage } from './state/list-page';
 import { PAGE_SIZE } from './list/paging';
 import { ReaderContent } from './models';
 import { Observable } from 'rxjs';
@@ -177,7 +178,43 @@ describe('ReaderApi', () => {
         nextCursor: 'NEXT',
       });
 
-    expect(page).toEqual({ items: entries, nextCursor: 'NEXT' });
+    expect(page).toEqual({ items: entries, nextCursor: 'NEXT', debug: null });
+  });
+
+  it("reads the list's debug headers and times the request", () => {
+    let page: ListPage | undefined;
+    api.entries({ view: 'unread' }).subscribe((result) => (page = result));
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush(
+        { entries: [], nextCursor: null },
+        {
+          headers: {
+            'X-List-Source': 'cache',
+            'X-List-Built-At': '2026-12-08T08:41:00Z',
+            'X-List-Written-At': '2026-12-08T08:42:00Z',
+            'Server-Timing': 'app;dur=6',
+          },
+        },
+      );
+
+    expect(page?.debug).toMatchObject({
+      source: 'cache',
+      builtAt: '2026-12-08T08:41:00Z',
+      writtenAt: '2026-12-08T08:42:00Z',
+      serverMs: 6,
+    });
+    expect(page?.debug?.totalMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('has no debug without the headers', () => {
+    let page: ListPage | undefined;
+    api.entries({ view: 'unread' }).subscribe((result) => (page = result));
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ entries: [], nextCursor: null });
+
+    expect(page?.debug).toBeNull();
   });
 
   it('keeps what a story page adds to its entries', () => {
@@ -436,6 +473,7 @@ describe('ReaderApi', () => {
       nextCursor: null,
       lastOpenedAt: answer.lastOpenedAt,
       newEntryIds: [5],
+      debug: null,
     });
   });
 

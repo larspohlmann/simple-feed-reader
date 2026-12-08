@@ -432,6 +432,40 @@ describe('EntriesStore', () => {
     expect(store.error()).not.toBeNull();
   });
 
+  it('a first page sets the list debug and a later page leaves it', () => {
+    const debugHeaders = (source: string, app: number) => ({
+      headers: { 'X-List-Source': source, 'Server-Timing': `app;dur=${app}` },
+    });
+    store.load({ view: 'unread' });
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ entries: [entry(1)], nextCursor: 'C1' }, debugHeaders('database-cached', 9));
+    expect(store.listDebug()).toMatchObject({ source: 'database-cached', serverMs: 9 });
+
+    store.loadMore();
+    ctrl
+      .expectOne((request) => request.params.get('cursor') === 'C1')
+      .flush({ entries: [entry(2)], nextCursor: null }, debugHeaders('cache', 2));
+    expect(store.listDebug()).toMatchObject({ source: 'database-cached', serverMs: 9 });
+
+    store.load({ view: 'all' });
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ title: 'nope' }, { status: 500, statusText: 'Server Error' });
+    expect(store.listDebug()).toBeNull();
+  });
+
+  it('forgets the list debug when the selection has no entry list', () => {
+    store.load({ view: 'unread' });
+    ctrl
+      .expectOne((request) => request.url === 'https://api.test/api/entries')
+      .flush({ entries: [entry(1)], nextCursor: null }, { headers: { 'X-List-Source': 'cache' } });
+
+    store.load(null);
+
+    expect(store.listDebug()).toBeNull();
+  });
+
   it('appends on loadMore and terminates on a null cursor', () => {
     store.load({ view: 'unread' });
     ctrl
@@ -1893,7 +1927,7 @@ describe('EntriesStore', () => {
       expect(landed).toEqual([]);
       storyRequest().flush(storyPage);
 
-      expect(landed).toEqual([{ query: story, page: listPageOf(storyPage) }]);
+      expect(landed).toEqual([{ query: story, page: { ...listPageOf(storyPage), debug: null } }]);
       expect(store.entries().map((row) => row.id)).toEqual([1]);
     });
 

@@ -1665,6 +1665,14 @@
     "tagFallback": "Etiqueta",
     "feedFallback": "Feed",
     "forYouGeneratedAt": "Generado {{ago}}",
+    "listSource": {
+      "cache": "Cache · creada {{built}} · última escritura {{written}}",
+      "databaseCached": "base de datos · guardada en cache ahora",
+      "databaseNotStored": "base de datos · sin cache esta vez",
+      "databaseUncached": "base de datos · esta lista no usa cache",
+      "databaseCacheOff": "base de datos · cache desactivada",
+      "timings": "{{server}} ms servidor · {{total}} ms en total"
+    },
     "feedPosts": "Publicaciones",
     "tags": "Etiquetas",
     "toggleTags": "Mostrar u ocultar etiquetas",
