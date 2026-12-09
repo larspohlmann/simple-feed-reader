@@ -99,8 +99,8 @@ A new general table, `user_change` (entity `UserChange`), has one row per write 
 | `payload` | JSON with the kind's details, e.g. `{"hidden": true, "viewed": null}` for `EntryState` |
 | `created_at` | for pruning |
 
-It has indexes on `user_id` (`idx_user_change_user`, the foreign key's index; it carries `id` on both engines, InnoDB as the
-primary key, SQLite as the rowid) and `(user_id, kind, id)`.
+It has one index, on `user_id` (`idx_user_change_user`, the foreign key's index; it carries `id` on both engines, InnoDB as
+the primary key, SQLite as the rowid). #2807 adds the index its kind-filtered query needs.
 
 **Kinds for now:**
 - `EntryState`: the hidden and viewed state of one entry.

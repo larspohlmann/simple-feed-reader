@@ -53,9 +53,7 @@ final class Version20261209100000 extends AbstractMigration
     {
         $this->addSql('CREATE TABLE user_change (id INT AUTO_INCREMENT NOT NULL, kind VARCHAR(32) NOT NULL,'
             . ' subject_id INT DEFAULT NULL, payload JSON DEFAULT NULL, created_at DATETIME NOT NULL,'
-            . ' user_id INT NOT NULL, INDEX idx_user_change_user (user_id),'
-            . ' INDEX idx_user_change_user_kind (user_id, kind, id),'
-            . ' PRIMARY KEY (id),'
+            . ' user_id INT NOT NULL, INDEX idx_user_change_user (user_id), PRIMARY KEY (id),'
             . ' CONSTRAINT FK_2505E51DA76ED395 FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE)'
             . ' DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE = InnoDB');
     }
@@ -68,7 +66,6 @@ final class Version20261209100000 extends AbstractMigration
             . ' CONSTRAINT FK_2505E51DA76ED395 FOREIGN KEY (user_id) REFERENCES app_user (id)'
             . ' ON DELETE CASCADE NOT DEFERRABLE INITIALLY IMMEDIATE)');
         $this->addSql('CREATE INDEX idx_user_change_user ON user_change (user_id)');
-        $this->addSql('CREATE INDEX idx_user_change_user_kind ON user_change (user_id, kind, id)');
     }
 
     private function requireSqlite(AbstractPlatform $platform): void
