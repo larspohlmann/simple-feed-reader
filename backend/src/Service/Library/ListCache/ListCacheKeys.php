@@ -26,9 +26,4 @@ final readonly class ListCacheKeys
     {
         return $this->listCachePrefix . $name;
     }
-
-    public function prefix(): string
-    {
-        return $this->listCachePrefix;
-    }
 }
