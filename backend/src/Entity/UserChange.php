@@ -39,7 +39,11 @@ final class UserChange
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
-    /** @param array<string, mixed>|null $payload */
+    /**
+     * @noinspection AutowireWrongClass An entity, never autowired
+     *
+     * @param array<string, mixed>|null $payload
+     */
     public function __construct(
         User $user,
         UserChangeKind $kind,
