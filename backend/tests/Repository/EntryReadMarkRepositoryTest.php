@@ -346,6 +346,55 @@ final class EntryReadMarkRepositoryTest extends DbTestCase
         self::assertSame([[$copy->requireId(), true, self::NOW]], $this->collectStateRows());
     }
 
+    public function testSpreadingToItemCopiesReturnsOnlyTheCopiesItAltered(): void
+    {
+        $item = $this->persistItem('18');
+        $source = $this->persistCopy($this->swept, 'source', $item);
+        $unread = $this->persistCopy($this->other, 'unread', $item);
+        $read = $this->persistCopy($this->other, 'read', $item);
+        $this->persistHiddenState($read);
+
+        $altered = $this->requireRepository()->spreadToItemCopies(
+            CopyReadChange::Read,
+            $this->buildMarking(),
+            [$source->requireId()],
+        );
+
+        self::assertSame([$unread->requireId()], $altered);
+        self::assertEquals(new \DateTimeImmutable(self::EARLIER_READ), $this->findState($read)?->getHiddenAt());
+    }
+
+    public function testSpreadingToACopyInAnUnfollowedFeedReturnsNothing(): void
+    {
+        $item = $this->persistItem('19');
+        $source = $this->persistCopy($this->swept, 'source', $item);
+        $this->persistCopy($this->other, 'unfollowed', $item);
+        $this->entityManager->remove($this->otherSubscription);
+        $this->entityManager->flush();
+
+        $altered = $this->requireRepository()->spreadToItemCopies(
+            CopyReadChange::Read,
+            $this->buildMarking(),
+            [$source->requireId()],
+        );
+
+        self::assertSame([], $altered);
+    }
+
+    public function testSpreadingToAddressCopiesReturnsTheCopiesItAltered(): void
+    {
+        $source = $this->persistArticle($this->swept, 'address-source', 'altered-hash');
+        $copy = $this->persistArticle($this->other, 'address-copy', 'altered-hash');
+
+        $altered = $this->requireRepository()->spreadToAddressCopies(
+            CopyReadChange::Read,
+            $this->buildMarking(),
+            [$source->requireId()],
+        );
+
+        self::assertSame([$copy->requireId()], $altered);
+    }
+
     public function testAnArrivingCopyIsReadOnlyForTheSubscriberWhoseOwnWatermarkCoversTheOtherCopy(): void
     {
         $item = $this->persistItem('13');

@@ -11,11 +11,14 @@ use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use App\Service\Ingestion\Parser\Model\ParsedFeedModel;
 use App\Service\Ingestion\Refresh\IncomingPageStore;
 use App\Service\Ingestion\Refresh\Model\IncomingFeedModel;
+use App\Service\Library\Reading\CopyReadStatePropagator;
+use App\Service\Library\Reading\Model\EntryStateChangeModel;
 use App\Service\Operations\Backup\RestoredEntryFinisher;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostCopies;
@@ -99,6 +102,47 @@ final class CopyReadStatePropagatorTest extends DbTestCase
         $this->requireFinisher()->finishCreated([$restored->requireId()]);
 
         self::assertTrue($this->findState($this->reader, $restored)?->isHidden());
+    }
+
+    public function testSpreadReadReportsEachCopyAsHiddenAndNotViewed(): void
+    {
+        $allCopy = LemmyPostCopies::persistCopy($this->entityManager, $this->all, 'all-copy');
+
+        $states = $this->requirePropagator()->spreadRead($this->reader->requireId(), [$this->localCopy->requireId()]);
+
+        self::assertEquals([new RecordedEntryStateModel($allCopy->requireId(), true, false)], $states);
+    }
+
+    public function testSpreadChangeReportsUnviewedCopiesWithoutAHiddenFlag(): void
+    {
+        $allCopy = LemmyPostCopies::persistCopy($this->entityManager, $this->all, 'all-copy');
+        $this->view($this->localCopy);
+        $this->view($allCopy);
+
+        $states = $this->requirePropagator()->spreadChange(
+            $this->reader->requireId(),
+            $this->localCopy,
+            new EntryStateChangeModel(isViewed: false),
+        );
+
+        self::assertEquals([new RecordedEntryStateModel($allCopy->requireId(), null, false)], $states);
+    }
+
+    private function view(Entry $entry): void
+    {
+        $state = new EntryState($this->reader, $entry);
+        $state->markViewed(new \DateTimeImmutable('2026-11-15T00:00:00Z'));
+        $state->hide(new \DateTimeImmutable('2026-11-15T00:00:00Z'));
+        $this->entityManager->persist($state);
+        $this->entityManager->flush();
+    }
+
+    private function requirePropagator(): CopyReadStatePropagator
+    {
+        $propagator = self::getContainer()->get(CopyReadStatePropagator::class);
+        self::assertInstanceOf(CopyReadStatePropagator::class, $propagator);
+
+        return $propagator;
     }
 
     private function storeLateCopy(): Entry

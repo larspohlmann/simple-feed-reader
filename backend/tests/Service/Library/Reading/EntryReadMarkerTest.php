@@ -9,6 +9,8 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\Reading\EntryReadMarker;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostCopies;
@@ -145,6 +147,19 @@ final class EntryReadMarkerTest extends DbTestCase
         self::assertTrue($this->stateOf($copies->allCopy)?->isHidden());
     }
 
+    public function testMarkingEntriesRecordsTheCopiesItMarked(): void
+    {
+        $copies = LemmyPostCopies::persistPair($this->entityManager, $this->reader);
+
+        $this->marker()->markEntriesRead($this->reader->requireId(), [$copies->localCopy->requireId()]);
+
+        $allCopyId = $copies->allCopy->requireId();
+        self::assertEquals(
+            [$allCopyId => new RecordedEntryStateModel($allCopyId, true, false)],
+            $this->userChanges()->findSince($this->reader->requireId(), 0)->collectEntryStates(),
+        );
+    }
+
     public function testMarkingACopyAndItsCopyTogetherMarksBothOnce(): void
     {
         $copies = LemmyPostCopies::persistPair($this->entityManager, $this->reader);
@@ -209,6 +224,14 @@ final class EntryReadMarkerTest extends DbTestCase
         );
 
         self::assertNull($this->stateOf($copies->allCopy));
+    }
+
+    private function userChanges(): UserChanges
+    {
+        $userChanges = self::getContainer()->get(UserChanges::class);
+        self::assertInstanceOf(UserChanges::class, $userChanges);
+
+        return $userChanges;
     }
 
     private function marker(): EntryReadMarker

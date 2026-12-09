@@ -11,6 +11,7 @@ use App\Entity\User;
 use App\Repository\EntryReadMarkRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\ReadMarking;
+use App\Service\Library\ListCache\ReaderWrites;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
@@ -28,6 +29,7 @@ final readonly class EntryReadMarker
         private EntityManagerInterface $entityManager,
         private ClockInterface $clock,
         private CopyReadStatePropagator $copyReadStates,
+        private ReaderWrites $readerWrites,
     ) {
     }
 
@@ -65,13 +67,15 @@ final readonly class EntryReadMarker
         }
 
         $marking = new ReadMarking($userId, $this->clock->now());
+        $copyStates = [];
         foreach (array_chunk($entryIds, self::BATCH) as $chunk) {
             $this->readMarks->hideUnreadAmong($marking, $chunk);
             $this->createMissing($marking, $chunk);
             $this->entityManager->flush();
             $this->entityManager->clear();
-            $this->copyReadStates->spreadRead($userId, $chunk);
+            $copyStates = [...$copyStates, ...$this->copyReadStates->spreadRead($userId, $chunk)];
         }
+        $this->readerWrites->recordReadStates($userId, $copyStates);
     }
 
     private function advanceWatermark(Subscription $subscription, \DateTimeImmutable $until): void

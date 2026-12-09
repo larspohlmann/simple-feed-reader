@@ -7,6 +7,7 @@ namespace App\Service\Library\Reading;
 use App\Entity\EntryState;
 use App\Entity\User;
 use App\Repository\EntryListRow;
+use App\Service\Library\ListCache\ReaderWrites;
 use App\Service\Library\Reading\Model\EntryStateChangeModel;
 use App\Service\Library\Reading\Model\UpdatedEntryStateModel;
 use App\Service\Library\SavedPosts\SavedPostDiscard;
@@ -26,6 +27,7 @@ final readonly class EntryStateUpdater
         private EntryShares $shares,
         private CopyReadStatePropagator $copyReadStates,
         private SavedPostDiscard $savedPosts,
+        private ReaderWrites $readerWrites,
     ) {
     }
 
@@ -36,7 +38,10 @@ final readonly class EntryStateUpdater
         $this->applyMarks($state, $change);
         $sharedAt = $this->applyShared($user, $row, $change);
         $this->entityManager->flush();
-        $this->copyReadStates->spreadChange($user->requireId(), $row->entry, $change);
+        $this->readerWrites->recordReadStates(
+            $user->requireId(),
+            $this->copyReadStates->spreadChange($user->requireId(), $row->entry, $change),
+        );
 
         $isDeleted = $change->isRemovingProtection() && $this->savedPosts->deleteIfUnprotected($row->entry);
 

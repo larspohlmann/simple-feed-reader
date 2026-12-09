@@ -12,6 +12,8 @@ use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\EntryListRepository;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\Reading\EntryStateUpdater;
 use App\Service\Library\Reading\Model\EntryStateChangeModel;
 use App\Service\Library\Reading\Model\UpdatedEntryStateModel;
@@ -101,6 +103,14 @@ final class EntryStateUpdaterTest extends DbTestCase
             ->findOneForUserEntry($user->requireId(), $entry->requireId());
     }
 
+    private function userChanges(): UserChanges
+    {
+        $userChanges = self::getContainer()->get(UserChanges::class);
+        self::assertInstanceOf(UserChanges::class, $userChanges);
+
+        return $userChanges;
+    }
+
     private function rows(): EntryListRepository
     {
         $repository = self::getContainer()->get(EntryListRepository::class);
@@ -126,6 +136,19 @@ final class EntryStateUpdaterTest extends DbTestCase
 
         self::assertTrue($this->readStateOrDefault($user, $target)->isHidden());
         self::assertTrue($this->readStateOrDefault($user, $sibling)->isHidden());
+    }
+
+    public function testReadMirrorsToTheSubscribedSiblingAndRecordsIt(): void
+    {
+        [$user, $target, $sibling] = $this->seedGroup();
+
+        $this->applyChange($user, $target, $this->change(isHidden: true));
+
+        $recorded = $this->userChanges()->findSince($user->requireId(), 0)->collectEntryStates();
+        self::assertEquals(
+            [$sibling->requireId() => new RecordedEntryStateModel($sibling->requireId(), true, false)],
+            $recorded,
+        );
     }
 
     public function testFavoriteDoesNotMirror(): void
