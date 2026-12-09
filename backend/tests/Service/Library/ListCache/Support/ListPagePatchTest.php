@@ -107,6 +107,12 @@ final class ListPagePatchTest extends TestCase
         self::assertNull(ListPagePatch::withReadStates('{"entries":[', $this->buildStates([1, true, null]), false));
     }
 
+    public function testAPageThatIsNoJsonObjectIsAMiss(): void
+    {
+        self::assertNull(ListPagePatch::withReadStates('[]', $this->buildStates([1, true, null]), false));
+        self::assertNull(ListPagePatch::withReadStates('null', $this->buildStates([1, true, null]), false));
+    }
+
     public function testAnAllViewKeepsRowsThatBecameHiddenAndAcceptsMarkUnread(): void
     {
         $page = $this->encodePage([$this->row(1, hidden: true)]);

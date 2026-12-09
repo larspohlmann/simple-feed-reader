@@ -30,7 +30,7 @@ final class ListPagePatch
             return null;
         }
         if (!$page instanceof \stdClass) {
-            return $pageJson;
+            return null;
         }
         $rows = is_array($page->entries ?? null) ? $page->entries : [];
         if ($isUnreadView && self::marksUnreadAnEntryOffThePage($rows, $states)) {
