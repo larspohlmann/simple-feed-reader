@@ -62,6 +62,7 @@ use App\Entity\TrendingStoryFollow;
 use App\Entity\TrendingStoryHide;
 use App\Entity\TrendingStoryPlacement;
 use App\Entity\User;
+use App\Entity\UserChange;
 use App\Entity\UserIdentity;
 use App\Entity\UserPasskey;
 use App\Entity\WorkerHeartbeat;
@@ -245,6 +246,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'a restore, which regroups Trending from the restored entries.',
         MutedEntry::class => 'Which articles a muted term hides. A derived row: a restore matches every restored '
             . 'term again, so it carries none.',
+        UserChange::class => 'A per-reader freshness log (#2808) the caches rebuild from scratch; a restore '
+            . 'never needs it.',
     ];
 
     /**
