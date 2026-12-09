@@ -54,7 +54,7 @@ Today the list cache is ~830 lines written against `\Redis`, so it runs only whe
 
 **Installed:**
 - `symfony/cache` 8.1 is the core of this design: `FilesystemAdapter` and `RedisAdapter` pools, and `prune()` (`PruneableInterface`) for the daily filesystem cleanup, so no cleanup of our own.
-- `DoctrineDbalAdapter` (in `symfony/cache`, on the installed `doctrine/dbal`) is **open for Lars**. It is a third store for `listCacheStore`, or a replacement for Filesystem on Strato. It keeps pool items in a database table that every Strato host reads consistently, which removes the late-file and append hazards of the network storage. Its table joins the schema through `DoctrineDbalCacheAdapterSchemaListener`, so a migration creates it on MySQL and SQLite. The cost is a blob read per cache hit and a write per rebuild on Strato's database. `user_change` stays either way: it is the compare-and-set the cache API lacks, and it makes patching on read possible.
+- `DoctrineDbalAdapter` (in `symfony/cache`, on the installed `doctrine/dbal`) was offered as a third store, or as a replacement for Filesystem on Strato. **Lars declined it (2026-12-09)**: the stores are Filesystem and Redis only. `user_change` keeps pages correct on either store, so Strato's network storage only affects speed.
 - `TagAwareAdapter` (`invalidateTags()`) does not fit. It evicts, a mark-read has to patch, and its tag versions are the per-user tokens rejected in approach 2.
 - `get($key, $callback)` and probabilistic early expiration are ruled out: its stampede lock goes through `LockRegistry`'s `flock` (anti-goals).
 - `symfony/lock` is not needed: every save is safe in any order, so nothing takes a lock.
