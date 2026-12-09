@@ -2,6 +2,7 @@ import { HttpHeaders } from '@angular/common/http';
 
 export const LIST_SOURCE_KEYS = {
   cache: 'reader.listSource.cache',
+  'cache-patched': 'reader.listSource.cachePatched',
   'database-cached': 'reader.listSource.databaseCached',
   'database-not-stored': 'reader.listSource.databaseNotStored',
   'database-uncached': 'reader.listSource.databaseUncached',

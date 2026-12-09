@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Library\ListCache\EntryListPages;
 
+use App\Enum\UserChangeKind;
 use App\Repository\EntryQuery;
 use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\ListCache\ListCacheMarks;
@@ -13,6 +14,8 @@ use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ListPageModel;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\ListCache\Model\ListViewModel;
+use App\Service\Library\ListCache\Model\StoredListPageModel;
+use App\Service\Library\ListCache\Support\ListPagePatch;
 
 final readonly class CachedEntryListPages implements EntryListPagesInterface
 {
@@ -42,11 +45,24 @@ final readonly class CachedEntryListPages implements EntryListPagesInterface
 
         $pageKey = $view->formatPageKey($query->order);
         $page = $this->pages->findPage($query->userId, $pageKey);
-        if ($page !== null && $this->userChanges->findSince($query->userId, $page->stamp)->isEmpty()) {
+        $current = $page === null ? null : $this->findCurrentPage($query->userId, $page, $view);
+
+        return $current ?? $this->filler->fillPage($query, $pageKey);
+    }
+
+    private function findCurrentPage(int $userId, StoredListPageModel $page, ListViewModel $view): ?ListPageModel
+    {
+        $log = $this->userChanges->findSince($userId, $page->stamp);
+        if ($log->isEmpty()) {
             return new ListPageModel($page->json, ListPageSource::Cache, $page->toTimes());
         }
+        if (!$log->hasOnly(UserChangeKind::EntryState)) {
+            return null;
+        }
 
-        return $this->filler->fillPage($query, $pageKey);
+        $patched = ListPagePatch::withReadStates($page->json, $log->collectEntryStates(), $view->isUnreadView());
+
+        return $patched === null ? null : new ListPageModel($patched, ListPageSource::CachePatched, $page->toTimes());
     }
 
     private function buildFromDatabase(EntryQuery $query, ListPageSource $source): ListPageModel

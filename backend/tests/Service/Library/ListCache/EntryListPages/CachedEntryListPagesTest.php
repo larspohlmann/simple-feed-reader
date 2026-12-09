@@ -8,6 +8,7 @@ use App\Enum\EntryView;
 use App\Enum\ListCacheStore;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryQuery;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Library\ListCache\EntryListPages\CachedEntryListPages;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
 use App\Service\Library\ListCache\ListCacheKeys;
@@ -41,6 +42,10 @@ final class CachedEntryListPagesTest extends DbTestCase
     use SwitchesListCache;
 
     private const string PAGE = '{"entries":[],"nextCursor":null}';
+    private const string PAGE_WITH_ROWS_5_AND_6 = '{"entries":[{"id":5,"isHidden":false,"isViewed":false},'
+        . '{"id":6,"isHidden":false,"isViewed":false}],"nextCursor":null}';
+    private const string PAGE_WITH_ROW_5_HIDDEN = '{"entries":[{"id":5,"isHidden":true,"isViewed":false},'
+        . '{"id":6,"isHidden":false,"isViewed":false}],"nextCursor":null}';
 
     private int $userId;
 
@@ -217,6 +222,115 @@ final class CachedEntryListPagesTest extends DbTestCase
         self::assertCount(2, $inner->queries);
     }
 
+    public function testAFillThatStartedBeforeAReadStateWriteServesTheWrite(): void
+    {
+        $inner = new FakeEntryListPages();
+        $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
+        $inner->writeDuringBuild(function (EntryQuery $query): void {
+            $this->recordEntryState($query->userId, new RecordedEntryStateModel(5, true, null));
+        });
+        $pages = $this->buildPages($inner);
+        $query = $this->buildAllQuery();
+        $pages->buildPage($query);
+
+        $page = $pages->buildPage($query);
+
+        self::assertSame(ListPageSource::CachePatched, $page->source);
+        self::assertSame([5 => true, 6 => false], self::collectHiddenFlags($page->json));
+        self::assertCount(1, $inner->queries);
+    }
+
+    public function testTwoOverlappingReadStateWritesAreBothServed(): void
+    {
+        $inner = new FakeEntryListPages();
+        $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
+        $pages = $this->buildPages($inner);
+        $query = $this->buildAllQuery();
+        $pages->buildPage($query);
+        $this->recordEntryState($this->userId, new RecordedEntryStateModel(5, true, null));
+        $this->recordEntryState($this->userId, new RecordedEntryStateModel(6, null, true));
+
+        $page = $pages->buildPage($query);
+
+        self::assertSame(ListPageSource::CachePatched, $page->source);
+        self::assertSame([5 => true, 6 => false], self::collectHiddenFlags($page->json));
+        self::assertSame([5 => false, 6 => true], self::collectViewedFlags($page->json));
+        self::assertCount(1, $inner->queries);
+    }
+
+    public function testMarkingUnreadInTheUnreadViewIsAMiss(): void
+    {
+        $inner = new FakeEntryListPages();
+        $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
+        $pages = $this->buildPages($inner);
+        $query = $this->buildUnreadQuery();
+        $pages->buildPage($query);
+        $this->recordEntryState($this->userId, new RecordedEntryStateModel(7, false, null));
+
+        self::assertSame(ListPageSource::DatabaseCached, $pages->buildPage($query)->source);
+        self::assertCount(2, $inner->queries);
+    }
+
+    public function testAnOldFillOverwritingANewerPageStillServesTheWrite(): void
+    {
+        $inner = new FakeEntryListPages();
+        $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
+        $query = $this->buildAllQuery();
+        $pages = $this->buildPages($inner);
+        $staleStamp = $this->userChanges()->findLatestId($this->userId);
+        $isPaused = false;
+        $inner->writeDuringBuild(function (EntryQuery $query) use ($inner, $pages, &$isPaused): void {
+            if ($isPaused) {
+                return;
+            }
+            $isPaused = true;
+            $this->recordEntryState($query->userId, new RecordedEntryStateModel(5, true, null));
+            $inner->willBuild(self::PAGE_WITH_ROW_5_HIDDEN);
+            $pages->buildPage($query);
+            $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
+        });
+        $pages->buildPage($query);
+        self::assertSame($staleStamp, $this->findStoredPage($query)?->stamp);
+
+        $page = $pages->buildPage($query);
+
+        self::assertSame(ListPageSource::CachePatched, $page->source);
+        self::assertSame([5 => true, 6 => false], self::collectHiddenFlags($page->json));
+        self::assertCount(2, $inner->queries);
+    }
+
+    public function testAPatchedPageIsNotSavedBack(): void
+    {
+        $inner = new FakeEntryListPages();
+        $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
+        $pages = $this->buildPages($inner);
+        $query = $this->buildAllQuery();
+        $pages->buildPage($query);
+        $stamp = $this->findStoredPage($query)?->stamp;
+        $this->recordEntryState($this->userId, new RecordedEntryStateModel(5, true, null));
+
+        self::assertSame(ListPageSource::CachePatched, $pages->buildPage($query)->source);
+
+        $stored = $this->findStoredPage($query);
+        self::assertSame(self::PAGE_WITH_ROWS_5_AND_6, $stored?->json);
+        self::assertSame($stamp, $stored->stamp);
+    }
+
+    public function testAnUnclassifiedChangeAmongReadStatesIsAMiss(): void
+    {
+        $inner = new FakeEntryListPages();
+        $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
+        $pages = $this->buildPages($inner);
+        $query = $this->buildAllQuery();
+        $pages->buildPage($query);
+        $this->recordEntryState($this->userId, new RecordedEntryStateModel(5, true, null));
+        $this->userChanges()->recordUnclassified($this->userId);
+        $this->recordEntryState($this->userId, new RecordedEntryStateModel(6, true, null));
+
+        self::assertSame(ListPageSource::DatabaseCached, $pages->buildPage($query)->source);
+        self::assertCount(2, $inner->queries);
+    }
+
     private static function buildPlainPage(): ListPageModel
     {
         return new ListPageModel(self::PAGE, ListPageSource::DatabaseCacheOff);
@@ -225,6 +339,37 @@ final class CachedEntryListPagesTest extends DbTestCase
     private function buildUnreadQuery(): EntryQuery
     {
         return new EntryQuery($this->userId, EntryView::Unread, limit: EntryQuery::MAX_LIMIT);
+    }
+
+    private function buildAllQuery(): EntryQuery
+    {
+        return new EntryQuery($this->userId, EntryView::All, limit: EntryQuery::MAX_LIMIT);
+    }
+
+    private function recordEntryState(int $userId, RecordedEntryStateModel $state): void
+    {
+        $this->userChanges()->recordEntryStates($userId, [$state]);
+    }
+
+    /** @return array<int, bool> */
+    private static function collectHiddenFlags(string $json): array
+    {
+        return array_column(self::decodeRows($json), 'isHidden', 'id');
+    }
+
+    /** @return array<int, bool> */
+    private static function collectViewedFlags(string $json): array
+    {
+        return array_column(self::decodeRows($json), 'isViewed', 'id');
+    }
+
+    /** @return list<array{id: int, isHidden: bool, isViewed: bool}> */
+    private static function decodeRows(string $json): array
+    {
+        /** @var array{entries: list<array{id: int, isHidden: bool, isViewed: bool}>} $page */
+        $page = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+
+        return $page['entries'];
     }
 
     private function findStoredPage(EntryQuery $query): ?StoredListPageModel

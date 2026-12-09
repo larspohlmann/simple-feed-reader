@@ -1667,6 +1667,7 @@
     "forYouGeneratedAt": "Erstellt {{ago}}",
     "listSource": {
       "cache": "Cache · erstellt {{built}} · zuletzt geschrieben {{written}}",
+      "cachePatched": "Cache · nachgetragen · erstellt {{built}} · zuletzt geschrieben {{written}}",
       "databaseCached": "Datenbank · jetzt gecacht",
       "databaseNotStored": "Datenbank · diesmal nicht gecacht",
       "databaseUncached": "Datenbank · diese Liste wird nicht gecacht",

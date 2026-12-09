@@ -168,7 +168,7 @@ final class EntryListCacheTest extends ApiTestCase
 
         $this->patchState($client, $this->taggedEntryId, ['isHidden' => true]);
 
-        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
         self::assertStringNotContainsString('"id":' . $this->taggedEntryId . ',', $pages['view=unread&order=desc']);
         self::assertStringContainsString('"id":' . $this->taggedEntryId . ',', $pages['view=all&order=desc']);
     }
@@ -183,7 +183,12 @@ final class EntryListCacheTest extends ApiTestCase
 
         $this->patchState($client, $this->taggedEntryId, ['isHidden' => false]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $this->assertRefetchedPagesMatchDb($client, $user, [
+            'view=unread&order=desc' => 1,
+            'view=unread&order=asc' => 1,
+            'view=all&order=desc' => 0,
+            'view=all&order=asc' => 0,
+        ]);
     }
 
     public function testOpenMarksViewed(): void
@@ -192,7 +197,7 @@ final class EntryListCacheTest extends ApiTestCase
 
         $this->patchState($client, $this->taggedEntryId, ['isViewed' => true]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
     public function testBatchMarkReadPatches(): void
@@ -203,7 +208,7 @@ final class EntryListCacheTest extends ApiTestCase
             'ids' => [$this->taggedEntryId, $this->homeEntryId],
         ]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
     public function testStarEvicts(): void
