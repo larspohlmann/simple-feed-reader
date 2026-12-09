@@ -54,32 +54,35 @@ fetches the changes after the stamp, in id order:
 - none: the page is served as stored (`cache`);
 - only read-state changes: the page is patched with the latest flags per entry and served (`cache-patched`),
   hiding rows that became read in an unread view;
-- anything else, a read-state change whose state does not read back, a page that fails to parse, or an unread
-  view that gains an entry not on the page: a miss, and the request fills the page from the database.
+- anything else, a read-state change that carries no flag, a page that fails to parse or is no JSON object, or an
+  unread view that gains an entry not on the page: a miss, and the request fills the page from the database.
 
 Every save is safe in any order, because a page is correct as of its stamp and a read applies all that came after.
-A fill that started before a write, or a rebuild that finishes late, can only store an older stamp.
+A fill that started before a write, or a rebuild that finishes late, can only store an older stamp. A rebuild
+reads the stamp once per reader, before that reader's first build, and stores it with every page it fills.
 
 Content written to a table a page reads (`ListContentWrites::WATCHED_TABLES`, observed by a DBAL middleware) sets
 a new `content` token. The next rebuild rebuilds every reader with opens in that same run, and records the token
 as seen only after the run completes, so a write landing during the run is picked up by the next one.
 
-`user_change` rows are pruned at 16 days (`UserChanges::RETENTION_SECONDS`), a day beyond the 15-day page
-lifetime, so every stored page's stamp still has its changes. The filesystem pool is pruned once a day, after the
-rebuild and only when its deadline has not passed; otherwise the next run prunes it.
+`user_change` rows are pruned at 16 days (`UserChanges::RETENTION_SECONDS`), a day beyond the 15-day item
+lifetime (`ListCachePool::LIFETIME_SECONDS`), so every stored page's stamp still has its changes. The filesystem
+pool is pruned once a day, after the rebuild and only when its deadline has not passed; otherwise the next run
+prunes it.
 
 ## Rebuilding
 
-- **Worker:** `RebuildListPages` runs every minute, prunes `user_change`, then rebuilds the dirty readers within a
-  50 s budget. The budget is checked before every view, so a reader it cut short, and every reader it did not
+- **Worker:** `RebuildListPages` runs every minute (`ListCacheUpkeep::runTick()`): it prunes `user_change`, then
+  rebuilds the dirty readers within a 50 s budget, then prunes the pool. The budget is checked before every view, so a reader it cut short, and every reader it did not
   reach, stays dirty for the next run.
-- **Strato:** the `listPages` sweep runs last in the maintenance tick, because the sweeps before it write what the
-  pages show, and checks the tick's deadline the same way.
+- **Strato:** the `listPages` sweep runs the same tick last in the maintenance tick, because the sweeps before it
+  write what the pages show, against the tick's own deadline.
 - **After a refresh:** a manual refresh whose last slice completes rebuilds that reader's opened views after the
   response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). Elsewhere, and for slices that
   leave feeds due, it only marks the reader dirty.
 
-A rebuild fills both orders of every opened view; a reader whose account is gone is forgotten instead.
+A rebuild fills both orders of every opened view; a reader whose account is gone is forgotten instead. One
+query per run finds which of its readers still have an account.
 Deleting an account drops the reader's opens and pages.
 
 ## Cost
