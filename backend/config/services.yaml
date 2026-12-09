@@ -325,10 +325,12 @@ services:
 
     LanguageDetection\Language:
         factory: ['@App\Service\Ingestion\Language\Factory\LanguageDetectionFactory', 'create']
+        lazy: true
 
     app.card_language_detection:
         class: LanguageDetection\Language
         factory: ['@App\Service\Ingestion\Language\Factory\LanguageDetectionFactory', 'createForFeedLanguages']
+        lazy: true
 
     app.card_language_guess:
         class: App\Service\Ingestion\Language\LanguageGuess

@@ -7,11 +7,13 @@ namespace App\Tests\Service\Library\ListCache;
 use App\Enum\ListCacheStore;
 use App\Service\Library\ListCache\ListCachePool;
 use App\Service\Operations\Redis\Exception\RedisNotConfiguredException;
+use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
+use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\Cache\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -19,6 +21,8 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 final class ListCachePoolTest extends KernelTestCase
 {
     use SwitchesListCache;
+
+    private const string UNREACHABLE_REDIS = 'redis://127.0.0.1:1';
 
     public function testOffFindsNoItem(): void
     {
@@ -71,6 +75,23 @@ final class ListCachePoolTest extends KernelTestCase
         self::assertSame(2, $attempts);
     }
 
+    public function testARealButUnreachableRedisIsProbedOnceAndThenSkipped(): void
+    {
+        $builds = 0;
+        $pool = $this->buildPool(ListCacheStore::Redis, [
+            'redis' => static function () use (&$builds): AdapterInterface {
+                ++$builds;
+
+                return new RedisAdapter(RedisAdapter::createConnection(self::UNREACHABLE_REDIS, ['lazy' => true]));
+            },
+        ]);
+
+        self::assertNull($pool->readItem('x'));
+        self::assertNull($pool->readItem('x'));
+        self::assertFalse($pool->isAvailable());
+        self::assertSame(1, $builds);
+    }
+
     public function testAFailedSaveMarksTheStoreDown(): void
     {
         $filesystem = self::createStub(AdapterInterface::class);
@@ -108,6 +129,7 @@ final class ListCachePoolTest extends KernelTestCase
         $redisBuilds = 0;
         $pool = new ListCachePool(
             self::buildListCacheStores(''),
+            new RedisConnectionFactory(''),
             new ServiceLocator([
                 'redis' => static function () use (&$redisBuilds): never {
                     ++$redisBuilds;
@@ -150,7 +172,8 @@ final class ListCachePoolTest extends KernelTestCase
         self::storeListCacheStore($active);
 
         return new ListCachePool(
-            self::buildListCacheStores('redis://127.0.0.1:1'),
+            self::buildListCacheStores(self::UNREACHABLE_REDIS),
+            new RedisConnectionFactory(self::UNREACHABLE_REDIS),
             new ServiceLocator($factories),
             new NullLogger(),
             ListCacheTestPrefix::build(),
