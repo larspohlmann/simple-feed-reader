@@ -19,8 +19,8 @@ const BASE_SETTINGS: InstanceSettings = {
   passkeyRpName: null,
   passkeyRpIdEffective: 'example.com',
   passkeySignInEnabled: true,
-  listCacheEnabled: true,
-  listCacheAvailable: true,
+  listCacheStore: 'filesystem',
+  listCacheStoresOffered: ['off', 'filesystem'],
   debugInformation: 'off',
 };
 
@@ -32,7 +32,7 @@ const BASE_UPDATE: InstanceSettingsUpdate = {
   passkeyRpName: null,
   invalidateExistingPasskeys: false,
   passkeySignInEnabled: true,
-  listCacheEnabled: true,
+  listCacheStore: 'filesystem',
   debugInformation: 'off',
 };
 
@@ -95,7 +95,7 @@ describe('AdminSettingsComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     const checkboxes = element.querySelectorAll('input[type="checkbox"]');
-    expect(checkboxes.length).toBe(4);
+    expect(checkboxes.length).toBe(3);
   });
 
   it('disables the email-confirmation control and shows an explanation when mail is off', () => {
@@ -209,46 +209,71 @@ describe('AdminSettingsComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelectorAll('app-settings-group').length).toBe(1);
-    expect(element.querySelectorAll('app-settings-row app-toggle').length).toBe(4);
+    expect(element.querySelectorAll('app-settings-row app-toggle').length).toBe(3);
   });
 
-  it('shows the list cache toggle when Redis is available', () => {
+  function listCacheOptions(fixture: ReturnType<typeof mount>): HTMLButtonElement[] {
+    const choice = (fixture.nativeElement as HTMLElement).querySelector('app-segmented-choice');
+    return Array.from(choice!.querySelectorAll<HTMLButtonElement>('button.option'));
+  }
+
+  it('shows the offered stores as a choice', () => {
     const fixture = mount();
-    flushInitial(fixture, { ...BASE_SETTINGS, listCacheEnabled: true, listCacheAvailable: true });
+    flushInitial(fixture, {
+      ...BASE_SETTINGS,
+      listCacheStore: 'filesystem',
+      listCacheStoresOffered: ['off', 'filesystem', 'redis'],
+    });
+
+    const options = listCacheOptions(fixture);
+    expect(options.map((option) => option.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+  });
+
+  it('shows a stored store that is not offered as Off and sends it back unchanged', () => {
+    const fixture = mount();
+    flushInitial(fixture, {
+      ...BASE_SETTINGS,
+      listCacheStore: 'redis',
+      listCacheStoresOffered: ['off', 'filesystem'],
+    });
+
+    expect(listCacheOptions(fixture).map((option) => option.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+    ]);
 
     const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      '#list-cache-enabled-toggle',
-    );
-    expect(toggle).not.toBeNull();
-    expect(toggle!.checked).toBe(true);
-  });
-
-  it('hides the list cache toggle without Redis', () => {
-    const fixture = mount();
-    flushInitial(fixture, { ...BASE_SETTINGS, listCacheAvailable: false });
-
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('#list-cache-enabled-toggle'),
-    ).toBeNull();
-  });
-
-  it('toggling the list cache saves the whole update with listCacheEnabled flipped', () => {
-    const fixture = mount();
-    flushInitial(fixture);
-
-    const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      '#list-cache-enabled-toggle',
+      '#require-approval-toggle',
     )!;
-    toggle.checked = false;
+    toggle.checked = true;
     toggle.dispatchEvent(new Event('change'));
 
     const testRequest = ctrl.expectOne('https://api.test/api/admin/settings');
+    expect(testRequest.request.body).toEqual({
+      ...BASE_UPDATE,
+      requireApproval: true,
+      listCacheStore: 'redis',
+    });
+    testRequest.flush({ ...BASE_SETTINGS, requireApproval: true, listCacheStore: 'redis' });
+  });
+
+  it('picking a store saves the whole update with that store', () => {
+    const fixture = mount();
+    flushInitial(fixture, { ...BASE_SETTINGS, listCacheStore: 'off' });
+
+    listCacheOptions(fixture)[1].click();
+
+    const testRequest = ctrl.expectOne('https://api.test/api/admin/settings');
     expect(testRequest.request.method).toBe('PUT');
-    expect(testRequest.request.body).toEqual({ ...BASE_UPDATE, listCacheEnabled: false });
-    testRequest.flush({ ...BASE_SETTINGS, listCacheEnabled: false });
+    expect(testRequest.request.body).toEqual({ ...BASE_UPDATE, listCacheStore: 'filesystem' });
+    testRequest.flush({ ...BASE_SETTINGS, listCacheStore: 'filesystem' });
 
     fixture.detectChanges();
-    expect(fixture.componentInstance.listCacheEnabled()).toBe(false);
+    expect(fixture.componentInstance.listCacheStore()).toBe('filesystem');
   });
 
   it('shows the debug-information choice with the stored value', () => {
@@ -256,14 +281,13 @@ describe('AdminSettingsComponent', () => {
     flushInitial(fixture, {
       ...BASE_SETTINGS,
       debugInformation: 'admins',
-      listCacheAvailable: false,
     });
 
     const options = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
         'app-segmented-choice button.option',
       ),
-    );
+    ).slice(-3);
     expect(options.map((option) => option.getAttribute('aria-pressed'))).toEqual([
       'false',
       'true',
@@ -277,7 +301,7 @@ describe('AdminSettingsComponent', () => {
 
     const everyone = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
       'app-segmented-choice button.option',
-    )[2];
+    )[4];
     everyone.click();
 
     const testRequest = ctrl.expectOne('https://api.test/api/admin/settings');
@@ -296,8 +320,8 @@ describe('AdminSettingsComponent', () => {
 
     const labels = element.querySelectorAll<HTMLLabelElement>('.row-title label');
     const checkboxes = element.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-    // Four toggle rows plus the text rows (publicBaseUrl, passkeyRpId, passkeyRpName).
-    expect(labels.length).toBe(7);
+    // Three toggle rows plus the text rows (publicBaseUrl, passkeyRpId, passkeyRpName).
+    expect(labels.length).toBe(6);
     expect(labels[0].htmlFor).toBe(checkboxes[0].id);
     expect(labels[1].htmlFor).toBe(checkboxes[1].id);
 

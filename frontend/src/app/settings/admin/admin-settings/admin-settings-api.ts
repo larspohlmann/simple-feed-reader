@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api';
 
 export type DebugInformation = 'off' | 'admins' | 'everyone';
+export type ListCacheStore = 'off' | 'filesystem' | 'redis';
 
 export interface InstanceSettings {
   requireEmailConfirmation: boolean;
@@ -29,10 +30,10 @@ export interface InstanceSettings {
    *  every passkey endpoint server-side, regardless of what the frontend
    *  shows -- see PasskeySignInAvailability. */
   passkeySignInEnabled: boolean;
-  /** The Redis list-cache switch (#2790). */
-  listCacheEnabled: boolean;
-  /** Whether the server has Redis configured; the switch only shows then. */
-  listCacheAvailable: boolean;
+  /** The stored list-cache store (#2808); it may be one this install no longer offers. */
+  listCacheStore: ListCacheStore;
+  /** The stores this install can run the list cache on. */
+  listCacheStoresOffered: ListCacheStore[];
   /** Who sees the list source and timings line (#2797). */
   debugInformation: DebugInformation;
 }
@@ -50,7 +51,7 @@ export interface InstanceSettingsUpdate {
   passkeyRpName: string | null;
   invalidateExistingPasskeys: boolean;
   passkeySignInEnabled: boolean;
-  listCacheEnabled: boolean;
+  listCacheStore: ListCacheStore;
   debugInformation: DebugInformation;
 }
 
