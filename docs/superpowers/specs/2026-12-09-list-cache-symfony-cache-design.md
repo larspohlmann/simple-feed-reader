@@ -14,7 +14,7 @@ Today the list cache is ~830 lines written against `\Redis`, so it runs only whe
 
 - One list cache that runs on a `FilesystemAdapter` pool or a `RedisAdapter` pool, picked at runtime from the instance setting.
 - On Strato, with Filesystem selected, a repeated list open answers from the cache.
-- A mark-read writes nothing to the cache.
+- A mark-read writes no page and marks no reader dirty. It still stores the content token, as every watched write does.
 - `user_change` is general: it records what changed, and later caches can read it too.
 - Strato rebuilds the cached lists in its cron tick, after that tick's ingestion.
 - The `\Redis`-specific code in `Service/Library/ListCache` is gone.
@@ -32,7 +32,7 @@ Today the list cache is ~830 lines written against `\Redis`, so it runs only whe
 
 ## Constraints
 
-- **The cache stays a decorator** around `EntryListPagesInterface` (`CachedEntryListPages`). With the cache off, the plain service runs.
+- **The cache stays a decorator** around `EntryListPagesInterface` (`CachedEntryListPages`). With the cache off, it passes every request straight to the plain service (`X-List-Source: database-cache-off`).
 - **Strato serves requests from more than one host** (`swh-live-web56` and `web60` this week, plus three shell hosts), all sharing network storage.
   - A file renamed into place on one host may show up late on another, and appends from several hosts corrupt each other.
   - Nothing whose correctness depends on read-after-write may live in files.
