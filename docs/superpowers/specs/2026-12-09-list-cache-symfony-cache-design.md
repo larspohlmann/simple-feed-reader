@@ -15,6 +15,7 @@ Today the list cache is ~830 lines written against `\Redis`, so it runs only whe
 - One list cache that runs on a `FilesystemAdapter` pool or a `RedisAdapter` pool, picked at runtime from the instance setting.
 - On Strato, with Filesystem selected, a repeated list open answers from the cache.
 - A mark-read writes nothing to the cache.
+- `user_change` is general: it records what changed, and later caches can read it too.
 - Strato rebuilds the cached lists in its cron tick, after that tick's ingestion.
 - The `\Redis`-specific code in `Service/Library/ListCache` is gone.
 
@@ -47,7 +48,7 @@ Today the list cache is ~830 lines written against `\Redis`, so it runs only whe
    - The cache API has no compare-and-set, so two overlapping read-state writes by one reader can drop one of the changes.
    - On Strato a token file can be read late from another host.
    - Every mark-read would also have to rewrite all of the reader's pages.
-3. **Symfony cache pools for pages and bookkeeping, plus one database log of reader writes (chosen).** The log's auto-increment id is an atomic, ordered version shared by every host, and read-state changes are applied when a page is read.
+3. **Symfony cache pools for pages and bookkeeping, plus a general database log of reader changes, `user_change` (chosen).** Its auto-increment id is an atomic, ordered version shared by every host, and read-state changes are applied when a page is read. The log records what changed, not what a cache should do, so later caches can use it too.
 
 ## Design
 
@@ -68,44 +69,60 @@ Today the list cache is ~830 lines written against `\Redis`, so it runs only whe
 - **`cache:clear` no longer touches the list cache.** `ListCacheClearer` loses its `kernel.cache_clearer` role: release-keyed pages make it unnecessary, and reading the setting there would break a deploy whose migration hasn't run yet.
 - **Errors.** The adapters swallow backend failures and log them; a read becomes a miss and a save returns `false`. A failed save, or a Redis that won't connect, marks the store down for the rest of the process (`ResetInterface`). After that the process builds from the database without trying again. Each process pays at most one short timeout.
 
-### Freshness: the change log
+### Freshness: the user change log
 
-A new table, `list_cache_change`, has one row per reader write that affects lists:
+A new general table, `user_change` (entity `UserChange`), has one row per write by a reader that any cache might have to reflect. It records **what changed**, never what a cache should do about it; each cache decides that for itself. This cache is its first consumer.
 
 | Column | Holds |
 |---|---|
-| `id` | auto-increment, the version |
+| `id` | auto-increment, the version every cache stamps with |
 | `user_id` | the reader; deleted with the user |
-| `kind` | `state` or `evict` |
-| `entry_id`, `is_hidden`, `is_viewed` | for `state` rows: the read state the write set |
+| `kind` | enum `UserChangeKind`: what changed |
+| `subject_id` | the object it's about, e.g. the entry id; null when the change has no single subject |
+| `payload` | JSON with the kind's details, e.g. `{"hidden": true, "viewed": null}` for `EntryState` |
 | `created_at` | for pruning |
 
-It has an index on `(user_id, id)`. The entity goes in `App\Entity`, and its queries in `src/Repository`.
+It has indexes on `(user_id, id)` and `(user_id, kind, id)`.
 
-**Writing.** `ListCacheInvalidationListener` keeps its classification, but now inserts log rows instead of touching the cache:
-- a read-state patch inserts one `state` row per entry;
-- an eviction inserts one `evict` row.
+**Kinds for now:**
+- `EntryState`: the hidden and viewed state of one entry.
+- `Unclassified`: any other write by the reader.
 
-The reader's own change is already committed when the listener runs, so a log row always comes after the database change it describes.
+#2807 splits `Unclassified` into real kinds (`Subscriptions`, `Tags`, `MutedTerms`, `Preferences`, …), and a write route declares which kind it records.
 
-**The stamp.** A page carries the highest log id for its reader, read **before** the page is built. A reader with no rows has stamp 0.
+**The module** is `Service/Foundation/UserChanges`, so any module can depend on it without a cycle. Its service:
+- records changes: `recordEntryStates()`, `recordUnclassified()`;
+- reads them: `findLatestId(userId)` and `findSince(userId, afterId)`, which return typed models, never raw JSON;
+- prunes: `pruneOlderThan()`.
+
+The queries go in `UserChangeRepository`. The retention is one named constant, and it must cover the longest-lived cached object of any consumer.
+
+**Writing.** `ListCacheInvalidationListener` keeps its classification, but now records changes instead of touching the cache:
+- a read-state write records one `EntryState` change per entry;
+- every other handled write records one `Unclassified` change.
+
+The reader's own change is already committed when the listener runs, so a change row always comes after the database change it describes.
+
+**The stamp.** A page carries `findLatestId()` for its reader, read **before** the page is built. A reader with no rows has stamp 0.
 
 **Reading a cached page:**
-1. Load the reader's log rows with an id above the page's stamp. That's an indexed read, usually empty.
-2. **No rows:** serve the page as stored (`X-List-Source: cache`).
-3. **Any `evict` row:** miss.
-4. **Only `state` rows:** apply them in id order with `ListPagePatch::withReadStates`, and serve the result (`X-List-Source: cache-patched`, a new value).
+1. Load `findSince()` for the reader and the page's stamp. That's an indexed read, usually empty.
+2. **No changes:** serve the page as stored (`X-List-Source: cache`).
+3. **Any change other than `EntryState`:** miss.
+4. **Only `EntryState` changes:** apply them in id order with `ListPagePatch::withReadStates`, and serve the result (`X-List-Source: cache-patched`, a new value).
    - If the patch can't apply (an entry becomes unread in an Unread view, and its row isn't on the page), it's a miss, as today.
    - The patched page isn't saved back. The next rebuild stamps a fresh one.
 
 **Filling and rebuilding.** Read the stamp, build the page, and save it with the stamp. Every save is safe in any order and from any host:
 - a stored page always reflects the database at its stamp or later;
-- on read, everything logged after the stamp is applied again in order;
+- on read, everything recorded after the stamp is applied again in order;
 - applying a read state that is already in the page gives the same page.
 
 An old fill that overwrites a newer page only means more rows to apply. A late file on another Strato host only means a longer delta.
 
-**Pruning.** A page lives at most 15 days. Every log row with an id above a live page's stamp was written after that page was built, so it is younger than the page. The tick therefore deletes rows older than 16 days, and no live page can lose a row it needs. Rebuilds re-stamp the pages that are in use, which keeps deltas short.
+**Pruning.** A page lives at most 15 days. Every change with an id above a live page's stamp was recorded after that page was built, so it is younger than the page. The tick therefore deletes changes older than 16 days, and no live page can lose a row it needs. Rebuilds re-stamp the pages that are in use, which keeps deltas short.
+
+**Left out for now:** changes not tied to a reader, such as ingestion. The list cache handles those with its content marker. A cache of shared objects can add a nullable `user_id` when it exists.
 
 ### Bookkeeping in the cache
 
@@ -113,7 +130,7 @@ An old fill that overwrites a newer page only means more rows to apply. A late f
 |---|---|---|
 | `u:{user}:opens` | view key → last open; the newest 40, opens older than 14 days dropped | that view isn't pre-built; it fills on its next open |
 | `users` | user id → last open | content rebuilds skip that reader until their next open re-registers them, within the hour |
-| `dirty` | user ids to rebuild, set by the listener after each write | warmth only; the log keeps reads correct |
+| `dirty` | user ids to rebuild, set by the listener after each write | warmth only; `user_change` keeps reads correct |
 | `content` | a random token, stored by every watched content write (`ListContentWrites`) | none: the last write wins, and it always differs from `content-seen` |
 | `content-seen` | the content token the last content rebuild handled | none |
 
@@ -128,7 +145,7 @@ A page item stores the page JSON, its stamp, its build time and its write time, 
 - **The rebuilder** rebuilds every opened view of a reader, in place, with fresh stamps. A run rebuilds the dirty readers, plus every reader in `users` when `content` ≠ `content-seen`. It records `content-seen` only after all of them are done.
 - **A time budget** limits each run. It stops between readers when the budget runs out, and the rest stay dirty for the next run.
 - **Docker:** the one-minute `RebuildListPages` worker message stays.
-- **Strato:** a new `ListPagesTickSweep` runs **last** among the sweeps, because other sweeps also write watched tables. It works within the tick's deadline and also prunes the log, and the filesystem pool once a day.
+- **Strato:** a new `ListPagesTickSweep` runs **last** among the sweeps, because other sweeps also write watched tables. It works within the tick's deadline. The tick also prunes `user_change`, and the filesystem pool once a day.
 - **After a completed manual refresh** (`onTerminate`, #2803): it rebuilds after the response only where the response can be finished first (`fastcgi_finish_request()` exists). Elsewhere it just marks the reader dirty.
 
 ### What goes away
@@ -147,7 +164,7 @@ The admin switch becomes a choice of the offered stores: Off, Filesystem, and Re
 ### Tests
 
 - The store-level behaviour (pages, opens, marks, rebuild) runs as one contract against both pools: Filesystem everywhere, Redis where the test Redis is reachable, as today.
-- Log-based freshness gets a test for each of these, each failing without the log:
+- Freshness gets a test for each of these, each failing without `user_change`:
   - a fill that started before a read-state write;
   - a fill that started before an evicting write;
   - two overlapping read-state writes;
