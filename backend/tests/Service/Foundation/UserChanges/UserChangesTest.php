@@ -7,6 +7,7 @@ namespace App\Tests\Service\Foundation\UserChanges;
 use App\Entity\UserChange;
 use App\Enum\UserChangeKind;
 use App\Repository\UserChangeRepository;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Foundation\UserChanges\Model\UserChangeModel;
 use App\Service\Foundation\UserChanges\UserChanges;
@@ -29,7 +30,7 @@ final class UserChangesTest extends DbTestCase
         $this->clock = new MockClock('2026-12-09T10:00:00Z');
         $repository = self::getContainer()->get(UserChangeRepository::class);
         self::assertInstanceOf(UserChangeRepository::class, $repository);
-        $this->changes = new UserChanges($repository, $this->clock);
+        $this->changes = new UserChanges($repository, new NaiveUtcClock($this->clock));
     }
 
     public function testAReaderWithNoChangesHasLatestIdZero(): void
@@ -119,6 +120,19 @@ final class UserChangesTest extends DbTestCase
         self::assertCount(1, $this->changes->findSince($userId, 0)->changes);
     }
 
+    public function testPruningExpiredDropsChangesOlderThanTheRetention(): void
+    {
+        $userId = $this->user('changes-prune-expired@example.com')->requireId();
+        $this->changes->recordUnclassified($userId);
+        $this->clock->modify('+1 second');
+        $this->changes->recordUnclassified($userId);
+
+        $this->clock->modify(\sprintf('+%d seconds', UserChanges::RETENTION_SECONDS));
+
+        self::assertSame(1, $this->changes->pruneExpired());
+        self::assertCount(1, $this->changes->findSince($userId, 0)->changes);
+    }
+
     public function testRetentionOutlivesTheLongestCachedPage(): void
     {
         self::assertGreaterThan(ListCachePool::LIFETIME_SECONDS, UserChanges::RETENTION_SECONDS);
@@ -141,7 +155,7 @@ final class UserChangesTest extends DbTestCase
         $userId = $this->user('changes-utc@example.com')->requireId();
         $repository = self::getContainer()->get(UserChangeRepository::class);
         self::assertInstanceOf(UserChangeRepository::class, $repository);
-        $offsetChanges = new UserChanges($repository, new MockClock('2026-12-09T10:00:00+02:00'));
+        $offsetChanges = new UserChanges($repository, new NaiveUtcClock(new MockClock('2026-12-09T10:00:00+02:00')));
         $offsetChanges->recordUnclassified($userId);
 
         $this->entityManager->clear();

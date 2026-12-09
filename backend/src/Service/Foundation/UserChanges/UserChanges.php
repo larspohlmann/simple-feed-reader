@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Service\Foundation\UserChanges;
 
 use App\Repository\UserChangeRepository;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Foundation\UserChanges\Model\UserChangeLogModel;
-use Psr\Clock\ClockInterface;
 
 final readonly class UserChanges
 {
@@ -15,7 +15,7 @@ final readonly class UserChanges
 
     public function __construct(
         private UserChangeRepository $changes,
-        private ClockInterface $clock,
+        private NaiveUtcClock $clock,
     ) {
     }
 
@@ -26,12 +26,12 @@ final readonly class UserChanges
             return;
         }
 
-        $this->changes->insertEntryStates($userId, $states, $this->now());
+        $this->changes->insertEntryStates($userId, $states, $this->clock->now());
     }
 
     public function recordUnclassified(int $userId): void
     {
-        $this->changes->insertUnclassified($userId, $this->now());
+        $this->changes->insertUnclassified($userId, $this->clock->now());
     }
 
     public function findLatestId(int $userId): int
@@ -44,13 +44,13 @@ final readonly class UserChanges
         return new UserChangeLogModel($this->changes->findSince($userId, $afterId));
     }
 
+    public function pruneExpired(): int
+    {
+        return $this->pruneOlderThan($this->clock->now()->modify(\sprintf('-%d seconds', self::RETENTION_SECONDS)));
+    }
+
     public function pruneOlderThan(\DateTimeImmutable $cutoff): int
     {
         return $this->changes->deleteOlderThan($cutoff);
-    }
-
-    private function now(): \DateTimeImmutable
-    {
-        return $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
     }
 }

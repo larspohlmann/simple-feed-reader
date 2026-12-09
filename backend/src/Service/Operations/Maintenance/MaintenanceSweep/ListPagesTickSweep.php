@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
 use App\Service\Library\ListCache\ListCacheUpkeep;
-use App\Service\Library\ListCache\ListPageRebuilder;
 use App\Service\Operations\Maintenance\Model\ListPagesSweepReportModel;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
@@ -14,18 +13,19 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 final readonly class ListPagesTickSweep implements MaintenanceSweepInterface
 {
     public function __construct(
-        private ListPageRebuilder $rebuilder,
         private ListCacheUpkeep $upkeep,
     ) {
     }
 
     public function run(\DateTimeImmutable $deadline): ListPagesSweepReportModel
     {
-        $prunedChanges = $this->upkeep->pruneChangeLog();
-        $rebuild = $this->rebuilder->rebuildDirty($deadline);
-        $this->upkeep->prunePoolOnceADayBefore($deadline);
+        $tick = $this->upkeep->runTick($deadline);
 
-        return new ListPagesSweepReportModel($rebuild->rebuiltUsers, $rebuild->deferredUsers, $prunedChanges);
+        return new ListPagesSweepReportModel(
+            $tick->rebuild->rebuiltUsers,
+            $tick->rebuild->deferredUsers,
+            $tick->prunedChanges,
+        );
     }
 
     public function idleReport(): ListPagesSweepReportModel

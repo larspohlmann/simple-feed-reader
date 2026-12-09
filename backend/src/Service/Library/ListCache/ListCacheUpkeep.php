@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Library\ListCache;
 
 use App\Service\Foundation\UserChanges\UserChanges;
+use App\Service\Library\ListCache\Model\ListCacheTickReportModel;
 use Psr\Clock\ClockInterface;
 
 final readonly class ListCacheUpkeep
@@ -13,22 +14,23 @@ final readonly class ListCacheUpkeep
 
     public function __construct(
         private UserChanges $userChanges,
+        private ListPageRebuilder $rebuilder,
         private ListCachePool $pool,
         private ListCacheKeys $keys,
         private ClockInterface $clock,
     ) {
     }
 
-    /** @return int the changes pruned */
-    public function pruneChangeLog(): int
+    public function runTick(\DateTimeImmutable $deadline): ListCacheTickReportModel
     {
-        $cutoff = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))
-            ->modify(\sprintf('-%d seconds', UserChanges::RETENTION_SECONDS));
+        $prunedChanges = $this->userChanges->pruneExpired();
+        $rebuild = $this->rebuilder->rebuildDirty($deadline);
+        $this->prunePoolOnceADayBefore($deadline);
 
-        return $this->userChanges->pruneOlderThan($cutoff);
+        return new ListCacheTickReportModel($rebuild, $prunedChanges);
     }
 
-    public function prunePoolOnceADayBefore(\DateTimeImmutable $deadline): void
+    private function prunePoolOnceADayBefore(\DateTimeImmutable $deadline): void
     {
         $now = $this->clock->now();
         if ($now < $deadline) {

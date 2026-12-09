@@ -13,6 +13,7 @@ use App\Service\Library\ListCache\ListCacheKeys;
 use App\Service\Library\ListCache\ListCachePool;
 use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Library\ListCache\ListCacheUpkeep;
+use App\Service\Library\ListCache\ListPageRebuilder;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\CountingPruneableAdapter;
@@ -41,7 +42,7 @@ final class ListCacheUpkeepTest extends DbTestCase
         self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
     }
 
-    public function testChangesOlderThanTheRetentionArePrunedOnEveryCall(): void
+    public function testChangesOlderThanTheRetentionArePrunedOnEveryTick(): void
     {
         $userId = $this->user('upkeep-retention@example.com')->requireId();
         $this->userChanges()->recordUnclassified($userId);
@@ -51,9 +52,9 @@ final class ListCacheUpkeepTest extends DbTestCase
         $this->userChanges()->recordUnclassified($userId);
 
         $this->clock->modify('-1 hour +1 day +1 second');
-        $prunedFirst = $this->upkeep()->pruneChangeLog();
+        $prunedFirst = $this->upkeep()->runTick($this->buildOpenDeadline())->prunedChanges;
         $this->clock->modify('+1 hour');
-        $prunedAnHourLater = $this->upkeep()->pruneChangeLog();
+        $prunedAnHourLater = $this->upkeep()->runTick($this->buildOpenDeadline())->prunedChanges;
 
         self::assertSame([1, 1], [$prunedFirst, $prunedAnHourLater]);
         self::assertCount(1, $this->userChanges()->findSince($userId, 0)->changes);
@@ -68,7 +69,7 @@ final class ListCacheUpkeepTest extends DbTestCase
         $this->userChanges()->recordEntryStates($userId, [new RecordedEntryStateModel(5, true, null)]);
 
         $this->clock->modify('+15 days -2 seconds');
-        $this->upkeep()->pruneChangeLog();
+        $this->userChanges()->pruneExpired();
 
         self::assertCount(1, $this->userChanges()->findSince($userId, 0)->changes);
         self::assertSame(ListPageSource::CachePatched, $this->entryListPages()->buildPage($query)->source);
@@ -79,13 +80,13 @@ final class ListCacheUpkeepTest extends DbTestCase
         $pool = new CountingPruneableAdapter();
         $upkeep = $this->buildUpkeepOn($pool);
 
-        $upkeep->prunePoolOnceADayBefore($this->buildOpenDeadline());
+        $upkeep->runTick($this->buildOpenDeadline());
         $this->clock->modify('+23 hours');
-        $upkeep->prunePoolOnceADayBefore($this->buildOpenDeadline());
+        $upkeep->runTick($this->buildOpenDeadline());
         self::assertSame(1, $pool->prunes);
 
         $this->clock->modify('+1 hour');
-        $upkeep->prunePoolOnceADayBefore($this->buildOpenDeadline());
+        $upkeep->runTick($this->buildOpenDeadline());
         self::assertSame(2, $pool->prunes);
     }
 
@@ -94,10 +95,10 @@ final class ListCacheUpkeepTest extends DbTestCase
         $pool = new CountingPruneableAdapter();
         $upkeep = $this->buildUpkeepOn($pool);
 
-        $upkeep->prunePoolOnceADayBefore($this->clock->now());
+        $upkeep->runTick($this->clock->now());
         self::assertSame(0, $pool->prunes);
 
-        $upkeep->prunePoolOnceADayBefore($this->buildOpenDeadline());
+        $upkeep->runTick($this->buildOpenDeadline());
         self::assertSame(1, $pool->prunes);
     }
 
@@ -106,7 +107,7 @@ final class ListCacheUpkeepTest extends DbTestCase
         $pool = $this->createMock(AdapterInterface::class);
         $pool->expects($this->never())->method($this->anything());
 
-        $this->buildUpkeepOn($pool)->prunePoolOnceADayBefore($this->buildOpenDeadline());
+        $this->buildUpkeepOn($pool)->runTick($this->buildOpenDeadline());
     }
 
     private function buildUpkeepOn(AdapterInterface $adapter): ListCacheUpkeep
@@ -120,7 +121,10 @@ final class ListCacheUpkeepTest extends DbTestCase
             new NullLogger(),
         );
 
-        return new ListCacheUpkeep($this->userChanges(), $pool, $this->keys(), $this->clock);
+        $rebuilder = self::getContainer()->get(ListPageRebuilder::class);
+        self::assertInstanceOf(ListPageRebuilder::class, $rebuilder);
+
+        return new ListCacheUpkeep($this->userChanges(), $rebuilder, $pool, $this->keys(), $this->clock);
     }
 
     private function buildOpenDeadline(): \DateTimeImmutable

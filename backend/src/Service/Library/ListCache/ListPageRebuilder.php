@@ -13,8 +13,6 @@ use Psr\Clock\ClockInterface;
 
 final readonly class ListPageRebuilder
 {
-    public const int WORKER_BUDGET_SECONDS = 50;
-
     public function __construct(
         private ListPageFiller $filler,
         private ListOpens $opens,
