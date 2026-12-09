@@ -209,13 +209,13 @@ final class EntryListCacheTest extends ApiTestCase
         $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
-    public function testStarEvicts(): void
+    public function testStarringAnUnmutedEntryKeepsEveryPage(): void
     {
         [$client, $user] = $this->warmMainLists('star-cache@example.com');
 
         $this->patchState($client, $this->taggedEntryId, ['isFavorite' => true]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
     public function testMarkAllReadEvicts(): void

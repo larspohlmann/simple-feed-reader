@@ -9,7 +9,9 @@ use App\Entity\EntryState;
 use App\Entity\SocialAccount;
 use App\Entity\SocialLike;
 use App\Entity\User;
+use App\Enum\MutedTermKind;
 use App\Enum\SocialNetwork;
+use App\Enum\UserChangeKind;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryListRow;
 use App\Repository\EntryStateRepository;
@@ -18,6 +20,8 @@ use App\Service\Outbound\Fetch\DnsResolver\NativeDnsResolver;
 use App\Service\Social\Social\Crypto\SocialCredentialCipher;
 use App\Service\Social\Social\EntryLiking;
 use App\Tests\DbTestCase;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SeedsUsers;
@@ -28,6 +32,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class EntryLikingTest extends DbTestCase
 {
+    use MutesEntries;
+    use ReadsListCacheServices;
     use SeedsUsers;
 
     private const string POST_URL = 'https://mastodon.social/@Gargron/110';
@@ -111,6 +117,33 @@ final class EntryLikingTest extends DbTestCase
 
         self::assertTrue($this->requireState($row)->isLiked());
         self::assertSame([], $this->http->requests);
+    }
+
+    public function testLikingAMutedEntryLocallyRecordsReaderWide(): void
+    {
+        $row = $this->rowOf($this->persistMastodonPost());
+        $this->muteEntry($this->reader, $row->entry, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'x'));
+
+        $this->liking()->like($this->reader, $row);
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->reader->requireId()));
+    }
+
+    public function testUnlikingAMutedEntryRecordsReaderWide(): void
+    {
+        $row = $this->rowOf($this->persistMastodonPost());
+        $this->muteEntry($this->reader, $row->entry, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'x'));
+
+        $this->liking()->unlike($this->reader, $row);
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->reader->requireId()));
+    }
+
+    public function testLikingAnUnmutedEntryRecordsNothing(): void
+    {
+        $this->liking()->like($this->reader, $this->rowOf($this->persistMastodonPost()));
+
+        self::assertSame([], $this->collectRecordedKinds($this->reader->requireId()));
     }
 
     private function liking(): EntryLiking

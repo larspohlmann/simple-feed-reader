@@ -7,7 +7,6 @@ namespace App\Tests\Service\Library\ListCache;
 use App\Enum\ListCacheStore;
 use App\Enum\UserChangeKind;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
-use App\Service\Foundation\UserChanges\Model\UserChangeModel;
 use App\Service\Library\ListCache\ReaderWrites;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\SwitchesListCache;
@@ -32,7 +31,7 @@ final class ReaderWritesTest extends DbTestCase
 
         self::assertSame(
             array_fill(0, ReaderWrites::MAX_PATCHED_STATES, UserChangeKind::EntryState),
-            $this->recordedKinds($userId),
+            $this->collectRecordedKinds($userId),
         );
         self::assertSame([], $this->marks()->takeDirtyUsers());
     }
@@ -43,7 +42,7 @@ final class ReaderWritesTest extends DbTestCase
 
         $this->readerWrites()->recordReadStates($userId, $this->hiddenStates(ReaderWrites::MAX_PATCHED_STATES + 1));
 
-        self::assertSame([UserChangeKind::ReaderWide], $this->recordedKinds($userId));
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($userId));
         self::assertSame([$userId], $this->marks()->takeDirtyUsers());
     }
 
@@ -53,7 +52,7 @@ final class ReaderWritesTest extends DbTestCase
 
         $this->readerWrites()->recordReadStates($userId, [new RecordedEntryStateModel(7, false, null)]);
 
-        self::assertSame([UserChangeKind::EntryState], $this->recordedKinds($userId));
+        self::assertSame([UserChangeKind::EntryState], $this->collectRecordedKinds($userId));
         self::assertSame([$userId], $this->marks()->takeDirtyUsers());
     }
 
@@ -63,7 +62,7 @@ final class ReaderWritesTest extends DbTestCase
 
         $this->readerWrites()->recordReaderWide($userId);
 
-        self::assertSame([UserChangeKind::ReaderWide], $this->recordedKinds($userId));
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($userId));
         self::assertSame([$userId], $this->marks()->takeDirtyUsers());
     }
 
@@ -81,15 +80,6 @@ final class ReaderWritesTest extends DbTestCase
         return array_map(
             static fn (int $entryId): RecordedEntryStateModel => new RecordedEntryStateModel($entryId, true, null),
             range(1, $count),
-        );
-    }
-
-    /** @return list<UserChangeKind> */
-    private function recordedKinds(int $userId): array
-    {
-        return array_map(
-            static fn (UserChangeModel $change): UserChangeKind => $change->kind,
-            $this->userChanges()->findSince($userId, 0)->changes,
         );
     }
 }

@@ -12,9 +12,11 @@ use App\Entity\SocialAccount;
 use App\Entity\SocialFeed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\MutedTermKind;
 use App\Enum\SocialFeedKind;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
+use App\Enum\UserChangeKind;
 use App\Enum\VoteScore;
 use App\Repository\DiscussionVoteRepository;
 use App\Repository\EntryListRepository;
@@ -25,6 +27,7 @@ use App\Service\Content\Comments\CommentsSource\LemmyCommentsSource;
 use App\Service\Content\Comments\Model\CommentsAnswerModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Crypto\InstanceSecretCipher;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Library\Reading\LocalLikes;
 use App\Service\Outbound\Fetch\DnsResolver\NativeDnsResolver;
 use App\Service\Social\Social\ActingAccountChooser;
@@ -35,6 +38,8 @@ use App\Service\Social\Social\Model\DiscussionVoteResultModel;
 use App\Service\Social\Social\PostVoter\PostVoterInterface;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostEntries;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\ReadsFixtures;
 use App\Tests\Support\RoutedHttpClient;
 use App\Tests\Support\SeedsUsers;
@@ -46,7 +51,9 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class DiscussionVotesTest extends DbTestCase
 {
+    use MutesEntries;
     use ReadsFixtures;
+    use ReadsListCacheServices;
     use SeedsUsers;
 
     private const string FIXTURES = 'lemmy/';
@@ -80,6 +87,29 @@ final class DiscussionVotesTest extends DbTestCase
         self::assertSame([self::LIKE], $this->http->requestLines());
         self::assertSame('{"post_id":42,"score":1}', $this->http->requests[0]['body']);
         self::assertSame([[VoteScore::Up, $account->requireId()]], $this->storedVotes());
+    }
+
+    public function testUpvotingAPostWhoseCopyIsMutedRecordsReaderWide(): void
+    {
+        $votes = $this->votes([self::LIKE => $this->buildResponse('post-like.json')]);
+        $this->lemmyAccount();
+        $entry = $this->lemmyPost();
+        $copy = $this->persistCopy($this->feed('https://example.com/lemmy.xml'));
+        $this->muteEntry($this->owner, $copy, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+
+        $votes->vote($this->owner, $this->rowOf($entry), VoteScore::Up);
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->owner->requireId()));
+    }
+
+    public function testUpvotingAnUnmutedPostRecordsNothing(): void
+    {
+        $votes = $this->votes([self::LIKE => $this->buildResponse('post-like.json')]);
+        $this->lemmyAccount();
+
+        $votes->vote($this->owner, $this->rowOf($this->lemmyPost()), VoteScore::Up);
+
+        self::assertSame([], $this->collectRecordedKinds($this->owner->requireId()));
     }
 
     public function testAVoteOfNoneDropsTheStoredRow(): void
@@ -289,6 +319,7 @@ final class DiscussionVotesTest extends DbTestCase
             self::service($container, NaiveUtcClock::class),
             self::service($container, CommentsLoader::class),
             self::service($container, LocalLikes::class),
+            self::service($container, MuteExemptionWrites::class),
         );
     }
 

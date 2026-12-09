@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Doctrine\BulkInsert;
+use App\Entity\Entry;
+use App\Entity\EntryLabel;
 use App\Entity\MutedEntry;
 use App\Entity\Subscription;
 use App\Enum\MutedTermKind;
@@ -109,6 +111,34 @@ final class MutedEntryRepository extends ServiceEntityRepository
         return $reasons;
     }
 
+    public function hasMutedEntryOrItemCopy(int $userId, int $entryId, ?int $canonicalItemId): bool
+    {
+        if (null === $canonicalItemId) {
+            return $this->hasMutedEntryAmong($userId, 'IDENTITY(mutedEntry.entry) = :target', $entryId);
+        }
+
+        return $this->hasMutedEntryAmong(
+            $userId,
+            \sprintf(
+                'mutedEntry.entry IN (SELECT copy.id FROM %s copy WHERE copy.canonicalItem = :target)',
+                Entry::class,
+            ),
+            $canonicalItemId,
+        );
+    }
+
+    public function hasMutedWithLabel(int $userId, int $labelId): bool
+    {
+        return $this->hasMutedEntryAmong(
+            $userId,
+            \sprintf(
+                'mutedEntry.entry IN (SELECT IDENTITY(labelled.entry) FROM %s labelled WHERE labelled.label = :target)',
+                EntryLabel::class,
+            ),
+            $labelId,
+        );
+    }
+
     /** @return array<int, int> term id => the entries it hides in feeds the user follows, exempt ones left out */
     public function countHiddenByTermForUser(int $userId): array
     {
@@ -131,5 +161,20 @@ final class MutedEntryRepository extends ServiceEntityRepository
         }
 
         return $counts;
+    }
+
+    private function hasMutedEntryAmong(int $userId, string $entryCondition, int $target): bool
+    {
+        $rows = $this->createQueryBuilder('mutedEntry')
+            ->select('IDENTITY(mutedEntry.entry) AS entryId')
+            ->where('IDENTITY(mutedEntry.user) = :user')
+            ->andWhere($entryCondition)
+            ->setParameter('user', $userId)
+            ->setParameter('target', $target)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getScalarResult();
+
+        return [] !== $rows;
     }
 }

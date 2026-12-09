@@ -8,18 +8,21 @@ use App\Entity\Entry;
 use App\Entity\Label;
 use App\Entity\User;
 use App\Repository\EntryLabelRepository;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 
 final readonly class EntryLabeling
 {
     public function __construct(
         private EntryLabelRepository $entryLabels,
         private LabelEditor $labelEditor,
+        private MuteExemptionWrites $exemptionWrites,
     ) {
     }
 
     public function attach(Label $label, Entry $entry): void
     {
         $this->entryLabels->addMissing([$entry->requireId() => [$label->requireId()]]);
+        $this->exemptionWrites->recordExemptionChange($label->getUser()->requireId(), $entry);
     }
 
     /**
@@ -45,5 +48,6 @@ final readonly class EntryLabeling
     public function detach(Label $label, Entry $entry): void
     {
         $this->entryLabels->removeFor($label, $entry);
+        $this->exemptionWrites->recordExemptionChange($label->getUser()->requireId(), $entry);
     }
 }

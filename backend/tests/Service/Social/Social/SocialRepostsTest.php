@@ -13,6 +13,7 @@ use App\Repository\SharingSettingsRepository;
 use App\Repository\SocialAccountRepository;
 use App\Service\Content\Comments\CommentsCache;
 use App\Service\Content\Comments\CommentsLoader;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Library\Reading\EntryShareRecorder;
 use App\Service\Library\Reading\EntryShares;
 use App\Service\Social\Social\ActingAccountGuard;
@@ -245,9 +246,18 @@ final class SocialRepostsTest extends DbTestCase
                 new FailingEntryShareStore(),
                 new MockClock('2026-11-01 12:00:00'),
                 $this->sharingSettings(),
+                $this->exemptionWrites(),
             ),
             new NullLogger(),
         );
+    }
+
+    private function exemptionWrites(): MuteExemptionWrites
+    {
+        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
+        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
+
+        return $exemptionWrites;
     }
 
     private function sharingSettings(): SharingSettingsRepository

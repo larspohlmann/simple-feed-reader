@@ -84,10 +84,10 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
 
     public function testAnyOtherWriteRecordsOneReaderWideChangeAndMarksTheReaderDirty(): void
     {
-        [$client, $user, $entryId] = $this->warmUnreadPage();
+        [$client, $user] = $this->warmUnreadPage();
         $this->marks()->takeDirtyUsers();
 
-        $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isFavorite' => true]);
+        $this->markAllRead($client);
 
         self::assertResponseIsSuccessful();
         self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
@@ -130,7 +130,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
 
         $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isHidden' => true]);
         self::assertResponseIsSuccessful();
-        $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isFavorite' => true]);
+        $this->markAllRead($client);
         self::assertResponseIsSuccessful();
 
         self::assertSame(
@@ -155,7 +155,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     public function testASubRequestChangesNoPage(): void
     {
         $user = $this->bootWithReader();
-        $request = self::buildRequest('PATCH', 'api_entries_state', '{"isHidden":true}');
+        $request = self::buildRequest('POST', 'api_entries_mark_read_batch', '{"ids":[5]}');
         $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
 
         $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::SUB_REQUEST));
@@ -166,7 +166,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     public function testASuccessfulWriteWithAnUnparseableBodyRecordsAReaderWideChange(): void
     {
         $user = $this->bootWithReader();
-        $request = self::buildRequest('PATCH', 'api_entries_state', '{"isHidden":');
+        $request = self::buildRequest('POST', 'api_entries_mark_read_batch', '{"ids":');
         $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
 
         $this->listener()->onResponse(
@@ -253,6 +253,14 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
 
         self::assertEquals($page, $this->findUnreadPage($user));
         self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
+    }
+
+    private function markAllRead(KernelBrowser $client): void
+    {
+        $this->sendJson($client, 'POST', '/api/entries/mark-read', [
+            'scope' => 'all',
+            'until' => '2026-12-01T00:00:00Z',
+        ]);
     }
 
     private function rebuildAfterResponseUnderTimeLimit(string $seconds): string

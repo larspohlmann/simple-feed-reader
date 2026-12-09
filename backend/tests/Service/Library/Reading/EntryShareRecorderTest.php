@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\User;
 use App\Repository\SharingSettingsRepository;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Library\Reading\EntryShareRecorder;
 use App\Service\Library\Reading\EntryShares;
 use App\Tests\DbTestCase;
@@ -39,6 +40,7 @@ final class EntryShareRecorderTest extends DbTestCase
                 new FailingEntryShareStore(),
                 new MockClock('2026-11-03 10:00:00'),
                 $this->sharingSettings(),
+                $this->exemptionWrites(),
             ),
             $logger,
         );
@@ -60,6 +62,14 @@ final class EntryShareRecorderTest extends DbTestCase
         self::assertInstanceOf(UserPasswordHasherInterface::class, $hasher);
 
         return (new UserFactory($this->entityManager, $hasher))->create('recorder@example.test');
+    }
+
+    private function exemptionWrites(): MuteExemptionWrites
+    {
+        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
+        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
+
+        return $exemptionWrites;
     }
 
     private function sharingSettings(): SharingSettingsRepository

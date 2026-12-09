@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Support\ListCache;
 
+use App\Enum\UserChangeKind;
+use App\Service\Foundation\UserChanges\Model\UserChangeModel;
 use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\ListCache\ListCacheMarks;
 use App\Service\Library\ListCache\ListCachePool;
@@ -50,5 +52,14 @@ trait ReadsListCacheServices
         self::assertInstanceOf(UserChanges::class, $userChanges);
 
         return $userChanges;
+    }
+
+    /** @return list<UserChangeKind> */
+    private function collectRecordedKinds(int $userId): array
+    {
+        return array_map(
+            static fn (UserChangeModel $change): UserChangeKind => $change->kind,
+            $this->userChanges()->findSince($userId, 0)->changes,
+        );
     }
 }

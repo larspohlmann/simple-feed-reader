@@ -19,6 +19,7 @@ use App\Service\Content\Comments\Model\CommentCountsModel;
 use App\Service\Content\Comments\Model\CommentPostModel;
 use App\Service\Content\Comments\Model\CommentViewerModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Library\Reading\EntryShareRecorder;
 use App\Service\Library\Reading\EntryShares;
 use App\Service\Social\Publishing\ComposerContexts;
@@ -571,9 +572,18 @@ final class SocialResponsesTest extends DbTestCase
                 new FailingEntryShareStore(),
                 new MockClock('2026-11-01 12:00:00'),
                 $this->sharingSettings(),
+                $this->exemptionWrites(),
             ),
             new NullLogger(),
         );
+    }
+
+    private function exemptionWrites(): MuteExemptionWrites
+    {
+        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
+        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
+
+        return $exemptionWrites;
     }
 
     private function sharingSettings(): SharingSettingsRepository

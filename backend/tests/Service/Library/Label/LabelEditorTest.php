@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\Label;
 
+use App\Entity\EntryLabel;
 use App\Entity\LabelStyle;
+use App\Enum\MutedTermKind;
+use App\Enum\UserChangeKind;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\Exception\LabelNameTakenException;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SeedsUsers;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class LabelEditorTest extends DbTestCase
 {
+    use MutesEntries;
+    use ReadsListCacheServices;
     use SeedsUsers;
 
     public function testEnsureNamedReturnsTheExistingLabelForACaseVariant(): void
@@ -69,6 +76,32 @@ final class LabelEditorTest extends DbTestCase
         self::assertSame('Office', $created->getName());
         $this->expectException(LabelNameTakenException::class);
         $this->editor()->create($user, 'office');
+    }
+
+    public function testDeletingALabelOnAMutedEntryRecordsReaderWide(): void
+    {
+        $user = $this->user('label-delete-muted@example.com');
+        $label = $this->editor()->create($user, 'Later');
+        $entry = $this->persistEntry($this->persistFeed(), 'muted');
+        $this->entityManager->persist(new EntryLabel($label, $entry));
+        $this->entityManager->flush();
+        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'muted'));
+
+        $this->editor()->delete($label);
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
+    }
+
+    public function testDeletingALabelOnUnmutedEntriesRecordsNothing(): void
+    {
+        $user = $this->user('label-delete-unmuted@example.com');
+        $label = $this->editor()->create($user, 'Later');
+        $this->entityManager->persist(new EntryLabel($label, $this->persistEntry($this->persistFeed(), 'plain')));
+        $this->entityManager->flush();
+
+        $this->editor()->delete($label);
+
+        self::assertSame([], $this->collectRecordedKinds($user->requireId()));
     }
 
     private function editor(): LabelEditor

@@ -5,19 +5,24 @@ declare(strict_types=1);
 namespace App\Tests\Controller\Api;
 
 use App\Entity\Entry;
+use App\Entity\EntryMarks;
 use App\Entity\InstanceSettingsUpdate;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\DebugAudience;
 use App\Enum\ListCacheStore;
+use App\Enum\UserChangeKind;
 use App\Http\EntryListPageJson;
 use App\Repository\EntryQuery;
+use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\LemmyPostCopies;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\SavedPostFixtures;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpFoundation\Request;
 
 final class ListCacheWriteEffectsTest extends ApiTestCase
 {
@@ -54,6 +59,39 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         $this->markReadBatch($client, [$foreign->requireId(), self::MISSING_ENTRY_ID]);
 
         $this->assertPatchedPageHidesTheCopy($client, $reader, $ownSubscription, $ownCopy);
+    }
+
+    public function testUnfavouritingASavedPostThatIsDiscardedMakesThePageMiss(): void
+    {
+        $client = self::createClient();
+        $reader = $this->signIn($client, 'discarded-saved-post@example.com');
+        $savedFeeds = self::getContainer()->get(SavedFeeds::class);
+        self::assertInstanceOf(SavedFeeds::class, $savedFeeds);
+        $subscription = $savedFeeds->ensureSubscription($reader, null);
+        $saved = SavedPostFixtures::entry(
+            $this->entityManager(),
+            $subscription->getFeed(),
+            'discarded-saved-post',
+            'https://news.example.com/discarded',
+        );
+        $state = SavedPostFixtures::state($this->entityManager(), $reader, $saved);
+        $state->replaceMarks(new EntryMarks(true, false, null));
+        $this->entityManager()->flush();
+        $this->showListSources();
+        self::assertNotNull($this->findIsHidden($this->fetchSubscriptionPage($client, $subscription), $saved));
+
+        $client->request(
+            Request::METHOD_PATCH,
+            '/api/entries/' . $saved->requireId() . '/state',
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode(['isFavorite' => false], JSON_THROW_ON_ERROR),
+        );
+        self::assertResponseIsSuccessful();
+        $page = $this->fetchSubscriptionPage($client, $subscription);
+
+        self::assertContains(UserChangeKind::ReaderWide, $this->collectRecordedKinds($reader->requireId()));
+        self::assertSame('database-cached', $client->getResponse()->headers->get('X-List-Source'));
+        self::assertNull($this->findIsHidden($page, $saved));
     }
 
     private function showListSources(): void

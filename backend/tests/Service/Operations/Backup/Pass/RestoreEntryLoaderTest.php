@@ -23,6 +23,7 @@ use App\Service\Ingestion\Language\PreviewLanguage;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelNameLock;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
@@ -38,14 +39,14 @@ use App\Tests\Support\EntryUrlHashes;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
-use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\MockClock;
 
 /**
  * Pins the read-back directly: after a batch insert the loader asks for the ids of exactly the hashes it wrote, never
  * the whole feed. AccountRestorerTest covers the same path end to end.
  */
-final class RestoreEntryLoaderTest extends TestCase
+final class RestoreEntryLoaderTest extends KernelTestCase
 {
     private const string FEED_URL = 'https://one.example/feed.xml';
 
@@ -141,7 +142,9 @@ final class RestoreEntryLoaderTest extends TestCase
                         new LabelRepository($this->createStub(ManagerRegistry::class), new NextPosition()),
                     ),
                     $this->createStub(EntityManagerInterface::class),
+                    $this->exemptionWrites(),
                 ),
+                $this->exemptionWrites(),
             ),
             new RestoredEntryStateFactory(new MockClock('2026-08-01 00:00:00', 'UTC')),
             new EntryCategoryWriter(
@@ -151,6 +154,14 @@ final class RestoreEntryLoaderTest extends TestCase
             ),
             new RestoreDestination($this->user(), $this->targets($entries)),
         );
+    }
+
+    private function exemptionWrites(): MuteExemptionWrites
+    {
+        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
+        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
+
+        return $exemptionWrites;
     }
 
     private function targets(RestoreEntriesInterface $entries): RestoreFeedTargets

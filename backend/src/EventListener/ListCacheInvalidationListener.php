@@ -34,12 +34,12 @@ final readonly class ListCacheInvalidationListener
 
     public const string WRITING_USER_ID = '_list_cache_writing_user_id';
 
+    private const array SERVICE_RECORDED_ROUTES = ['api_entries_state'];
+
     private const string REBUILD_AFTER_RESPONSE = '_list_cache_rebuild_after_response';
 
     /** A reader's opened views take longer to rebuild than PHP's 30 s request limit allows on a large install (#2803). */
     private const int REBUILD_SECONDS = 300;
-
-    private const array READ_STATE_FIELDS = ['isHidden', 'isViewed'];
 
     public function __construct(
         private ReaderWrites $readerWrites,
@@ -72,7 +72,7 @@ final readonly class ListCacheInvalidationListener
         $isHandled = $event->isMainRequest()
             && $event->getResponse()->isSuccessful()
             && \is_int($userId)
-            && !\in_array($route, self::NEUTRAL_ROUTES, true);
+            && !\in_array($route, [...self::NEUTRAL_ROUTES, ...self::SERVICE_RECORDED_ROUTES], true);
         if (!$isHandled) {
             return;
         }
@@ -118,7 +118,6 @@ final readonly class ListCacheInvalidationListener
     private function recordOwnWrite(int $userId, string $route, ResponseEvent $event): void
     {
         $states = match ($route) {
-            'api_entries_state' => self::parseEntryState($event->getRequest(), $event->getResponse()),
             'api_entries_mark_read_batch' => self::parseBatchMarkRead($event->getRequest()),
             default => null,
         };
@@ -135,28 +134,6 @@ final readonly class ListCacheInvalidationListener
     {
         return !$request->isMethodSafe()
             && str_starts_with($request->getPathInfo(), '/api/');
-    }
-
-    /**
-     * @return list<RecordedEntryStateModel>|null null when the change reaches beyond read state, or a body is not one
-     */
-    private static function parseEntryState(Request $request, Response $response): ?array
-    {
-        $change = self::parseRequestBody($request);
-        $answer = self::parseResponseBody($response);
-        $state = $answer['state'] ?? null;
-        if ($change === null || !\is_array($state) || self::changesMoreThanReadState($change)) {
-            return null;
-        }
-
-        $isReadStateAnswer = \is_int($state['entryId'] ?? null)
-            && \is_bool($state['isHidden'] ?? null)
-            && \is_bool($state['isViewed'] ?? null)
-            && ($state['isDeleted'] ?? null) === false;
-
-        return $isReadStateAnswer
-            ? [new RecordedEntryStateModel($state['entryId'], $state['isHidden'], $state['isViewed'])]
-            : null;
     }
 
     /**
@@ -178,18 +155,6 @@ final readonly class ListCacheInvalidationListener
         }
 
         return $states;
-    }
-
-    /**
-     * @param array<mixed> $change
-     */
-    private static function changesMoreThanReadState(array $change): bool
-    {
-        return array_any(
-            $change,
-            static fn (mixed $value, int|string $field): bool => $value !== null
-                && !\in_array($field, self::READ_STATE_FIELDS, true),
-        );
     }
 
     /**
