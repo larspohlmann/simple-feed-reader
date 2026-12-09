@@ -29,11 +29,14 @@ final class ListPagePatch
         } catch (\JsonException) {
             return null;
         }
-        $rows = $page instanceof \stdClass && is_array($page->entries ?? null) ? $page->entries : [];
+        if (!$page instanceof \stdClass) {
+            return $pageJson;
+        }
+        $rows = is_array($page->entries ?? null) ? $page->entries : [];
         if ($isUnreadView && self::marksUnreadAnEntryOffThePage($rows, $states)) {
             return null;
         }
-        if (!$page instanceof \stdClass || !self::patchRows($rows, $states)) {
+        if (!self::patchRows($rows, $states)) {
             return $pageJson;
         }
         if ($isUnreadView) {
