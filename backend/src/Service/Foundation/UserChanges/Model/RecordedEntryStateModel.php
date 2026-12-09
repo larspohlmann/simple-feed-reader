@@ -22,6 +22,11 @@ final readonly class RecordedEntryStateModel
         return new self($entryId, \is_bool($hidden) ? $hidden : null, \is_bool($viewed) ? $viewed : null);
     }
 
+    public function hasFlag(): bool
+    {
+        return $this->isHidden !== null || $this->isViewed !== null;
+    }
+
     /** @return array{hidden: ?bool, viewed: ?bool} */
     public function toPayload(): array
     {

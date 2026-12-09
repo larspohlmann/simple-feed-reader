@@ -15,9 +15,10 @@ final readonly class UserChangeModel
     ) {
     }
 
-    /** An entry-state change whose state did not read back counts as no known kind, so a reader misses. */
+    /** An entry-state change whose state reads back no flag counts as no known kind, so a reader misses. */
     public function hasKind(UserChangeKind $kind): bool
     {
-        return $this->kind === $kind && ($kind !== UserChangeKind::EntryState || $this->entryState !== null);
+        return $this->kind === $kind
+            && ($kind !== UserChangeKind::EntryState || $this->entryState?->hasFlag() === true);
     }
 }
