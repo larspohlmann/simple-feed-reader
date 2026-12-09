@@ -19,6 +19,7 @@ use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
 use App\Service\Library\Mute\Model\MutedTermBackfillReportModel;
 use App\Service\Library\Search\Membership\Model\SavedSearchMembershipSweepReportModel;
 use App\Service\Operations\Logging\Loki\Model\LokiSpoolReportModel;
+use App\Service\Operations\Maintenance\Model\ListPagesSweepReportModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceSweepsModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceTickReportModel;
 use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefresh;
@@ -78,6 +79,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 ]),
                 'yourStreamWords' => new YourStreamWordSweepReportModel(4, 2, 1, 1),
                 'plannerStatistics' => PlannerStatisticsRefresh::Failed,
+                'listPages' => new ListPagesSweepReportModel(60, 61, 62),
             ]),
             new LokiSpoolReportModel(14, 15),
         );
@@ -134,6 +136,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 'trending' => ['windowsRebuilt' => 2, 'storiesBuilt' => 57],
                 'yourStreamWords' => ['due' => 4, 'checked' => 2, 'built' => 1, 'failed' => 1],
                 'plannerStatistics' => ['refreshed' => false, 'failed' => true],
+                'listPages' => ['rebuiltUsers' => 60, 'deferredUsers' => 61, 'prunedChanges' => 62],
                 'logShipping' => ['shipped' => 14, 'failed' => 15],
             ],
             $this->json()->report($report),

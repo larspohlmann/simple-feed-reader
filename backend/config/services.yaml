@@ -214,6 +214,7 @@ services:
             $suppressedReasoning: '@App\Service\Curation\Recommendation\Llm\Run\SuppressedReasoningFallback'
     App\Service\Foundation\Process\ShellCommandRunner\ShellCommandRunnerInterface: '@App\Service\Foundation\Process\ShellCommandRunner\ExecShellCommandRunner'
     App\Service\Foundation\Process\DetachedProcessLauncher\DetachedProcessLauncherInterface: '@App\Service\Foundation\Process\DetachedProcessLauncher\DetachedProcessLauncher'
+    App\Service\Foundation\Process\EarlyResponse\EarlyResponseInterface: '@App\Service\Foundation\Process\EarlyResponse\FastCgiEarlyResponse'
 
     # Two classes implement AccountMailerInterface, so it gets no automatic alias. This one names AccountMailer's id,
     # which #[AsDecorator] turns into MailGatedAccountMailer, so every consumer gets the mail gate.

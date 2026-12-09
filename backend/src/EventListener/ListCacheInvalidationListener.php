@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\EventListener;
 
 use App\Entity\User;
+use App\Service\Foundation\Process\EarlyResponse\EarlyResponseInterface;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
 use App\Service\Library\ListCache\ReaderWrites;
@@ -41,6 +42,7 @@ final readonly class ListCacheInvalidationListener
     public function __construct(
         private ReaderWrites $readerWrites,
         private TokenStorageInterface $tokens,
+        private EarlyResponseInterface $earlyResponse,
     ) {
     }
 
@@ -111,7 +113,8 @@ final readonly class ListCacheInvalidationListener
     /** A slice that leaves feeds due changes nothing on screen yet; the one that completes the run warms the pages. */
     private function settleRefreshSlice(int $userId, Request $request, Response $response): void
     {
-        if ((self::parseResponseBody($response)['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED) {
+        $isCompleted = (self::parseResponseBody($response)['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED;
+        if ($isCompleted && $this->earlyResponse->allowsWorkAfterResponse()) {
             $request->attributes->set(self::REBUILD_AFTER_RESPONSE, $userId);
 
             return;

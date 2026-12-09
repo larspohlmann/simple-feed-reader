@@ -5,24 +5,31 @@ declare(strict_types=1);
 namespace App\Service\Library\ListCache;
 
 use App\Enum\ListOrder;
+use App\Repository\UserRepository;
+use App\Service\Library\ListCache\Model\ListPagesRebuildReportModel;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 final readonly class ListPageRebuilder
 {
+    public const int WORKER_BUDGET_SECONDS = 50;
+
     public function __construct(
         private ListPageFiller $filler,
         private ListOpens $opens,
         private ListCacheMarks $marks,
         private ListPageStore $store,
         private EntityManagerInterface $entityManager,
+        private UserRepository $users,
+        private ClockInterface $clock,
     ) {
     }
 
-    public function rebuildDirty(): void
+    public function rebuildDirty(\DateTimeImmutable $deadline): ListPagesRebuildReportModel
     {
         if (!$this->store->isAvailable()) {
-            return;
+            return new ListPagesRebuildReportModel(0, 0);
         }
 
         // Read before any build, so a content write landing during this run leaves a token it has not seen.
@@ -32,12 +39,20 @@ final readonly class ListPageRebuilder
             $userIds = array_values(array_unique([...$userIds, ...$this->opens->findUsersWithOpens()]));
         }
 
-        foreach ($userIds as $userId) {
+        foreach ($userIds as $index => $userId) {
+            if ($this->clock->now() >= $deadline) {
+                $deferred = \array_slice($userIds, $index);
+                $this->marks->markUsersDirty($deferred);
+
+                return new ListPagesRebuildReportModel($index, \count($deferred));
+            }
             $this->rebuildUser($userId);
         }
         if ($token !== null) {
             $this->marks->recordContentSeen($token);
         }
+
+        return new ListPagesRebuildReportModel(\count($userIds), 0);
     }
 
     public function rebuildEveryone(): int
@@ -56,6 +71,13 @@ final readonly class ListPageRebuilder
 
     public function rebuildUser(int $userId): void
     {
+        // Opens live in the cache, so a deleted account can still be listed there.
+        if (!$this->users->hasUserWithId($userId)) {
+            $this->opens->forgetUser($userId);
+
+            return;
+        }
+
         foreach ($this->opens->findOpenedViewKeys($userId) as $viewKey) {
             $view = ListViewModel::tryFromKey($viewKey);
             if ($view !== null) {

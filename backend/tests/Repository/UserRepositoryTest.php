@@ -110,6 +110,14 @@ final class UserRepositoryTest extends DbTestCase
         self::assertSame(0, $this->users()->countByStatus(UserStatus::Rejected));
     }
 
+    public function testHasUserWithIdAnswersOnlyForAnExistingAccount(): void
+    {
+        $userId = $this->persist('present@example.com', UserStatus::Active)->requireId();
+
+        self::assertTrue($this->users()->hasUserWithId($userId));
+        self::assertFalse($this->users()->hasUserWithId($userId + 1));
+    }
+
     public function testEmptyInstanceHasNoAdmin(): void
     {
         self::assertFalse($this->users()->hasAnyAdmin());

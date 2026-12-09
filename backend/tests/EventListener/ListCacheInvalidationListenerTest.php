@@ -15,6 +15,7 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\StubEarlyResponse;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -209,6 +210,20 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertSame([], $this->marks()->takeDirtyUsers());
     }
 
+    public function testWithoutAnEarlyResponseACompletedRefreshOnlyMarksTheReaderDirty(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $page = $this->findUnreadPage($user);
+        $this->marks()->takeDirtyUsers();
+        $this->earlyResponse()->allowsWorkAfterResponse = false;
+
+        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertEquals($page, $this->findUnreadPage($user));
+        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
+    }
+
     public function testTheRebuildAfterTheResponseRaisesAnExistingTimeLimit(): void
     {
         self::assertSame('300', $this->rebuildAfterResponseUnderTimeLimit('30'));
@@ -348,6 +363,14 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNotNull($page);
 
         return $page;
+    }
+
+    private function earlyResponse(): StubEarlyResponse
+    {
+        $earlyResponse = self::getContainer()->get(StubEarlyResponse::class);
+        self::assertInstanceOf(StubEarlyResponse::class, $earlyResponse);
+
+        return $earlyResponse;
     }
 
     private function listener(): ListCacheInvalidationListener

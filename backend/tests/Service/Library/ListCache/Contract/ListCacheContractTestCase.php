@@ -8,6 +8,7 @@ use App\Enum\EntryView;
 use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Repository\EntryQuery;
+use App\Repository\UserRepository;
 use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\ListCache\ListCacheKeys;
 use App\Service\Library\ListCache\ListCacheMarks;
@@ -242,36 +243,116 @@ abstract class ListCacheContractTestCase extends DbTestCase
     public function testContentChangeRebuildsEveryUserWithOpens(): void
     {
         $builds = new FakeEntryListPages();
-        $this->opens()->recordOpen(1, self::view(EntryView::Unread)->toKey());
-        $this->opens()->recordOpen(2, self::view(EntryView::Unread)->toKey());
+        [$first, $second] = $this->seedReadersWithAnOpenView(2);
         $this->marks()->markContentChanged();
 
-        $this->buildRebuilder($builds)->rebuildDirty();
+        $report = $this->buildRebuilder($builds)->rebuildDirty($this->noDeadline());
 
-        self::assertSame([1, 1, 2, 2], self::collectBuiltUserIds($builds));
+        self::assertSame([$first, $first, $second, $second], self::collectBuiltUserIds($builds));
         self::assertNull($this->marks()->findUnseenContentToken());
+        self::assertSame(2, $report->rebuiltUsers);
+        self::assertSame(0, $report->deferredUsers);
     }
 
     public function testWithoutAContentChangeOnlyDirtyUsersAreRebuilt(): void
     {
         $builds = new FakeEntryListPages();
-        $this->opens()->recordOpen(1, self::view(EntryView::Unread)->toKey());
-        $this->opens()->recordOpen(2, self::view(EntryView::Unread)->toKey());
-        $this->marks()->markUserDirty(2);
+        [, $second] = $this->seedReadersWithAnOpenView(2);
+        $this->marks()->markUserDirty($second);
 
-        $this->buildRebuilder($builds)->rebuildDirty();
+        $this->buildRebuilder($builds)->rebuildDirty($this->noDeadline());
 
-        self::assertSame([2, 2], self::collectBuiltUserIds($builds));
+        self::assertSame([$second, $second], self::collectBuiltUserIds($builds));
         self::assertSame([], $this->marks()->takeDirtyUsers());
+    }
+
+    public function testABudgetStopsBetweenReadersAndKeepsTheRestDirty(): void
+    {
+        $builds = new FakeEntryListPages();
+        $builds->writeDuringBuild($this->advanceFifteenSeconds(...));
+        [$first, $second, $third] = $this->seedReadersWithAnOpenView(3);
+        $this->marks()->markUsersDirty([$first, $second, $third]);
+
+        $report = $this->buildRebuilder($builds)->rebuildDirty($this->clock->now()->modify('+45 seconds'));
+
+        self::assertSame(2, $report->rebuiltUsers);
+        self::assertSame(1, $report->deferredUsers);
+        self::assertSame([$first, $first, $second, $second], self::collectBuiltUserIds($builds));
+        self::assertSame([$third], $this->marks()->takeDirtyUsers());
+    }
+
+    public function testAContentChangeIsSeenOnlyAfterEveryReaderIsDone(): void
+    {
+        $builds = new FakeEntryListPages();
+        $builds->writeDuringBuild($this->advanceFifteenSeconds(...));
+        $this->seedReadersWithAnOpenView(2);
+        $this->marks()->markContentChanged();
+
+        $cut = $this->buildRebuilder($builds)->rebuildDirty($this->clock->now()->modify('+30 seconds'));
+
+        self::assertSame(1, $cut->rebuiltUsers);
+        self::assertNotNull($this->marks()->findUnseenContentToken());
+
+        $this->buildRebuilder($builds)->rebuildDirty($this->noDeadline());
+
+        self::assertNull($this->marks()->findUnseenContentToken());
+    }
+
+    public function testAPassedDeadlineRebuildsNobodyAndDefersEveryone(): void
+    {
+        $builds = new FakeEntryListPages();
+        [$first, $second] = $this->seedReadersWithAnOpenView(2);
+        $this->marks()->markUsersDirty([$first, $second]);
+
+        $report = $this->buildRebuilder($builds)->rebuildDirty($this->clock->now());
+
+        self::assertSame(0, $report->rebuiltUsers);
+        self::assertSame(2, $report->deferredUsers);
+        self::assertSame([], $builds->queries);
+        self::assertSame([$first, $second], $this->marks()->takeDirtyUsers());
+    }
+
+    public function testAWriteDuringARebuildKeepsTheReaderDirty(): void
+    {
+        $builds = new FakeEntryListPages();
+        [$reader] = $this->seedReadersWithAnOpenView(1);
+        $builds->writeDuringBuild(function () use ($reader): void {
+            $this->marks()->markUserDirty($reader);
+        });
+        $this->marks()->markUserDirty($reader);
+
+        $this->buildRebuilder($builds)->rebuildDirty($this->noDeadline());
+
+        self::assertContains($reader, $this->marks()->takeDirtyUsers());
+    }
+
+    public function testADeletedReaderStillListedInTheCacheIsSkippedAndForgotten(): void
+    {
+        $builds = new FakeEntryListPages();
+        [$deleted, $kept] = $this->seedReadersWithAnOpenView(2);
+        $this->savePage($deleted, self::pageKey(EntryView::Unread));
+        $this->entityManager->remove($this->users()->getById($deleted));
+        $this->entityManager->flush();
+        $this->marks()->markUsersDirty([$deleted, $kept]);
+        $this->marks()->markContentChanged();
+
+        $report = $this->buildRebuilder($builds)->rebuildDirty($this->noDeadline());
+
+        self::assertSame([$kept, $kept], self::collectBuiltUserIds($builds));
+        self::assertSame(2, $report->rebuiltUsers);
+        self::assertSame([$kept], $this->opens()->findUsersWithOpens());
+        self::assertSame([], $this->opens()->findOpenedViewKeys($deleted));
+        self::assertNull($this->pages()->findPage($deleted, self::pageKey(EntryView::Unread)));
     }
 
     public function testMalformedOpenIsSkipped(): void
     {
         $builds = new FakeEntryListPages();
-        $this->opens()->recordOpen(self::USER_ID, 'not-a-view');
-        $this->opens()->recordOpen(self::USER_ID, self::view(EntryView::Unread)->toKey());
+        $userId = $this->user('contract-malformed@example.com')->requireId();
+        $this->opens()->recordOpen($userId, 'not-a-view');
+        $this->opens()->recordOpen($userId, self::view(EntryView::Unread)->toKey());
 
-        $this->buildRebuilder($builds)->rebuildUser(self::USER_ID);
+        $this->buildRebuilder($builds)->rebuildUser($userId);
 
         self::assertCount(2, $builds->queries);
     }
@@ -309,6 +390,41 @@ abstract class ListCacheContractTestCase extends DbTestCase
         self::assertTrue($this->pages()->savePage($userId, $pageKey, $page));
     }
 
+    /**
+     * @return list<int> the readers' ids, in the order they were seeded
+     */
+    private function seedReadersWithAnOpenView(int $count): array
+    {
+        $userIds = [];
+        foreach (range(1, $count) as $index) {
+            $userId = $this->user(\sprintf('contract-reader-%d@example.com', $index))->requireId();
+            $this->opens()->recordOpen($userId, self::view(EntryView::Unread)->toKey());
+            $userIds[] = $userId;
+        }
+        $this->recordSeedingSeen();
+
+        return $userIds;
+    }
+
+    /** Creating an account writes content the list cache watches. */
+    private function recordSeedingSeen(): void
+    {
+        $token = $this->marks()->findUnseenContentToken();
+        if ($token !== null) {
+            $this->marks()->recordContentSeen($token);
+        }
+    }
+
+    private function advanceFifteenSeconds(): void
+    {
+        $this->clock->modify('+15 seconds');
+    }
+
+    private function noDeadline(): \DateTimeImmutable
+    {
+        return $this->clock->now()->modify('+1 hour');
+    }
+
     private function buildRebuilder(FakeEntryListPages $builds): ListPageRebuilder
     {
         return new ListPageRebuilder(
@@ -317,7 +433,17 @@ abstract class ListCacheContractTestCase extends DbTestCase
             $this->marks(),
             $this->pages(),
             $this->entityManager,
+            $this->users(),
+            $this->clock,
         );
+    }
+
+    private function users(): UserRepository
+    {
+        $users = self::getContainer()->get(UserRepository::class);
+        self::assertInstanceOf(UserRepository::class, $users);
+
+        return $users;
     }
 
     private function pages(): ListPageStore
