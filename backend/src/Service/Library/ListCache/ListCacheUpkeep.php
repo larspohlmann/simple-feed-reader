@@ -21,16 +21,21 @@ final readonly class ListCacheUpkeep
     ) {
     }
 
-    /** @return int the changes pruned from the log */
-    public function prune(): int
+    /** @return int the changes pruned */
+    public function pruneChangeLog(): int
     {
-        $now = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'));
-        $prunedChanges = $this->userChanges->pruneOlderThan(
-            $now->modify(\sprintf('-%d seconds', UserChanges::RETENTION_SECONDS)),
-        );
-        $this->prunePoolOnceADay($now->getTimestamp());
+        $cutoff = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))
+            ->modify(\sprintf('-%d seconds', UserChanges::RETENTION_SECONDS));
 
-        return $prunedChanges;
+        return $this->userChanges->pruneOlderThan($cutoff);
+    }
+
+    public function prunePoolOnceADayBefore(\DateTimeImmutable $deadline): void
+    {
+        $now = $this->clock->now();
+        if ($now < $deadline) {
+            $this->prunePoolOnceADay($now->getTimestamp());
+        }
     }
 
     private function prunePoolOnceADay(int $now): void

@@ -16,6 +16,7 @@ use App\Service\Library\ListCache\ListCacheUpkeep;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\DbTestCase;
+use App\Tests\Support\ListCache\CountingPruneableAdapter;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
@@ -23,8 +24,6 @@ use App\Tests\Support\SeedsUsers;
 use Psr\Clock\ClockInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
-use Symfony\Component\Cache\PruneableInterface;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
@@ -54,9 +53,9 @@ final class ListCacheUpkeepTest extends DbTestCase
         $this->userChanges()->recordUnclassified($userId);
 
         $this->clock->modify('-1 hour +1 day +1 second');
-        $prunedFirst = $this->upkeep()->prune();
+        $prunedFirst = $this->upkeep()->pruneChangeLog();
         $this->clock->modify('+1 hour');
-        $prunedAnHourLater = $this->upkeep()->prune();
+        $prunedAnHourLater = $this->upkeep()->pruneChangeLog();
 
         self::assertSame([1, 1], [$prunedFirst, $prunedAnHourLater]);
         self::assertCount(1, $this->userChanges()->findSince($userId, 0)->changes);
@@ -71,7 +70,7 @@ final class ListCacheUpkeepTest extends DbTestCase
         $this->userChanges()->recordEntryStates($userId, [new RecordedEntryStateModel(5, true, null)]);
 
         $this->clock->modify('+15 days -2 seconds');
-        $this->upkeep()->prune();
+        $this->upkeep()->pruneChangeLog();
 
         self::assertCount(1, $this->userChanges()->findSince($userId, 0)->changes);
         self::assertSame(ListPageSource::CachePatched, $this->entryListPages()->buildPage($query)->source);
@@ -79,26 +78,29 @@ final class ListCacheUpkeepTest extends DbTestCase
 
     public function testThePoolIsPrunedOncePerDay(): void
     {
-        $pool = new class () extends ArrayAdapter implements PruneableInterface {
-            public int $prunes = 0;
-
-            public function prune(): bool
-            {
-                ++$this->prunes;
-
-                return true;
-            }
-        };
+        $pool = new CountingPruneableAdapter();
         $upkeep = $this->buildUpkeepOn($pool);
 
-        $upkeep->prune();
+        $upkeep->prunePoolOnceADayBefore($this->buildOpenDeadline());
         $this->clock->modify('+23 hours');
-        $upkeep->prune();
+        $upkeep->prunePoolOnceADayBefore($this->buildOpenDeadline());
         self::assertSame(1, $pool->prunes);
 
         $this->clock->modify('+1 hour');
-        $upkeep->prune();
+        $upkeep->prunePoolOnceADayBefore($this->buildOpenDeadline());
         self::assertSame(2, $pool->prunes);
+    }
+
+    public function testAPassedDeadlineLeavesThePoolPruneToTheNextRun(): void
+    {
+        $pool = new CountingPruneableAdapter();
+        $upkeep = $this->buildUpkeepOn($pool);
+
+        $upkeep->prunePoolOnceADayBefore($this->clock->now());
+        self::assertSame(0, $pool->prunes);
+
+        $upkeep->prunePoolOnceADayBefore($this->buildOpenDeadline());
+        self::assertSame(1, $pool->prunes);
     }
 
     public function testRedisIsNeverPruned(): void
@@ -106,7 +108,7 @@ final class ListCacheUpkeepTest extends DbTestCase
         $pool = $this->createMock(AdapterInterface::class);
         $pool->expects($this->never())->method($this->anything());
 
-        $this->buildUpkeepOn($pool)->prune();
+        $this->buildUpkeepOn($pool)->prunePoolOnceADayBefore($this->buildOpenDeadline());
     }
 
     private function buildUpkeepOn(AdapterInterface $adapter): ListCacheUpkeep
@@ -122,6 +124,11 @@ final class ListCacheUpkeepTest extends DbTestCase
         );
 
         return new ListCacheUpkeep($this->userChanges(), $pool, $this->keys(), $this->clock);
+    }
+
+    private function buildOpenDeadline(): \DateTimeImmutable
+    {
+        return $this->clock->now()->modify('+1 minute');
     }
 
     private function upkeep(): ListCacheUpkeep

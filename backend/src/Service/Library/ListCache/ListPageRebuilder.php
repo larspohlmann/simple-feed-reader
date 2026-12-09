@@ -40,13 +40,12 @@ final readonly class ListPageRebuilder
         }
 
         foreach ($userIds as $index => $userId) {
-            if ($this->clock->now() >= $deadline) {
+            if (!$this->rebuildUserBefore($userId, $deadline)) {
                 $deferred = \array_slice($userIds, $index);
                 $this->marks->markUsersDirty($deferred);
 
                 return new ListPagesRebuildReportModel($index, \count($deferred));
             }
-            $this->rebuildUser($userId);
         }
         if ($token !== null) {
             $this->marks->recordContentSeen($token);
@@ -71,20 +70,43 @@ final readonly class ListPageRebuilder
 
     public function rebuildUser(int $userId): void
     {
+        foreach ($this->findOpenedViews($userId) as $view) {
+            $this->rebuildView($userId, $view);
+        }
+        $this->entityManager->clear();
+    }
+
+    /** @return bool false when the deadline cut the reader short */
+    private function rebuildUserBefore(int $userId, \DateTimeImmutable $deadline): bool
+    {
+        foreach ($this->findOpenedViews($userId) as $view) {
+            if ($this->clock->now() >= $deadline) {
+                $this->entityManager->clear();
+
+                return false;
+            }
+            $this->rebuildView($userId, $view);
+        }
+        $this->entityManager->clear();
+
+        return true;
+    }
+
+    /**
+     * @return list<ListViewModel>
+     */
+    private function findOpenedViews(int $userId): array
+    {
         // Opens live in the cache, so a deleted account can still be listed there.
         if (!$this->users->hasUserWithId($userId)) {
             $this->opens->forgetUser($userId);
 
-            return;
+            return [];
         }
 
-        foreach ($this->opens->findOpenedViewKeys($userId) as $viewKey) {
-            $view = ListViewModel::tryFromKey($viewKey);
-            if ($view !== null) {
-                $this->rebuildView($userId, $view);
-            }
-        }
-        $this->entityManager->clear();
+        $views = array_map(ListViewModel::tryFromKey(...), $this->opens->findOpenedViewKeys($userId));
+
+        return array_values(array_filter($views, static fn (?ListViewModel $view): bool => $view !== null));
     }
 
     private function rebuildView(int $userId, ListViewModel $view): void

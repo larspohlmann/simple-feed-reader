@@ -281,6 +281,22 @@ abstract class ListCacheContractTestCase extends DbTestCase
         self::assertSame([$third], $this->marks()->takeDirtyUsers());
     }
 
+    public function testABudgetStopsBetweenViewsAndKeepsTheCutReaderDirty(): void
+    {
+        $builds = new FakeEntryListPages();
+        $builds->writeDuringBuild($this->advanceFifteenSeconds(...));
+        [$reader] = $this->seedReadersWithAnOpenView(1);
+        $this->opens()->recordOpen($reader, self::view(EntryView::All)->toKey());
+        $this->marks()->markUserDirty($reader);
+
+        $report = $this->buildRebuilder($builds)->rebuildDirty($this->clock->now()->modify('+20 seconds'));
+
+        self::assertSame(0, $report->rebuiltUsers);
+        self::assertSame(1, $report->deferredUsers);
+        self::assertCount(2, $builds->queries);
+        self::assertSame([$reader], $this->marks()->takeDirtyUsers());
+    }
+
     public function testAContentChangeIsSeenOnlyAfterEveryReaderIsDone(): void
     {
         $builds = new FakeEntryListPages();

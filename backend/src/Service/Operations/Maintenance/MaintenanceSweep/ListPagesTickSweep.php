@@ -21,8 +21,9 @@ final readonly class ListPagesTickSweep implements MaintenanceSweepInterface
 
     public function run(\DateTimeImmutable $deadline): ListPagesSweepReportModel
     {
-        $prunedChanges = $this->upkeep->prune();
+        $prunedChanges = $this->upkeep->pruneChangeLog();
         $rebuild = $this->rebuilder->rebuildDirty($deadline);
+        $this->upkeep->prunePoolOnceADayBefore($deadline);
 
         return new ListPagesSweepReportModel($rebuild->rebuiltUsers, $rebuild->deferredUsers, $prunedChanges);
     }

@@ -22,9 +22,9 @@ final readonly class RebuildListPagesHandler
 
     public function __invoke(RebuildListPages $message): void
     {
-        $this->upkeep->prune();
-        $this->rebuilder->rebuildDirty(
-            $this->clock->now()->modify(\sprintf('+%d seconds', ListPageRebuilder::WORKER_BUDGET_SECONDS)),
-        );
+        $deadline = $this->clock->now()->modify(\sprintf('+%d seconds', ListPageRebuilder::WORKER_BUDGET_SECONDS));
+        $this->upkeep->pruneChangeLog();
+        $this->rebuilder->rebuildDirty($deadline);
+        $this->upkeep->prunePoolOnceADayBefore($deadline);
     }
 }
