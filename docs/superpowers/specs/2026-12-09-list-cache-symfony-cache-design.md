@@ -50,6 +50,23 @@ Today the list cache is ~830 lines written against `\Redis`, so it runs only whe
    - Every mark-read would also have to rewrite all of the reader's pages.
 3. **Symfony cache pools for pages and bookkeeping, plus a general database log of reader changes, `user_change` (chosen).** Its auto-increment id is an atomic, ordered version shared by every host, and read-state changes are applied when a page is read. The log records what changed, not what a cache should do, so later caches can use it too.
 
+## Framework check
+
+**Installed:**
+- `symfony/cache` 8.1 is the core of this design: `FilesystemAdapter` and `RedisAdapter` pools, and `prune()` (`PruneableInterface`) for the daily filesystem cleanup, so no cleanup of our own.
+- `DoctrineDbalAdapter` (in `symfony/cache`, on the installed `doctrine/dbal`) is **open for Lars**. It is a third store for `listCacheStore`, or a replacement for Filesystem on Strato. It keeps pool items in a database table that every Strato host reads consistently, which removes the late-file and append hazards of the network storage. Its table joins the schema through `DoctrineDbalCacheAdapterSchemaListener`, so a migration creates it on MySQL and SQLite. The cost is a blob read per cache hit and a write per rebuild on Strato's database. `user_change` stays either way: it is the compare-and-set the cache API lacks, and it makes patching on read possible.
+- `TagAwareAdapter` (`invalidateTags()`) does not fit. It evicts, a mark-read has to patch, and its tag versions are the per-user tokens rejected in approach 2.
+- `get($key, $callback)` and probabilistic early expiration are ruled out: its stampede lock goes through `LockRegistry`'s `flock` (anti-goals).
+- `symfony/lock` is not needed: every save is safe in any order, so nothing takes a lock.
+- `symfony/messenger` and `symfony/scheduler` already run `RebuildListPages` through `WorkerSchedule`; that stays.
+- `symfony/uid` supplies the random `content` token. `symfony/clock` supplies the times.
+- HTTP validation (`Response::setEtag()` and `isNotModified()` in `http-foundation`) is complementary and not this issue. An ETag built from the stamp, the content token and the release would let a client that already has the page get a 304 without a build. The iOS client's `URLCache` honours it too.
+
+**Not installed:**
+- `FOSHttpCacheBundle` was checked. It invalidates reverse proxies, and neither Strato nor ganesh has one.
+- APCu (`ApcuAdapter`) does not fit. Its memory is per host and per process pool, and Strato serves from several hosts.
+- No other bundle covers a per-reader page cache with patching on read.
+
 ## Design
 
 ### Store selection
