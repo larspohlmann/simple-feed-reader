@@ -18,12 +18,13 @@ An admin picks the store in the instance settings: **Off**, **Files** (a Symfony
 offered only when `REDIS_URL` is set; a stored store that is not offered counts as Off. Changing the store clears
 the one that was in use (`ListCacheSwitched`), so the new store starts cold and warms as readers open views.
 
-A store that fails is marked down for the rest of the process, so a dead Redis costs one timeout per process, and
-lists come from the database.
+A store that fails is marked down until the pool is reset, and lists come from the database. A dead Redis so
+costs one timeout per request on PHP-FPM, and one per message in the worker, which resets the pool
+(`ResetInterface`) after every message.
 
 ## Item layout
 
-Every item name starts with `list-cache.` (`list-cache<TEST_TOKEN>.` in the test env).
+Every item name starts with `list-cache.` (`list-cache-test<TEST_TOKEN>.` in the test env).
 
 | Item | Holds |
 |---|---|
@@ -45,6 +46,7 @@ A view's pages are found by recomputing their names from the opens, so nothing s
 The `user_change` table is a per-reader log. A request that writes the caller's state appends to it
 (`ListCacheInvalidationListener` through `ReaderWrites`): a single or batch read-state change records the entries'
 `isHidden`/`isViewed`; any other successful write records one unclassified change and marks the reader dirty.
+The first open of a view marks the reader dirty too.
 
 A fill reads the reader's latest change id, the stamp, before it builds, and stores it with the page. A read
 fetches the changes after the stamp, in id order:
@@ -52,25 +54,27 @@ fetches the changes after the stamp, in id order:
 - none: the page is served as stored (`cache`);
 - only read-state changes: the page is patched with the latest flags per entry and served (`cache-patched`),
   hiding rows that became read in an unread view;
-- anything else, a page that fails to parse, or an unread view that gains an entry not on the page: a miss, and the
-  request fills the page from the database.
+- anything else, a read-state change whose state does not read back, a page that fails to parse, or an unread
+  view that gains an entry not on the page: a miss, and the request fills the page from the database.
 
 Every save is safe in any order, because a page is correct as of its stamp and a read applies all that came after.
 A fill that started before a write, or a rebuild that finishes late, can only store an older stamp.
 
 Content written to a table a page reads (`ListContentWrites::WATCHED_TABLES`, observed by a DBAL middleware) sets
-a new `content` token. The next rebuild marks every reader with opens dirty, and records the token as seen only
-after the run completes, so a write landing during the run is picked up by the next one.
+a new `content` token. The next rebuild rebuilds every reader with opens in that same run, and records the token
+as seen only after the run completes, so a write landing during the run is picked up by the next one.
 
 `user_change` rows are pruned at 16 days (`UserChanges::RETENTION_SECONDS`), a day beyond the 15-day page
-lifetime, so every stored page's stamp still has its changes. The filesystem pool is pruned once a day.
+lifetime, so every stored page's stamp still has its changes. The filesystem pool is pruned once a day, after the
+rebuild and only when its deadline has not passed; otherwise the next run prunes it.
 
 ## Rebuilding
 
-- **Worker:** `RebuildListPages` runs every minute, prunes, then rebuilds the dirty readers within a 50 s budget.
-  A reader the budget did not reach stays dirty.
+- **Worker:** `RebuildListPages` runs every minute, prunes `user_change`, then rebuilds the dirty readers within a
+  50 s budget. The budget is checked before every view, so a reader it cut short, and every reader it did not
+  reach, stays dirty for the next run.
 - **Strato:** the `listPages` sweep runs last in the maintenance tick, because the sweeps before it write what the
-  pages show, and uses the tick's deadline.
+  pages show, and checks the tick's deadline the same way.
 - **After a refresh:** a manual refresh whose last slice completes rebuilds that reader's opened views after the
   response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). Elsewhere, and for slices that
   leave feeds due, it only marks the reader dirty.
@@ -81,8 +85,9 @@ Deleting an account drops the reader's opens and pages.
 ## Cost
 
 A hit costs one indexed `user_change` read (`idx_user_change_user`); a fill costs one for the stamp. Recording an
-open rewrites the reader's opens and the `users` item at most hourly per view, since a repeat inside the hour
-changes nothing. With N dirty readers a tick rebuilds as many as the 50 s budget allows.
+open rewrites the reader's opens at most hourly per view, and the `users` item at most hourly per reader, since a
+repeat inside the hour changes nothing. A rebuild of N dirty readers costs two builds per opened view and stops at
+its deadline: 50 s in the worker, the tick's own deadline on Strato.
 
 ## Clearing and warming
 
@@ -93,5 +98,5 @@ row's JSON serves no old shape. A failed warm only warns.
 
 ## Turning it off
 
-Set the store to Off. Every list is built from the database, the worker and the warm command do nothing, and
-writes still record `user_change` rows, which the tick prunes. Switching stores clears the old one.
+Set the store to Off. Every list is built from the database, and the rebuild and the warm do nothing. Writes still
+record `user_change` rows, and the worker and the tick still prune them. Switching stores clears the old one.
