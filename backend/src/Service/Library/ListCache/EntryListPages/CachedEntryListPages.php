@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Service\Library\ListCache\EntryListPages;
 
+use App\Enum\UserChangeKind;
 use App\Repository\EntryQuery;
+use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\ListCache\ListCacheMarks;
 use App\Service\Library\ListCache\ListOpens;
+use App\Service\Library\ListCache\ListPageFiller;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ListPageModel;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\ListCache\Model\ListViewModel;
+use App\Service\Library\ListCache\Model\StoredListPageModel;
+use App\Service\Library\ListCache\Support\ListPagePatch;
 
 final readonly class CachedEntryListPages implements EntryListPagesInterface
 {
@@ -19,6 +24,8 @@ final readonly class CachedEntryListPages implements EntryListPagesInterface
         private ListPageStore $pages,
         private ListOpens $opens,
         private ListCacheMarks $marks,
+        private UserChanges $userChanges,
+        private ListPageFiller $filler,
     ) {
     }
 
@@ -37,31 +44,25 @@ final readonly class CachedEntryListPages implements EntryListPagesInterface
         }
 
         $pageKey = $view->formatPageKey($query->order);
-        $cachedPage = $this->pages->findPage($query->userId, $pageKey);
-        if ($cachedPage !== null) {
-            return new ListPageModel($cachedPage, ListPageSource::Cache, $pageKey);
-        }
+        $page = $this->pages->findPage($query->userId, $pageKey);
+        $current = $page === null ? null : $this->findCurrentPage($query->userId, $page, $view);
 
-        return $this->fillPage($query, $pageKey);
+        return $current ?? $this->filler->fillPage($query, $pageKey);
     }
 
-    private function fillPage(EntryQuery $query, string $pageKey): ListPageModel
+    private function findCurrentPage(int $userId, StoredListPageModel $page, ListViewModel $view): ?ListPageModel
     {
-        // Read before the build, so a write landing during it makes the save a no-op.
-        $generation = $this->pages->readGeneration($query->userId);
-        $pageJson = $this->inner->buildPage($query)->json;
-        $isSaved = $this->pages->savePageIfGeneration($query->userId, $pageKey, $pageJson, $generation);
-
-        return new ListPageModel($pageJson, $this->resolveFillSource($isSaved));
-    }
-
-    private function resolveFillSource(bool $isSaved): ListPageSource
-    {
-        if ($isSaved) {
-            return ListPageSource::DatabaseCached;
+        $log = $this->userChanges->findSince($userId, $page->stamp);
+        if ($log->isEmpty()) {
+            return new ListPageModel($page->json, ListPageSource::Cache, $page->toTimes());
+        }
+        if (!$log->hasOnly(UserChangeKind::EntryState)) {
+            return null;
         }
 
-        return $this->pages->isAvailable() ? ListPageSource::DatabaseNotStored : ListPageSource::DatabaseCacheOff;
+        $patched = ListPagePatch::withReadStates($page->json, $log->collectEntryStates(), $view->isUnreadView());
+
+        return $patched === null ? null : new ListPageModel($patched, ListPageSource::CachePatched, $page->toTimes());
     }
 
     private function buildFromDatabase(EntryQuery $query, ListPageSource $source): ListPageModel

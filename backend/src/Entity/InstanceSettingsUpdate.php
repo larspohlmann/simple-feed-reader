@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\DebugAudience;
+use App\Enum\ListCacheStore;
 
 /** The whole instance-setting row, written at once. */
 final readonly class InstanceSettingsUpdate
@@ -17,7 +18,7 @@ final readonly class InstanceSettingsUpdate
         public ?string $passkeyRpName,
         // Matches InstanceSetting's column default: a test that needs working passkeys must pass true.
         public bool $passkeySignInEnabled = false,
-        public bool $listCacheEnabled = true,
+        public ListCacheStore $listCacheStore = ListCacheStore::Redis,
         public DebugAudience $debugAudience = DebugAudience::Off,
     ) {
     }

@@ -68,7 +68,7 @@ final class AdminSettingsControllerTest extends ApiTestCase
             'passkeyRpId' => null,
             'passkeyRpName' => null,
             'passkeySignInEnabled' => false,
-            'listCacheEnabled' => true,
+            'listCacheStore' => 'redis',
             'debugInformation' => 'off',
             ...$changes,
         ];
@@ -99,6 +99,14 @@ final class AdminSettingsControllerTest extends ApiTestCase
         return '' !== trim((string) getenv('REDIS_URL'));
     }
 
+    /**
+     * @return list<string>
+     */
+    private static function offeredListCacheStores(): array
+    {
+        return self::isRedisConfigured() ? ['off', 'filesystem', 'redis'] : ['off', 'filesystem'];
+    }
+
     public function testGetReturnsCurrentSettingsForAnAdmin(): void
     {
         $client = $this->adminClient();
@@ -119,8 +127,8 @@ final class AdminSettingsControllerTest extends ApiTestCase
                 'passkeyRpIdEffective' => 'localhost',
                 // Off by default: a fresh install hides passkey sign-in until an admin opts in.
                 'passkeySignInEnabled' => false,
-                'listCacheEnabled' => true,
-                'listCacheAvailable' => self::isRedisConfigured(),
+                'listCacheStore' => 'redis',
+                'listCacheStoresOffered' => self::offeredListCacheStores(),
                 'debugInformation' => 'off',
             ],
             $this->payload($client),
@@ -145,8 +153,8 @@ final class AdminSettingsControllerTest extends ApiTestCase
                 'passkeyRpName' => null,
                 'passkeyRpIdEffective' => 'localhost',
                 'passkeySignInEnabled' => false,
-                'listCacheEnabled' => true,
-                'listCacheAvailable' => self::isRedisConfigured(),
+                'listCacheStore' => 'redis',
+                'listCacheStoresOffered' => self::offeredListCacheStores(),
                 'debugInformation' => 'off',
             ],
             $this->payload($client),
@@ -166,8 +174,8 @@ final class AdminSettingsControllerTest extends ApiTestCase
                 'passkeyRpName' => null,
                 'passkeyRpIdEffective' => 'localhost',
                 'passkeySignInEnabled' => false,
-                'listCacheEnabled' => true,
-                'listCacheAvailable' => self::isRedisConfigured(),
+                'listCacheStore' => 'redis',
+                'listCacheStoresOffered' => self::offeredListCacheStores(),
                 'debugInformation' => 'off',
             ],
             $this->payload($client),
@@ -258,7 +266,7 @@ final class AdminSettingsControllerTest extends ApiTestCase
         yield 'passkeyRpId' => ['passkeyRpId'];
         yield 'passkeyRpName' => ['passkeyRpName'];
         yield 'passkeySignInEnabled' => ['passkeySignInEnabled'];
-        yield 'listCacheEnabled' => ['listCacheEnabled'];
+        yield 'listCacheStore' => ['listCacheStore'];
         yield 'debugInformation' => ['debugInformation'];
     }
 
@@ -454,15 +462,40 @@ final class AdminSettingsControllerTest extends ApiTestCase
         self::assertSame('example.test', $this->payload($client)['passkeyRpIdEffective']);
     }
 
-    public function testTurningTheListCacheOffIsStored(): void
+    public function testChoosingAListCacheStoreIsStored(): void
     {
         $client = $this->adminClient();
 
-        $client->jsonRequest('PUT', self::SETTINGS, $this->settingsBody(['listCacheEnabled' => false]));
+        $client->jsonRequest('PUT', self::SETTINGS, $this->settingsBody(['listCacheStore' => 'filesystem']));
         self::assertResponseIsSuccessful();
 
         $client->request('GET', self::SETTINGS);
-        self::assertFalse($this->payload($client)['listCacheEnabled']);
+        self::assertSame('filesystem', $this->payload($client)['listCacheStore']);
+    }
+
+    public function testAnUnknownListCacheStoreIsRejected(): void
+    {
+        $client = $this->adminClient();
+
+        $client->jsonRequest('PUT', self::SETTINGS, $this->settingsBody(['listCacheStore' => 'memcached']));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    public function testTheSettingsPayloadKeepsTheStoredStoreAndListsTheOffered(): void
+    {
+        $client = $this->adminClient();
+        $client->jsonRequest('PUT', self::SETTINGS, $this->settingsBody(['listCacheStore' => 'redis']));
+        self::assertResponseIsSuccessful();
+
+        $client->request('GET', self::SETTINGS);
+
+        $payload = $this->payload($client);
+        self::assertSame('redis', $payload['listCacheStore']);
+        self::assertSame(self::offeredListCacheStores(), $payload['listCacheStoresOffered']);
+        if (self::isRedisConfigured()) {
+            self::assertSame('redis', end($payload['listCacheStoresOffered']));
+        }
     }
 
     public function testDebugInformationDefaultsToOffAndRoundTrips(): void

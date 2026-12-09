@@ -54,7 +54,8 @@ final class ListViewModelTest extends TestCase
         $view = ListViewModel::fromQuery($query);
         self::assertNotNull($view);
 
-        $restored = ListViewModel::fromKey($view->toKey());
+        $restored = ListViewModel::tryFromKey($view->toKey());
+        self::assertNotNull($restored);
         self::assertEquals($view, $restored);
 
         $rebuilt = $restored->toQuery(5, ListOrder::OldestFirst);
@@ -70,7 +71,7 @@ final class ListViewModelTest extends TestCase
     }
 
     #[DataProvider('everyScope')]
-    public function testRoundTripsThroughThePageKey(EntryQuery $query): void
+    public function testThePageKeyIsTheViewKeyAndTheOrder(EntryQuery $query): void
     {
         $view = ListViewModel::fromQuery($query);
         self::assertNotNull($view);
@@ -78,7 +79,6 @@ final class ListViewModelTest extends TestCase
         $pageKey = $view->formatPageKey(ListOrder::OldestFirst);
 
         self::assertSame($view->toKey() . '|asc', $pageKey);
-        self::assertEquals($view, ListViewModel::fromPageKey($pageKey));
     }
 
     public function testRefusesUncacheableQueries(): void
@@ -115,14 +115,6 @@ final class ListViewModelTest extends TestCase
     }
 
     #[DataProvider('malformedKeys')]
-    public function testRefusesAMalformedKey(string $key): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        ListViewModel::fromKey($key);
-    }
-
-    #[DataProvider('malformedKeys')]
     public function testTriesAMalformedKeyAsNull(string $key): void
     {
         self::assertNull(ListViewModel::tryFromKey($key));
@@ -140,12 +132,5 @@ final class ListViewModelTest extends TestCase
         yield 'unknown group' => ['v=all;s=;t=;g=zzz;n='];
         yield 'unknown network' => ['v=all;s=;t=;g=;n=gopher'];
         yield 'unknown feed kind' => ['v=all;s=;t=;g=;n=bluesky:zzz'];
-    }
-
-    public function testRefusesAPageKeyWithoutAValidOrder(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        ListViewModel::fromPageKey('v=all;s=;t=;g=;n=');
     }
 }

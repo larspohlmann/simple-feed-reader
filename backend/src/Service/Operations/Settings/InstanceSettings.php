@@ -7,6 +7,7 @@ namespace App\Service\Operations\Settings;
 use App\Entity\InstanceSetting;
 use App\Entity\InstanceSettingsUpdate;
 use App\Enum\DebugAudience;
+use App\Enum\ListCacheStore;
 use App\Event\ListCacheSwitched;
 use App\Repository\InstanceSettingRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -58,9 +59,9 @@ final class InstanceSettings implements ResetInterface
         return $this->settings()->passkeySignInEnabled();
     }
 
-    public function listCacheEnabled(): bool
+    public function listCacheStore(): ListCacheStore
     {
-        return $this->settings()->listCacheEnabled();
+        return $this->settings()->listCacheStore();
     }
 
     public function debugAudience(): DebugAudience
@@ -77,13 +78,13 @@ final class InstanceSettings implements ResetInterface
             $this->entityManager->persist($setting);
         }
 
-        $wasListCacheEnabled = $setting->listCacheEnabled();
+        $previousStore = $setting->listCacheStore();
         $setting->apply($update);
         $this->entityManager->flush();
         $this->memoisedSettings = null;
 
-        if ($wasListCacheEnabled !== $setting->listCacheEnabled()) {
-            $this->events->dispatch(new ListCacheSwitched());
+        if ($previousStore !== $setting->listCacheStore()) {
+            $this->events->dispatch(new ListCacheSwitched($previousStore));
         }
     }
 

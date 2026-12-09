@@ -61,6 +61,13 @@ services:
     App\Service\Foundation\Process\ShellCommandRunner\ShellCommandRunnerInterface:
         alias: App\Tests\Support\NullShellCommandRunner
 
+    # The CLI has no fastcgi_finish_request(); tests choose whether a response leaves before kernel.terminate.
+    # Public: tests flip it, and its one consumer would otherwise inline it away.
+    App\Tests\Support\StubEarlyResponse:
+        public: true
+    App\Service\Foundation\Process\EarlyResponse\EarlyResponseInterface:
+        alias: App\Tests\Support\StubEarlyResponse
+
     # Public: nothing here takes it, as StubChatClient replaces its one consumer, OpenAiCompatibleChatClient.
     App\Service\Curation\Recommendation\Run\ProviderCallHeartbeat\ProviderCallHeartbeatInterface:
         alias: App\Service\Curation\Recommendation\Run\ProviderCallHeartbeat\CompositeProviderCallHeartbeat
@@ -113,3 +120,8 @@ services:
         autowire: true
         arguments:
             $inner: '@App\Tests\Support\ListCache\CountingEntryListPages'
+
+    App\Service\Library\ListCache\ListPageFiller:
+        autowire: true
+        arguments:
+            $pages: '@App\Tests\Support\ListCache\CountingEntryListPages'

@@ -751,8 +751,13 @@
       "publicBaseUrlHint": "The address used to build links in outgoing email. Set this to the URL that works from outside — a phone off the network, another machine — not the local serving address. Leave empty to use the deploy default.",
       "passkeySignInEnabled": "Allow passkey sign-in",
       "passkeySignInEnabledHint": "Lets people sign in with a passkey instead of a password. Off by default — turn it on once the domain below is right.",
-      "listCacheEnabled": "Cache list views in Redis (experimental)",
-      "listCacheEnabledHint": "Keeps each reader's first list pages in Redis so lists open faster. Experimental: turn it off if lists look out of date. Turning it off clears the cache.",
+      "listCacheStore": "Cache list views (experimental)",
+      "listCacheStoreHint": "Keeps each reader's first list pages ready so lists open faster. Experimental: turn it off if lists look out of date. Changing it clears the cache.",
+      "listCacheStores": {
+        "off": "Off",
+        "filesystem": "Files",
+        "redis": "Redis"
+      },
       "debugInformation": "Show debug information",
       "debugInformationHint": "Opens every list with a line saying whether it came from the cache or the database, with its timings.",
       "debugAudience": {
@@ -1667,6 +1672,7 @@
     "forYouGeneratedAt": "Generated {{ago}}",
     "listSource": {
       "cache": "cache · built {{built}} · last written {{written}}",
+      "cachePatched": "cache · patched · built {{built}} · last written {{written}}",
       "databaseCached": "database · cached now",
       "databaseNotStored": "database · not cached this time",
       "databaseUncached": "database · this list isn't cached",

@@ -74,20 +74,19 @@
         />
       </app-settings-row>
 
-      @if (listCacheAvailable()) {
-        <app-settings-row
-          [title]="'settings.instance.listCacheEnabled' | transloco"
-          [description]="'settings.instance.listCacheEnabledHint' | transloco"
-          labelFor="list-cache-enabled-toggle"
-        >
-          <app-toggle
-            inputId="list-cache-enabled-toggle"
-            [checked]="listCacheEnabled()"
-            [label]="'settings.instance.listCacheEnabled' | transloco"
-            (toggled)="toggleListCache()"
-          />
-        </app-settings-row>
-      }
+      <app-settings-row
+        [title]="'settings.instance.listCacheStore' | transloco"
+        [description]="'settings.instance.listCacheStoreHint' | transloco"
+        [stackable]="true"
+      >
+        <app-segmented-choice
+          [options]="listCacheStoresOffered()"
+          [selected]="shownListCacheStore()"
+          ariaLabelKey="settings.instance.listCacheStore"
+          labelPrefix="settings.instance.listCacheStores."
+          (pick)="pickListCacheStore($event)"
+        />
+      </app-settings-row>
 
       <app-settings-row
         [title]="'settings.instance.debugInformation' | transloco"

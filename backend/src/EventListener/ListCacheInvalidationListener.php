@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\EventListener;
 
 use App\Entity\User;
+use App\Service\Foundation\Process\EarlyResponse\EarlyResponseInterface;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
-use App\Service\Library\ListCache\ListPageInvalidator;
-use App\Service\Library\ListCache\Model\ReadStateModel;
+use App\Service\Library\ListCache\ReaderWrites;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\Request;
@@ -27,6 +28,8 @@ final readonly class ListCacheInvalidationListener
         'api_client_errors',
         // Writes shared content, not the caller's state; the content-change flag rebuilds the page within a minute.
         'api_entries_complete',
+        // The account is gone; ListCacheAccountRemovalListener forgets the reader when the entity is removed.
+        'api_me_delete',
     ];
 
     public const string WRITING_USER_ID = '_list_cache_writing_user_id';
@@ -39,12 +42,12 @@ final readonly class ListCacheInvalidationListener
     private const array READ_STATE_FIELDS = ['isHidden', 'isViewed'];
 
     public function __construct(
-        private ListPageInvalidator $invalidator,
+        private ReaderWrites $readerWrites,
         private TokenStorageInterface $tokens,
+        private EarlyResponseInterface $earlyResponse,
     ) {
     }
 
-    // Read before the controller runs: deleting the account nulls the entity's id by the time the response leaves.
     #[AsEventListener(event: KernelEvents::REQUEST)]
     public function onRequest(RequestEvent $event): void
     {
@@ -75,17 +78,9 @@ final readonly class ListCacheInvalidationListener
         }
 
         match ($route) {
-            'api_me_delete' => $this->invalidator->forgetUser($userId),
-            'api_admin_users_delete' => $this->forgetDeletedUser($userId, $request->attributes->getInt('id')),
             'api_refresh' => $this->settleRefreshSlice($userId, $request, $event->getResponse()),
-            default => $this->invalidateOwnPages($userId, $route, $event),
+            default => $this->recordOwnWrite($userId, $route, $event),
         };
-    }
-
-    private function forgetDeletedUser(int $adminId, int $deletedUserId): void
-    {
-        $this->invalidator->forgetUser($deletedUserId);
-        $this->invalidator->evictUser($adminId);
     }
 
     // Runs once PHP-FPM has sent the response, so the refresh answers at once and the rebuild has its own time limit.
@@ -97,7 +92,7 @@ final readonly class ListCacheInvalidationListener
             return;
         }
         self::extendTimeLimit();
-        $this->invalidator->rebuildUser($userId);
+        $this->readerWrites->rebuildUser($userId);
     }
 
     // Never sets a limit where none applies, as in the CLI: set_time_limit() would impose one on the whole process.
@@ -111,15 +106,16 @@ final readonly class ListCacheInvalidationListener
     /** A slice that leaves feeds due changes nothing on screen yet; the one that completes the run warms the pages. */
     private function settleRefreshSlice(int $userId, Request $request, Response $response): void
     {
-        if ((self::parseResponseBody($response)['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED) {
+        $isCompleted = (self::parseResponseBody($response)['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED;
+        if ($isCompleted && $this->earlyResponse->allowsWorkAfterResponse()) {
             $request->attributes->set(self::REBUILD_AFTER_RESPONSE, $userId);
 
             return;
         }
-        $this->invalidator->deferRebuild($userId);
+        $this->readerWrites->deferRebuild($userId);
     }
 
-    private function invalidateOwnPages(int $userId, string $route, ResponseEvent $event): void
+    private function recordOwnWrite(int $userId, string $route, ResponseEvent $event): void
     {
         $states = match ($route) {
             'api_entries_state' => self::parseEntryState($event->getRequest(), $event->getResponse()),
@@ -127,12 +123,12 @@ final readonly class ListCacheInvalidationListener
             default => null,
         };
         if ($states === null) {
-            $this->invalidator->evictUser($userId);
+            $this->readerWrites->recordOtherWrite($userId);
 
             return;
         }
 
-        $this->invalidator->patchReadStates($userId, $states);
+        $this->readerWrites->recordReadStates($userId, $states);
     }
 
     private static function isApiWrite(Request $request): bool
@@ -142,7 +138,7 @@ final readonly class ListCacheInvalidationListener
     }
 
     /**
-     * @return array<int, ReadStateModel>|null null when the change reaches beyond read state, or a body is not one
+     * @return list<RecordedEntryStateModel>|null null when the change reaches beyond read state, or a body is not one
      */
     private static function parseEntryState(Request $request, Response $response): ?array
     {
@@ -159,12 +155,12 @@ final readonly class ListCacheInvalidationListener
             && ($state['isDeleted'] ?? null) === false;
 
         return $isReadStateAnswer
-            ? [$state['entryId'] => new ReadStateModel($state['isHidden'], $state['isViewed'])]
+            ? [new RecordedEntryStateModel($state['entryId'], $state['isHidden'], $state['isViewed'])]
             : null;
     }
 
     /**
-     * @return array<int, ReadStateModel>|null
+     * @return list<RecordedEntryStateModel>|null
      */
     private static function parseBatchMarkRead(Request $request): ?array
     {
@@ -178,7 +174,7 @@ final readonly class ListCacheInvalidationListener
             if (!\is_int($id)) {
                 return null;
             }
-            $states[$id] = new ReadStateModel(true, null);
+            $states[] = new RecordedEntryStateModel($id, true, null);
         }
 
         return $states;

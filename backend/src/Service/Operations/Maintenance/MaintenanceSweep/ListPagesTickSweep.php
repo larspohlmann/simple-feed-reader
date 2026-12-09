@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Operations\Maintenance\MaintenanceSweep;
+
+use App\Service\Library\ListCache\ListCacheUpkeep;
+use App\Service\Operations\Maintenance\Model\ListPagesSweepReportModel;
+use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+
+/** Last, because the sweeps before it write the tables the list pages show. */
+#[AsTaggedItem(index: 'listPages', priority: 1)]
+final readonly class ListPagesTickSweep implements MaintenanceSweepInterface
+{
+    public function __construct(
+        private ListCacheUpkeep $upkeep,
+    ) {
+    }
+
+    public function run(\DateTimeImmutable $deadline): ListPagesSweepReportModel
+    {
+        $tick = $this->upkeep->runTick($deadline);
+
+        return new ListPagesSweepReportModel(
+            $tick->rebuild->rebuiltUsers,
+            $tick->rebuild->deferredUsers,
+            $tick->prunedChanges,
+        );
+    }
+
+    public function idleReport(): ListPagesSweepReportModel
+    {
+        return ListPagesSweepReportModel::none();
+    }
+}

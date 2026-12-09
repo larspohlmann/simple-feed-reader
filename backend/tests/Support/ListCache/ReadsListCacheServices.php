@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Support\ListCache;
 
+use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\ListCache\ListCacheMarks;
+use App\Service\Library\ListCache\ListCachePool;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageStore;
 
@@ -32,5 +34,21 @@ trait ReadsListCacheServices
         self::assertInstanceOf(ListPageStore::class, $store);
 
         return $store;
+    }
+
+    private function pool(): ListCachePool
+    {
+        $pool = self::getContainer()->get(ListCachePool::class);
+        self::assertInstanceOf(ListCachePool::class, $pool);
+
+        return $pool;
+    }
+
+    private function userChanges(): UserChanges
+    {
+        $userChanges = self::getContainer()->get(UserChanges::class);
+        self::assertInstanceOf(UserChanges::class, $userChanges);
+
+        return $userChanges;
     }
 }

@@ -258,6 +258,7 @@ These rows belong to your account. A backup drops each of them completely.
 | `TrendingStoryFollow` | The Trending stories you follow. A story's id does not survive a restore, which groups Trending again from the restored articles, so the file leaves your follows out and you follow a story again after a restore. |
 | `TrendingStoryHide` | The Trending stories you hid. A story's id does not survive a restore, which groups Trending again from the restored articles, so the file leaves your hides out and a story you hid may show again after a restore. |
 | `MutedEntry` | Which articles a muted term hides. A derived row: a restore matches every restored term again, so it carries none. |
+| `UserChange` | A per-reader log of recent changes, which the caches read to stay fresh (#2808). The caches rebuild from scratch, so a restore never needs it. |
 
 Your "For you" **settings** and **results** are both dropped. A restore leaves
 the settings at their defaults; set them again once, and run the engine.

@@ -9,6 +9,6 @@ final readonly class ListCacheTestPrefix
 {
     public static function build(): string
     {
-        return 'list-cache-test' . (getenv('TEST_TOKEN') ?: '') . ':';
+        return 'list-cache-test' . (getenv('TEST_TOKEN') ?: '') . '.';
     }
 }

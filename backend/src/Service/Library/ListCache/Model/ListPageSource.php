@@ -7,6 +7,7 @@ namespace App\Service\Library\ListCache\Model;
 enum ListPageSource: string
 {
     case Cache = 'cache';
+    case CachePatched = 'cache-patched';
     case DatabaseCached = 'database-cached';
     case DatabaseNotStored = 'database-not-stored';
     case DatabaseUncached = 'database-uncached';

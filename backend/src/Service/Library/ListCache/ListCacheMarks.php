@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Service\Library\ListCache;
 
+use Symfony\Component\Uid\Uuid;
+
 final readonly class ListCacheMarks
 {
-    public function __construct(private ListCacheConnection $connection)
-    {
+    public function __construct(
+        private ListCachePool $pool,
+        private ListCacheKeys $keys,
+    ) {
     }
 
     public function markUserDirty(int $userId): void
@@ -20,48 +24,60 @@ final readonly class ListCacheMarks
      */
     public function markUsersDirty(array $userIds): void
     {
-        if ([] === $userIds) {
+        $dirty = self::collectUserIds($this->pool->findValue($this->keys->dirtyKey()));
+        if (array_diff($userIds, $dirty) === []) {
             return;
         }
 
-        $this->connection->run(
-            fn (\Redis $redis): mixed => $redis->sAddArray(
-                $this->connection->formatKey('dirty'),
-                array_map(strval(...), $userIds),
-            ),
-            false,
-        );
+        $this->saveDirty(array_values(array_unique([...$dirty, ...$userIds])));
     }
 
     /**
      * @return list<int>
      */
-    public function takeDirtyUsers(int $limit): array
+    public function takeDirtyUsers(): array
     {
-        return $this->connection->run(function (\Redis $redis) use ($limit): array {
-            $userIds = $redis->sPop($this->connection->formatKey('dirty'), $limit);
+        $dirty = self::collectUserIds($this->pool->findValue($this->keys->dirtyKey()));
+        if ($dirty !== []) {
+            $this->saveDirty([]);
+        }
 
-            return array_map(intval(...), ListCacheConnection::collectStrings($userIds));
-        }, []);
+        return $dirty;
     }
 
     public function markContentChanged(): void
     {
-        $this->connection->run(
-            fn (\Redis $redis): mixed => $redis->set(
-                $this->connection->formatKey('content'),
-                '1',
-                ['EX' => ListCacheConnection::TTL_SECONDS],
-            ),
-            false,
-        );
+        $this->pool->saveValue($this->keys->contentKey(), Uuid::v4()->toRfc4122(), ListCachePool::LIFETIME_SECONDS);
     }
 
-    public function takeContentChanged(): bool
+    public function findUnseenContentToken(): ?string
     {
-        return $this->connection->run(
-            fn (\Redis $redis): bool => \is_string($redis->getDel($this->connection->formatKey('content'))),
-            false,
-        );
+        $token = $this->pool->findValue($this->keys->contentKey());
+        if (!\is_string($token)) {
+            return null;
+        }
+
+        return $token === $this->pool->findValue($this->keys->contentSeenKey()) ? null : $token;
+    }
+
+    public function recordContentSeen(string $token): void
+    {
+        $this->pool->saveValue($this->keys->contentSeenKey(), $token, ListCachePool::LIFETIME_SECONDS);
+    }
+
+    /**
+     * @param list<int> $userIds
+     */
+    private function saveDirty(array $userIds): void
+    {
+        $this->pool->saveValue($this->keys->dirtyKey(), $userIds, ListCachePool::LIFETIME_SECONDS);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private static function collectUserIds(mixed $value): array
+    {
+        return \is_array($value) ? array_values(array_filter($value, \is_int(...))) : [];
     }
 }

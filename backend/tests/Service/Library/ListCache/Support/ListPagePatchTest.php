@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\ListCache\Support;
 
-use App\Service\Library\ListCache\Model\ReadStateModel;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Library\ListCache\Support\ListPagePatch;
 use PHPUnit\Framework\TestCase;
 
@@ -17,10 +17,7 @@ final class ListPagePatchTest extends TestCase
             $this->row(2),
         ]);
 
-        $patched = ListPagePatch::withReadStates($page, [
-            2 => new ReadStateModel(true, null),
-            9 => new ReadStateModel(true, null),
-        ], false);
+        $patched = ListPagePatch::withReadStates($page, $this->buildStates([2, true, null], [9, true, null]), false);
 
         self::assertNotNull($patched);
         $decoded = $this->decode($patched);
@@ -35,7 +32,7 @@ final class ListPagePatchTest extends TestCase
     {
         $page = $this->encodePage([$this->row(1, foldedShares: [$this->row(4)])]);
 
-        $patched = ListPagePatch::withReadStates($page, [4 => new ReadStateModel(null, true)], false);
+        $patched = ListPagePatch::withReadStates($page, $this->buildStates([4, null, true]), false);
 
         self::assertNotNull($patched);
         $share = $this->decode($patched)['entries'][0]['foldedShares'][0];
@@ -47,7 +44,7 @@ final class ListPagePatchTest extends TestCase
     {
         $page = $this->encodePage([$this->row(1), $this->row(2), $this->row(3)], 'cursor-token');
 
-        $patched = ListPagePatch::withReadStates($page, [2 => new ReadStateModel(true, null)], true);
+        $patched = ListPagePatch::withReadStates($page, $this->buildStates([2, true, null]), true);
 
         self::assertNotNull($patched);
         $decoded = $this->decode($patched);
@@ -60,7 +57,7 @@ final class ListPagePatchTest extends TestCase
     {
         $page = '{"entries":[{"id":1,"isViewed":false},{"id":2,"isHidden":false,"isViewed":false}],"nextCursor":null}';
 
-        $patched = ListPagePatch::withReadStates($page, [2 => new ReadStateModel(null, true)], true);
+        $patched = ListPagePatch::withReadStates($page, $this->buildStates([2, null, true]), true);
 
         self::assertNotNull($patched);
         self::assertSame([1, 2], array_column($this->decode($patched)['entries'], 'id'));
@@ -70,24 +67,57 @@ final class ListPagePatchTest extends TestCase
     {
         $page = $this->encodePage([$this->row(1, duplicates: [$this->row(9)])]);
 
-        $patched = ListPagePatch::withReadStates($page, [9 => new ReadStateModel(true, null)], false);
+        $patched = ListPagePatch::withReadStates($page, $this->buildStates([9, true, null]), false);
 
         self::assertNotNull($patched);
         self::assertTrue($this->decode($patched)['entries'][0]['duplicates'][0]['isHidden']);
     }
 
-    public function testUnreadViewEvictsOnMarkUnread(): void
+    public function testMarkingUnreadInAnUnreadViewIsAMissOnlyWhenTheRowIsNotOnThePage(): void
+    {
+        $page = $this->encodePage([$this->row(6)]);
+
+        self::assertNull(ListPagePatch::withReadStates($page, $this->buildStates([5, false, null]), true));
+        self::assertSame($page, ListPagePatch::withReadStates($page, $this->buildStates([6, false, null]), true));
+    }
+
+    public function testARowFoundOnlyAmongDuplicatesCountsAsOnThePage(): void
+    {
+        $page = $this->encodePage([$this->row(1, duplicates: [$this->row(9)])]);
+
+        self::assertNotNull(ListPagePatch::withReadStates($page, $this->buildStates([9, false, null]), true));
+    }
+
+    public function testARowFoundOnlyAmongFoldedSharesCountsAsOnThePage(): void
+    {
+        $page = $this->encodePage([$this->row(1, foldedShares: [$this->row(4)])]);
+
+        self::assertNotNull(ListPagePatch::withReadStates($page, $this->buildStates([4, false, null]), true));
+    }
+
+    public function testAnAllViewServesMarkingUnreadARowThatIsNotOnThePage(): void
     {
         $page = $this->encodePage([$this->row(1)]);
 
-        self::assertNull(ListPagePatch::withReadStates($page, [77 => new ReadStateModel(false, null)], true));
+        self::assertSame($page, ListPagePatch::withReadStates($page, $this->buildStates([5, false, null]), false));
+    }
+
+    public function testAPageThatDoesNotDecodeIsAMiss(): void
+    {
+        self::assertNull(ListPagePatch::withReadStates('{"entries":[', $this->buildStates([1, true, null]), false));
+    }
+
+    public function testAPageThatIsNoJsonObjectIsAMiss(): void
+    {
+        self::assertNull(ListPagePatch::withReadStates('[]', $this->buildStates([1, true, null]), false));
+        self::assertNull(ListPagePatch::withReadStates('null', $this->buildStates([1, true, null]), false));
     }
 
     public function testAnAllViewKeepsRowsThatBecameHiddenAndAcceptsMarkUnread(): void
     {
         $page = $this->encodePage([$this->row(1, hidden: true)]);
 
-        $patched = ListPagePatch::withReadStates($page, [1 => new ReadStateModel(false, null)], false);
+        $patched = ListPagePatch::withReadStates($page, $this->buildStates([1, false, null]), false);
 
         self::assertNotNull($patched);
         self::assertFalse($this->decode($patched)['entries'][0]['isHidden']);
@@ -98,7 +128,7 @@ final class ListPagePatchTest extends TestCase
         $page = '{"entries":[{"id":1,"isHidden":false,"isViewed":false,"duplicates":[],"foldedShares":[],'
             . '"community":{},"poster":{"extra":{}}}],"nextCursor":null}';
 
-        $patched = ListPagePatch::withReadStates($page, [1 => new ReadStateModel(true, null)], false);
+        $patched = ListPagePatch::withReadStates($page, $this->buildStates([1, true, null]), false);
 
         self::assertNotNull($patched);
         self::assertStringContainsString('"community":{}', $patched);
@@ -110,8 +140,8 @@ final class ListPagePatchTest extends TestCase
     {
         $page = $this->encodePage([$this->row(1)]);
 
-        self::assertSame($page, ListPagePatch::withReadStates($page, [500 => new ReadStateModel(true, true)], false));
-        self::assertSame($page, ListPagePatch::withReadStates($page, [500 => new ReadStateModel(true, true)], true));
+        self::assertSame($page, ListPagePatch::withReadStates($page, $this->buildStates([500, true, true]), false));
+        self::assertSame($page, ListPagePatch::withReadStates($page, $this->buildStates([500, true, true]), true));
     }
 
     public function testAPageWhoseRowsAlreadyMatchComesBackInItsOwnEncoding(): void
@@ -120,9 +150,9 @@ final class ListPagePatchTest extends TestCase
             . ' "duplicates": [{"id": 2, "isHidden": true, "isViewed": true}], "foldedShares": []}],'
             . ' "nextCursor": null}';
 
-        self::assertSame($page, ListPagePatch::withReadStates($page, [1 => new ReadStateModel(true, true)], false));
-        self::assertSame($page, ListPagePatch::withReadStates($page, [2 => new ReadStateModel(true, true)], true));
-        self::assertSame($page, ListPagePatch::withReadStates($page, [7 => new ReadStateModel(true, true)], true));
+        self::assertSame($page, ListPagePatch::withReadStates($page, $this->buildStates([1, true, true]), false));
+        self::assertSame($page, ListPagePatch::withReadStates($page, $this->buildStates([2, true, true]), true));
+        self::assertSame($page, ListPagePatch::withReadStates($page, $this->buildStates([7, true, true]), true));
     }
 
     public function testEncodesWithJsonResponsesDefaultFlags(): void
@@ -131,13 +161,28 @@ final class ListPagePatchTest extends TestCase
             . '"title":"<a href=\"https://example.test/\">&\'","duplicates":[],'
             . '"foldedShares":[]}],"nextCursor":null}';
 
-        $patched = ListPagePatch::withReadStates($page, [1 => new ReadStateModel(true, null)], false);
+        $patched = ListPagePatch::withReadStates($page, $this->buildStates([1, true, null]), false);
 
         self::assertNotNull($patched);
         self::assertStringContainsString(
             '\\u003Ca href=\\u0022https:\\/\\/example.test\\/\\u0022\\u003E\\u0026\\u0027',
             $patched,
         );
+    }
+
+    /**
+     * @param array{int, ?bool, ?bool} ...$flags entry id, hidden, viewed
+     *
+     * @return array<int, RecordedEntryStateModel>
+     */
+    private function buildStates(array ...$flags): array
+    {
+        $states = [];
+        foreach ($flags as [$entryId, $isHidden, $isViewed]) {
+            $states[$entryId] = new RecordedEntryStateModel($entryId, $isHidden, $isViewed);
+        }
+
+        return $states;
     }
 
     /**

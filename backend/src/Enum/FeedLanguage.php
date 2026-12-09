@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 namespace App\Enum;
 
+use App\Enum\Support\BackedValues;
+
 enum FeedLanguage: string
 {
+    use BackedValues;
+
     case German = 'de';
     case English = 'en';
     case French = 'fr';
     case Spanish = 'es';
-
-    /** @return list<string> */
-    public static function values(): array
-    {
-        return array_map(static fn (self $language): string => $language->value, self::cases());
-    }
 
     public function englishName(): string
     {

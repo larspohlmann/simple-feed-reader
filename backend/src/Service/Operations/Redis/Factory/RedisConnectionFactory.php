@@ -20,15 +20,30 @@ final readonly class RedisConnectionFactory
         return '' !== trim($this->redisUrl);
     }
 
+    /** The debug profiler builds every cache pool: connect on first use, and never when Redis is unconfigured. */
+    public function buildPoolConnection(): \Redis
+    {
+        return $this->isConfigured() ? $this->createConnection(['lazy' => true]) : new \Redis();
+    }
+
     public function buildConnection(): \Redis
     {
         if (!$this->isConfigured()) {
             throw new RedisNotConfiguredException('Redis is not configured.');
         }
 
+        return $this->createConnection([]);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private function createConnection(array $options): \Redis
+    {
         $connection = RedisAdapter::createConnection(trim($this->redisUrl), [
             'timeout' => self::TIMEOUT_SECONDS,
             'read_timeout' => self::TIMEOUT_SECONDS,
+            ...$options,
         ]);
         \assert($connection instanceof \Redis);
 

@@ -43,7 +43,7 @@ final class EntryListPageJsonTest extends ApiTestCase
         $page = $this->pageJson()->buildPage(new EntryQuery($user->requireId(), limit: EntryQuery::MAX_LIMIT));
 
         self::assertSame(ListPageSource::DatabaseCacheOff, $page->source);
-        self::assertNull($page->pageKey);
+        self::assertNull($page->times);
     }
 
     private function pageJson(): EntryListPageJson

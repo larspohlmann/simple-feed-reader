@@ -8,15 +8,12 @@ use App\Entity\InstanceSettingsUpdate;
 use App\Entity\User;
 use App\Enum\DebugAudience;
 use App\Http\ListSourceHeaders;
-use App\Service\Library\ListCache\ListCacheConnection;
 use App\Service\Library\ListCache\Model\ListPageSource;
-use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
+use App\Service\Library\ListCache\Model\ListPageTimesModel;
 use App\Service\Operations\Settings\DebugInformation;
 use App\Service\Operations\Settings\InstanceSettings;
-use App\Tests\Support\ListCache\SwitchesListCache;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Clock\MockClock;
@@ -26,43 +23,35 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 final class ListSourceHeadersTest extends KernelTestCase
 {
-    use SwitchesListCache;
-
-    private const string UNREACHABLE_REDIS = 'redis://127.0.0.1:1';
     private const float NOW_SECONDS = 1796719260.5;
 
-    public function testAnUncoveredAccountCostsNoCacheRead(): void
+    public function testAnUncoveredAccountGetsNoHeaders(): void
     {
-        $connection = $this->buildUnreachableConnection();
+        $response = $this->buildHeaders(DebugAudience::Admins)
+            ->addSourceHeaders(new JsonResponse(), ListPageSource::Cache, self::buildTimes());
 
-        $response = $this->buildHeaders($connection, DebugAudience::Admins)
-            ->addSourceHeaders(new JsonResponse(), ListPageSource::Cache, 'all|desc');
-
-        self::assertTrue($connection->isAvailable(), 'the store was asked for the page times');
         self::assertFalse($response->headers->has('X-List-Source'));
+        self::assertFalse($response->headers->has('X-List-Built-At'));
     }
 
-    public function testACoveredAccountReadsTheCachedPageTimes(): void
+    public function testACoveredAccountGetsThePageTimes(): void
     {
-        $connection = $this->buildUnreachableConnection();
+        $response = $this->buildHeaders(DebugAudience::Everyone)
+            ->addSourceHeaders(new JsonResponse(), ListPageSource::Cache, self::buildTimes());
 
-        $response = $this->buildHeaders($connection, DebugAudience::Everyone)
-            ->addSourceHeaders(new JsonResponse(), ListPageSource::Cache, 'all|desc');
-
-        self::assertFalse($connection->isAvailable());
         self::assertSame('cache', $response->headers->get('X-List-Source'));
-        self::assertFalse($response->headers->has('X-List-Written-At'));
+        self::assertSame('2026-12-09T09:00:00Z', $response->headers->get('X-List-Built-At'));
+        self::assertSame('2026-12-09T09:00:02Z', $response->headers->get('X-List-Written-At'));
     }
 
-    public function testASourceOtherThanTheCacheReadsNoPageTimes(): void
+    public function testNoTimesMeansNoTimeHeaders(): void
     {
-        $connection = $this->buildUnreachableConnection();
-
-        $response = $this->buildHeaders($connection, DebugAudience::Everyone)
+        $response = $this->buildHeaders(DebugAudience::Everyone)
             ->addSourceHeaders(new JsonResponse(), ListPageSource::DatabaseCached, null);
 
-        self::assertTrue($connection->isAvailable());
         self::assertSame('database-cached', $response->headers->get('X-List-Source'));
+        self::assertFalse($response->headers->has('X-List-Built-At'));
+        self::assertFalse($response->headers->has('X-List-Written-At'));
     }
 
     #[DataProvider('provideElapsedSeconds')]
@@ -73,7 +62,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         $request = Request::create('/api/entries');
         $request->server->set('REQUEST_TIME_FLOAT', self::NOW_SECONDS - $elapsedSeconds);
 
-        $response = $this->buildHeaders($this->buildUnreachableConnection(), DebugAudience::Everyone, $request)
+        $response = $this->buildHeaders(DebugAudience::Everyone, $request)
             ->addUncachedHeaders(new JsonResponse());
 
         self::assertSame($expected, $response->headers->get('Server-Timing'));
@@ -95,7 +84,7 @@ final class ListSourceHeadersTest extends KernelTestCase
         $request = Request::create('/api/entries');
         $request->server->set('REQUEST_TIME_FLOAT', '1.5');
 
-        $response = $this->buildHeaders($this->buildUnreachableConnection(), DebugAudience::Everyone, $request)
+        $response = $this->buildHeaders(DebugAudience::Everyone, $request)
             ->addUncachedHeaders(new JsonResponse());
 
         self::assertSame('app;dur=0', $response->headers->get('Server-Timing'));
@@ -103,25 +92,21 @@ final class ListSourceHeadersTest extends KernelTestCase
 
     public function testAResponseOutsideARequestReportsNoServerTime(): void
     {
-        $connection = $this->buildUnreachableConnection();
-        $headers = $this->buildHeaders($connection, DebugAudience::Everyone, new RequestStack());
+        $headers = $this->buildHeaders(DebugAudience::Everyone, new RequestStack());
         $response = $headers->addUncachedHeaders(new JsonResponse());
 
         self::assertSame('app;dur=0', $response->headers->get('Server-Timing'));
     }
 
-    private function buildUnreachableConnection(): ListCacheConnection
+    private static function buildTimes(): ListPageTimesModel
     {
-        return new ListCacheConnection(
-            new RedisConnectionFactory(self::UNREACHABLE_REDIS),
-            new NullLogger(),
-            'p:',
-            'release',
+        return new ListPageTimesModel(
+            new \DateTimeImmutable('2026-12-09T10:00:00+01:00'),
+            new \DateTimeImmutable('2026-12-09T09:00:02Z'),
         );
     }
 
     private function buildHeaders(
-        ListCacheConnection $connection,
         DebugAudience $audience,
         Request|RequestStack $request = new Request(),
     ): ListSourceHeaders {
@@ -142,7 +127,6 @@ final class ListSourceHeadersTest extends KernelTestCase
             $security,
             $requests,
             new DebugInformation($settings),
-            self::buildListPageStore($connection, self::UNREACHABLE_REDIS),
             new MockClock('@' . self::NOW_SECONDS),
         );
     }

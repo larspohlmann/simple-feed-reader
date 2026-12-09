@@ -12,6 +12,7 @@ use App\Service\Operations\Maintenance\MaintenanceSweep\HiddenProfilesTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\ImageVerificationTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\LinkCardsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\LinkResolutionsTickSweep;
+use App\Service\Operations\Maintenance\MaintenanceSweep\ListPagesTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\MaintenanceSweepInterface;
 use App\Service\Operations\Maintenance\MaintenanceSweep\MutedTermsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\NotificationPollTickSweep;
@@ -54,6 +55,7 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
             'yourStreamWords' => YourStreamWordsTickSweep::class,
             'storyAi' => StoryAiTickSweep::class,
             'plannerStatistics' => PlannerStatisticsTickSweep::class,
+            'listPages' => ListPagesTickSweep::class,
         ], $this->wiredSweeps());
     }
 

@@ -42,7 +42,7 @@ parameters:
     social_replies_max_depth: 6
     social_replies_max_count: 100
 
-    list_cache_prefix: 'list-cache%env(default::TEST_TOKEN)%:'
+    list_cache_prefix: 'list-cache%env(default::TEST_TOKEN)%.'
 
 services:
     # default configuration for services in *this* file
@@ -214,6 +214,7 @@ services:
             $suppressedReasoning: '@App\Service\Curation\Recommendation\Llm\Run\SuppressedReasoningFallback'
     App\Service\Foundation\Process\ShellCommandRunner\ShellCommandRunnerInterface: '@App\Service\Foundation\Process\ShellCommandRunner\ExecShellCommandRunner'
     App\Service\Foundation\Process\DetachedProcessLauncher\DetachedProcessLauncherInterface: '@App\Service\Foundation\Process\DetachedProcessLauncher\DetachedProcessLauncher'
+    App\Service\Foundation\Process\EarlyResponse\EarlyResponseInterface: '@App\Service\Foundation\Process\EarlyResponse\FastCgiEarlyResponse'
 
     # Two classes implement AccountMailerInterface, so it gets no automatic alias. This one names AccountMailer's id,
     # which #[AsDecorator] turns into MailGatedAccountMailer, so every consumer gets the mail gate.
@@ -353,18 +354,20 @@ services:
         arguments:
             $rules: !tagged_iterator app.cross_post_key_rule
 
+    list_cache.redis_connection:
+        class: \Redis
+        factory: ['@App\Service\Operations\Redis\Factory\RedisConnectionFactory', 'buildPoolConnection']
+
     App\Service\Library\ListCache\EntryListPages\CachedEntryListPages:
         arguments:
             $inner: '@App\Http\EntryListPageJson'
 
-    App\Service\Library\ListCache\ListPageRebuilder:
+    App\Service\Library\ListCache\ListPageFiller:
         arguments:
             $pages: '@App\Http\EntryListPageJson'
 
     App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface:
-        factory: ['@App\Service\Library\ListCache\ListCacheSelector', 'selectEntryListPages']
-        arguments:
-            $plain: '@App\Http\EntryListPageJson'
+        alias: App\Service\Library\ListCache\EntryListPages\CachedEntryListPages
 
     App\Service\Operations\Logging\Loki\LokiPushHandler:
         arguments:
@@ -374,6 +377,6 @@ services:
 when@test:
     parameters:
         # Docker's test run shares the dev app's Redis, and test user ids restart at 1 on every run.
-        list_cache_prefix: 'list-cache-test%env(default::TEST_TOKEN)%:'
+        list_cache_prefix: 'list-cache-test%env(default::TEST_TOKEN)%.'
         # The kernel cache directory is shared by every parallel worker; CACHE_DIRECTORY carries the TEST_TOKEN.
         update_state_directory: '%env(resolve:CACHE_DIRECTORY)%-update-state'

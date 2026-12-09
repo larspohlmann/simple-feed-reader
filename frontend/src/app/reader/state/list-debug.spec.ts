@@ -1,5 +1,5 @@
 import { HttpHeaders } from '@angular/common/http';
-import { parseListDebug } from './list-debug';
+import { LIST_SOURCE_KEYS, parseListDebug } from './list-debug';
 
 describe('parseListDebug', () => {
   it('reads the source, both times and the server duration', () => {
@@ -17,6 +17,16 @@ describe('parseListDebug', () => {
       serverMs: 6,
       totalMs: 31,
     });
+  });
+
+  it('reads a patched cache page', () => {
+    const headers = new HttpHeaders({ 'X-List-Source': 'cache-patched' });
+
+    expect(parseListDebug(headers, 20)?.source).toBe('cache-patched');
+  });
+
+  it('labels a patched cache page with its own key', () => {
+    expect(LIST_SOURCE_KEYS['cache-patched']).toBe('reader.listSource.cachePatched');
   });
 
   it('finds the app duration among other server timings', () => {

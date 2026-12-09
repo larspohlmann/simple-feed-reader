@@ -4,41 +4,60 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\ListCache;
 
-final class ListCacheMarksTest extends RedisListCacheTestCase
+use App\Enum\ListCacheStore;
+use App\Service\Library\ListCache\ListCacheKeys;
+use App\Service\Library\ListCache\ListCacheMarks;
+use App\Service\Library\ListCache\ListCachePool;
+use App\Service\Library\ListCache\ListCacheStores;
+use App\Tests\Support\ListCache\ListCacheTestPrefix;
+use App\Tests\Support\ListCache\SwitchesListCache;
+use Psr\Cache\CacheItemInterface;
+use Psr\Log\NullLogger;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Cache\Adapter\AdapterInterface;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\DependencyInjection\ServiceLocator;
+
+final class ListCacheMarksTest extends KernelTestCase
 {
-    public function testDirtyUsersAreTakenOnce(): void
+    use SwitchesListCache;
+
+    public function testMarkingReadersAlreadyDirtyWritesNothing(): void
     {
-        $marks = $this->buildMarks();
-        $marks->markUserDirty(1);
-        $marks->markUserDirty(1);
-        $marks->markUserDirty(2);
+        $filesystem = new class () extends ArrayAdapter {
+            public int $saves = 0;
 
-        $taken = $marks->takeDirtyUsers(10);
-        sort($taken);
+            public function save(CacheItemInterface $item): bool
+            {
+                ++$this->saves;
 
-        self::assertSame([1, 2], $taken);
-        self::assertSame([], $marks->takeDirtyUsers(10));
+                return parent::save($item);
+            }
+        };
+        $marks = $this->buildMarksOn($filesystem);
+
+        $marks->markUsersDirty([1, 2]);
+        $marks->markUsersDirty([2, 1]);
+        $marks->markUserDirty(1);
+        self::assertSame(1, $filesystem->saves);
+
+        $marks->markUserDirty(3);
+        self::assertSame(2, $filesystem->saves);
     }
 
-    public function testMarkUsersDirtyMarksEveryUserGiven(): void
+    private function buildMarksOn(AdapterInterface $filesystem): ListCacheMarks
     {
-        $marks = $this->buildMarks();
-        $marks->markUsersDirty([]);
-        $marks->markUsersDirty([3, 4]);
+        self::storeListCacheStore(ListCacheStore::Filesystem);
+        $stores = self::getContainer()->get(ListCacheStores::class);
+        self::assertInstanceOf(ListCacheStores::class, $stores);
+        $keys = new ListCacheKeys(ListCacheTestPrefix::build(), 'test');
+        $pool = new ListCachePool(
+            $stores,
+            $keys,
+            new ServiceLocator(['filesystem' => static fn (): AdapterInterface => $filesystem]),
+            new NullLogger(),
+        );
 
-        $taken = $marks->takeDirtyUsers(10);
-        sort($taken);
-
-        self::assertSame([3, 4], $taken);
-    }
-
-    public function testContentFlagIsTakenOnce(): void
-    {
-        $marks = $this->buildMarks();
-
-        self::assertFalse($marks->takeContentChanged());
-        $marks->markContentChanged();
-        self::assertTrue($marks->takeContentChanged());
-        self::assertFalse($marks->takeContentChanged());
+        return new ListCacheMarks($pool, $keys);
     }
 }

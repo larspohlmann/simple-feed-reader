@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\EventListener;
 
 use App\Entity\User;
+use App\Enum\ListCacheStore;
+use App\Enum\UserChangeKind;
 use App\EventListener\ListCacheInvalidationListener;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Foundation\UserChanges\Model\UserChangeModel;
+use App\Service\Library\ListCache\Model\StoredListPageModel;
 use App\Tests\Support\ApiTestCase;
-use App\Tests\Support\ListCache\ReadsListCacheServices;
-use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\StubEarlyResponse;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,13 +27,9 @@ use Symfony\Component\Routing\RouterInterface;
 
 final class ListCacheInvalidationListenerTest extends ApiTestCase
 {
-    use RequiresListCacheRedis;
-    use ReadsListCacheServices;
     use SwitchesListCache;
 
     private const string UNREAD_PAGE = 'v=unread;s=;t=;g=;n=|desc';
-    private const int DIRECT_USER_ID = 9001;
-    private const string DIRECT_PAGE = '{"entries":[],"nextCursor":null}';
 
     public function testEveryNeutralRouteExists(): void
     {
@@ -44,7 +44,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     public function testGetAndFailedRequestsDoNothing(): void
     {
         [$client, $user, $entryId] = $this->warmUnreadPage();
-        $generation = $this->store()->readGeneration($user->requireId());
+        $page = $this->findUnreadPage($user);
 
         $client->request('GET', '/api/subscriptions');
         self::assertResponseIsSuccessful();
@@ -55,15 +55,46 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         $this->sendJson($client, 'POST', '/api/entries/state', ['ids' => [$entryId]]);
         self::assertResponseIsSuccessful();
 
-        self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
-        self::assertNotNull($this->store()->findPage($user->requireId(), self::UNREAD_PAGE));
+        self::assertSame([], $this->findChanges($user));
+        self::assertEquals($page, $this->findUnreadPage($user));
 
         $this->sendJson($client, 'POST', '/api/entries/mark-read-batch', ['ids' => [$entryId]]);
         self::assertResponseIsSuccessful();
-        self::assertSame($generation + 1, $this->store()->readGeneration($user->requireId()));
+        self::assertCount(1, $this->findChanges($user));
     }
 
-    public function testDeletingTheirAccountForgetsTheReadersPagesAndOpens(): void
+    public function testAReadStateWriteRecordsOneEntryStateChangePerEntryAndMarksNoReaderDirty(): void
+    {
+        [$client, $user, $entryId, $otherEntryId] = $this->warmUnreadPage();
+        $this->marks()->takeDirtyUsers();
+
+        $this->sendJson($client, 'POST', '/api/entries/mark-read-batch', ['ids' => [$entryId, $otherEntryId]]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            [UserChangeKind::EntryState, UserChangeKind::EntryState],
+            self::collectKinds($this->findChanges($user)),
+        );
+        self::assertEquals(
+            [new RecordedEntryStateModel($entryId, true, null), new RecordedEntryStateModel($otherEntryId, true, null)],
+            self::collectEntryStates($this->findChanges($user)),
+        );
+        self::assertSame([], $this->marks()->takeDirtyUsers());
+    }
+
+    public function testAnyOtherWriteRecordsOneUnclassifiedChangeAndMarksTheReaderDirty(): void
+    {
+        [$client, $user, $entryId] = $this->warmUnreadPage();
+        $this->marks()->takeDirtyUsers();
+
+        $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isFavorite' => true]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([UserChangeKind::Unclassified], self::collectKinds($this->findChanges($user)));
+        self::assertSame([$user->requireId()], $this->marks()->takeDirtyUsers());
+    }
+
+    public function testDeletingTheirAccountForgetsTheReadersOpens(): void
     {
         [$client, $user] = $this->warmUnreadPage();
         $userId = $user->requireId();
@@ -76,16 +107,12 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNotContains($userId, $this->opens()->findUsersWithOpens());
     }
 
-    public function testAnAdminDeletingAReaderForgetsTheirPagesAndOpensAndEvictsTheAdminsOwn(): void
+    public function testAnAdminDeletingAReaderForgetsTheirOpensAndRecordsTheAdminsWrite(): void
     {
         [$client, $reader] = $this->warmUnreadPage();
         $readerId = $reader->requireId();
         $admin = $this->admin();
-        $adminId = $admin->requireId();
         $this->authenticate($client, $admin);
-        $client->request('GET', '/api/entries?view=unread&limit=100');
-        self::assertNotNull($this->store()->findPage($adminId, self::UNREAD_PAGE));
-        $adminGeneration = $this->store()->readGeneration($adminId);
 
         $client->request('DELETE', '/api/admin/users/' . $readerId);
 
@@ -93,43 +120,28 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNull($this->store()->findPage($readerId, self::UNREAD_PAGE));
         self::assertSame([], $this->opens()->findOpenedViewKeys($readerId));
         self::assertNotContains($readerId, $this->opens()->findUsersWithOpens());
-        self::assertNull($this->store()->findPage($adminId, self::UNREAD_PAGE));
-        self::assertSame($adminGeneration + 1, $this->store()->readGeneration($adminId));
+        self::assertSame([UserChangeKind::Unclassified], self::collectKinds($this->findChanges($admin)));
     }
 
-    public function testOffLeavesPagesAlone(): void
+    public function testOffStillRecordsChanges(): void
     {
         [$client, $user, $entryId] = $this->warmUnreadPage();
-        $userId = $user->requireId();
-        self::storeListCacheEnabled(false);
-        $this->marks()->takeDirtyUsers(100);
-        $generation = $this->store()->readGeneration($userId);
+        self::storeListCacheStore(ListCacheStore::Off);
 
         $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isHidden' => true]);
-
         self::assertResponseIsSuccessful();
-        self::assertSame($generation, $this->store()->readGeneration($userId));
-        self::assertSame([], $this->marks()->takeDirtyUsers(100));
-    }
+        $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isFavorite' => true]);
+        self::assertResponseIsSuccessful();
 
-    public function testDeletingAUserWhileOffStillForgetsTheirOpens(): void
-    {
-        [$client, $reader] = $this->warmUnreadPage();
-        $readerId = $reader->requireId();
-        self::assertNotSame([], $this->opens()->findOpenedViewKeys($readerId));
-        $this->authenticate($client, $this->admin());
-        self::storeListCacheEnabled(false);
-
-        $client->request('DELETE', '/api/admin/users/' . $readerId);
-
-        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
-        self::assertSame([], $this->opens()->findOpenedViewKeys($readerId));
-        self::assertNotContains($readerId, $this->opens()->findUsersWithOpens());
+        self::assertSame(
+            [UserChangeKind::EntryState, UserChangeKind::Unclassified],
+            self::collectKinds($this->findChanges($user)),
+        );
     }
 
     public function testAnAnonymousWriteChangesNoPage(): void
     {
-        $this->savePage();
+        self::bootKernel();
         $request = self::buildRequest('POST', 'api_entries_mark_read_batch', '{"ids":[5]}');
 
         $this->listener()->onRequest(
@@ -137,68 +149,77 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         );
         $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
 
-        self::assertSame(0, $this->store()->readGeneration(self::DIRECT_USER_ID));
-        self::assertSame(self::DIRECT_PAGE, $this->store()->findPage(self::DIRECT_USER_ID, self::UNREAD_PAGE));
+        self::assertSame(0, $this->countAllChanges());
     }
 
     public function testASubRequestChangesNoPage(): void
     {
-        $this->savePage();
+        $user = $this->bootWithReader();
         $request = self::buildRequest('PATCH', 'api_entries_state', '{"isHidden":true}');
-        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, self::DIRECT_USER_ID);
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
 
         $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::SUB_REQUEST));
 
-        self::assertSame(0, $this->store()->readGeneration(self::DIRECT_USER_ID));
-        self::assertSame(self::DIRECT_PAGE, $this->store()->findPage(self::DIRECT_USER_ID, self::UNREAD_PAGE));
+        self::assertSame([], $this->findChanges($user));
     }
 
-    public function testASuccessfulWriteWithAnUnparseableBodyEvicts(): void
+    public function testASuccessfulWriteWithAnUnparseableBodyRecordsUnclassified(): void
     {
-        $this->savePage();
+        $user = $this->bootWithReader();
         $request = self::buildRequest('PATCH', 'api_entries_state', '{"isHidden":');
-        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, self::DIRECT_USER_ID);
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
 
         $this->listener()->onResponse(
             self::buildResponseEvent($request, 'not json', HttpKernelInterface::MAIN_REQUEST),
         );
 
-        self::assertSame(1, $this->store()->readGeneration(self::DIRECT_USER_ID));
-        self::assertNull($this->store()->findPage(self::DIRECT_USER_ID, self::UNREAD_PAGE));
+        self::assertSame([UserChangeKind::Unclassified], self::collectKinds($this->findChanges($user)));
     }
 
     public function testARefreshSliceThatLeavesFeedsDueKeepsThePages(): void
     {
         [, $user] = $this->warmUnreadPage();
-        $generation = $this->store()->readGeneration($user->requireId());
+        $page = $this->findUnreadPage($user);
 
         $this->respondToRefreshSlice($user, '{"status":"partial","remaining":3}');
 
-        self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
-        self::assertNotNull($this->store()->findPage($user->requireId(), self::UNREAD_PAGE));
+        self::assertSame([], $this->findChanges($user));
+        self::assertEquals($page, $this->findUnreadPage($user));
     }
 
     public function testTheSliceThatCompletesARefreshRebuildsThePagesAfterItsResponse(): void
     {
         [, $user] = $this->warmUnreadPage();
-        $generation = $this->store()->readGeneration($user->requireId());
+        $page = $this->findUnreadPage($user);
         $fixtures = new NetworkFeedSubscriptions($this->entityManager());
         $fresh = $fixtures->persistPost(
             $fixtures->subscribe($user, 'https://example.com/fresh.xml'),
             'fresh-post',
             '2026-10-05T00:00:00Z',
         );
-        $this->marks()->takeDirtyUsers(100);
+        $this->marks()->takeDirtyUsers();
 
         $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
-        self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
+        self::assertEquals($page, $this->findUnreadPage($user));
 
         $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
 
-        $page = $this->store()->findPage($user->requireId(), self::UNREAD_PAGE);
-        self::assertNotNull($page);
-        self::assertContains($fresh->requireId(), self::readEntryIds($page));
-        self::assertSame([], $this->marks()->takeDirtyUsers(100));
+        self::assertContains($fresh->requireId(), self::readEntryIds($this->findUnreadPage($user)->json));
+        self::assertSame([], $this->marks()->takeDirtyUsers());
+    }
+
+    public function testWithoutAnEarlyResponseACompletedRefreshOnlyMarksTheReaderDirty(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $page = $this->findUnreadPage($user);
+        $this->marks()->takeDirtyUsers();
+        $this->earlyResponse()->allowsWorkAfterResponse = false;
+
+        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertEquals($page, $this->findUnreadPage($user));
+        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
     }
 
     public function testTheRebuildAfterTheResponseRaisesAnExistingTimeLimit(): void
@@ -214,24 +235,24 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     public function testAResponseThatIsNotACompletedRefreshRebuildsNothingAfterward(): void
     {
         [, $user] = $this->warmUnreadPage();
-        $generation = $this->store()->readGeneration($user->requireId());
+        $page = $this->findUnreadPage($user);
 
         $request = $this->respondToRefreshSlice($user, '{"status":"partial","remaining":3}');
         $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
 
-        self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
+        self::assertEquals($page, $this->findUnreadPage($user));
     }
 
     public function testARefreshThatStopsEarlyLeavesTheRebuildToTheWorker(): void
     {
         [, $user] = $this->warmUnreadPage();
-        $generation = $this->store()->readGeneration($user->requireId());
-        $this->marks()->takeDirtyUsers(100);
+        $page = $this->findUnreadPage($user);
+        $this->marks()->takeDirtyUsers();
 
         $this->respondToRefreshSlice($user, '{"status":"aborted","remaining":3}');
 
-        self::assertSame($generation, $this->store()->readGeneration($user->requireId()));
-        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers(100));
+        self::assertEquals($page, $this->findUnreadPage($user));
+        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
     }
 
     private function rebuildAfterResponseUnderTimeLimit(string $seconds): string
@@ -291,14 +312,66 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         return self::$kernel;
     }
 
-    private function savePage(): void
+    private function bootWithReader(): User
     {
-        self::requireRedisUrl();
-
         self::bootKernel();
-        self::assertTrue(
-            $this->store()->savePageIfGeneration(self::DIRECT_USER_ID, self::UNREAD_PAGE, self::DIRECT_PAGE, 0),
+
+        return $this->factory()->create('direct-listener@example.com');
+    }
+
+    /**
+     * @return list<UserChangeModel>
+     */
+    private function findChanges(User $user): array
+    {
+        return $this->userChanges()->findSince($user->requireId(), 0)->changes;
+    }
+
+    private function countAllChanges(): int
+    {
+        $count = $this->entityManager()->getConnection()->fetchOne('SELECT COUNT(*) FROM user_change');
+        self::assertIsNumeric($count);
+
+        return (int) $count;
+    }
+
+    /**
+     * @param list<UserChangeModel> $changes
+     *
+     * @return list<UserChangeKind>
+     */
+    private static function collectKinds(array $changes): array
+    {
+        return array_map(static fn (UserChangeModel $change): UserChangeKind => $change->kind, $changes);
+    }
+
+    /**
+     * @param list<UserChangeModel> $changes
+     *
+     * @return list<?RecordedEntryStateModel>
+     */
+    private static function collectEntryStates(array $changes): array
+    {
+        return array_map(
+            static fn (UserChangeModel $change): ?RecordedEntryStateModel => $change->entryState,
+            $changes,
         );
+    }
+
+    private function findUnreadPage(User $user): StoredListPageModel
+    {
+        $page = $this->store()->findPage($user->requireId(), self::UNREAD_PAGE);
+        self::assertNotNull($page);
+
+        return $page;
+    }
+
+    private function earlyResponse(): StubEarlyResponse
+    {
+        $earlyResponse = self::getContainer()->get(StubEarlyResponse::class);
+        self::assertInstanceOf(StubEarlyResponse::class, $earlyResponse);
+
+        return $earlyResponse;
     }
 
     private function listener(): ListCacheInvalidationListener
@@ -310,25 +383,22 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     }
 
     /**
-     * @return array{KernelBrowser, User, int}
+     * @return array{KernelBrowser, User, int, int}
      */
     private function warmUnreadPage(): array
     {
-        self::requireRedisUrl();
-
         $client = self::createClient();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         $user = $this->signIn($client, 'quiet-requests@example.com');
         $fixtures = new NetworkFeedSubscriptions($this->entityManager());
-        $entry = $fixtures->persistPost(
-            $fixtures->subscribe($user, 'https://example.com/quiet.xml'),
-            'quiet-post',
-            '2026-10-04T00:00:00Z',
-        );
+        $subscription = $fixtures->subscribe($user, 'https://example.com/quiet.xml');
+        $entry = $fixtures->persistPost($subscription, 'quiet-post', '2026-10-04T00:00:00Z');
+        $otherEntry = $fixtures->persistPost($subscription, 'other-quiet-post', '2026-10-03T00:00:00Z');
         $client->request('GET', '/api/entries?view=unread&limit=100');
         self::assertResponseIsSuccessful();
-        self::assertNotNull($this->store()->findPage($user->requireId(), self::UNREAD_PAGE));
+        $this->findUnreadPage($user);
 
-        return [$client, $user, $entry->requireId()];
+        return [$client, $user, $entry->requireId(), $otherEntry->requireId()];
     }
 
     /**

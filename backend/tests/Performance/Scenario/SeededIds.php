@@ -26,6 +26,20 @@ final readonly class SeededIds
         );
     }
 
+    /** @return list<int> */
+    public function findOtherUserIds(int $userId): array
+    {
+        $ids = $this->connection->fetchFirstColumn(
+            'SELECT id FROM app_user WHERE id <> :userId ORDER BY id',
+            ['userId' => $userId],
+        );
+        if ($ids === []) {
+            throw new \LogicException('The dataset holds no user other than ' . $userId . '.');
+        }
+
+        return array_map(self::toId(...), $ids);
+    }
+
     public function findParentTagId(int $userId): int
     {
         return $this->requireId(

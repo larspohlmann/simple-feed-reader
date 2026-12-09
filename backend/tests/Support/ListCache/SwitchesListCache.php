@@ -5,17 +5,16 @@ declare(strict_types=1);
 namespace App\Tests\Support\ListCache;
 
 use App\Entity\InstanceSettingsUpdate;
-use App\Service\Library\ListCache\ListCacheConnection;
-use App\Service\Library\ListCache\ListCacheSwitch;
-use App\Service\Library\ListCache\ListPageStore;
+use App\Enum\ListCacheStore;
+use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Service\Operations\Settings\InstanceSettings;
-use Psr\Clock\ClockInterface;
-use Symfony\Component\Clock\MockClock;
 
 trait SwitchesListCache
 {
-    protected static function storeListCacheEnabled(bool $enabled): void
+    use ReadsListCacheServices;
+
+    protected static function storeListCacheStore(ListCacheStore $store): void
     {
         $settings = self::instanceSettings();
         $settings->update(new InstanceSettingsUpdate(
@@ -25,22 +24,20 @@ trait SwitchesListCache
             passkeyRpId: $settings->getPasskeyRpId(),
             passkeyRpName: $settings->getPasskeyRpName(),
             passkeySignInEnabled: $settings->passkeySignInEnabled(),
-            listCacheEnabled: $enabled,
+            listCacheStore: $store,
             debugAudience: $settings->debugAudience(),
         ));
     }
 
-    protected static function buildListCacheSwitch(string $redisUrl): ListCacheSwitch
+    protected static function buildListCacheStores(string $redisUrl): ListCacheStores
     {
-        return new ListCacheSwitch(new RedisConnectionFactory($redisUrl), self::instanceSettings());
+        return new ListCacheStores(new RedisConnectionFactory($redisUrl), self::instanceSettings());
     }
 
-    protected static function buildListPageStore(
-        ListCacheConnection $connection,
-        string $redisUrl,
-        ClockInterface $clock = new MockClock('2026-12-07T10:00:00Z'),
-    ): ListPageStore {
-        return new ListPageStore($connection, self::buildListCacheSwitch($redisUrl), $clock);
+    protected function switchToEmptyListCacheStore(ListCacheStore $store): void
+    {
+        self::storeListCacheStore($store);
+        $this->pool()->clearStore($store);
     }
 
     protected static function instanceSettings(): InstanceSettings

@@ -751,8 +751,13 @@
       "publicBaseUrlHint": "La dirección con la que se crean los enlaces de los correos salientes. Pon la URL que funciona desde fuera (un teléfono fuera de la red, otro equipo), no la dirección local del servidor. Déjala vacía para usar el valor predeterminado del despliegue.",
       "passkeySignInEnabled": "Permitir iniciar sesión con llave de acceso",
       "passkeySignInEnabledHint": "Permite iniciar sesión con una llave de acceso en lugar de una contraseña. Desactivado por defecto: actívalo cuando el dominio de abajo sea correcto.",
-      "listCacheEnabled": "Guardar las listas en caché en Redis (experimental)",
-      "listCacheEnabledHint": "Guarda las primeras páginas de lista de cada lector en Redis para que las listas se abran más rápido. Experimental: desactívalo si las listas parecen desactualizadas. Al desactivarlo se vacía el caché.",
+      "listCacheStore": "Guardar las listas en caché (experimental)",
+      "listCacheStoreHint": "Mantiene listas las primeras páginas de lista de cada lector para que las listas se abran más rápido. Experimental: desactívalo si las listas parecen desactualizadas. Cambiarlo vacía el caché.",
+      "listCacheStores": {
+        "off": "Desactivado",
+        "filesystem": "Archivos",
+        "redis": "Redis"
+      },
       "debugInformation": "Mostrar información de depuración",
       "debugInformationHint": "Muestra sobre cada lista una línea que indica si vino del caché o de la base de datos, con sus tiempos.",
       "debugAudience": {
@@ -1667,6 +1672,7 @@
     "forYouGeneratedAt": "Generado {{ago}}",
     "listSource": {
       "cache": "caché · creada {{built}} · última escritura {{written}}",
+      "cachePatched": "caché · actualizada · creada {{built}} · última escritura {{written}}",
       "databaseCached": "base de datos · guardada en caché ahora",
       "databaseNotStored": "base de datos · sin caché esta vez",
       "databaseUncached": "base de datos · esta lista no usa caché",

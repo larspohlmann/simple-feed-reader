@@ -291,7 +291,7 @@ work in one browser and silently fail in another, which is exactly the kind of
   means a native `bin/console cache:clear` never reaches the stack: clear it
   with `docker compose exec php bin/console cache:clear`.
 - **The list cache keeps old list rows.** After changing a list row's JSON, run
-  `docker compose exec php bin/console app:list-cache:warm` (or `cache:clear`); see
+  `docker compose exec php bin/console app:list-cache:warm`; see
   [list-cache.md](list-cache.md).
 - **Run e2e from the checkout that owns the stack.** Both e2e suites are
   black-box tests against the single shared Docker stack, whose project name is

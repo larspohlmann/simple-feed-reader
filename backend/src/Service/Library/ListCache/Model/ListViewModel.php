@@ -44,14 +44,6 @@ final readonly class ListViewModel
         );
     }
 
-    /**
-     * @throws \InvalidArgumentException when the key is not one toKey() wrote
-     */
-    public static function fromKey(string $key): self
-    {
-        return self::tryFromKey($key) ?? throw self::buildMalformedKeyException($key);
-    }
-
     public static function tryFromKey(string $key): ?self
     {
         if (preg_match(self::KEY_PATTERN, $key, $parts) !== 1) {
@@ -73,19 +65,6 @@ final readonly class ListViewModel
             $network[1],
             $feedGroup,
         );
-    }
-
-    /**
-     * @throws \InvalidArgumentException when the key is not one formatPageKey() wrote
-     */
-    public static function fromPageKey(string $pageKey): self
-    {
-        $separator = strrpos($pageKey, self::PAGE_KEY_SEPARATOR);
-        if ($separator === false || ListOrder::tryFrom(substr($pageKey, $separator + 1)) === null) {
-            throw self::buildMalformedKeyException($pageKey);
-        }
-
-        return self::fromKey(substr($pageKey, 0, $separator));
     }
 
     public function toKey(): string
@@ -151,11 +130,6 @@ final readonly class ListViewModel
             || ($socialNetwork === null && $kind !== null);
 
         return $isUnknown ? null : [$socialNetwork, $kind];
-    }
-
-    private static function buildMalformedKeyException(string $key): \InvalidArgumentException
-    {
-        return new \InvalidArgumentException(sprintf('Malformed list key "%s".', $key));
     }
 
     private function buildNetworkScope(): ?NetworkScope

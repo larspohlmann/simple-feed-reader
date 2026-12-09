@@ -16,6 +16,7 @@ import { SegmentedChoiceComponent } from '../../../shared/segmented-choice/segme
 import {
   AdminSettingsApi,
   DebugInformation,
+  ListCacheStore,
   InstanceSettings,
   InstanceSettingsUpdate,
 } from './admin-settings-api';
@@ -53,8 +54,11 @@ export class AdminSettingsComponent implements OnInit {
   // passkey endpoint server-side, not just this frontend's buttons -- see
   // PasskeySignInAvailability. Starts false (the backend default) until load().
   readonly passkeySignInEnabled = signal(false);
-  readonly listCacheEnabled = signal(false);
-  readonly listCacheAvailable = signal(false);
+  readonly listCacheStore = signal<ListCacheStore>('off');
+  readonly listCacheStoresOffered = signal<ListCacheStore[]>(['off']);
+  readonly shownListCacheStore = computed<ListCacheStore>(() =>
+    this.listCacheStoresOffered().includes(this.listCacheStore()) ? this.listCacheStore() : 'off',
+  );
   readonly debugInformation = signal<DebugInformation>('off');
   readonly debugAudiences: readonly DebugInformation[] = ['off', 'admins', 'everyone'];
   // The external base URL for links in outgoing email; null falls back to the
@@ -139,8 +143,8 @@ export class AdminSettingsComponent implements OnInit {
     this.save({ ...this.currentUpdate(), passkeySignInEnabled: !this.passkeySignInEnabled() });
   }
 
-  toggleListCache(): void {
-    this.save({ ...this.currentUpdate(), listCacheEnabled: !this.listCacheEnabled() });
+  pickListCacheStore(store: ListCacheStore): void {
+    this.save({ ...this.currentUpdate(), listCacheStore: store });
   }
 
   pickDebugInformation(audience: DebugInformation): void {
@@ -174,7 +178,7 @@ export class AdminSettingsComponent implements OnInit {
       passkeyRpName: this.passkeyRpName(),
       invalidateExistingPasskeys: false,
       passkeySignInEnabled: this.passkeySignInEnabled(),
-      listCacheEnabled: this.listCacheEnabled(),
+      listCacheStore: this.listCacheStore(),
       debugInformation: this.debugInformation(),
     };
   }
@@ -234,8 +238,8 @@ export class AdminSettingsComponent implements OnInit {
     this.passkeyRpName.set(settings.passkeyRpName);
     this.passkeyRpIdEffective.set(settings.passkeyRpIdEffective);
     this.passkeySignInEnabled.set(settings.passkeySignInEnabled);
-    this.listCacheEnabled.set(settings.listCacheEnabled);
-    this.listCacheAvailable.set(settings.listCacheAvailable);
+    this.listCacheStore.set(settings.listCacheStore);
+    this.listCacheStoresOffered.set(settings.listCacheStoresOffered);
     this.debugInformation.set(settings.debugInformation);
   }
 }

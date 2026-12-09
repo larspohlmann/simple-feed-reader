@@ -5,37 +5,49 @@ declare(strict_types=1);
 namespace App\Service\Library\ListCache;
 
 use App\Enum\ListOrder;
-use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
+use App\Service\Foundation\UserChanges\UserChanges;
+use App\Service\Library\ListCache\Model\ListPagesRebuildReportModel;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 final readonly class ListPageRebuilder
 {
-    public const int USERS_PER_TICK = 20;
+    private const string NO_DEADLINE = '9999-12-31';
 
     public function __construct(
-        private ListPageStore $store,
+        private ListPageFiller $filler,
         private ListOpens $opens,
         private ListCacheMarks $marks,
-        private EntryListPagesInterface $pages,
+        private ListPageStore $store,
+        private UserChanges $userChanges,
         private EntityManagerInterface $entityManager,
+        private ClockInterface $clock,
     ) {
     }
 
-    public function rebuildDirty(): void
+    public function rebuildDirty(\DateTimeImmutable $deadline): ListPagesRebuildReportModel
     {
         if (!$this->store->isAvailable()) {
-            return;
+            return new ListPagesRebuildReportModel(0, 0);
         }
 
-        // Taken before any build, so a write landing during this tick raises the flag again for the next one.
-        if ($this->marks->takeContentChanged()) {
-            $this->marks->markUsersDirty($this->opens->findUsersWithOpens());
+        // Read before any build, so a content write landing during this run leaves a token it has not seen.
+        $token = $this->marks->findUnseenContentToken();
+        $userIds = $this->marks->takeDirtyUsers();
+        if ($token !== null) {
+            $userIds = array_values(array_unique([...$userIds, ...$this->opens->findUsersWithOpens()]));
         }
 
-        foreach ($this->marks->takeDirtyUsers(self::USERS_PER_TICK) as $userId) {
-            $this->rebuildUser($userId);
+        $rebuilt = $this->rebuildUsersBefore($userIds, $deadline);
+        $deferred = \array_slice($userIds, $rebuilt);
+        if ($deferred !== []) {
+            $this->marks->markUsersDirty($deferred);
+        } elseif ($token !== null) {
+            $this->marks->recordContentSeen($token);
         }
+
+        return new ListPagesRebuildReportModel($rebuilt, \count($deferred));
     }
 
     public function rebuildEveryone(): int
@@ -44,35 +56,67 @@ final readonly class ListPageRebuilder
             return 0;
         }
 
-        $this->store->flushPages();
         $userIds = $this->opens->findUsersWithOpens();
-        foreach ($userIds as $userId) {
-            $this->rebuildUser($userId);
-        }
+        $this->rebuildUsersBefore($userIds, new \DateTimeImmutable(self::NO_DEADLINE));
 
         return \count($userIds);
     }
 
     public function rebuildUser(int $userId): void
     {
-        // Dropping expired views bumps the generation too, so the opens are read before this rebuild's own bump.
-        $viewKeys = $this->opens->findOpenedViewKeys($userId);
-        // Advanced before any build, so a web fill that read the generation earlier cannot save over the rebuild.
-        $generation = $this->store->advanceGeneration($userId);
-        foreach ($viewKeys as $viewKey) {
-            $view = ListViewModel::tryFromKey($viewKey);
-            if ($view !== null) {
-                $this->rebuildView($userId, $view, $generation);
-            }
+        if ($this->store->isAvailable()) {
+            $this->rebuildUsersBefore([$userId], new \DateTimeImmutable(self::NO_DEADLINE));
         }
-        $this->entityManager->clear();
     }
 
-    private function rebuildView(int $userId, ListViewModel $view, int $generation): void
+    /**
+     * @param list<int> $userIds
+     *
+     * @return int how many readers, from the first, were rebuilt before the deadline
+     */
+    private function rebuildUsersBefore(array $userIds, \DateTimeImmutable $deadline): int
+    {
+        foreach ($userIds as $index => $userId) {
+            if (!$this->rebuildUserBefore($userId, $deadline)) {
+                return $index;
+            }
+        }
+
+        return \count($userIds);
+    }
+
+    /** @return bool false when the deadline cut the reader short */
+    private function rebuildUserBefore(int $userId, \DateTimeImmutable $deadline): bool
+    {
+        $stamp = null;
+        foreach ($this->findOpenedViews($userId) as $view) {
+            if ($this->clock->now() >= $deadline) {
+                $this->entityManager->clear();
+
+                return false;
+            }
+            $stamp ??= $this->userChanges->findLatestId($userId);
+            $this->rebuildView($userId, $view, $stamp);
+        }
+        $this->entityManager->clear();
+
+        return true;
+    }
+
+    /**
+     * @return list<ListViewModel>
+     */
+    private function findOpenedViews(int $userId): array
+    {
+        $views = array_map(ListViewModel::tryFromKey(...), $this->opens->findOpenedViewKeys($userId));
+
+        return array_values(array_filter($views, static fn (?ListViewModel $view): bool => $view !== null));
+    }
+
+    private function rebuildView(int $userId, ListViewModel $view, int $stamp): void
     {
         foreach (ListOrder::cases() as $order) {
-            $pageJson = $this->pages->buildPage($view->toQuery($userId, $order))->json;
-            $this->store->savePageIfGeneration($userId, $view->formatPageKey($order), $pageJson, $generation);
+            $this->filler->fillPageWithStamp($view->toQuery($userId, $order), $view->formatPageKey($order), $stamp);
         }
     }
 }
