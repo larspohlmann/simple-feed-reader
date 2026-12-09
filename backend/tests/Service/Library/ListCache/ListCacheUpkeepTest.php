@@ -14,7 +14,6 @@ use App\Service\Library\ListCache\ListCachePool;
 use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Library\ListCache\ListCacheUpkeep;
 use App\Service\Library\ListCache\Model\ListPageSource;
-use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\CountingPruneableAdapter;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
@@ -117,7 +116,6 @@ final class ListCacheUpkeepTest extends DbTestCase
         self::assertInstanceOf(ListCacheStores::class, $stores);
         $pool = new ListCachePool(
             $stores,
-            new RedisConnectionFactory(''),
             new ServiceLocator(['filesystem' => static fn (): AdapterInterface => $adapter]),
             new NullLogger(),
             ListCacheTestPrefix::build(),

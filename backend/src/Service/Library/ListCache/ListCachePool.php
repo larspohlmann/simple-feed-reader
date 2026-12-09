@@ -6,7 +6,6 @@ namespace App\Service\Library\ListCache;
 
 use App\Enum\ListCacheStore;
 use App\Service\Operations\Redis\Exception\RedisNotConfiguredException;
-use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use Monolog\Attribute\WithMonologChannel;
 use Psr\Cache\CacheItemInterface;
 use Psr\Container\ContainerInterface;
@@ -22,6 +21,8 @@ use Symfony\Contracts\Service\ResetInterface;
 #[WithMonologChannel('cache')]
 final class ListCachePool implements ResetInterface
 {
+    private const string REDIS_CONNECTION = 'redis_connection';
+
     /** @var array<string, AdapterInterface> */
     private array $pools = [];
 
@@ -30,10 +31,10 @@ final class ListCachePool implements ResetInterface
 
     public function __construct(
         private readonly ListCacheStores $stores,
-        private readonly RedisConnectionFactory $redis,
         #[AutowireLocator([
             'filesystem' => new Autowire(service: 'list_cache.filesystem'),
             'redis' => new Autowire(service: 'list_cache.redis'),
+            self::REDIS_CONNECTION => new Autowire(service: 'list_cache.redis_connection'),
         ])]
         private readonly ContainerInterface $locator,
         private readonly LoggerInterface $logger,
@@ -136,7 +137,9 @@ final class ListCachePool implements ResetInterface
         $pool = $this->locator->get($store->value);
         \assert($pool instanceof AdapterInterface);
         if (ListCacheStore::Redis === $store) {
-            $this->redis->buildConnection()->ping();
+            $connection = $this->locator->get(self::REDIS_CONNECTION);
+            \assert($connection instanceof \Redis);
+            $connection->ping();
         }
 
         return $pool;

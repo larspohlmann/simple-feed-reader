@@ -22,7 +22,6 @@ use App\Service\Library\ListCache\Model\ListPageModel;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
-use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\FakeEntryListPages;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
@@ -395,7 +394,6 @@ final class CachedEntryListPagesTest extends DbTestCase
 
         return new ListCachePool(
             $stores,
-            new RedisConnectionFactory(''),
             new ServiceLocator(['filesystem' => $filesystem]),
             new NullLogger(),
             ListCacheTestPrefix::build(),
