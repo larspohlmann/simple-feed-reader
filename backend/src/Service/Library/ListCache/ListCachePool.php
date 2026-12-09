@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Library\ListCache;
 
 use App\Enum\ListCacheStore;
-use App\Service\Operations\Redis\Exception\RedisNotConfiguredException;
 use Monolog\Attribute\WithMonologChannel;
-use Psr\Cache\CacheItemInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
@@ -21,6 +19,8 @@ use Symfony\Contracts\Service\ResetInterface;
 #[WithMonologChannel('cache')]
 final class ListCachePool implements ResetInterface
 {
+    public const int LIFETIME_SECONDS = 1296000;
+
     private const string REDIS_CONNECTION = 'redis_connection';
 
     /** @var array<string, AdapterInterface> */
@@ -31,6 +31,7 @@ final class ListCachePool implements ResetInterface
 
     public function __construct(
         private readonly ListCacheStores $stores,
+        private readonly ListCacheKeys $keys,
         #[AutowireLocator([
             'filesystem' => new Autowire(service: 'list_cache.filesystem'),
             'redis' => new Autowire(service: 'list_cache.redis'),
@@ -38,16 +39,15 @@ final class ListCachePool implements ResetInterface
         ])]
         private readonly ContainerInterface $locator,
         private readonly LoggerInterface $logger,
-        private readonly string $listCachePrefix,
     ) {
     }
 
-    public function readItem(string $key): ?CacheItemInterface
+    public function findValue(string $key): mixed
     {
-        return $this->findActivePool()?->getItem($key);
+        return $this->findActivePool()?->getItem($key)->get();
     }
 
-    public function saveItem(CacheItemInterface $item): bool
+    public function saveValue(string $key, mixed $value, int $ttlSeconds): bool
     {
         $store = $this->stores->activeStore();
         $pool = $this->findPool($store);
@@ -55,7 +55,7 @@ final class ListCachePool implements ResetInterface
             return false;
         }
 
-        if ($pool->save($item)) {
+        if ($pool->save($pool->getItem($key)->set($value)->expiresAfter($ttlSeconds))) {
             return true;
         }
 
@@ -86,7 +86,7 @@ final class ListCachePool implements ResetInterface
 
     public function clearStore(ListCacheStore $store): void
     {
-        if (!\in_array($store, $this->stores->offeredStores(), true)) {
+        if (!$this->stores->isOffered($store)) {
             return;
         }
 
@@ -96,7 +96,7 @@ final class ListCachePool implements ResetInterface
         }
 
         try {
-            $pool->clear($this->listCachePrefix);
+            $pool->clear($this->keys->prefix());
         } catch (\RedisException | CacheException | InvalidArgumentException $exception) {
             $this->markDown($store, $exception);
         }
@@ -125,7 +125,7 @@ final class ListCachePool implements ResetInterface
 
         try {
             return $this->pools[$store->value] = $this->fetchPool($store);
-        } catch (\RedisException | CacheException | InvalidArgumentException | RedisNotConfiguredException $exception) {
+        } catch (\RedisException | CacheException | InvalidArgumentException $exception) {
             $this->markDown($store, $exception);
 
             return null;

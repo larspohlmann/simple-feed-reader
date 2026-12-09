@@ -10,8 +10,6 @@ use App\Service\Library\ListCache\Model\StoredListPageModel;
 
 final readonly class ListPageStore
 {
-    public const int PAGE_TTL_SECONDS = 1296000;
-
     public function __construct(
         private ListCachePool $pool,
         private ListCacheKeys $keys,
@@ -25,19 +23,18 @@ final readonly class ListPageStore
 
     public function findPage(int $userId, string $pageKey): ?StoredListPageModel
     {
-        $page = $this->pool->readItem($this->keys->formatPageKey($userId, $pageKey))?->get();
+        $page = $this->pool->findValue($this->keys->formatPageKey($userId, $pageKey));
 
         return $page instanceof StoredListPageModel ? $page : null;
     }
 
     public function savePage(int $userId, string $pageKey, StoredListPageModel $page): bool
     {
-        $item = $this->pool->readItem($this->keys->formatPageKey($userId, $pageKey));
-        if ($item === null) {
-            return false;
-        }
-
-        return $this->pool->saveItem($item->set($page)->expiresAfter(self::PAGE_TTL_SECONDS));
+        return $this->pool->saveValue(
+            $this->keys->formatPageKey($userId, $pageKey),
+            $page,
+            ListCachePool::LIFETIME_SECONDS,
+        );
     }
 
     /**

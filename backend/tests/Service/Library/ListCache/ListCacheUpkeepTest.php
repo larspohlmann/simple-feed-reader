@@ -16,7 +16,6 @@ use App\Service\Library\ListCache\ListCacheUpkeep;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\CountingPruneableAdapter;
-use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\SeedsUsers;
@@ -116,9 +115,9 @@ final class ListCacheUpkeepTest extends DbTestCase
         self::assertInstanceOf(ListCacheStores::class, $stores);
         $pool = new ListCachePool(
             $stores,
+            $this->keys(),
             new ServiceLocator(['filesystem' => static fn (): AdapterInterface => $adapter]),
             new NullLogger(),
-            ListCacheTestPrefix::build(),
         );
 
         return new ListCacheUpkeep($this->userChanges(), $pool, $this->keys(), $this->clock);

@@ -28,6 +28,13 @@ final class ListCacheStoresTest extends KernelTestCase
         );
     }
 
+    public function testRedisIsOfferedOnlyWhenConfigured(): void
+    {
+        self::assertFalse(self::buildListCacheStores('')->isOffered(ListCacheStore::Redis));
+        self::assertTrue(self::buildListCacheStores('')->isOffered(ListCacheStore::Filesystem));
+        self::assertTrue(self::buildListCacheStores('redis://127.0.0.1:1')->isOffered(ListCacheStore::Redis));
+    }
+
     public function testAStoredRedisWithoutRedisCountsAsOff(): void
     {
         self::storeListCacheStore(ListCacheStore::Redis);

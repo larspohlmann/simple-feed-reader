@@ -11,8 +11,6 @@ final readonly class ListCacheUpkeep
 {
     public const int POOL_PRUNE_INTERVAL_SECONDS = 86400;
 
-    private const string POOL_PRUNED = 'pool-pruned';
-
     public function __construct(
         private UserChanges $userChanges,
         private ListCachePool $pool,
@@ -45,13 +43,12 @@ final readonly class ListCacheUpkeep
             return;
         }
 
-        $marker = $this->pool->readItem($this->keys->formatKey(self::POOL_PRUNED));
-        $lastPrune = $marker?->get();
-        if ($marker === null || (\is_int($lastPrune) && $now - $lastPrune < self::POOL_PRUNE_INTERVAL_SECONDS)) {
+        $lastPrune = $this->pool->findValue($this->keys->poolPrunedKey());
+        if (\is_int($lastPrune) && $now - $lastPrune < self::POOL_PRUNE_INTERVAL_SECONDS) {
             return;
         }
 
         $pruneablePool->prune();
-        $this->pool->saveItem($marker->set($now)->expiresAfter(self::POOL_PRUNE_INTERVAL_SECONDS));
+        $this->pool->saveValue($this->keys->poolPrunedKey(), $now, self::POOL_PRUNE_INTERVAL_SECONDS);
     }
 }

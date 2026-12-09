@@ -29,6 +29,11 @@ final readonly class ListCacheStores
         return $offered;
     }
 
+    public function isOffered(ListCacheStore $store): bool
+    {
+        return \in_array($store, $this->offeredStores(), true);
+    }
+
     public function storedStore(): ListCacheStore
     {
         return $this->settings->listCacheStore();
@@ -38,6 +43,6 @@ final readonly class ListCacheStores
     {
         $stored = $this->storedStore();
 
-        return \in_array($stored, $this->offeredStores(), true) ? $stored : ListCacheStore::Off;
+        return $this->isOffered($stored) ? $stored : ListCacheStore::Off;
     }
 }

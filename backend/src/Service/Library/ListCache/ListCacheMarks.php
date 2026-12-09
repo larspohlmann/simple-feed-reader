@@ -4,17 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\Library\ListCache;
 
-use Psr\Cache\CacheItemInterface;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class ListCacheMarks
 {
-    private const string DIRTY = 'dirty';
-
-    private const string CONTENT = 'content';
-
-    private const string CONTENT_SEEN = 'content-seen';
-
     public function __construct(
         private ListCachePool $pool,
         private ListCacheKeys $keys,
@@ -31,16 +24,12 @@ final readonly class ListCacheMarks
      */
     public function markUsersDirty(array $userIds): void
     {
-        if ($userIds === []) {
+        $dirty = self::collectUserIds($this->pool->findValue($this->keys->dirtyKey()));
+        if (array_diff($userIds, $dirty) === []) {
             return;
         }
 
-        $item = $this->pool->readItem($this->keys->formatKey(self::DIRTY));
-        if ($item === null) {
-            return;
-        }
-
-        $this->saveItem($item, array_values(array_unique([...self::collectUserIds($item->get()), ...$userIds])));
+        $this->saveDirty(array_values(array_unique([...$dirty, ...$userIds])));
     }
 
     /**
@@ -48,10 +37,9 @@ final readonly class ListCacheMarks
      */
     public function takeDirtyUsers(): array
     {
-        $item = $this->pool->readItem($this->keys->formatKey(self::DIRTY));
-        $dirty = self::collectUserIds($item?->get());
-        if ($item !== null && $dirty !== []) {
-            $this->saveItem($item, []);
+        $dirty = self::collectUserIds($this->pool->findValue($this->keys->dirtyKey()));
+        if ($dirty !== []) {
+            $this->saveDirty([]);
         }
 
         return $dirty;
@@ -59,40 +47,30 @@ final readonly class ListCacheMarks
 
     public function markContentChanged(): void
     {
-        $this->saveToken(self::CONTENT, Uuid::v4()->toRfc4122());
+        $this->pool->saveValue($this->keys->contentKey(), Uuid::v4()->toRfc4122(), ListCachePool::LIFETIME_SECONDS);
     }
 
     public function findUnseenContentToken(): ?string
     {
-        $token = $this->pool->readItem($this->keys->formatKey(self::CONTENT))?->get();
+        $token = $this->pool->findValue($this->keys->contentKey());
         if (!\is_string($token)) {
             return null;
         }
 
-        $seen = $this->pool->readItem($this->keys->formatKey(self::CONTENT_SEEN))?->get();
-
-        return $token === $seen ? null : $token;
+        return $token === $this->pool->findValue($this->keys->contentSeenKey()) ? null : $token;
     }
 
     public function recordContentSeen(string $token): void
     {
-        $this->saveToken(self::CONTENT_SEEN, $token);
-    }
-
-    private function saveToken(string $name, string $token): void
-    {
-        $item = $this->pool->readItem($this->keys->formatKey($name));
-        if ($item !== null) {
-            $this->saveItem($item, $token);
-        }
+        $this->pool->saveValue($this->keys->contentSeenKey(), $token, ListCachePool::LIFETIME_SECONDS);
     }
 
     /**
-     * @param list<int>|string $value
+     * @param list<int> $userIds
      */
-    private function saveItem(CacheItemInterface $item, array|string $value): void
+    private function saveDirty(array $userIds): void
     {
-        $this->pool->saveItem($item->set($value)->expiresAfter(ListPageStore::PAGE_TTL_SECONDS));
+        $this->pool->saveValue($this->keys->dirtyKey(), $userIds, ListCachePool::LIFETIME_SECONDS);
     }
 
     /**

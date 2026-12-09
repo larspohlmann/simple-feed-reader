@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Service\Library\ListCache;
 
-use Psr\Cache\CacheItemInterface;
 use Psr\Clock\ClockInterface;
 
 final readonly class ListOpens
@@ -14,8 +13,6 @@ final readonly class ListOpens
     public const int RETENTION_SECONDS = 1209600;
 
     public const int REWRITE_AFTER_SECONDS = 3600;
-
-    private const string USERS = 'users';
 
     public function __construct(
         private ListCachePool $pool,
@@ -27,12 +24,7 @@ final readonly class ListOpens
 
     public function recordOpen(int $userId, string $viewKey): bool
     {
-        $item = $this->pool->readItem($this->keys->formatOpensKey($userId));
-        if ($item === null) {
-            return false;
-        }
-
-        $opens = self::collectOpens($item->get());
+        $opens = self::collectOpens($this->pool->findValue($this->keys->formatOpensKey($userId)));
         $lastOpen = $opens[$viewKey] ?? null;
         $now = $this->clock->now()->getTimestamp();
         if ($lastOpen !== null && !self::isDueForRewrite($lastOpen, $now)) {
@@ -40,7 +32,7 @@ final readonly class ListOpens
         }
 
         $opens[$viewKey] = $now;
-        $this->saveOpens($userId, $item, $opens);
+        $this->saveOpens($userId, $opens, $this->keepRecentOpens($opens));
         $this->registerUser($userId, $now);
 
         return $lastOpen === null;
@@ -51,15 +43,10 @@ final readonly class ListOpens
      */
     public function findOpenedViewKeys(int $userId): array
     {
-        $item = $this->pool->readItem($this->keys->formatOpensKey($userId));
-        if ($item === null) {
-            return [];
-        }
-
-        $opens = self::collectOpens($item->get());
+        $opens = self::collectOpens($this->pool->findValue($this->keys->formatOpensKey($userId)));
         $kept = $this->keepRecentOpens($opens);
         if (\count($kept) !== \count($opens)) {
-            $this->saveOpens($userId, $item, $opens);
+            $this->saveOpens($userId, $opens, $kept);
         }
 
         return array_keys($kept);
@@ -70,7 +57,7 @@ final readonly class ListOpens
      */
     public function findUsersWithOpens(): array
     {
-        $users = self::collectUsers($this->pool->readItem($this->keys->formatKey(self::USERS))?->get());
+        $users = self::collectUsers($this->pool->findValue($this->keys->usersKey()));
 
         return array_keys($this->keepSince($users, $this->cutoff()));
     }
@@ -78,47 +65,37 @@ final readonly class ListOpens
     public function forgetUser(int $userId): void
     {
         $opensKey = $this->keys->formatOpensKey($userId);
-        $opens = self::collectOpens($this->pool->readItem($opensKey)?->get());
+        $opens = self::collectOpens($this->pool->findValue($opensKey));
         $this->pages->deleteViewPages($userId, array_keys($opens));
         $this->pool->deleteItems([$opensKey]);
 
-        $item = $this->pool->readItem($this->keys->formatKey(self::USERS));
-        if ($item === null) {
-            return;
-        }
-
-        $users = self::collectUsers($item->get());
+        $users = self::collectUsers($this->pool->findValue($this->keys->usersKey()));
         if (isset($users[$userId])) {
             unset($users[$userId]);
-            $this->saveItem($item, $users);
+            $this->saveUsers($users);
         }
     }
 
     /**
      * @param array<string, int> $opens
+     * @param array<string, int> $kept
      */
-    private function saveOpens(int $userId, CacheItemInterface $item, array $opens): void
+    private function saveOpens(int $userId, array $opens, array $kept): void
     {
-        $kept = $this->keepRecentOpens($opens);
         $this->pages->deleteViewPages($userId, array_keys(array_diff_key($opens, $kept)));
-        $this->saveItem($item, $kept);
+        $this->pool->saveValue($this->keys->formatOpensKey($userId), $kept, ListCachePool::LIFETIME_SECONDS);
     }
 
     private function registerUser(int $userId, int $now): void
     {
-        $item = $this->pool->readItem($this->keys->formatKey(self::USERS));
-        if ($item === null) {
-            return;
-        }
-
-        $users = self::collectUsers($item->get());
+        $users = self::collectUsers($this->pool->findValue($this->keys->usersKey()));
         $lastOpen = $users[$userId] ?? null;
         if ($lastOpen !== null && !self::isDueForRewrite($lastOpen, $now)) {
             return;
         }
 
         $users[$userId] = $now;
-        $this->saveItem($item, $this->keepSince($users, $this->cutoff()));
+        $this->saveUsers($this->keepSince($users, $this->cutoff()));
     }
 
     /**
@@ -147,11 +124,11 @@ final readonly class ListOpens
     }
 
     /**
-     * @param array<array-key, int> $value
+     * @param array<int, int> $users
      */
-    private function saveItem(CacheItemInterface $item, array $value): void
+    private function saveUsers(array $users): void
     {
-        $this->pool->saveItem($item->set($value)->expiresAfter(ListPageStore::PAGE_TTL_SECONDS));
+        $this->pool->saveValue($this->keys->usersKey(), $users, ListCachePool::LIFETIME_SECONDS);
     }
 
     private function cutoff(): int

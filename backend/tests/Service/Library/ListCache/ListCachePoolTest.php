@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\ListCache;
 
 use App\Enum\ListCacheStore;
+use App\Service\Library\ListCache\ListCacheKeys;
 use App\Service\Library\ListCache\ListCachePool;
 use App\Service\Operations\Redis\Exception\RedisNotConfiguredException;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
@@ -12,9 +13,11 @@ use App\Tests\Support\ListCache\SwitchesListCache;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Cache\CacheItem;
 use Symfony\Component\Cache\Exception\InvalidArgumentException;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
 final class ListCachePoolTest extends KernelTestCase
@@ -28,29 +31,40 @@ final class ListCachePoolTest extends KernelTestCase
         self::storeListCacheStore(ListCacheStore::Off);
         $pool = $this->requirePool();
 
-        self::assertNull($pool->readItem('x'));
+        self::assertFalse($pool->saveValue('x', 'v', 60));
+        self::assertNull($pool->findValue('x'));
         self::assertFalse($pool->isAvailable());
     }
 
-    public function testFilesystemSavesAndFindsAnItem(): void
+    public function testFilesystemSavesAndFindsAValue(): void
     {
         self::storeListCacheStore(ListCacheStore::Filesystem);
         $pool = $this->requirePool();
         $pool->clearStore(ListCacheStore::Filesystem);
         $key = ListCacheTestPrefix::build() . 'probe';
 
-        $item = $pool->readItem($key);
-        self::assertNotNull($item);
-        self::assertFalse($item->isHit());
-        self::assertTrue($pool->saveItem($item->set('v')));
-
-        $fresh = $pool->readItem($key);
-        self::assertNotNull($fresh);
-        self::assertTrue($fresh->isHit());
-        self::assertSame('v', $fresh->get());
+        self::assertNull($pool->findValue($key));
+        self::assertTrue($pool->saveValue($key, 'v', 60));
+        self::assertSame('v', $pool->findValue($key));
 
         $pool->deleteItems([$key]);
-        self::assertFalse($pool->readItem($key)?->isHit());
+        self::assertNull($pool->findValue($key));
+    }
+
+    public function testASavedValueExpiresAfterItsLifetime(): void
+    {
+        $clock = new MockClock();
+        $filesystem = new ArrayAdapter(clock: $clock);
+        $pool = $this->buildPool(
+            ListCacheStore::Filesystem,
+            ['filesystem' => static fn (): AdapterInterface => $filesystem],
+        );
+        self::assertTrue($pool->saveValue('x', 'v', 60));
+
+        $clock->modify('+59 seconds');
+        self::assertSame('v', $pool->findValue('x'));
+        $clock->modify('+2 seconds');
+        self::assertNull($pool->findValue('x'));
     }
 
     public function testAnUnreachableRedisIsTriedOnceAndThenSkipped(): void
@@ -67,13 +81,13 @@ final class ListCachePoolTest extends KernelTestCase
             ],
         );
 
-        self::assertNull($pool->readItem('x'));
-        self::assertNull($pool->readItem('x'));
+        self::assertNull($pool->findValue('x'));
+        self::assertNull($pool->findValue('x'));
         self::assertSame(1, $attempts);
         self::assertFalse($pool->isAvailable());
 
         $pool->reset();
-        self::assertNull($pool->readItem('x'));
+        self::assertNull($pool->findValue('x'));
         self::assertSame(2, $attempts);
     }
 
@@ -90,8 +104,8 @@ final class ListCachePoolTest extends KernelTestCase
             'redis_connection' => static fn (): object => $connection,
         ]);
 
-        self::assertNull($pool->readItem('x'));
-        self::assertNull($pool->readItem('x'));
+        self::assertNull($pool->findValue('x'));
+        self::assertNull($pool->findValue('x'));
         self::assertFalse($pool->isAvailable());
         self::assertSame(1, $builds);
     }
@@ -105,11 +119,9 @@ final class ListCachePoolTest extends KernelTestCase
             ListCacheStore::Filesystem,
             ['filesystem' => static fn (): AdapterInterface => $filesystem],
         );
-        $item = $pool->readItem('x');
-        self::assertNotNull($item);
 
-        self::assertFalse($pool->saveItem($item));
-        self::assertNull($pool->readItem('x'));
+        self::assertFalse($pool->saveValue('x', 'v', 60));
+        self::assertNull($pool->findValue('x'));
     }
 
     public function testClearingOneStoreLeavesForeignKeysAlone(): void
@@ -117,13 +129,13 @@ final class ListCachePoolTest extends KernelTestCase
         self::storeListCacheStore(ListCacheStore::Filesystem);
         $pool = $this->requirePool();
         $prefixed = ListCacheTestPrefix::build() . 'a';
-        $this->saveValue($pool, $prefixed);
-        $this->saveValue($pool, 'other.b');
+        self::assertTrue($pool->saveValue($prefixed, 'v', 60));
+        self::assertTrue($pool->saveValue('other.b', 'v', 60));
 
         $pool->clearStore(ListCacheStore::Filesystem);
 
-        self::assertFalse($pool->readItem($prefixed)?->isHit());
-        self::assertTrue($pool->readItem('other.b')?->isHit());
+        self::assertNull($pool->findValue($prefixed));
+        self::assertSame('v', $pool->findValue('other.b'));
         $pool->deleteItems(['other.b']);
     }
 
@@ -133,6 +145,7 @@ final class ListCachePoolTest extends KernelTestCase
         $redisBuilds = 0;
         $pool = new ListCachePool(
             self::buildListCacheStores(''),
+            self::buildKeys(),
             new ServiceLocator([
                 'redis' => static function () use (&$redisBuilds): never {
                     ++$redisBuilds;
@@ -142,7 +155,6 @@ final class ListCachePoolTest extends KernelTestCase
                 'filesystem' => static fn (): AdapterInterface => self::createStub(AdapterInterface::class),
             ]),
             new NullLogger(),
-            ListCacheTestPrefix::build(),
         );
 
         $pool->clearStore(ListCacheStore::Redis);
@@ -152,11 +164,9 @@ final class ListCachePoolTest extends KernelTestCase
         self::assertTrue($pool->isAvailable());
     }
 
-    private function saveValue(ListCachePool $pool, string $key): void
+    private static function buildKeys(): ListCacheKeys
     {
-        $item = $pool->readItem($key);
-        self::assertNotNull($item);
-        self::assertTrue($pool->saveItem($item->set('v')));
+        return new ListCacheKeys(ListCacheTestPrefix::build(), 'test');
     }
 
     private function requirePool(): ListCachePool
@@ -176,9 +186,9 @@ final class ListCachePoolTest extends KernelTestCase
 
         return new ListCachePool(
             self::buildListCacheStores(self::UNREACHABLE_REDIS),
+            self::buildKeys(),
             new ServiceLocator($factories),
             new NullLogger(),
-            ListCacheTestPrefix::build(),
         );
     }
 }

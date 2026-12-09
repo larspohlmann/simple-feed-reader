@@ -129,17 +129,15 @@ framework:
             planner_statistics.cache:
                 adapter: cache.adapter.filesystem
 
-            # Rendered list pages and their bookkeeping on the filesystem (#2808). Fifteen days is the backstop; the
-            # cache keys carry the release.
+            # Rendered list pages and their bookkeeping on the filesystem (#2808). ListCachePool sets each lifetime;
+            # the cache keys carry the release.
             list_cache.filesystem:
                 adapter: cache.adapter.filesystem
-                default_lifetime: 1296000
 
             # The same on Redis, over a connection with a one-second timeout so a Redis that is down costs one second.
             list_cache.redis:
                 adapter: cache.adapter.redis
                 provider: list_cache.redis_connection
-                default_lifetime: 1296000
 
 when@test:
     framework:

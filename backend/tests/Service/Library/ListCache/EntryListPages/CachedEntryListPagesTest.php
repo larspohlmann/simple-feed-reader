@@ -399,9 +399,9 @@ final class CachedEntryListPagesTest extends DbTestCase
 
         return new ListCachePool(
             $stores,
+            $this->keys(),
             new ServiceLocator(['filesystem' => $filesystem]),
             new NullLogger(),
-            ListCacheTestPrefix::build(),
         );
     }
 

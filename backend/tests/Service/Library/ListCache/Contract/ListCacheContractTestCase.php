@@ -100,7 +100,7 @@ abstract class ListCacheContractTestCase extends DbTestCase
     {
         $viewKey = self::view(EntryView::All)->toKey();
         $this->opens()->recordOpen(self::USER_ID, $viewKey);
-        $this->pool()->deleteItems([$this->keys()->formatKey('users')]);
+        $this->pool()->deleteItems([$this->keys()->usersKey()]);
 
         $this->clock->modify('+59 minutes');
         $this->opens()->recordOpen(self::USER_ID, $viewKey);
@@ -174,9 +174,7 @@ abstract class ListCacheContractTestCase extends DbTestCase
 
     public function testAMalformedOpensItemReadsAsEmpty(): void
     {
-        $item = $this->pool()->readItem($this->keys()->formatOpensKey(self::USER_ID));
-        self::assertNotNull($item);
-        self::assertTrue($this->pool()->saveItem($item->set('garbage')));
+        self::assertTrue($this->pool()->saveValue($this->keys()->formatOpensKey(self::USER_ID), 'garbage', 60));
 
         self::assertSame([], $this->opens()->findOpenedViewKeys(self::USER_ID));
         self::assertTrue($this->opens()->recordOpen(self::USER_ID, self::view(EntryView::All)->toKey()));
