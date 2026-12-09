@@ -354,7 +354,10 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
      */
     private static function collectEntryStates(array $changes): array
     {
-        return array_map(static fn (UserChangeModel $change): ?RecordedEntryStateModel => $change->entryState, $changes);
+        return array_map(
+            static fn (UserChangeModel $change): ?RecordedEntryStateModel => $change->entryState,
+            $changes,
+        );
     }
 
     private function findUnreadPage(User $user): StoredListPageModel
