@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: UserChangeRepository::class)]
 #[ORM\Table(name: 'user_change')]
-#[ORM\Index(name: 'idx_user_change_user', columns: ['user_id', 'id'])]
+#[ORM\Index(name: 'idx_user_change_user', columns: ['user_id'])]
 #[ORM\Index(name: 'idx_user_change_user_kind', columns: ['user_id', 'kind', 'id'])]
 final class UserChange
 {
