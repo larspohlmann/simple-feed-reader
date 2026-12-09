@@ -22,7 +22,7 @@ final readonly class UserChangeLogModel
     public function hasOnly(UserChangeKind $kind): bool
     {
         foreach ($this->changes as $change) {
-            if ($change->kind !== $kind) {
+            if (!$change->hasKind($kind)) {
                 return false;
             }
         }

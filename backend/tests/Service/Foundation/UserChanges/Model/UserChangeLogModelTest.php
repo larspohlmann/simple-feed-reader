@@ -38,6 +38,16 @@ final class UserChangeLogModelTest extends TestCase
         self::assertTrue($log->hasOnly(UserChangeKind::EntryState));
     }
 
+    public function testAnEntryStateWithoutAReadableStateIsNotOnlyEntryStates(): void
+    {
+        $log = new UserChangeLogModel([
+            $this->entryStateChange(1, 5, true, null),
+            new UserChangeModel(2, UserChangeKind::EntryState, null),
+        ]);
+
+        self::assertFalse($log->hasOnly(UserChangeKind::EntryState));
+    }
+
     public function testEntryStatesFoldInIdOrderFieldByField(): void
     {
         $log = new UserChangeLogModel([
