@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\CompleteEntriesRequest;
 use App\Entity\User;
 use App\Http\EntryJson;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
 use App\Service\Library\EntryList\EntryListRowEnricher;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Completion\EntryCompletion;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -30,6 +32,8 @@ final readonly class EntryCompletionController
     ) {
     }
 
+    // Shared content only; the content token rebuilds every reader.
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/complete', name: 'api_entries_complete', methods: ['POST'])]
     public function complete(
         #[CurrentUser] User $user,

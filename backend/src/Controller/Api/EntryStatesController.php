@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\EntryStatesRequest;
 use App\Entity\User;
 use App\Http\EntryStatesJson;
 use App\Service\Library\EntryList\EntryStates;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
@@ -21,6 +23,7 @@ final readonly class EntryStatesController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/entries/state', name: 'api_entries_states', methods: ['POST'])]
     public function states(
         #[CurrentUser] User $user,

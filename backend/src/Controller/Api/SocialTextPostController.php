@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Social\TextPostDraftRequest;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
 use App\Http\ComposerContextJson;
 use App\Http\PublishedPostJson;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Publishing\Model\TextPostTargetModel;
 use App\Service\Social\Publishing\TextPosts;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -47,6 +49,7 @@ final readonly class SocialTextPostController
         return new JsonResponse(ComposerContextJson::from($context));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/posts', name: 'api_social_post', methods: ['POST'])]
     public function post(
         #[CurrentUser] User $user,

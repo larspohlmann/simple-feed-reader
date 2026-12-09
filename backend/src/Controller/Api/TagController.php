@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Tag\CreateTagRequest;
 use App\Dto\Tag\ReorderTagsRequest;
 use App\Dto\Tag\TagFeedOrderRequest;
@@ -13,6 +14,7 @@ use App\Entity\User;
 use App\Http\FullReplacePayload;
 use App\Http\TagJson;
 use App\Repository\TagRepository;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Tag\TagEditor;
 use App\Service\Library\Tag\TagOrdering;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -41,6 +43,7 @@ final readonly class TagController
         ]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_tags_create', methods: ['POST'])]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateTagRequest $request): JsonResponse
     {
@@ -54,6 +57,7 @@ final readonly class TagController
      * Persist a sibling order. The body must list exactly one sibling set, all roots or
      * all children of one parent; each tag's position becomes its index.
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/reorder', name: 'api_tags_reorder', methods: ['PATCH'])]
     public function reorder(
         #[CurrentUser] User $user,
@@ -72,6 +76,7 @@ final readonly class TagController
      * feeds currently carrying the tag; each feed's per-tag position becomes its
      * index.
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}/feed-order', name: 'api_tags_feed_order', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function feedOrder(
         int $id,
@@ -85,6 +90,7 @@ final readonly class TagController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('/{id}', name: 'api_tags_update', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function update(
         int $id,
@@ -98,6 +104,7 @@ final readonly class TagController
         return new JsonResponse(['tag' => TagJson::one($tag)]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('/{id}', name: 'api_tags_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function delete(int $id, #[CurrentUser] User $user): JsonResponse
     {

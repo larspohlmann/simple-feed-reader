@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Setup\SetupAdminRequest;
 use App\Repository\UserRepository;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
 use App\Service\Identity\Auth\RegistrationPolicy;
 use App\Service\Identity\Auth\WebAdminSetup;
 use App\Service\Identity\Passkey\PasskeySignInAvailability;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -45,6 +47,7 @@ final readonly class SetupController
         ]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/admin', name: 'api_setup_admin', methods: ['POST'])]
     public function createAdmin(#[MapRequestPayload] SetupAdminRequest $request, Request $httpRequest): JsonResponse
     {

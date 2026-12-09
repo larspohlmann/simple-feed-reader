@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Admin\CatalogImportModeRequest;
 use App\Dto\Admin\CatalogImportRequest;
 use App\Http\AdminCatalogJson;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Sourcing\Catalog\BundledCatalog;
 use App\Service\Sourcing\Catalog\CatalogDocument;
 use App\Service\Sourcing\Catalog\CatalogImporter;
@@ -41,6 +43,7 @@ final readonly class AdminCatalogImportController
      * admin who has just been told the catalog is empty; making them locate a
      * file that is already on the server would be busywork.
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/import/bundled', name: 'api_admin_catalog_import_bundled', methods: ['POST'])]
     public function importBundled(#[MapRequestPayload] CatalogImportModeRequest $request): JsonResponse
     {
@@ -50,6 +53,7 @@ final readonly class AdminCatalogImportController
         )));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/import', name: 'api_admin_catalog_import', methods: ['POST'])]
     public function import(#[MapRequestPayload] CatalogImportRequest $request): JsonResponse
     {

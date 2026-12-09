@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Label\LabelChangeRequest;
 use App\Dto\Label\LabelNameRequest;
 use App\Dto\Label\ReorderLabelsRequest;
@@ -13,6 +14,7 @@ use App\Http\LabelJson;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelOrdering;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -35,6 +37,7 @@ final readonly class LabelController
         return new JsonResponse(LabelJson::tallies($this->labels->countTalliesForUser($user->requireId())));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_labels_create', methods: ['POST'])]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] LabelNameRequest $request): JsonResponse
     {
@@ -44,6 +47,7 @@ final readonly class LabelController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/reorder', name: 'api_labels_reorder', methods: ['PATCH'])]
     public function reorder(#[CurrentUser] User $user, #[MapRequestPayload] ReorderLabelsRequest $request): JsonResponse
     {
@@ -52,6 +56,7 @@ final readonly class LabelController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}', name: 'api_labels_update', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function update(
         int $id,
@@ -65,6 +70,7 @@ final readonly class LabelController
         return new JsonResponse(['label' => LabelJson::one($label)]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('/{id}', name: 'api_labels_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function delete(int $id, #[CurrentUser] User $user): JsonResponse
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Http\RecommendationRunStatusJson;
 use App\Service\Curation\Recommendation\Feed\RecommendationRunStatusResolver;
@@ -13,6 +14,7 @@ use App\Service\Curation\Recommendation\Run\RecommendationRunCanceller;
 use App\Service\Curation\Recommendation\Run\RecommendationRunPurger;
 use App\Service\Curation\Recommendation\Run\RecommendationRunStarter;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -40,6 +42,7 @@ final readonly class RecommendationRunController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_recommendations_start', methods: ['POST'])]
     public function start(#[CurrentUser] User $user): JsonResponse
     {
@@ -51,6 +54,7 @@ final readonly class RecommendationRunController
     }
 
     /** Resumes the latest failed run; it shares the start limiter because it commits the same outbound spend. */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/resume', name: 'api_recommendations_resume', methods: ['POST'])]
     public function resume(#[CurrentUser] User $user): JsonResponse
     {
@@ -61,6 +65,7 @@ final readonly class RecommendationRunController
         ));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/tick', name: 'api_recommendations_tick', methods: ['POST'])]
     public function tick(#[CurrentUser] User $user): JsonResponse
     {
@@ -80,6 +85,7 @@ final readonly class RecommendationRunController
     }
 
     /** No limiter: stopping only reduces work, and throttling the way out of a spending run is backwards. */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/stop', name: 'api_recommendations_stop', methods: ['POST'])]
     public function stop(#[CurrentUser] User $user): JsonResponse
     {
@@ -90,6 +96,7 @@ final readonly class RecommendationRunController
         ));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_recommendations_purge', methods: ['DELETE'])]
     public function purge(#[CurrentUser] User $user): JsonResponse
     {

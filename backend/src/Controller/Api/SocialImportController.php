@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Social\SocialImportRequest;
 use App\Entity\User;
 use App\Http\SocialImportJson;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Social\ImportCandidates;
 use App\Service\Social\Social\SocialAccountForUser;
 use App\Service\Social\Social\SocialImporter;
@@ -46,6 +48,7 @@ final readonly class SocialImportController
         return new JsonResponse($this->importJson->candidates($this->importCandidates->forAccount($account)));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('/{id}/import', name: 'api_me_social_accounts_import', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function import(
         #[CurrentUser] User $user,

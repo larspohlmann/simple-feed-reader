@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\ClientError\ClientErrorReportRequest;
 use App\Entity\User;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Operations\ClientError\ClientErrorRecorder;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\Request;
@@ -27,6 +29,7 @@ final readonly class ClientErrorController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     public function __invoke(
         #[MapRequestPayload] ClientErrorReportRequest $request,
         Request $httpRequest,

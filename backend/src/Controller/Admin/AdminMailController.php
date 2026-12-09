@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Admin\MailSettingsRequest;
 use App\Http\Admin\MailSettingsJson;
 use App\Http\Admin\MailTestResultJson;
 use App\Http\FullReplacePayload;
 use App\Http\MailDeliveryHealthJson;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Outbound\Mail\MailFailureRecorder\MailDeliveryHealth;
 use App\Service\Outbound\Mail\Settings\MailConnectionTester;
 use App\Service\Outbound\Mail\Settings\MailSettings;
@@ -29,6 +31,7 @@ final readonly class AdminMailController
         return new JsonResponse(MailSettingsJson::from($this->settings->overview()));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_admin_mail_update', methods: ['PUT'])]
     public function update(
         #[MapRequestPayload(serializationContext: FullReplacePayload::CONTEXT)] MailSettingsRequest $request,
@@ -38,12 +41,14 @@ final readonly class AdminMailController
         return new JsonResponse(MailSettingsJson::from($this->settings->overview()));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/test', name: 'api_admin_mail_test', methods: ['POST'])]
     public function test(MailConnectionTester $tester): JsonResponse
     {
         return new JsonResponse(MailTestResultJson::from($tester->test()));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/reset', name: 'api_admin_mail_reset', methods: ['POST'])]
     public function reset(): JsonResponse
     {

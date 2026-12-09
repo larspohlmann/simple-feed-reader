@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Discussion\VoteRequest;
 use App\Entity\User;
 use App\Http\DiscussionVoteJson;
 use App\Repository\EntryListRepository;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Social\DiscussionVotes;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -33,6 +35,7 @@ final readonly class EntryVoteController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('/{id}/vote', name: 'api_entries_vote', methods: ['PUT'], requirements: ['id' => '\d+'])]
     public function vote(int $id, #[MapRequestPayload] VoteRequest $request, #[CurrentUser] User $user): JsonResponse
     {
@@ -44,6 +47,7 @@ final readonly class EntryVoteController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/{id}/comments/vote',
         name: 'api_entries_comment_vote',

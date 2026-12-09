@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\EntryPageParameters;
 use App\Dto\Entry\MarkTrendingStoryReadRequest;
 use App\Entity\User;
@@ -11,6 +12,7 @@ use App\Http\TrendingStoryPage;
 use App\Repository\TrendingStoryListQuery;
 use App\Service\Curation\Trending\TrendingStoryEntries;
 use App\Service\Library\EntryList\EntryListRowEnricher;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Reading\TrendingStoryMarkReadService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -50,6 +52,7 @@ final readonly class TrendingStoryEntriesController
         return new JsonResponse($this->storyPage->from($result->withRows($rows), $query->page->limit));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route(
         '/{id}/mark-read',
         name: 'api_entries_trending_story_mark_read',

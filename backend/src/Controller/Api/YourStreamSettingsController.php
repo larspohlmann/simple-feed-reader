@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\YourStream\SaveYourStreamRequest;
 use App\Entity\User;
 use App\Http\YourStreamSettingsJson;
 use App\Service\Curation\YourStream\YourStreamSettingsStateReader;
 use App\Service\Curation\YourStream\YourStreamSettingsWriter;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
@@ -29,6 +31,7 @@ final readonly class YourStreamSettingsController
         return new JsonResponse(YourStreamSettingsJson::state($this->stateReader->readState($user)));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_me_your_stream_save', methods: ['PUT'])]
     public function save(
         #[CurrentUser] User $user,

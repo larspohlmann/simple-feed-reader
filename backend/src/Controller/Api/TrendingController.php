@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Trending\HideTrendingStoryRequest;
 use App\Entity\User;
 use App\Enum\TrendingWindow;
 use App\Http\TrendingJson;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Curation\Trending\TrendingStoryHiding;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
@@ -35,6 +37,7 @@ final readonly class TrendingController
         return new JsonResponse($this->trendingJson->page($page));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/hidden', name: 'api_trending_hide', methods: ['POST'])]
     public function hide(
         #[CurrentUser] User $user,

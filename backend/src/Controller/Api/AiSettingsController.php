@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Ai\AddConfigurationRequest;
 use App\Dto\Ai\RenameConfigurationRequest;
 use App\Dto\Ai\SaveModelRequest;
@@ -17,6 +18,7 @@ use App\Service\Curation\Ai\AiConfigurationEditor;
 use App\Service\Curation\Ai\AiConfigurationForUser;
 use App\Service\Curation\Ai\AiProviderConfigurator;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -54,6 +56,7 @@ final readonly class AiSettingsController
         ));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/configs', name: 'api_me_ai_add', methods: ['POST'])]
     public function add(
         #[CurrentUser] User $user,
@@ -68,6 +71,7 @@ final readonly class AiSettingsController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/configs/{id}/duplicate', name: 'api_me_ai_duplicate', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function duplicate(#[CurrentUser] User $user, int $id): JsonResponse
     {
@@ -90,6 +94,7 @@ final readonly class AiSettingsController
         return new JsonResponse($this->settingsJson->models($this->configurator->listModels($configuration)));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/configs/{id}/model', name: 'api_me_ai_save_model', requirements: ['id' => '\d+'], methods: ['PUT'])]
     public function saveModel(
         #[CurrentUser] User $user,
@@ -103,6 +108,7 @@ final readonly class AiSettingsController
         return new JsonResponse($this->settingsJson->configurationFor($configuration, $user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/configs/{id}/name', name: 'api_me_ai_rename', requirements: ['id' => '\d+'], methods: ['PUT'])]
     public function rename(
         #[CurrentUser] User $user,
@@ -115,6 +121,7 @@ final readonly class AiSettingsController
         return new JsonResponse($this->settingsJson->configurationFor($configuration, $user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/configs/{id}/reasoning',
         name: 'api_me_ai_set_reasoning',
@@ -132,6 +139,7 @@ final readonly class AiSettingsController
         return new JsonResponse($this->settingsJson->configurationFor($configuration, $user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/configs/{id}/slow-model',
         name: 'api_me_ai_set_slow_model',
@@ -149,6 +157,7 @@ final readonly class AiSettingsController
         return new JsonResponse($this->settingsJson->configurationFor($configuration, $user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/configs/{id}/batch-concurrency',
         name: 'api_me_ai_set_batch_concurrency',
@@ -166,6 +175,7 @@ final readonly class AiSettingsController
         return new JsonResponse($this->settingsJson->configurationFor($configuration, $user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/configs/{id}/max-batch-size',
         name: 'api_me_ai_set_max_batch_size',
@@ -188,6 +198,7 @@ final readonly class AiSettingsController
         return new JsonResponse($this->settingsJson->configurationFor($configuration, $user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/configs/{id}/active', name: 'api_me_ai_activate', requirements: ['id' => '\d+'], methods: ['PUT'])]
     public function activate(#[CurrentUser] User $user, int $id): JsonResponse
     {
@@ -198,6 +209,7 @@ final readonly class AiSettingsController
         return new JsonResponse($this->settingsJson->configurationFor($configuration, $user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/configs/{id}', name: 'api_me_ai_delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
     public function delete(#[CurrentUser] User $user, int $id): JsonResponse
     {

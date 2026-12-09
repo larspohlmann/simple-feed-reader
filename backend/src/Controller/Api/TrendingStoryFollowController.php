@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Http\FollowedStoryJson;
 use App\Service\Curation\Trending\TrendingStoryFollowing;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -25,6 +27,7 @@ final readonly class TrendingStoryFollowController
         return new JsonResponse(FollowedStoryJson::list($this->following->followedBy($user->requireId())));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/stories/{id}/follow', name: 'api_trending_follow', methods: ['PUT'], requirements: ['id' => '\d+'])]
     public function follow(#[CurrentUser] User $user, int $id): JsonResponse
     {
@@ -33,6 +36,7 @@ final readonly class TrendingStoryFollowController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/stories/{id}/follow', name: 'api_trending_unfollow', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function unfollow(#[CurrentUser] User $user, int $id): JsonResponse
     {
@@ -41,6 +45,7 @@ final readonly class TrendingStoryFollowController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/stories/{id}/opened', name: 'api_trending_opened', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function opened(#[CurrentUser] User $user, int $id): JsonResponse
     {

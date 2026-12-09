@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Admin\InstanceSettingsRequest;
 use App\Http\Admin\InstanceSettingsJson;
 use App\Http\FullReplacePayload;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Service\Operations\Settings\RelyingPartyChangeGuard;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -29,6 +31,7 @@ final readonly class AdminSettingsController
         return new JsonResponse($this->settingsJson->current());
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_admin_settings_update', methods: ['PUT'])]
     public function update(
         #[MapRequestPayload(serializationContext: FullReplacePayload::CONTEXT)] InstanceSettingsRequest $request,

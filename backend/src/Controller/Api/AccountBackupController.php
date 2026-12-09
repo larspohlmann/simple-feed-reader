@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Http\Factory\BackupDownloadResponseFactory;
 use App\Http\RestorePreviewJson;
 use App\Http\RestoreResultJson;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Operations\Backup\AccountBackupExporter;
 use App\Service\Operations\Backup\AccountRestorer;
 use App\Service\Operations\Backup\EntryPartRestorer;
@@ -39,12 +41,14 @@ final readonly class AccountBackupController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/restore/preview', name: 'api_account_restore_preview', methods: ['POST'])]
     public function preview(#[CurrentUser] User $user, Request $request): JsonResponse
     {
         return new JsonResponse(RestorePreviewJson::from($this->previewer->preview($user, $request->getContent())));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('/restore/start', name: 'api_account_restore_start', methods: ['POST'])]
     public function start(#[CurrentUser] User $user, Request $request): JsonResponse
     {
@@ -53,6 +57,7 @@ final readonly class AccountBackupController
         ));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('/restore/entries', name: 'api_account_restore_entries', methods: ['POST'])]
     public function entries(#[CurrentUser] User $user, Request $request): JsonResponse
     {

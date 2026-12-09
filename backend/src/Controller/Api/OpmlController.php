@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Opml\OpmlImportRequest;
 use App\Dto\Opml\OpmlPreviewRequest;
 use App\Entity\User;
 use App\Http\OpmlJson;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Opml\OpmlExporter;
 use App\Service\Library\Opml\OpmlImporter;
 use App\Service\Library\Opml\OpmlPreviewer;
@@ -41,6 +43,7 @@ final readonly class OpmlController
         ]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/preview', name: 'api_opml_preview', methods: ['POST'])]
     public function preview(#[CurrentUser] User $user, #[MapRequestPayload] OpmlPreviewRequest $request): JsonResponse
     {
@@ -49,6 +52,7 @@ final readonly class OpmlController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('/import', name: 'api_opml_import', methods: ['POST'])]
     public function import(#[CurrentUser] User $user, #[MapRequestPayload] OpmlImportRequest $request): JsonResponse
     {
