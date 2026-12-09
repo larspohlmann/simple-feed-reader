@@ -29,9 +29,9 @@ final readonly class UserChanges
         $this->changes->insertEntryStates($userId, $states, $this->clock->now());
     }
 
-    public function recordUnclassified(int $userId): void
+    public function recordReaderWide(int $userId): void
     {
-        $this->changes->insertUnclassified($userId, $this->clock->now());
+        $this->changes->insertReaderWide($userId, $this->clock->now());
     }
 
     public function findLatestId(int $userId): int

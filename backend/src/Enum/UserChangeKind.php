@@ -7,5 +7,5 @@ namespace App\Enum;
 enum UserChangeKind: string
 {
     case EntryState = 'entry_state';
-    case Unclassified = 'unclassified';
+    case ReaderWide = 'unclassified';
 }

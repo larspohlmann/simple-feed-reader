@@ -82,7 +82,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertSame([], $this->marks()->takeDirtyUsers());
     }
 
-    public function testAnyOtherWriteRecordsOneUnclassifiedChangeAndMarksTheReaderDirty(): void
+    public function testAnyOtherWriteRecordsOneReaderWideChangeAndMarksTheReaderDirty(): void
     {
         [$client, $user, $entryId] = $this->warmUnreadPage();
         $this->marks()->takeDirtyUsers();
@@ -90,7 +90,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isFavorite' => true]);
 
         self::assertResponseIsSuccessful();
-        self::assertSame([UserChangeKind::Unclassified], self::collectKinds($this->findChanges($user)));
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
         self::assertSame([$user->requireId()], $this->marks()->takeDirtyUsers());
     }
 
@@ -120,7 +120,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNull($this->store()->findPage($readerId, self::UNREAD_PAGE));
         self::assertSame([], $this->opens()->findOpenedViewKeys($readerId));
         self::assertNotContains($readerId, $this->opens()->findUsersWithOpens());
-        self::assertSame([UserChangeKind::Unclassified], self::collectKinds($this->findChanges($admin)));
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($admin)));
     }
 
     public function testOffStillRecordsChanges(): void
@@ -134,7 +134,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertResponseIsSuccessful();
 
         self::assertSame(
-            [UserChangeKind::EntryState, UserChangeKind::Unclassified],
+            [UserChangeKind::EntryState, UserChangeKind::ReaderWide],
             self::collectKinds($this->findChanges($user)),
         );
     }
@@ -163,7 +163,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertSame([], $this->findChanges($user));
     }
 
-    public function testASuccessfulWriteWithAnUnparseableBodyRecordsUnclassified(): void
+    public function testASuccessfulWriteWithAnUnparseableBodyRecordsAReaderWideChange(): void
     {
         $user = $this->bootWithReader();
         $request = self::buildRequest('PATCH', 'api_entries_state', '{"isHidden":');
@@ -173,7 +173,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
             self::buildResponseEvent($request, 'not json', HttpKernelInterface::MAIN_REQUEST),
         );
 
-        self::assertSame([UserChangeKind::Unclassified], self::collectKinds($this->findChanges($user)));
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
     }
 
     public function testARefreshSliceThatLeavesFeedsDueKeepsThePages(): void

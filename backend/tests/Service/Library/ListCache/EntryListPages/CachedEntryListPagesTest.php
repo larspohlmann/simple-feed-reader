@@ -192,11 +192,11 @@ final class CachedEntryListPagesTest extends DbTestCase
 
     public function testAPageIsStampedWithTheLatestChangeReadBeforeTheBuild(): void
     {
-        $this->userChanges()->recordUnclassified($this->userId);
+        $this->userChanges()->recordReaderWide($this->userId);
         $stamp = $this->userChanges()->findLatestId($this->userId);
         $inner = new FakeEntryListPages();
         $inner->writeDuringBuild(function (EntryQuery $query): void {
-            $this->userChanges()->recordUnclassified($query->userId);
+            $this->userChanges()->recordReaderWide($query->userId);
         });
         $query = $this->buildUnreadQuery();
 
@@ -205,14 +205,14 @@ final class CachedEntryListPagesTest extends DbTestCase
         self::assertSame($stamp, $this->findStoredPage($query)?->stamp);
     }
 
-    public function testAFillThatStartedBeforeAnUnclassifiedWriteIsNotServed(): void
+    public function testAFillThatStartedBeforeAReaderWideWriteIsNotServed(): void
     {
         $inner = new FakeEntryListPages();
         $isWritten = false;
         $inner->writeDuringBuild(function (EntryQuery $query) use (&$isWritten): void {
             if (!$isWritten) {
                 $isWritten = true;
-                $this->userChanges()->recordUnclassified($query->userId);
+                $this->userChanges()->recordReaderWide($query->userId);
             }
         });
         $pages = $this->buildPages($inner);
@@ -318,7 +318,7 @@ final class CachedEntryListPagesTest extends DbTestCase
         self::assertSame($stamp, $stored->stamp);
     }
 
-    public function testAnUnclassifiedChangeAmongReadStatesIsAMiss(): void
+    public function testAReaderWideChangeAmongReadStatesIsAMiss(): void
     {
         $inner = new FakeEntryListPages();
         $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
@@ -326,7 +326,7 @@ final class CachedEntryListPagesTest extends DbTestCase
         $query = $this->buildAllQuery();
         $pages->buildPage($query);
         $this->recordEntryState($this->userId, new RecordedEntryStateModel(5, true, null));
-        $this->userChanges()->recordUnclassified($this->userId);
+        $this->userChanges()->recordReaderWide($this->userId);
         $this->recordEntryState($this->userId, new RecordedEntryStateModel(6, true, null));
 
         self::assertSame(ListPageSource::DatabaseCached, $pages->buildPage($query)->source);

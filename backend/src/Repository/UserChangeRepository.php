@@ -43,11 +43,11 @@ final class UserChangeRepository extends ServiceEntityRepository
         ));
     }
 
-    public function insertUnclassified(int $userId, \DateTimeImmutable $createdAt): void
+    public function insertReaderWide(int $userId, \DateTimeImmutable $createdAt): void
     {
         $this->insertRows([[
             $userId,
-            UserChangeKind::Unclassified->value,
+            UserChangeKind::ReaderWide->value,
             null,
             null,
             $createdAt->format(self::STAMP_FORMAT),

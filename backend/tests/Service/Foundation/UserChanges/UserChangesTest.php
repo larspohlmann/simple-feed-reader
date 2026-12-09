@@ -48,12 +48,12 @@ final class UserChangesTest extends DbTestCase
             new RecordedEntryStateModel(11, null, true),
         ]);
         $stamp = $this->changes->findLatestId($userId);
-        $this->changes->recordUnclassified($userId);
+        $this->changes->recordReaderWide($userId);
 
         $log = $this->changes->findSince($userId, 0);
 
         self::assertSame(
-            [UserChangeKind::EntryState, UserChangeKind::EntryState, UserChangeKind::Unclassified],
+            [UserChangeKind::EntryState, UserChangeKind::EntryState, UserChangeKind::ReaderWide],
             array_map(static fn (UserChangeModel $change): UserChangeKind => $change->kind, $log->changes),
         );
         self::assertEquals(
@@ -62,7 +62,8 @@ final class UserChangesTest extends DbTestCase
         );
         $afterStamp = $this->changes->findSince($userId, $stamp);
         self::assertCount(1, $afterStamp->changes);
-        self::assertSame(UserChangeKind::Unclassified, $afterStamp->changes[0]->kind);
+        self::assertSame(UserChangeKind::ReaderWide, $afterStamp->changes[0]->kind);
+        self::assertSame('unclassified', UserChangeKind::ReaderWide->value);
         self::assertSame($stamp + 1, $afterStamp->changes[0]->id);
     }
 
@@ -79,7 +80,7 @@ final class UserChangesTest extends DbTestCase
     {
         $reader = $this->user('changes-reader@example.com')->requireId();
         $other = $this->user('changes-other@example.com')->requireId();
-        $this->changes->recordUnclassified($other);
+        $this->changes->recordReaderWide($other);
         $this->changes->recordEntryStates($other, [new RecordedEntryStateModel(1, true, null)]);
 
         self::assertTrue($this->changes->findSince($reader, 0)->isEmpty());
@@ -90,7 +91,7 @@ final class UserChangesTest extends DbTestCase
     public function testPruningDropsOnlyChangesOlderThanTheCutoff(): void
     {
         $userId = $this->user('changes-prune@example.com')->requireId();
-        $this->changes->recordUnclassified($userId);
+        $this->changes->recordReaderWide($userId);
         $this->clock->modify('+1 day');
         $this->changes->recordEntryStates($userId, [new RecordedEntryStateModel(7, null, true)]);
 
@@ -105,7 +106,7 @@ final class UserChangesTest extends DbTestCase
     public function testPruningWithNothingYoungEnoughDropsEverythingOlder(): void
     {
         $userId = $this->user('changes-prune-all@example.com')->requireId();
-        $this->changes->recordUnclassified($userId);
+        $this->changes->recordReaderWide($userId);
 
         self::assertSame(1, $this->changes->pruneOlderThan(new \DateTimeImmutable('2026-12-10T00:00:00Z')));
         self::assertTrue($this->changes->findSince($userId, 0)->isEmpty());
@@ -114,7 +115,7 @@ final class UserChangesTest extends DbTestCase
     public function testPruningWithNothingOldEnoughDropsNothing(): void
     {
         $userId = $this->user('changes-prune-none@example.com')->requireId();
-        $this->changes->recordUnclassified($userId);
+        $this->changes->recordReaderWide($userId);
 
         self::assertSame(0, $this->changes->pruneOlderThan(new \DateTimeImmutable('2026-12-09T09:00:00Z')));
         self::assertCount(1, $this->changes->findSince($userId, 0)->changes);
@@ -123,9 +124,9 @@ final class UserChangesTest extends DbTestCase
     public function testPruningExpiredDropsChangesOlderThanTheRetention(): void
     {
         $userId = $this->user('changes-prune-expired@example.com')->requireId();
-        $this->changes->recordUnclassified($userId);
+        $this->changes->recordReaderWide($userId);
         $this->clock->modify('+1 second');
-        $this->changes->recordUnclassified($userId);
+        $this->changes->recordReaderWide($userId);
 
         $this->clock->modify(\sprintf('+%d seconds', UserChanges::RETENTION_SECONDS));
 
@@ -142,7 +143,7 @@ final class UserChangesTest extends DbTestCase
     {
         $user = $this->user('changes-delete@example.com');
         $userId = $user->requireId();
-        $this->changes->recordUnclassified($userId);
+        $this->changes->recordReaderWide($userId);
 
         $this->entityManager->remove($user);
         $this->entityManager->flush();
@@ -156,7 +157,7 @@ final class UserChangesTest extends DbTestCase
         $repository = self::getContainer()->get(UserChangeRepository::class);
         self::assertInstanceOf(UserChangeRepository::class, $repository);
         $offsetChanges = new UserChanges($repository, new NaiveUtcClock(new MockClock('2026-12-09T10:00:00+02:00')));
-        $offsetChanges->recordUnclassified($userId);
+        $offsetChanges->recordReaderWide($userId);
 
         $this->entityManager->clear();
         $stored = $this->entityManager->find(UserChange::class, $this->changes->findLatestId($userId));

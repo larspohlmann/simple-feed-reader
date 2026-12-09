@@ -123,7 +123,7 @@ final readonly class ListCacheInvalidationListener
             default => null,
         };
         if ($states === null) {
-            $this->readerWrites->recordOtherWrite($userId);
+            $this->readerWrites->recordReaderWide($userId);
 
             return;
         }
