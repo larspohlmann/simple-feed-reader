@@ -17,6 +17,13 @@ services:
     App\Tests\Support\StubChatClient:
         autowire: true
 
+    # Nothing in the app depends on it until the list cache moves onto it.
+    App\Service\Library\ListCache\ListCachePool:
+        autowire: true
+        public: true
+        arguments:
+            $listCachePrefix: '%list_cache_prefix%'
+
     App\Service\Curation\YourStream\YourStreamSweep:
         autowire: true
         public: true

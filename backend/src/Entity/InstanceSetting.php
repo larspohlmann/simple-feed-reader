@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\DebugAudience;
+use App\Enum\ListCacheStore;
 use App\Repository\InstanceSettingRepository;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -55,8 +56,13 @@ final class InstanceSetting
     private bool $passkeySignInEnabled = false;
 
     /** The same default sits in this column's DEFAULT and in InstanceSettingsUpdate's constructor: change all three. */
-    #[ORM\Column(name: 'list_cache_enabled', options: ['default' => true])]
-    private bool $listCacheEnabled = true;
+    #[ORM\Column(
+        name: 'list_cache_store',
+        length: 16,
+        enumType: ListCacheStore::class,
+        options: ['default' => 'redis'],
+    )]
+    private ListCacheStore $listCacheStore = ListCacheStore::Redis;
 
     /** The same default sits in this column's DEFAULT and in InstanceSettingsUpdate's constructor: change all three. */
     #[ORM\Column(name: 'debug_audience', length: 16, enumType: DebugAudience::class, options: ['default' => 'off'])]
@@ -97,9 +103,9 @@ final class InstanceSetting
         return $this->passkeySignInEnabled;
     }
 
-    public function listCacheEnabled(): bool
+    public function listCacheStore(): ListCacheStore
     {
-        return $this->listCacheEnabled;
+        return $this->listCacheStore;
     }
 
     public function debugAudience(): DebugAudience
@@ -115,7 +121,7 @@ final class InstanceSetting
         $this->passkeyRpId = $update->passkeyRpId;
         $this->passkeyRpName = $update->passkeyRpName;
         $this->passkeySignInEnabled = $update->passkeySignInEnabled;
-        $this->listCacheEnabled = $update->listCacheEnabled;
+        $this->listCacheStore = $update->listCacheStore;
         $this->debugAudience = $update->debugAudience;
     }
 }

@@ -6,6 +6,7 @@ namespace App\Tests\Service\Operations\Settings;
 
 use App\Entity\InstanceSetting;
 use App\Entity\InstanceSettingsUpdate;
+use App\Enum\ListCacheStore;
 use App\Event\ListCacheSwitched;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Tests\Support\QueryRecorder;
@@ -167,9 +168,12 @@ final class InstanceSettingsTest extends KernelTestCase
         self::assertFalse($this->settings->requireApproval());
     }
 
-    public function testAnUpdateLeavesTheListCacheOnUnlessToldOtherwise(): void
+    public function testAnUpdateKeepsRedisUnlessToldOtherwise(): void
     {
-        self::assertTrue((new InstanceSettingsUpdate(true, true, null, null, null))->listCacheEnabled);
+        self::assertSame(
+            ListCacheStore::Redis,
+            (new InstanceSettingsUpdate(true, true, null, null, null))->listCacheStore,
+        );
     }
 
     public function testOnlyAChangedListCacheSettingIsAnnounced(): void
@@ -184,18 +188,27 @@ final class InstanceSettingsTest extends KernelTestCase
             },
         );
 
-        $this->settings->update($this->buildUpdate(listCacheEnabled: true));
-        self::assertCount(0, $announcements);
-        $this->settings->update($this->buildUpdate(listCacheEnabled: false));
-        self::assertCount(1, $announcements);
-        $this->settings->update($this->buildUpdate(listCacheEnabled: false));
-        self::assertCount(1, $announcements);
-        $this->settings->update($this->buildUpdate(listCacheEnabled: true));
-        self::assertCount(2, $announcements);
+        $sequence = [
+            ListCacheStore::Redis,
+            ListCacheStore::Redis,
+            ListCacheStore::Filesystem,
+            ListCacheStore::Filesystem,
+            ListCacheStore::Off,
+        ];
+        foreach ($sequence as $store) {
+            $this->settings->update($this->buildUpdate($store));
+        }
+
+        $previous = [];
+        foreach ($announcements as $event) {
+            self::assertInstanceOf(ListCacheSwitched::class, $event);
+            $previous[] = $event->previous;
+        }
+        self::assertSame([ListCacheStore::Redis, ListCacheStore::Filesystem], $previous);
     }
 
-    private function buildUpdate(bool $listCacheEnabled): InstanceSettingsUpdate
+    private function buildUpdate(ListCacheStore $listCacheStore): InstanceSettingsUpdate
     {
-        return new InstanceSettingsUpdate(true, true, null, null, null, listCacheEnabled: $listCacheEnabled);
+        return new InstanceSettingsUpdate(true, true, null, null, null, listCacheStore: $listCacheStore);
     }
 }

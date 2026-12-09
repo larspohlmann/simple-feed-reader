@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\ListCache;
 
 use App\Enum\EntryView;
+use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Repository\EntryQuery;
 use App\Service\Library\ListCache\ListCacheConnection;
 use App\Service\Library\ListCache\ListCacheMarks;
-use App\Service\Library\ListCache\ListCacheSwitch;
+use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageRebuilder;
 use App\Service\Library\ListCache\ListPageStore;
@@ -58,7 +59,7 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
         $clock = new MockClock(self::CLOCK_START);
         $rebuilder = $this->buildRebuilder(
             $this->requireConnection(),
-            self::buildListCacheSwitch(self::requireRedisUrl()),
+            self::buildListCacheStores(self::requireRedisUrl()),
             $this->createStub(EntityManagerInterface::class),
             $clock,
         );
@@ -181,7 +182,7 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
         );
         $rebuilder = $this->buildRebuilder(
             $connection,
-            self::buildListCacheSwitch(''),
+            self::buildListCacheStores(''),
             $this->createStub(EntityManagerInterface::class),
         );
 
@@ -195,7 +196,7 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
     public function testOffRebuildsNothing(): void
     {
         $rebuilder = $this->requireRebuilder();
-        self::storeListCacheEnabled(false);
+        self::storeListCacheStore(ListCacheStore::Off);
         $this->opens->recordOpen(self::USER_ID, self::view(EntryView::Unread)->toKey());
         $this->marks->markUserDirty(self::USER_ID);
         $this->marks->markContentChanged();
@@ -231,14 +232,14 @@ final class ListPageRebuilderTest extends RedisListCacheTestCase
     {
         return $this->buildRebuilder(
             $this->requireConnection(),
-            self::buildListCacheSwitch(self::requireRedisUrl()),
+            self::buildListCacheStores(self::requireRedisUrl()),
             $entityManager ?? $this->createStub(EntityManagerInterface::class),
         );
     }
 
     private function buildRebuilder(
         ListCacheConnection $connection,
-        ListCacheSwitch $switch,
+        ListCacheStores $switch,
         EntityManagerInterface $entityManager,
         MockClock $clock = new MockClock(self::CLOCK_START),
     ): ListPageRebuilder {

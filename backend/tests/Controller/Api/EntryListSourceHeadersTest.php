@@ -6,6 +6,7 @@ namespace App\Tests\Controller\Api;
 
 use App\Entity\InstanceSettingsUpdate;
 use App\Enum\DebugAudience;
+use App\Enum\ListCacheStore;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
@@ -85,7 +86,7 @@ final class EntryListSourceHeadersTest extends ApiTestCase
     public function testTheSwitchedOffCacheSaysSo(): void
     {
         $client = $this->signInReader('cache-off@example.com', DebugAudience::Everyone);
-        self::storeListCacheEnabled(false);
+        self::storeListCacheStore(ListCacheStore::Off);
 
         $client->request('GET', self::LIST_URL);
 

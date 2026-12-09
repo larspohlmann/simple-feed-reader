@@ -8,6 +8,7 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\EntryView;
 use App\Enum\FeedGroup;
+use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
@@ -296,7 +297,7 @@ final class EntryListCacheTest extends ApiTestCase
         [$client, $user] = $this->seedSwitchedOff('back-on-cache@example.com');
         $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
 
-        self::storeListCacheEnabled(true);
+        self::storeListCacheStore(ListCacheStore::Redis);
 
         $this->fetchList($client, self::LIST_URL . self::UNREAD_LIST);
         self::assertSame(1, $this->countingBuilds()->builds);
@@ -429,7 +430,7 @@ final class EntryListCacheTest extends ApiTestCase
         $client = self::createClient();
         $user = $this->signIn($client, $email);
         $this->seedLists($user);
-        self::storeListCacheEnabled(false);
+        self::storeListCacheStore(ListCacheStore::Off);
 
         return [$client, $user];
     }

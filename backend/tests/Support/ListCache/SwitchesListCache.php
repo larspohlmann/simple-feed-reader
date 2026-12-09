@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Support\ListCache;
 
 use App\Entity\InstanceSettingsUpdate;
+use App\Enum\ListCacheStore;
 use App\Service\Library\ListCache\ListCacheConnection;
-use App\Service\Library\ListCache\ListCacheSwitch;
+use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Service\Operations\Settings\InstanceSettings;
@@ -15,7 +16,7 @@ use Symfony\Component\Clock\MockClock;
 
 trait SwitchesListCache
 {
-    protected static function storeListCacheEnabled(bool $enabled): void
+    protected static function storeListCacheStore(ListCacheStore $store): void
     {
         $settings = self::instanceSettings();
         $settings->update(new InstanceSettingsUpdate(
@@ -25,14 +26,14 @@ trait SwitchesListCache
             passkeyRpId: $settings->getPasskeyRpId(),
             passkeyRpName: $settings->getPasskeyRpName(),
             passkeySignInEnabled: $settings->passkeySignInEnabled(),
-            listCacheEnabled: $enabled,
+            listCacheStore: $store,
             debugAudience: $settings->debugAudience(),
         ));
     }
 
-    protected static function buildListCacheSwitch(string $redisUrl): ListCacheSwitch
+    protected static function buildListCacheStores(string $redisUrl): ListCacheStores
     {
-        return new ListCacheSwitch(new RedisConnectionFactory($redisUrl), self::instanceSettings());
+        return new ListCacheStores(new RedisConnectionFactory($redisUrl), self::instanceSettings());
     }
 
     protected static function buildListPageStore(
@@ -40,7 +41,7 @@ trait SwitchesListCache
         string $redisUrl,
         ClockInterface $clock = new MockClock('2026-12-07T10:00:00Z'),
     ): ListPageStore {
-        return new ListPageStore($connection, self::buildListCacheSwitch($redisUrl), $clock);
+        return new ListPageStore($connection, self::buildListCacheStores($redisUrl), $clock);
     }
 
     protected static function instanceSettings(): InstanceSettings

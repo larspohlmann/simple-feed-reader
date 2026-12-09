@@ -42,7 +42,7 @@ parameters:
     social_replies_max_depth: 6
     social_replies_max_count: 100
 
-    list_cache_prefix: 'list-cache%env(default::TEST_TOKEN)%:'
+    list_cache_prefix: 'list-cache%env(default::TEST_TOKEN)%.'
 
 services:
     # default configuration for services in *this* file
@@ -325,12 +325,10 @@ services:
 
     LanguageDetection\Language:
         factory: ['@App\Service\Ingestion\Language\Factory\LanguageDetectionFactory', 'create']
-        lazy: true
 
     app.card_language_detection:
         class: LanguageDetection\Language
         factory: ['@App\Service\Ingestion\Language\Factory\LanguageDetectionFactory', 'createForFeedLanguages']
-        lazy: true
 
     app.card_language_guess:
         class: App\Service\Ingestion\Language\LanguageGuess
@@ -353,6 +351,10 @@ services:
         arguments:
             $rules: !tagged_iterator app.cross_post_key_rule
 
+    list_cache.redis_connection:
+        class: \Redis
+        factory: ['@App\Service\Operations\Redis\Factory\RedisConnectionFactory', 'buildPoolConnection']
+
     App\Service\Library\ListCache\EntryListPages\CachedEntryListPages:
         arguments:
             $inner: '@App\Http\EntryListPageJson'
@@ -374,6 +376,6 @@ services:
 when@test:
     parameters:
         # Docker's test run shares the dev app's Redis, and test user ids restart at 1 on every run.
-        list_cache_prefix: 'list-cache-test%env(default::TEST_TOKEN)%:'
+        list_cache_prefix: 'list-cache-test%env(default::TEST_TOKEN)%.'
         # The kernel cache directory is shared by every parallel worker; CACHE_DIRECTORY carries the TEST_TOKEN.
         update_state_directory: '%env(resolve:CACHE_DIRECTORY)%-update-state'

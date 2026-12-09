@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Library\ListCache;
+
+use App\Enum\ListCacheStore;
+use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
+use App\Service\Operations\Settings\InstanceSettings;
+
+final readonly class ListCacheStores
+{
+    public function __construct(
+        private RedisConnectionFactory $redis,
+        private InstanceSettings $settings,
+    ) {
+    }
+
+    /**
+     * @return list<ListCacheStore>
+     */
+    public function offeredStores(): array
+    {
+        $offered = [ListCacheStore::Off, ListCacheStore::Filesystem];
+        if ($this->redis->isConfigured()) {
+            $offered[] = ListCacheStore::Redis;
+        }
+
+        return $offered;
+    }
+
+    public function activeStore(): ListCacheStore
+    {
+        $stored = $this->settings->listCacheStore();
+
+        return \in_array($stored, $this->offeredStores(), true) ? $stored : ListCacheStore::Off;
+    }
+}

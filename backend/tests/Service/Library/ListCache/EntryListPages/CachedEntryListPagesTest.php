@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\ListCache\EntryListPages;
 
 use App\Enum\EntryView;
+use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryQuery;
@@ -108,7 +109,7 @@ final class CachedEntryListPagesTest extends RedisListCacheTestCase
     public function testASwitchedOffCacheReportsDatabaseCacheOff(): void
     {
         $pages = $this->requirePages(new FakeEntryListPages());
-        self::storeListCacheEnabled(false);
+        self::storeListCacheStore(ListCacheStore::Off);
         $query = new EntryQuery(self::USER_ID, EntryView::Unread, limit: EntryQuery::MAX_LIMIT);
 
         $page = $pages->buildPage($query);

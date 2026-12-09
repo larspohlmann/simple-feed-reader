@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\EventListener;
 
 use App\Entity\User;
+use App\Enum\ListCacheStore;
 use App\EventListener\ListCacheInvalidationListener;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
@@ -101,7 +102,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     {
         [$client, $user, $entryId] = $this->warmUnreadPage();
         $userId = $user->requireId();
-        self::storeListCacheEnabled(false);
+        self::storeListCacheStore(ListCacheStore::Off);
         $this->marks()->takeDirtyUsers(100);
         $generation = $this->store()->readGeneration($userId);
 
@@ -118,7 +119,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         $readerId = $reader->requireId();
         self::assertNotSame([], $this->opens()->findOpenedViewKeys($readerId));
         $this->authenticate($client, $this->admin());
-        self::storeListCacheEnabled(false);
+        self::storeListCacheStore(ListCacheStore::Off);
 
         $client->request('DELETE', '/api/admin/users/' . $readerId);
 

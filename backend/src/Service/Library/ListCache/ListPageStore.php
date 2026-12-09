@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Library\ListCache;
 
+use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Service\Library\ListCache\Model\ListPageTimesModel;
 use App\Service\Library\ListCache\Model\ListViewModel;
@@ -15,14 +16,14 @@ final readonly class ListPageStore
 
     public function __construct(
         private ListCacheConnection $connection,
-        private ListCacheSwitch $switch,
+        private ListCacheStores $stores,
         private ClockInterface $clock,
     ) {
     }
 
     public function isAvailable(): bool
     {
-        return $this->connection->isAvailable() && $this->switch->isOn();
+        return $this->connection->isAvailable() && ListCacheStore::Redis === $this->stores->activeStore();
     }
 
     public function findPage(int $userId, string $pageKey): ?string

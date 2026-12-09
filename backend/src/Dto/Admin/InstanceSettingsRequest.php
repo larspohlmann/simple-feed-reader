@@ -6,6 +6,7 @@ namespace App\Dto\Admin;
 
 use App\Entity\InstanceSettingsUpdate;
 use App\Enum\DebugAudience;
+use App\Enum\ListCacheStore;
 use App\Http\FullReplacePayload;
 use App\Service\Operations\Settings\Model\RelyingPartyIdChoiceModel;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -35,8 +36,8 @@ final readonly class InstanceSettingsRequest
         #[Assert\Type('bool')]
         public bool $passkeySignInEnabled,
         #[Assert\NotNull]
-        #[Assert\Type('bool')]
-        public bool $listCacheEnabled,
+        #[Assert\Choice(callback: [ListCacheStore::class, 'values'])]
+        public string $listCacheStore,
         #[Assert\NotNull]
         #[Assert\Choice(callback: [DebugAudience::class, 'values'])]
         public string $debugInformation,
@@ -53,7 +54,7 @@ final readonly class InstanceSettingsRequest
             passkeyRpId: $this->passkeyRpId,
             passkeyRpName: $this->passkeyRpName,
             passkeySignInEnabled: $this->passkeySignInEnabled,
-            listCacheEnabled: $this->listCacheEnabled,
+            listCacheStore: ListCacheStore::from($this->listCacheStore),
             debugAudience: DebugAudience::from($this->debugInformation),
         );
     }

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Admin;
 
+use App\Enum\ListCacheStore;
 use App\Service\Identity\Auth\RegistrationPolicy;
-use App\Service\Library\ListCache\ListCacheSwitch;
+use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Service\Operations\Settings\PasskeyRelyingParty\PasskeyRelyingPartyInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -20,7 +21,7 @@ final readonly class InstanceSettingsJson
         private RegistrationPolicy $policy,
         private InstanceSettings $settings,
         private PasskeyRelyingPartyInterface $relyingParty,
-        private ListCacheSwitch $listCacheSwitch,
+        private ListCacheStores $listCacheStores,
         #[Autowire('%env(APP_FRONTEND_URL)%')]
         private string $publicBaseUrlDefault,
     ) {
@@ -37,8 +38,8 @@ final readonly class InstanceSettingsJson
      *     passkeyRpName: string|null,
      *     passkeyRpIdEffective: string,
      *     passkeySignInEnabled: bool,
-     *     listCacheEnabled: bool,
-     *     listCacheAvailable: bool,
+     *     listCacheStore: string,
+     *     listCacheStoresOffered: list<string>,
      *     debugInformation: string,
      * }
      */
@@ -54,8 +55,11 @@ final readonly class InstanceSettingsJson
             'passkeyRpName' => $this->settings->getPasskeyRpName(),
             'passkeyRpIdEffective' => $this->relyingParty->id(),
             'passkeySignInEnabled' => $this->settings->passkeySignInEnabled(),
-            'listCacheEnabled' => $this->settings->listCacheEnabled(),
-            'listCacheAvailable' => $this->listCacheSwitch->isAvailable(),
+            'listCacheStore' => $this->settings->listCacheStore()->value,
+            'listCacheStoresOffered' => array_map(
+                static fn (ListCacheStore $store): string => $store->value,
+                $this->listCacheStores->offeredStores(),
+            ),
             'debugInformation' => $this->settings->debugAudience()->value,
         ];
     }

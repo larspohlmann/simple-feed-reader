@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\EventListener;
 
+use App\Enum\ListCacheStore;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use App\Tests\Support\ListCache\SwitchesListCache;
@@ -28,17 +29,17 @@ final class ListCacheSwitchedListenerTest extends KernelTestCase
     {
         $this->storePage();
 
-        self::storeListCacheEnabled(false);
+        self::storeListCacheStore(ListCacheStore::Off);
 
         self::assertNull($this->store()->findPage(self::READER_ID, self::PAGE_KEY));
     }
 
     public function testTurningItOnFlushesToo(): void
     {
-        self::storeListCacheEnabled(false);
+        self::storeListCacheStore(ListCacheStore::Off);
         $this->storePage();
 
-        self::storeListCacheEnabled(true);
+        self::storeListCacheStore(ListCacheStore::Redis);
 
         self::assertNull($this->store()->findPage(self::READER_ID, self::PAGE_KEY));
     }
@@ -47,7 +48,7 @@ final class ListCacheSwitchedListenerTest extends KernelTestCase
     {
         $this->storePage();
 
-        self::storeListCacheEnabled(true);
+        self::storeListCacheStore(ListCacheStore::Redis);
 
         self::assertSame('page', $this->store()->findPage(self::READER_ID, self::PAGE_KEY));
     }

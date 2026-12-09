@@ -6,6 +6,7 @@ namespace App\Tests\Command;
 
 use App\Command\ListCacheWarmCommand;
 use App\Enum\EntryView;
+use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Repository\EntryQuery;
 use App\Service\Library\ListCache\ListCacheConnection;
@@ -88,7 +89,7 @@ final class ListCacheWarmCommandTest extends KernelTestCase
     {
         $url = self::requireRedisUrl();
         $this->buildWarmCommand($url);
-        self::storeListCacheEnabled(false);
+        self::storeListCacheStore(ListCacheStore::Off);
         $view = ListViewModel::fromQuery(new EntryQuery(1, EntryView::Unread, limit: EntryQuery::MAX_LIMIT));
         self::assertNotNull($view);
         $this->opens->recordOpen(1, $view->toKey());
@@ -124,6 +125,6 @@ final class ListCacheWarmCommandTest extends KernelTestCase
             $this->createStub(EntityManagerInterface::class),
         );
 
-        return new ListCacheWarmCommand(new RedisProbe($factory), $rebuilder, self::buildListCacheSwitch($url));
+        return new ListCacheWarmCommand(new RedisProbe($factory), $rebuilder, self::buildListCacheStores($url));
     }
 }
