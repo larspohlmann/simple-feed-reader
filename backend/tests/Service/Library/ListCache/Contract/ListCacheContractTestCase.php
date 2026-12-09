@@ -354,23 +354,32 @@ abstract class ListCacheContractTestCase extends DbTestCase
         self::assertContains($reader, $this->marks()->takeDirtyUsers());
     }
 
-    public function testADeletedReaderStillListedInTheCacheIsSkippedAndForgotten(): void
+    public function testRemovingAnAccountForgetsTheReader(): void
     {
-        $builds = new FakeEntryListPages();
         [$deleted, $kept] = $this->seedReadersWithAnOpenView(2);
         $this->savePage($deleted, self::pageKey(EntryView::Unread));
+
         $this->entityManager->remove($this->users()->getById($deleted));
         $this->entityManager->flush();
-        $this->marks()->markUsersDirty([$deleted, $kept]);
-        $this->marks()->markContentChanged();
 
-        $report = $this->buildRebuilder($builds)->rebuildDirty($this->noDeadline());
-
-        self::assertSame([$kept, $kept], self::collectBuiltUserIds($builds));
-        self::assertSame(2, $report->rebuiltUsers);
         self::assertSame([$kept], $this->opens()->findUsersWithOpens());
         self::assertSame([], $this->opens()->findOpenedViewKeys($deleted));
         self::assertNull($this->pages()->findPage($deleted, self::pageKey(EntryView::Unread)));
+    }
+
+    public function testAReaderWithoutAnAccountStillListedInTheCacheIsHarmless(): void
+    {
+        $builds = new FakeEntryListPages();
+        [$kept] = $this->seedReadersWithAnOpenView(1);
+        $accountless = $kept + 1;
+        $this->opens()->recordOpen($accountless, self::view(EntryView::Unread)->toKey());
+        $this->marks()->markUsersDirty([$accountless, $kept]);
+
+        $report = $this->buildRebuilder($builds)->rebuildDirty($this->noDeadline());
+
+        self::assertSame(2, $report->rebuiltUsers);
+        self::assertSame(0, $report->deferredUsers);
+        self::assertContains($kept, self::collectBuiltUserIds($builds));
     }
 
     public function testMalformedOpenIsSkipped(): void
@@ -462,7 +471,6 @@ abstract class ListCacheContractTestCase extends DbTestCase
             $this->pages(),
             $this->userChanges(),
             $this->entityManager,
-            $this->users(),
             $this->clock,
         );
     }

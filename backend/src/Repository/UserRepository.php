@@ -31,28 +31,6 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
         return $this->findOneBy(['email' => User::normalizeEmail($email)]);
     }
 
-    /**
-     * @param list<int> $ids
-     *
-     * @return list<int> the given ids that name an account
-     */
-    public function findExistingIds(array $ids): array
-    {
-        if ($ids === []) {
-            return [];
-        }
-
-        /** @var list<int|string> $existing */
-        $existing = $this->createQueryBuilder('u')
-            ->select('u.id')
-            ->where('u.id IN (:ids)')
-            ->setParameter('ids', $ids)
-            ->getQuery()
-            ->getSingleColumnResult();
-
-        return array_map(intval(...), $existing);
-    }
-
     public function getById(int $id): User
     {
         return $this->find($id) ?? throw new RecordNotFoundException('User not found.');

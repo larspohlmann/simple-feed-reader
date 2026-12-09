@@ -110,14 +110,6 @@ final class UserRepositoryTest extends DbTestCase
         self::assertSame(0, $this->users()->countByStatus(UserStatus::Rejected));
     }
 
-    public function testFindExistingIdsKeepsOnlyExistingAccounts(): void
-    {
-        $userId = $this->persist('present@example.com', UserStatus::Active)->requireId();
-
-        self::assertSame([$userId], $this->users()->findExistingIds([$userId + 1, $userId]));
-        self::assertSame([], $this->users()->findExistingIds([]));
-    }
-
     public function testEmptyInstanceHasNoAdmin(): void
     {
         self::assertFalse($this->users()->hasAnyAdmin());

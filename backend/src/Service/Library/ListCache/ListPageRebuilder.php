@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Library\ListCache;
 
 use App\Enum\ListOrder;
-use App\Repository\UserRepository;
 use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\ListCache\Model\ListPagesRebuildReportModel;
 use App\Service\Library\ListCache\Model\ListViewModel;
@@ -23,7 +22,6 @@ final readonly class ListPageRebuilder
         private ListPageStore $store,
         private UserChanges $userChanges,
         private EntityManagerInterface $entityManager,
-        private UserRepository $users,
         private ClockInterface $clock,
     ) {
     }
@@ -78,12 +76,8 @@ final readonly class ListPageRebuilder
      */
     private function rebuildUsersBefore(array $userIds, \DateTimeImmutable $deadline): int
     {
-        // Opens live in the cache, so a deleted account can still be listed there.
-        $existing = array_flip($this->users->findExistingIds($userIds));
         foreach ($userIds as $index => $userId) {
-            if (!isset($existing[$userId])) {
-                $this->opens->forgetUser($userId);
-            } elseif (!$this->rebuildUserBefore($userId, $deadline)) {
+            if (!$this->rebuildUserBefore($userId, $deadline)) {
                 return $index;
             }
         }

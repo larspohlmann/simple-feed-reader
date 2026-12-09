@@ -12,7 +12,6 @@ final readonly class ReaderWrites
     public function __construct(
         private UserChanges $userChanges,
         private ListCacheMarks $marks,
-        private ListOpens $opens,
         private ListPageRebuilder $rebuilder,
     ) {
     }
@@ -39,10 +38,5 @@ final readonly class ReaderWrites
     public function rebuildUser(int $userId): void
     {
         $this->rebuilder->rebuildUser($userId);
-    }
-
-    public function forgetUser(int $userId): void
-    {
-        $this->opens->forgetUser($userId);
     }
 }

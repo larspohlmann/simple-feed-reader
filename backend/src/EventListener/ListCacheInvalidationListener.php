@@ -28,6 +28,8 @@ final readonly class ListCacheInvalidationListener
         'api_client_errors',
         // Writes shared content, not the caller's state; the content-change flag rebuilds the page within a minute.
         'api_entries_complete',
+        // The account is gone; ListCacheAccountRemovalListener forgets the reader when the entity is removed.
+        'api_me_delete',
     ];
 
     public const string WRITING_USER_ID = '_list_cache_writing_user_id';
@@ -46,7 +48,6 @@ final readonly class ListCacheInvalidationListener
     ) {
     }
 
-    // Read before the controller runs: deleting the account nulls the entity's id by the time the response leaves.
     #[AsEventListener(event: KernelEvents::REQUEST)]
     public function onRequest(RequestEvent $event): void
     {
@@ -77,17 +78,9 @@ final readonly class ListCacheInvalidationListener
         }
 
         match ($route) {
-            'api_me_delete' => $this->readerWrites->forgetUser($userId),
-            'api_admin_users_delete' => $this->forgetDeletedUser($userId, $request->attributes->getInt('id')),
             'api_refresh' => $this->settleRefreshSlice($userId, $request, $event->getResponse()),
             default => $this->recordOwnWrite($userId, $route, $event),
         };
-    }
-
-    private function forgetDeletedUser(int $adminId, int $deletedUserId): void
-    {
-        $this->readerWrites->forgetUser($deletedUserId);
-        $this->readerWrites->recordOtherWrite($adminId);
     }
 
     // Runs once PHP-FPM has sent the response, so the refresh answers at once and the rebuild has its own time limit.

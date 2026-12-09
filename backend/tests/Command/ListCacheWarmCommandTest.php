@@ -9,7 +9,6 @@ use App\Enum\EntryView;
 use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Repository\EntryQuery;
-use App\Repository\UserRepository;
 use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Library\ListCache\ListPageFiller;
 use App\Service\Library\ListCache\ListPageRebuilder;
@@ -119,14 +118,6 @@ final class ListCacheWarmCommandTest extends DbTestCase
         return $view;
     }
 
-    private function users(): UserRepository
-    {
-        $users = self::getContainer()->get(UserRepository::class);
-        self::assertInstanceOf(UserRepository::class, $users);
-
-        return $users;
-    }
-
     private function stores(): ListCacheStores
     {
         $stores = self::getContainer()->get(ListCacheStores::class);
@@ -145,7 +136,6 @@ final class ListCacheWarmCommandTest extends DbTestCase
             $this->store(),
             $this->userChanges(),
             $this->entityManager,
-            $this->users(),
             $clock,
         );
         $tester = new CommandTester(new ListCacheWarmCommand(
