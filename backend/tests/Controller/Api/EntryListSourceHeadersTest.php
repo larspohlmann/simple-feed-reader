@@ -103,7 +103,7 @@ final class EntryListSourceHeadersTest extends ApiTestCase
         $settings = self::getContainer()->get(InstanceSettings::class);
         self::assertInstanceOf(InstanceSettings::class, $settings);
         $settings->update(new InstanceSettingsUpdate(true, true, null, null, null, debugAudience: $audience));
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
 
         return $client;
     }

@@ -9,10 +9,7 @@ use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Repository\EntryQuery;
 use App\Repository\UserRepository;
-use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\ListCache\ListCacheKeys;
-use App\Service\Library\ListCache\ListCacheMarks;
-use App\Service\Library\ListCache\ListCachePool;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageFiller;
 use App\Service\Library\ListCache\ListPageRebuilder;
@@ -46,7 +43,7 @@ abstract class ListCacheContractTestCase extends DbTestCase
         parent::setUp();
         $this->clock = new MockClock('2026-12-09T10:00:00Z');
         self::getContainer()->set(ClockInterface::class, $this->clock);
-        self::switchToEmptyListCacheStore(static::store());
+        $this->switchToEmptyListCacheStore(static::store());
     }
 
     public function testASavedPageComesBackWithItsStampAndTimes(): void
@@ -486,43 +483,11 @@ abstract class ListCacheContractTestCase extends DbTestCase
         return $pages;
     }
 
-    private function opens(): ListOpens
-    {
-        $opens = self::getContainer()->get(ListOpens::class);
-        self::assertInstanceOf(ListOpens::class, $opens);
-
-        return $opens;
-    }
-
-    private function marks(): ListCacheMarks
-    {
-        $marks = self::getContainer()->get(ListCacheMarks::class);
-        self::assertInstanceOf(ListCacheMarks::class, $marks);
-
-        return $marks;
-    }
-
-    private function pool(): ListCachePool
-    {
-        $pool = self::getContainer()->get(ListCachePool::class);
-        self::assertInstanceOf(ListCachePool::class, $pool);
-
-        return $pool;
-    }
-
     private function keys(): ListCacheKeys
     {
         $keys = self::getContainer()->get(ListCacheKeys::class);
         self::assertInstanceOf(ListCacheKeys::class, $keys);
 
         return $keys;
-    }
-
-    private function userChanges(): UserChanges
-    {
-        $userChanges = self::getContainer()->get(UserChanges::class);
-        self::assertInstanceOf(UserChanges::class, $userChanges);
-
-        return $userChanges;
     }
 }

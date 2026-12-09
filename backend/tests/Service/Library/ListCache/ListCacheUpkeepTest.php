@@ -17,7 +17,6 @@ use App\Service\Library\ListCache\ListPageRebuilder;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\CountingPruneableAdapter;
-use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\SeedsUsers;
 use Psr\Clock\ClockInterface;
@@ -28,7 +27,6 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 
 final class ListCacheUpkeepTest extends DbTestCase
 {
-    use ReadsListCacheServices;
     use SeedsUsers;
     use SwitchesListCache;
 
@@ -39,7 +37,7 @@ final class ListCacheUpkeepTest extends DbTestCase
         parent::setUp();
         $this->clock = new MockClock('2026-12-09T10:00:00Z');
         self::getContainer()->set(ClockInterface::class, $this->clock);
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
     }
 
     public function testChangesOlderThanTheRetentionArePrunedOnEveryTick(): void

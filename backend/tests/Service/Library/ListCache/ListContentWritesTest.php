@@ -317,7 +317,7 @@ final class ListContentWritesTest extends DbTestCase
 
     private function requireMarks(): ListCacheMarks
     {
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         $marks = self::getContainer()->get(ListCacheMarks::class);
         self::assertInstanceOf(ListCacheMarks::class, $marks);
 

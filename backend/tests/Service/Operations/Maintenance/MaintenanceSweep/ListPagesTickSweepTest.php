@@ -13,7 +13,6 @@ use App\Service\Operations\Maintenance\MaintenanceSweep\ListPagesTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceTick;
 use App\Service\Operations\Maintenance\Model\ListPagesSweepReportModel;
 use App\Tests\DbTestCase;
-use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\SeedsUsers;
 use Psr\Clock\ClockInterface;
@@ -21,7 +20,6 @@ use Symfony\Component\Clock\MockClock;
 
 final class ListPagesTickSweepTest extends DbTestCase
 {
-    use ReadsListCacheServices;
     use SeedsUsers;
     use SwitchesListCache;
 
@@ -32,7 +30,7 @@ final class ListPagesTickSweepTest extends DbTestCase
         parent::setUp();
         $this->clock = new MockClock('2026-12-09T10:00:00Z');
         self::getContainer()->set(ClockInterface::class, $this->clock);
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
     }
 
     public function testTheSweepRunsLast(): void

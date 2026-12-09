@@ -25,7 +25,6 @@ use App\Service\Library\ListCache\Model\StoredListPageModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\FakeEntryListPages;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
-use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\SeedsUsers;
 use Psr\Cache\CacheItemInterface;
@@ -37,7 +36,6 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 
 final class CachedEntryListPagesTest extends DbTestCase
 {
-    use ReadsListCacheServices;
     use SeedsUsers;
     use SwitchesListCache;
 
@@ -52,7 +50,7 @@ final class CachedEntryListPagesTest extends DbTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         $this->userId = $this->user('cached-pages@example.com')->requireId();
     }
 

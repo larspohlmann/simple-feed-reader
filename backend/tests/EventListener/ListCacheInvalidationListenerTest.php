@@ -12,7 +12,6 @@ use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Foundation\UserChanges\Model\UserChangeModel;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
 use App\Tests\Support\ApiTestCase;
-use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\StubEarlyResponse;
@@ -28,7 +27,6 @@ use Symfony\Component\Routing\RouterInterface;
 
 final class ListCacheInvalidationListenerTest extends ApiTestCase
 {
-    use ReadsListCacheServices;
     use SwitchesListCache;
 
     private const string UNREAD_PAGE = 'v=unread;s=;t=;g=;n=|desc';
@@ -390,7 +388,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     private function warmUnreadPage(): array
     {
         $client = self::createClient();
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         $user = $this->signIn($client, 'quiet-requests@example.com');
         $fixtures = new NetworkFeedSubscriptions($this->entityManager());
         $subscription = $fixtures->subscribe($user, 'https://example.com/quiet.xml');

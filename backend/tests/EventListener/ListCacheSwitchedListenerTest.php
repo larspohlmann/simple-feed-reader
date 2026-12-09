@@ -6,13 +6,11 @@ namespace App\Tests\EventListener;
 
 use App\Enum\ListCacheStore;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
-use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class ListCacheSwitchedListenerTest extends KernelTestCase
 {
-    use ReadsListCacheServices;
     use SwitchesListCache;
 
     private const string PAGE_KEY = 'v=all;s=;t=;g=;n=|desc';
@@ -21,7 +19,7 @@ final class ListCacheSwitchedListenerTest extends KernelTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
     }
 
     public function testSwitchingClearsThePoolThatWasInUse(): void

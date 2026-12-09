@@ -16,7 +16,6 @@ use App\Service\Library\ListCache\ListPageRebuilder;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\FakeEntryListPages;
-use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\PointsRedisAtAClosedPort;
 use App\Tests\Support\SeedsUsers;
@@ -26,7 +25,6 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 final class ListCacheWarmCommandTest extends DbTestCase
 {
-    use ReadsListCacheServices;
     use SeedsUsers;
     use PointsRedisAtAClosedPort;
     use SwitchesListCache;
@@ -89,7 +87,7 @@ final class ListCacheWarmCommandTest extends DbTestCase
 
     public function testWarmsEveryUserWithOpens(): void
     {
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         $view = self::buildUnreadView();
         $firstUserId = $this->user('warm-first@example.com')->requireId();
         $secondUserId = $this->user('warm-second@example.com')->requireId();
@@ -106,7 +104,7 @@ final class ListCacheWarmCommandTest extends DbTestCase
 
     public function testOneWarmedUserIsNamedInTheSingular(): void
     {
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         $userId = $this->user('warm-single@example.com')->requireId();
         $this->opens()->recordOpen($userId, self::buildUnreadView()->toKey());
 

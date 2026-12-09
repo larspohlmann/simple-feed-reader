@@ -6,13 +6,14 @@ namespace App\Tests\Support\ListCache;
 
 use App\Entity\InstanceSettingsUpdate;
 use App\Enum\ListCacheStore;
-use App\Service\Library\ListCache\ListCachePool;
 use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
 use App\Service\Operations\Settings\InstanceSettings;
 
 trait SwitchesListCache
 {
+    use ReadsListCacheServices;
+
     protected static function storeListCacheStore(ListCacheStore $store): void
     {
         $settings = self::instanceSettings();
@@ -33,12 +34,10 @@ trait SwitchesListCache
         return new ListCacheStores(new RedisConnectionFactory($redisUrl), self::instanceSettings());
     }
 
-    protected static function switchToEmptyListCacheStore(ListCacheStore $store): void
+    protected function switchToEmptyListCacheStore(ListCacheStore $store): void
     {
         self::storeListCacheStore($store);
-        $pool = self::getContainer()->get(ListCachePool::class);
-        self::assertInstanceOf(ListCachePool::class, $pool);
-        $pool->clearStore($store);
+        $this->pool()->clearStore($store);
     }
 
     protected static function instanceSettings(): InstanceSettings

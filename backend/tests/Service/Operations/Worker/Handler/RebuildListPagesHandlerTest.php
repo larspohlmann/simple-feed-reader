@@ -22,7 +22,6 @@ use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Operations\Worker\Handler\RebuildListPagesHandler;
 use App\Service\Operations\Worker\Message\RebuildListPages;
 use App\Tests\Support\ApiTestCase;
-use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use Psr\Clock\ClockInterface;
@@ -31,7 +30,6 @@ use Symfony\Component\Clock\MockClock;
 
 final class RebuildListPagesHandlerTest extends ApiTestCase
 {
-    use ReadsListCacheServices;
     use SwitchesListCache;
 
     public function testNewEntryShowsAfterOneTick(): void
@@ -103,7 +101,7 @@ final class RebuildListPagesHandlerTest extends ApiTestCase
     private function createFilesystemClient(): KernelBrowser
     {
         $client = self::createClient();
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
 
         return $client;
     }

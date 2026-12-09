@@ -29,7 +29,7 @@ final class ListCachePoolTest extends KernelTestCase
     public function testOffFindsNoItem(): void
     {
         self::storeListCacheStore(ListCacheStore::Off);
-        $pool = $this->requirePool();
+        $pool = $this->pool();
 
         self::assertFalse($pool->saveValue('x', 'v', 60));
         self::assertNull($pool->findValue('x'));
@@ -39,7 +39,7 @@ final class ListCachePoolTest extends KernelTestCase
     public function testFilesystemSavesAndFindsAValue(): void
     {
         self::storeListCacheStore(ListCacheStore::Filesystem);
-        $pool = $this->requirePool();
+        $pool = $this->pool();
         $pool->clearStore(ListCacheStore::Filesystem);
         $key = ListCacheTestPrefix::build() . 'probe';
 
@@ -127,7 +127,7 @@ final class ListCachePoolTest extends KernelTestCase
     public function testClearingOneStoreLeavesForeignKeysAlone(): void
     {
         self::storeListCacheStore(ListCacheStore::Filesystem);
-        $pool = $this->requirePool();
+        $pool = $this->pool();
         $prefixed = ListCacheTestPrefix::build() . 'a';
         self::assertTrue($pool->saveValue($prefixed, 'v', 60));
         self::assertTrue($pool->saveValue('other.b', 'v', 60));
@@ -167,14 +167,6 @@ final class ListCachePoolTest extends KernelTestCase
     private static function buildKeys(): ListCacheKeys
     {
         return new ListCacheKeys(ListCacheTestPrefix::build(), 'test');
-    }
-
-    private function requirePool(): ListCachePool
-    {
-        $pool = self::getContainer()->get(ListCachePool::class);
-        self::assertInstanceOf(ListCachePool::class, $pool);
-
-        return $pool;
     }
 
     /**

@@ -22,7 +22,6 @@ use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\CountingEntryListPages;
-use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\PointsRedisAtAClosedPort;
@@ -33,7 +32,6 @@ use Symfony\Component\Cache\Adapter\AdapterInterface;
 final class EntryListCacheTest extends ApiTestCase
 {
     use PointsRedisAtAClosedPort;
-    use ReadsListCacheServices;
     use SwitchesListCache;
 
     private const string LIST_URL = '/api/entries?limit=100&';
@@ -58,7 +56,7 @@ final class EntryListCacheTest extends ApiTestCase
     protected function setUp(): void
     {
         self::bootKernel();
-        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         self::ensureKernelShutdown();
     }
 
