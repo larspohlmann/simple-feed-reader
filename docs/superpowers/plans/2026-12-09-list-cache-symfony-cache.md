@@ -514,7 +514,7 @@ git commit -m "feat(#2808): budgeted list rebuilds in the worker and the strato 
 
 **Files:**
 - Delete: `backend/src/Service/Library/ListCache/ListCacheClearer.php`, `backend/tests/Service/Library/ListCache/ListCacheClearerTest.php`, `.../ListCacheClearerWiringTest.php`
-- Modify: `ListPageStore.php` (remove `clearPages()` if nothing else calls it), `backend/src/Command/ListCacheWarmCommand.php`, `scripts/prod-start.sh`
+- Modify: `ListPageStore.php` (remove `clearPages()` if nothing else calls it), `backend/src/Command/ListCacheWarmCommand.php`, `scripts/prod-start.sh`, `deploy/strato/activate-release.sh`
 - Test: `backend/tests/Command/ListCacheWarmCommandTest.php`, `backend/tests/Service/Library/ListCache/ListCacheClearingTest.php`
 
 **Interfaces:**
@@ -538,11 +538,11 @@ Expected: FAIL.
 
 - [ ] **Step 3: Implement**
 
-Delete the clearer and its tests; drop `RedisProbe` from the warm command (availability is `ListCachePool::isAvailable()`). `prod-start.sh`: remove the `if prod_uses_redis; then … fi` around the warm step (the command reports Off or an unavailable store itself; keep the `|| warn` and its comment, reworded to "when the store is unreachable"). Leave `deploy/strato/activate-release.sh` unchanged: its `cache:clear` now touches no list cache, and Strato's pages refill in the tick.
+Delete the clearer and its tests; drop `RedisProbe` from the warm command (availability is `ListCachePool::isAvailable()`). `prod-start.sh`: remove the `if prod_uses_redis; then … fi` around the warm step (the command reports Off or an unavailable store itself; keep the `|| warn` and its comment, reworded to "when the store is unreachable"). `deploy/strato/activate-release.sh`: its `cache:clear` now touches no list cache. After the `current` flip, it runs `app:list-cache:warm` through `/opt/RZphp85/bin/php-cli`. That CLI has no time limit, and the warm is how a deploy re-keys every opened view under the new release. The step is non-fatal: a failure prints a warning and the deploy stays green, as in `prod-start.sh`.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run the Step 2 command plus `shellcheck scripts/prod-start.sh`. Expected: PASS, no shellcheck findings.
+Run the Step 2 command plus `shellcheck scripts/prod-start.sh deploy/strato/activate-release.sh`. Expected: PASS, no shellcheck findings.
 
 - [ ] **Step 5: Lint and commit**
 
