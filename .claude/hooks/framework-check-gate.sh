@@ -31,10 +31,14 @@ spec_text() {
 }
 
 has_framework_check() {
-    awk '/^## /{inside = ($0 ~ /^## Framework check[[:space:]]*$/); next}
-        inside && /^[-*]?[[:space:]]*\*\*Installed:\*\*[[:space:]]*[^[:space:]]/ {installed = 1}
-        inside && /^[-*]?[[:space:]]*\*\*Not installed:\*\*[[:space:]]*[^[:space:]]/ {uninstalled = 1}
-        END {exit !(installed && uninstalled)}'
+    awk '/^## /{inside = ($0 ~ /^## Framework check[[:space:]]*$/); label = ""; next}
+        !inside {next}
+        /^[-*]?[[:space:]]*\*\*(Not installed|Installed):\*\*/ {
+            label = ($0 ~ /Not installed/) ? "uninstalled" : "installed"
+            sub(/^[-*]?[[:space:]]*\*\*(Not installed|Installed):\*\*/, "")
+        }
+        label != "" && /[^[:space:]]/ {answered[label] = 1}
+        END {exit !(answered["installed"] && answered["uninstalled"])}'
 }
 
 missing=""
