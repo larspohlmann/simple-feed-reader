@@ -145,6 +145,7 @@ final class ListCacheWarmCommandTest extends DbTestCase
             $this->opens(),
             $this->marks(),
             $this->store(),
+            $this->userChanges(),
             $this->entityManager,
             $this->users(),
             $clock,

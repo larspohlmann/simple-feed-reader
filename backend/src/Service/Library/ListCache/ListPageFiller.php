@@ -24,8 +24,12 @@ final readonly class ListPageFiller
 
     public function fillPage(EntryQuery $query, string $pageKey): ListPageModel
     {
-        // Read before the build: a change recorded while it runs is newer than the stamp, so a read applies it.
-        $stamp = $this->userChanges->findLatestId($query->userId);
+        return $this->fillPageWithStamp($query, $pageKey, $this->userChanges->findLatestId($query->userId));
+    }
+
+    /** @param int $stamp read before the build, so the changes after it reach the page on read */
+    public function fillPageWithStamp(EntryQuery $query, string $pageKey, int $stamp): ListPageModel
+    {
         $builtAt = $this->clock->now();
         $json = $this->pages->buildPage($query)->json;
         $page = new StoredListPageModel($json, $stamp, $builtAt, $this->clock->now());

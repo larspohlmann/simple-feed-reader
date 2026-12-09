@@ -14,7 +14,6 @@ final readonly class ReaderWrites
         private ListCacheMarks $marks,
         private ListOpens $opens,
         private ListPageRebuilder $rebuilder,
-        private ListPageStore $pages,
     ) {
     }
 
@@ -39,10 +38,6 @@ final readonly class ReaderWrites
 
     public function rebuildUser(int $userId): void
     {
-        if (!$this->pages->isAvailable()) {
-            return;
-        }
-
         $this->rebuilder->rebuildUser($userId);
     }
 

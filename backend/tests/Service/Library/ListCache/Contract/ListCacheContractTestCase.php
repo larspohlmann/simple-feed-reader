@@ -264,6 +264,23 @@ abstract class ListCacheContractTestCase extends DbTestCase
         self::assertSame([], $this->marks()->takeDirtyUsers());
     }
 
+    public function testARebuildStampsEveryPageOfAReaderWithTheStampReadBeforeItsFirstBuild(): void
+    {
+        $userId = $this->user('contract-one-stamp@example.com')->requireId();
+        $this->userChanges()->recordUnclassified($userId);
+        $stamp = $this->userChanges()->findLatestId($userId);
+        $this->opens()->recordOpen($userId, self::view(EntryView::Unread)->toKey());
+        $builds = new FakeEntryListPages();
+        $builds->writeDuringBuild(fn (EntryQuery $query) => $this->userChanges()->recordUnclassified($query->userId));
+
+        $this->buildRebuilder($builds)->rebuildUser($userId);
+
+        foreach (ListOrder::cases() as $order) {
+            $page = $this->pages()->findPage($userId, self::pageKey(EntryView::Unread, $order));
+            self::assertSame($stamp, $page?->stamp);
+        }
+    }
+
     public function testABudgetStopsBetweenReadersAndKeepsTheRestDirty(): void
     {
         $builds = new FakeEntryListPages();
@@ -446,6 +463,7 @@ abstract class ListCacheContractTestCase extends DbTestCase
             $this->opens(),
             $this->marks(),
             $this->pages(),
+            $this->userChanges(),
             $this->entityManager,
             $this->users(),
             $this->clock,
