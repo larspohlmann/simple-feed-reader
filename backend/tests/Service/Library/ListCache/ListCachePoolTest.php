@@ -48,6 +48,9 @@ final class ListCachePoolTest extends KernelTestCase
         self::assertNotNull($fresh);
         self::assertTrue($fresh->isHit());
         self::assertSame('v', $fresh->get());
+
+        $pool->deleteItems([$key]);
+        self::assertFalse($pool->readItem($key)?->isHit());
     }
 
     public function testAnUnreachableRedisIsTriedOnceAndThenSkipped(): void

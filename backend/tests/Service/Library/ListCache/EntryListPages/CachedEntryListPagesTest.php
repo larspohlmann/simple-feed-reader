@@ -28,9 +28,10 @@ use App\Tests\Support\ListCache\ListCacheTestPrefix;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\SeedsUsers;
+use Psr\Cache\CacheItemInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\AdapterInterface;
-use Symfony\Component\Cache\CacheItem;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
@@ -168,9 +169,12 @@ final class CachedEntryListPagesTest extends DbTestCase
 
     public function testAFailedSaveMarksTheStoreDownAndStillServesThePage(): void
     {
-        $filesystem = self::createStub(AdapterInterface::class);
-        $filesystem->method('getItem')->willReturnCallback(static fn (): CacheItem => new CacheItem());
-        $filesystem->method('save')->willReturn(false);
+        $filesystem = new class () extends ArrayAdapter {
+            public function save(CacheItemInterface $item): bool
+            {
+                return !str_starts_with($item->getKey(), ListCacheTestPrefix::build() . 'p.') && parent::save($item);
+            }
+        };
         $inner = new FakeEntryListPages();
         $pages = $this->buildPagesOnPool(
             $inner,
@@ -181,6 +185,7 @@ final class CachedEntryListPagesTest extends DbTestCase
         $first = $pages->buildPage($query);
         $second = $pages->buildPage($query);
 
+        self::assertTrue($filesystem->hasItem($this->keys()->formatOpensKey($this->userId)));
         self::assertSame(ListPageSource::DatabaseNotStored, $first->source);
         self::assertSame(FakeEntryListPages::formatPage($query), $first->json);
         self::assertSame(ListPageSource::DatabaseCacheOff, $second->source);
@@ -402,8 +407,7 @@ final class CachedEntryListPagesTest extends DbTestCase
 
     private function buildPagesOnPool(EntryListPagesInterface $inner, ListCachePool $pool): CachedEntryListPages
     {
-        $keys = self::getContainer()->get(ListCacheKeys::class);
-        self::assertInstanceOf(ListCacheKeys::class, $keys);
+        $keys = $this->keys();
         $clock = new MockClock('2026-12-09T10:00:00Z');
         $store = new ListPageStore($pool, $keys);
 
@@ -415,5 +419,13 @@ final class CachedEntryListPagesTest extends DbTestCase
             $this->userChanges(),
             new ListPageFiller($inner, $store, $this->userChanges(), $clock),
         );
+    }
+
+    private function keys(): ListCacheKeys
+    {
+        $keys = self::getContainer()->get(ListCacheKeys::class);
+        self::assertInstanceOf(ListCacheKeys::class, $keys);
+
+        return $keys;
     }
 }
