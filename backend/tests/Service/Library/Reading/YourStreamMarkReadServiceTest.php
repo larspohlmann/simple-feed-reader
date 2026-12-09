@@ -10,6 +10,8 @@ use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamEntry;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\Reading\YourStreamMarkReadService;
 use App\Tests\DbTestCase;
 use App\Tests\Support\RequiresServices;
@@ -50,6 +52,29 @@ final class YourStreamMarkReadServiceTest extends DbTestCase
             ->findOneForUserEntry($account->requireId(), $entry->requireId());
 
         return $state?->isHidden() === true;
+    }
+
+    public function testMarkingTheStreamRecordsTheMarkedEntries(): void
+    {
+        $reader = $this->user('stream-recorded@example.com');
+        $feed = new Feed('https://example.com/stream-recorded.xml');
+        $this->entityManager->persist($feed);
+        $published = new \DateTimeImmutable('2026-11-27T08:00:00Z');
+        $entry = new Entry($feed, 'recorded', null, 'Recorded', $published, $published);
+        $this->entityManager->persist($entry);
+        $this->entityManager->persist(new Subscription($reader, $feed, $published));
+        $this->entityManager->persist(
+            new YourStreamEntry($reader, $entry, new \DateTimeImmutable('2026-11-27 09:00:00'), 1.0, 'stem'),
+        );
+        $this->entityManager->flush();
+
+        $this->requireService()->mark($reader, new \DateTimeImmutable('2026-11-27T12:00:00Z'));
+
+        $entryId = $entry->requireId();
+        self::assertEquals(
+            [$entryId => new RecordedEntryStateModel($entryId, true, null)],
+            $this->requireFromContainer(UserChanges::class)->findSince($reader->requireId(), 0)->collectEntryStates(),
+        );
     }
 
     private function requireService(): YourStreamMarkReadService

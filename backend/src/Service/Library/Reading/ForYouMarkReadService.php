@@ -23,6 +23,6 @@ final readonly class ForYouMarkReadService
     {
         $userId = $user->requireId();
 
-        $this->readMarker->markEntriesRead($userId, $this->items->unreadEntryIdsForYou($userId, $until));
+        $this->readMarker->markListedEntriesRead($userId, $this->items->unreadEntryIdsForYou($userId, $until));
     }
 }

@@ -160,6 +160,30 @@ final class EntryReadMarkerTest extends DbTestCase
         );
     }
 
+    public function testMarkingListedEntriesRecordsTheIdsAndTheirCopies(): void
+    {
+        $copies = LemmyPostCopies::persistPair($this->entityManager, $this->reader);
+
+        $this->marker()->markListedEntriesRead($this->reader->requireId(), [$copies->localCopy->requireId()]);
+
+        $localId = $copies->localCopy->requireId();
+        $allId = $copies->allCopy->requireId();
+        self::assertEquals(
+            [
+                $localId => new RecordedEntryStateModel($localId, true, null),
+                $allId => new RecordedEntryStateModel($allId, true, false),
+            ],
+            $this->userChanges()->findSince($this->reader->requireId(), 0)->collectEntryStates(),
+        );
+    }
+
+    public function testMarkingNoListedEntriesRecordsNothing(): void
+    {
+        $this->marker()->markListedEntriesRead($this->reader->requireId(), []);
+
+        self::assertSame([], $this->userChanges()->findSince($this->reader->requireId(), 0)->collectEntryStates());
+    }
+
     public function testMarkingACopyAndItsCopyTogetherMarksBothOnce(): void
     {
         $copies = LemmyPostCopies::persistPair($this->entityManager, $this->reader);

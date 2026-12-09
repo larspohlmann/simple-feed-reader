@@ -11,6 +11,7 @@ use App\Entity\User;
 use App\Repository\EntryReadMarkRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\ReadMarking;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Library\ListCache\ReaderWrites;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -62,10 +63,37 @@ final readonly class EntryReadMarker
      */
     public function markEntriesRead(int $userId, array $entryIds): void
     {
+        $this->readerWrites->recordReadStates($userId, $this->markInChunks($userId, $entryIds));
+    }
+
+    /**
+     * Marks like markEntriesRead and records the listed ids with their copies in one call, so the patch threshold
+     * counts both.
+     *
+     * @param list<int> $entryIds
+     */
+    public function markListedEntriesRead(int $userId, array $entryIds): void
+    {
         if ($entryIds === []) {
             return;
         }
 
+        $listedStates = array_map(
+            static fn (int $entryId): RecordedEntryStateModel => new RecordedEntryStateModel($entryId, true, null),
+            $entryIds,
+        );
+        $this->readerWrites->recordReadStates(
+            $userId,
+            [...$listedStates, ...$this->markInChunks($userId, $entryIds)],
+        );
+    }
+
+    /**
+     * @param list<int> $entryIds
+     * @return list<RecordedEntryStateModel> the copy states the marking changed
+     */
+    private function markInChunks(int $userId, array $entryIds): array
+    {
         $marking = new ReadMarking($userId, $this->clock->now());
         $copyStates = [];
         foreach (array_chunk($entryIds, self::BATCH) as $chunk) {
@@ -75,7 +103,8 @@ final readonly class EntryReadMarker
             $this->entityManager->clear();
             $copyStates = [...$copyStates, ...$this->copyReadStates->spreadRead($userId, $chunk)];
         }
-        $this->readerWrites->recordReadStates($userId, $copyStates);
+
+        return $copyStates;
     }
 
     private function advanceWatermark(Subscription $subscription, \DateTimeImmutable $until): void

@@ -35,6 +35,9 @@ final readonly class SavedSearchMarkReadService
     /** @param list<int> $searchIds */
     private function markSearches(int $userId, array $searchIds, \DateTimeImmutable $until): void
     {
-        $this->readMarker->markEntriesRead($userId, $this->entries->unreadMemberIdsUpTo($userId, $searchIds, $until));
+        $this->readMarker->markListedEntriesRead(
+            $userId,
+            $this->entries->unreadMemberIdsUpTo($userId, $searchIds, $until),
+        );
     }
 }
