@@ -361,14 +361,12 @@ services:
         arguments:
             $inner: '@App\Http\EntryListPageJson'
 
-    App\Service\Library\ListCache\ListPageRebuilder:
+    App\Service\Library\ListCache\ListPageFiller:
         arguments:
             $pages: '@App\Http\EntryListPageJson'
 
     App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface:
-        factory: ['@App\Service\Library\ListCache\ListCacheSelector', 'selectEntryListPages']
-        arguments:
-            $plain: '@App\Http\EntryListPageJson'
+        alias: App\Service\Library\ListCache\EntryListPages\CachedEntryListPages
 
     App\Service\Operations\Logging\Loki\LokiPushHandler:
         arguments:

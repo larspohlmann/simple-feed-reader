@@ -9,14 +9,12 @@ use App\Enum\DebugAudience;
 use App\Enum\ListCacheStore;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Tests\Support\ApiTestCase;
-use App\Tests\Support\ListCache\RequiresListCacheRedis;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 final class EntryListSourceHeadersTest extends ApiTestCase
 {
-    use RequiresListCacheRedis;
     use SwitchesListCache;
 
     private const string LIST_URL = '/api/entries?limit=100&view=all';
@@ -43,15 +41,15 @@ final class EntryListSourceHeadersTest extends ApiTestCase
         $client->request('GET', self::LIST_URL);
         $first = $client->getResponse()->headers;
         self::assertSame('database-cached', $first->get('X-List-Source'));
-        self::assertFalse($first->has('X-List-Built-At'));
-        self::assertFalse($first->has('X-List-Written-At'));
+        self::assertMatchesRegularExpression(self::UTC_TIME, (string) $first->get('X-List-Built-At'));
+        self::assertMatchesRegularExpression(self::UTC_TIME, (string) $first->get('X-List-Written-At'));
         self::assertMatchesRegularExpression('/^app;dur=\d+$/', (string) $first->get('Server-Timing'));
 
         $client->request('GET', self::LIST_URL);
         $second = $client->getResponse()->headers;
         self::assertSame('cache', $second->get('X-List-Source'));
-        self::assertMatchesRegularExpression(self::UTC_TIME, (string) $second->get('X-List-Built-At'));
-        self::assertMatchesRegularExpression(self::UTC_TIME, (string) $second->get('X-List-Written-At'));
+        self::assertSame($first->get('X-List-Built-At'), $second->get('X-List-Built-At'));
+        self::assertSame($first->get('X-List-Written-At'), $second->get('X-List-Written-At'));
         self::assertMatchesRegularExpression('/^app;dur=\d+$/', (string) $second->get('Server-Timing'));
     }
 
@@ -95,7 +93,6 @@ final class EntryListSourceHeadersTest extends ApiTestCase
 
     private function signInReader(string $email, DebugAudience $audience): KernelBrowser
     {
-        self::requireRedisUrl();
         $client = self::createClient();
         $user = $this->signIn($client, $email);
         $fixtures = new NetworkFeedSubscriptions($this->entityManager());
@@ -106,6 +103,7 @@ final class EntryListSourceHeadersTest extends ApiTestCase
         $settings = self::getContainer()->get(InstanceSettings::class);
         self::assertInstanceOf(InstanceSettings::class, $settings);
         $settings->update(new InstanceSettingsUpdate(true, true, null, null, null, debugAudience: $audience));
+        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
 
         return $client;
     }

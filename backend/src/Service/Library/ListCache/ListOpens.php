@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace App\Service\Library\ListCache;
 
+use Psr\Cache\CacheItemInterface;
 use Psr\Clock\ClockInterface;
 
 final readonly class ListOpens
 {
     public const int MAX_OPENS_PER_USER = 40;
 
-    private const int RETENTION_SECONDS = 1209600;
+    public const int RETENTION_SECONDS = 1209600;
+
+    public const int REWRITE_AFTER_SECONDS = 3600;
+
+    private const string USERS = 'users';
 
     public function __construct(
-        private ListCacheConnection $connection,
+        private ListCachePool $pool,
+        private ListCacheKeys $keys,
         private ListPageStore $pages,
         private ClockInterface $clock,
     ) {
@@ -21,37 +27,23 @@ final readonly class ListOpens
 
     public function recordOpen(int $userId, string $viewKey): bool
     {
-        $replies = $this->connection->run(function (\Redis $redis) use ($userId, $viewKey): mixed {
-            $now = $this->clock->now()->getTimestamp();
-            $pipeline = $redis->pipeline();
-            if (!$pipeline instanceof \Redis) {
-                return [];
-            }
-
-            $pipeline->zAdd($this->formatOpensKey($userId), $now, $viewKey);
-            $pipeline->expire($this->formatOpensKey($userId), ListCacheConnection::TTL_SECONDS);
-            $pipeline->zAdd($this->formatUsersKey(), $now, (string) $userId);
-            $pipeline->expire($this->formatUsersKey(), ListCacheConnection::TTL_SECONDS);
-            $pipeline->zRange($this->formatOpensKey($userId), 0, -(self::MAX_OPENS_PER_USER + 1));
-
-            return $pipeline->exec();
-        }, []);
-        $isNew = \is_array($replies) && 1 === ($replies[0] ?? null);
-        if ($isNew) {
-            $this->dropOpens($userId, ListCacheConnection::collectStrings($replies[4] ?? null));
+        $item = $this->pool->readItem($this->keys->formatOpensKey($userId));
+        if ($item === null) {
+            return false;
         }
 
-        return $isNew;
-    }
+        $opens = self::collectOpens($item->get());
+        $lastOpen = $opens[$viewKey] ?? null;
+        $now = $this->clock->now()->getTimestamp();
+        if ($lastOpen !== null && !self::isDueForRewrite($lastOpen, $now)) {
+            return false;
+        }
 
-    public function forgetUser(int $userId): void
-    {
-        $this->connection->run(function (\Redis $redis) use ($userId): bool {
-            $redis->del($this->formatOpensKey($userId));
-            $redis->zRem($this->formatUsersKey(), (string) $userId);
+        $opens[$viewKey] = $now;
+        $this->saveOpens($userId, $item, $opens);
+        $this->registerUser($userId, $now);
 
-            return true;
-        }, false);
+        return $lastOpen === null;
     }
 
     /**
@@ -59,20 +51,18 @@ final readonly class ListOpens
      */
     public function findOpenedViewKeys(int $userId): array
     {
-        $staleViewKeys = $this->connection->run(
-            fn (\Redis $redis): array => ListCacheConnection::collectStrings(
-                $redis->zRangeByScore($this->formatOpensKey($userId), '-inf', (string) $this->cutoff()),
-            ),
-            [],
-        );
-        $this->dropOpens($userId, $staleViewKeys);
+        $item = $this->pool->readItem($this->keys->formatOpensKey($userId));
+        if ($item === null) {
+            return [];
+        }
 
-        return $this->connection->run(
-            fn (\Redis $redis): array => ListCacheConnection::collectStrings(
-                $redis->zRange($this->formatOpensKey($userId), 0, -1),
-            ),
-            [],
-        );
+        $opens = self::collectOpens($item->get());
+        $kept = $this->keepRecentOpens($opens);
+        if (\count($kept) !== \count($opens)) {
+            $this->saveOpens($userId, $item, $opens);
+        }
+
+        return array_keys($kept);
     }
 
     /**
@@ -80,28 +70,88 @@ final readonly class ListOpens
      */
     public function findUsersWithOpens(): array
     {
-        return $this->connection->run(function (\Redis $redis): array {
-            $redis->zRemRangeByScore($this->formatUsersKey(), '-inf', (string) $this->cutoff());
-            $userIds = ListCacheConnection::collectStrings($redis->zRange($this->formatUsersKey(), 0, -1));
+        $users = self::collectUsers($this->pool->readItem($this->keys->formatKey(self::USERS))?->get());
 
-            return array_map(intval(...), $userIds);
-        }, []);
+        return array_keys($this->keepSince($users, $this->cutoff()));
     }
 
-    /**
-     * @param list<string> $viewKeys
-     */
-    private function dropOpens(int $userId, array $viewKeys): void
+    public function forgetUser(int $userId): void
     {
-        if ([] === $viewKeys) {
+        $opensKey = $this->keys->formatOpensKey($userId);
+        $opens = self::collectOpens($this->pool->readItem($opensKey)?->get());
+        $this->pages->deleteViewPages($userId, array_keys($opens));
+        $this->pool->deleteItems([$opensKey]);
+
+        $item = $this->pool->readItem($this->keys->formatKey(self::USERS));
+        if ($item === null) {
             return;
         }
 
-        $this->connection->run(
-            fn (\Redis $redis): mixed => $redis->zRem($this->formatOpensKey($userId), ...$viewKeys),
-            false,
-        );
-        $this->pages->deleteViewPages($userId, $viewKeys);
+        $users = self::collectUsers($item->get());
+        if (isset($users[$userId])) {
+            unset($users[$userId]);
+            $this->saveItem($item, $users);
+        }
+    }
+
+    /**
+     * @param array<string, int> $opens
+     */
+    private function saveOpens(int $userId, CacheItemInterface $item, array $opens): void
+    {
+        $kept = $this->keepRecentOpens($opens);
+        $this->pages->deleteViewPages($userId, array_keys(array_diff_key($opens, $kept)));
+        $this->saveItem($item, $kept);
+    }
+
+    private function registerUser(int $userId, int $now): void
+    {
+        $item = $this->pool->readItem($this->keys->formatKey(self::USERS));
+        if ($item === null) {
+            return;
+        }
+
+        $users = self::collectUsers($item->get());
+        $lastOpen = $users[$userId] ?? null;
+        if ($lastOpen !== null && !self::isDueForRewrite($lastOpen, $now)) {
+            return;
+        }
+
+        $users[$userId] = $now;
+        $this->saveItem($item, $this->keepSince($users, $this->cutoff()));
+    }
+
+    /**
+     * @param array<string, int> $opens
+     *
+     * @return array<string, int> the newest opens within the retention, newest first
+     */
+    private function keepRecentOpens(array $opens): array
+    {
+        $recent = $this->keepSince($opens, $this->cutoff());
+        arsort($recent);
+
+        return \array_slice($recent, 0, self::MAX_OPENS_PER_USER, true);
+    }
+
+    /**
+     * @template Key of array-key
+     *
+     * @param array<Key, int> $times
+     *
+     * @return array<Key, int>
+     */
+    private function keepSince(array $times, int $cutoff): array
+    {
+        return array_filter($times, static fn (int $time): bool => $time > $cutoff);
+    }
+
+    /**
+     * @param array<array-key, int> $value
+     */
+    private function saveItem(CacheItemInterface $item, array $value): void
+    {
+        $this->pool->saveItem($item->set($value)->expiresAfter(ListPageStore::PAGE_TTL_SECONDS));
     }
 
     private function cutoff(): int
@@ -109,13 +159,38 @@ final readonly class ListOpens
         return $this->clock->now()->getTimestamp() - self::RETENTION_SECONDS;
     }
 
-    private function formatOpensKey(int $userId): string
+    private static function isDueForRewrite(int $lastOpen, int $now): bool
     {
-        return $this->connection->formatKey('u:' . $userId . ':opens');
+        return $now - $lastOpen > self::REWRITE_AFTER_SECONDS;
     }
 
-    private function formatUsersKey(): string
+    /**
+     * @return array<string, int>
+     */
+    private static function collectOpens(mixed $value): array
     {
-        return $this->connection->formatKey('users');
+        $opens = [];
+        foreach (\is_array($value) ? $value : [] as $viewKey => $time) {
+            if (\is_string($viewKey) && \is_int($time)) {
+                $opens[$viewKey] = $time;
+            }
+        }
+
+        return $opens;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private static function collectUsers(mixed $value): array
+    {
+        $users = [];
+        foreach (\is_array($value) ? $value : [] as $userId => $time) {
+            if (\is_int($userId) && \is_int($time)) {
+                $users[$userId] = $time;
+            }
+        }
+
+        return $users;
     }
 }

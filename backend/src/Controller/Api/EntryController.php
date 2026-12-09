@@ -126,7 +126,7 @@ final readonly class EntryController
         return $this->sourceHeaders->addSourceHeaders(
             JsonResponse::fromJsonString($builtPage->json),
             $builtPage->source,
-            $builtPage->pageKey,
+            $builtPage->times,
         );
     }
 

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http;
 
 use App\Entity\User;
-use App\Service\Library\ListCache\ListPageStore;
 use App\Service\Library\ListCache\Model\ListPageSource;
+use App\Service\Library\ListCache\Model\ListPageTimesModel;
 use App\Service\Operations\Settings\DebugInformation;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -21,21 +21,24 @@ final readonly class ListSourceHeaders
         private Security $security,
         private RequestStack $requests,
         private DebugInformation $debugInformation,
-        private ListPageStore $pages,
         private ClockInterface $clock,
     ) {
     }
 
-    public function addSourceHeaders(JsonResponse $response, ListPageSource $source, ?string $pageKey): JsonResponse
-    {
+    public function addSourceHeaders(
+        JsonResponse $response,
+        ListPageSource $source,
+        ?ListPageTimesModel $times,
+    ): JsonResponse {
         $user = $this->security->getUser();
         if (!$user instanceof User || !$this->debugInformation->isShownTo($user)) {
             return $response;
         }
 
         $response->headers->set('X-List-Source', $source->value);
-        if ($pageKey !== null) {
-            $this->addPageTimes($response, $user->requireId(), $pageKey);
+        if ($times !== null) {
+            $response->headers->set('X-List-Built-At', self::formatUtc($times->builtAt));
+            $response->headers->set('X-List-Written-At', self::formatUtc($times->writtenAt));
         }
         $response->headers->set('Server-Timing', 'app;dur=' . $this->measureServerMilliseconds());
 
@@ -47,17 +50,9 @@ final readonly class ListSourceHeaders
         return $this->addSourceHeaders($response, ListPageSource::DatabaseUncached, null);
     }
 
-    private function addPageTimes(JsonResponse $response, int $userId, string $pageKey): void
+    private static function formatUtc(\DateTimeImmutable $time): string
     {
-        $times = $this->pages->findPageTimes($userId, $pageKey);
-        if ($times === null) {
-            return;
-        }
-
-        if ($times->builtAt !== null) {
-            $response->headers->set('X-List-Built-At', $times->builtAt->format(self::UTC_FORMAT));
-        }
-        $response->headers->set('X-List-Written-At', $times->writtenAt->format(self::UTC_FORMAT));
+        return $time->setTimezone(new \DateTimeZone('UTC'))->format(self::UTC_FORMAT);
     }
 
     private function measureServerMilliseconds(): int

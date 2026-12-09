@@ -32,19 +32,14 @@ final class ListCacheWarmCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        if (!\in_array(ListCacheStore::Redis, $this->stores->offeredStores(), true)) {
-            $io->writeln('Redis is not configured.');
-
-            return Command::SUCCESS;
-        }
-
-        if (ListCacheStore::Redis !== $this->stores->activeStore()) {
+        $store = $this->stores->activeStore();
+        if (ListCacheStore::Off === $store) {
             $io->writeln('List cache is turned off in the admin settings.');
 
             return Command::SUCCESS;
         }
 
-        $failure = $this->probe->findFailure();
+        $failure = ListCacheStore::Redis === $store ? $this->probe->findFailure() : null;
         if (null !== $failure) {
             $io->warning('The list cache was not warmed; lists are served from the database. ' . $failure);
 

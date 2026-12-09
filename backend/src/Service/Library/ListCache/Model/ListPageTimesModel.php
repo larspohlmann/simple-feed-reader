@@ -6,7 +6,7 @@ namespace App\Service\Library\ListCache\Model;
 
 final readonly class ListPageTimesModel
 {
-    public function __construct(public ?\DateTimeImmutable $builtAt, public \DateTimeImmutable $writtenAt)
+    public function __construct(public \DateTimeImmutable $builtAt, public \DateTimeImmutable $writtenAt)
     {
     }
 }

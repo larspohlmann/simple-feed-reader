@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\EventListener;
 
 use App\Entity\User;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
-use App\Service\Library\ListCache\ListPageInvalidator;
-use App\Service\Library\ListCache\Model\ReadStateModel;
+use App\Service\Library\ListCache\ReaderWrites;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\Request;
@@ -39,7 +39,7 @@ final readonly class ListCacheInvalidationListener
     private const array READ_STATE_FIELDS = ['isHidden', 'isViewed'];
 
     public function __construct(
-        private ListPageInvalidator $invalidator,
+        private ReaderWrites $readerWrites,
         private TokenStorageInterface $tokens,
     ) {
     }
@@ -75,17 +75,17 @@ final readonly class ListCacheInvalidationListener
         }
 
         match ($route) {
-            'api_me_delete' => $this->invalidator->forgetUser($userId),
+            'api_me_delete' => $this->readerWrites->forgetUser($userId),
             'api_admin_users_delete' => $this->forgetDeletedUser($userId, $request->attributes->getInt('id')),
             'api_refresh' => $this->settleRefreshSlice($userId, $request, $event->getResponse()),
-            default => $this->invalidateOwnPages($userId, $route, $event),
+            default => $this->recordOwnWrite($userId, $route, $event),
         };
     }
 
     private function forgetDeletedUser(int $adminId, int $deletedUserId): void
     {
-        $this->invalidator->forgetUser($deletedUserId);
-        $this->invalidator->evictUser($adminId);
+        $this->readerWrites->forgetUser($deletedUserId);
+        $this->readerWrites->recordOtherWrite($adminId);
     }
 
     // Runs once PHP-FPM has sent the response, so the refresh answers at once and the rebuild has its own time limit.
@@ -97,7 +97,7 @@ final readonly class ListCacheInvalidationListener
             return;
         }
         self::extendTimeLimit();
-        $this->invalidator->rebuildUser($userId);
+        $this->readerWrites->rebuildUser($userId);
     }
 
     // Never sets a limit where none applies, as in the CLI: set_time_limit() would impose one on the whole process.
@@ -116,10 +116,10 @@ final readonly class ListCacheInvalidationListener
 
             return;
         }
-        $this->invalidator->deferRebuild($userId);
+        $this->readerWrites->deferRebuild($userId);
     }
 
-    private function invalidateOwnPages(int $userId, string $route, ResponseEvent $event): void
+    private function recordOwnWrite(int $userId, string $route, ResponseEvent $event): void
     {
         $states = match ($route) {
             'api_entries_state' => self::parseEntryState($event->getRequest(), $event->getResponse()),
@@ -127,12 +127,12 @@ final readonly class ListCacheInvalidationListener
             default => null,
         };
         if ($states === null) {
-            $this->invalidator->evictUser($userId);
+            $this->readerWrites->recordOtherWrite($userId);
 
             return;
         }
 
-        $this->invalidator->patchReadStates($userId, $states);
+        $this->readerWrites->recordReadStates($userId, $states);
     }
 
     private static function isApiWrite(Request $request): bool
@@ -142,7 +142,7 @@ final readonly class ListCacheInvalidationListener
     }
 
     /**
-     * @return array<int, ReadStateModel>|null null when the change reaches beyond read state, or a body is not one
+     * @return list<RecordedEntryStateModel>|null null when the change reaches beyond read state, or a body is not one
      */
     private static function parseEntryState(Request $request, Response $response): ?array
     {
@@ -159,12 +159,12 @@ final readonly class ListCacheInvalidationListener
             && ($state['isDeleted'] ?? null) === false;
 
         return $isReadStateAnswer
-            ? [$state['entryId'] => new ReadStateModel($state['isHidden'], $state['isViewed'])]
+            ? [new RecordedEntryStateModel($state['entryId'], $state['isHidden'], $state['isViewed'])]
             : null;
     }
 
     /**
-     * @return array<int, ReadStateModel>|null
+     * @return list<RecordedEntryStateModel>|null
      */
     private static function parseBatchMarkRead(Request $request): ?array
     {
@@ -178,7 +178,7 @@ final readonly class ListCacheInvalidationListener
             if (!\is_int($id)) {
                 return null;
             }
-            $states[$id] = new ReadStateModel(true, null);
+            $states[] = new RecordedEntryStateModel($id, true, null);
         }
 
         return $states;

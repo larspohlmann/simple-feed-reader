@@ -9,7 +9,7 @@ use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
 use App\Service\Library\ListCache\Model\ListPageModel;
 use App\Service\Library\ListCache\Model\ListPageSource;
 
-/** Builds a page that names its query, and can run a write in the middle of the build. */
+/** Builds a page that names its query, or a given page, and can run a write in the middle of the build. */
 final class FakeEntryListPages implements EntryListPagesInterface
 {
     /** @var list<EntryQuery> */
@@ -17,6 +17,8 @@ final class FakeEntryListPages implements EntryListPagesInterface
 
     /** @var ?\Closure(EntryQuery): void */
     private ?\Closure $duringBuild = null;
+
+    private ?string $json = null;
 
     public static function formatPage(EntryQuery $query): string
     {
@@ -36,6 +38,11 @@ final class FakeEntryListPages implements EntryListPagesInterface
         $this->duringBuild = $write;
     }
 
+    public function willBuild(string $json): void
+    {
+        $this->json = $json;
+    }
+
     public function buildPage(EntryQuery $query): ListPageModel
     {
         $this->queries[] = $query;
@@ -43,6 +50,6 @@ final class FakeEntryListPages implements EntryListPagesInterface
             ($this->duringBuild)($query);
         }
 
-        return new ListPageModel(self::formatPage($query), ListPageSource::DatabaseCacheOff);
+        return new ListPageModel($this->json ?? self::formatPage($query), ListPageSource::DatabaseCacheOff);
     }
 }

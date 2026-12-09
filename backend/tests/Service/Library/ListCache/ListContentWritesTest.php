@@ -23,6 +23,7 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\EntryView;
 use App\Enum\FeedGroup;
+use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\SocialFeedKind;
@@ -38,7 +39,7 @@ use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\LemmyPostEntries;
-use App\Tests\Support\ListCache\RequiresListCacheRedis;
+use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
@@ -48,8 +49,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ListContentWritesTest extends DbTestCase
 {
-    use RequiresListCacheRedis;
     use SeedsUsers;
+    use SwitchesListCache;
 
     private const string PUBLISHED = '2026-11-14T09:00:00Z';
 
@@ -149,7 +150,7 @@ final class ListContentWritesTest extends DbTestCase
 
         $this->contentWrites()->recordWrites(['messenger_messages', 'entry']);
 
-        self::assertTrue($marks->takeContentChanged());
+        self::assertNotNull($marks->findUnseenContentToken());
     }
 
     public function testUnwatchedWriteRaisesNothing(): void
@@ -158,7 +159,7 @@ final class ListContentWritesTest extends DbTestCase
 
         $this->contentWrites()->recordWrites(['messenger_messages', 'worker_heartbeat']);
 
-        self::assertFalse($marks->takeContentChanged());
+        self::assertNull($marks->findUnseenContentToken());
     }
 
     public function testACommittedWriteThroughTheAppConnectionRaisesTheFlag(): void
@@ -167,14 +168,15 @@ final class ListContentWritesTest extends DbTestCase
         $feed = new Feed('https://f.test/committed');
         $this->entityManager->persist($feed);
         $this->entityManager->flush();
-        $marks->takeContentChanged();
+        $marks->recordContentSeen((string) $marks->findUnseenContentToken());
+        self::assertNull($marks->findUnseenContentToken());
 
         $this->entityManager->getConnection()->executeStatement(
             'UPDATE feed SET title = ? WHERE id = ?',
             ['Renamed', $feed->requireId()],
         );
 
-        self::assertTrue($marks->takeContentChanged());
+        self::assertNotNull($marks->findUnseenContentToken());
     }
 
     private function seedEveryEnrichment(User $user): Subscription
@@ -315,7 +317,7 @@ final class ListContentWritesTest extends DbTestCase
 
     private function requireMarks(): ListCacheMarks
     {
-        self::requireRedisUrl();
+        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         $marks = self::getContainer()->get(ListCacheMarks::class);
         self::assertInstanceOf(ListCacheMarks::class, $marks);
 

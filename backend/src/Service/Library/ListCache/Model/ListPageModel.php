@@ -9,7 +9,7 @@ final readonly class ListPageModel
     public function __construct(
         public string $json,
         public ListPageSource $source,
-        public ?string $pageKey = null,
+        public ?ListPageTimesModel $times = null,
     ) {
     }
 }

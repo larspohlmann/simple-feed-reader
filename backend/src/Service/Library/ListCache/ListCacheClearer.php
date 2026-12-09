@@ -15,6 +15,6 @@ final readonly class ListCacheClearer implements CacheClearerInterface
 
     public function clear(string $cacheDir): void
     {
-        $this->store->flushPages();
+        $this->store->clearPages();
     }
 }

@@ -10,6 +10,7 @@ use App\Repository\UserChangeRepository;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Foundation\UserChanges\Model\UserChangeModel;
 use App\Service\Foundation\UserChanges\UserChanges;
+use App\Service\Library\ListCache\ListPageStore;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SeedsUsers;
 use Symfony\Component\Clock\MockClock;
@@ -120,9 +121,7 @@ final class UserChangesTest extends DbTestCase
 
     public function testRetentionOutlivesTheLongestCachedPage(): void
     {
-        $longestCachedPageSeconds = 1296000;
-
-        self::assertGreaterThan($longestCachedPageSeconds, UserChanges::RETENTION_SECONDS);
+        self::assertGreaterThan(ListPageStore::PAGE_TTL_SECONDS, UserChanges::RETENTION_SECONDS);
     }
 
     public function testDeletingTheUserDeletesTheirChanges(): void

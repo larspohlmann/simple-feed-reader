@@ -4,36 +4,28 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\ListCache;
 
+use App\Enum\ListCacheStore;
 use App\Service\Library\ListCache\ListCacheClearer;
-use App\Service\Library\ListCache\ListCacheConnection;
-use App\Service\Operations\Redis\Factory\RedisConnectionFactory;
-use Psr\Log\NullLogger;
+use App\Service\Library\ListCache\Model\StoredListPageModel;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
+use App\Tests\Support\ListCache\SwitchesListCache;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class ListCacheClearerTest extends RedisListCacheTestCase
+final class ListCacheClearerTest extends KernelTestCase
 {
+    use ReadsListCacheServices;
+    use SwitchesListCache;
+
     private const string PAGE_KEY = 'v=all;s=;t=;g=;n=|desc';
 
     public function testClearDropsEveryPage(): void
     {
-        $store = $this->buildStore();
-        $store->savePageIfGeneration(3, self::PAGE_KEY, 'page', $store->readGeneration(3));
+        self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $now = new \DateTimeImmutable('2026-12-09T10:00:00Z');
+        $this->store()->savePage(3, self::PAGE_KEY, new StoredListPageModel('page', 0, $now, $now));
 
-        new ListCacheClearer($store)->clear('/unused');
+        new ListCacheClearer($this->store())->clear('/unused');
 
-        self::assertNull($store->findPage(3, self::PAGE_KEY));
-    }
-
-    public function testClearWithRedisUnreachableDoesNotThrow(): void
-    {
-        $connection = new ListCacheConnection(
-            new RedisConnectionFactory('redis://127.0.0.1:1'),
-            new NullLogger(),
-            $this->prefix(),
-            'release',
-        );
-
-        new ListCacheClearer(self::buildListPageStore($connection, 'redis://127.0.0.1:1'))->clear('/unused');
-
-        self::assertFalse($connection->isAvailable());
+        self::assertNull($this->store()->findPage(3, self::PAGE_KEY));
     }
 }
