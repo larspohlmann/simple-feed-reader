@@ -70,6 +70,28 @@ app logs.
 | `frontend/src/app/reader`, `settings`, `admin`, `core`, `theme` | SPA feature areas |
 | `docs/superpowers/plans/` | The implementation plans this project is built from |
 
+## Framework first
+
+Before designing a mechanism — cache, lock, rate limit, retry, schedule, queue, event,
+serialisation, validation, HTTP client, config, CLI, mail, state machine, UUIDs, clock,
+the frontend's equivalents in Angular and the CDK — find out what the framework already
+gives us. Hand-rolling something Symfony ships is the default to avoid, not the default
+to take (the Redis list cache went back onto `symfony/cache` in #2808).
+
+- **Installed:** read current docs through Context7 and check what is wired:
+  `composer show 'symfony/*'`, `bin/console debug:container <keyword>`,
+  `bin/console config:dump-reference <bundle>`, `bin/console debug:config <bundle>`;
+  `npm ls @angular/*` for the frontend.
+- **Not installed:** look for a Symfony component or a maintained bundle or package
+  that would simplify the task, and **offer it to the user during planning** with its
+  cost (a dependency to keep current, both DB engines, the iOS-client constraint).
+  Never add a dependency unasked.
+- **Every design spec** in `docs/superpowers/specs/` carries a `## Framework check`
+  section with an `**Installed:**` line and a `**Not installed:**` line: what was
+  considered, and "using X" or "X does not fit because …". "Nothing applies" is a valid
+  answer when the search was real. The project hook `.claude/hooks/framework-check-gate.sh`
+  refuses a commit that brings a spec dated 2026-12-09 or later without the section (#2809).
+
 ## PHP code style — Clean Code
 
 All PHP follows Clean Code principles: a change that passes the linters but leaves
