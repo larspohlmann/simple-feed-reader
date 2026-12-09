@@ -131,12 +131,10 @@ run_step 'Verifying the database schema is up to date' \
   prod_compose exec -T -u www-data php bin/console doctrine:migrations:up-to-date \
   || die 'The database schema is behind the running code -- a migration did not apply. Re-run ./scripts/prod-start.sh (safe, idempotent). If it recurs, check:  docker compose -p simple-feed-reader-prod logs php'
 
-# The command already succeeds when Redis is unreachable; the || covers a crash, since a cache never stops a start.
-if prod_uses_redis; then
-  run_step 'Warming the list cache' \
-    prod_compose exec -T -u www-data php bin/console app:list-cache:warm \
-    || warn 'The list cache was not warmed; lists are built from the database on first open.'
-fi
+# The command already succeeds when the store is unreachable; the || covers a crash, since a cache never stops a start.
+run_step 'Warming the list cache' \
+  prod_compose exec -T -u www-data php bin/console app:list-cache:warm \
+  || warn 'The list cache was not warmed; lists are built from the database on first open.'
 
 run_step 'Starting the worker' start_worker prod_compose "${PROD_BUILD_OPTION}"
 

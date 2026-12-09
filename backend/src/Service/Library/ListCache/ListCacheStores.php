@@ -29,9 +29,14 @@ final readonly class ListCacheStores
         return $offered;
     }
 
+    public function storedStore(): ListCacheStore
+    {
+        return $this->settings->listCacheStore();
+    }
+
     public function activeStore(): ListCacheStore
     {
-        $stored = $this->settings->listCacheStore();
+        $stored = $this->storedStore();
 
         return \in_array($stored, $this->offeredStores(), true) ? $stored : ListCacheStore::Off;
     }

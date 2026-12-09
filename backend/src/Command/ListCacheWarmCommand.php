@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Enum\ListCacheStore;
+use App\Service\Library\ListCache\ListCachePool;
 use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Library\ListCache\ListPageRebuilder;
-use App\Service\Operations\Redis\RedisProbe;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -16,14 +16,14 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'app:list-cache:warm',
-    description: 'Drop every cached list page and rebuild the views each reader opened',
+    description: 'Rebuild the views each reader opened',
 )]
 final class ListCacheWarmCommand extends Command
 {
     public function __construct(
-        private readonly RedisProbe $probe,
-        private readonly ListPageRebuilder $rebuilder,
         private readonly ListCacheStores $stores,
+        private readonly ListCachePool $pool,
+        private readonly ListPageRebuilder $rebuilder,
     ) {
         parent::__construct();
     }
@@ -32,16 +32,16 @@ final class ListCacheWarmCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        $store = $this->stores->activeStore();
-        if (ListCacheStore::Off === $store) {
-            $io->writeln('List cache is turned off in the admin settings.');
+        if (ListCacheStore::Off === $this->stores->activeStore()) {
+            $io->writeln(ListCacheStore::Redis === $this->stores->storedStore()
+                ? 'Redis is not configured, so the list cache is off.'
+                : 'The list cache is off in the admin settings.');
 
             return Command::SUCCESS;
         }
 
-        $failure = ListCacheStore::Redis === $store ? $this->probe->findFailure() : null;
-        if (null !== $failure) {
-            $io->warning('The list cache was not warmed; lists are served from the database. ' . $failure);
+        if (!$this->pool->isAvailable()) {
+            $io->warning('The list cache was not warmed; lists are served from the database.');
 
             return Command::SUCCESS;
         }

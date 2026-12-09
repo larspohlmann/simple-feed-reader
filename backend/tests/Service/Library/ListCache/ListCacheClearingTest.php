@@ -11,14 +11,14 @@ use App\Tests\Support\ListCache\SwitchesListCache;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpKernel\CacheClearer\CacheClearerInterface;
 
-final class ListCacheClearerWiringTest extends KernelTestCase
+final class ListCacheClearingTest extends KernelTestCase
 {
     use ReadsListCacheServices;
     use SwitchesListCache;
 
     private const string PAGE_KEY = 'v=all;s=;t=;g=;n=|desc';
 
-    public function testCacheClearDropsEveryPage(): void
+    public function testCacheClearKeepsTheListCache(): void
     {
         self::switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         $now = new \DateTimeImmutable('2026-12-09T10:00:00Z');
@@ -28,6 +28,6 @@ final class ListCacheClearerWiringTest extends KernelTestCase
 
         $cacheClearer->clear(sys_get_temp_dir());
 
-        self::assertNull($this->store()->findPage(3, self::PAGE_KEY));
+        self::assertNotNull($this->store()->findPage(3, self::PAGE_KEY));
     }
 }

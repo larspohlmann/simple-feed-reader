@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Service\Library\ListCache;
 
-use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
@@ -57,12 +56,5 @@ final readonly class ListPageStore
         }
 
         $this->pool->deleteItems($keys);
-    }
-
-    public function clearPages(): void
-    {
-        foreach (ListCacheStore::cases() as $store) {
-            $this->pool->clearStore($store);
-        }
     }
 }

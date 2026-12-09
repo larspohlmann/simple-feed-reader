@@ -183,3 +183,9 @@ ln -sfn "${RELEASE}" "${ROOT}/current.tmp"
 mv -Tf "${ROOT}/current.tmp" "${ROOT}/current"
 
 echo "==> Active release is now ${NAME}"
+
+echo "==> Warming the list cache"
+# Pages are keyed by release, so the flip left every opened view cold; this
+# rebuilds them. A cache never fails a deploy that is already live, hence the warning.
+console app:list-cache:warm --no-interaction \
+    || echo "!!! The list cache was not warmed; lists are built from the database on first open." >&2
