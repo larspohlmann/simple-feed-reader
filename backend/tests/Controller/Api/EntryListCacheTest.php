@@ -21,7 +21,6 @@ use App\Service\Library\ListCache\ListCacheKeys;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
 use App\Tests\Support\ApiTestCase;
-use App\Tests\Support\ListCache\CountingEntryListPages;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\PointsRedisAtAClosedPort;
@@ -371,14 +370,6 @@ final class EntryListCacheTest extends ApiTestCase
             content: json_encode($body, JSON_THROW_ON_ERROR),
         );
         self::assertResponseIsSuccessful();
-    }
-
-    private function countingBuilds(): CountingEntryListPages
-    {
-        $builds = self::getContainer()->get(CountingEntryListPages::class);
-        self::assertInstanceOf(CountingEntryListPages::class, $builds);
-
-        return $builds;
     }
 
     private function fetchList(KernelBrowser $client, string $url): string

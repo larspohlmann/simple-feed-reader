@@ -9,7 +9,6 @@ use App\Entity\Label;
 use App\Enum\CanonicalItemKind;
 use App\Enum\MutedTermKind;
 use App\Enum\UserChangeKind;
-use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
@@ -107,13 +106,5 @@ final class MuteExemptionWritesTest extends DbTestCase
             $this->entityManager->remove($label);
             $this->entityManager->flush();
         };
-    }
-
-    private function exemptionWrites(): MuteExemptionWrites
-    {
-        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
-        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
-
-        return $exemptionWrites;
     }
 }

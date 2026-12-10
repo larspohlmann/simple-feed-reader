@@ -8,12 +8,12 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\User;
 use App\Repository\SharingSettingsRepository;
-use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Library\Reading\EntryShareRecorder;
 use App\Service\Library\Reading\EntryShares;
 use App\Tests\DbTestCase;
 use App\Tests\Support\AssignsEntityIds;
 use App\Tests\Support\FailingEntryShareStore;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\UserFactory;
 use Psr\Log\AbstractLogger;
 use Symfony\Component\Clock\MockClock;
@@ -23,6 +23,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 final class EntryShareRecorderTest extends DbTestCase
 {
     use AssignsEntityIds;
+    use ReadsListCacheServices;
 
     public function testAFailedRecordingIsLoggedAndSwallowed(): void
     {
@@ -62,14 +63,6 @@ final class EntryShareRecorderTest extends DbTestCase
         self::assertInstanceOf(UserPasswordHasherInterface::class, $hasher);
 
         return (new UserFactory($this->entityManager, $hasher))->create('recorder@example.test');
-    }
-
-    private function exemptionWrites(): MuteExemptionWrites
-    {
-        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
-        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
-
-        return $exemptionWrites;
     }
 
     private function sharingSettings(): SharingSettingsRepository

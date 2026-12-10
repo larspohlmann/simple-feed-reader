@@ -19,7 +19,6 @@ use App\Service\Content\Comments\Model\CommentCountsModel;
 use App\Service\Content\Comments\Model\CommentPostModel;
 use App\Service\Content\Comments\Model\CommentViewerModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
-use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Library\Reading\EntryShareRecorder;
 use App\Service\Library\Reading\EntryShares;
 use App\Service\Social\Publishing\ComposerContexts;
@@ -51,6 +50,7 @@ use App\Tests\Support\FailingEntryShareStore;
 use App\Tests\Support\FakeCommentsSource;
 use App\Tests\Support\FakeComposerDefaults;
 use App\Tests\Support\FakeMastodonNetwork;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
@@ -65,6 +65,7 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 final class SocialResponsesTest extends DbTestCase
 {
     use AssertsRefusal;
+    use ReadsListCacheServices;
     use SeedsUsers;
 
     private const string FEED_URL = 'https://mastodon.social/@Gargron.rss';
@@ -576,14 +577,6 @@ final class SocialResponsesTest extends DbTestCase
             ),
             new NullLogger(),
         );
-    }
-
-    private function exemptionWrites(): MuteExemptionWrites
-    {
-        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
-        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
-
-        return $exemptionWrites;
     }
 
     private function sharingSettings(): SharingSettingsRepository

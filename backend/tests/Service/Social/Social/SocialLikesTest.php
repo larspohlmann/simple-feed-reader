@@ -21,7 +21,6 @@ use App\Enum\UserChangeKind;
 use App\Repository\SocialAccountRepository;
 use App\Repository\SocialLikeRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
-use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Social\Social\ActingAccountGuard;
 use App\Service\Social\Social\ConfirmedDeletion;
 use App\Service\Social\Social\Exception\NoSocialAccountForNetworkException;
@@ -689,14 +688,6 @@ final class SocialLikesTest extends DbTestCase
             $this->deletions(),
             $this->exemptionWrites(),
         );
-    }
-
-    private function exemptionWrites(): MuteExemptionWrites
-    {
-        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
-        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
-
-        return $exemptionWrites;
     }
 
     private function liveLikeCounts(): LiveLikeCounts

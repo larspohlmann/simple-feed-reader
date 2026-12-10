@@ -24,7 +24,6 @@ use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\LemmyPostCopies;
-use App\Tests\Support\ListCache\CountingEntryListPages;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\RoutesSocialApis;
@@ -369,14 +368,6 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         self::assertInstanceOf(StubEarlyResponse::class, $earlyResponse);
 
         return $earlyResponse;
-    }
-
-    private function countingBuilds(): CountingEntryListPages
-    {
-        $builds = self::getContainer()->get(CountingEntryListPages::class);
-        self::assertInstanceOf(CountingEntryListPages::class, $builds);
-
-        return $builds;
     }
 
     private function fetchAllPage(KernelBrowser $client): string

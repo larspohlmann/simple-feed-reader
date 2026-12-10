@@ -23,7 +23,6 @@ use App\Service\Ingestion\Language\PreviewLanguage;
 use App\Service\Library\Label\EntryLabeling;
 use App\Service\Library\Label\LabelEditor;
 use App\Service\Library\Label\LabelNameLock;
-use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
@@ -36,6 +35,7 @@ use App\Service\Operations\Backup\RestoreEntryShares\RestoreEntrySharesInterface
 use App\Service\Operations\Backup\RestoreEntryStates\RestoreEntryStatesInterface;
 use App\Service\Operations\Backup\RestoreFeeds\RestoreFeedsInterface;
 use App\Tests\Support\EntryUrlHashes;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -48,6 +48,8 @@ use Symfony\Component\Clock\MockClock;
  */
 final class RestoreEntryLoaderTest extends KernelTestCase
 {
+    use ReadsListCacheServices;
+
     private const string FEED_URL = 'https://one.example/feed.xml';
 
     public function testTheIdReadBackAsksOnlyForTheHashesItJustInserted(): void
@@ -154,14 +156,6 @@ final class RestoreEntryLoaderTest extends KernelTestCase
             ),
             new RestoreDestination($this->user(), $this->targets($entries)),
         );
-    }
-
-    private function exemptionWrites(): MuteExemptionWrites
-    {
-        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
-        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
-
-        return $exemptionWrites;
     }
 
     private function targets(RestoreEntriesInterface $entries): RestoreFeedTargets

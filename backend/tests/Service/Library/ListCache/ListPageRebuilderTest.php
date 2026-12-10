@@ -16,7 +16,6 @@ use App\Service\Library\ListCache\ListPageRebuilder;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
 use App\Tests\Support\ApiTestCase;
-use App\Tests\Support\ListCache\CountingEntryListPages;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use Psr\Clock\ClockInterface;
@@ -218,14 +217,6 @@ final class ListPageRebuilderTest extends ApiTestCase
         self::assertInstanceOf(Entry::class, $entry);
 
         return $entry;
-    }
-
-    private function countingBuilds(): CountingEntryListPages
-    {
-        $builds = self::getContainer()->get(CountingEntryListPages::class);
-        self::assertInstanceOf(CountingEntryListPages::class, $builds);
-
-        return $builds;
     }
 
     private function rebuilder(): ListPageRebuilder
