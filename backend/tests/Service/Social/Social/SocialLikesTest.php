@@ -13,12 +13,15 @@ use App\Entity\SocialFeed;
 use App\Entity\SocialLike;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
+use App\Enum\MutedTermKind;
 use App\Enum\SocialAccountStatus;
 use App\Enum\SocialFeedKind;
 use App\Enum\SourceFormat;
+use App\Enum\UserChangeKind;
 use App\Repository\SocialAccountRepository;
 use App\Repository\SocialLikeRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Social\Social\ActingAccountGuard;
 use App\Service\Social\Social\ConfirmedDeletion;
 use App\Service\Social\Social\Exception\NoSocialAccountForNetworkException;
@@ -39,6 +42,8 @@ use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\ConfirmedDeletions;
 use App\Tests\Support\FakeHomeServerCheck;
 use App\Tests\Support\FakeMastodonNetwork;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
@@ -51,6 +56,8 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 final class SocialLikesTest extends DbTestCase
 {
     use AssertsRefusal;
+    use MutesEntries;
+    use ReadsListCacheServices;
     use SeedsUsers;
 
     private const string STATUS_URL = 'https://mastodon.social/@Gargron/110';
@@ -419,6 +426,33 @@ final class SocialLikesTest extends DbTestCase
         self::assertEquals(new \DateTimeImmutable('2026-10-13 06:30:00'), $like->getLikedAt());
     }
 
+    public function testASyncThatFindsALikeOfAMutedCopyRecordsReaderWide(): void
+    {
+        $this->mastodonAccount();
+        $entry = $this->entryOn(self::FEED_URL, self::STATUS_URL);
+        $copy = $this->entryOn('https://mastodon.social/@Gargron/tagged.rss', self::STATUS_URL);
+        $this->muteEntry($this->owner, $copy, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+        $this->mastodon->knowsTheLike('2041');
+
+        $this->likes()->syncFromNetwork($this->owner, $entry);
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->owner->requireId()));
+    }
+
+    public function testASyncThatKeepsTheLikeOfAMutedPostRecordsNothing(): void
+    {
+        $account = $this->mastodonAccount();
+        $entry = $this->entryOn(self::FEED_URL, self::STATUS_URL);
+        $this->storeLike($account, '97');
+        $this->muteEntry($this->owner, $entry, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+        $this->mastodon->knowsTheLike('2041');
+
+        $this->likes()->syncFromNetwork($this->owner, $entry);
+
+        self::assertSame('2041', $this->requireStoredLike()->getRemoteId());
+        self::assertSame([], $this->collectRecordedKinds($this->owner->requireId()));
+    }
+
     public function testALikeTakenBackOnTheNetworkIsForgottenWithoutAnUnlike(): void
     {
         $account = $this->mastodonAccount();
@@ -653,7 +687,16 @@ final class SocialLikesTest extends DbTestCase
             new NaiveUtcClock(new MockClock(new \DateTimeImmutable('2026-10-13T08:30:00+02:00'))),
             $this->liveLikeCounts(),
             $this->deletions(),
+            $this->exemptionWrites(),
         );
+    }
+
+    private function exemptionWrites(): MuteExemptionWrites
+    {
+        $exemptionWrites = self::getContainer()->get(MuteExemptionWrites::class);
+        self::assertInstanceOf(MuteExemptionWrites::class, $exemptionWrites);
+
+        return $exemptionWrites;
     }
 
     private function liveLikeCounts(): LiveLikeCounts

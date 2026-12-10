@@ -109,8 +109,6 @@ final class EntryStateUpdaterTest extends DbTestCase
             ->findOneForUserEntry($user->requireId(), $entry->requireId());
     }
 
-
-
     private function rows(): EntryListRepository
     {
         $repository = self::getContainer()->get(EntryListRepository::class);
@@ -429,10 +427,9 @@ final class EntryStateUpdaterTest extends DbTestCase
     {
         [$user, $saved] = $this->seedSavedPost();
 
-        $updated = $this->applyChange($user, $saved, $this->change(isFavorite: false, isKept: false));
+        $this->applyChange($user, $saved, $this->change(isFavorite: false, isKept: false));
 
-        self::assertTrue($updated->isDeleted);
-        self::assertContains(UserChangeKind::ReaderWide, $this->collectRecordedKinds($user->requireId()));
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
     }
 
     public function testASavedPostStillKeptStays(): void

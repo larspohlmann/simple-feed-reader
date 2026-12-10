@@ -118,8 +118,13 @@ final readonly class DiscussionVotes
         $account = $this->requireVotingAccount($user, $entry, $item, $network);
 
         $result = $this->selectVoter($network)->fetchPostVoteResult($account, $entry);
+        $wasUpvoted = $this->isUpvoted($user, $item);
+        $adopted = $this->adopt($user, $item, $account, $result);
+        if ($wasUpvoted !== $this->isUpvoted($user, $item)) {
+            $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
+        }
 
-        return $this->adopt($user, $item, $account, $result);
+        return $adopted;
     }
 
     /** @throws NoSocialAccountForNetworkException */
@@ -135,6 +140,11 @@ final readonly class DiscussionVotes
             $entry,
             $network,
         );
+    }
+
+    private function isUpvoted(User $user, CanonicalItem $item): bool
+    {
+        return VoteScore::Up === $this->votes->findOneFor($user, $item)?->getScore();
     }
 
     /** @throws NotASocialPostException */

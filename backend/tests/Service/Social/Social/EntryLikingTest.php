@@ -39,6 +39,7 @@ final class EntryLikingTest extends DbTestCase
     private const string POST_URL = 'https://mastodon.social/@Gargron/110';
     private const string SEARCH = 'GET https://mastodon.example/api/v2/search?q='
         . 'https%3A%2F%2Fmastodon.social%2F%40Gargron%2F110&resolve=true&type=statuses&limit=1';
+    private const string FAVOURITE = 'POST https://mastodon.example/api/v1/statuses/110/favourite';
     private const string UNFAVOURITE = 'POST https://mastodon.example/api/v1/statuses/110/unfavourite';
 
     private RoutedHttpClient $http;
@@ -49,6 +50,7 @@ final class EntryLikingTest extends DbTestCase
         parent::setUp();
         $this->http = new RoutedHttpClient([
             self::SEARCH => new MockResponse('{"statuses":[{"id":"110","favourites_count":5}]}'),
+            self::FAVOURITE => new MockResponse('{"id":"110"}'),
             self::UNFAVOURITE => new MockResponse('{"id":"110"}'),
         ]);
         $container = self::getContainer();
@@ -136,6 +138,28 @@ final class EntryLikingTest extends DbTestCase
 
         $this->liking()->unlike($this->reader, $row);
 
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->reader->requireId()));
+    }
+
+    public function testANetworkLikeOfAPostWhoseCopyIsMutedRecordsReaderWide(): void
+    {
+        $this->connectMastodon();
+        $entry = $this->persistMastodonPost();
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager);
+        $copy = $fixtures->persistPost(
+            $fixtures->subscribe($this->reader, NetworkFeedSubscriptions::PLAIN),
+            'muted-copy',
+            '2026-11-26T10:00:00Z',
+        );
+        $item = $entry->getCanonicalItem();
+        self::assertNotNull($item);
+        $copy->linkTo($item);
+        $this->entityManager->flush();
+        $this->muteEntry($this->reader, $copy, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'x'));
+
+        $this->liking()->like($this->reader, $this->rowOf($entry));
+
+        self::assertContains(self::FAVOURITE, $this->routesAsked());
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->reader->requireId()));
     }
 

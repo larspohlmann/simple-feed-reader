@@ -102,6 +102,47 @@ final class DiscussionVotesTest extends DbTestCase
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->owner->requireId()));
     }
 
+    public function testUnvotingAMutedPostRecordsReaderWide(): void
+    {
+        $votes = $this->votes([self::LIKE => $this->buildResponse('post-like-no-vote.json')]);
+        $account = $this->lemmyAccount();
+        $entry = $this->lemmyPost();
+        $this->storeVote($account, VoteScore::Up);
+        $this->muteEntry($this->owner, $entry, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+
+        $votes->vote($this->owner, $this->rowOf($entry), VoteScore::None);
+
+        self::assertSame([], $this->storedVotes());
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->owner->requireId()));
+    }
+
+    public function testASyncThatDropsAnUpvoteOfAMutedPostRecordsReaderWide(): void
+    {
+        $votes = $this->votes([self::HOME_POST => $this->buildResponse('post-like-downvoted.json')]);
+        $account = $this->lemmyAccount();
+        $entry = $this->lemmyPost();
+        $this->storeVote($account, VoteScore::Up);
+        $this->muteEntry($this->owner, $entry, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+
+        $votes->syncFromNetwork($this->owner, $entry);
+
+        self::assertSame([[VoteScore::Down, $account->requireId()]], $this->storedVotes());
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->owner->requireId()));
+    }
+
+    public function testASyncThatKeepsTheDownvoteOfAMutedPostRecordsNothing(): void
+    {
+        $votes = $this->votes([self::HOME_POST => $this->buildResponse('post-like-downvoted.json')]);
+        $account = $this->lemmyAccount();
+        $entry = $this->lemmyPost();
+        $this->storeVote($account, VoteScore::Down);
+        $this->muteEntry($this->owner, $entry, $this->persistMutedTerm($this->owner, MutedTermKind::Words, 'x'));
+
+        $votes->syncFromNetwork($this->owner, $entry);
+
+        self::assertSame([], $this->collectRecordedKinds($this->owner->requireId()));
+    }
+
     public function testUpvotingAnUnmutedPostRecordsNothing(): void
     {
         $votes = $this->votes([self::LIKE => $this->buildResponse('post-like.json')]);
