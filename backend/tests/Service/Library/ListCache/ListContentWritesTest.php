@@ -188,10 +188,19 @@ final class ListContentWritesTest extends DbTestCase
         self::assertCount(22, array_unique(ListContentWrites::WATCHED_TABLES));
     }
 
-    public function testAReaderTableWrittenInsideADeclaredRequestLeavesTheTokenAlone(): void
+    /** @return iterable<string, array{ListCacheWriteEffect}> */
+    public static function effectsRecordedForTheCaller(): iterable
+    {
+        yield 'read state' => [ListCacheWriteEffect::ReadState];
+        yield 'recorded by service' => [ListCacheWriteEffect::RecordedByService];
+        yield 'reader wide' => [ListCacheWriteEffect::ReaderWide];
+    }
+
+    #[DataProvider('effectsRecordedForTheCaller')]
+    public function testAReaderTableWrittenInsideADeclaredRequestLeavesTheTokenAlone(ListCacheWriteEffect $effect): void
     {
         $marks = $this->requireMarks();
-        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReaderWide);
+        $this->declaredWrites()->recordDeclaredEffect($effect);
 
         $this->contentWrites()->recordWrites(['entry_label']);
 
@@ -280,6 +289,16 @@ final class ListContentWritesTest extends DbTestCase
         $this->contentWrites()->recordWrites(['canonical_item', 'discussion_vote']);
 
         self::assertNull($marks->findUnseenContentToken());
+    }
+
+    public function testACanonicalItemWriteInsideAReaderWideRequestSetsTheToken(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReaderWide);
+
+        $this->contentWrites()->recordWrites(['canonical_item']);
+
+        self::assertNotNull($marks->findUnseenContentToken());
     }
 
     public function testACanonicalItemWriteInsideARefreshSetsTheToken(): void

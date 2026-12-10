@@ -128,6 +128,34 @@ final class CopyReadStatePropagatorTest extends DbTestCase
         self::assertEquals([new RecordedEntryStateModel($allCopy->requireId(), null, false)], $states);
     }
 
+    public function testSpreadChangeReportsUnreadCopiesAsNeitherHiddenNorViewed(): void
+    {
+        $allCopy = LemmyPostCopies::persistCopy($this->entityManager, $this->all, 'all-copy');
+        $this->hide($this->reader, $this->localCopy);
+        $this->hide($this->reader, $allCopy);
+
+        $states = $this->requirePropagator()->spreadChange(
+            $this->reader->requireId(),
+            $this->localCopy,
+            new EntryStateChangeModel(isHidden: false),
+        );
+
+        self::assertEquals([new RecordedEntryStateModel($allCopy->requireId(), false, false)], $states);
+    }
+
+    public function testSpreadChangeReportsViewedCopiesAsHiddenAndViewed(): void
+    {
+        $allCopy = LemmyPostCopies::persistCopy($this->entityManager, $this->all, 'all-copy');
+
+        $states = $this->requirePropagator()->spreadChange(
+            $this->reader->requireId(),
+            $this->localCopy,
+            new EntryStateChangeModel(isViewed: true),
+        );
+
+        self::assertEquals([new RecordedEntryStateModel($allCopy->requireId(), true, true)], $states);
+    }
+
     private function view(Entry $entry): void
     {
         $state = new EntryState($this->reader, $entry);

@@ -9,16 +9,19 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\UserChangeKind;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
-use App\Service\Foundation\UserChanges\UserChanges;
+use App\Service\Library\ListCache\ReaderWrites;
 use App\Service\Library\Reading\EntryReadMarker;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostCopies;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\SeedsUsers;
 
 final class EntryReadMarkerTest extends DbTestCase
 {
+    use ReadsListCacheServices;
     use ReloadsEntities;
     use SeedsUsers;
 
@@ -177,6 +180,27 @@ final class EntryReadMarkerTest extends DbTestCase
         );
     }
 
+    public function testListedEntriesAndTheirCopiesPastThePatchLimitTogetherRecordReaderWide(): void
+    {
+        $copies = LemmyPostCopies::persistPair($this->entityManager, $this->reader);
+        $entryIds = [$copies->localCopy->requireId()];
+        $published = new \DateTimeImmutable('2026-07-01T00:00:00Z');
+        $plainEntries = [];
+        for ($index = 1; $index < ReaderWrites::MAX_PATCHED_STATES; ++$index) {
+            $entry = new Entry($this->feed, 'listed-' . $index, null, 'Listed ' . $index, $published, $published);
+            $this->entityManager->persist($entry);
+            $plainEntries[] = $entry;
+        }
+        $this->entityManager->flush();
+        foreach ($plainEntries as $entry) {
+            $entryIds[] = $entry->requireId();
+        }
+
+        $this->marker()->markListedEntriesRead($this->reader->requireId(), $entryIds);
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->reader->requireId()));
+    }
+
     public function testMarkingNoListedEntriesRecordsNothing(): void
     {
         $this->marker()->markListedEntriesRead($this->reader->requireId(), []);
@@ -248,14 +272,6 @@ final class EntryReadMarkerTest extends DbTestCase
         );
 
         self::assertNull($this->stateOf($copies->allCopy));
-    }
-
-    private function userChanges(): UserChanges
-    {
-        $userChanges = self::getContainer()->get(UserChanges::class);
-        self::assertInstanceOf(UserChanges::class, $userChanges);
-
-        return $userChanges;
     }
 
     private function marker(): EntryReadMarker

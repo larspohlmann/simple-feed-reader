@@ -226,12 +226,14 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     public function testAFailedDeclaredWriteWithoutAReaderTableWriteRecordsNothing(): void
     {
         $user = $this->bootWithReader();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
         $request = $this->startWrite($user, 'POST');
         $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
 
         $this->listener()->onResponse(self::buildFailedResponseEvent($request, Response::HTTP_INTERNAL_SERVER_ERROR));
 
         self::assertSame([], $this->findChanges($user));
+        self::assertNull($this->marks()->findUnseenContentToken());
     }
 
     public function testDeletingTheirAccountForgetsTheReadersOpens(): void
