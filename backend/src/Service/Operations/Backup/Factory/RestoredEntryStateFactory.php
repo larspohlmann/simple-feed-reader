@@ -9,7 +9,7 @@ use App\Entity\Entry;
 use App\Entity\EntryMarks;
 use App\Entity\EntryState;
 use App\Entity\User;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use Psr\Clock\ClockInterface;
 
 final readonly class RestoredEntryStateFactory

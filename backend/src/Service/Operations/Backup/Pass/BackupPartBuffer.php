@@ -7,9 +7,9 @@ namespace App\Service\Operations\Backup\Pass;
 use App\Service\Operations\Backup\BackupLineSerializer;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Support\BackupSchema;
@@ -48,7 +48,7 @@ final class BackupPartBuffer
         $this->bytes += \strlen($entryBytes);
 
         if (null !== $entryStateLine) {
-            $stateBytes = $entryStateLine->toBackupLine();
+            $stateBytes = $this->lines->formatLine($entryStateLine);
             $this->entryStateLines[] = $stateBytes;
             $this->bytes += \strlen($stateBytes);
         }

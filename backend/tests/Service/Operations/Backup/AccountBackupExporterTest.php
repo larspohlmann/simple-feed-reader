@@ -21,7 +21,7 @@ use App\Enum\RecommendationBatchSize;
 use App\Enum\SourceFormat;
 use App\Service\Operations\Backup\AccountBackupExporter;
 use App\Service\Operations\Backup\BackupReader;
-use App\Service\Operations\Backup\Dto\FeedLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\DbTestCase;
@@ -645,7 +645,9 @@ final class AccountBackupExporterTest extends DbTestCase
             ['feed', $rss, SourceFormat::XML],
             [$feedLine['kind'], $feedLine['url'], $feedLine['sourceFormat']],
         );
-        self::assertSame($rss, FeedLine::fromLine($feedLine)->url);
+        $parsedFeed = self::lines()->parseLine($feedLine);
+        self::assertInstanceOf(FeedLine::class, $parsedFeed);
+        self::assertSame($rss, $parsedFeed->url);
         self::assertSame($rss, $foundationPart[5]['feedUrl']);
         self::assertSame('Rusty, the person', $foundationPart[5]['customTitle']);
         self::assertSame([['name' => 'People', 'position' => 0]], $foundationPart[5]['tags']);

@@ -7,11 +7,11 @@ namespace App\Service\Operations\Backup;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
+use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
-use App\Service\Operations\Backup\Dto\FeedLine;
-use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupLineOrderModel;
 use App\Service\Operations\Backup\Pass\BackupPartGuard;
@@ -204,10 +204,7 @@ final readonly class BackupReader
     {
         return match ($kind) {
             BackupSchema::KIND_ACCOUNT => AccountLine::fromLine($decoded),
-            BackupSchema::KIND_LABEL => LabelLine::fromLine($decoded),
-            BackupSchema::KIND_FEED => FeedLine::fromLine($decoded),
             BackupSchema::KIND_ENTRY => EntryLine::fromLine($decoded),
-            BackupSchema::KIND_ENTRY_STATE => EntryStateLine::fromLine($decoded),
             default => $this->lines->parseLine($decoded),
         };
     }

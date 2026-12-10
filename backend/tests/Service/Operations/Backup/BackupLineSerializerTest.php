@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\Label;
+use App\Enum\FeedLanguage;
 use App\Enum\InclusionSurface;
+use App\Enum\SourceFormat;
 use App\Enum\Theme;
 use App\Service\Operations\Backup\BackupLineSerializer;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupTotals;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
+use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
@@ -18,6 +24,7 @@ use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\ThemedBackupLine;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Serializer\Mapping\ClassDiscriminatorMapping;
 use Symfony\Component\Serializer\Mapping\ClassDiscriminatorResolverInterface;
@@ -341,6 +348,160 @@ final class BackupLineSerializerTest extends KernelTestCase
             'kind' => 'tag', 'name' => 'Noise', 'color' => null, 'icon' => null, 'position' => 0,
             'includeInForYou' => 'no',
         ]);
+    }
+
+    public function testAFeedIsReadInTheLanguageItsLineNames(): void
+    {
+        $line = self::lines()->parseLine(['language' => 'fr'] + self::feedLine('https://example.com/rss', 'xml'));
+
+        self::assertInstanceOf(FeedLine::class, $line);
+        self::assertSame(FeedLanguage::French, $line->language);
+    }
+
+    public function testAnUnknownFeedLanguageReadsAsNull(): void
+    {
+        $line = self::lines()->parseLine(['language' => 'xx'] + self::feedLine('https://example.com/rss', 'rss'));
+
+        self::assertInstanceOf(FeedLine::class, $line);
+        self::assertNull($line->language);
+    }
+
+    public function testANonStringFeedLanguageReadsAsNull(): void
+    {
+        $line = self::lines()->parseLine(['language' => 5] + self::feedLine('https://example.com/rss', 'rss'));
+
+        self::assertInstanceOf(FeedLine::class, $line);
+        self::assertNull($line->language);
+    }
+
+    public function testAFeedLineWithoutALanguageReadsNone(): void
+    {
+        $line = self::lines()->parseLine(self::feedLine('https://example.com/rss', 'xml'));
+
+        self::assertInstanceOf(FeedLine::class, $line);
+        self::assertNull($line->language);
+    }
+
+    public function testALanguageOnAFormatThatCarriesNoneIsDropped(): void
+    {
+        $line = self::lines()->parseLine(['language' => 'fr'] + self::feedLine('saved:4', SourceFormat::SAVED));
+
+        self::assertInstanceOf(FeedLine::class, $line);
+        self::assertNull($line->language);
+    }
+
+    /** @param array<string, mixed> $decoded */
+    #[DataProvider('privateFeedLines')]
+    public function testAPrivateSocialFeedIsRefused(array $decoded): void
+    {
+        $this->expectException(InvalidBackupException::class);
+        $this->expectExceptionMessage('private social feed');
+
+        self::lines()->parseLine($decoded);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function privateFeedLines(): iterable
+    {
+        yield 'a social url, posing as rss' => [self::feedLine('social:bluesky:5:home', SourceFormat::XML)];
+        yield 'a social format' => [self::feedLine('https://example.com/feed.xml', SourceFormat::MASTODON_API)];
+    }
+
+    /** @param array<string, mixed> $decoded */
+    #[DataProvider('mixedSavedFeedLines')]
+    public function testAMixedSavedFeedIsRefused(array $decoded): void
+    {
+        $this->expectException(InvalidBackupException::class);
+        $this->expectExceptionMessage('mixes a saved-feed address and format');
+
+        self::lines()->parseLine($decoded);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function mixedSavedFeedLines(): iterable
+    {
+        yield 'a saved format on a shared address' => [
+            self::feedLine('https://shared.example/feed.xml', SourceFormat::SAVED),
+        ];
+        yield 'a saved address with a fetched format' => [self::feedLine('saved:4', SourceFormat::XML)];
+    }
+
+    public function testASavedFeedIsRead(): void
+    {
+        $line = self::lines()->parseLine(self::feedLine('saved:4', SourceFormat::SAVED));
+
+        self::assertInstanceOf(FeedLine::class, $line);
+        self::assertSame('saved:4', $line->url);
+    }
+
+    public function testALabelNameIsTrimmed(): void
+    {
+        $line = self::lines()->parseLine(['kind' => 'label', 'name' => ' Work ', 'position' => 0]);
+
+        self::assertInstanceOf(LabelLine::class, $line);
+        self::assertSame('Work', $line->name);
+    }
+
+    #[DataProvider('namesNoLabelHolds')]
+    public function testABlankLabelNameIsRefused(string $name): void
+    {
+        $this->expectExceptionObject(
+            new InvalidBackupException('Field "name" of a label must hold 1 to 60 characters.'),
+        );
+
+        self::lines()->parseLine(['kind' => 'label', 'name' => $name, 'position' => 0]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function namesNoLabelHolds(): iterable
+    {
+        yield 'an empty name' => [''];
+        yield 'a name of only whitespace' => ["  \t "];
+        yield 'a name one character too long' => [str_repeat('a', Label::NAME_MAX_LENGTH + 1)];
+    }
+
+    public function testAnEntryStateWithoutLabelsReadsEmpty(): void
+    {
+        self::assertSame([], self::parseEntryState([])->labels);
+    }
+
+    public function testAnEntryStateDropsBlankAndOverlongLabelNames(): void
+    {
+        $state = self::parseEntryState(['labels' => ['  Work  ', '   ', str_repeat('x', Label::NAME_MAX_LENGTH + 1)]]);
+
+        self::assertSame(['Work'], $state->labels);
+    }
+
+    public function testANonStringLabelIsRefused(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException('Field "labels[1]" is missing or not a string.'));
+
+        self::parseEntryState(['labels' => ['Work', 7]]);
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     */
+    private static function parseEntryState(array $extra): EntryStateLine
+    {
+        $line = self::lines()->parseLine([
+            'kind' => 'entryState', 'feedUrl' => 'https://one.example/rss', 'guidHash' => 'hash',
+            'isHidden' => false, 'isFavorite' => true, 'isKept' => false, 'hiddenAt' => null,
+            'isViewed' => false, 'viewedAt' => null, 'likedAt' => null,
+            ...$extra,
+        ]);
+        self::assertInstanceOf(EntryStateLine::class, $line);
+
+        return $line;
+    }
+
+    /** @return array<string, mixed> */
+    private static function feedLine(string $url, string $sourceFormat): array
+    {
+        return [
+            'kind' => 'feed', 'url' => $url, 'siteUrl' => null, 'title' => 'Feed', 'description' => null,
+            'faviconUrl' => null, 'imageUrl' => null, 'sourceFormat' => $sourceFormat,
+        ];
     }
 
     private static function themedLines(): BackupLineSerializer

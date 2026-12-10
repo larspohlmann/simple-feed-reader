@@ -17,10 +17,10 @@ use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Library\Tag\Factory\TagFactory;
 use App\Service\Operations\Backup\Dto\AccountLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
+use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
-use App\Service\Operations\Backup\Dto\FeedLine;
-use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Exception\BackupLoadFailedException;
 use App\Service\Operations\Backup\Factory\RestoredFoundationFactory;
 use App\Service\Operations\Backup\Pass\RestoreLoadPass;
@@ -119,8 +119,8 @@ final class RestoreLoadPassTest extends DbTestCase
         );
 
         $pass->run($user, (function () {
-            yield new LabelLine('Archiv', 1, new LabelStyle());
-            yield new LabelLine('Zeitung', 0, new LabelStyle());
+            yield new LabelLine('Archiv', 1, null, null);
+            yield new LabelLine('Zeitung', 0, null, null);
         })());
 
         $labels = self::getContainer()->get(LabelRepository::class);
@@ -147,8 +147,8 @@ final class RestoreLoadPassTest extends DbTestCase
         );
 
         $pass->run($user, (function () {
-            yield new LabelLine('Rezepte', 0, new LabelStyle('#ff8800', 'restaurant'));
-            yield new LabelLine('Plain', 1, new LabelStyle());
+            yield new LabelLine('Rezepte', 0, '#ff8800', 'restaurant');
+            yield new LabelLine('Plain', 1, null, null);
         })());
 
         $labels = self::getContainer()->get(LabelRepository::class);
@@ -175,8 +175,8 @@ final class RestoreLoadPassTest extends DbTestCase
         );
 
         $pass->run($user, (function () {
-            yield new LabelLine('Rezepte', 0, new LabelStyle('#ff8800', 'restaurant'));
-            yield new LabelLine('rezepte', 1, new LabelStyle('#0000ff', 'star'));
+            yield new LabelLine('Rezepte', 0, '#ff8800', 'restaurant');
+            yield new LabelLine('rezepte', 1, '#0000ff', 'star');
         })());
 
         $labels = self::getContainer()->get(LabelRepository::class);

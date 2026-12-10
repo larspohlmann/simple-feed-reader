@@ -6,9 +6,9 @@ namespace App\Tests\Service\Operations\Backup\Pass;
 
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Pass\BackupPartBuffer;
 use App\Service\Operations\Backup\Support\BackupSchema;
@@ -37,7 +37,7 @@ final class BackupPartBufferTest extends KernelTestCase
             self::lines()->formatLine(BackupHeader::entryPart(self::provenance(), 1)),
             self::entryLine('hash-1')->toBackupLine(),
             self::entryLine('hash-2')->toBackupLine(),
-            self::stateLine('hash-1')->toBackupLine(),
+            self::lines()->formatLine(self::stateLine('hash-1')),
             self::lines()->formatLine(self::shareLine('hash-2')),
             self::lines()->formatLine(FooterLine::fromCounts([
                 BackupSchema::KIND_ENTRY => 2,
@@ -102,7 +102,7 @@ final class BackupPartBufferTest extends KernelTestCase
     {
         $smallEntry = self::entryLine('hash-2');
         $state = self::stateLine('hash-2');
-        $smallBytes = \strlen($smallEntry->toBackupLine()) + \strlen($state->toBackupLine());
+        $smallBytes = \strlen($smallEntry->toBackupLine()) + \strlen(self::lines()->formatLine($state));
         $buffer = self::buffer();
         $buffer->add(self::entryLineOfBytes(BackupPartBuffer::MAX_BYTES - $smallBytes), null);
         self::assertFalse($buffer->isFull());

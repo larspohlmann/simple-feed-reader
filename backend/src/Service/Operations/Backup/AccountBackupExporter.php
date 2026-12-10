@@ -15,12 +15,12 @@ use App\Repository\SubscriptionRepository;
 use App\Repository\TagRepository;
 use App\Service\Library\Tag\Pass\TagTree;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
+use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
-use App\Service\Operations\Backup\Dto\FeedLine;
-use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Factory\BackupPartWalkFactory;
 use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
@@ -88,7 +88,7 @@ final readonly class AccountBackupExporter
                 self::parentsFirst($this->tags->findForUser($userId)),
             ),
             array_map(
-                static fn (Label $label): string => LabelLine::fromLabel($label)->toBackupLine(),
+                fn (Label $label): string => $this->lines->formatLine(LabelLine::fromLabel($label)),
                 $this->labels->findForUser($userId),
             ),
             array_map(
@@ -98,8 +98,9 @@ final readonly class AccountBackupExporter
                 $this->savedSearches->findForUser($userId),
             ),
             array_map(
-                static fn (ExportedSubscriptionModel $exported): string => FeedLine::fromSubscription($exported)
-                    ->toBackupLine(),
+                fn (ExportedSubscriptionModel $exported): string => $this->lines->formatLine(
+                    FeedLine::fromSubscription($exported),
+                ),
                 array_values($feedsById),
             ),
             array_map(

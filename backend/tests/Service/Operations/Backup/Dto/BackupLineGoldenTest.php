@@ -7,7 +7,6 @@ namespace App\Tests\Service\Operations\Backup\Dto;
 use App\Entity\EntryMedium;
 use App\Entity\EntryOrigin;
 use App\Entity\InclusionSwitches;
-use App\Entity\LabelStyle;
 use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
 use App\Entity\QuotedPostReference;
@@ -27,15 +26,15 @@ use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupLineInterface;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupTotals;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
+use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionTagReference;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
-use App\Service\Operations\Backup\Dto\FeedLine;
-use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
 use App\Service\Operations\Backup\Support\BackupSchema;
@@ -132,12 +131,12 @@ final class BackupLineGoldenTest extends KernelTestCase
             . '"includeInTrending":true,"includeInYourStream":true}',
         ];
         yield 'label styled' => [
-            new LabelLine('Später lesen', 2, new LabelStyle('#112233', 'bookmark')),
+            new LabelLine('Später lesen', 2, '#112233', 'bookmark'),
             '{"kind":"label","name":"Später lesen","position":2,"color":"#112233",'
             . '"icon":"bookmark"}',
         ];
         yield 'label unstyled' => [
-            new LabelLine('Plain', 0, new LabelStyle()),
+            new LabelLine('Plain', 0, null, null),
             '{"kind":"label","name":"Plain","position":0,"color":null,"icon":null}',
         ];
         yield 'saved search' => [

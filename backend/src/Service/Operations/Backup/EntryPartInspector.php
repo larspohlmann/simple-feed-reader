@@ -10,8 +10,8 @@ use App\Repository\FeedRepository;
 use App\Repository\SubscribedEntryCountRepository;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Exception\BackupDoesNotFitException;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 

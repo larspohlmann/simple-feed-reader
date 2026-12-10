@@ -7,7 +7,7 @@ namespace App\Tests\Service\Operations\Backup\Factory;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\User;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Factory\RestoredEntryStateFactory;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;

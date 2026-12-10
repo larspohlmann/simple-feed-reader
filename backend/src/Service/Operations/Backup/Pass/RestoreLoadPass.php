@@ -19,11 +19,11 @@ use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Operations\Backup\Dto\AccountLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
+use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
-use App\Service\Operations\Backup\Dto\FeedLine;
-use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Exception\BackupLoadFailedException;
 use App\Service\Operations\Backup\Factory\RestoredFoundationFactory;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
@@ -196,7 +196,7 @@ final class RestoreLoadPass
         usort($lines, static fn (LabelLine $left, LabelLine $right): int => $left->position <=> $right->position);
         $changes = [];
         foreach ($lines as $line) {
-            $changes[] = new LabelChangeModel($line->name, $line->style);
+            $changes[] = new LabelChangeModel($line->name, $line->style());
         }
         $this->labelOrdering->orderRestored($this->user, $changes);
     }
