@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Command;
 
-use Symfony\Bundle\FrameworkBundle\Console\Application;
+use App\Tests\Support\FindsConsoleCommands;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -12,13 +12,13 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class CheckCatalogUrlsCommandTest extends KernelTestCase
 {
+    use FindsConsoleCommands;
+
     private function tester(MockHttpClient $client): CommandTester
     {
         self::bootKernel();
         self::getContainer()->set('catalog.rot_check.http_client', $client);
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:catalog:check-urls'));
+        return new CommandTester($this->findCommand('app:catalog:check-urls'));
     }
 
     public function testExitsNonZeroWhenAUrlDoesNotServeAFeed(): void

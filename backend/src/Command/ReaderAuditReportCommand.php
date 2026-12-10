@@ -21,8 +21,6 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 final readonly class ReaderAuditReportCommand
 {
     private const int TERMINAL_ROWS = 20;
-    private const string DEFAULT_IN = 'var/reader-audit/findings*.jsonl';
-    private const string DEFAULT_OUT = 'var/reader-audit/report.html';
 
     public function __construct(private ClockInterface $clock)
     {
@@ -31,9 +29,9 @@ final readonly class ReaderAuditReportCommand
     public function __invoke(
         SymfonyStyle $io,
         #[Option('Glob of the sweep JSONL files')]
-        string $in = self::DEFAULT_IN,
+        string $in = 'var/reader-audit/findings*.jsonl',
         #[Option('HTML report to write')]
-        string $out = self::DEFAULT_OUT,
+        string $out = 'var/reader-audit/report.html',
         #[Option('Candidates to list in the report')]
         int $top = 300,
     ): int {

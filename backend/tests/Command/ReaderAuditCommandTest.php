@@ -13,14 +13,16 @@ use App\Service\Content\ReaderAudit\Exception\UnwritableFindingsFileException;
 use App\Service\Content\ReaderAudit\Support\DatabaseValue;
 use App\Tests\DbTestCase;
 use App\Tests\Support\FakeArticleExtractor;
+use App\Tests\Support\FindsConsoleCommands;
 use App\Tests\Support\SeedsUsers;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class ReaderAuditCommandTest extends DbTestCase
 {
+    use FindsConsoleCommands;
     use SeedsUsers;
 
     /** @var list<string> */
@@ -50,45 +52,33 @@ final class ReaderAuditCommandTest extends DbTestCase
         }
     }
 
-    public function testAnAbsentUserFallsBackToTheWidestSubscriber(): void
+    /** @param array<string, string> $userOption */
+    #[DataProvider('widestSubscriberUserOptions')]
+    public function testAnAbsentOrBlankUserMeansTheWidestSubscriber(array $userOption): void
     {
         $entry = $this->subscribedEntries('audit-widest@example.com', 1)[0];
 
         $extractor = $this->extractorReturningOk((string) $entry->getUrl());
         self::getContainer()->set(ArticleExtractorInterface::class, $extractor);
 
-        $outPath = $this->outputPath('widest');
-
-        $tester = $this->tester();
-        $exitCode = $tester->execute([
+        $exitCode = $this->tester()->execute($userOption + [
             '--entries' => (string) $entry->requireId(),
-            '--out' => $outPath,
+            '--out' => $this->outputPath('widest'),
         ]);
 
         self::assertSame(Command::SUCCESS, $exitCode);
         self::assertContains($entry->getUrl(), $extractor->calls);
     }
 
-    public function testABlankUserMeansTheWidestSubscriber(): void
+    /** @return array<string, array{array<string, string>}> */
+    public static function widestSubscriberUserOptions(): array
     {
-        $entry = $this->subscribedEntries('audit-blank-user@example.com', 1)[0];
-
-        $extractor = $this->extractorReturningOk((string) $entry->getUrl());
-        self::getContainer()->set(ArticleExtractorInterface::class, $extractor);
-
-        $exitCode = $this->tester()->execute([
-            '--user' => ' ',
-            '--entries' => (string) $entry->requireId(),
-            '--out' => $this->outputPath('blank-user'),
-        ]);
-
-        self::assertSame(Command::SUCCESS, $exitCode);
-        self::assertContains($entry->getUrl(), $extractor->calls);
+        return ['absent' => [[]], 'blank' => [['--user' => ' ']]];
     }
 
     public function testItDeclaresTheTenOptionsWithTheirDefaults(): void
     {
-        $definition = (new Application(self::$kernel ?? self::bootKernel()))->find('app:reader:audit')->getDefinition();
+        $definition = $this->findCommand('app:reader:audit')->getDefinition();
 
         self::assertSame(1000, $definition->getOption('limit')->getDefault());
         self::assertSame(8, $definition->getOption('per-feed')->getDefault());
@@ -260,9 +250,7 @@ final class ReaderAuditCommandTest extends DbTestCase
 
     private function tester(): CommandTester
     {
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:reader:audit'));
+        return new CommandTester($this->findCommand('app:reader:audit'));
     }
 
     /** @return list<Entry> */

@@ -6,19 +6,19 @@ namespace App\Tests\Command;
 
 use App\Repository\UserRepository;
 use App\Tests\DbTestCase;
+use App\Tests\Support\FindsConsoleCommands;
 use App\Tests\Support\UserFactory;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class CreateAdminCommandTest extends DbTestCase
 {
+    use FindsConsoleCommands;
+
     private function tester(): CommandTester
     {
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:admin:create'));
+        return new CommandTester($this->findCommand('app:admin:create'));
     }
 
     private function repository(): UserRepository
@@ -38,8 +38,7 @@ final class CreateAdminCommandTest extends DbTestCase
 
     public function testItDeclaresTheEmailArgumentAndTheForceFlag(): void
     {
-        $application = new Application(self::$kernel ?? self::bootKernel());
-        $definition = $application->find('app:admin:create')->getDefinition();
+        $definition = $this->findCommand('app:admin:create')->getDefinition();
 
         self::assertTrue($definition->getArgument('email')->isRequired());
         self::assertFalse($definition->getOption('force')->acceptValue());

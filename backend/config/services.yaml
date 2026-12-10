@@ -98,8 +98,10 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/'
-        # Data, per-call objects, static helpers and exceptions are never services (#1202).
-        exclude: '../src/Service/**/{Model,Dto,Pass,Support,Exception}/'
+        # Data, per-call objects, static helpers, exceptions and command input are never services (#1202).
+        exclude:
+            - '../src/Service/**/{Model,Dto,Pass,Support,Exception}/'
+            - '../src/Command/Input/'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

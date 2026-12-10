@@ -21,7 +21,6 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 )]
 final readonly class YourStreamExplainCommand
 {
-    private const int DEFAULT_DAYS = 7;
     private const string CUT_FORM = 'cut form';
 
     public function __construct(private YourStreamExplainer $explainer)
@@ -33,14 +32,14 @@ final readonly class YourStreamExplainCommand
         #[Option('The user id whose Your stream is explained')]
         ?int $user = null,
         #[Option('How many days of entries to replay')]
-        ?int $days = null,
+        int $days = 7,
     ): int {
         if ($user === null) {
             $io->error('The --user option is required: the id of the user whose Your stream is explained.');
 
             return Command::INVALID;
         }
-        $explanation = $this->explainer->buildExplanation($user, max(1, $days ?? self::DEFAULT_DAYS));
+        $explanation = $this->explainer->buildExplanation($user, max(1, $days));
         self::printWords($io, $explanation->words);
         self::printMatches($io, $explanation);
 

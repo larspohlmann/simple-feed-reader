@@ -9,6 +9,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\FindsConsoleCommands;
 use App\Tests\Support\RefreshFetchers;
 use App\Tests\Support\StubPassFetcher;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
@@ -19,11 +20,11 @@ use Symfony\Component\Lock\LockFactory;
 
 final class RefreshFeedsCommandTest extends DbTestCase
 {
+    use FindsConsoleCommands;
+
     private function tester(): CommandTester
     {
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:feeds:refresh'));
+        return new CommandTester($this->findCommand('app:feeds:refresh'));
     }
 
     /**

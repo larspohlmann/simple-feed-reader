@@ -8,12 +8,14 @@ use App\Entity\User;
 use App\Enum\UserStatus;
 use App\Repository\UserRepository;
 use App\Tests\DbTestCase;
+use App\Tests\Support\FindsConsoleCommands;
 use App\Tests\Support\StoredUserSettings;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class E2eSeedAdminCommandTest extends DbTestCase
 {
+    use FindsConsoleCommands;
+
     public function testCreatesAnActiveAdminWhenAbsent(): void
     {
         $tester = $this->runSeedAdminCommand(['email' => 'seed-admin@example.com', 'password' => 'seed-admin-pw-123']);
@@ -81,7 +83,7 @@ final class E2eSeedAdminCommandTest extends DbTestCase
     /** @param array<string, string> $input */
     private function runSeedAdminCommand(array $input): CommandTester
     {
-        $command = (new Application(self::$kernel ?? self::bootKernel()))->find('app:e2e:seed-admin');
+        $command = $this->findCommand('app:e2e:seed-admin');
         $tester = new CommandTester($command);
         $tester->execute($input);
 

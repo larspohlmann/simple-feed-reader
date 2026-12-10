@@ -7,18 +7,18 @@ namespace App\Tests\Command;
 use App\Entity\CatalogFeed;
 use App\Service\Sourcing\Catalog\BundledCatalog;
 use App\Tests\DbTestCase;
+use App\Tests\Support\FindsConsoleCommands;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class ImportCatalogCommandTest extends DbTestCase
 {
+    use FindsConsoleCommands;
+
     private function tester(): CommandTester
     {
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:catalog:import'));
+        return new CommandTester($this->findCommand('app:catalog:import'));
     }
 
     public function testImportsTheShippedDocumentByDefault(): void

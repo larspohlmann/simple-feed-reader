@@ -12,9 +12,9 @@ use App\Enum\TokenPurpose;
 use App\Enum\UserStatus;
 use App\Repository\UserRepository;
 use App\Tests\DbTestCase;
+use App\Tests\Support\FindsConsoleCommands;
 use App\Tests\Support\NewUserStatus;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -25,6 +25,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class PurgeUnverifiedUsersCommandTest extends DbTestCase
 {
+    use FindsConsoleCommands;
+
     private function seed(string $email, UserStatus $status, string $createdAt): User
     {
         $user = new User($email, new \DateTimeImmutable($createdAt));
@@ -37,9 +39,7 @@ final class PurgeUnverifiedUsersCommandTest extends DbTestCase
 
     private function tester(): CommandTester
     {
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:users:purge-unverified'));
+        return new CommandTester($this->findCommand('app:users:purge-unverified'));
     }
 
     private function userCount(): int
