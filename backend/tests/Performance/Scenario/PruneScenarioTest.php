@@ -6,6 +6,7 @@ namespace App\Tests\Performance\Scenario;
 
 use App\Service\Ingestion\Retention\EntryPruner;
 use App\Service\Library\SubscriptionHistory\SubscriptionHistoryRecorder;
+use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 use App\Tests\Performance\Seed\SeedMarker;
 use Doctrine\DBAL\Connection;
@@ -26,7 +27,11 @@ final class PruneScenarioTest extends PerfTestCase
         self::assertGreaterThan(0, $deletedEntries, 'The prune scenario found nothing to prune.');
         self::assertSame($entriesBefore - $deletedEntries, $this->countEntries());
         self::assertNotSame([], $statements);
-        $this->assertPlans(ScenarioKind::Background, $statements);
+        $this->assertPlans(
+            ScenarioKind::Background,
+            $statements,
+            new PlanPin('RetentionRepository::feedIdsOverCap', 'entry', 'idx_entry_feed_root'),
+        );
     }
 
     public function testSubscriptionHistory(): void

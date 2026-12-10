@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\EntryPlanHint;
+use App\Doctrine\EntryPlanHintWalker;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\RecommendationItem;
@@ -38,14 +40,14 @@ final readonly class RetentionRepository
     /** @return list<int> */
     public function feedIdsOverCap(int $cap): array
     {
-        /** @var list<int> $feedIds */
-        $feedIds = $this->entityManager->createQuery(sprintf(
+        $query = $this->entityManager->createQuery(sprintf(
             'SELECT IDENTITY(e.feed) FROM %s e WHERE %s GROUP BY e.feed HAVING COUNT(e.id) > :cap',
             Entry::class,
             ThreadRootDql::buildRootOnly('e'),
-        ))
-            ->setParameter('cap', $cap)
-            ->getSingleColumnResult();
+        ))->setParameter('cap', $cap);
+        EntryPlanHintWalker::apply($query, EntryPlanHint::FeedRootWalk);
+        /** @var list<int> $feedIds */
+        $feedIds = $query->getSingleColumnResult();
 
         return $feedIds;
     }

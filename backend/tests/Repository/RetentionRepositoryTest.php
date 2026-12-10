@@ -11,6 +11,7 @@ use App\Entity\Feed;
 use App\Entity\User;
 use App\Repository\RetentionRepository;
 use App\Tests\DbTestCase;
+use App\Tests\Support\RecordsQueries;
 use App\Tests\Support\StateMarks;
 use App\Tests\Support\StoresThreads;
 use App\Tests\Support\ThreadChains;
@@ -19,6 +20,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class RetentionRepositoryTest extends DbTestCase
 {
+    use RecordsQueries;
     use StoresThreads;
 
     private const string FETCHED_AT = '2026-11-07 10:00:00';
@@ -96,6 +98,17 @@ final class RetentionRepositoryTest extends DbTestCase
         self::assertSame([$root->requireId()], $this->repository()->idsPastBoundary($feedId, 1));
         self::assertSame([$root->requireId()], $this->repository()->staleIdsPastBoundary($feedId, 1, $cutoff));
         self::assertSame([], $this->repository()->feedIdsOverCap(2));
+    }
+
+    public function testTheOverCapTallyWalksTheFeedRootIndex(): void
+    {
+        $this->entry('first');
+        $this->entry('second');
+        $this->startRecordingQueries();
+
+        self::assertSame([$this->feed->requireId()], $this->repository()->feedIdsOverCap(1));
+        self::assertSame([], $this->repository()->feedIdsOverCap(2));
+        self::assertCount(2, $this->recordedQueriesMatching('#^SELECT /\*\+ INDEX\(e\d+_ idx_entry_feed_root\) \*/ #'));
     }
 
     public function testASavedFeedsContinuationIsNoUnsavedEntryOfItsOwn(): void
