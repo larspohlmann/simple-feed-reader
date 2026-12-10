@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\DependencyInjection;
 
 use App\Kernel;
-use App\Service\Operations\Worker\Handler\RefreshDueFeedsHandler;
+use App\Service\Operations\Worker\RefreshDueFeeds;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -18,7 +18,7 @@ final class TestContainerTagParityTest extends TestCase
         $production = self::tagNamesByApplicationService('prod');
         $test = self::tagNamesByApplicationService('test');
 
-        self::assertContains('messenger.message_handler', $production[RefreshDueFeedsHandler::class] ?? []);
+        self::assertContains('scheduler.task', $production[RefreshDueFeeds::class] ?? []);
         self::assertGreaterThanOrEqual(self::FEWEST_SHARED_SERVICES, \count(array_intersect_key($production, $test)));
         self::assertSame([], self::tagDifferences($production, $test));
     }

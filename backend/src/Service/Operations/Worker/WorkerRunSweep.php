@@ -96,7 +96,7 @@ final readonly class WorkerRunSweep
             // Already failed and flushed by RecommendationRunAdvancer::tick(); nothing to do.
         } catch (ProviderUnreachableException | CredentialsRejectedException $exception) {
             // Already counted against the run's transport-failure ceiling; the next firing retries. One user's dead
-            // provider must not fail the message and starve every other user's run.
+            // provider must not fail the firing and starve every other user's run.
             $this->logger->warning('Recommendation sweep: provider call failed.', [
                 'runId' => $run->getId(),
                 'exception' => $exception,

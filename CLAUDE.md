@@ -100,8 +100,7 @@ unclear, oversized, or duplicated code is not done.
 - **Names reveal intent.** No abbreviations, no `$data`/`$info`/`$tmp`, no
   encodings — except the sanctioned role suffixes that always go with their
   folder: `…Model` in `Model/`, `…Factory` in `Factory/`, `…Listener` on
-  every event listener in `src`, and a worker handler is its message's name plus
-  `Handler` (#1202). An interface ends in `Interface`, with the role before it
+  every event listener in `src`. An interface ends in `Interface`, with the role before it
   in a role folder (`…FactoryInterface`, `…ModelInterface`,
   `…ExceptionInterface`). A property holding a `…Factory` or `…FactoryInterface`
   ends in `Factory` too (`$tagFactory`, never `$tags`, which elsewhere names a

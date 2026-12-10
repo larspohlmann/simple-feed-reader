@@ -378,35 +378,6 @@ namespace App\Service\Fixture\Shop\Support {
     }
 }
 
-namespace App\Service\Fixture\Shop\Message {
-    final readonly class RestockShelves
-    {
-    }
-
-    final readonly class CountTills
-    {
-    }
-}
-
-namespace App\Service\Fixture\Shop\Handler {
-    use App\Service\Fixture\Shop\Message\CountTills;
-    use App\Service\Fixture\Shop\Message\RestockShelves;
-
-    final readonly class RestockHandler
-    {
-        public function __invoke(RestockShelves $message): void
-        {
-        }
-    }
-
-    final readonly class CountTillsHandler
-    {
-        public function __invoke(CountTills $message): void
-        {
-        }
-    }
-}
-
 namespace App\Service\Fixture\Till {
     use App\Service\Fixture\Shop\PriceSource;
 

@@ -13,11 +13,9 @@ final class ServiceRoleNames
     public const string PASS = 'Pass';
     public const string SUPPORT = 'Support';
     public const string EXCEPTION = 'Exception';
-    public const string MESSAGE = 'Message';
-    public const string HANDLER = 'Handler';
 
     private const array ROLES = [
-        self::FACTORY, self::MODEL, self::DTO, self::PASS, self::SUPPORT, self::EXCEPTION, self::MESSAGE, self::HANDLER,
+        self::FACTORY, self::MODEL, self::DTO, self::PASS, self::SUPPORT, self::EXCEPTION,
     ];
 
     private function __construct()

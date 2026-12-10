@@ -33,7 +33,7 @@ final readonly class ServiceRoleRule implements Rule
             new RootPlacement(),
             new SupportShapes(),
             new ServiceShapes(),
-            new MessagingNames(),
+            new ListenerNames(),
         ];
     }
 
