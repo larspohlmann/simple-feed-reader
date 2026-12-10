@@ -42,6 +42,6 @@ final readonly class TagLine implements BackupLineInterface
      */
     public static function resolveWire(array $decoded): array
     {
-        return InclusionSwitchWire::fold($decoded);
+        return InclusionSwitchWire::foldSwitches($decoded);
     }
 }

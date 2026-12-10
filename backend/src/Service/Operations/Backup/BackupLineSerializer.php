@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup;
 
-use App\Entity\InclusionSwitches;
-use App\Enum\InclusionSurface;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupLineInterface;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
@@ -58,13 +56,8 @@ final readonly class BackupLineSerializer
     public function formatLine(BackupLineInterface $line): string
     {
         $fields = self::requireObjectFields($this->serializer->normalize($line, null, self::WRITE_CONTEXT));
-        foreach (get_object_vars($line) as $value) {
-            if ($value instanceof InclusionSwitches) {
-                $fields = self::flattenSwitches($fields, $value);
-            }
-        }
 
-        return BackupLineFormat::encode(self::putKindFirst($fields));
+        return BackupLineFormat::encode(self::putKindFirst(self::flattenWire($line, $fields)));
     }
 
     /**
@@ -103,21 +96,13 @@ final readonly class BackupLineSerializer
      *
      * @return array<string, mixed>
      */
-    private static function flattenSwitches(array $fields, InclusionSwitches $switches): array
+    private static function flattenWire(BackupLineInterface $line, array $fields): array
     {
-        $flattened = [];
-        foreach ($fields as $key => $value) {
-            if ('inclusions' !== $key) {
-                $flattened[$key] = $value;
-                continue;
-            }
-
-            foreach (InclusionSurface::cases() as $surface) {
-                $flattened[InclusionSwitchWire::buildKey($surface)] = $switches->isIncludedIn($surface);
-            }
-        }
-
-        return $flattened;
+        return match (true) {
+            $line instanceof TagLine,
+            $line instanceof SubscriptionLine => InclusionSwitchWire::flattenSwitches($fields, $line->inclusions),
+            default => $fields,
+        };
     }
 
     /**

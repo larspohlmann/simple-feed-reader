@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup\Support;
 
+use App\Entity\InclusionSwitches;
 use App\Enum\InclusionSurface;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 
@@ -14,7 +15,7 @@ final class InclusionSwitchWire
     {
     }
 
-    public static function buildKey(InclusionSurface $surface): string
+    private static function buildKey(InclusionSurface $surface): string
     {
         return 'includeIn' . ucfirst($surface->switchField());
     }
@@ -26,7 +27,7 @@ final class InclusionSwitchWire
      *
      * @throws InvalidBackupException
      */
-    public static function fold(array $decoded): array
+    public static function foldSwitches(array $decoded): array
     {
         $switches = [];
         foreach (InclusionSurface::cases() as $surface) {
@@ -43,5 +44,27 @@ final class InclusionSwitchWire
         $decoded['inclusions'] = $switches;
 
         return $decoded;
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     *
+     * @return array<string, mixed>
+     */
+    public static function flattenSwitches(array $fields, InclusionSwitches $switches): array
+    {
+        $flattened = [];
+        foreach ($fields as $key => $value) {
+            if ('inclusions' !== $key) {
+                $flattened[$key] = $value;
+                continue;
+            }
+
+            foreach (InclusionSurface::cases() as $surface) {
+                $flattened[self::buildKey($surface)] = $switches->isIncludedIn($surface);
+            }
+        }
+
+        return $flattened;
     }
 }

@@ -53,6 +53,6 @@ final readonly class SubscriptionLine implements BackupLineInterface
             $decoded['tags'] = array_values($decoded['tags']);
         }
 
-        return InclusionSwitchWire::fold($decoded);
+        return InclusionSwitchWire::foldSwitches($decoded);
     }
 }
