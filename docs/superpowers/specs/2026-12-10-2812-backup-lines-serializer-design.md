@@ -116,9 +116,10 @@ restores is refused, or a file it refuses is restored.
 
 - R4/R5: `BackupLineSerializer` reads dates loosely (UTC forced, an offset-less date is UTC) and writes ATOM in UTC.
 - R6: `BackupPartBuffer` is the entry-part writer; no new class was added for `BackupPartWalk`'s parameter count.
-- R7: the five `includeIn…` wire keys fold into one `InclusionSwitches` value, which `BackupLineSerializer` folds and flattens.
+- R7: the five `includeIn…` wire keys fold into one `InclusionSwitches` value; `InclusionSwitchWire` folds and flattens them.
 - R8/R9: each kind's raw-wire quirks live in a static `resolveWire()` on its line class, dispatched by name from one `match`.
 - R10: the normalizers' type guards throw `LogicException`.
+- Refusal wording drifted, every refusal kept: a missing nested field names only its leaf, list paths read `labels[1]`, and a non-object `counts` is "not an array".
 
 ## Framework check
 
