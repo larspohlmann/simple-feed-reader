@@ -26,11 +26,8 @@ final readonly class StubSerializer implements SerializerInterface, NormalizerIn
     }
 
     /** @param array<string, mixed> $context */
-    public function normalize(
-        mixed $data,
-        ?string $format = null,
-        array $context = [],
-    ): array|string|int|float|bool|\ArrayObject|null {
+    public function normalize(mixed $data, ?string $format = null, array $context = []): array|string
+    {
         $result = $this->answer();
         if (!\is_array($result) && !\is_string($result)) {
             throw new \LogicException('A stubbed normalization answers an array or a string.');
