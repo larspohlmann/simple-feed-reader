@@ -27,6 +27,8 @@ use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\StubSerializer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Serializer\Mapping\ClassDiscriminatorMapping;
+use Symfony\Component\Serializer\Mapping\ClassDiscriminatorResolverInterface;
 
 final class BackupLineSerializerTest extends KernelTestCase
 {
@@ -318,6 +320,61 @@ final class BackupLineSerializerTest extends KernelTestCase
         yield 'a list' => [['label']];
     }
 
+    public function testAKindThatComesLaterInTheNormalizationIsWrittenFirst(): void
+    {
+        $lines = self::labelLinesThrough(new StubSerializer(['name' => 'Work', 'kind' => 'label']));
+
+        self::assertSame(
+            '{"kind":"label","name":"Work"}',
+            $lines->formatLine(new LabelLine('Work', 0, null, null)),
+        );
+    }
+
+    public function testANormalizationWithoutAKindIsWrittenAsItIs(): void
+    {
+        $lines = self::labelLinesThrough(new StubSerializer(['name' => 'Work']));
+
+        self::assertSame('{"name":"Work"}', $lines->formatLine(new LabelLine('Work', 0, null, null)));
+    }
+
+    public function testNoKindIsKnownWhenTheResolverHasNoMappingForLines(): void
+    {
+        $lines = new BackupLineSerializer(new StubSerializer(null), self::resolverWithMapping(null));
+
+        $this->expectExceptionObject(new InvalidBackupException('Unknown line kind "label".'));
+
+        $lines->parseLine(['kind' => 'label']);
+    }
+
+    public function testAMappedClassThatIsNoBackupLineIsNoKnownKind(): void
+    {
+        $lines = new BackupLineSerializer(
+            new StubSerializer(null),
+            self::resolverWithMapping(new ClassDiscriminatorMapping('kind', ['stray' => \stdClass::class])),
+        );
+
+        $this->expectExceptionObject(new InvalidBackupException('Unknown line kind "stray".'));
+
+        $lines->parseLine(['kind' => 'stray']);
+    }
+
+    public function testAMappingKeyThatIsNoStringIsNoKnownKind(): void
+    {
+        $listMapping = new class ('kind', []) extends ClassDiscriminatorMapping {
+            /** @return array<int, class-string<LabelLine>> */
+            #[\Override]
+            public function getTypesMapping(): array
+            {
+                return [LabelLine::class];
+            }
+        };
+        $lines = new BackupLineSerializer(new StubSerializer(null), self::resolverWithMapping($listMapping));
+
+        $this->expectExceptionObject(new InvalidBackupException('Unknown line kind "0".'));
+
+        $lines->parseLine(['kind' => '0']);
+    }
+
     public function testAnOldTagLineSeedsYourStreamFromForYou(): void
     {
         $line = self::lines()->parseLine([
@@ -604,6 +661,31 @@ final class BackupLineSerializerTest extends KernelTestCase
             'kind' => 'feed', 'url' => $url, 'siteUrl' => null, 'title' => 'Feed', 'description' => null,
             'faviconUrl' => null, 'imageUrl' => null, 'sourceFormat' => $sourceFormat,
         ];
+    }
+
+    private static function resolverWithMapping(
+        ?ClassDiscriminatorMapping $mapping,
+    ): ClassDiscriminatorResolverInterface {
+        return new readonly class ($mapping) implements ClassDiscriminatorResolverInterface {
+            public function __construct(private ?ClassDiscriminatorMapping $mapping)
+            {
+            }
+
+            public function getMappingForClass(string $class): ?ClassDiscriminatorMapping
+            {
+                return $this->mapping;
+            }
+
+            public function getMappingForMappedObject(object|string $object): ?ClassDiscriminatorMapping
+            {
+                return null;
+            }
+
+            public function getTypeForMappedObject(object|string $object): ?string
+            {
+                return null;
+            }
+        };
     }
 
     private static function labelLinesThrough(StubSerializer $serializer): BackupLineSerializer

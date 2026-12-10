@@ -443,6 +443,19 @@ final class AccountLineNormalizerTest extends KernelTestCase
         ], $line->mutedTerms);
     }
 
+    public function testAMutedTermOfExactlyTheMaximumLengthInMultibyteCharactersIsKept(): void
+    {
+        $term = str_repeat('é', MutedTerm::TERM_MAX_LENGTH);
+
+        $line = self::parseAccount([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [['kind' => 'words', 'term' => $term]],
+        ]);
+
+        self::assertEquals([new MutedTermDefinitionModel(MutedTermKind::Words, $term)], $line->mutedTerms);
+    }
+
     public function testAnAccountTermWithALeadingAtIsADuplicateOfTheBareOne(): void
     {
         $line = self::parseAccount([

@@ -220,7 +220,7 @@ final readonly class BackupLineSerializer
      */
     private static function buildValueRefusal(NotNormalizableValueException $exception): InvalidBackupException
     {
-        $allTypes = array_map(strval(...), $exception->getExpectedTypes() ?? []);
+        $allTypes = $exception->getExpectedTypes() ?? [];
         $expectedTypes = array_values(array_diff($allTypes, ['null']));
         $field = $exception->getPath() ?? '?';
         if (\in_array($exception->getCurrentType(), $allTypes, true)) {

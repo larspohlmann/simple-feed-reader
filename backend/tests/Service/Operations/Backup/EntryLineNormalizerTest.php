@@ -165,6 +165,36 @@ final class EntryLineNormalizerTest extends KernelTestCase
         self::assertEquals(new EntryOrigin('Heise', null), $line->origin);
     }
 
+    public function testAnOriginTitleIsClippedByCharactersNotBytes(): void
+    {
+        $line = self::parseEntry($this->baseLine() + ['origin' => [
+            'title' => str_repeat('é', 600),
+            'faviconUrl' => null,
+        ]]);
+
+        self::assertSame(str_repeat('é', 512), $line->origin?->title);
+    }
+
+    public function testItNormalizesLinkCardsAndCategoriesToPlainArrays(): void
+    {
+        $line = EntryLine::fromEntry(BackupLineRecords::entry(), 'https://one.example/rss', new EntryCompanionsModel(
+            [new LinkCardContent('https://card.example/x', 'Card', null, null, 'card.example')],
+            null,
+            [new ParsedCategoryModel('Tech', 'https://x.example/tax')],
+        ));
+
+        $normalized = new EntryLineNormalizer()->normalize($line);
+
+        self::assertSame([[
+            'url' => 'https://card.example/x',
+            'title' => 'Card',
+            'description' => null,
+            'imageUrl' => null,
+            'siteName' => 'card.example',
+        ]], $normalized['linkCards']);
+        self::assertSame([['label' => 'Tech', 'scheme' => 'https://x.example/tax']], $normalized['categories']);
+    }
+
     public function testAnOriginTitleOverTheColumnIsClipped(): void
     {
         $line = self::parseEntry($this->baseLine() + ['origin' => [

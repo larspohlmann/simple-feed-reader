@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\EntryState;
+use App\Entity\Label;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Tests\Support\BackupLineRecords;
 use App\Tests\Support\SerializesBackupLines;
@@ -83,6 +84,37 @@ final class EntryStateLineTest extends KernelTestCase
         self::assertSame(['Work', 'Read later'], self::lines()->requireLine(EntryStateLine::class, self::lineWith([
             'labels' => ['Work', 'Read later'],
         ]))->labels);
+    }
+
+    public function testLabelsLeftAfterDroppingBlankOnesFormAList(): void
+    {
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
+            'labels' => ['   ', 'Work', '', 'Read later'],
+        ]));
+
+        self::assertSame(['Work', 'Read later'], $line->labels);
+    }
+
+    public function testALabelNameOfExactlyTheMaximumLengthIsKept(): void
+    {
+        $name = str_repeat('x', Label::NAME_MAX_LENGTH);
+
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
+            'labels' => [$name, $name . 'x'],
+        ]));
+
+        self::assertSame([$name], $line->labels);
+    }
+
+    public function testALabelNameCountsCharactersNotBytes(): void
+    {
+        $name = str_repeat('é', Label::NAME_MAX_LENGTH);
+
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
+            'labels' => [$name, $name . 'é'],
+        ]));
+
+        self::assertSame([$name], $line->labels);
     }
 
     /**
