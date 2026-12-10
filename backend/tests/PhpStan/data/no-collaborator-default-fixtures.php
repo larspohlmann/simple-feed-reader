@@ -71,12 +71,3 @@ namespace App\Service\Fixtures\Pass {
         }
     }
 }
-
-namespace App\Service\Fixtures\Message {
-    final readonly class MessageDefaultsAValue
-    {
-        public function __construct(public \App\Service\Fixtures\Helper $part = new \App\Service\Fixtures\Helper())
-        {
-        }
-    }
-}

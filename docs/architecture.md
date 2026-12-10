@@ -345,9 +345,9 @@ Decided in #1202.
   is a class that calls one. A model keeps the measurement and a service applies the verdict to it
   (`BodyBlockModel::linkedTextLength()`, `LeadingRegion`). `Url\Support\FeedWebsite` is the one exception: its only
   caller is the static `Http\SubscriptionJson` (#1169).
-- **Messaging.** Event listeners anywhere in `src`, Doctrine ones included, end in `Listener`; a message handler is its
-  message's name plus `Handler`; `Worker/Message/` holds imperative names with no suffix; `src/Event/` holds past-tense
-  facts.
+- **Messaging.** Event listeners anywhere in `src`, Doctrine ones included, end in `Listener`; a worker task is a root
+  service of `Operations/Worker` carrying `#[AsPeriodicTask(…, schedule: 'worker')]`, named for its act; `src/Event/`
+  holds past-tense facts.
 - **The container** registers `src/` except `Service/**/{Model,Dto,Pass,Support,Exception}/`, so a service that
   type-hints a model, a DTO or a per-call object cannot be autowired. For a private service Symfony reports that only when
   it is first built (`lint:container` passes), so `ServiceRoleRule`'s `rootService` and `EveryApplicationServiceBuildsTest`

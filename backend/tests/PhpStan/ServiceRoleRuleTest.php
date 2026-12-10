@@ -176,22 +176,13 @@ final class ServiceRoleRuleTest extends RuleTestCase
             [self::shop('supportHome', 'Dto\LineFields', 'is static-only', 'Support\LineFields'), 357],
             [self::shop('supportHome', 'Support\Clerk', 'sits in Support/ but is not static-only'), 372],
             [
-                self::shop(
-                    'handlerName',
-                    'Handler\RestockHandler',
-                    'handles App\Service\Fixture\Shop\Message\RestockShelves, so its name is RestockShelvesHandler',
-                    'Handler\RestockShelvesHandler',
-                ),
-                395,
-            ],
-            [
                 self::message(
                     'factoryFolder',
                     'App\Service\Fixture\Label\Factory\LabelFactoryInterface',
                     self::WRONG_FACTORY_FOLDER,
                     'App\Service\Fixture\Label\Factory\Label\LabelFactoryInterface',
                 ),
-                438,
+                409,
             ],
             [
                 self::message(
@@ -200,7 +191,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     self::WRONG_FACTORY_FOLDER,
                     'App\Service\Fixture\Label\Factory\Label\PaperLabelFactory',
                 ),
-                443,
+                414,
             ],
             [
                 self::message(
@@ -209,7 +200,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     self::WRONG_MODEL_FOLDER,
                     'App\Service\Fixture\Badge\Model\Colour\ColourModelInterface',
                 ),
-                461,
+                432,
             ],
             [
                 self::message(
@@ -218,7 +209,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     self::WRONG_MODEL_FOLDER,
                     'App\Service\Fixture\Badge\Model\Colour\HexColourModel',
                 ),
-                466,
+                437,
             ],
             [
                 self::message(
@@ -227,9 +218,9 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'ends in Factory, so it sits in Factory/',
                     'App\Http\Fixtures\Factory\ResponseFactory',
                 ),
-                483,
+                454,
             ],
-            [self::listenerMessage(), 493],
+            [self::listenerMessage(), 464],
             [
                 self::message(
                     'interfaceName',
@@ -237,7 +228,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     self::roleSuffix('Factory'),
                     'App\Service\Fixture\Stamp\Factory\StampSourceFactoryInterface',
                 ),
-                509,
+                480,
             ],
             [
                 self::message(
@@ -246,7 +237,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     self::roleSuffix('Model'),
                     'App\Service\Fixture\Stamp\Model\InkModelInterface',
                 ),
-                516,
+                487,
             ],
             [
                 self::message(
@@ -255,9 +246,9 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'is data built per call',
                     'App\Service\Fixture\Wrap\Model\BowModel',
                 ),
-                531,
+                502,
             ],
-            [self::takesADto(), 563],
+            [self::takesADto(), 534],
             [
                 self::message(
                     'passHome',
@@ -265,7 +256,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'is built per call',
                     'App\Service\Fixture\Knot\Pass\Counter',
                 ),
-                577,
+                548,
             ],
             [
                 self::message(
@@ -274,7 +265,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'is built per call',
                     'App\Service\Fixture\Knot\Pass\Label',
                 ),
-                587,
+                558,
             ],
             [
                 self::message(
@@ -283,7 +274,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'is built per call',
                     'App\Service\Fixture\Knot\Pass\Spool',
                 ),
-                622,
+                593,
             ],
             [
                 self::message(
@@ -292,7 +283,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'is data built per call',
                     'App\Service\Fixture\Knot\Model\WarpModel',
                 ),
-                637,
+                608,
             ],
             [
                 self::message(
@@ -301,17 +292,17 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'is data built per call',
                     'App\Service\Fixture\Knot\Model\WeftModel',
                 ),
-                644,
+                615,
             ],
-            [self::till('Coins', 'is a helper, so it is never instantiated; declare a private constructor'), 674],
+            [self::till('Coins', 'is a helper, so it is never instantiated; declare a private constructor'), 645],
             [
                 self::till(
                     'Drawer',
                     'keeps state in static $opened; a helper holds none, so the state goes to a service',
                 ),
-                682,
+                653,
             ],
-            [self::till('Receipt', 'is a helper, so it is final'), 696],
+            [self::till('Receipt', 'is a helper, so it is final'), 667],
             [
                 self::message(
                     'supportHome',
@@ -319,7 +310,7 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'is static-only',
                     'App\Service\Fixture\Till\Support\OpeningFloat',
                 ),
-                710,
+                681,
             ],
             [
                 self::message(
@@ -328,21 +319,21 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'is static-only',
                     'App\Service\Fixture\Till\Support\TaxRateModel',
                 ),
-                724,
+                695,
             ],
-            [self::securityListener('GuardTheDoor'), 741],
-            [self::securityListener('WatchTheWindow'), 749],
-            [self::securityListener('CountTheVisitors'), 757],
+            [self::securityListener('GuardTheDoor'), 712],
+            [self::securityListener('WatchTheWindow'), 720],
+            [self::securityListener('CountTheVisitors'), 728],
             [
                 self::message(
                     'modelShape',
                     'App\Service\Fixture\Ledger\Model\LedgerModel',
                     'names the DTO App\Service\Fixture\Ledger\Dto\EntryLine; map it to a model at the boundary',
                 ),
-                793,
+                764,
             ],
-            [self::probe('interfaceFolder', 'Sensor', self::OUTSIDE_ITS_FOLDER, 'Sensor\SensorInterface'), 803],
-            [self::probe('interfaceName', 'Sensor', self::NEEDS_SUFFIX, 'Sensor\SensorInterface'), 803],
+            [self::probe('interfaceFolder', 'Sensor', self::OUTSIDE_ITS_FOLDER, 'Sensor\SensorInterface'), 774],
+            [self::probe('interfaceName', 'Sensor', self::NEEDS_SUFFIX, 'Sensor\SensorInterface'), 774],
             [
                 self::probe(
                     'interfaceFolder',
@@ -350,10 +341,10 @@ final class ServiceRoleRuleTest extends RuleTestCase
                     'implements App\Service\Fixture\Probe\Sensor, so it sits in that interface\'s folder',
                     'Sensor\HeatSensor',
                 ),
-                807,
+                778,
             ],
-            [self::doctrineListener('FlushWatcher'), 820],
-            [self::doctrineListener('FeedTouch'), 828],
+            [self::doctrineListener('FlushWatcher'), 791],
+            [self::doctrineListener('FeedTouch'), 799],
         ]);
     }
 

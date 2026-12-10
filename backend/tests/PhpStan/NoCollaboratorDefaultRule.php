@@ -16,7 +16,7 @@ use PHPStan\Rules\RuleErrorBuilder;
 
 /**
  * A service takes its collaborators from the container, never from a `new` in a constructor parameter's default
- * (CLAUDE.md "Depend on interfaces, inject them"). Models, DTOs, messages and per-call objects may default a
+ * (CLAUDE.md "Depend on interfaces, inject them"). Models, DTOs and per-call objects may default a
  * value.
  *
  * @implements Rule<InClassNode>
@@ -34,7 +34,6 @@ final readonly class NoCollaboratorDefaultRule implements Rule
 
     private const array VALUE_ROLES = [
         ServiceRoleNames::DTO,
-        ServiceRoleNames::MESSAGE,
         ServiceRoleNames::MODEL,
         ServiceRoleNames::PASS,
     ];

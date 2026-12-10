@@ -11,7 +11,7 @@ namespace App\Tests\PhpStan;
 final readonly class RootPlacement implements ServiceRoleChecker
 {
     private const array SETTLED_ROLES = [
-        ServiceRoleNames::EXCEPTION, ServiceRoleNames::MESSAGE, ServiceRoleNames::MODEL, ServiceRoleNames::PASS,
+        ServiceRoleNames::EXCEPTION, ServiceRoleNames::MODEL, ServiceRoleNames::PASS,
     ];
 
     private const array DATA_ROLES = [ServiceRoleNames::MODEL, ServiceRoleNames::PASS];
