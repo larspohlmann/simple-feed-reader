@@ -11,6 +11,7 @@ use App\Exception\ValidationException;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Security\AccountStatusException;
 use App\Service\Content\Comments\Exception\NoCommentsFeedException;
+use App\Service\Content\Reader\Exception\ReaderUrlTokenMismatchException;
 use App\Service\Curation\Ai\Exception\AiKeyUnreadableException;
 use App\Service\Curation\Ai\Exception\AiNotConfiguredException;
 use App\Service\Curation\Ai\Exception\ConfigurationNotFoundException;
@@ -22,6 +23,9 @@ use App\Service\Curation\Ai\Exception\TooManyConfigurationsException;
 use App\Service\Curation\Recommendation\Exception\NoActiveRecommendationRunException;
 use App\Service\Curation\Recommendation\Exception\NoResumableRecommendationRunException;
 use App\Service\Curation\Recommendation\Exception\RecommendationRunActiveException;
+use App\Service\Curation\StoryAi\Exception\WritingConnectionRejectedException;
+use App\Service\Curation\Trending\Exception\TrendingStoryNotFollowedException;
+use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Foundation\Crypto\Exception\SecretUnreadableException;
 use App\Service\Foundation\RateLimit\Exception\RateLimitedException;
 use App\Service\Identity\Account\Exception\LastAdminException;
@@ -40,6 +44,7 @@ use App\Service\Identity\Passkey\Exception\PasskeyNotFoundException;
 use App\Service\Identity\Passkey\Exception\PasskeySignInDisabledException;
 use App\Service\Identity\Passkey\Exception\UnknownChallengeException;
 use App\Service\Identity\Passkey\Exception\UnknownPasskeyCredentialException;
+use App\Service\Library\Label\Exception\LabelNameTakenException;
 use App\Service\Library\Opml\Exception\ConflictingTagChoiceException;
 use App\Service\Library\Opml\Exception\InvalidOpmlException;
 use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
@@ -498,6 +503,45 @@ final class ProblemContractTest extends KernelTestCase
                 'title' => 'A recommendation run is still active',
                 'status' => 409,
                 'detail' => 'Wait for the current run to finish, then try again.',
+            ],
+        ];
+        yield 'reader url token mismatch' => [
+            new ReaderUrlTokenMismatchException(),
+            ['type' => 'not_found', 'title' => 'Not Found', 'status' => Response::HTTP_NOT_FOUND],
+        ];
+        yield 'writing connection rejected' => [
+            new WritingConnectionRejectedException('That model cannot follow the story prompt.'),
+            [
+                'type' => 'writing_connection_rejected',
+                'title' => 'This connection cannot write story text',
+                'status' => Response::HTTP_UNPROCESSABLE_ENTITY,
+                'detail' => 'That model cannot follow the story prompt.',
+            ],
+        ];
+        yield 'trending story not found' => [
+            new TrendingStoryNotFoundException(),
+            [
+                'type' => 'trending_story_not_found',
+                'title' => 'Trending story not found',
+                'status' => Response::HTTP_NOT_FOUND,
+                'detail' => 'No Trending story has that id.',
+            ],
+        ];
+        yield 'trending story not followed' => [
+            new TrendingStoryNotFollowedException(),
+            [
+                'type' => 'trending_story_not_followed',
+                'title' => 'Trending story not followed',
+                'status' => Response::HTTP_NOT_FOUND,
+                'detail' => 'You do not follow a Trending story with that id.',
+            ],
+        ];
+        yield 'label name taken' => [
+            new LabelNameTakenException(),
+            [
+                'type' => 'label_name_taken',
+                'title' => 'Label name already in use',
+                'status' => Response::HTTP_CONFLICT,
             ],
         ];
         yield 'scraping disabled' => [
