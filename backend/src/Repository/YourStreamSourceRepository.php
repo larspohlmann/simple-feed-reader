@@ -15,7 +15,18 @@ use App\Service\Curation\YourStream\Model\StreamEntryModel;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
-/** What Your stream reads about the feeds an account has switched into Your stream. */
+/**
+ * What Your stream reads about the feeds an account has switched into Your stream.
+ *
+ * @phpstan-type CandidateRow array{
+ *     id: int,
+ *     feedId: int|string,
+ *     entryLanguage: ?FeedLanguage,
+ *     feedLanguage: ?FeedLanguage,
+ *     title: string,
+ *     summary: ?string,
+ * }
+ */
 final readonly class YourStreamSourceRepository
 {
     public function __construct(private EntityManagerInterface $entityManager)
@@ -132,14 +143,25 @@ final readonly class YourStreamSourceRepository
             ->setParameter('feeds', array_keys($userIdsByFeed))
             ->setParameter('since', $publishedSince);
 
-        /** @var list<array{id: int, feedId: int|string, entryLanguage: ?FeedLanguage, feedLanguage: ?FeedLanguage, title: string, summary: ?string}> $rows */
+        /** @var list<CandidateRow> $rows */
         $rows = $qb->getQuery()->getArrayResult();
 
-        if ([] === $rows) {
-            return [];
-        }
-        $holders = $this->findSavedSearchHolders($userIds, array_column($rows, 'id'));
+        return self::buildCandidates(
+            $rows,
+            $userIdsByFeed,
+            $this->findSavedSearchHolders($userIds, array_column($rows, 'id')),
+        );
+    }
 
+    /**
+     * @param list<CandidateRow>              $rows
+     * @param array<int, non-empty-list<int>> $userIdsByFeed
+     * @param array<int, list<int>>           $holders
+     *
+     * @return list<StreamCandidateModel> the rows that keep at least one account
+     */
+    private static function buildCandidates(array $rows, array $userIdsByFeed, array $holders): array
+    {
         $candidates = [];
         foreach ($rows as $row) {
             $accounts = array_values(array_diff(
@@ -162,9 +184,12 @@ final readonly class YourStreamSourceRepository
      */
     private function findSavedSearchHolders(array $userIds, array $entryIds): array
     {
+        if ([] === $entryIds) {
+            return [];
+        }
         /** @var list<array{entryId: int|string, userId: int|string}> $rows */
         $rows = $this->entityManager->createQueryBuilder()
-            ->select('DISTINCT IDENTITY(held.entry) AS entryId', 'IDENTITY(savedSearch.user) AS userId')
+            ->select('IDENTITY(held.entry) AS entryId', 'IDENTITY(savedSearch.user) AS userId')
             ->from(SavedSearchEntry::class, 'held')
             ->join('held.savedSearch', 'savedSearch')
             ->where('held.entry IN (:entryIds)')

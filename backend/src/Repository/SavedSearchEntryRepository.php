@@ -251,31 +251,7 @@ final class SavedSearchEntryRepository extends ServiceEntityRepository
 
     private function applyMembership(QueryBuilder $qb, EntryAliases $aliases): void
     {
-        $qb->andWhere(self::buildSearchMembershipCondition($aliases));
+        $qb->andWhere(SavedSearchMemberDql::buildHeldInSearches($aliases->entry));
         $this->scopes->inSavedSearches($qb, $aliases);
-    }
-
-    /**
-     * "A member of one of :searchIds, and that search belongs to :user", for
-     * any entry alias; both parameters are bound once on the outer builder,
-     * which the collapse subquery shares.
-     */
-    private static function buildSearchMembershipCondition(EntryAliases $aliases): string
-    {
-        $member = 'member' . ucfirst($aliases->entry);
-        $search = 'search' . ucfirst($aliases->entry);
-
-        return \sprintf(
-            'EXISTS (SELECT 1 FROM %s %s JOIN %s.savedSearch %s '
-            . 'WHERE %s.entry = %s AND %s.id IN (:searchIds) AND %s.user = :user)',
-            SavedSearchEntry::class,
-            $member,
-            $member,
-            $search,
-            $member,
-            $aliases->entry,
-            $search,
-            $search,
-        );
     }
 }

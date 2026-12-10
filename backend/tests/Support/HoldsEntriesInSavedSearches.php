@@ -17,8 +17,10 @@ trait HoldsEntriesInSavedSearches
     private function holdInSavedSearch(User $user, Entry $entry): void
     {
         $userId = $user->requireId();
-        $this->savedSearchesByUser[$userId] ??= new SavedSearch($user, 'term', false);
-        $this->entityManager->persist($this->savedSearchesByUser[$userId]);
+        if (!isset($this->savedSearchesByUser[$userId])) {
+            $this->savedSearchesByUser[$userId] = new SavedSearch($user, 'term', false);
+            $this->entityManager->persist($this->savedSearchesByUser[$userId]);
+        }
         $this->entityManager->persist(new SavedSearchEntry(
             $this->savedSearchesByUser[$userId],
             $entry,

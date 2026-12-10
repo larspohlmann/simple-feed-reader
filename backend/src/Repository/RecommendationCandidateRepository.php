@@ -6,7 +6,6 @@ namespace App\Repository;
 
 use App\Entity\Entry;
 use App\Entity\EntryState;
-use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Enum\InclusionSurface;
 use Doctrine\DBAL\Types\Types;
@@ -105,25 +104,11 @@ final readonly class RecommendationCandidateRepository
             EntryLikeDql::existsOnJoinedState($aliases),
         ));
         $inner->andWhere(\sprintf('%s.dates.effectiveDate >= :since', $aliases->entry));
-        $inner->andWhere($this->buildNotHeldBySavedSearch($aliases->entry));
+        $inner->andWhere('NOT ' . SavedSearchMemberDql::buildHeld($aliases->entry));
         ThreadRootDql::restrict($inner, $aliases);
         MutedEntryDql::restrict($inner, $aliases);
     }
 
-    private function buildNotHeldBySavedSearch(string $entryAlias): string
-    {
-        $member = 'heldMember' . ucfirst($entryAlias);
-        $search = 'heldSearch' . ucfirst($entryAlias);
-
-        return \sprintf(
-            'NOT EXISTS (SELECT 1 FROM %1$s %2$s JOIN %2$s.savedSearch %3$s'
-            . ' WHERE %2$s.entry = %4$s AND %3$s.user = :user)',
-            SavedSearchEntry::class,
-            $member,
-            $search,
-            $entryAlias,
-        );
-    }
 
     private function candidateQueryBuilder(int $userId): QueryBuilder
     {
