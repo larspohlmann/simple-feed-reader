@@ -28,7 +28,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
 
 /**
- * AdvanceRecommendationRunsHandlerTest pins the sweep's coordination through the handler. Here: the returned count,
+ * AdvanceRecommendationRunsTest pins the sweep's coordination through the task. Here: the returned count,
  * which the drain command loops on until no run was attempted.
  */
 final class WorkerRunSweepTest extends DbTestCase

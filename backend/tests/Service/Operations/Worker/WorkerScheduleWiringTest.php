@@ -4,138 +4,87 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Worker;
 
-use App\Service\Operations\Worker\Message\AdvanceRecommendationRuns;
-use App\Service\Operations\Worker\Message\BackfillMutedTerms;
-use App\Service\Operations\Worker\Message\CompleteQueuedLinkCards;
-use App\Service\Operations\Worker\Message\CompleteQueuedTranscripts;
-use App\Service\Operations\Worker\Message\PollSocialNotifications;
-use App\Service\Operations\Worker\Message\PurgeFailedMessages;
-use App\Service\Operations\Worker\Message\RebuildDueTrendingStories;
-use App\Service\Operations\Worker\Message\RebuildListPages;
-use App\Service\Operations\Worker\Message\RefreshDueFeeds;
-use App\Service\Operations\Worker\Message\RefreshPlannerStatistics;
-use App\Service\Operations\Worker\Message\RefreshProfileImages;
-use App\Service\Operations\Worker\Message\RefreshYourStreamWords;
-use App\Service\Operations\Worker\Message\ResolvePendingLinks;
-use App\Service\Operations\Worker\Message\RunDueStoryAiTasks;
-use App\Service\Operations\Worker\Message\SendDueDigests;
-use App\Service\Operations\Worker\Message\StartDueProfileRuns;
-use App\Service\Operations\Worker\Message\StartDueRecommendationRuns;
-use App\Service\Operations\Worker\Message\SweepSavedSearchMemberships;
-use App\Service\Operations\Worker\Message\SweepYourStream;
-use App\Service\Operations\Worker\Message\SwitchHiddenProfileFeeds;
-use App\Service\Operations\Worker\Message\SyncPrivateFeeds;
-use App\Service\Operations\Worker\Message\VerifyPendingImages;
-use App\Service\Operations\Worker\WorkerSchedule;
+use App\Service\Operations\Worker\AdvanceRecommendationRuns;
+use App\Service\Operations\Worker\BackfillMutedTerms;
+use App\Service\Operations\Worker\CompleteQueuedLinkCards;
+use App\Service\Operations\Worker\CompleteQueuedTranscripts;
+use App\Service\Operations\Worker\PollSocialNotifications;
+use App\Service\Operations\Worker\PurgeFailedMessages;
+use App\Service\Operations\Worker\RebuildDueTrendingStories;
+use App\Service\Operations\Worker\RebuildListPages;
+use App\Service\Operations\Worker\RefreshDueFeeds;
+use App\Service\Operations\Worker\RefreshPlannerStatistics;
+use App\Service\Operations\Worker\RefreshProfileImages;
+use App\Service\Operations\Worker\RefreshYourStreamWords;
+use App\Service\Operations\Worker\ResolvePendingLinks;
+use App\Service\Operations\Worker\RunDueStoryAiTasks;
+use App\Service\Operations\Worker\SendDueDigests;
+use App\Service\Operations\Worker\StartDueProfileRuns;
+use App\Service\Operations\Worker\StartDueRecommendationRuns;
+use App\Service\Operations\Worker\SweepSavedSearchMemberships;
+use App\Service\Operations\Worker\SweepYourStream;
+use App\Service\Operations\Worker\SwitchHiddenProfileFeeds;
+use App\Service\Operations\Worker\SyncPrivateFeeds;
+use App\Service\Operations\Worker\VerifyPendingImages;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Scheduler\Generator\MessageContext;
 use Symfony\Component\Scheduler\Generator\MessageGenerator;
+use Symfony\Component\Scheduler\Messenger\ServiceCallMessage;
 use Symfony\Component\Scheduler\RecurringMessage;
+use Symfony\Component\Scheduler\Schedule;
 
-/** Pins what the container wires, so a refactor cannot silently drop a schedule entry or change its cadence. */
+/** Pins what the container wires, so a refactor cannot silently drop a task or change its cadence. */
 final class WorkerScheduleWiringTest extends KernelTestCase
 {
     public function testTheWorkerScheduleCarriesExactlyTheDecidedEntries(): void
     {
         self::bootKernel();
-        $provider = self::getContainer()->get(WorkerSchedule::class);
-        self::assertInstanceOf(WorkerSchedule::class, $provider);
-
-        $recurringMessages = $provider->getSchedule()->getRecurringMessages();
+        $recurringMessages = self::workerSchedule()->getRecurringMessages();
 
         self::assertCount(22, $recurringMessages);
-        $classes = array_map(
-            static fn ($recurring) => self::firstMessageClass($recurring),
-            $recurringMessages,
-        );
-        self::assertSame(
-            [
-                AdvanceRecommendationRuns::class,
-                StartDueRecommendationRuns::class,
-                RefreshDueFeeds::class,
-                PurgeFailedMessages::class,
-                SendDueDigests::class,
-                SweepSavedSearchMemberships::class,
-                VerifyPendingImages::class,
-                StartDueProfileRuns::class,
-                CompleteQueuedLinkCards::class,
-                RefreshProfileImages::class,
-                SyncPrivateFeeds::class,
-                SwitchHiddenProfileFeeds::class,
-                CompleteQueuedTranscripts::class,
-                RebuildDueTrendingStories::class,
-                ResolvePendingLinks::class,
-                PollSocialNotifications::class,
-                RunDueStoryAiTasks::class,
-                RefreshYourStreamWords::class,
-                SweepYourStream::class,
-                BackfillMutedTerms::class,
-                RefreshPlannerStatistics::class,
-                RebuildListPages::class,
-            ],
-            $classes,
-        );
+        $cadences = [];
+        foreach ($recurringMessages as $recurring) {
+            // PeriodicalTrigger::__toString() is what `debug:scheduler` prints as "Trigger".
+            $cadences[self::taskOf($recurring)] = (string) $recurring->getTrigger();
+        }
+        ksort($cadences);
 
-        // PeriodicalTrigger::__toString() is what `debug:scheduler` prints as "Trigger": a stable pin on the cadence.
-        $frequencies = array_map(
-            static fn (RecurringMessage $recurring): string => (string) $recurring->getTrigger(),
-            $recurringMessages,
-        );
-        self::assertSame(
-            [
-                'every 10 seconds',
-                'every 5 minutes',
-                'every 5 minutes',
-                'every 1 day',
-                'every 1 hour',
-                'every 1 minute',
-                'every 1 minute',
-                'every 5 minutes',
-                'every 1 minute',
-                'every 10 minutes',
-                'every 10 minutes',
-                'every 10 minutes',
-                'every 1 minute',
-                'every 5 minutes',
-                'every 1 minute',
-                'every 5 minutes',
-                'every 5 minutes',
-                'every 5 minutes',
-                'every 1 minute',
-                'every 1 minute',
-                'every 1 day',
-                'every 1 minute',
-            ],
-            $frequencies,
-        );
+        $expected = [
+            AdvanceRecommendationRuns::class => 'every 10 seconds',
+            BackfillMutedTerms::class => 'every 1 minute',
+            CompleteQueuedLinkCards::class => 'every 1 minute',
+            CompleteQueuedTranscripts::class => 'every 1 minute',
+            PollSocialNotifications::class => 'every 5 minutes',
+            PurgeFailedMessages::class => 'every 1 day',
+            RebuildDueTrendingStories::class => 'every 5 minutes',
+            RebuildListPages::class => 'every 1 minute',
+            RefreshDueFeeds::class => 'every 5 minutes',
+            RefreshPlannerStatistics::class => 'every 1 day',
+            RefreshProfileImages::class => 'every 10 minutes',
+            RefreshYourStreamWords::class => 'every 5 minutes',
+            ResolvePendingLinks::class => 'every 1 minute',
+            RunDueStoryAiTasks::class => 'every 5 minutes',
+            SendDueDigests::class => 'every 1 hour',
+            StartDueProfileRuns::class => 'every 5 minutes',
+            StartDueRecommendationRuns::class => 'every 5 minutes',
+            SweepSavedSearchMemberships::class => 'every 1 minute',
+            SweepYourStream::class => 'every 1 minute',
+            SwitchHiddenProfileFeeds::class => 'every 10 minutes',
+            SyncPrivateFeeds::class => 'every 10 minutes',
+            VerifyPendingImages::class => 'every 1 minute',
+        ];
+        ksort($expected);
+        self::assertSame($expected, $cadences);
     }
 
-    public function testTheListPageRebuildIsScheduledLast(): void
-    {
-        self::bootKernel();
-        $provider = self::getContainer()->get(WorkerSchedule::class);
-        self::assertInstanceOf(WorkerSchedule::class, $provider);
-
-        $last = array_last($provider->getSchedule()->getRecurringMessages());
-        self::assertNotNull($last);
-
-        self::assertSame(RebuildListPages::class, self::firstMessageClass($last));
-        self::assertSame('every 1 minute', (string) $last->getTrigger());
-    }
-
-    /** Without a persistent pool the daily entry never fires: an in-process checkpoint re-anchors at each restart. */
+    /** Without a persistent pool the daily task never fires: an in-process checkpoint re-anchors at each restart. */
     public function testTheScheduleKeepsItsCheckpointsInAPersistentPool(): void
     {
         self::bootKernel();
-        $provider = self::getContainer()->get(WorkerSchedule::class);
-        self::assertInstanceOf(WorkerSchedule::class, $provider);
 
-        self::assertSame(
-            self::getContainer()->get('scheduler.state.cache'),
-            $provider->getSchedule()->getState(),
-        );
+        self::assertSame(self::getContainer()->get('scheduler.state.cache'), self::workerSchedule()->getState());
     }
 
     /**
@@ -144,16 +93,17 @@ final class WorkerScheduleWiringTest extends KernelTestCase
      */
     public function testTheDailyEntryFiresAcrossHourlyConsumerRestarts(): void
     {
-        $pool = new ArrayAdapter();
+        self::bootKernel();
+        $schedule = self::workerSchedule()->stateful(new ArrayAdapter());
         $clock = new MockClock('2026-08-07 00:00:00');
         $purgesYielded = 0;
 
         // 25 hourly consumer generations: strictly more than the 24 h the
-        // daily entry waits for, and every one of them a fresh process.
+        // daily task waits for, and every one of them a fresh process.
         for ($hour = 0; $hour < 25; $hour++) {
-            $generator = new MessageGenerator(new WorkerSchedule($pool), 'worker', $clock);
+            $generator = new MessageGenerator($schedule, 'worker', $clock);
             foreach ($generator->getMessages() as $message) {
-                $purgesYielded += $message instanceof PurgeFailedMessages ? 1 : 0;
+                $purgesYielded += self::isCallTo($message, PurgeFailedMessages::class) ? 1 : 0;
             }
             $clock->modify('+1 hour');
         }
@@ -161,33 +111,41 @@ final class WorkerScheduleWiringTest extends KernelTestCase
         self::assertSame(1, $purgesYielded);
     }
 
-    /** A consumer that was down owes the ten-second entry 360 firings; every entry is a sweep, so each fires once. */
+    /** A consumer that was down owes the ten-second task 360 firings; every task is a sweep, so each fires once. */
     public function testDowntimeIsCaughtUpWithOneFiringPerEntryRatherThanEveryMissedOne(): void
     {
-        $pool = new ArrayAdapter();
+        self::bootKernel();
+        $schedule = self::workerSchedule()->stateful(new ArrayAdapter());
         $clock = new MockClock('2026-08-07 00:00:00');
 
-        iterator_to_array(
-            (new MessageGenerator(new WorkerSchedule($pool), 'worker', $clock))->getMessages(),
-            false,
-        );
+        iterator_to_array((new MessageGenerator($schedule, 'worker', $clock))->getMessages(), false);
 
         // Not a whole multiple of ten seconds, so the resumed generator has
         // 360 missed occurrences behind it and none exactly due now.
         $clock->modify('+1 hour +7 seconds');
-        $afterDowntime = iterator_to_array(
-            (new MessageGenerator(new WorkerSchedule($pool), 'worker', $clock))->getMessages(),
-            false,
-        );
+        $afterDowntime = iterator_to_array((new MessageGenerator($schedule, 'worker', $clock))->getMessages(), false);
 
         $sweeps = array_filter(
             $afterDowntime,
-            static fn (object $message): bool => $message instanceof AdvanceRecommendationRuns,
+            static fn (object $message): bool => self::isCallTo($message, AdvanceRecommendationRuns::class),
         );
         self::assertCount(1, $sweeps);
     }
 
-    private static function firstMessageClass(RecurringMessage $recurring): string
+    private static function workerSchedule(): Schedule
+    {
+        $schedule = self::getContainer()->get('scheduler.provider.worker');
+        self::assertInstanceOf(Schedule::class, $schedule);
+
+        return $schedule;
+    }
+
+    private static function isCallTo(object $message, string $serviceId): bool
+    {
+        return $message instanceof ServiceCallMessage && $serviceId === $message->getServiceId();
+    }
+
+    private static function taskOf(RecurringMessage $recurring): string
     {
         $context = new MessageContext(
             'worker',
@@ -196,7 +154,11 @@ final class WorkerScheduleWiringTest extends KernelTestCase
             new \DateTimeImmutable(),
         );
         $messages = iterator_to_array($recurring->getProvider()->getMessages($context));
+        $message = $messages[0];
+        self::assertInstanceOf(ServiceCallMessage::class, $message);
+        self::assertSame('__invoke', $message->getMethod());
+        self::assertSame([], $message->getArguments());
 
-        return $messages[0]::class;
+        return $message->getServiceId();
     }
 }
