@@ -7,8 +7,6 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryText;
 use App\Entity\Feed;
-use App\Entity\SavedSearch;
-use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\FeedLanguage;
@@ -16,13 +14,14 @@ use App\Repository\YourStreamSourceRepository;
 use App\Service\Curation\YourStream\Model\StreamCandidateModel;
 use App\Service\Curation\YourStream\Model\StreamEntryModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\HoldsEntriesInSavedSearches;
 
 final class YourStreamSourceRepositoryTest extends DbTestCase
 {
+    use HoldsEntriesInSavedSearches;
+
     private YourStreamSourceRepository $sources;
     private Feed $feed;
-    /** @var array<int, SavedSearch> */
-    private array $searches = [];
 
     protected function setUp(): void
     {
@@ -106,7 +105,7 @@ final class YourStreamSourceRepositoryTest extends DbTestCase
     {
         [$first, $second] = $this->subscribers();
         $held = $this->entry('held', '2026-10-01 00:00:00');
-        $this->hold($first, $held);
+        $this->holdInSavedSearch($first, $held);
 
         $candidates = $this->sources->findCandidates(
             [$first->requireId(), $second->requireId()],
@@ -121,8 +120,8 @@ final class YourStreamSourceRepositoryTest extends DbTestCase
     {
         [$first, $second] = $this->subscribers();
         $held = $this->entry('held', '2026-10-01 00:00:00');
-        $this->hold($first, $held);
-        $this->hold($second, $held);
+        $this->holdInSavedSearch($first, $held);
+        $this->holdInSavedSearch($second, $held);
 
         $candidates = $this->sources->findCandidates(
             [$first->requireId(), $second->requireId()],
@@ -138,7 +137,7 @@ final class YourStreamSourceRepositoryTest extends DbTestCase
         [$first, $second] = $this->subscribers();
         $held = $this->entry('held', '2026-10-01 00:00:00');
         $free = $this->entry('free', '2026-10-01 00:00:00');
-        $this->hold($first, $held);
+        $this->holdInSavedSearch($first, $held);
 
         $candidates = $this->sources->findCandidates(
             [$first->requireId(), $second->requireId()],
@@ -179,17 +178,6 @@ final class YourStreamSourceRepositoryTest extends DbTestCase
         $this->entityManager->flush();
 
         return [$users[0], $users[1]];
-    }
-
-    private function hold(User $user, Entry $entry): void
-    {
-        $userId = $user->requireId();
-        $this->searches[$userId] ??= new SavedSearch($user, 'term', false);
-        $this->entityManager->persist($this->searches[$userId]);
-        $this->entityManager->persist(
-            new SavedSearchEntry($this->searches[$userId], $entry, new \DateTimeImmutable('2026-12-10 09:00:00')),
-        );
-        $this->entityManager->flush();
     }
 
     /**

@@ -6,22 +6,21 @@ namespace App\Tests\Repository;
 
 use App\Entity\Entry;
 use App\Entity\Feed;
-use App\Entity\SavedSearch;
-use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\RecommendationCandidateRepository;
 use App\Repository\TitledEntry;
 use App\Tests\DbTestCase;
+use App\Tests\Support\HoldsEntriesInSavedSearches;
 
 /** An entry one of the reader's saved searches holds is not a For you candidate (#2819). */
 final class SavedSearchForYouPoolTest extends DbTestCase
 {
+    use HoldsEntriesInSavedSearches;
+
     private User $reader;
     private User $other;
     private Feed $feed;
-    /** @var array<int, SavedSearch> */
-    private array $searches = [];
 
     protected function setUp(): void
     {
@@ -36,7 +35,7 @@ final class SavedSearchForYouPoolTest extends DbTestCase
     {
         $held = $this->entry($this->feed, 'held', '2026-08-02T00:00:00Z');
         $free = $this->entry($this->feed, 'free', '2026-08-01T00:00:00Z');
-        $this->hold($this->reader, $held);
+        $this->holdInSavedSearch($this->reader, $held);
 
         self::assertSame([$free->requireId()], $this->poolIds());
     }
@@ -45,7 +44,7 @@ final class SavedSearchForYouPoolTest extends DbTestCase
     {
         $held = $this->entry($this->feed, 'held', '2026-08-02T00:00:00Z');
         $free = $this->entry($this->feed, 'free', '2026-08-01T00:00:00Z');
-        $this->hold($this->other, $held);
+        $this->holdInSavedSearch($this->other, $held);
 
         self::assertSame([$held->requireId(), $free->requireId()], $this->poolIds());
     }
@@ -59,7 +58,7 @@ final class SavedSearchForYouPoolTest extends DbTestCase
             '2026-08-01T00:00:00Z',
             'same',
         );
-        $this->hold($this->reader, $lowerIdCopy);
+        $this->holdInSavedSearch($this->reader, $lowerIdCopy);
 
         self::assertSame([$higherIdCopy->requireId()], $this->poolIds());
     }
@@ -67,7 +66,7 @@ final class SavedSearchForYouPoolTest extends DbTestCase
     public function testAResumedSnapshotKeepsAnEntryHeldAfterItWasTaken(): void
     {
         $held = $this->entry($this->feed, 'held', '2026-08-01T00:00:00Z');
-        $this->hold($this->reader, $held);
+        $this->holdInSavedSearch($this->reader, $held);
 
         $ids = array_map(
             static fn (TitledEntry $titled): int => $titled->entry->requireId(),
@@ -106,17 +105,6 @@ final class SavedSearchForYouPoolTest extends DbTestCase
         $this->entityManager->flush();
 
         return $entry;
-    }
-
-    private function hold(User $user, Entry $entry): void
-    {
-        $userId = $user->requireId();
-        $this->searches[$userId] ??= new SavedSearch($user, 'term', false);
-        $this->entityManager->persist($this->searches[$userId]);
-        $this->entityManager->persist(
-            new SavedSearchEntry($this->searches[$userId], $entry, new \DateTimeImmutable('2026-12-10 09:00:00')),
-        );
-        $this->entityManager->flush();
     }
 
     /** @return list<int> */

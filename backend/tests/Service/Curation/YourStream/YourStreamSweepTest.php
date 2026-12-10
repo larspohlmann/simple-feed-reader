@@ -9,8 +9,6 @@ use App\Entity\EntryText;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\NetworkExclusion;
-use App\Entity\SavedSearch;
-use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamState;
@@ -36,6 +34,7 @@ use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Tests\DbTestCase;
+use App\Tests\Support\HoldsEntriesInSavedSearches;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\StemmingWiring;
 use App\Tests\Support\StoresYourStreamTuning;
@@ -45,6 +44,7 @@ use Symfony\Component\Clock\MockClock;
 
 final class YourStreamSweepTest extends DbTestCase
 {
+    use HoldsEntriesInSavedSearches;
     use StoresYourStreamTuning;
 
     private const string NOW = '2026-11-27T10:00:00';
@@ -87,7 +87,7 @@ final class YourStreamSweepTest extends DbTestCase
         $user = $this->subscriber('holder@example.com');
         $this->term($user, 'solar', 2.0);
         $hit = $this->entry('Solar panels');
-        $this->hold($user, $hit);
+        $this->holdInSavedSearch($user, $hit);
 
         $this->sweep()->sweep(SweepBudgetModel::seconds(10));
 
@@ -543,16 +543,6 @@ final class YourStreamSweepTest extends DbTestCase
         self::assertInstanceOf(Subscription::class, $subscription);
 
         return $subscription;
-    }
-
-    private function hold(User $user, Entry $entry): void
-    {
-        $search = new SavedSearch($user, 'term', false);
-        $this->entityManager->persist($search);
-        $this->entityManager->persist(
-            new SavedSearchEntry($search, $entry, new \DateTimeImmutable('2026-12-10 09:00:00')),
-        );
-        $this->entityManager->flush();
     }
 
     private function term(User $user, string $word, float $weight): void
