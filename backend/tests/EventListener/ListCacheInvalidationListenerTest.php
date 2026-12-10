@@ -196,6 +196,19 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNull($this->declaredWrites()->findDeclaredEffect());
     }
 
+    public function testARejectedWriteForgetsTheDeclarationToo(): void
+    {
+        $user = $this->bootWithReader();
+        $request = $this->startWrite($user, 'POST');
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+
+        $this->listener()->onResponse(
+            self::buildFailedResponseEvent($request, Response::HTTP_UNPROCESSABLE_ENTITY),
+        );
+
+        self::assertNull($this->declaredWrites()->findDeclaredEffect());
+    }
+
     public function testAFailedDeclaredWriteAfterAReaderTableWriteRecordsReaderWide(): void
     {
         $user = $this->bootWithReader();
@@ -204,7 +217,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
         $this->contentWrites()->recordWrites(['entry_state']);
 
-        $this->listener()->onResponse(self::buildFailedResponseEvent($request));
+        $this->listener()->onResponse(self::buildFailedResponseEvent($request, Response::HTTP_INTERNAL_SERVER_ERROR));
 
         self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
         self::assertNull($this->marks()->findUnseenContentToken());
@@ -216,7 +229,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         $request = $this->startWrite($user, 'POST');
         $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
 
-        $this->listener()->onResponse(self::buildFailedResponseEvent($request));
+        $this->listener()->onResponse(self::buildFailedResponseEvent($request, Response::HTTP_INTERNAL_SERVER_ERROR));
 
         self::assertSame([], $this->findChanges($user));
     }
@@ -405,7 +418,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
         $this->contentWrites()->recordWrites(['entry_state']);
 
-        $this->listener()->onResponse(self::buildFailedResponseEvent($request));
+        $this->listener()->onResponse(self::buildFailedResponseEvent($request, Response::HTTP_INTERNAL_SERVER_ERROR));
         $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
 
         self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
@@ -543,13 +556,13 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         return new ResponseEvent(self::requireKernel(), $request, $requestType, new Response($body));
     }
 
-    private static function buildFailedResponseEvent(Request $request): ResponseEvent
+    private static function buildFailedResponseEvent(Request $request, int $status): ResponseEvent
     {
         return new ResponseEvent(
             self::requireKernel(),
             $request,
             HttpKernelInterface::MAIN_REQUEST,
-            new Response('{}', Response::HTTP_INTERNAL_SERVER_ERROR),
+            new Response('{}', $status),
         );
     }
 
