@@ -18,6 +18,7 @@ use App\Enum\SourceFormat;
 use App\Enum\Theme;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Mute\MutedTermEditor;
+use App\Service\Operations\Backup\AccountLineNormalizer;
 use App\Service\Operations\Backup\BackupLineSerializer;
 use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
@@ -1027,6 +1028,20 @@ final class BackupLineSerializerTest extends KernelTestCase
             . '{"kind":"title","term":"(g+)"}]}',
             $encoded,
         );
+    }
+
+    public function testTheAccountNormalizerNormalizesNothingButAnAccountLine(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        new AccountLineNormalizer()->normalize(new \stdClass());
+    }
+
+    public function testTheAccountNormalizerDenormalizesNothingButAnArray(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        new AccountLineNormalizer()->denormalize('account', AccountLine::class);
     }
 
     public function testAnAccountLineReachesItsNormalizer(): void

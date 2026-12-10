@@ -46,7 +46,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     public function normalize(mixed $data, ?string $format = null, array $context = []): array
     {
         if (!$data instanceof AccountLine) {
-            throw new \InvalidArgumentException('Only an account line is normalized here.');
+            throw new \LogicException('Only an account line is normalized here.');
         }
 
         return [...[
@@ -93,7 +93,7 @@ final readonly class AccountLineNormalizer implements NormalizerInterface, Denor
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): AccountLine
     {
         if (!\is_array($data)) {
-            throw new InvalidBackupException('An account line is not an object.');
+            throw new \LogicException('Only an array is denormalized here.');
         }
         /** @var array<string, mixed> $data */
 
