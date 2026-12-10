@@ -123,7 +123,7 @@ final class LineField
      *
      * @return list<array<string, mixed>>
      */
-    public static function objectList(array $line, string $key): array
+    private static function objectList(array $line, string $key): array
     {
         $value = $line[$key] ?? null;
         if (!\is_array($value)) {

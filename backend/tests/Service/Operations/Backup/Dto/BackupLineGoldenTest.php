@@ -48,25 +48,12 @@ final class BackupLineGoldenTest extends KernelTestCase
     use SerializesBackupLines;
 
     #[DataProvider('goldenLines')]
-    public function testTheLineWritesTheseExactBytes(object $line, string $expected): void
+    public function testTheLineWritesTheseExactBytes(BackupLineInterface $line, string $expected): void
     {
-        self::assertSame($expected, self::formatLine($line));
+        self::assertSame($expected, self::lines()->formatLine($line));
     }
 
-    private static function formatLine(object $line): string
-    {
-        if ($line instanceof BackupLineInterface) {
-            return self::lines()->formatLine($line);
-        }
-
-        self::assertTrue(method_exists($line, 'toBackupLine'));
-        $bytes = $line->toBackupLine();
-        self::assertIsString($bytes);
-
-        return $bytes;
-    }
-
-    /** @return iterable<string, array{object, string}> */
+    /** @return iterable<string, array{BackupLineInterface, string}> */
     public static function goldenLines(): iterable
     {
         yield from self::headerAndFooterLines();
@@ -77,7 +64,7 @@ final class BackupLineGoldenTest extends KernelTestCase
         yield from self::entryLines();
     }
 
-    /** @return iterable<string, array{object, string}> */
+    /** @return iterable<string, array{BackupLineInterface, string}> */
     private static function headerAndFooterLines(): iterable
     {
         yield 'header foundation' => [
@@ -108,7 +95,7 @@ final class BackupLineGoldenTest extends KernelTestCase
         ];
     }
 
-    /** @return iterable<string, array{object, string}> */
+    /** @return iterable<string, array{BackupLineInterface, string}> */
     private static function organisingLines(): iterable
     {
         yield 'tag with parent, inclusions mixed' => [
@@ -146,7 +133,7 @@ final class BackupLineGoldenTest extends KernelTestCase
         ];
     }
 
-    /** @return iterable<string, array{object, string}> */
+    /** @return iterable<string, array{BackupLineInterface, string}> */
     private static function feedLines(): iterable
     {
         yield 'feed with language' => [
@@ -205,7 +192,7 @@ final class BackupLineGoldenTest extends KernelTestCase
         ];
     }
 
-    /** @return iterable<string, array{object, string}> */
+    /** @return iterable<string, array{BackupLineInterface, string}> */
     private static function stateLines(): iterable
     {
         yield 'entry state all dates set, two labels' => [
@@ -251,7 +238,7 @@ final class BackupLineGoldenTest extends KernelTestCase
         ];
     }
 
-    /** @return iterable<string, array{object, string}> */
+    /** @return iterable<string, array{BackupLineInterface, string}> */
     private static function accountLines(): iterable
     {
         yield 'account full' => [
@@ -327,7 +314,7 @@ final class BackupLineGoldenTest extends KernelTestCase
         ];
     }
 
-    /** @return iterable<string, array{object, string}> */
+    /** @return iterable<string, array{BackupLineInterface, string}> */
     private static function entryLines(): iterable
     {
         $card = new LinkCardContent(
