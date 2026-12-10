@@ -217,6 +217,28 @@ final class ListContentWritesTest extends DbTestCase
         self::assertFalse($this->declaredWrites()->hasReaderTableWrite());
     }
 
+    public function testAReaderTableWrittenInsideARequestDeclaringNoEffectSetsTheToken(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::None);
+
+        $this->contentWrites()->recordWrites(['subscription']);
+
+        self::assertNotNull($marks->findUnseenContentToken());
+        self::assertFalse($this->declaredWrites()->hasReaderTableWrite());
+    }
+
+    public function testAReaderTableWrittenInsideARefreshSetsTheToken(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::Refresh);
+
+        $this->contentWrites()->recordWrites(['muted_entry']);
+
+        self::assertNotNull($marks->findUnseenContentToken());
+        self::assertFalse($this->declaredWrites()->hasReaderTableWrite());
+    }
+
     public function testASharedTableWrittenInsideADeclaredRequestSetsTheToken(): void
     {
         $marks = $this->requireMarks();

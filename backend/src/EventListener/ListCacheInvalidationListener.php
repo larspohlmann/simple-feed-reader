@@ -128,7 +128,6 @@ final readonly class ListCacheInvalidationListener
         $this->readerWrites->deferRebuild($userId);
     }
 
-    // A failed write may have committed reader rows before it threw, and its service never recorded them.
     private function recordFailedWrite(int $userId): void
     {
         if ($this->declaredWrites->hasReaderTableWrite()) {

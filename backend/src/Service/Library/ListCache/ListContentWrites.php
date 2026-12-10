@@ -51,7 +51,7 @@ final readonly class ListContentWrites implements ContentWriteObserverInterface
     public function recordWrites(array $tables): void
     {
         $effect = $this->declaredWrites->findDeclaredEffect();
-        if ($effect !== null && array_intersect($tables, self::READER_TABLES) !== []) {
+        if (self::isRecordedForTheCaller($effect) && array_intersect($tables, self::READER_TABLES) !== []) {
             $this->declaredWrites->recordReaderTableWrite();
         }
         if (array_intersect($tables, self::collectContentTables($effect)) !== []) {
@@ -59,18 +59,29 @@ final readonly class ListContentWrites implements ContentWriteObserverInterface
         }
     }
 
+    private static function isRecordedForTheCaller(?ListCacheWriteEffect $effect): bool
+    {
+        return match ($effect) {
+            ListCacheWriteEffect::ReadState,
+            ListCacheWriteEffect::RecordedByService,
+            ListCacheWriteEffect::ReaderWide => true,
+            ListCacheWriteEffect::None, ListCacheWriteEffect::Refresh, null => false,
+        };
+    }
+
     /**
      * @return list<string>
      */
     private static function collectContentTables(?ListCacheWriteEffect $effect): array
     {
-        return match ($effect) {
-            null => self::WATCHED_TABLES,
-            // A like or vote writes only counts and scores here, and a cached page holds neither.
-            ListCacheWriteEffect::RecordedByService => array_values(
-                array_diff(self::SHARED_TABLES, ['canonical_item']),
-            ),
-            default => self::SHARED_TABLES,
-        };
+        if (!self::isRecordedForTheCaller($effect)) {
+            return self::WATCHED_TABLES;
+        }
+        if ($effect !== ListCacheWriteEffect::RecordedByService) {
+            return self::SHARED_TABLES;
+        }
+
+        // A like or vote writes only counts and scores here, and a cached page holds neither.
+        return array_values(array_diff(self::SHARED_TABLES, ['canonical_item']));
     }
 }
