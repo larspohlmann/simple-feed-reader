@@ -13,6 +13,7 @@ use App\Service\Operations\Backup\Support\InclusionSwitchWire;
  */
 final readonly class TagLine implements BackupLineInterface
 {
+    /** @noinspection AutowireWrongClass Built with new, never autowired */
     public function __construct(
         public string $name,
         public ?string $color,

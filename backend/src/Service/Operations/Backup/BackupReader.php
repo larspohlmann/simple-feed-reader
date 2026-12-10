@@ -6,10 +6,7 @@ namespace App\Service\Operations\Backup;
 
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
-use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
-use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
-use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupLineOrderModel;
 use App\Service\Operations\Backup\Pass\BackupPartGuard;
