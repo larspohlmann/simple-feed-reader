@@ -4,11 +4,19 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Enum\Theme;
+use App\Service\Operations\Backup\BackupLineSerializer;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Tests\Support\SerializesBackupLines;
+use App\Tests\Support\ThemedBackupLine;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Serializer\Mapping\ClassDiscriminatorMapping;
+use Symfony\Component\Serializer\Mapping\ClassDiscriminatorResolverInterface;
+use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+use Symfony\Component\Serializer\SerializerInterface;
 
 final class BackupLineSerializerTest extends KernelTestCase
 {
@@ -142,5 +150,45 @@ final class BackupLineSerializerTest extends KernelTestCase
                 new \DateTimeImmutable('2026-03-04T05:06:07+02:00'),
             )),
         );
+    }
+
+    public function testItRefusesAnUnknownValueForARequiredEnum(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException('Field "theme" is missing or not a valid value.'));
+
+        self::themedLines()->parseLine(['kind' => 'themed', 'theme' => 'neon']);
+    }
+
+    public function testItReadsAKnownValueForARequiredEnum(): void
+    {
+        self::assertEquals(
+            new ThemedBackupLine(Theme::Classic),
+            self::themedLines()->parseLine(['kind' => 'themed', 'theme' => 'classic']),
+        );
+    }
+
+    private static function themedLines(): BackupLineSerializer
+    {
+        $serializer = self::getContainer()->get('serializer');
+        self::assertInstanceOf(SerializerInterface::class, $serializer);
+        self::assertInstanceOf(NormalizerInterface::class, $serializer);
+        self::assertInstanceOf(DenormalizerInterface::class, $serializer);
+
+        return new BackupLineSerializer($serializer, new class () implements ClassDiscriminatorResolverInterface {
+            public function getMappingForClass(string $class): ClassDiscriminatorMapping
+            {
+                return new ClassDiscriminatorMapping('kind', ['themed' => ThemedBackupLine::class]);
+            }
+
+            public function getMappingForMappedObject(object|string $object): ?ClassDiscriminatorMapping
+            {
+                return null;
+            }
+
+            public function getTypeForMappedObject(object|string $object): ?string
+            {
+                return null;
+            }
+        });
     }
 }

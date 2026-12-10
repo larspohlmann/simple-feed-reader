@@ -115,6 +115,11 @@ final readonly class BackupLineSerializer
             ));
         } catch (NotNormalizableValueException $exception) {
             throw self::buildValueRefusal($exception);
+        } catch (\TypeError $exception) {
+            throw new InvalidBackupException(sprintf(
+                'Field "%s" is missing or not a valid value.',
+                self::parseParameterName($exception) ?? '?',
+            ));
         }
 
         if (!$line instanceof BackupLineInterface) {
@@ -122,6 +127,15 @@ final readonly class BackupLineSerializer
         }
 
         return $line;
+    }
+
+    /**
+     * ALLOW_INVALID_VALUES turns an unknown enum value into null, which a non-nullable constructor parameter refuses
+     * with a TypeError; the parameter is named like its wire key.
+     */
+    private static function parseParameterName(\TypeError $exception): ?string
+    {
+        return 1 === preg_match('/\(\$(\w+)\)/', $exception->getMessage(), $match) ? $match[1] : null;
     }
 
     /**

@@ -98,6 +98,33 @@ final class BackupPartBufferTest extends KernelTestCase
         self::assertTrue($atBudget->isFull());
     }
 
+    public function testAStateLineCountsAgainstTheByteBudget(): void
+    {
+        $smallEntry = self::entryLine('hash-2');
+        $state = self::stateLine('hash-2');
+        $smallBytes = \strlen($smallEntry->toBackupLine()) + \strlen($state->toBackupLine());
+        $buffer = self::buffer();
+        $buffer->add(self::entryLineOfBytes(BackupPartBuffer::MAX_BYTES - $smallBytes), null);
+        self::assertFalse($buffer->isFull());
+
+        $buffer->add($smallEntry, $state);
+
+        self::assertTrue($buffer->isFull());
+    }
+
+    public function testAShareLineCountsAgainstTheByteBudget(): void
+    {
+        $share = self::shareLine('hash');
+        $shareBytes = \strlen(self::lines()->formatLine($share));
+        $buffer = self::buffer();
+        $buffer->add(self::entryLineOfBytes(BackupPartBuffer::MAX_BYTES - $shareBytes), null);
+        self::assertFalse($buffer->isFull());
+
+        $buffer->addShare($share);
+
+        self::assertTrue($buffer->isFull());
+    }
+
     private static function buffer(): BackupPartBuffer
     {
         return new BackupPartBuffer(self::lines(), self::provenance());
