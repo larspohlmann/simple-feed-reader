@@ -37,6 +37,7 @@ final readonly class LabelLine implements BackupLineInterface, RestoreGateInterf
     }
 
     #[\Override]
+    #[\NoDiscard]
     public function requireRestorable(): static
     {
         $name = trim($this->name);

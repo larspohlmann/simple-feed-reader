@@ -46,6 +46,7 @@ final readonly class FeedLine implements BackupLineInterface, RestoreGateInterfa
     }
 
     #[\Override]
+    #[\NoDiscard]
     public function requireRestorable(): static
     {
         PrivateFeedRefusal::throwIfPrivateFeed($this->url, $this->sourceFormat);

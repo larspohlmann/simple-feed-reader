@@ -49,6 +49,7 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
     }
 
     #[\Override]
+    #[\NoDiscard]
     public function requireRestorable(): static
     {
         $names = array_map(trim(...), $this->labels);

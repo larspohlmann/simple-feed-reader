@@ -12,5 +12,6 @@ interface RestoreGateInterface
     /**
      * @throws InvalidBackupException
      */
+    #[\NoDiscard]
     public function requireRestorable(): static;
 }
