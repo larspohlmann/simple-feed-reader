@@ -7,59 +7,45 @@ namespace App\Command;
 use App\Entity\Entry;
 use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
-use App\Exception\ValidationException;
 use App\Repository\EntryRepository;
 use App\Service\Curation\Trending\Model\LanguageCoverageModel;
 use App\Service\Curation\Trending\Model\StoryMemberModel;
 use App\Service\Curation\Trending\Model\TrendingExplanationModel;
 use App\Service\Curation\Trending\TrendingExplainer;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'app:trending:explain',
     description: 'Group one Trending window in memory and print every group and the near misses. Writes nothing.',
 )]
-final class TrendingExplainCommand extends Command
+final readonly class TrendingExplainCommand
 {
     private const int NEAR_MISSES_SHOWN = 100;
     private const int TITLE_CHUNK = 500;
     private const int MEGABYTE = 1_048_576;
 
     public function __construct(
-        private readonly TrendingExplainer $explainer,
-        private readonly EntryRepository $entries,
+        private TrendingExplainer $explainer,
+        private EntryRepository $entries,
     ) {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this->addOption('user', null, InputOption::VALUE_REQUIRED, 'The user id whose included feeds are grouped');
-        $this->addOption('window', null, InputOption::VALUE_REQUIRED, 'day or week', TrendingWindow::Day->value);
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-        $userId = ConsoleOption::wholeNumber($input, 'user');
-        if ($userId === null) {
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Option('The user id whose included feeds are grouped')]
+        ?int $user = null,
+        #[Option('day or week')]
+        TrendingWindow $window = TrendingWindow::Day,
+    ): int {
+        if ($user === null) {
             $io->error('The --user option is required: the id of the user whose Trending feeds are grouped.');
 
             return Command::INVALID;
         }
-        try {
-            $window = TrendingWindow::fromRequestValue(ConsoleOption::text($input, 'window'));
-        } catch (ValidationException $exception) {
-            $io->error($exception->errors['window'] ?? [$exception->getMessage()]);
-
-            return Command::FAILURE;
-        }
-        $explanation = $this->explainer->explain($userId, $window);
+        $explanation = $this->explainer->explain($user, $window);
         $headlines = $this->loadHeadlines($explanation);
         $io->title(self::formatSummary($explanation));
         $io->writeln(self::formatLanguages($explanation->languageCoverage));

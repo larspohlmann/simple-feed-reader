@@ -17,6 +17,7 @@ use App\Service\Curation\Trending\SnapshotBuilder\SnapshotBuilderInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class TrendingRebuildCommandTest extends TestCase
@@ -75,16 +76,15 @@ final class TrendingRebuildCommandTest extends TestCase
         self::assertStringContainsString('--user', $tester->getDisplay());
     }
 
-    public function testAnUnknownWindowFails(): void
+    public function testAnUnknownWindowIsRefusedAndNothingIsBuilt(): void
     {
         $builder = $this->createMock(SnapshotBuilderInterface::class);
         $builder->expects($this->never())->method('build');
         $tester = new CommandTester(new TrendingRebuildCommand($builder));
 
-        $tester->execute(['window' => 'month', '--user' => '7']);
+        $this->expectException(InvalidArgumentException::class);
 
-        self::assertSame(Command::INVALID, $tester->getStatusCode());
-        self::assertStringContainsString('Unknown window. Use one of: day, week.', $tester->getDisplay());
+        $tester->execute(['window' => 'month', '--user' => '7']);
     }
 
     private static function reportOf(TrendingWindow $window): TrendingBuildReportModel

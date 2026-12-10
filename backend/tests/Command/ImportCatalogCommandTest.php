@@ -9,6 +9,7 @@ use App\Service\Sourcing\Catalog\BundledCatalog;
 use App\Tests\DbTestCase;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class ImportCatalogCommandTest extends DbTestCase
@@ -108,15 +109,34 @@ final class ImportCatalogCommandTest extends DbTestCase
         );
     }
 
-    public function testAnUnknownModeIsAnErrorAndImportsNothing(): void
+    public function testAnUnknownModeIsRefusedAndImportsNothing(): void
     {
         $tester = $this->tester();
-        $tester->execute(['--mode' => 'nonsense']);
 
-        self::assertSame(1, $tester->getStatusCode());
+        try {
+            $tester->execute(['--mode' => 'nonsense']);
+            self::fail('An unknown --mode must be refused.');
+        } catch (InvalidOptionException) {
+            $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+            self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+            self::assertCount(0, $entityManager->getRepository(CatalogFeed::class)->findAll());
+        }
+    }
 
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-        self::assertCount(0, $entityManager->getRepository(CatalogFeed::class)->findAll());
+    public function testTheModeDefaultsToMerge(): void
+    {
+        $tester = $this->tester();
+        $tester->execute([]);
+
+        self::assertStringContainsString('Catalog imported (merge)', $tester->getDisplay());
+    }
+
+    public function testReplaceModeIsAccepted(): void
+    {
+        $tester = $this->tester();
+        $tester->execute(['--mode' => 'replace']);
+
+        self::assertSame(0, $tester->getStatusCode());
+        self::assertStringContainsString('Catalog imported (replace)', $tester->getDisplay());
     }
 }
