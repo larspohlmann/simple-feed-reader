@@ -15,6 +15,7 @@ use App\Service\Library\Label\Model\LabelChangeModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\MutesEntries;
+use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SeedsUsers;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -92,6 +93,26 @@ final class LabelEditorTest extends DbTestCase
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
     }
 
+    public function testDeletingALabelRecordsTheChangeAfterTheDelete(): void
+    {
+        $user = $this->user('label-delete-order@example.com');
+        $label = $this->editor()->create($user, 'Later');
+        $entry = $this->persistEntry($this->persistFeed(), 'ordered');
+        $this->entityManager->persist(new EntryLabel($label, $entry));
+        $this->entityManager->flush();
+        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'ordered'));
+        $recorder = $this->recorder();
+
+        $this->editor()->delete($label);
+
+        $statements = $recorder->queries();
+        $labelDelete = array_key_first(preg_grep('/^DELETE FROM label\b/i', $statements) ?: []);
+        $changeInsert = array_key_first(preg_grep('/^INSERT INTO user_change\b/i', $statements) ?: []);
+        self::assertNotNull($labelDelete);
+        self::assertNotNull($changeInsert);
+        self::assertLessThan($changeInsert, $labelDelete);
+    }
+
     public function testDeletingALabelOnUnmutedEntriesRecordsNothing(): void
     {
         $user = $this->user('label-delete-unmuted@example.com');
@@ -117,6 +138,15 @@ final class LabelEditorTest extends DbTestCase
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
         $entityManager->flush();
+    }
+
+    private function recorder(): QueryRecorder
+    {
+        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
+        self::assertInstanceOf(QueryRecorder::class, $recorder);
+        $recorder->reset();
+
+        return $recorder;
     }
 
     private function labels(): LabelRepository
