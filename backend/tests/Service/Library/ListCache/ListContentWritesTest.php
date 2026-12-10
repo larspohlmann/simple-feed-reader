@@ -199,6 +199,29 @@ final class ListContentWritesTest extends DbTestCase
         self::assertTrue($this->declaredWrites()->hasReaderTableWrite());
     }
 
+    public function testARequestKilledBeforeItsResponseSetsTheTokenAtShutdown(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+        $this->contentWrites()->recordWrites(['entry_state']);
+
+        $this->contentWrites()->settleUndecidedWrites();
+
+        self::assertNotNull($marks->findUnseenContentToken());
+    }
+
+    public function testADecidedResponseLeavesTheTokenAloneAtShutdown(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+        $this->contentWrites()->recordWrites(['entry_state']);
+        $this->declaredWrites()->forgetDeclaredEffect();
+
+        $this->contentWrites()->settleUndecidedWrites();
+
+        self::assertNull($marks->findUnseenContentToken());
+    }
+
     public function testAReaderTableWrittenOutsideADeclaredRequestSetsTheToken(): void
     {
         $marks = $this->requireMarks();

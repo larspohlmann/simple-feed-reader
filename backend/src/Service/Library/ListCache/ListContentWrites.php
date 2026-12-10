@@ -45,6 +45,7 @@ final readonly class ListContentWrites implements ContentWriteObserverInterface
     public function __construct(
         private ListCacheMarks $marks,
         private DeclaredWrites $declaredWrites,
+        private ListCachePool $pool,
     ) {
     }
 
@@ -52,11 +53,32 @@ final readonly class ListContentWrites implements ContentWriteObserverInterface
     {
         $effect = $this->declaredWrites->findDeclaredEffect();
         if (self::isRecordedForTheCaller($effect) && array_intersect($tables, self::READER_TABLES) !== []) {
-            $this->declaredWrites->recordReaderTableWrite();
+            $this->recordReaderTableWrite();
         }
         if (array_intersect($tables, self::collectContentTables($effect)) !== []) {
             $this->marks->markContentChanged();
         }
+    }
+
+    /** A request killed before its response (a fatal, `max_execution_time`) never recorded the rows it committed. */
+    public function settleUndecidedWrites(): void
+    {
+        if ($this->declaredWrites->hasUndecidedReaderTableWrite()) {
+            $this->marks->markContentChanged();
+        }
+    }
+
+    // Asking for the pool now reads the store setting, so the shutdown hook needs no database.
+    private function recordReaderTableWrite(): void
+    {
+        if (!$this->declaredWrites->hasReaderTableWrite() && $this->pool->isAvailable()) {
+            $contentWrites = \WeakReference::create($this);
+            // Weak, so a test process does not keep every booted kernel alive until it exits.
+            register_shutdown_function(static function () use ($contentWrites): void {
+                $contentWrites->get()?->settleUndecidedWrites();
+            });
+        }
+        $this->declaredWrites->recordReaderTableWrite();
     }
 
     private static function isRecordedForTheCaller(?ListCacheWriteEffect $effect): bool

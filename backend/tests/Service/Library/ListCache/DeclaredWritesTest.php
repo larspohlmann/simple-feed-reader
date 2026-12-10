@@ -69,4 +69,33 @@ final class DeclaredWritesTest extends TestCase
 
         self::assertFalse($declaredWrites->hasReaderTableWrite());
     }
+
+    public function testAReaderTableWriteUnderTheDeclarationIsUndecided(): void
+    {
+        $declaredWrites = new DeclaredWrites();
+        $declaredWrites->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+
+        $declaredWrites->recordReaderTableWrite();
+
+        self::assertTrue($declaredWrites->hasUndecidedReaderTableWrite());
+    }
+
+    public function testAForgottenDeclarationLeavesNoUndecidedWrite(): void
+    {
+        $declaredWrites = new DeclaredWrites();
+        $declaredWrites->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+        $declaredWrites->recordReaderTableWrite();
+
+        $declaredWrites->forgetDeclaredEffect();
+
+        self::assertFalse($declaredWrites->hasUndecidedReaderTableWrite());
+    }
+
+    public function testADeclarationWithoutAReaderTableWriteIsNotUndecided(): void
+    {
+        $declaredWrites = new DeclaredWrites();
+        $declaredWrites->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+
+        self::assertFalse($declaredWrites->hasUndecidedReaderTableWrite());
+    }
 }

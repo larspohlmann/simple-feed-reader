@@ -40,6 +40,12 @@ final class DeclaredWrites implements ResetInterface
         return $this->hasReaderTableWrite;
     }
 
+    /** The response decision forgets the effect, so a write still under one was never recorded. */
+    public function hasUndecidedReaderTableWrite(): bool
+    {
+        return $this->hasReaderTableWrite && $this->declaredEffect !== null;
+    }
+
     public function recordStaleViews(): void
     {
         $this->hasStaleViews = true;
