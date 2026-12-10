@@ -318,6 +318,19 @@ final class BackupLineSerializerTest extends KernelTestCase
         ]);
     }
 
+    public function testItIgnoresACraftedInclusionsKey(): void
+    {
+        $line = self::lines()->parseLine([
+            'kind' => 'tag', 'name' => 'Noise', 'color' => null, 'icon' => null, 'position' => 0,
+            'inclusions' => ['allItems' => false],
+        ]);
+
+        self::assertInstanceOf(TagLine::class, $line);
+        foreach (InclusionSurface::cases() as $surface) {
+            self::assertTrue($line->inclusions->isIncludedIn($surface), $surface->name);
+        }
+    }
+
     public function testItRefusesANonBooleanSwitchNamingTheWireKey(): void
     {
         $this->expectExceptionObject(

@@ -118,7 +118,9 @@ final readonly class BackupLineSerializer
             unset($decoded[$wireKey]);
         }
 
-        return $decoded + ['inclusions' => $switches];
+        $decoded['inclusions'] = $switches;
+
+        return $decoded;
     }
 
     private static function buildSwitchKey(InclusionSurface $surface): string
