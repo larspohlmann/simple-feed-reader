@@ -209,6 +209,15 @@ and re-runs `docker/mysql/init.sql`, after which you migrate again. One
 exception to "plain `down` keeps everything": Mailpit's inbox is in-memory,
 so it starts empty after any `down`.
 
+The dev `mysql` service runs with `--skip-log-bin`, as CI does: nothing
+replicates or restores from binary logs, and at MySQL's 30-day default the test
+legs and the perf suite once grew them to 28 GB and filled the Docker VM's disk
+(#2816). A stack started before that keeps its old logs until
+`docker compose up -d mysql` recreates the container (the volume stays); then
+`docker compose exec mysql mysql -uroot -proot -e "SHOW VARIABLES LIKE 'log_bin'"`
+reports `OFF`, and the leftover `binlog.*` files in the volume can be deleted
+with `docker compose exec mysql sh -c 'rm -f /var/lib/mysql/binlog.*'`.
+
 A stack started before tracing and profiling were removed (#1328) still runs
 their containers: `docker compose up -d --remove-orphans` removes them, then
 `docker volume rm simple-feed-reader_tempo-data simple-feed-reader_pyroscope-data`
