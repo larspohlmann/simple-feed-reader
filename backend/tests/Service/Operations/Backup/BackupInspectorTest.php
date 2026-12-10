@@ -7,11 +7,14 @@ namespace App\Tests\Service\Operations\Backup;
 use App\Service\Operations\Backup\BackupInspector;
 use App\Service\Operations\Backup\BackupReader;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
+use App\Tests\Support\SerializesBackupLines;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class BackupInspectorTest extends TestCase
+final class BackupInspectorTest extends KernelTestCase
 {
+    use SerializesBackupLines;
+
     private const string FEED_URL = 'https://f.example/feed.xml';
 
     /** @param list<array<string, mixed>> $lines */
@@ -137,7 +140,7 @@ final class BackupInspectorTest extends TestCase
 
     private static function inspector(): BackupInspector
     {
-        return new BackupInspector(new BackupReader());
+        return new BackupInspector(new BackupReader(self::lines()));
     }
 
     public function testCountsEveryKind(): void

@@ -6,9 +6,9 @@ namespace App\Service\Operations\Backup;
 
 use App\Entity\User;
 use App\Service\Foundation\Sanitize\EntrySanitizer;
-use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryShareLine;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Factory\RestoreEntryLoaderFactory;
 use App\Service\Operations\Backup\Model\RestoreResultModel;
 

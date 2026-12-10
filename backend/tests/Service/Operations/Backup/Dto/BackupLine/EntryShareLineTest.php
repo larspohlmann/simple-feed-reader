@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Backup\Dto;
+namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
-use App\Service\Operations\Backup\Dto\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
 use App\Tests\Support\BackupLineRecords;
-use PHPUnit\Framework\TestCase;
+use App\Tests\Support\SerializesBackupLines;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class EntryShareLineTest extends TestCase
+final class EntryShareLineTest extends KernelTestCase
 {
+    use SerializesBackupLines;
+
     public function testItWritesTheShareInstantInUtc(): void
     {
         $entry = BackupLineRecords::entry();
@@ -21,7 +24,7 @@ final class EntryShareLineTest extends TestCase
                 . '"sharedAt":"2026-08-05T07:15:00+00:00"}',
                 $entry->getGuidHash(),
             ),
-            EntryShareLine::fromEntry($entry, $sharedAt, 'https://one.example/rss')->toBackupLine(),
+            self::lines()->formatLine(EntryShareLine::fromEntry($entry, $sharedAt, 'https://one.example/rss')),
         );
     }
 }

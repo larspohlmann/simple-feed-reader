@@ -2,21 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Operations\Backup\Dto;
+namespace App\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Model\RestoreSourceModel;
-use App\Service\Operations\Backup\Support\BackupLineFormat;
 use App\Service\Operations\Backup\Support\BackupSchema;
-use App\Service\Operations\Backup\Support\LineField;
+use Symfony\Component\Serializer\Attribute\Ignore;
 
 /**
  * A backup part's first line: format version, provenance, and where this
  * part sits among its siblings, so a restore can refuse a file it does not
  * understand before touching any data.
  */
-final readonly class BackupHeader
+final readonly class BackupHeader implements BackupLineInterface
 {
     public function __construct(
         public int $schemaVersion,
@@ -30,6 +29,7 @@ final readonly class BackupHeader
     ) {
     }
 
+    #[Ignore]
     public function isFoundation(): bool
     {
         return 0 === $this->part;
@@ -80,23 +80,6 @@ final readonly class BackupHeader
         return $this;
     }
 
-    /**
-     * @param array<string, mixed> $line
-     */
-    public static function fromLine(array $line): self
-    {
-        return new self(
-            schemaVersion: LineField::int($line, 'schemaVersion'),
-            createdAt: LineField::date($line, 'createdAt'),
-            sourceUrl: LineField::stringOrNull($line, 'sourceUrl'),
-            sourceEmail: LineField::stringOrNull($line, 'sourceEmail'),
-            backupId: LineField::string($line, 'backupId'),
-            part: LineField::int($line, 'part'),
-            parts: LineField::intOrNull($line, 'parts'),
-            totals: BackupTotals::fromHeaderLine($line),
-        );
-    }
-
     public static function foundation(BackupProvenanceModel $provenance, int $parts, BackupTotals $totals): self
     {
         return self::stamped($provenance, 0, $parts, $totals);
@@ -123,20 +106,5 @@ final readonly class BackupHeader
             parts: $parts,
             totals: $totals,
         );
-    }
-
-    public function toBackupLine(): string
-    {
-        return BackupLineFormat::encode([
-            'kind' => BackupSchema::KIND_HEADER,
-            'schemaVersion' => $this->schemaVersion,
-            'createdAt' => BackupLineFormat::date($this->createdAt),
-            'sourceUrl' => $this->sourceUrl,
-            'sourceEmail' => $this->sourceEmail,
-            'backupId' => $this->backupId,
-            'part' => $this->part,
-            'parts' => $this->parts,
-            'totals' => $this->totals?->toBackupFields(),
-        ]);
     }
 }

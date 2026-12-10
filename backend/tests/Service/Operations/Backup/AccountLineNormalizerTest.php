@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Backup\Dto;
+namespace App\Tests\Service\Operations\Backup;
 
 use App\Entity\MutedTerm;
 use App\Enum\Handedness;
@@ -15,16 +15,20 @@ use App\Enum\SocialNetwork;
 use App\Enum\Theme;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Mute\MutedTermEditor;
-use App\Service\Operations\Backup\Dto\AccountLine;
+use App\Service\Operations\Backup\AccountLineNormalizer;
+use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
-use PHPUnit\Framework\TestCase;
+use App\Tests\Support\SerializesBackupLines;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class AccountLineTest extends TestCase
+final class AccountLineNormalizerTest extends KernelTestCase
 {
+    use SerializesBackupLines;
+
     public function testAnOlderBackupSharesEverything(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertTrue($line->sharingEnabled);
         self::assertSame([], $line->hiddenShareTargets);
@@ -32,42 +36,42 @@ final class AccountLineTest extends TestCase
 
     public function testAnOlderBackupShowsTrending(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertTrue($line->reading->trendingEnabled);
     }
 
     public function testItReadsTrending(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'trendingEnabled' => false]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'trendingEnabled' => false]);
 
         self::assertFalse($line->reading->trendingEnabled);
     }
 
     public function testAnOlderBackupAsksBeforeMarkingRead(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertTrue($line->reading->confirmMarkRead);
     }
 
     public function testItReadsTheMarkReadConfirmation(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'confirmMarkRead' => false]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'confirmMarkRead' => false]);
 
         self::assertFalse($line->reading->confirmMarkRead);
     }
 
     public function testAnOlderBackupHasNoFeedDirectoryScope(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertEquals(new FeedDirectoryScopeModel([], []), $line->feedDirectoryScope);
     }
 
     public function testItReadsTheFeedDirectoryScope(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'feedDirectoryScope' => ['countries' => ['DE', 'AT'], 'languages' => ['de']],
@@ -79,7 +83,7 @@ final class AccountLineTest extends TestCase
 
     public function testAHalfScopeRestoresAsNoScope(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'feedDirectoryScope' => ['countries' => ['DE'], 'languages' => []],
@@ -90,7 +94,7 @@ final class AccountLineTest extends TestCase
 
     public function testItReadsSharing(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'sharingEnabled' => false,
@@ -103,14 +107,14 @@ final class AccountLineTest extends TestCase
 
     public function testAnOlderBackupRemembersShares(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertTrue($line->rememberShares);
     }
 
     public function testItReadsTheRememberSharesSetting(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'rememberShares' => false,
@@ -121,7 +125,7 @@ final class AccountLineTest extends TestCase
 
     public function testItReadsTheMagazineStyle(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'magazineStyle' => 'airy',
@@ -132,14 +136,14 @@ final class AccountLineTest extends TestCase
 
     public function testAMissingMagazineStyleFallsBackToBoxed(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertSame(MagazineStyle::Boxed, $line->reading->magazineStyle);
     }
 
     public function testAnInvalidMagazineStyleFallsBackToBoxed(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'magazineStyle' => 'sideways',
@@ -150,7 +154,7 @@ final class AccountLineTest extends TestCase
 
     public function testItReadsTheSidebarStyle(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'sidebarStyle' => 'airy',
@@ -161,14 +165,14 @@ final class AccountLineTest extends TestCase
 
     public function testAMissingSidebarStyleFallsBackToBoxed(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertSame(SidebarStyle::Boxed, $line->reading->sidebarStyle);
     }
 
     public function testAnInvalidSidebarStyleFallsBackToBoxed(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'sidebarStyle' => 'sideways',
@@ -182,12 +186,12 @@ final class AccountLineTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessage('Field "sidebarStyle" is missing or not a string.');
 
-        AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'sidebarStyle' => 5]);
+        self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'sidebarStyle' => 5]);
     }
 
     public function testItReadsTheTheme(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'theme' => 'classic',
@@ -198,14 +202,14 @@ final class AccountLineTest extends TestCase
 
     public function testAMissingThemeFallsBackToGraphite(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertSame(Theme::Graphite, $line->reading->theme);
     }
 
     public function testAnInvalidThemeFallsBackToGraphite(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'theme' => 'sepia',
@@ -219,12 +223,12 @@ final class AccountLineTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessage('Field "theme" is missing or not a string.');
 
-        AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'theme' => 5]);
+        self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'theme' => 5]);
     }
 
     public function testItReadsTheHandedness(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'handedness' => 'left',
@@ -235,14 +239,14 @@ final class AccountLineTest extends TestCase
 
     public function testAMissingHandednessFallsBackToRight(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertSame(Handedness::Right, $line->reading->handedness);
     }
 
     public function testAnInvalidHandednessFallsBackToRight(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'handedness' => 'both',
@@ -253,7 +257,7 @@ final class AccountLineTest extends TestCase
 
     public function testItReadsTheReadingWidth(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'readingWidth' => 'wide',
@@ -264,14 +268,14 @@ final class AccountLineTest extends TestCase
 
     public function testAMissingReadingWidthFallsBackToStandard(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertSame(ReadingWidth::Standard, $line->reading->readingWidth);
     }
 
     public function testAnUnknownReadingWidthFallsBackToStandard(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'readingWidth' => 'huge',
@@ -283,7 +287,7 @@ final class AccountLineTest extends TestCase
     /** An older backup's `recommendationSettings` object is ignored, not rejected: the format does not carry it. */
     public function testALegacyRecommendationSettingsBlockIsIgnored(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => false,
             'magazineStyle' => 'airy',
@@ -297,7 +301,7 @@ final class AccountLineTest extends TestCase
 
     public function testANetworkListedTwiceIsIncludedOnce(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'savedSearchIncludedNetworks' => ['bluesky', 'bluesky', 'mastodon'],
@@ -311,7 +315,7 @@ final class AccountLineTest extends TestCase
 
     public function testARestoreKeepsLemmy(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'savedSearchIncludedNetworks' => ['bluesky', 'lemmy', 'myspace'],
@@ -322,7 +326,7 @@ final class AccountLineTest extends TestCase
 
     public function testAForYouExcludedNetworkListedTwiceIsExcludedOnce(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'forYouExcludedNetworks' => ['mastodon', 'mastodon', 'bluesky'],
@@ -336,7 +340,7 @@ final class AccountLineTest extends TestCase
 
     public function testAnAllItemsExcludedNetworkListedTwiceIsExcludedOnce(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'allItemsExcludedNetworks' => ['bluesky', 'bluesky', 'mastodon'],
@@ -350,14 +354,14 @@ final class AccountLineTest extends TestCase
 
     public function testALineWithoutAllItemsExclusionsExcludesNoNetwork(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertSame([], $line->networks->excludedFrom(InclusionSurface::AllItems));
     }
 
     public function testATrendingExcludedNetworkListedTwiceIsExcludedOnce(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'trendingExcludedNetworks' => ['mastodon', 'mastodon'],
@@ -368,14 +372,14 @@ final class AccountLineTest extends TestCase
 
     public function testALineWithoutTrendingExclusionsExcludesNoNetwork(): void
     {
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true]);
 
         self::assertSame([], $line->networks->excludedFrom(InclusionSurface::Trending));
     }
 
     public function testAnOlderAccountLineExcludesFromYourStreamWhatForYouExcluded(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'forYouExcludedNetworks' => ['bluesky'],
@@ -386,15 +390,15 @@ final class AccountLineTest extends TestCase
 
     public function testAYourStreamExclusionRoundTripsOnItsOwn(): void
     {
-        $encoded = AccountLine::fromLine([
+        $encoded = self::lines()->formatLine(self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'forYouExcludedNetworks' => [],
             'yourStreamExcludedNetworks' => ['mastodon'],
-        ])->toBackupLine();
+        ]));
         /** @var array<string, mixed> $decoded */
         $decoded = json_decode($encoded, true, flags: \JSON_THROW_ON_ERROR);
-        $line = AccountLine::fromLine($decoded);
+        $line = self::parseAccount($decoded);
 
         self::assertSame(['mastodon'], $decoded['yourStreamExcludedNetworks']);
         self::assertSame([], $decoded['forYouExcludedNetworks']);
@@ -407,12 +411,12 @@ final class AccountLineTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessage('Field "magazineStyle" is missing or not a string.');
 
-        AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'magazineStyle' => 5]);
+        self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'magazineStyle' => 5]);
     }
 
     public function testMutedTermsDropWhatCouldNotBeSaved(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'mutedTerms' => [
@@ -439,9 +443,22 @@ final class AccountLineTest extends TestCase
         ], $line->mutedTerms);
     }
 
+    public function testAMutedTermOfExactlyTheMaximumLengthInMultibyteCharactersIsKept(): void
+    {
+        $term = str_repeat('é', MutedTerm::TERM_MAX_LENGTH);
+
+        $line = self::parseAccount([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [['kind' => 'words', 'term' => $term]],
+        ]);
+
+        self::assertEquals([new MutedTermDefinitionModel(MutedTermKind::Words, $term)], $line->mutedTerms);
+    }
+
     public function testAnAccountTermWithALeadingAtIsADuplicateOfTheBareOne(): void
     {
-        $line = AccountLine::fromLine([
+        $line = self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'mutedTerms' => [
@@ -463,7 +480,7 @@ final class AccountLineTest extends TestCase
             range(1, MutedTermEditor::TERMS_PER_USER + 1),
         );
 
-        $line = AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'mutedTerms' => $terms]);
+        $line = self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true, 'mutedTerms' => $terms]);
 
         self::assertCount(MutedTermEditor::TERMS_PER_USER, $line->mutedTerms);
         self::assertSame('term ' . MutedTermEditor::TERMS_PER_USER, array_last($line->mutedTerms)?->term);
@@ -471,8 +488,8 @@ final class AccountLineTest extends TestCase
 
     public function testAFileWithoutMutedTermsRestoresNone(): void
     {
-        self::assertSame([], AccountLine::fromLine(['locale' => 'de', 'scrapeFallbackEnabled' => true])->mutedTerms);
-        self::assertSame([], AccountLine::fromLine([
+        self::assertSame([], self::parseAccount(['locale' => 'de', 'scrapeFallbackEnabled' => true])->mutedTerms);
+        self::assertSame([], self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'mutedTerms' => 'not a list',
@@ -481,7 +498,7 @@ final class AccountLineTest extends TestCase
 
     public function testMutedTermsRoundTripAsKindAndTerm(): void
     {
-        $encoded = AccountLine::fromLine([
+        $encoded = self::lines()->formatLine(self::parseAccount([
             'locale' => 'de',
             'scrapeFallbackEnabled' => true,
             'mutedTerms' => [
@@ -489,12 +506,46 @@ final class AccountLineTest extends TestCase
                 ['kind' => 'account', 'term' => '@name@host'],
                 ['kind' => 'title', 'term' => '(g+)'],
             ],
-        ])->toBackupLine();
+        ]));
 
         self::assertStringEndsWith(
             ',"mutedTerms":[{"kind":"words","term":"(g+)"},{"kind":"account","term":"@name@host"},'
             . '{"kind":"title","term":"(g+)"}]}',
             $encoded,
         );
+    }
+
+    public function testTheAccountNormalizerNormalizesNothingButAnAccountLine(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        new AccountLineNormalizer()->normalize(new \stdClass());
+    }
+
+    public function testTheAccountNormalizerDenormalizesNothingButAnArray(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        new AccountLineNormalizer()->denormalize('account', AccountLine::class);
+    }
+
+    public function testAnAccountLineReachesItsNormalizer(): void
+    {
+        $line = self::parseAccount([
+            'locale' => 'de',
+            'scrapeFallbackEnabled' => true,
+            'mutedTerms' => [
+                ['kind' => 'words', 'term' => 'spoiler'],
+                ['kind' => 'words', 'term' => 'spoiler'],
+            ],
+        ]);
+
+        self::assertEquals([new MutedTermDefinitionModel(MutedTermKind::Words, 'spoiler')], $line->mutedTerms);
+    }
+
+    /** @param array<string, mixed> $fields */
+    private static function parseAccount(array $fields): AccountLine
+    {
+        return self::lines()->requireLine(AccountLine::class, ['kind' => 'account'] + $fields);
     }
 }

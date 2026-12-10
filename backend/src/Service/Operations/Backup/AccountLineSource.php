@@ -11,7 +11,7 @@ use App\Repository\NetworkExclusionRepository;
 use App\Repository\SavedSearchNetworkInclusionRepository;
 use App\Service\Identity\Account\AccountSettings;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
-use App\Service\Operations\Backup\Dto\AccountLine;
+use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
@@ -23,6 +23,7 @@ final readonly class AccountLineSource
         private SavedSearchNetworkInclusionRepository $includedNetworks,
         private NetworkExclusionRepository $excludedNetworks,
         private MutedTermRepository $mutedTerms,
+        private BackupLineSerializer $lines,
     ) {
     }
 
@@ -31,7 +32,7 @@ final readonly class AccountLineSource
         $userId = $user->requireId();
         $settings = $this->accountSettings->loadSettings($user);
 
-        return new AccountLine(
+        return $this->lines->formatLine(new AccountLine(
             locale: $user->getLocale(),
             reading: ReadingSettingsLineModel::fromSettings($settings->reading),
             sharingEnabled: $settings->sharing->isEnabled(),
@@ -52,6 +53,6 @@ final readonly class AccountLineSource
                 ),
                 $this->mutedTerms->findForUser($userId),
             ),
-        )->toBackupLine();
+        ));
     }
 }

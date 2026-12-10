@@ -2,17 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Backup\Dto;
+namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\EntryState;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
-use App\Service\Operations\Backup\Exception\InvalidBackupException;
+use App\Entity\Label;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Tests\Support\BackupLineRecords;
+use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\StateMarks;
-use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class EntryStateLineTest extends TestCase
+final class EntryStateLineTest extends KernelTestCase
 {
+    use SerializesBackupLines;
+
     public function testItWritesAMarkedStateWithItsInstantsInUtc(): void
     {
         $state = new EntryState(BackupLineRecords::user(), BackupLineRecords::entry());
@@ -27,7 +30,9 @@ final class EntryStateLineTest extends TestCase
                 . '"viewedAt":"2026-08-04T08:30:00+00:00","likedAt":null,"labels":["Read later","Work"]}',
                 $state->getEntry()->getGuidHash(),
             ),
-            EntryStateLine::fromState($state, 'https://one.example/rss', ['Read later', 'Work'])->toBackupLine(),
+            self::lines()->formatLine(
+                EntryStateLine::fromState($state, 'https://one.example/rss', ['Read later', 'Work']),
+            ),
         );
     }
 
@@ -43,7 +48,7 @@ final class EntryStateLineTest extends TestCase
                 . '"likedAt":null,"labels":[]}',
                 $state->getEntry()->getGuidHash(),
             ),
-            EntryStateLine::fromState($state, 'https://one.example/rss', [])->toBackupLine(),
+            self::lines()->formatLine(EntryStateLine::fromState($state, 'https://one.example/rss', [])),
         );
     }
 
@@ -52,10 +57,10 @@ final class EntryStateLineTest extends TestCase
         $state = new EntryState(BackupLineRecords::user(), BackupLineRecords::entry());
         StateMarks::markLiked($state, new \DateTimeImmutable('2026-11-27T10:00:00+01:00'));
 
-        $written = EntryStateLine::fromState($state, 'https://one.example/rss', [])->toBackupLine();
+        $written = self::lines()->formatLine(EntryStateLine::fromState($state, 'https://one.example/rss', []));
         /** @var array<string, mixed> $decoded */
         $decoded = json_decode($written, true, flags: JSON_THROW_ON_ERROR);
-        $line = EntryStateLine::fromLine($decoded);
+        $line = self::lines()->requireLine(EntryStateLine::class, $decoded);
 
         self::assertStringContainsString('"likedAt":"2026-11-27T09:00:00+00:00"', $written);
         self::assertEquals(new \DateTimeImmutable('2026-11-27T09:00:00Z'), $line->likedAt);
@@ -63,12 +68,12 @@ final class EntryStateLineTest extends TestCase
 
     public function testALineWrittenBeforeLikesHaveNoLikedAt(): void
     {
-        self::assertNull(EntryStateLine::fromLine(self::lineWith([]))->likedAt);
+        self::assertNull(self::lines()->requireLine(EntryStateLine::class, self::lineWith([]))->likedAt);
     }
 
     public function testLineWithoutLabelsRestores(): void
     {
-        $line = EntryStateLine::fromLine(self::lineWith([]));
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([]));
 
         self::assertSame([], $line->labels);
         self::assertTrue($line->isFavorite);
@@ -76,23 +81,40 @@ final class EntryStateLineTest extends TestCase
 
     public function testALineReadsItsLabelNames(): void
     {
-        self::assertSame(['Work', 'Read later'], EntryStateLine::fromLine(self::lineWith([
+        self::assertSame(['Work', 'Read later'], self::lines()->requireLine(EntryStateLine::class, self::lineWith([
             'labels' => ['Work', 'Read later'],
         ]))->labels);
     }
 
-    public function testALabelNameARestoreCannotHoldIsDropped(): void
+    public function testLabelsLeftAfterDroppingBlankOnesFormAList(): void
     {
-        self::assertSame(['Work'], EntryStateLine::fromLine(self::lineWith([
-            'labels' => ['  Work  ', '   ', str_repeat('x', 61)],
-        ]))->labels);
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
+            'labels' => ['   ', 'Work', '', 'Read later'],
+        ]));
+
+        self::assertSame(['Work', 'Read later'], $line->labels);
     }
 
-    public function testALabelListThatIsNotAListOfNamesIsRefused(): void
+    public function testALabelNameOfExactlyTheMaximumLengthIsKept(): void
     {
-        $this->expectException(InvalidBackupException::class);
+        $name = str_repeat('x', Label::NAME_MAX_LENGTH);
 
-        EntryStateLine::fromLine(self::lineWith(['labels' => ['Work', 7]]));
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
+            'labels' => [$name, $name . 'x'],
+        ]));
+
+        self::assertSame([$name], $line->labels);
+    }
+
+    public function testALabelNameCountsCharactersNotBytes(): void
+    {
+        $name = str_repeat('é', Label::NAME_MAX_LENGTH);
+
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([
+            'labels' => [$name, $name . 'é'],
+        ]));
+
+        self::assertSame([$name], $line->labels);
     }
 
     /**

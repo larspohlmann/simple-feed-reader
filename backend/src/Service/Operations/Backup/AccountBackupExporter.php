@@ -14,13 +14,13 @@ use App\Repository\SavedSearchRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\TagRepository;
 use App\Service\Library\Tag\Pass\TagTree;
-use App\Service\Operations\Backup\Dto\BackupHeader;
-use App\Service\Operations\Backup\Dto\FeedLine;
-use App\Service\Operations\Backup\Dto\FooterLine;
-use App\Service\Operations\Backup\Dto\LabelLine;
-use App\Service\Operations\Backup\Dto\SavedSearchLine;
-use App\Service\Operations\Backup\Dto\SubscriptionLine;
-use App\Service\Operations\Backup\Dto\TagLine;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
+use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
+use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
+use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
+use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Factory\BackupPartWalkFactory;
 use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
@@ -45,6 +45,7 @@ final readonly class AccountBackupExporter
         private BackupPartWalkFactory $walkFactory,
         private ClockInterface $clock,
         private ExportedFeeds $exportedFeeds,
+        private BackupLineSerializer $lines,
     ) {
     }
 
@@ -83,26 +84,29 @@ final readonly class AccountBackupExporter
         return new FoundationSnapshotModel(
             $this->accountLineSource->buildAccountLine($user),
             array_map(
-                static fn (Tag $tag): string => TagLine::fromTag($tag)->toBackupLine(),
+                fn (Tag $tag): string => $this->lines->formatLine(TagLine::fromTag($tag)),
                 self::parentsFirst($this->tags->findForUser($userId)),
             ),
             array_map(
-                static fn (Label $label): string => LabelLine::fromLabel($label)->toBackupLine(),
+                fn (Label $label): string => $this->lines->formatLine(LabelLine::fromLabel($label)),
                 $this->labels->findForUser($userId),
             ),
             array_map(
-                static fn (SavedSearch $savedSearch): string => SavedSearchLine::fromSavedSearch($savedSearch)
-                    ->toBackupLine(),
+                fn (SavedSearch $savedSearch): string => $this->lines->formatLine(
+                    SavedSearchLine::fromSavedSearch($savedSearch),
+                ),
                 $this->savedSearches->findForUser($userId),
             ),
             array_map(
-                static fn (ExportedSubscriptionModel $exported): string => FeedLine::fromSubscription($exported)
-                    ->toBackupLine(),
+                fn (ExportedSubscriptionModel $exported): string => $this->lines->formatLine(
+                    FeedLine::fromSubscription($exported),
+                ),
                 array_values($feedsById),
             ),
             array_map(
-                static fn (ExportedSubscriptionModel $exported): string => SubscriptionLine::fromSubscription($exported)
-                    ->toBackupLine(),
+                fn (ExportedSubscriptionModel $exported): string => $this->lines->formatLine(
+                    SubscriptionLine::fromSubscription($exported),
+                ),
                 $subscriptions,
             ),
             array_map(static fn (ExportedSubscriptionModel $exported): string => $exported->feedUrl, $feedsById),
@@ -114,9 +118,12 @@ final readonly class AccountBackupExporter
         BackupProvenanceModel $provenance,
         BackupPartWalk $walk,
     ): BackupPartModel {
-        $header = BackupHeader::foundation($provenance, $walk->partsWritten() + 1, $walk->totals())->toBackupLine();
+        $header = BackupHeader::foundation($provenance, $walk->partsWritten() + 1, $walk->totals());
 
-        return $snapshot->part($header, FooterLine::fromCounts($snapshot->counts())->toBackupLine());
+        return $snapshot->part(
+            $this->lines->formatLine($header),
+            $this->lines->formatLine(FooterLine::fromCounts($snapshot->counts())),
+        );
     }
 
     /**

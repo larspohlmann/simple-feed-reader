@@ -21,13 +21,14 @@ use App\Enum\RecommendationBatchSize;
 use App\Enum\SourceFormat;
 use App\Service\Operations\Backup\AccountBackupExporter;
 use App\Service\Operations\Backup\BackupReader;
-use App\Service\Operations\Backup\Dto\FeedLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Social\Social\Model\PrivateFeedModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\FullyPopulatedAccount;
 use App\Tests\Support\PersistsLabels;
+use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\StateMarks;
@@ -37,6 +38,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 final class AccountBackupExporterTest extends DbTestCase
 {
     use PersistsLabels;
+    use SerializesBackupLines;
 
     private function hasher(): UserPasswordHasherInterface
     {
@@ -587,7 +589,7 @@ final class AccountBackupExporterTest extends DbTestCase
 
         foreach ($this->exporter()->parts($user, 'https://source.example') as $part) {
             $lineCount = 0;
-            foreach ((new BackupReader())->read($part->gzipBytes) as $line) {
+            foreach (new BackupReader(self::lines())->read($part->gzipBytes) as $line) {
                 ++$lineCount;
             }
             self::assertGreaterThan(0, $lineCount);
@@ -643,7 +645,9 @@ final class AccountBackupExporterTest extends DbTestCase
             ['feed', $rss, SourceFormat::XML],
             [$feedLine['kind'], $feedLine['url'], $feedLine['sourceFormat']],
         );
-        self::assertSame($rss, FeedLine::fromLine($feedLine)->url);
+        $parsedFeed = self::lines()->parseLine($feedLine);
+        self::assertInstanceOf(FeedLine::class, $parsedFeed);
+        self::assertSame($rss, $parsedFeed->url);
         self::assertSame($rss, $foundationPart[5]['feedUrl']);
         self::assertSame('Rusty, the person', $foundationPart[5]['customTitle']);
         self::assertSame([['name' => 'People', 'position' => 0]], $foundationPart[5]['tags']);

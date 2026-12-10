@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Pass;
 
 use App\Service\Operations\Backup\BackupReader;
-use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Support\BackupSchema;
 

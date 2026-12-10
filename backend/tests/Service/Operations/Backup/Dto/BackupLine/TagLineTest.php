@@ -2,20 +2,24 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Backup\Dto;
+namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\InclusionChange;
 use App\Entity\Tag;
 use App\Enum\InclusionSurface;
-use App\Service\Operations\Backup\Dto\TagLine;
+use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Tests\Support\BackupLineRecords;
-use PHPUnit\Framework\TestCase;
+use App\Tests\Support\SerializesBackupLines;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class TagLineTest extends TestCase
+final class TagLineTest extends KernelTestCase
 {
+    use SerializesBackupLines;
+
     public function testALineWithoutAParentKeyReadsAsARoot(): void
     {
-        $line = TagLine::fromLine(
+        $line = self::lines()->requireLine(
+            TagLine::class,
             ['kind' => 'tag', 'name' => 'Reading', 'color' => null, 'icon' => null, 'position' => 0],
         );
 
@@ -24,7 +28,8 @@ final class TagLineTest extends TestCase
 
     public function testALineNamingAParentCarriesIt(): void
     {
-        $line = TagLine::fromLine(
+        $line = self::lines()->requireLine(
+            TagLine::class,
             [
                 'kind' => 'tag', 'name' => 'Long reads', 'color' => null, 'icon' => null, 'position' => 1,
                 'parent' => 'Reading',
@@ -36,7 +41,8 @@ final class TagLineTest extends TestCase
 
     public function testALineWithoutSwitchesReadsAsIncludedEverywhere(): void
     {
-        $line = TagLine::fromLine(
+        $line = self::lines()->requireLine(
+            TagLine::class,
             ['kind' => 'tag', 'name' => 'Reading', 'color' => null, 'icon' => null, 'position' => 0],
         );
 
@@ -56,7 +62,7 @@ final class TagLineTest extends TestCase
 
     public function testItReadsTheSwitchesTheLineStates(): void
     {
-        $line = TagLine::fromLine([
+        $line = self::lines()->requireLine(TagLine::class, [
             'kind' => 'tag', 'name' => 'Noise', 'color' => null, 'icon' => null, 'position' => 0,
             'includeInAllItems' => false, 'includeInForYou' => true, 'includeInSavedSearches' => false,
             'includeInTrending' => false, 'includeInYourStream' => true,
@@ -80,7 +86,7 @@ final class TagLineTest extends TestCase
             '{"kind":"tag","name":"Noise","color":null,"icon":null,"position":0,"parent":null,'
             . '"includeInAllItems":false,"includeInForYou":true,"includeInSavedSearches":false,'
             . '"includeInTrending":false,"includeInYourStream":true}',
-            TagLine::fromTag($tag)->toBackupLine(),
+            self::lines()->formatLine(TagLine::fromTag($tag)),
         );
     }
 
@@ -97,7 +103,7 @@ final class TagLineTest extends TestCase
             '{"kind":"tag","name":"Long reads","color":"#123456","icon":"flask","position":2,"parent":"Reading",'
             . '"includeInAllItems":true,"includeInForYou":true,"includeInSavedSearches":true,"includeInTrending":true,'
             . '"includeInYourStream":true}',
-            TagLine::fromTag($tag)->toBackupLine(),
+            self::lines()->formatLine(TagLine::fromTag($tag)),
         );
     }
 
@@ -107,13 +113,13 @@ final class TagLineTest extends TestCase
             '{"kind":"tag","name":"Reading","color":null,"icon":null,"position":0,"parent":null,'
             . '"includeInAllItems":true,"includeInForYou":true,"includeInSavedSearches":true,"includeInTrending":true,'
             . '"includeInYourStream":true}',
-            TagLine::fromTag(new Tag(BackupLineRecords::user(), 'Reading'))->toBackupLine(),
+            self::lines()->formatLine(TagLine::fromTag(new Tag(BackupLineRecords::user(), 'Reading'))),
         );
     }
 
     public function testAnOlderLineTakesYourStreamFromForYou(): void
     {
-        $line = TagLine::fromLine([
+        $line = self::lines()->requireLine(TagLine::class, [
             'kind' => 'tag', 'name' => 'Noise', 'color' => null, 'icon' => null, 'position' => 0,
             'includeInForYou' => false,
         ]);
@@ -127,8 +133,8 @@ final class TagLineTest extends TestCase
         $tag->changeInclusions(new InclusionChange(forYou: true, yourStream: false));
 
         /** @var array<string, mixed> $decoded */
-        $decoded = json_decode(TagLine::fromTag($tag)->toBackupLine(), true, flags: \JSON_THROW_ON_ERROR);
-        $line = TagLine::fromLine($decoded);
+        $decoded = json_decode(self::lines()->formatLine(TagLine::fromTag($tag)), true, flags: \JSON_THROW_ON_ERROR);
+        $line = self::lines()->requireLine(TagLine::class, $decoded);
 
         self::assertTrue($line->inclusions->isIncludedIn(InclusionSurface::ForYou));
         self::assertFalse($line->inclusions->isIncludedIn(InclusionSurface::YourStream));

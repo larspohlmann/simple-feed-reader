@@ -5,17 +5,8 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup;
 
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
-use App\Service\Operations\Backup\Dto\AccountLine;
-use App\Service\Operations\Backup\Dto\BackupHeader;
-use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryShareLine;
-use App\Service\Operations\Backup\Dto\EntryStateLine;
-use App\Service\Operations\Backup\Dto\FeedLine;
-use App\Service\Operations\Backup\Dto\FooterLine;
-use App\Service\Operations\Backup\Dto\LabelLine;
-use App\Service\Operations\Backup\Dto\SavedSearchLine;
-use App\Service\Operations\Backup\Dto\SubscriptionLine;
-use App\Service\Operations\Backup\Dto\TagLine;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupLineOrderModel;
 use App\Service\Operations\Backup\Pass\BackupPartGuard;
@@ -44,6 +35,7 @@ final readonly class BackupReader
     ];
 
     public function __construct(
+        private BackupLineSerializer $lines,
         private int $maxInflatedBytes = self::MAX_INFLATED_BYTES,
     ) {
     }
@@ -83,7 +75,7 @@ final readonly class BackupReader
 
             if (BackupSchema::KIND_HEADER === $kind) {
                 $this->assertKnownSchemaVersion($decoded);
-                $header = BackupHeader::fromLine($decoded)->requireCoherent();
+                $header = $this->parseHeader($decoded);
                 $guard = new BackupPartGuard($header);
                 yield $header;
                 continue;
@@ -93,7 +85,7 @@ final readonly class BackupReader
 
             if (BackupSchema::KIND_FOOTER === $kind) {
                 $this->assertAccountSeen($header, $accountSeen);
-                $this->verifyFooter(FooterLine::fromLine($decoded), $counts);
+                $this->verifyFooter($this->parseFooter($decoded), $counts);
                 $footerSeen = true;
                 continue;
             }
@@ -108,7 +100,7 @@ final readonly class BackupReader
                 ++$counts[$kind];
             }
 
-            yield $this->toDto($kind, self::rebound($decoded, $restoringUserId));
+            yield $this->lines->parseLine(self::rebound($decoded, $restoringUserId));
         }
 
         if (!$footerSeen) {
@@ -203,26 +195,22 @@ final readonly class BackupReader
     /**
      * @param array<string, mixed> $decoded
      */
-    private function toDto(string $kind, array $decoded): object
+    private function parseHeader(array $decoded): BackupHeader
     {
-        return match ($kind) {
-            BackupSchema::KIND_ACCOUNT => AccountLine::fromLine($decoded),
-            BackupSchema::KIND_TAG => TagLine::fromLine($decoded),
-            BackupSchema::KIND_LABEL => LabelLine::fromLine($decoded),
-            BackupSchema::KIND_SAVED_SEARCH => SavedSearchLine::fromLine($decoded),
-            BackupSchema::KIND_FEED => FeedLine::fromLine($decoded),
-            BackupSchema::KIND_SUBSCRIPTION => SubscriptionLine::fromLine($decoded),
-            BackupSchema::KIND_ENTRY => EntryLine::fromLine($decoded),
-            BackupSchema::KIND_ENTRY_STATE => EntryStateLine::fromLine($decoded),
-            BackupSchema::KIND_ENTRY_SHARE => EntryShareLine::fromLine($decoded),
-            default => throw new \LogicException(sprintf('BackupLineOrderModel admitted unknown kind "%s".', $kind)),
-        };
+        return $this->lines->requireLine(BackupHeader::class, $decoded)->requireCoherent();
     }
 
     /**
-     * Checked from the raw line before BackupHeader::fromLine parses the
-     * version-3-only fields, so a real version-2 file reports its version
-     * rather than a missing "backupId".
+     * @param array<string, mixed> $decoded
+     */
+    private function parseFooter(array $decoded): FooterLine
+    {
+        return $this->lines->requireLine(FooterLine::class, $decoded);
+    }
+
+    /**
+     * Checked from the raw line before the header is parsed, so a real version-2 file
+     * reports its version rather than a missing "backupId".
      *
      * @param array<string, mixed> $decoded
      */

@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Backup\Dto;
+namespace App\Tests\Service\Operations\Backup;
 
+use App\Entity\Entry;
 use App\Entity\EntryChapters;
 use App\Entity\EntryMedium;
 use App\Entity\EntryOrigin;
@@ -14,15 +15,19 @@ use App\Entity\QuotedPostReference;
 use App\Entity\SharedLink;
 use App\Enum\FeedLanguage;
 use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
-use App\Service\Operations\Backup\Dto\EntryLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
+use App\Service\Operations\Backup\EntryLineNormalizer;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\EntryCompanionsModel;
 use App\Tests\Support\BackupLineRecords;
+use App\Tests\Support\SerializesBackupLines;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class EntryLineTest extends TestCase
+final class EntryLineNormalizerTest extends KernelTestCase
 {
+    use SerializesBackupLines;
+
     /** @return array<string, mixed> */
     private function baseLine(): array
     {
@@ -35,9 +40,41 @@ final class EntryLineTest extends TestCase
         ];
     }
 
+    /** @param array<string, mixed> $line */
+    private static function parseEntry(array $line): EntryLine
+    {
+        return self::lines()->requireLine(EntryLine::class, ['kind' => 'entry'] + $line);
+    }
+
+    public function testAnEntryLineReachesItsNormalizer(): void
+    {
+        $line = self::parseEntry(['url' => 'https://f/one?id=2&utm_source=rss'] + $this->baseLine());
+
+        self::assertSame('https://f/one?id=2', $line->url);
+    }
+
+    public function testItNormalizesNothingButAnEntryLine(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        new EntryLineNormalizer()->normalize(new \stdClass());
+    }
+
+    public function testItDenormalizesNothingButAnArray(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        new EntryLineNormalizer()->denormalize('entry', EntryLine::class);
+    }
+
+    private static function formatEntry(Entry $entry, EntryCompanionsModel $companions): string
+    {
+        return self::lines()->formatLine(EntryLine::fromEntry($entry, 'https://one.example/rss', $companions));
+    }
+
     public function testReadsMediaAndAttachments(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + [
+        $line = self::parseEntry($this->baseLine() + [
             'media' => [['url' => 'https://i/lead.jpg', 'kind' => 'image', 'width' => 800]],
             'attachments' => [['url' => 'https://cdn/ep.mp3', 'mimeType' => 'audio/mpeg']],
         ]);
@@ -48,19 +85,19 @@ final class EntryLineTest extends TestCase
 
     public function testARestoredUrlLosesItsTrackers(): void
     {
-        $line = EntryLine::fromLine(['url' => 'https://f/one?id=2&utm_source=rss#xtor=RSS-1'] + $this->baseLine());
+        $line = self::parseEntry(['url' => 'https://f/one?id=2&utm_source=rss#xtor=RSS-1'] + $this->baseLine());
 
         self::assertSame('https://f/one?id=2', $line->url);
     }
 
     public function testARestoredEntryWithoutUrlKeepsNone(): void
     {
-        self::assertNull(EntryLine::fromLine(['url' => null] + $this->baseLine())->url);
+        self::assertNull(self::parseEntry(['url' => null] + $this->baseLine())->url);
     }
 
     public function testDefaultsToEmptyWhenAnOlderFileOmitsTheKeys(): void
     {
-        $line = EntryLine::fromLine($this->baseLine());
+        $line = self::parseEntry($this->baseLine());
 
         self::assertSame([], $line->media);
         self::assertSame([], $line->attachments);
@@ -68,14 +105,14 @@ final class EntryLineTest extends TestCase
 
     public function testAChaptersFileUrlIsKeptForAnEpisodeWithoutChapters(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['chaptersUrl' => 'https://cdn.example/ch.json']);
+        $line = self::parseEntry($this->baseLine() + ['chaptersUrl' => 'https://cdn.example/ch.json']);
 
         self::assertSame('https://cdn.example/ch.json', $line->chaptersUrl);
     }
 
     public function testAChaptersFileUrlIsDroppedOnceTheEpisodeHasChapters(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + [
+        $line = self::parseEntry($this->baseLine() + [
             'chapters' => [['startSeconds' => 0, 'title' => 'Intro']],
             'chaptersUrl' => 'https://cdn.example/ch.json',
         ]);
@@ -95,7 +132,7 @@ final class EntryLineTest extends TestCase
     #[DataProvider('unusableChaptersUrls')]
     public function testAnUnusableChaptersFileUrlIsDropped(string $url): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['chaptersUrl' => $url]);
+        $line = self::parseEntry($this->baseLine() + ['chaptersUrl' => $url]);
 
         self::assertNull($line->chaptersUrl);
     }
@@ -105,12 +142,12 @@ final class EntryLineTest extends TestCase
         $prefix = 'https://cdn.example/';
         $url = $prefix . str_repeat('a', EntryChapters::URL_MAX_LENGTH - \strlen($prefix));
 
-        self::assertSame($url, EntryLine::fromLine($this->baseLine() + ['chaptersUrl' => $url])->chaptersUrl);
+        self::assertSame($url, self::parseEntry($this->baseLine() + ['chaptersUrl' => $url])->chaptersUrl);
     }
 
     public function testReadsTheOriginOfASavedCopy(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['origin' => [
+        $line = self::parseEntry($this->baseLine() + ['origin' => [
             'title' => 'Heise',
             'faviconUrl' => 'https://heise.example/favicon.ico',
         ]]);
@@ -120,7 +157,7 @@ final class EntryLineTest extends TestCase
 
     public function testAnOriginFaviconThatIsNotHttpIsDropped(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['origin' => [
+        $line = self::parseEntry($this->baseLine() + ['origin' => [
             'title' => 'Heise',
             'faviconUrl' => 'javascript:alert(1)',
         ]]);
@@ -128,9 +165,39 @@ final class EntryLineTest extends TestCase
         self::assertEquals(new EntryOrigin('Heise', null), $line->origin);
     }
 
+    public function testAnOriginTitleIsClippedByCharactersNotBytes(): void
+    {
+        $line = self::parseEntry($this->baseLine() + ['origin' => [
+            'title' => str_repeat('é', 600),
+            'faviconUrl' => null,
+        ]]);
+
+        self::assertSame(str_repeat('é', 512), $line->origin?->title);
+    }
+
+    public function testItNormalizesLinkCardsAndCategoriesToPlainArrays(): void
+    {
+        $line = EntryLine::fromEntry(BackupLineRecords::entry(), 'https://one.example/rss', new EntryCompanionsModel(
+            [new LinkCardContent('https://card.example/x', 'Card', null, null, 'card.example')],
+            null,
+            [new ParsedCategoryModel('Tech', 'https://x.example/tax')],
+        ));
+
+        $normalized = new EntryLineNormalizer()->normalize($line);
+
+        self::assertSame([[
+            'url' => 'https://card.example/x',
+            'title' => 'Card',
+            'description' => null,
+            'imageUrl' => null,
+            'siteName' => 'card.example',
+        ]], $normalized['linkCards']);
+        self::assertSame([['label' => 'Tech', 'scheme' => 'https://x.example/tax']], $normalized['categories']);
+    }
+
     public function testAnOriginTitleOverTheColumnIsClipped(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['origin' => [
+        $line = self::parseEntry($this->baseLine() + ['origin' => [
             'title' => str_repeat('t', 600),
             'faviconUrl' => null,
         ]]);
@@ -140,27 +207,27 @@ final class EntryLineTest extends TestCase
 
     public function testAMissingOrNullOriginReadsAsNone(): void
     {
-        self::assertNull(EntryLine::fromLine($this->baseLine())->origin);
-        self::assertNull(EntryLine::fromLine($this->baseLine() + ['origin' => null])->origin);
+        self::assertNull(self::parseEntry($this->baseLine())->origin);
+        self::assertNull(self::parseEntry($this->baseLine() + ['origin' => null])->origin);
     }
 
     public function testAnOriginThatIsNotAnObjectIsRefused(): void
     {
         $this->expectException(InvalidBackupException::class);
 
-        EntryLine::fromLine($this->baseLine() + ['origin' => 'Heise']);
+        self::parseEntry($this->baseLine() + ['origin' => 'Heise']);
     }
 
     public function testAnOlderFilesShareUrlIsIgnored(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['shareKind' => 'link', 'shareUrl' => 'https://f/one']);
+        $line = self::parseEntry($this->baseLine() + ['shareKind' => 'link', 'shareUrl' => 'https://f/one']);
 
         self::assertSame('link', $line->shareKind);
     }
 
     public function testReadsTheLinkCardsAndDropsOnesNoCardMayHold(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['linkCards' => [
+        $line = self::parseEntry($this->baseLine() + ['linkCards' => [
             [
                 'url' => 'https://example.com/a',
                 'title' => 'A',
@@ -184,8 +251,7 @@ final class EntryLineTest extends TestCase
             new ParsedCategoryModel('Sponsored', null),
             new ParsedCategoryModel('Tech', 'https://x.example/tax'),
         ]);
-        $json = EntryLine::fromEntry(BackupLineRecords::entry(), 'https://one.example/rss', $companions)
-            ->toBackupLine();
+        $json = self::formatEntry(BackupLineRecords::entry(), $companions);
 
         /** @var array<string, mixed> $decoded */
         $decoded = json_decode($json, true, flags: \JSON_THROW_ON_ERROR);
@@ -194,25 +260,24 @@ final class EntryLineTest extends TestCase
             [['label' => 'Sponsored', 'scheme' => null], ['label' => 'Tech', 'scheme' => 'https://x.example/tax']],
             $decoded['categories'],
         );
-        self::assertEquals($companions->categories, EntryLine::fromLine($decoded)->categories);
+        self::assertEquals($companions->categories, self::parseEntry($decoded)->categories);
     }
 
     public function testALineWithoutCategoriesParsesToNone(): void
     {
-        self::assertSame([], EntryLine::fromLine($this->baseLine())->categories);
+        self::assertSame([], self::parseEntry($this->baseLine())->categories);
     }
 
     public function testAnEntryWithoutCategoriesWritesAnEmptyList(): void
     {
-        $json = EntryLine::fromEntry(BackupLineRecords::entry(), 'https://one.example/rss', new EntryCompanionsModel())
-            ->toBackupLine();
+        $json = self::formatEntry(BackupLineRecords::entry(), new EntryCompanionsModel());
 
         self::assertStringContainsString('"categories":[]', $json);
     }
 
     public function testCategoriesSkipMalformedItems(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['categories' => [
+        $line = self::parseEntry($this->baseLine() + ['categories' => [
             'x', ['scheme' => 's'], ['label' => 5], ['label' => '  '], ['label' => 'Ok', 'scheme' => 7],
         ]]);
 
@@ -221,28 +286,28 @@ final class EntryLineTest extends TestCase
 
     public function testCategoriesThatAreNotAListReadAsNone(): void
     {
-        self::assertSame([], EntryLine::fromLine($this->baseLine() + ['categories' => 'x'])->categories);
+        self::assertSame([], self::parseEntry($this->baseLine() + ['categories' => 'x'])->categories);
         self::assertSame(
             [],
-            EntryLine::fromLine($this->baseLine() + ['categories' => ['label' => 'Ok', 'scheme' => null]])->categories,
+            self::parseEntry($this->baseLine() + ['categories' => ['label' => 'Ok', 'scheme' => null]])->categories,
         );
     }
 
     public function testAnOlderFileWithoutLinkCardsReadsAsNone(): void
     {
-        self::assertSame([], EntryLine::fromLine($this->baseLine())->linkCards);
+        self::assertSame([], self::parseEntry($this->baseLine())->linkCards);
     }
 
     public function testReadsWhetherTheTitleWasDerived(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['titleDerived' => true]);
+        $line = self::parseEntry($this->baseLine() + ['titleDerived' => true]);
 
         self::assertTrue($line->titleDerived);
     }
 
     public function testAnOlderFileWithoutTitleDerivedReadsAsNotDerived(): void
     {
-        self::assertFalse(EntryLine::fromLine($this->baseLine())->titleDerived);
+        self::assertFalse(self::parseEntry($this->baseLine())->titleDerived);
     }
 
     public function testAConstructedLineIsNotDerivedUnlessSaid(): void
@@ -271,20 +336,20 @@ final class EntryLineTest extends TestCase
 
     public function testReadsTheLanguageTheTextIsIn(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['language' => 'es']);
+        $line = self::parseEntry($this->baseLine() + ['language' => 'es']);
 
         self::assertSame(FeedLanguage::Spanish, $line->language);
     }
 
     public function testALanguageOutsideTheFourOrMissingReadsAsNone(): void
     {
-        self::assertNull(EntryLine::fromLine($this->baseLine() + ['language' => 'it'])->language);
-        self::assertNull(EntryLine::fromLine($this->baseLine())->language);
+        self::assertNull(self::parseEntry($this->baseLine() + ['language' => 'it'])->language);
+        self::assertNull(self::parseEntry($this->baseLine())->language);
     }
 
     public function testReadsTheImageRenditions(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + [
+        $line = self::parseEntry($this->baseLine() + [
             'imageRenditions' => [['url' => 'https://i/lead-600.jpg', 'width' => 600]],
         ]);
 
@@ -293,12 +358,12 @@ final class EntryLineTest extends TestCase
 
     public function testAnOlderFileWithoutImageRenditionsReadsAsNone(): void
     {
-        self::assertSame([], EntryLine::fromLine($this->baseLine())->imageRenditions);
+        self::assertSame([], self::parseEntry($this->baseLine())->imageRenditions);
     }
 
     public function testReadsTheAuthorsProfileAndPicture(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + [
+        $line = self::parseEntry($this->baseLine() + [
             'authorUrl' => 'https://www.youtube.com/channel/UC1',
             'authorAvatarUrl' => 'https://cdn.example/a.jpg',
         ]);
@@ -309,7 +374,7 @@ final class EntryLineTest extends TestCase
 
     public function testAnOlderFileWithoutTheAuthorsProfileReadsAsNone(): void
     {
-        $line = EntryLine::fromLine($this->baseLine());
+        $line = self::parseEntry($this->baseLine());
 
         self::assertNull($line->authorUrl);
         self::assertNull($line->authorAvatarUrl);
@@ -317,7 +382,7 @@ final class EntryLineTest extends TestCase
 
     public function testAnAuthorUrlNoEntryMayHoldIsDropped(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + [
+        $line = self::parseEntry($this->baseLine() + [
             'authorUrl' => 'javascript:alert(1)',
             'authorAvatarUrl' => 'https://cdn.example/' . str_repeat('a', 2029),
         ]);
@@ -350,7 +415,7 @@ final class EntryLineTest extends TestCase
 
     public function testReadsTheQuotedPost(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['shareKind' => 'quote', 'quote' => self::quoteFields()]);
+        $line = self::parseEntry($this->baseLine() + ['shareKind' => 'quote', 'quote' => self::quoteFields()]);
 
         self::assertEquals(
             new QuotedPostContent(
@@ -380,7 +445,7 @@ final class EntryLineTest extends TestCase
         $fields = self::quoteFields();
         unset($fields['linkCard']);
 
-        $line = EntryLine::fromLine($this->baseLine() + ['shareKind' => 'quote', 'quote' => $fields]);
+        $line = self::parseEntry($this->baseLine() + ['shareKind' => 'quote', 'quote' => $fields]);
 
         self::assertNotNull($line->quote);
         self::assertNull($line->quote->linkCard);
@@ -391,7 +456,7 @@ final class EntryLineTest extends TestCase
         $fields = self::quoteFields();
         $fields['linkCard'] = ['url' => 'javascript:alert(1)', 'title' => 'x', 'siteName' => 'x'];
 
-        $line = EntryLine::fromLine($this->baseLine() + ['shareKind' => 'quote', 'quote' => $fields]);
+        $line = self::parseEntry($this->baseLine() + ['shareKind' => 'quote', 'quote' => $fields]);
 
         self::assertNotNull($line->quote);
         self::assertNull($line->quote->linkCard);
@@ -399,7 +464,7 @@ final class EntryLineTest extends TestCase
 
     public function testAnOlderFileWithoutAQuoteReadsAsNone(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['shareKind' => 'link']);
+        $line = self::parseEntry($this->baseLine() + ['shareKind' => 'link']);
 
         self::assertNull($line->quote);
         self::assertSame('link', $line->shareKind);
@@ -407,7 +472,7 @@ final class EntryLineTest extends TestCase
 
     public function testAQuoteShareWithoutAQuoteRestoresAsALink(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['shareKind' => 'quote']);
+        $line = self::parseEntry($this->baseLine() + ['shareKind' => 'quote']);
 
         self::assertNull($line->quote);
         self::assertSame('link', $line->shareKind);
@@ -415,7 +480,7 @@ final class EntryLineTest extends TestCase
 
     public function testAQuoteUnderANonQuoteShareKindIsDropped(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + ['shareKind' => 'link', 'quote' => self::quoteFields()]);
+        $line = self::parseEntry($this->baseLine() + ['shareKind' => 'link', 'quote' => self::quoteFields()]);
 
         self::assertNull($line->quote);
         self::assertSame('link', $line->shareKind);
@@ -423,7 +488,7 @@ final class EntryLineTest extends TestCase
 
     public function testAHostileQuoteIsDroppedAndTheShareBecomesALink(): void
     {
-        $line = EntryLine::fromLine($this->baseLine() + [
+        $line = self::parseEntry($this->baseLine() + [
             'shareKind' => 'quote',
             'quote' => ['url' => 'javascript:alert(1)'] + self::quoteFields(),
         ]);
@@ -441,7 +506,7 @@ final class EntryLineTest extends TestCase
             ['kind' => 'image'],
         ];
 
-        $line = EntryLine::fromLine($this->baseLine() + ['shareKind' => 'quote', 'quote' => $fields]);
+        $line = self::parseEntry($this->baseLine() + ['shareKind' => 'quote', 'quote' => $fields]);
 
         self::assertEquals([new EntryMedium('https://cdn.example/clip.mp4', 'video')], $line->quote?->media);
     }
@@ -450,7 +515,7 @@ final class EntryLineTest extends TestCase
     {
         $fields = ['postedAt' => null, 'nestedQuote' => null, 'media' => []] + self::quoteFields();
 
-        $line = EntryLine::fromLine($this->baseLine() + ['shareKind' => 'quote', 'quote' => $fields]);
+        $line = self::parseEntry($this->baseLine() + ['shareKind' => 'quote', 'quote' => $fields]);
 
         self::assertNull($line->quote?->postedAt);
         self::assertNull($line->quote?->nestedQuote);
@@ -481,7 +546,7 @@ final class EntryLineTest extends TestCase
                 . '"effectiveDate":"2026-08-03T00:00:00+00:00"}',
                 $entry->getGuidHash(),
             ),
-            EntryLine::fromEntry($entry, 'https://one.example/rss', $companions)->toBackupLine(),
+            self::formatEntry($entry, $companions),
         );
     }
 
@@ -503,7 +568,7 @@ final class EntryLineTest extends TestCase
             '"shareKind":"quote","quote":{"url":"https://bsky.app/profile/q/post/3k","authorName":"Q",'
             . '"authorHandle":"q","authorAvatarUrl":null,"postedAt":"2026-08-01T00:00:00+00:00","text":"hi",'
             . '"media":[],"nestedQuote":{"url":"https://bsky.app/profile/n/post/1","handle":"n"},"linkCard":null}',
-            EntryLine::fromEntry($entry, 'https://one.example/rss', new EntryCompanionsModel())->toBackupLine(),
+            self::formatEntry($entry, new EntryCompanionsModel()),
         );
     }
 
@@ -516,7 +581,7 @@ final class EntryLineTest extends TestCase
         );
 
         $line = json_decode(
-            EntryLine::fromEntry($entry, 'https://one.example/rss', new EntryCompanionsModel())->toBackupLine(),
+            self::formatEntry($entry, new EntryCompanionsModel()),
             true,
             flags: \JSON_THROW_ON_ERROR,
         );
@@ -548,12 +613,12 @@ final class EntryLineTest extends TestCase
             . '"authorHandle":"q","authorAvatarUrl":null,"postedAt":null,"text":"hi","media":[],"nestedQuote":null,'
             . '"linkCard":{"url":"https://n.example/s","title":"Story","description":"D",'
             . '"imageUrl":"https://n.example/s.jpg","siteName":"n.example"}},',
-            EntryLine::fromEntry($entry, 'https://one.example/rss', $companions)->toBackupLine(),
+            self::formatEntry($entry, $companions),
         );
         self::assertStringContainsString(
             '"linkCards":[{"url":"https://card.example/x","title":"Card","description":null,"imageUrl":null,'
             . '"siteName":"card.example"}],',
-            EntryLine::fromEntry($entry, 'https://one.example/rss', $companions)->toBackupLine(),
+            self::formatEntry($entry, $companions),
         );
     }
 }
