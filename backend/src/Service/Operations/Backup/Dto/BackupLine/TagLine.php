@@ -6,6 +6,7 @@ namespace App\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\InclusionSwitches;
 use App\Entity\Tag;
+use App\Service\Operations\Backup\Support\InclusionSwitchWire;
 
 /**
  * One of the account's tags.
@@ -32,5 +33,15 @@ final readonly class TagLine implements BackupLineInterface
             parent: $tag->getParent()?->getName(),
             inclusions: $tag->getInclusions(),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $decoded
+     *
+     * @return array<string, mixed>
+     */
+    public static function resolveWire(array $decoded): array
+    {
+        return InclusionSwitchWire::fold($decoded);
     }
 }

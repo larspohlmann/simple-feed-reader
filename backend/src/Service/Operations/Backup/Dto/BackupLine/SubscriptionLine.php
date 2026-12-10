@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\InclusionSwitches;
+use App\Service\Operations\Backup\Support\InclusionSwitchWire;
 use App\Service\Social\Social\Model\ExportedSubscriptionModel;
 
 /**
@@ -39,5 +40,15 @@ final readonly class SubscriptionLine implements BackupLineInterface
             tags: array_map(SubscriptionTagReference::fromSubscriptionTag(...), $subscription->getSubscriptionTags()),
             inclusions: $subscription->getInclusions(),
         );
+    }
+
+    /**
+     * @param array<string, mixed> $decoded
+     *
+     * @return array<string, mixed>
+     */
+    public static function resolveWire(array $decoded): array
+    {
+        return InclusionSwitchWire::fold($decoded);
     }
 }

@@ -366,12 +366,50 @@ final class BackupLineSerializerTest extends KernelTestCase
         self::assertNull($line->language);
     }
 
-    public function testANonStringFeedLanguageReadsAsNull(): void
+    #[DataProvider('nonStringLanguages')]
+    public function testANonStringLanguageOnALanguageCarryingFormatIsRefused(mixed $language): void
     {
-        $line = self::lines()->parseLine(['language' => 5] + self::feedLine('https://example.com/rss', 'rss'));
+        $this->expectExceptionObject(new InvalidBackupException('Field "language" is not a string.'));
+
+        self::lines()->parseLine(['language' => $language] + self::feedLine('https://example.com/rss', 'rss'));
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function nonStringLanguages(): iterable
+    {
+        yield 'an integer' => [5];
+        yield 'a list' => [['x']];
+        yield 'a boolean' => [true];
+        yield 'a float' => [1.5];
+    }
+
+    public function testAnEmptyLanguageStringOnALanguageCarryingFormatReadsAsNull(): void
+    {
+        $line = self::lines()->parseLine(['language' => ''] + self::feedLine('https://example.com/rss', 'rss'));
 
         self::assertInstanceOf(FeedLine::class, $line);
         self::assertNull($line->language);
+    }
+
+    #[DataProvider('nonStringLanguages')]
+    public function testAnyLanguageOnAFormatThatCarriesNoneReadsAsNull(mixed $language): void
+    {
+        $line = self::lines()->parseLine(['language' => $language] + self::feedLine('saved:4', SourceFormat::SAVED));
+
+        self::assertInstanceOf(FeedLine::class, $line);
+        self::assertNull($line->language);
+    }
+
+    public function testANonStringNullableFieldNamesTheStringType(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException('Field "title" is missing or not a string.'));
+
+        self::lines()->parseLine(['title' => 5] + self::feedLine('https://example.com/rss', 'rss'));
+    }
+
+    public function testAnEntryStateWithNullLabelsReadsEmpty(): void
+    {
+        self::assertSame([], self::parseEntryState(['labels' => null])->labels);
     }
 
     public function testAFeedLineWithoutALanguageReadsNone(): void

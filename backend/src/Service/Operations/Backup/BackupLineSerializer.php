@@ -7,11 +7,14 @@ namespace App\Service\Operations\Backup;
 use App\Entity\InclusionSwitches;
 use App\Enum\InclusionSurface;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupLineInterface;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Dto\RestoreGate\RestoreGateInterface;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Support\BackupLineFormat;
+use App\Service\Operations\Backup\Support\InclusionSwitchWire;
 use App\Service\Operations\Backup\Support\LineField;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
@@ -54,8 +57,10 @@ final readonly class BackupLineSerializer
     public function formatLine(BackupLineInterface $line): string
     {
         $fields = self::requireObjectFields($this->serializer->normalize($line, null, self::WRITE_CONTEXT));
-        if ($line instanceof TagLine || $line instanceof SubscriptionLine) {
-            $fields = self::flattenSwitches($fields, $line->inclusions);
+        foreach (get_object_vars($line) as $value) {
+            if ($value instanceof InclusionSwitches) {
+                $fields = self::flattenSwitches($fields, $value);
+            }
         }
 
         return BackupLineFormat::encode(self::putKindFirst($fields));
@@ -69,12 +74,26 @@ final readonly class BackupLineSerializer
     public function parseLine(array $decoded): BackupLineInterface
     {
         $class = $this->requireClassFor(LineField::string($decoded, 'kind'));
-        if (TagLine::class === $class || SubscriptionLine::class === $class) {
-            $decoded = self::foldSwitches($decoded);
-        }
-        $line = $this->denormalizeLine($decoded, $class);
+        $line = $this->denormalizeLine(self::resolveWire($class, $decoded), $class);
 
         return $line instanceof RestoreGateInterface ? $line->requireRestorable() : $line;
+    }
+
+    /**
+     * @param class-string<BackupLineInterface> $class
+     * @param array<string, mixed>              $decoded
+     *
+     * @return array<string, mixed>
+     */
+    private static function resolveWire(string $class, array $decoded): array
+    {
+        return match ($class) {
+            TagLine::class => TagLine::resolveWire($decoded),
+            SubscriptionLine::class => SubscriptionLine::resolveWire($decoded),
+            FeedLine::class => FeedLine::resolveWire($decoded),
+            EntryStateLine::class => EntryStateLine::resolveWire($decoded),
+            default => $decoded,
+        };
     }
 
     /**
@@ -92,40 +111,11 @@ final readonly class BackupLineSerializer
             }
 
             foreach (InclusionSurface::cases() as $surface) {
-                $flattened[self::buildSwitchKey($surface)] = $switches->isIncludedIn($surface);
+                $flattened[InclusionSwitchWire::buildKey($surface)] = $switches->isIncludedIn($surface);
             }
         }
 
         return $flattened;
-    }
-
-    /**
-     * @param array<string, mixed> $decoded
-     *
-     * @return array<string, mixed>
-     */
-    private static function foldSwitches(array $decoded): array
-    {
-        $switches = [];
-        foreach (InclusionSurface::cases() as $surface) {
-            $wireKey = self::buildSwitchKey($surface);
-            $fallback = InclusionSurface::YourStream === $surface ? $switches['forYou'] : true;
-            $value = \array_key_exists($wireKey, $decoded) ? $decoded[$wireKey] : $fallback;
-            if (!\is_bool($value)) {
-                throw new InvalidBackupException(sprintf('Field "%s" is missing or not a boolean.', $wireKey));
-            }
-            $switches[$surface->switchField()] = $value;
-            unset($decoded[$wireKey]);
-        }
-
-        $decoded['inclusions'] = $switches;
-
-        return $decoded;
-    }
-
-    private static function buildSwitchKey(InclusionSurface $surface): string
-    {
-        return 'includeIn' . ucfirst($surface->switchField());
     }
 
     /**
@@ -217,9 +207,10 @@ final readonly class BackupLineSerializer
      */
     private static function buildValueRefusal(NotNormalizableValueException $exception): InvalidBackupException
     {
-        $expectedTypes = array_map(strval(...), $exception->getExpectedTypes() ?? []);
+        $allTypes = array_map(strval(...), $exception->getExpectedTypes() ?? []);
+        $expectedTypes = array_values(array_diff($allTypes, ['null']));
         $field = $exception->getPath() ?? '?';
-        if (\in_array($exception->getCurrentType(), $expectedTypes, true)) {
+        if (\in_array($exception->getCurrentType(), $allTypes, true)) {
             return new InvalidBackupException(sprintf('Field "%s" is not a valid date.', $field));
         }
 

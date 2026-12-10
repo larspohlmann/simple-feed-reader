@@ -7,6 +7,7 @@ namespace App\Service\Operations\Backup\Dto\BackupLine;
 use App\Enum\FeedLanguage;
 use App\Enum\SourceFormat;
 use App\Service\Operations\Backup\Dto\RestoreGate\RestoreGateInterface;
+use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Support\PrivateFeedRefusal;
 use App\Service\Operations\Backup\Support\SavedFeedRefusal;
 use App\Service\Social\Social\Model\ExportedSubscriptionModel;
@@ -50,6 +51,24 @@ final readonly class FeedLine implements BackupLineInterface, RestoreGateInterfa
         PrivateFeedRefusal::throwIfPrivateFeed($this->url, $this->sourceFormat);
         SavedFeedRefusal::throwIfMixedFeed($this->url, $this->sourceFormat);
 
-        return SourceFormat::carriesFeedLanguage($this->sourceFormat) ? $this : clone($this, ['language' => null]);
+        return $this;
+    }
+
+    /**
+     * @param array<string, mixed> $decoded
+     *
+     * @return array<string, mixed>
+     */
+    public static function resolveWire(array $decoded): array
+    {
+        $sourceFormat = $decoded['sourceFormat'] ?? null;
+        if (!\is_string($sourceFormat) || !SourceFormat::carriesFeedLanguage($sourceFormat)) {
+            return [...$decoded, 'language' => null];
+        }
+        if (!\is_string($decoded['language'] ?? null) && null !== ($decoded['language'] ?? null)) {
+            throw new InvalidBackupException('Field "language" is not a string.');
+        }
+
+        return $decoded;
     }
 }

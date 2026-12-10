@@ -58,4 +58,18 @@ final readonly class EntryStateLine implements BackupLineInterface, RestoreGateI
             static fn (string $name): bool => '' !== $name && mb_strlen($name) <= Label::NAME_MAX_LENGTH,
         ))]);
     }
+
+    /**
+     * @param array<string, mixed> $decoded
+     *
+     * @return array<string, mixed>
+     */
+    public static function resolveWire(array $decoded): array
+    {
+        if (null === ($decoded['labels'] ?? null)) {
+            unset($decoded['labels']);
+        }
+
+        return $decoded;
+    }
 }
