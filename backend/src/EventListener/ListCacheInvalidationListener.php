@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace App\EventListener;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Service\Foundation\Process\EarlyResponse\EarlyResponseInterface;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
+use App\Service\Library\ListCache\DeclaredWrites;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\ListCache\ReaderWrites;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
@@ -21,20 +25,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 
 final readonly class ListCacheInvalidationListener
 {
-    public const array NEUTRAL_ROUTES = [
-        // Answers the per-user state of listed rows; it writes nothing.
-        'api_entries_states',
-        // Records a browser error report in the log; no list row reads it.
-        'api_client_errors',
-        // Writes shared content, not the caller's state; the content-change flag rebuilds the page within a minute.
-        'api_entries_complete',
-        // The account is gone; ListCacheAccountRemovalListener forgets the reader when the entity is removed.
-        'api_me_delete',
-    ];
-
     public const string WRITING_USER_ID = '_list_cache_writing_user_id';
-
-    private const array SERVICE_RECORDED_ROUTES = ['api_entries_state'];
 
     private const string REBUILD_AFTER_RESPONSE = '_list_cache_rebuild_after_response';
 
@@ -43,6 +34,7 @@ final readonly class ListCacheInvalidationListener
 
     public function __construct(
         private ReaderWrites $readerWrites,
+        private DeclaredWrites $declaredWrites,
         private TokenStorageInterface $tokens,
         private EarlyResponseInterface $earlyResponse,
     ) {
@@ -51,8 +43,12 @@ final readonly class ListCacheInvalidationListener
     #[AsEventListener(event: KernelEvents::REQUEST)]
     public function onRequest(RequestEvent $event): void
     {
+        if (!$event->isMainRequest()) {
+            return;
+        }
+        $this->declaredWrites->reset();
         $request = $event->getRequest();
-        if (!$event->isMainRequest() || !self::isApiWrite($request)) {
+        if (!self::isApiWrite($request)) {
             return;
         }
 
@@ -63,23 +59,38 @@ final readonly class ListCacheInvalidationListener
         }
     }
 
+    #[AsEventListener(event: KernelEvents::CONTROLLER)]
+    public function onController(ControllerEvent $event): void
+    {
+        $request = $event->getRequest();
+        $isWriting = $event->isMainRequest()
+            && self::isApiWrite($request)
+            && \is_int($request->attributes->get(self::WRITING_USER_ID));
+        $declaration = $isWriting ? ($event->getAttributes(ListCacheEffect::class)[0] ?? null) : null;
+        if ($declaration !== null) {
+            $this->declaredWrites->recordDeclaredEffect($declaration->effect);
+        }
+    }
+
     #[AsEventListener(event: KernelEvents::RESPONSE)]
     public function onResponse(ResponseEvent $event): void
     {
         $request = $event->getRequest();
         $userId = $request->attributes->get(self::WRITING_USER_ID);
-        $route = $request->attributes->getString('_route');
-        $isHandled = $event->isMainRequest()
-            && $event->getResponse()->isSuccessful()
-            && \is_int($userId)
-            && !\in_array($route, [...self::NEUTRAL_ROUTES, ...self::SERVICE_RECORDED_ROUTES], true);
-        if (!$isHandled) {
+        if (!$event->isMainRequest() || !\is_int($userId)) {
+            return;
+        }
+        $effect = $this->declaredWrites->findDeclaredEffect();
+        $this->declaredWrites->forgetDeclaredEffect();
+        if (!$event->getResponse()->isSuccessful()) {
             return;
         }
 
-        match ($route) {
-            'api_refresh' => $this->settleRefreshSlice($userId, $request, $event->getResponse()),
-            default => $this->recordOwnWrite($userId, $route, $event),
+        match ($effect) {
+            ListCacheWriteEffect::None, ListCacheWriteEffect::RecordedByService => null,
+            ListCacheWriteEffect::ReadState => $this->recordBatchMarkRead($userId, $request),
+            ListCacheWriteEffect::Refresh => $this->settleRefreshSlice($userId, $request, $event->getResponse()),
+            ListCacheWriteEffect::ReaderWide, null => $this->readerWrites->recordReaderWide($userId),
         };
     }
 
@@ -115,12 +126,9 @@ final readonly class ListCacheInvalidationListener
         $this->readerWrites->deferRebuild($userId);
     }
 
-    private function recordOwnWrite(int $userId, string $route, ResponseEvent $event): void
+    private function recordBatchMarkRead(int $userId, Request $request): void
     {
-        $states = match ($route) {
-            'api_entries_mark_read_batch' => self::parseBatchMarkRead($event->getRequest()),
-            default => null,
-        };
+        $states = self::parseBatchMarkRead($request);
         if ($states === null) {
             $this->readerWrites->recordReaderWide($userId);
 

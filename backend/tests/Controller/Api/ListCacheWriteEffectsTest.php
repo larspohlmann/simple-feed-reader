@@ -7,10 +7,16 @@ namespace App\Tests\Controller\Api;
 use App\Entity\Entry;
 use App\Entity\EntryMarks;
 use App\Entity\InstanceSettingsUpdate;
+use App\Entity\Label;
+use App\Entity\MutedEntry;
+use App\Entity\MutedTerm;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Entity\YourStreamEntry;
 use App\Enum\DebugAudience;
+use App\Enum\EntryView;
 use App\Enum\ListCacheStore;
+use App\Enum\MutedTermKind;
 use App\Enum\UserChangeKind;
 use App\Http\EntryListPageJson;
 use App\Repository\EntryQuery;
@@ -21,6 +27,7 @@ use App\Tests\Support\LemmyPostCopies;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\SavedPostFixtures;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -92,6 +99,126 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         self::assertContains(UserChangeKind::ReaderWide, $this->collectRecordedKinds($reader->requireId()));
         self::assertSame('database-cached', $client->getResponse()->headers->get('X-List-Source'));
         self::assertNull($this->findIsHidden($page, $saved));
+    }
+
+    public function testYourStreamMarkReadServesTheUnreadPagePatched(): void
+    {
+        $client = self::createClient();
+        $reader = $this->signIn($client, 'your-stream-patch@example.com');
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+        $subscription = $fixtures->subscribe($reader, 'https://example.com/your-stream-patch.xml');
+        $match = $fixtures->persistPost($subscription, 'stream-match', '2026-11-27T08:00:00Z');
+        $other = $fixtures->persistPost($subscription, 'stream-other', '2026-11-27T07:00:00Z');
+        $this->entityManager()->persist(
+            new YourStreamEntry($reader, $match, new \DateTimeImmutable('2026-11-27 08:30:00'), 1.0, 'stem'),
+        );
+        $this->entityManager()->flush();
+        $this->showListSources();
+        $this->fetchUnreadPage($client);
+
+        $this->sendJson($client, 'POST', '/api/entries/your-stream/mark-read', ['until' => '2026-11-27T09:00:00Z']);
+        self::assertResponseIsSuccessful();
+        $page = $this->fetchUnreadPage($client);
+
+        self::assertSame('cache-patched', $client->getResponse()->headers->get('X-List-Source'));
+        self::assertNull($this->findIsHidden($page, $match));
+        self::assertFalse($this->findIsHidden($page, $other));
+        self::assertSame(
+            $this->pageJson()->buildPage(
+                new EntryQuery($reader->requireId(), EntryView::Unread, limit: EntryQuery::MAX_LIMIT),
+            )->json,
+            $page,
+        );
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(self, KernelBrowser, Entry, Subscription): void, list<UserChangeKind>}>
+     */
+    public static function declaredEffects(): iterable
+    {
+        yield 'None: notifications seen' => [
+            static function (self $test, KernelBrowser $client): void {
+                $test->sendJson($client, 'POST', '/api/me/notifications/seen', ['network' => 'lemmy', 'upTo' => 1]);
+            },
+            [],
+        ];
+        yield 'ReadState: batch mark-read' => [
+            static function (self $test, KernelBrowser $client, Entry $entry): void {
+                $test->sendJson($client, 'POST', '/api/entries/mark-read-batch', ['ids' => [$entry->requireId()]]);
+            },
+            [UserChangeKind::EntryState],
+        ];
+        yield 'RecordedByService: labelling a muted entry' => [
+            static function (self $test, KernelBrowser $client, Entry $entry, Subscription $subscription): void {
+                $test->labelEntry($client, $entry, $subscription->getUser());
+            },
+            [UserChangeKind::ReaderWide],
+        ];
+        yield 'ReaderWide: subscription rename' => [
+            static function (self $test, KernelBrowser $client, Entry $entry, Subscription $subscription): void {
+                $url = '/api/subscriptions/' . $subscription->requireId();
+                $test->sendJson($client, 'PATCH', $url, ['customTitle' => 'Renamed']);
+            },
+            [UserChangeKind::ReaderWide],
+        ];
+    }
+
+    /**
+     * @param \Closure(self, KernelBrowser, Entry, Subscription): void $write
+     * @param list<UserChangeKind> $expectedKinds
+     */
+    #[DataProvider('declaredEffects')]
+    public function testEachEffectCaseRecordsWhatItDeclares(\Closure $write, array $expectedKinds): void
+    {
+        $client = self::createClient();
+        $reader = $this->signIn($client, 'declared-effect@example.com');
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+        $subscription = $fixtures->subscribe($reader, 'https://example.com/declared-effect.xml');
+        $entry = $fixtures->persistPost($subscription, 'declared-effect', '2026-11-27T08:00:00Z');
+        $this->muteForReader($reader, $entry);
+
+        $write($this, $client, $entry, $subscription);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame($expectedKinds, $this->collectRecordedKinds($reader->requireId()));
+    }
+
+    private function muteForReader(User $reader, Entry $entry): void
+    {
+        $mutedAt = new \DateTimeImmutable('2026-11-29 12:00:00');
+        $term = new MutedTerm($reader, MutedTermKind::Words, 'effect', 'effect', $mutedAt);
+        $this->entityManager()->persist($term);
+        $this->entityManager()->persist(new MutedEntry($reader, $entry, $term, $mutedAt));
+        $this->entityManager()->flush();
+    }
+
+    private function labelEntry(KernelBrowser $client, Entry $entry, User $reader): void
+    {
+        $label = new Label($reader, 'declared');
+        $this->entityManager()->persist($label);
+        $this->entityManager()->flush();
+        $labelId = $label->getId();
+        self::assertNotNull($labelId);
+        $client->request('PUT', '/api/entries/' . $entry->requireId() . '/labels/' . $labelId);
+    }
+
+    private function fetchUnreadPage(KernelBrowser $client): string
+    {
+        $client->request('GET', '/api/entries?view=unread&limit=100');
+        self::assertResponseIsSuccessful();
+
+        return (string) $client->getResponse()->getContent();
+    }
+
+    /** @param array<string, mixed> $body */
+    private function sendJson(KernelBrowser $client, string $method, string $url, array $body): void
+    {
+        $client->request(
+            $method,
+            $url,
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: json_encode($body, JSON_THROW_ON_ERROR),
+        );
     }
 
     private function showListSources(): void
