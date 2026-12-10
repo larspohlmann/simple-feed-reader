@@ -78,10 +78,7 @@ final readonly class EntryReadMarker
             return;
         }
 
-        $listedStates = array_map(
-            static fn (int $entryId): RecordedEntryStateModel => new RecordedEntryStateModel($entryId, true, null),
-            $entryIds,
-        );
+        $listedStates = array_map(RecordedEntryStateModel::fromReadEntry(...), $entryIds);
         $this->readerWrites->recordReadStates(
             $userId,
             [...$listedStates, ...$this->markInChunks($userId, $entryIds)],
@@ -90,7 +87,7 @@ final readonly class EntryReadMarker
 
     /**
      * @param list<int> $entryIds
-     * @return list<RecordedEntryStateModel> the copy states the marking changed
+     * @return list<RecordedEntryStateModel> the copy states the marking changed, cut short once past the patch limit
      */
     private function markInChunks(int $userId, array $entryIds): array
     {
@@ -101,7 +98,10 @@ final readonly class EntryReadMarker
             $this->createMissing($marking, $chunk);
             $this->entityManager->flush();
             $this->entityManager->clear();
-            $copyStates = [...$copyStates, ...$this->copyReadStates->spreadRead($userId, $chunk)];
+            $chunkCopyStates = $this->copyReadStates->spreadRead($userId, $chunk);
+            if (\count($copyStates) <= ReaderWrites::MAX_PATCHED_STATES) {
+                array_push($copyStates, ...$chunkCopyStates);
+            }
         }
 
         return $copyStates;

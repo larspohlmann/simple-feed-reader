@@ -21,4 +21,19 @@ enum CopyReadChange
     {
         return $isViewed ? self::Viewed : self::Unviewed;
     }
+
+    /** Must match the flags EntryReadMarkRepository::buildFlagColumns() writes. */
+    public function hiddenAfter(): ?bool
+    {
+        return match ($this) {
+            self::Read, self::Viewed => true,
+            self::Unread => false,
+            self::Unviewed => null,
+        };
+    }
+
+    public function viewedAfter(): bool
+    {
+        return $this === self::Viewed;
+    }
 }

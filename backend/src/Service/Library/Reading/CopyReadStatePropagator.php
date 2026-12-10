@@ -32,7 +32,7 @@ final readonly class CopyReadStatePropagator
         $states = [];
         foreach (self::collectCopyChanges($change) as $copyChange) {
             $copyIds = $this->spreadToCopies($copyChange, $marking, $entry);
-            $states = [...$states, ...self::buildRecordedStates($copyChange, $copyIds)];
+            array_push($states, ...self::buildRecordedStates($copyChange, $copyIds));
         }
 
         return $states;
@@ -91,26 +91,17 @@ final readonly class CopyReadStatePropagator
     }
 
     /**
-     * Must match the flags EntryReadMarkRepository::buildFlagColumns() writes; an un-view leaves the copy's read alone.
-     *
      * @param list<int> $copyIds
      *
      * @return list<RecordedEntryStateModel>
      */
     private static function buildRecordedStates(CopyReadChange $change, array $copyIds): array
     {
-        [$isHidden, $isViewed] = match ($change) {
-            CopyReadChange::Read => [true, false],
-            CopyReadChange::Unread => [false, false],
-            CopyReadChange::Viewed => [true, true],
-            CopyReadChange::Unviewed => [null, false],
-        };
-
         return array_map(
             static fn (int $copyId): RecordedEntryStateModel => new RecordedEntryStateModel(
                 $copyId,
-                $isHidden,
-                $isViewed,
+                $change->hiddenAfter(),
+                $change->viewedAfter(),
             ),
             $copyIds,
         );

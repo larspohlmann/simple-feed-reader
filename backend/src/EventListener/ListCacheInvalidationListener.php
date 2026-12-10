@@ -205,7 +205,7 @@ final readonly class ListCacheInvalidationListener
             if (!\is_int($id)) {
                 return null;
             }
-            $states[] = new RecordedEntryStateModel($id, true, null);
+            $states[] = RecordedEntryStateModel::fromReadEntry($id);
         }
 
         return $states;
