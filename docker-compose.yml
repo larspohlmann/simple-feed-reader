@@ -10,6 +10,8 @@ name: simple-feed-reader
 services:
   mysql:
     image: mysql:8.4
+    # Nothing replicates or restores from binary logs here; MySQL's 30-day default filled the Docker disk (#2816).
+    command: ["--skip-log-bin"]
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: feedreader
