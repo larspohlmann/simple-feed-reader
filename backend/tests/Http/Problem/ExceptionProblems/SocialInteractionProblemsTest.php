@@ -29,6 +29,7 @@ final class SocialInteractionProblemsTest extends TestCase
     public function testEachInteractionFailureHasItsProblem(\Throwable $exception, string $type, int $status): void
     {
         $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), $exception);
+
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($status, $resolved->problem->status);
     }
@@ -103,6 +104,7 @@ final class SocialInteractionProblemsTest extends TestCase
         string $title,
     ): void {
         $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), $exception);
+
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($title, $resolved->problem->title);
         self::assertSame(Response::HTTP_BAD_GATEWAY, $resolved->problem->status);
@@ -116,6 +118,7 @@ final class SocialInteractionProblemsTest extends TestCase
         $missing = new SocialTokenScopeMissingException('x', 'write:favourites');
 
         $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), $missing);
+
 
         self::assertSame(
             'Reconnect this account with an access token that has the write:favourites scope.',
@@ -137,6 +140,7 @@ final class SocialInteractionProblemsTest extends TestCase
     {
         $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), new SocialPostTooLongException('x'));
 
+
         self::assertSame('The post is too long for the network', $resolved->problem->title);
     }
 
@@ -150,6 +154,7 @@ final class SocialInteractionProblemsTest extends TestCase
         );
         $withoutHint = SingleMapperCatalog::resolve($problems, new SocialNetworkThrottledException('x'));
 
+
         self::assertSame([], $withoutHint->headers);
     }
 
@@ -158,7 +163,9 @@ final class SocialInteractionProblemsTest extends TestCase
         $problems = new SocialInteractionProblems();
 
         $throttled = SingleMapperCatalog::resolve($problems, new SocialNetworkThrottledException('x'));
+
         $unreachable = SingleMapperCatalog::resolve($problems, new SocialNetworkUnreachableException('x'));
+
 
         self::assertFalse($throttled->isServerFault());
         self::assertTrue($unreachable->isServerFault());

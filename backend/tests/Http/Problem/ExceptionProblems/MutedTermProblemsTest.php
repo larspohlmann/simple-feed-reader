@@ -24,6 +24,7 @@ final class MutedTermProblemsTest extends TestCase
         int $status,
     ): void {
         $resolved = SingleMapperCatalog::resolve(new MutedTermProblems(), $exception);
+
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($title, $resolved->problem->title);
         self::assertSame($status, $resolved->problem->status);

@@ -26,6 +26,7 @@ final class SocialProblemsTest extends TestCase
     public function testASearchTooBroadForMastodonIsAnUnprocessableRequestThatSaysWhy(): void
     {
         $resolved = SingleMapperCatalog::resolve(new SocialProblems(), new SearchQueryTooBroadException('more than 8'));
+
         self::assertSame('social_search_too_broad', $resolved->problem->type);
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resolved->problem->status);
         self::assertSame('more than 8', $resolved->problem->detail);
@@ -34,6 +35,7 @@ final class SocialProblemsTest extends TestCase
     public function testOneSocialAccountTooManyIsAConflict(): void
     {
         $resolved = SingleMapperCatalog::resolve(new SocialProblems(), new TooManySocialAccountsException());
+
         self::assertSame('social_account_limit', $resolved->problem->type);
         self::assertSame(Response::HTTP_CONFLICT, $resolved->problem->status);
     }

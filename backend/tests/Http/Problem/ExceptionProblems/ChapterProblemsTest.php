@@ -14,6 +14,7 @@ final class ChapterProblemsTest extends TestCase
     public function testAnUnreachableProviderIsServiceUnavailable(): void
     {
         $resolved = SingleMapperCatalog::resolve(new ChapterProblems(), new EmbedDescriptionUnreachableException('x'));
+
         self::assertSame(Response::HTTP_SERVICE_UNAVAILABLE, $resolved->problem->status);
         self::assertFalse($resolved->isServerFault());
     }

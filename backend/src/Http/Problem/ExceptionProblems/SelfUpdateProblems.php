@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Problem\ExceptionProblems;
 
+use App\Http\Problem\ApiProblem;
 use App\Http\Problem\MessageProblem;
 use App\Http\Problem\ResolvedProblem;
 use App\Service\Operations\SelfUpdate\Exception\MalformedUpdateStateException;
@@ -22,11 +23,12 @@ final readonly class SelfUpdateProblems implements ExceptionProblemsInterface
             UpdaterUnavailableException::class => static fn (
                 UpdaterUnavailableException $exception,
             ): ResolvedProblem => ResolvedProblem::expected(
-                new MessageProblem(
+                new ApiProblem(
                     'updater_unavailable',
                     'The updater is not running',
                     Response::HTTP_SERVICE_UNAVAILABLE,
-                )->buildProblem($exception),
+                    $exception->getMessage(),
+                ),
             ),
             UpdateInProgressException::class => new MessageProblem(
                 'update_in_progress',

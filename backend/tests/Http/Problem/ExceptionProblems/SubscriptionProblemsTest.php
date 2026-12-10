@@ -29,6 +29,7 @@ final class SubscriptionProblemsTest extends TestCase
     public function testAnExistingSubscriptionIsAConflict(): void
     {
         $resolved = SingleMapperCatalog::resolve(new SubscriptionProblems(), new AlreadySubscribedException());
+
         self::assertSame('already_subscribed', $resolved->problem->type);
         self::assertSame('Already subscribed to that feed', $resolved->problem->title);
         self::assertSame(Response::HTTP_CONFLICT, $resolved->problem->status);
@@ -37,6 +38,7 @@ final class SubscriptionProblemsTest extends TestCase
     public function testANonFeedIsUnprocessable(): void
     {
         $resolved = SingleMapperCatalog::resolve(new SubscriptionProblems(), new NotAFeedException());
+
         self::assertSame('not_a_feed', $resolved->problem->type);
         self::assertSame('Not a feed', $resolved->problem->title);
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resolved->problem->status);

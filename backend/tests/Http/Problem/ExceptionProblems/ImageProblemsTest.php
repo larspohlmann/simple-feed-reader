@@ -17,9 +17,13 @@ final class ImageProblemsTest extends TestCase
         $problems = new ImageProblems();
 
         $invalidUrl = SingleMapperCatalog::resolve($problems, new InvalidImageUrlException('x'));
+
         $unavailable = SingleMapperCatalog::resolve($problems, new ImageUnavailableException('x'));
+
         $refused = SingleMapperCatalog::resolve($problems, new ImageRefusedException('x'));
+
         $unrelated = SingleMapperCatalog::resolve($problems, new \RuntimeException('x'));
+
 
         self::assertSame(400, $invalidUrl->problem->status);
         self::assertSame(404, $unavailable->problem->status);

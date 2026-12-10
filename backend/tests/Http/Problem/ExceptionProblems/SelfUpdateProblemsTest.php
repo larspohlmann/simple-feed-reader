@@ -20,6 +20,7 @@ final class SelfUpdateProblemsTest extends TestCase
     public function testMapsEachRefusalToItsProblem(\Throwable $exception, string $type, int $status): void
     {
         $resolved = SingleMapperCatalog::resolve(new SelfUpdateProblems(), $exception);
+
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($status, $resolved->problem->status);
         self::assertSame($exception->getMessage(), $resolved->problem->detail);
@@ -55,12 +56,14 @@ final class SelfUpdateProblemsTest extends TestCase
     {
         $resolved = SingleMapperCatalog::resolve(new SelfUpdateProblems(), new UpdaterUnavailableException('gone'));
 
+
         self::assertFalse($resolved->isServerFault());
     }
 
     public function testAnUnreadableStateIsAServerFault(): void
     {
         $resolved = SingleMapperCatalog::resolve(new SelfUpdateProblems(), new MalformedUpdateStateException('broken'));
+
 
         self::assertTrue($resolved->isServerFault());
     }

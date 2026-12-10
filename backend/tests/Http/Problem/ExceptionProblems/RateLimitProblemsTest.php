@@ -14,6 +14,7 @@ final class RateLimitProblemsTest extends TestCase
     {
         $resolved = SingleMapperCatalog::resolve(new RateLimitProblems(), new RateLimitedException(120));
 
+
         self::assertSame(['Retry-After' => '120'], $resolved->headers);
     }
 

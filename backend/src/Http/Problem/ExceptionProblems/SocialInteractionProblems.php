@@ -32,7 +32,7 @@ final readonly class SocialInteractionProblems implements ExceptionProblemsInter
         $serviceFailure = static fn (string $type, string $title): \Closure => static fn (
             SocialServiceFailureException $exception,
         ): ResolvedProblem => new ResolvedProblem(
-            new MessageProblem($type, $title, Response::HTTP_BAD_GATEWAY)->buildProblem($exception),
+            new ApiProblem($type, $title, Response::HTTP_BAD_GATEWAY, $exception->getMessage()),
             extensions: ['serviceName' => $exception->serviceName],
         );
 
@@ -101,11 +101,12 @@ final readonly class SocialInteractionProblems implements ExceptionProblemsInter
                 $retryAfter = $exception->retryAfterSeconds;
 
                 return ResolvedProblem::expected(
-                    new MessageProblem(
+                    new ApiProblem(
                         'social_network_throttled',
                         'The network asked for fewer requests',
                         Response::HTTP_SERVICE_UNAVAILABLE,
-                    )->buildProblem($exception),
+                        $exception->getMessage(),
+                    ),
                     null === $retryAfter ? [] : ['Retry-After' => (string) $retryAfter],
                 );
             },

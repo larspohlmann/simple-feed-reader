@@ -6,7 +6,6 @@ namespace App\Http\Problem\ExceptionProblems;
 
 use App\Exception\InvalidCredentialsException;
 use App\Http\Problem\ApiProblem;
-use App\Http\Problem\MessageProblem;
 use App\Http\Problem\ResolvedProblem;
 use App\Service\Identity\Auth\Exception\AccountNotActiveException;
 use App\Service\Identity\Auth\Exception\InvalidSetupSecretException;
@@ -46,11 +45,12 @@ final readonly class AuthProblems implements ExceptionProblemsInterface
             AccountNotActiveException::class => static fn (
                 AccountNotActiveException $exception,
             ): ResolvedProblem => new ResolvedProblem(
-                new MessageProblem(
+                new ApiProblem(
                     'account_not_active',
                     'Account not active',
                     Response::HTTP_FORBIDDEN,
-                )->buildProblem($exception),
+                    $exception->getMessage(),
+                ),
                 extensions: ['accountStatus' => $exception->accountStatus],
             ),
         ];

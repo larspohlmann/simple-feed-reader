@@ -46,7 +46,7 @@ final class ProblemCatalogTest extends TestCase
         );
 
         self::assertSame(
-            ['type' => 'fixed', 'title' => 'Fixed', 'status' => 409, 'detail' => 'Always this.'],
+            ['type' => 'fixed', 'title' => 'Fixed', 'status' => Response::HTTP_CONFLICT, 'detail' => 'Always this.'],
             $resolved->problem->toArray(),
         );
         self::assertSame([], $resolved->headers);
@@ -61,7 +61,12 @@ final class ProblemCatalogTest extends TestCase
         );
 
         self::assertSame(
-            ['type' => 'told', 'title' => 'Told', 'status' => 422, 'detail' => 'the reason'],
+            [
+                'type' => 'told',
+                'title' => 'Told',
+                'status' => Response::HTTP_UNPROCESSABLE_ENTITY,
+                'detail' => 'the reason',
+            ],
             $resolved->problem->toArray(),
         );
     }
@@ -119,7 +124,11 @@ final class ProblemCatalogTest extends TestCase
         $resolved = $catalog->resolve($exception, '/api/entries');
 
         self::assertSame(
-            ['type' => 'internal_error', 'title' => 'Internal server error', 'status' => 500],
+            [
+                'type' => 'internal_error',
+                'title' => 'Internal server error',
+                'status' => Response::HTTP_INTERNAL_SERVER_ERROR,
+            ],
             $resolved->problem->toArray(),
         );
         self::assertSame([], $resolved->headers);
@@ -148,7 +157,7 @@ final class ProblemCatalogTest extends TestCase
                 [
                     'type' => 'unauthorized',
                     'title' => 'Unauthorized',
-                    'status' => 401,
+                    'status' => Response::HTTP_UNAUTHORIZED,
                     'detail' => 'Authentication is required to access this resource.',
                 ],
                 $resolved->problem->toArray(),
