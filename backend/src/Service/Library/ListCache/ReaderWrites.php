@@ -49,4 +49,9 @@ final readonly class ReaderWrites
     {
         $this->rebuilder->rebuildUser($userId);
     }
+
+    public function rebuildStaleViews(int $userId): void
+    {
+        $this->rebuilder->rebuildStaleViews($userId);
+    }
 }

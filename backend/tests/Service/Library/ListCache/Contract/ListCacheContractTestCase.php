@@ -9,6 +9,7 @@ use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Repository\EntryQuery;
 use App\Repository\UserRepository;
+use App\Service\Library\ListCache\CurrentListPages;
 use App\Service\Library\ListCache\ListCacheKeys;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageFiller;
@@ -469,6 +470,7 @@ abstract class ListCacheContractTestCase extends DbTestCase
             $this->opens(),
             $this->marks(),
             $this->pages(),
+            new CurrentListPages($this->pages(), $this->userChanges()),
             $this->userChanges(),
             $this->entityManager,
             $this->clock,

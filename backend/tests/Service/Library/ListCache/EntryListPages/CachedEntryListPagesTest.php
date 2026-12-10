@@ -9,6 +9,7 @@ use App\Enum\ListCacheStore;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryQuery;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Library\ListCache\CurrentListPages;
 use App\Service\Library\ListCache\EntryListPages\CachedEntryListPages;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
 use App\Service\Library\ListCache\ListCacheKeys;
@@ -414,7 +415,7 @@ final class CachedEntryListPagesTest extends DbTestCase
             $store,
             new ListOpens($pool, $keys, $store, $clock),
             new ListCacheMarks($pool, $keys),
-            $this->userChanges(),
+            new CurrentListPages($store, $this->userChanges()),
             new ListPageFiller($inner, $store, $this->userChanges(), $clock),
         );
     }
