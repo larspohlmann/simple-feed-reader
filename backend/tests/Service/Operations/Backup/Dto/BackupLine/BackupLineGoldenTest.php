@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Backup\Dto;
+namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\EntryMedium;
 use App\Entity\EntryOrigin;
