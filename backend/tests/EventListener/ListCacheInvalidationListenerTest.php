@@ -396,9 +396,11 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
     }
 
-    public function testAFailedWriteAfterAReaderTableWriteRebuildsTheStaleViewsAfterTheResponse(): void
+    public function testAFailedWriteAfterAReaderTableWriteLeavesTheRebuildToTheWorker(): void
     {
         [, $user] = $this->warmUnreadPage();
+        $page = $this->findUnreadPage($user);
+        $this->marks()->takeDirtyUsers();
         $request = $this->startWrite($user, 'POST');
         $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
         $this->contentWrites()->recordWrites(['entry_state']);
@@ -406,9 +408,24 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         $this->listener()->onResponse(self::buildFailedResponseEvent($request));
         $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
 
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
+        self::assertEquals($page, $this->findUnreadPage($user));
+        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
+    }
+
+    public function testAReadOnlyBatchSchedulesNoRebuildAfterTheResponse(): void
+    {
+        $user = $this->bootWithReader();
+        $request = self::buildRequest('POST', '{"ids":[5]}');
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+
+        $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
+
+        self::assertSame([UserChangeKind::EntryState], self::collectKinds($this->findChanges($user)));
         self::assertSame(
-            $this->userChanges()->findLatestId($user->requireId()),
-            $this->findUnreadPage($user)->stamp,
+            [ListCacheInvalidationListener::WRITING_USER_ID => $user->requireId()],
+            $request->attributes->all(),
         );
     }
 

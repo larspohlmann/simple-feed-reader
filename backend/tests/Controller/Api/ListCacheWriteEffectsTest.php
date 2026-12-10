@@ -24,11 +24,13 @@ use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Service\Operations\Settings\InstanceSettings;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\LemmyPostCopies;
+use App\Tests\Support\ListCache\CountingEntryListPages;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SettingsRequests;
+use App\Tests\Support\StubEarlyResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -247,22 +249,51 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         self::assertFalse($this->findIsHidden($unread, $entry));
     }
 
+    public function testWithoutAnEarlyResponseAReaderWideWriteMissesOnTheNextRead(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $reader = $this->signIn($client, 'no-early-response@example.com');
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+        $subscription = $fixtures->subscribe($reader, 'https://example.com/no-early-response.xml');
+        $fixtures->persistPost($subscription, 'no-early-response', '2026-11-27T08:00:00Z');
+        $this->showListSources();
+        $this->fetchUnreadPage($client);
+        $this->earlyResponse()->allowsWorkAfterResponse = false;
+        $this->marks()->takeDirtyUsers();
+        $buildsBeforeTheWrite = $this->countingBuilds()->builds;
+
+        $this->renameSubscription($client, $subscription);
+        self::assertResponseIsSuccessful();
+        $buildsDuringTheWrite = $this->countingBuilds()->builds - $buildsBeforeTheWrite;
+        $dirtyUsers = $this->marks()->takeDirtyUsers();
+        $page = $this->fetchUnreadPage($client);
+
+        self::assertSame(0, $buildsDuringTheWrite);
+        self::assertSame([$reader->requireId()], $dirtyUsers);
+        self::assertSame('database-cached', $client->getResponse()->headers->get('X-List-Source'));
+        self::assertStringContainsString('Renamed', $page);
+    }
+
     public function testOffStillRecordsAndRebuildsNothingAfterTheResponse(): void
     {
         $client = self::createClient();
+        $client->disableReboot();
         $reader = $this->signIn($client, 'off-after-response@example.com');
         $fixtures = new NetworkFeedSubscriptions($this->entityManager());
         $subscription = $fixtures->subscribe($reader, 'https://example.com/off-after-response.xml');
         $fixtures->persistPost($subscription, 'off-after-response', '2026-11-27T08:00:00Z');
+        $this->showListSources();
+        $this->fetchUnreadPage($client);
+        self::assertNotSame([], $this->opens()->findOpenedViewKeys($reader->requireId()));
         self::storeListCacheStore(ListCacheStore::Off);
+        $buildsBeforeTheWrite = $this->countingBuilds()->builds;
 
-        $this->sendJson($client, 'PATCH', '/api/subscriptions/' . $subscription->requireId(), [
-            'customTitle' => 'Renamed',
-        ]);
+        $this->renameSubscription($client, $subscription);
 
         self::assertResponseIsSuccessful();
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($reader->requireId()));
-        self::assertSame([], $this->opens()->findOpenedViewKeys($reader->requireId()));
+        self::assertSame($buildsBeforeTheWrite, $this->countingBuilds()->builds);
     }
 
     /**
@@ -323,6 +354,29 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         $subscription = $fixtures->subscribe($reader, 'https://example.com/' . $slug . '.xml');
 
         return $fixtures->persistPost($subscription, $slug, '2026-11-27T08:00:00Z');
+    }
+
+    private function renameSubscription(KernelBrowser $client, Subscription $subscription): void
+    {
+        $this->sendJson($client, 'PATCH', '/api/subscriptions/' . $subscription->requireId(), [
+            'customTitle' => 'Renamed',
+        ]);
+    }
+
+    private function earlyResponse(): StubEarlyResponse
+    {
+        $earlyResponse = self::getContainer()->get(StubEarlyResponse::class);
+        self::assertInstanceOf(StubEarlyResponse::class, $earlyResponse);
+
+        return $earlyResponse;
+    }
+
+    private function countingBuilds(): CountingEntryListPages
+    {
+        $builds = self::getContainer()->get(CountingEntryListPages::class);
+        self::assertInstanceOf(CountingEntryListPages::class, $builds);
+
+        return $builds;
     }
 
     private function fetchAllPage(KernelBrowser $client): string

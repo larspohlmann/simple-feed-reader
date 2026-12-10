@@ -84,11 +84,13 @@ final readonly class ListCacheInvalidationListener
         }
         $effect = $this->declaredWrites->findDeclaredEffect();
         $this->declaredWrites->forgetDeclaredEffect();
-        if ($event->getResponse()->isSuccessful()) {
-            $this->recordSuccessfulWrite($effect, $userId, $event);
-        } else {
+        // A failed write may leave the connection broken, so its rebuild waits for the worker or cron.
+        if (!$event->getResponse()->isSuccessful()) {
             $this->recordFailedWrite($userId);
+
+            return;
         }
+        $this->recordSuccessfulWrite($effect, $userId, $event);
         $this->scheduleStaleViewsRebuild($userId, $request);
     }
 
