@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Http\Problem\ExceptionProblems;
+namespace App\Tests\Support;
 
 use App\Http\Problem\ExceptionProblems\ExceptionProblemsInterface;
 use App\Http\Problem\ProblemCatalog;

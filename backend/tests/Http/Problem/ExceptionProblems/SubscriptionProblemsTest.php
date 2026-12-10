@@ -9,6 +9,7 @@ use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
 use App\Service\Library\Subscription\Exception\FeedLanguageNotSettableException;
 use App\Service\Library\Subscription\Exception\NotAFeedException;
 use App\Service\Library\Subscription\Exception\SubscriptionLimitReachedException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -20,6 +21,7 @@ final class SubscriptionProblemsTest extends TestCase
             new SubscriptionProblems(),
             new SubscriptionLimitReachedException(500),
         );
+
         self::assertSame('subscription_limit_reached', $resolved->problem->type);
         self::assertSame('Subscription limit reached', $resolved->problem->title);
         self::assertSame(Response::HTTP_CONFLICT, $resolved->problem->status);
@@ -51,6 +53,7 @@ final class SubscriptionProblemsTest extends TestCase
             new SubscriptionProblems(),
             new FeedLanguageNotSettableException('Per post.'),
         );
+
         self::assertSame('feed_language_not_settable', $resolved->problem->type);
         self::assertSame('This feed has no language to set', $resolved->problem->title);
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resolved->problem->status);

@@ -6,6 +6,7 @@ namespace App\Tests\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\ExceptionProblems\BlueskyProblems;
 use App\Service\Social\Bluesky\Exception\BlueskyProfileHiddenException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 

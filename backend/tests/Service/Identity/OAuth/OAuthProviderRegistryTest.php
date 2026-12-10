@@ -9,7 +9,7 @@ use App\Service\Identity\OAuth\Exception\UnknownProviderException;
 use App\Service\Identity\OAuth\Model\OAuthIdentityModel;
 use App\Service\Identity\OAuth\OAuthProvider\OAuthProviderInterface;
 use App\Service\Identity\OAuth\OAuthProviderRegistry;
-use App\Tests\Http\Problem\ExceptionProblems\SingleMapperCatalog;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 
 final class OAuthProviderRegistryTest extends TestCase

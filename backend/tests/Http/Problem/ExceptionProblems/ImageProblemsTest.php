@@ -8,6 +8,7 @@ use App\Http\Problem\ExceptionProblems\ImageProblems;
 use App\Service\Outbound\Image\Exception\ImageRefusedException;
 use App\Service\Outbound\Image\Exception\ImageUnavailableException;
 use App\Service\Outbound\Image\Exception\InvalidImageUrlException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 
 final class ImageProblemsTest extends TestCase
@@ -17,13 +18,9 @@ final class ImageProblemsTest extends TestCase
         $problems = new ImageProblems();
 
         $invalidUrl = SingleMapperCatalog::resolve($problems, new InvalidImageUrlException('x'));
-
         $unavailable = SingleMapperCatalog::resolve($problems, new ImageUnavailableException('x'));
-
         $refused = SingleMapperCatalog::resolve($problems, new ImageRefusedException('x'));
-
         $unrelated = SingleMapperCatalog::resolve($problems, new \RuntimeException('x'));
-
 
         self::assertSame(400, $invalidUrl->problem->status);
         self::assertSame(404, $unavailable->problem->status);

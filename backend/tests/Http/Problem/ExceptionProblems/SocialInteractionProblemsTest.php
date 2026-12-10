@@ -19,6 +19,7 @@ use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialPostRemovedException;
 use App\Service\Social\Social\Exception\SocialTokenScopeMissingException;
 use App\Service\Social\Social\Exception\SocialWriteOutcomeUnknownException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -119,7 +120,6 @@ final class SocialInteractionProblemsTest extends TestCase
 
         $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), $missing);
 
-
         self::assertSame(
             'Reconnect this account with an access token that has the write:favourites scope.',
             $resolved->problem->detail,
@@ -140,7 +140,6 @@ final class SocialInteractionProblemsTest extends TestCase
     {
         $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), new SocialPostTooLongException('x'));
 
-
         self::assertSame('The post is too long for the network', $resolved->problem->title);
     }
 
@@ -154,7 +153,6 @@ final class SocialInteractionProblemsTest extends TestCase
         );
         $withoutHint = SingleMapperCatalog::resolve($problems, new SocialNetworkThrottledException('x'));
 
-
         self::assertSame([], $withoutHint->headers);
     }
 
@@ -165,7 +163,6 @@ final class SocialInteractionProblemsTest extends TestCase
         $throttled = SingleMapperCatalog::resolve($problems, new SocialNetworkThrottledException('x'));
 
         $unreachable = SingleMapperCatalog::resolve($problems, new SocialNetworkUnreachableException('x'));
-
 
         self::assertFalse($throttled->isServerFault());
         self::assertTrue($unreachable->isServerFault());

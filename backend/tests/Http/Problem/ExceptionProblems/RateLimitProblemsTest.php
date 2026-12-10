@@ -6,6 +6,7 @@ namespace App\Tests\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\ExceptionProblems\RateLimitProblems;
 use App\Service\Foundation\RateLimit\Exception\RateLimitedException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 
 final class RateLimitProblemsTest extends TestCase
@@ -14,11 +15,10 @@ final class RateLimitProblemsTest extends TestCase
     {
         $resolved = SingleMapperCatalog::resolve(new RateLimitProblems(), new RateLimitedException(120));
 
-
         self::assertSame(['Retry-After' => '120'], $resolved->headers);
     }
 
-    public function testAnUnrelatedExceptionResolvesToNull(): void
+    public function testAnUnrelatedExceptionIsLeftToTheCatalog(): void
     {
         self::assertSame(
             'internal_error',

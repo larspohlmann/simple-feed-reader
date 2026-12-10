@@ -6,6 +6,7 @@ namespace App\Tests\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\ExceptionProblems\ChapterProblems;
 use App\Service\Content\Chapter\Exception\EmbedDescriptionUnreachableException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 

@@ -8,6 +8,7 @@ use App\Http\Problem\ExceptionProblems\SocialProblems;
 use App\Service\Social\Bluesky\Exception\BlueskyProfileHiddenException;
 use App\Service\Social\Social\Exception\SearchQueryTooBroadException;
 use App\Service\Social\Social\Exception\TooManySocialAccountsException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 

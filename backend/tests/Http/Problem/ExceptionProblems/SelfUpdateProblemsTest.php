@@ -10,6 +10,7 @@ use App\Service\Operations\SelfUpdate\Exception\NoUpdateAvailableException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateInProgressException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateRequestNotSavedException;
 use App\Service\Operations\SelfUpdate\Exception\UpdaterUnavailableException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -56,14 +57,12 @@ final class SelfUpdateProblemsTest extends TestCase
     {
         $resolved = SingleMapperCatalog::resolve(new SelfUpdateProblems(), new UpdaterUnavailableException('gone'));
 
-
         self::assertFalse($resolved->isServerFault());
     }
 
     public function testAnUnreadableStateIsAServerFault(): void
     {
         $resolved = SingleMapperCatalog::resolve(new SelfUpdateProblems(), new MalformedUpdateStateException('broken'));
-
 
         self::assertTrue($resolved->isServerFault());
     }
