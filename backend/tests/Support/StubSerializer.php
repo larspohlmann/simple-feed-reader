@@ -28,7 +28,7 @@ final readonly class StubSerializer implements SerializerInterface, NormalizerIn
     /** @param array<string, mixed> $context */
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string
     {
-        $result = $this->answer();
+        $result = $this->resolveResult();
         if (!\is_array($result) && !\is_string($result)) {
             throw new \LogicException('A stubbed normalization answers an array or a string.');
         }
@@ -45,7 +45,7 @@ final readonly class StubSerializer implements SerializerInterface, NormalizerIn
     /** @param array<string, mixed> $context */
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        return $this->answer();
+        return $this->resolveResult();
     }
 
     /** @param array<string, mixed> $context */
@@ -63,7 +63,7 @@ final readonly class StubSerializer implements SerializerInterface, NormalizerIn
         return ['*' => true];
     }
 
-    private function answer(): mixed
+    private function resolveResult(): mixed
     {
         if ($this->result instanceof \Throwable) {
             throw $this->result;
