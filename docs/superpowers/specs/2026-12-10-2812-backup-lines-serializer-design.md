@@ -112,6 +112,14 @@ restores is refused, or a file it refuses is restored.
 - Where the two normalizers sit, as `ServiceRoleRule` decides.
 - Whether the read-side `#[Ignore]`s and context live as attributes or in the serializer's context.
 
+## As built
+
+- R4/R5: `BackupLineSerializer` reads dates loosely (UTC forced, an offset-less date is UTC) and writes ATOM in UTC.
+- R6: `BackupPartBuffer` is the entry-part writer; no new class was added for `BackupPartWalk`'s parameter count.
+- R7: the five `includeIn…` wire keys fold into one `InclusionSwitches` value, which `BackupLineSerializer` folds and flattens.
+- R8/R9: each kind's raw-wire quirks live in a static `resolveWire()` on its line class, dispatched by name from one `match`.
+- R10: the normalizers' type guards throw `LogicException`.
+
 ## Framework check
 
 **Installed:** `symfony/serializer` 8.1 with `ObjectNormalizer`, `BackedEnumNormalizer`, `DateTimeNormalizer`,
