@@ -65,6 +65,8 @@ $isCurrent = $withConnection(static fn (Connection $connection): bool => SeedMar
     $today,
 ));
 if ($isCurrent) {
+    $withConnection(PerfDataset::refreshStatistics(...));
+
     return;
 }
 

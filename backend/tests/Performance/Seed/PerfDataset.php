@@ -18,14 +18,23 @@ final readonly class PerfDataset
             $seeder->seed($context);
         }
 
+        self::refreshStatistics($connection);
+
+        SeedMarker::record($connection, self::buildSourceHash(), $today);
+    }
+
+    /**
+     * Every scenario's writes are rolled back, but not InnoDB's in-memory row counts, so a reused
+     * dataset drifts towards "empty" tables run by run and the plans flip to full scans (#2821).
+     */
+    public static function refreshStatistics(Connection $connection): void
+    {
         $platform = $connection->getDatabasePlatform();
         $tables = array_map(
             static fn ($name): string => $name->toSQL($platform),
             $connection->createSchemaManager()->introspectTableNames(),
         );
         $connection->fetchAllAssociative('ANALYZE TABLE ' . implode(', ', $tables));
-
-        SeedMarker::record($connection, self::buildSourceHash(), $today);
     }
 
     /** Changes with any migration or seeder added, removed or edited, so a schema or data change reseeds. */

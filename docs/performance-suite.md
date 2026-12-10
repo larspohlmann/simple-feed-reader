@@ -63,6 +63,11 @@ commits, the working tree or untracked files: `backend/src/Repository/`,
 `backend/src/Pagination/`, `backend/migrations/`, `backend/config/packages/doctrine.yaml`,
 `backend/tests/Performance/`.
 
+The dataset is reseeded once a day, but every run starts with `ANALYZE TABLE` on all
+tables. Each scenario's writes are rolled back, InnoDB's in-memory row counts are not, so
+without the refresh a reused dataset drifts towards "empty" tables run by run and plans
+flip to full scans of tables the optimizer thinks hold no rows (#2821).
+
 | Variable | Effect |
 |---|---|
 | `PERF_DIFF_BASE` | Ref the skip check diffs against; default `origin/develop`. If it does not resolve the script stops and says to fetch it (or use `--force`). |
