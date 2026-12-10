@@ -6,6 +6,7 @@ namespace App\Tests\Http\Problem;
 
 use App\Http\Problem\ApiProblem;
 use App\Http\Problem\ExceptionProblems\ExceptionProblemsInterface;
+use App\Http\Problem\MessageProblem;
 use App\Http\Problem\ProblemCatalog;
 use App\Http\Problem\ResolvedProblem;
 use App\Security\AccountStatusException;
@@ -35,6 +36,70 @@ final class ProblemCatalogTest extends TestCase
             self::assertSame($domain, $catalog->resolve(new \DomainException('x'), '/api/x'));
             self::assertSame($overflow, $catalog->resolve(new \OverflowException('x'), '/api/x'));
         }
+    }
+
+    public function testAFixedRowIsTheProblemAsWritten(): void
+    {
+        $resolved = self::resolveRows(
+            [\DomainException::class => new ApiProblem('fixed', 'Fixed', Response::HTTP_CONFLICT, 'Always this.')],
+            new \DomainException('ignored'),
+        );
+
+        self::assertSame(
+            ['type' => 'fixed', 'title' => 'Fixed', 'status' => 409, 'detail' => 'Always this.'],
+            $resolved->problem->toArray(),
+        );
+        self::assertSame([], $resolved->headers);
+        self::assertSame([], $resolved->extensions);
+    }
+
+    public function testAMessageRowTakesTheDetailFromTheException(): void
+    {
+        $resolved = self::resolveRows(
+            [\DomainException::class => new MessageProblem('told', 'Told', Response::HTTP_UNPROCESSABLE_ENTITY)],
+            new \DomainException('the reason'),
+        );
+
+        self::assertSame(
+            ['type' => 'told', 'title' => 'Told', 'status' => 422, 'detail' => 'the reason'],
+            $resolved->problem->toArray(),
+        );
+    }
+
+    public function testAClosureRowBuildsTheWholeResolvedProblem(): void
+    {
+        $built = new ResolvedProblem(
+            new ApiProblem('custom', 'Custom', Response::HTTP_SERVICE_UNAVAILABLE),
+            ['Retry-After' => '5'],
+            ['extra' => 1],
+            expected: true,
+        );
+
+        $resolved = self::resolveRows(
+            [\DomainException::class => static fn (\DomainException $exception): ResolvedProblem => $built],
+            new \DomainException('x'),
+        );
+
+        self::assertSame($built, $resolved);
+    }
+
+    public function testTheFirstMatchingRowWinsSoASubclassRowGoesFirst(): void
+    {
+        $rows = [
+            \LengthException::class => new ApiProblem('length', 'Length', Response::HTTP_CONFLICT),
+            \LogicException::class => new ApiProblem('logic', 'Logic', Response::HTTP_CONFLICT),
+        ];
+
+        self::assertSame('length', self::resolveRows($rows, new \LengthException('x'))->problem->type);
+        self::assertSame('logic', self::resolveRows($rows, new \DomainException('x'))->problem->type);
+    }
+
+    public function testAClosureThatReturnsNoResolvedProblemIsAProgrammingError(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(\DomainException::class);
+
+        self::resolveRows([\DomainException::class => static fn (): string => 'oops'], new \DomainException('x'));
     }
 
     public function testAnExceptionNoMapperClaimsIsALoggedOpaque500(): void
@@ -156,16 +221,29 @@ final class ProblemCatalogTest extends TestCase
     /** @param class-string<\Throwable> $class */
     private static function claiming(string $class, ResolvedProblem $problem): ExceptionProblemsInterface
     {
-        return new class ($class, $problem) implements ExceptionProblemsInterface {
-            /** @param class-string<\Throwable> $class */
-            public function __construct(private readonly string $class, private readonly ResolvedProblem $problem)
+        return self::mapping([$class => static fn (): ResolvedProblem => $problem]);
+    }
+
+    /** @param array<class-string<\Throwable>, ApiProblem|MessageProblem|\Closure> $rows */
+    private static function mapping(array $rows): ExceptionProblemsInterface
+    {
+        return new class ($rows) implements ExceptionProblemsInterface {
+            /** @param array<class-string<\Throwable>, ApiProblem|MessageProblem|\Closure> $rows */
+            public function __construct(private readonly array $rows)
             {
             }
 
-            public function resolve(\Throwable $exception): ?ResolvedProblem
+            public function problems(): array
             {
-                return $exception instanceof $this->class ? $this->problem : null;
+                return $this->rows;
             }
         };
+    }
+
+    /** @param array<class-string<\Throwable>, ApiProblem|MessageProblem|\Closure> $rows */
+    private static function resolveRows(array $rows, \Throwable $exception): ResolvedProblem
+    {
+        return (new ProblemCatalog([self::mapping($rows)], new NullLogger(), debug: false))
+            ->resolve($exception, '/api/x');
     }
 }

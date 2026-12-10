@@ -9,6 +9,7 @@ use App\Service\Identity\OAuth\Exception\UnknownProviderException;
 use App\Service\Identity\OAuth\Model\OAuthIdentityModel;
 use App\Service\Identity\OAuth\OAuthProvider\OAuthProviderInterface;
 use App\Service\Identity\OAuth\OAuthProviderRegistry;
+use App\Tests\Http\Problem\ExceptionProblems\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 
 final class OAuthProviderRegistryTest extends TestCase
@@ -66,7 +67,10 @@ final class OAuthProviderRegistryTest extends TestCase
         self::assertInstanceOf(UnknownProviderException::class, $absent);
 
         self::assertSame($absent::class, $unconfigured::class);
-        self::assertEquals((new OAuthProblems())->resolve($absent), (new OAuthProblems())->resolve($unconfigured));
+        self::assertEquals(
+            SingleMapperCatalog::resolve(new OAuthProblems(), $absent),
+            SingleMapperCatalog::resolve(new OAuthProblems(), $unconfigured),
+        );
         self::assertSame($absent->getMessage(), $unconfigured->getMessage());
     }
 

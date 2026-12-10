@@ -11,13 +11,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class ChapterProblems implements ExceptionProblemsInterface
 {
-    public function resolve(\Throwable $exception): ?ResolvedProblem
+    public function problems(): array
     {
-        return match (true) {
-            $exception instanceof EmbedDescriptionUnreachableException => ResolvedProblem::expected(
+        return [
+            EmbedDescriptionUnreachableException::class => static fn (): ResolvedProblem => ResolvedProblem::expected(
                 ApiProblem::forStatus(Response::HTTP_SERVICE_UNAVAILABLE),
             ),
-            default => null,
-        };
+        ];
     }
 }

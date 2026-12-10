@@ -13,9 +13,7 @@ final class DiscoveryProblemsTest extends TestCase
 {
     public function testAThrottledSiteIsServiceUnavailable(): void
     {
-        $resolved = (new DiscoveryProblems())->resolve(new SiteThrottledException());
-
-        self::assertNotNull($resolved);
+        $resolved = SingleMapperCatalog::resolve(new DiscoveryProblems(), new SiteThrottledException());
         self::assertSame('feed_throttled', $resolved->problem->type);
         self::assertSame('Site is rationing requests', $resolved->problem->title);
         self::assertSame(Response::HTTP_SERVICE_UNAVAILABLE, $resolved->problem->status);
@@ -24,6 +22,9 @@ final class DiscoveryProblemsTest extends TestCase
 
     public function testOtherExceptionsPassThrough(): void
     {
-        self::assertNull((new DiscoveryProblems())->resolve(new \RuntimeException('x')));
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(new DiscoveryProblems(), new \RuntimeException('x'))->problem->type,
+        );
     }
 }

@@ -23,9 +23,7 @@ final class MutedTermProblemsTest extends TestCase
         string $title,
         int $status,
     ): void {
-        $resolved = (new MutedTermProblems())->resolve($exception);
-
-        self::assertNotNull($resolved);
+        $resolved = SingleMapperCatalog::resolve(new MutedTermProblems(), $exception);
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($title, $resolved->problem->title);
         self::assertSame($status, $resolved->problem->status);
@@ -69,6 +67,9 @@ final class MutedTermProblemsTest extends TestCase
 
     public function testAnotherModulesExceptionIsLeftAlone(): void
     {
-        self::assertNull((new MutedTermProblems())->resolve(new \LogicException()));
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(new MutedTermProblems(), new \LogicException())->problem->type,
+        );
     }
 }

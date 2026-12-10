@@ -13,23 +13,30 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class RequestProblems implements ExceptionProblemsInterface
 {
-    public function resolve(\Throwable $exception): ?ResolvedProblem
+    public function problems(): array
     {
-        return match (true) {
-            $exception instanceof ValidationException => new ResolvedProblem(new ApiProblem(
-                'validation_error',
-                'Validation failed',
-                Response::HTTP_UNPROCESSABLE_ENTITY,
-                'One or more fields are invalid.',
-                $exception->errors,
-            )),
-            $exception instanceof RecordNotFoundException => new ResolvedProblem(
+        return [
+            ValidationException::class => static fn (
+                ValidationException $exception,
+            ): ResolvedProblem => new ResolvedProblem(
+                new ApiProblem(
+                    'validation_error',
+                    'Validation failed',
+                    Response::HTTP_UNPROCESSABLE_ENTITY,
+                    'One or more fields are invalid.',
+                    $exception->errors,
+                ),
+            ),
+            RecordNotFoundException::class => static fn (
+                RecordNotFoundException $exception,
+            ): ResolvedProblem => new ResolvedProblem(
                 ApiProblem::forStatus(Response::HTTP_NOT_FOUND, $exception->getMessage()),
             ),
-            $exception instanceof InvalidSelectionException => new ResolvedProblem(
+            InvalidSelectionException::class => static fn (
+                InvalidSelectionException $exception,
+            ): ResolvedProblem => new ResolvedProblem(
                 ApiProblem::forStatus(Response::HTTP_UNPROCESSABLE_ENTITY, $exception->getMessage()),
             ),
-            default => null,
-        };
+        ];
     }
 }

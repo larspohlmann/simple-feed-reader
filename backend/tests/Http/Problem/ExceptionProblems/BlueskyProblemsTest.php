@@ -13,9 +13,10 @@ final class BlueskyProblemsTest extends TestCase
 {
     public function testAHiddenProfileIsAnUnprocessableRequestThatSaysWhatToDo(): void
     {
-        $resolved = (new BlueskyProblems())->resolve(new BlueskyProfileHiddenException('Connect a Bluesky account.'));
-
-        self::assertNotNull($resolved);
+        $resolved = SingleMapperCatalog::resolve(
+            new BlueskyProblems(),
+            new BlueskyProfileHiddenException('Connect a Bluesky account.'),
+        );
         self::assertSame('bluesky_profile_hidden', $resolved->problem->type);
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resolved->problem->status);
         self::assertSame('Profile hidden from logged-out readers', $resolved->problem->title);
@@ -24,6 +25,9 @@ final class BlueskyProblemsTest extends TestCase
 
     public function testAnotherExceptionBelongsToAnotherModule(): void
     {
-        self::assertNull((new BlueskyProblems())->resolve(new \RuntimeException('x')));
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(new BlueskyProblems(), new \RuntimeException('x'))->problem->type,
+        );
     }
 }

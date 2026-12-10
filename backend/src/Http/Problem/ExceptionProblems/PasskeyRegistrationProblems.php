@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\ApiProblem;
-use App\Http\Problem\ResolvedProblem;
 use App\Service\Identity\Passkey\Exception\AttestationRejectedException;
 use App\Service\Identity\Passkey\Exception\DuplicatePasskeyException;
 use App\Service\Identity\Passkey\Exception\LastSignInMethodException;
@@ -15,39 +14,38 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class PasskeyRegistrationProblems implements ExceptionProblemsInterface
 {
-    public function resolve(\Throwable $exception): ?ResolvedProblem
+    public function problems(): array
     {
-        return match (true) {
-            $exception instanceof AttestationRejectedException => new ResolvedProblem(new ApiProblem(
+        return [
+            AttestationRejectedException::class => new ApiProblem(
                 'passkey_attestation_rejected',
                 'Passkey registration rejected',
                 Response::HTTP_BAD_REQUEST,
                 'The passkey could not be verified.',
-            )),
-            $exception instanceof DuplicatePasskeyException => new ResolvedProblem(new ApiProblem(
+            ),
+            DuplicatePasskeyException::class => new ApiProblem(
                 'passkey_already_registered',
                 'Passkey already registered',
                 Response::HTTP_CONFLICT,
                 'This passkey is already registered.',
-            )),
-            $exception instanceof PasskeyChallengeOwnershipException => new ResolvedProblem(new ApiProblem(
+            ),
+            PasskeyChallengeOwnershipException::class => new ApiProblem(
                 'passkey_challenge_owner_mismatch',
                 'Forbidden',
                 Response::HTTP_FORBIDDEN,
                 'This registration challenge was not issued to you.',
-            )),
-            $exception instanceof PasskeyNotFoundException => new ResolvedProblem(new ApiProblem(
+            ),
+            PasskeyNotFoundException::class => new ApiProblem(
                 'passkey_not_found',
                 'No such passkey',
                 Response::HTTP_NOT_FOUND,
-            )),
-            $exception instanceof LastSignInMethodException => new ResolvedProblem(new ApiProblem(
+            ),
+            LastSignInMethodException::class => new ApiProblem(
                 'passkey_last_sign_in_method',
                 'Cannot remove your last sign-in method',
                 Response::HTTP_CONFLICT,
                 'This is your only way to sign in. Set a password or link a sign-in provider first.',
-            )),
-            default => null,
-        };
+            ),
+        ];
     }
 }

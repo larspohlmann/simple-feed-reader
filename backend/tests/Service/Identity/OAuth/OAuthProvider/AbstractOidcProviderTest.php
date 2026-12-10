@@ -7,6 +7,7 @@ namespace App\Tests\Service\Identity\OAuth\OAuthProvider;
 use App\Http\Problem\ExceptionProblems\OAuthProblems;
 use App\Service\Identity\OAuth\Exception\OAuthFailedException;
 use App\Service\Identity\OAuth\OAuthProvider\AbstractOidcProvider;
+use App\Tests\Http\Problem\ExceptionProblems\SingleMapperCatalog;
 use App\Tests\Service\Identity\OAuth\StubOidcProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -499,7 +500,11 @@ final class AbstractOidcProviderTest extends TestCase
                 $this->provider($response)->exchangeCode('c', 'v', self::NONCE);
                 self::fail('expected the exchange to fail');
             } catch (OAuthFailedException $exception) {
-                $shapes[] = [$exception::class, $exception->getMessage(), (new OAuthProblems())->resolve($exception)];
+                $shapes[] = [
+                    $exception::class,
+                    $exception->getMessage(),
+                    SingleMapperCatalog::resolve(new OAuthProblems(), $exception),
+                ];
             }
         }
 

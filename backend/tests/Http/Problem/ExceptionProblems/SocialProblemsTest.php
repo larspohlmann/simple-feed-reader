@@ -15,16 +15,17 @@ final class SocialProblemsTest extends TestCase
 {
     public function testAHiddenBlueskyProfileBelongsToAnotherModule(): void
     {
-        $resolved = (new SocialProblems())->resolve(new BlueskyProfileHiddenException('Connect a Bluesky account.'));
+        $resolved = SingleMapperCatalog::resolve(
+            new SocialProblems(),
+            new BlueskyProfileHiddenException('Connect a Bluesky account.'),
+        );
 
-        self::assertNull($resolved);
+        self::assertSame('internal_error', $resolved->problem->type);
     }
 
     public function testASearchTooBroadForMastodonIsAnUnprocessableRequestThatSaysWhy(): void
     {
-        $resolved = (new SocialProblems())->resolve(new SearchQueryTooBroadException('more than 8'));
-
-        self::assertNotNull($resolved);
+        $resolved = SingleMapperCatalog::resolve(new SocialProblems(), new SearchQueryTooBroadException('more than 8'));
         self::assertSame('social_search_too_broad', $resolved->problem->type);
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resolved->problem->status);
         self::assertSame('more than 8', $resolved->problem->detail);
@@ -32,9 +33,7 @@ final class SocialProblemsTest extends TestCase
 
     public function testOneSocialAccountTooManyIsAConflict(): void
     {
-        $resolved = (new SocialProblems())->resolve(new TooManySocialAccountsException());
-
-        self::assertNotNull($resolved);
+        $resolved = SingleMapperCatalog::resolve(new SocialProblems(), new TooManySocialAccountsException());
         self::assertSame('social_account_limit', $resolved->problem->type);
         self::assertSame(Response::HTTP_CONFLICT, $resolved->problem->status);
     }

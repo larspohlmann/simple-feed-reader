@@ -28,9 +28,7 @@ final class SocialInteractionProblemsTest extends TestCase
     #[DataProvider('problems')]
     public function testEachInteractionFailureHasItsProblem(\Throwable $exception, string $type, int $status): void
     {
-        $resolved = (new SocialInteractionProblems())->resolve($exception);
-
-        self::assertNotNull($resolved);
+        $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), $exception);
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($status, $resolved->problem->status);
     }
@@ -104,9 +102,7 @@ final class SocialInteractionProblemsTest extends TestCase
         string $type,
         string $title,
     ): void {
-        $resolved = (new SocialInteractionProblems())->resolve($exception);
-
-        self::assertNotNull($resolved);
+        $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), $exception);
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($title, $resolved->problem->title);
         self::assertSame(Response::HTTP_BAD_GATEWAY, $resolved->problem->status);
@@ -119,26 +115,29 @@ final class SocialInteractionProblemsTest extends TestCase
     {
         $missing = new SocialTokenScopeMissingException('x', 'write:favourites');
 
-        $resolved = (new SocialInteractionProblems())->resolve($missing);
+        $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), $missing);
 
         self::assertSame(
             'Reconnect this account with an access token that has the write:favourites scope.',
-            $resolved?->problem->detail,
+            $resolved->problem->detail,
         );
     }
 
     public function testATooShortTitleIsNamedInTheProblemTitle(): void
     {
-        $resolved = (new SocialInteractionProblems())->resolve(new SocialPostTitleTooShortException('x'));
+        $resolved = SingleMapperCatalog::resolve(
+            new SocialInteractionProblems(),
+            new SocialPostTitleTooShortException('x'),
+        );
 
-        self::assertSame('The post title is too short', $resolved?->problem->title);
+        self::assertSame('The post title is too short', $resolved->problem->title);
     }
 
     public function testAnOverlongPostIsNamedAPostNotAReply(): void
     {
-        $resolved = (new SocialInteractionProblems())->resolve(new SocialPostTooLongException('x'));
+        $resolved = SingleMapperCatalog::resolve(new SocialInteractionProblems(), new SocialPostTooLongException('x'));
 
-        self::assertSame('The post is too long for the network', $resolved?->problem->title);
+        self::assertSame('The post is too long for the network', $resolved->problem->title);
     }
 
     public function testAThrottleNamesItsDelayOnlyWhenTheNetworkGaveOne(): void
@@ -147,22 +146,36 @@ final class SocialInteractionProblemsTest extends TestCase
 
         self::assertSame(
             ['Retry-After' => '90'],
-            $problems->resolve(new SocialNetworkThrottledException('x', 90))?->headers,
+            SingleMapperCatalog::resolve($problems, new SocialNetworkThrottledException('x', 90))->headers,
         );
-        self::assertSame([], $problems->resolve(new SocialNetworkThrottledException('x'))?->headers);
+        $withoutHint = SingleMapperCatalog::resolve($problems, new SocialNetworkThrottledException('x'));
+
+        self::assertSame([], $withoutHint->headers);
     }
 
     public function testAThrottleIsAnExpectedAnswerWhileAnUnreachableNetworkIsAServerFault(): void
     {
         $problems = new SocialInteractionProblems();
 
-        self::assertFalse($problems->resolve(new SocialNetworkThrottledException('x'))?->isServerFault());
-        self::assertTrue($problems->resolve(new SocialNetworkUnreachableException('x'))?->isServerFault());
+        $throttled = SingleMapperCatalog::resolve($problems, new SocialNetworkThrottledException('x'));
+        $unreachable = SingleMapperCatalog::resolve($problems, new SocialNetworkUnreachableException('x'));
+
+        self::assertFalse($throttled->isServerFault());
+        self::assertTrue($unreachable->isServerFault());
     }
 
     public function testTheAccountProblemsNoLongerClaimAnUnreachableNetworkAndOthersPassThrough(): void
     {
-        self::assertNull((new SocialProblems())->resolve(new SocialNetworkUnreachableException('x')));
-        self::assertNull((new SocialInteractionProblems())->resolve(new \RuntimeException('x')));
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(
+                new SocialProblems(),
+                new SocialNetworkUnreachableException('x'),
+            )->problem->type,
+        );
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(new SocialInteractionProblems(), new \RuntimeException('x'))->problem->type,
+        );
     }
 }

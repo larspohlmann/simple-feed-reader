@@ -4,30 +4,26 @@ declare(strict_types=1);
 
 namespace App\Http\Problem\ExceptionProblems;
 
-use App\Http\Problem\ApiProblem;
-use App\Http\Problem\ResolvedProblem;
+use App\Http\Problem\MessageProblem;
 use App\Service\Library\Opml\Exception\ConflictingTagChoiceException;
 use App\Service\Library\Opml\Exception\InvalidOpmlException;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class OpmlProblems implements ExceptionProblemsInterface
 {
-    public function resolve(\Throwable $exception): ?ResolvedProblem
+    public function problems(): array
     {
-        return match (true) {
-            $exception instanceof InvalidOpmlException => new ResolvedProblem(new ApiProblem(
+        return [
+            InvalidOpmlException::class => new MessageProblem(
                 'invalid_opml',
                 'The OPML document could not be parsed',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
-                $exception->getMessage(),
-            )),
-            $exception instanceof ConflictingTagChoiceException => new ResolvedProblem(new ApiProblem(
+            ),
+            ConflictingTagChoiceException::class => new MessageProblem(
                 'conflicting_tag_choice',
                 'A feed has two tag choices',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
-                $exception->getMessage(),
-            )),
-            default => null,
-        };
+            ),
+        ];
     }
 }
