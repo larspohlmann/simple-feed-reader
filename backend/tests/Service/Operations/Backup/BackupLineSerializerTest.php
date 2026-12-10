@@ -30,6 +30,7 @@ use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
+use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionTagReference;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
@@ -244,6 +245,22 @@ final class BackupLineSerializerTest extends KernelTestCase
         self::lines()->parseLine(['kind' => 'footer', 'counts' => ['tag' => '3']]);
     }
 
+    /** @param array<mixed, mixed> $counts */
+    #[DataProvider('countsWithNonStringKeys')]
+    public function testItRefusesFooterCountsWithANonStringKey(array $counts): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException('Field "counts" contains a non-integer entry.'));
+
+        self::lines()->parseLine(['kind' => 'footer', 'counts' => $counts]);
+    }
+
+    /** @return iterable<string, array{array<mixed, mixed>}> */
+    public static function countsWithNonStringKeys(): iterable
+    {
+        yield 'a list' => [[1, 2]];
+        yield 'a numeric key' => [['1' => 5]];
+    }
+
     public function testItRefusesAFooterWithoutCounts(): void
     {
         $this->expectExceptionObject(new InvalidBackupException('Field "counts" is missing.'));
@@ -335,6 +352,46 @@ final class BackupLineSerializerTest extends KernelTestCase
             'markedReadUntil' => null, 'createdAt' => '2026-07-01T00:00:00+00:00',
             'tags' => [['name' => 'a', 'position' => '1']],
         ]);
+    }
+
+    public function testItReadsTagReferencesKeyedByName(): void
+    {
+        $line = self::parseSubscription(['tags' => ['a' => ['name' => 'x', 'position' => 1]]]);
+
+        self::assertEquals([new SubscriptionTagReference('x', 1)], $line->tags);
+    }
+
+    public function testItReadsTagReferencesKeyedByNumberAsAList(): void
+    {
+        $line = self::parseSubscription(['tags' => ['2' => ['name' => 'x', 'position' => 1]]]);
+
+        self::assertEquals([new SubscriptionTagReference('x', 1)], $line->tags);
+    }
+
+    public function testItRefusesTagsThatAreNotAList(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException('Field "tags" is missing or not an array.'));
+
+        self::parseSubscription(['tags' => 'abc']);
+    }
+
+    public function testItRefusesTotalsThatAreNotAnObject(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException('Field "totals" is missing or not an object.'));
+
+        self::lines()->parseLine(['totals' => 'x'] + self::FOUNDATION_HEADER);
+    }
+
+    /** @param array<string, mixed> $fields */
+    private static function parseSubscription(array $fields): SubscriptionLine
+    {
+        $line = self::lines()->parseLine($fields + [
+            'kind' => 'subscription', 'feedUrl' => 'https://one.example/rss', 'customTitle' => null, 'position' => 0,
+            'markedReadUntil' => null, 'createdAt' => '2026-07-01T00:00:00+00:00', 'tags' => [],
+        ]);
+        self::assertInstanceOf(SubscriptionLine::class, $line);
+
+        return $line;
     }
 
     public function testItIgnoresACraftedInclusionsKey(): void

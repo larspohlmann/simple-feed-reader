@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup\Dto\BackupLine;
 
+use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Support\BackupSchema;
 
 /**
@@ -35,5 +36,22 @@ final readonly class FooterLine implements BackupLineInterface
     public static function fromCounts(array $counts): self
     {
         return new self(counts: array_replace(self::NO_COUNTS, $counts));
+    }
+
+    /**
+     * @param array<string, mixed> $decoded
+     *
+     * @return array<string, mixed>
+     *
+     * @throws InvalidBackupException
+     */
+    public static function resolveWire(array $decoded): array
+    {
+        $counts = $decoded['counts'] ?? null;
+        if (\is_array($counts) && [] !== array_filter(array_keys($counts), is_int(...))) {
+            throw new InvalidBackupException('Field "counts" contains a non-integer entry.');
+        }
+
+        return $decoded;
     }
 }

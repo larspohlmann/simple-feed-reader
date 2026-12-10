@@ -9,6 +9,7 @@ use App\Enum\InclusionSurface;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupLineInterface;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Dto\RestoreGate\RestoreGateInterface;
@@ -92,6 +93,7 @@ final readonly class BackupLineSerializer
             SubscriptionLine::class => SubscriptionLine::resolveWire($decoded),
             FeedLine::class => FeedLine::resolveWire($decoded),
             EntryStateLine::class => EntryStateLine::resolveWire($decoded),
+            FooterLine::class => FooterLine::resolveWire($decoded),
             default => $decoded,
         };
     }
@@ -217,7 +219,12 @@ final readonly class BackupLineSerializer
         return new InvalidBackupException(sprintf(
             'Field "%s" is missing or not %s.',
             $field,
-            self::TYPE_WORDS[$expectedTypes[0] ?? ''] ?? 'of type ' . implode('|', $expectedTypes),
+            self::formatTypeWord($expectedTypes[0] ?? ''),
         ));
+    }
+
+    private static function formatTypeWord(string $type): string
+    {
+        return self::TYPE_WORDS[$type] ?? (str_ends_with($type, '[]') ? 'an array' : 'an object');
     }
 }

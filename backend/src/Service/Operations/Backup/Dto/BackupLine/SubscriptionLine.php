@@ -49,6 +49,10 @@ final readonly class SubscriptionLine implements BackupLineInterface
      */
     public static function resolveWire(array $decoded): array
     {
+        if (\is_array($decoded['tags'] ?? null)) {
+            $decoded['tags'] = array_values($decoded['tags']);
+        }
+
         return InclusionSwitchWire::fold($decoded);
     }
 }
