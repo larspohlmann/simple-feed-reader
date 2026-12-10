@@ -13,14 +13,7 @@ final class ProblemRowsTest extends TestCase
     #[DataProvider('closureRows')]
     public function testAClosureRowTakesTheExceptionItsKeyNames(string $exceptionClass, \Closure $row): void
     {
-        $parameters = (new \ReflectionFunction($row))->getParameters();
-        if ([] === $parameters) {
-            $this->expectNotToPerformAssertions();
-
-            return;
-        }
-
-        $type = $parameters[0]->getType();
+        $type = (new \ReflectionFunction($row))->getParameters()[0]->getType();
 
         self::assertInstanceOf(\ReflectionNamedType::class, $type);
         self::assertTrue(is_a($exceptionClass, $type->getName(), true));
@@ -78,7 +71,7 @@ final class ProblemRowsTest extends TestCase
     {
         foreach (self::mapperClassNames() as $mapperClass) {
             foreach ((new $mapperClass())->problems() as $exceptionClass => $row) {
-                if ($row instanceof \Closure) {
+                if ($row instanceof \Closure && (new \ReflectionFunction($row))->getNumberOfParameters() > 0) {
                     yield $mapperClass . ' ' . $exceptionClass => [$exceptionClass, $row];
                 }
             }
