@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Performance\Scenario;
 
 use App\Entity\Feed;
+use App\Entity\RecommendationSettings;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\TrendingWindow;
 use App\Repository\CollapseScope;
@@ -13,23 +14,29 @@ use App\Repository\EntryDuplicateAttacher;
 use App\Repository\EntryListRepository;
 use App\Repository\EntryQuery;
 use App\Repository\EntryRepository;
+use App\Repository\RecommendationCandidateRepository;
 use App\Repository\ShareEnrichmentRepository;
 use App\Repository\TrendingStoryRepository;
+use App\Repository\YourStreamSourceRepository;
 use App\Service\Curation\Trending\Model\StoryTitleCutoffsModel;
 use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Curation\Trending\StoryTitleTask;
 use App\Service\Curation\YourStream\InterestArticles;
 use App\Service\Curation\YourStream\YourStreamBackground;
+use App\Service\Curation\YourStream\YourStreamSweep;
 use App\Service\Curation\YourStream\YourStreamWordBuilder\YourStreamWordBuilder;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
+use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
 final class BackgroundSweepScenarioTest extends PerfTestCase
 {
+    private const string HELD_BY_ENTRY = 'idx_saved_search_entry_entry';
     private const int SWEEP_WINDOW_SECONDS = 60;
     private const int INGEST_BATCH_SIZE = 50;
 
@@ -67,6 +74,44 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Background,
             static fn () => $builder->buildWords($inputs, $background->buildSweepPass()),
+        );
+    }
+
+    public function testForYouCandidatePool(): void
+    {
+        $candidates = $this->service(RecommendationCandidateRepository::class);
+        $userId = $this->mainUser()->requireId();
+        $since = $this->service(NaiveUtcClock::class)->now()
+            ->modify('-' . RecommendationSettings::DEFAULT_LOOKBACK_DAYS . ' days');
+        $poolSize = RecommendationSettings::DEFAULT_CANDIDATE_POOL_SIZE;
+
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => $candidates->newestPool($userId, $since, $poolSize),
+            new PlanPin('RecommendationCandidateRepository::titledEntries', 'saved_search_entry', self::HELD_BY_ENTRY),
+        );
+    }
+
+    public function testYourStreamCandidatesOfAChunk(): void
+    {
+        $sources = $this->service(YourStreamSourceRepository::class);
+        $userId = $this->mainUser()->requireId();
+        $userIds = [$userId, ...$this->seededIds()->findOtherUserIds($userId)];
+        $chunk = $this->seededIds()->findUnreadEntryIds($userId, MarkGroupWalker::CHUNK);
+        if ([] === $chunk) {
+            self::fail('The dataset holds no unread entry to sweep.');
+        }
+        $publishedSince = $this->service(NaiveUtcClock::class)->now()
+            ->modify('-' . YourStreamSweep::PUBLISHED_WINDOW_HOURS . ' hours');
+
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => $sources->findCandidates($userIds, $chunk, $publishedSince),
+            new PlanPin(
+                'YourStreamSourceRepository::findSavedSearchHolders',
+                'saved_search_entry',
+                self::HELD_BY_ENTRY,
+            ),
         );
     }
 

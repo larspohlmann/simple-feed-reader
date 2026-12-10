@@ -104,9 +104,11 @@ final readonly class RecommendationCandidateRepository
             EntryLikeDql::existsOnJoinedState($aliases),
         ));
         $inner->andWhere(\sprintf('%s.dates.effectiveDate >= :since', $aliases->entry));
+        $inner->andWhere('NOT ' . SavedSearchMemberDql::buildHeld($aliases->entry));
         ThreadRootDql::restrict($inner, $aliases);
         MutedEntryDql::restrict($inner, $aliases);
     }
+
 
     private function candidateQueryBuilder(int $userId): QueryBuilder
     {

@@ -34,6 +34,7 @@ use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Tests\DbTestCase;
+use App\Tests\Support\HoldsEntriesInSavedSearches;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\StemmingWiring;
 use App\Tests\Support\StoresYourStreamTuning;
@@ -43,6 +44,7 @@ use Symfony\Component\Clock\MockClock;
 
 final class YourStreamSweepTest extends DbTestCase
 {
+    use HoldsEntriesInSavedSearches;
     use StoresYourStreamTuning;
 
     private const string NOW = '2026-11-27T10:00:00';
@@ -78,6 +80,19 @@ final class YourStreamSweepTest extends DbTestCase
         self::assertEqualsWithDelta(2.0, $row['score'], 1e-6);
         self::assertSame($this->stem('solar'), $row['stems']);
         self::assertSame('2026-11-27 10:00:00', $row['matchedAt']);
+    }
+
+    public function testAnEntryTheAccountsSavedSearchHoldsGetsNoRowAndTheMarkPassesIt(): void
+    {
+        $user = $this->subscriber('holder@example.com');
+        $this->term($user, 'solar', 2.0);
+        $hit = $this->entry('Solar panels');
+        $this->holdInSavedSearch($user, $hit);
+
+        $this->sweep()->sweep(SweepBudgetModel::seconds(10));
+
+        self::assertSame([], $this->readRows($user));
+        self::assertSame($hit->requireId(), $this->readMark($user));
     }
 
     public function testAnEntryBelowTheThresholdIsPassedButNotStored(): void

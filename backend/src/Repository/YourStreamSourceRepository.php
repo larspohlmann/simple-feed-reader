@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Entry;
+use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Enum\FeedLanguage;
 use App\Enum\InclusionSurface;
@@ -14,7 +15,18 @@ use App\Service\Curation\YourStream\Model\StreamEntryModel;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
-/** What Your stream reads about the feeds an account has switched into Your stream. */
+/**
+ * What Your stream reads about the feeds an account has switched into Your stream.
+ *
+ * @phpstan-type CandidateRow array{
+ *     id: int,
+ *     feedId: int|string,
+ *     entryLanguage: ?FeedLanguage,
+ *     feedLanguage: ?FeedLanguage,
+ *     title: string,
+ *     summary: ?string,
+ * }
+ */
 final readonly class YourStreamSourceRepository
 {
     public function __construct(private EntityManagerInterface $entityManager)
@@ -111,7 +123,8 @@ final readonly class YourStreamSourceRepository
      * @param non-empty-list<int> $entryIds
      *
      * @return list<StreamCandidateModel> each entry once, ascending by id, with the accounts of $userIds whose
-     *                                    Your stream subscriptions carry its feed
+     *                                    Your stream subscriptions carry its feed, minus those whose saved
+     *                                    searches hold it
      */
     public function findCandidates(array $userIds, array $entryIds, \DateTimeImmutable $publishedSince): array
     {
@@ -130,16 +143,65 @@ final readonly class YourStreamSourceRepository
             ->setParameter('feeds', array_keys($userIdsByFeed))
             ->setParameter('since', $publishedSince);
 
-        /** @var list<array{id: int, feedId: int|string, entryLanguage: ?FeedLanguage, feedLanguage: ?FeedLanguage, title: string, summary: ?string}> $rows */
+        /** @var list<CandidateRow> $rows */
         $rows = $qb->getQuery()->getArrayResult();
 
-        return array_map(
-            static fn (array $row): StreamCandidateModel => new StreamCandidateModel(
-                self::buildEntry($row),
-                $userIdsByFeed[(int) $row['feedId']],
-            ),
+        return self::buildCandidates(
             $rows,
+            $userIdsByFeed,
+            $this->findSavedSearchHolders($userIds, $entryIds),
         );
+    }
+
+    /**
+     * @param list<CandidateRow>              $rows
+     * @param array<int, non-empty-list<int>> $userIdsByFeed
+     * @param array<int, list<int>>           $holders
+     *
+     * @return list<StreamCandidateModel> the rows that keep at least one account
+     */
+    private static function buildCandidates(array $rows, array $userIdsByFeed, array $holders): array
+    {
+        $candidates = [];
+        foreach ($rows as $row) {
+            $accounts = array_values(array_diff(
+                $userIdsByFeed[(int) $row['feedId']],
+                $holders[$row['id']] ?? [],
+            ));
+            if ([] !== $accounts) {
+                $candidates[] = new StreamCandidateModel(self::buildEntry($row), $accounts);
+            }
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * @param list<int>           $userIds
+     * @param non-empty-list<int> $entryIds
+     *
+     * @return array<int, list<int>> entry id => the accounts of $userIds whose saved searches hold it
+     */
+    private function findSavedSearchHolders(array $userIds, array $entryIds): array
+    {
+        /** @var list<array{entryId: int|string, userId: int|string}> $rows */
+        $rows = $this->entityManager->createQueryBuilder()
+            ->select('IDENTITY(held.entry) AS entryId', 'IDENTITY(savedSearch.user) AS userId')
+            ->from(SavedSearchEntry::class, 'held')
+            ->join('held.savedSearch', 'savedSearch')
+            ->where('held.entry IN (:entryIds)')
+            ->andWhere('savedSearch.user IN (:users)')
+            ->setParameter('entryIds', $entryIds)
+            ->setParameter('users', $userIds)
+            ->getQuery()
+            ->getArrayResult();
+
+        $holders = [];
+        foreach ($rows as $row) {
+            $holders[(int) $row['entryId']][] = (int) $row['userId'];
+        }
+
+        return $holders;
     }
 
     /**
