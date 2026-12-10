@@ -20,10 +20,7 @@ use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Operations\Backup\Model\EntryCompanionsModel;
 use Doctrine\ORM\EntityManagerInterface;
 
-/**
- * One export's walk over its subscribed feeds' entries, batched by keyset id and buffered into byte-budgeted parts;
- * the buffer, the provenance and the running totals are this walk's own state.
- */
+/** One export's walk over its subscribed feeds' entries, batched by keyset id; it keeps the running totals. */
 final class BackupPartWalk
 {
     private const int ENTRY_BATCH = 500;
