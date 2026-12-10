@@ -83,9 +83,12 @@ restores is refused, or a file it refuses is restored.
 
 ## Tests
 
-- **Golden export first**, before any production change: a test exports a seeded account covering every line kind
-  (both header shapes, a nullable date set and unset, tags with parents, inclusions off, a label with style, an
-  entry state with labels, a share) and compares the bytes with a committed fixture. It stays as the guard.
+- **Golden bytes first**, before any production change: `BackupLineGoldenTest` builds every serializer-bound
+  line kind with fixed values (both header shapes, nullable dates set and unset, a non-UTC offset, tags with
+  parents, mixed inclusions, a label with and without style, an entry state with labels) and pins the exact bytes
+  today's `toBackupLine()` writes. A whole-export fixture is not deterministic (`backupId` is random); line-level
+  bytes are, and the reader-side golden corpus already exists. The test stays as the guard, switched to
+  `formatLine()` at the end.
 - The existing `Dto/*LineTest` keep their read-side assertions, now through `BackupLineSerializer` from the
   container; each loses only what tested `LineField` mechanics the Serializer now owns.
 - `BackupLineSerializerTest`: one case per translated exception (wrong type, nested path, missing field, bad date,
