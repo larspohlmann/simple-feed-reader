@@ -353,12 +353,71 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
 
     public function testTheRebuildAfterTheResponseRaisesAnExistingTimeLimit(): void
     {
-        self::assertSame('300', $this->rebuildAfterResponseUnderTimeLimit('30'));
+        [, $user] = $this->warmUnreadPage();
+        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+
+        self::assertSame('300', $this->terminateUnderTimeLimit($request, '30'));
     }
 
     public function testTheRebuildAfterTheResponseAddsNoTimeLimitWhereNoneApplies(): void
     {
-        self::assertSame('0', $this->rebuildAfterResponseUnderTimeLimit('0'));
+        [, $user] = $this->warmUnreadPage();
+        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+
+        self::assertSame('0', $this->terminateUnderTimeLimit($request, '0'));
+    }
+
+    public function testAReaderWideWriteRebuildsTheStaleViewsAfterTheResponse(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $page = $this->findUnreadPage($user);
+
+        $request = $this->respondToWrite($user, ListCacheWriteEffect::ReaderWide, '{}');
+        self::assertEquals($page, $this->findUnreadPage($user));
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertSame(
+            $this->userChanges()->findLatestId($user->requireId()),
+            $this->findUnreadPage($user)->stamp,
+        );
+    }
+
+    public function testWithoutAnEarlyResponseAReaderWideWriteOnlyMarksTheReaderDirty(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $page = $this->findUnreadPage($user);
+        $this->marks()->takeDirtyUsers();
+        $this->earlyResponse()->allowsWorkAfterResponse = false;
+
+        $request = $this->respondToWrite($user, ListCacheWriteEffect::ReaderWide, '{}');
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertEquals($page, $this->findUnreadPage($user));
+        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
+    }
+
+    public function testAFailedWriteAfterAReaderTableWriteRebuildsTheStaleViewsAfterTheResponse(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $request = $this->startWrite($user, 'POST');
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
+        $this->contentWrites()->recordWrites(['entry_state']);
+
+        $this->listener()->onResponse(self::buildFailedResponseEvent($request));
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertSame(
+            $this->userChanges()->findLatestId($user->requireId()),
+            $this->findUnreadPage($user)->stamp,
+        );
+    }
+
+    public function testTheStaleRebuildRaisesAnExistingTimeLimit(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $request = $this->respondToWrite($user, ListCacheWriteEffect::ReaderWide, '{}');
+
+        self::assertSame('300', $this->terminateUnderTimeLimit($request, '30'));
     }
 
     public function testAResponseThatIsNotACompletedRefreshRebuildsNothingAfterward(): void
@@ -400,10 +459,8 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         return $request;
     }
 
-    private function rebuildAfterResponseUnderTimeLimit(string $seconds): string
+    private function terminateUnderTimeLimit(Request $request, string $seconds): string
     {
-        [, $user] = $this->warmUnreadPage();
-        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
         $previous = (string) ini_get('max_execution_time');
         ini_set('max_execution_time', $seconds);
         try {
@@ -417,9 +474,14 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
 
     private function respondToRefreshSlice(User $user, string $body): Request
     {
+        return $this->respondToWrite($user, ListCacheWriteEffect::Refresh, $body);
+    }
+
+    private function respondToWrite(User $user, ListCacheWriteEffect $effect, string $body): Request
+    {
         $request = self::buildRequest('POST', '');
         $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
-        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::Refresh);
+        $this->declaredWrites()->recordDeclaredEffect($effect);
 
         $this->listener()->onResponse(self::buildResponseEvent($request, $body, HttpKernelInterface::MAIN_REQUEST));
 

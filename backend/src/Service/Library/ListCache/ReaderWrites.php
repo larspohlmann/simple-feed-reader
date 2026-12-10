@@ -15,6 +15,7 @@ final readonly class ReaderWrites
         private UserChanges $userChanges,
         private ListCacheMarks $marks,
         private ListPageRebuilder $rebuilder,
+        private DeclaredWrites $declaredWrites,
     ) {
     }
 
@@ -31,6 +32,7 @@ final readonly class ReaderWrites
         $this->userChanges->recordEntryStates($userId, $states);
         if (array_any($states, static fn (RecordedEntryStateModel $state): bool => $state->isHidden === false)) {
             $this->marks->markUserDirty($userId);
+            $this->declaredWrites->recordStaleViews();
         }
     }
 
@@ -38,6 +40,7 @@ final readonly class ReaderWrites
     {
         $this->userChanges->recordReaderWide($userId);
         $this->marks->markUserDirty($userId);
+        $this->declaredWrites->recordStaleViews();
     }
 
     public function deferRebuild(int $userId): void

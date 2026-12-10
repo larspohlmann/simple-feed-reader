@@ -28,6 +28,7 @@ use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SavedPostFixtures;
+use App\Tests\Support\SettingsRequests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -75,7 +76,7 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         $this->assertPatchedPageHidesTheCopy($client, $reader, $ownSubscription, $ownCopy);
     }
 
-    public function testUnfavouritingASavedPostThatIsDiscardedMakesThePageMiss(): void
+    public function testUnfavouritingASavedPostThatIsDiscardedRebuildsThePageWithoutIt(): void
     {
         $client = self::createClient();
         $reader = $this->signIn($client, 'discarded-saved-post@example.com');
@@ -104,7 +105,7 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         $page = $this->fetchSubscriptionPage($client, $subscription);
 
         self::assertContains(UserChangeKind::ReaderWide, $this->collectRecordedKinds($reader->requireId()));
-        self::assertSame('database-cached', $client->getResponse()->headers->get('X-List-Source'));
+        self::assertSame('cache', $client->getResponse()->headers->get('X-List-Source'));
         self::assertNull($this->findIsHidden($page, $saved));
     }
 
@@ -175,6 +176,95 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         self::assertNull($this->marks()->findUnseenContentToken());
     }
 
+    public function testAfterAnAdminSettingsSaveTheListIsServedFromTheCache(): void
+    {
+        $client = self::createClient();
+        $admin = $this->admin();
+        $this->authenticate($client, $admin);
+        $this->subscribeWithPost($admin, 'admin-settings');
+        $this->showListSources();
+        $this->fetchUnreadPage($client);
+
+        $this->sendJson($client, 'PUT', '/api/admin/settings', (array) SettingsRequests::instance(
+            listCacheStore: ListCacheStore::Filesystem->value,
+            debugInformation: DebugAudience::Everyone->value,
+        ));
+        self::assertResponseIsSuccessful();
+        $this->fetchUnreadPage($client);
+
+        self::assertSame('cache', $client->getResponse()->headers->get('X-List-Source'));
+    }
+
+    public function testAfterNotificationsSeenTheListIsServedFromTheCache(): void
+    {
+        $client = self::createClient();
+        $reader = $this->signIn($client, 'notifications-seen-source@example.com');
+        $this->subscribeWithPost($reader, 'notifications-seen');
+        $this->showListSources();
+        $this->fetchUnreadPage($client);
+
+        $this->sendJson($client, 'POST', '/api/me/notifications/seen', ['network' => 'lemmy', 'upTo' => 1]);
+        self::assertResponseIsSuccessful();
+        $this->fetchUnreadPage($client);
+
+        self::assertSame('cache', $client->getResponse()->headers->get('X-List-Source'));
+    }
+
+    public function testAfterLabellingAnUnmutedEntryTheListIsServedFromTheCache(): void
+    {
+        $client = self::createClient();
+        $reader = $this->signIn($client, 'label-unmuted-source@example.com');
+        $entry = $this->subscribeWithPost($reader, 'label-unmuted');
+        $this->showListSources();
+        $this->fetchUnreadPage($client);
+
+        $this->labelEntry($client, $entry, $reader);
+        self::assertResponseIsSuccessful();
+        $this->fetchUnreadPage($client);
+
+        self::assertSame('cache', $client->getResponse()->headers->get('X-List-Source'));
+    }
+
+    public function testAfterAMarkUnreadEveryListIsServedFromTheCache(): void
+    {
+        $client = self::createClient();
+        $reader = $this->signIn($client, 'mark-unread-source@example.com');
+        $entry = $this->subscribeWithPost($reader, 'mark-unread');
+        $this->showListSources();
+        $this->sendJson($client, 'PATCH', '/api/entries/' . $entry->requireId() . '/state', ['isHidden' => true]);
+        self::assertResponseIsSuccessful();
+        $this->fetchUnreadPage($client);
+        $this->fetchAllPage($client);
+
+        $this->sendJson($client, 'PATCH', '/api/entries/' . $entry->requireId() . '/state', ['isHidden' => false]);
+        self::assertResponseIsSuccessful();
+        $unread = $this->fetchUnreadPage($client);
+        $unreadSource = $client->getResponse()->headers->get('X-List-Source');
+        $this->fetchAllPage($client);
+
+        self::assertSame('cache', $unreadSource);
+        self::assertSame('cache-patched', $client->getResponse()->headers->get('X-List-Source'));
+        self::assertFalse($this->findIsHidden($unread, $entry));
+    }
+
+    public function testOffStillRecordsAndRebuildsNothingAfterTheResponse(): void
+    {
+        $client = self::createClient();
+        $reader = $this->signIn($client, 'off-after-response@example.com');
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+        $subscription = $fixtures->subscribe($reader, 'https://example.com/off-after-response.xml');
+        $fixtures->persistPost($subscription, 'off-after-response', '2026-11-27T08:00:00Z');
+        self::storeListCacheStore(ListCacheStore::Off);
+
+        $this->sendJson($client, 'PATCH', '/api/subscriptions/' . $subscription->requireId(), [
+            'customTitle' => 'Renamed',
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($reader->requireId()));
+        self::assertSame([], $this->opens()->findOpenedViewKeys($reader->requireId()));
+    }
+
     /**
      * @return iterable<string, array{\Closure(self, KernelBrowser, Entry, Subscription): void, list<UserChangeKind>}>
      */
@@ -225,6 +315,22 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame($expectedKinds, $this->collectRecordedKinds($reader->requireId()));
+    }
+
+    private function subscribeWithPost(User $reader, string $slug): Entry
+    {
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+        $subscription = $fixtures->subscribe($reader, 'https://example.com/' . $slug . '.xml');
+
+        return $fixtures->persistPost($subscription, $slug, '2026-11-27T08:00:00Z');
+    }
+
+    private function fetchAllPage(KernelBrowser $client): string
+    {
+        $client->request('GET', '/api/entries?view=all&limit=100');
+        self::assertResponseIsSuccessful();
+
+        return (string) $client->getResponse()->getContent();
     }
 
     private function muteForReader(User $reader, Entry $entry): void

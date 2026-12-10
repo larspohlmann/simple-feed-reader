@@ -7,6 +7,7 @@ namespace App\Tests\Service\Library\ListCache;
 use App\Enum\ListCacheStore;
 use App\Enum\UserChangeKind;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Library\ListCache\DeclaredWrites;
 use App\Service\Library\ListCache\ReaderWrites;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\SwitchesListCache;
@@ -64,6 +65,39 @@ final class ReaderWritesTest extends DbTestCase
 
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($userId));
         self::assertSame([$userId], $this->marks()->takeDirtyUsers());
+        self::assertTrue($this->declaredWrites()->hasStaleViews());
+    }
+
+    public function testAMarkUnreadNotesStaleViews(): void
+    {
+        $userId = $this->user('writes-unread-stale@example.com')->requireId();
+
+        $this->readerWrites()->recordReadStates($userId, [
+            new RecordedEntryStateModel(7, true, null),
+            new RecordedEntryStateModel(8, false, null),
+        ]);
+
+        self::assertTrue($this->declaredWrites()->hasStaleViews());
+    }
+
+    public function testAReadOnlyBatchNotesNothing(): void
+    {
+        $userId = $this->user('writes-read-only@example.com')->requireId();
+
+        $this->readerWrites()->recordReadStates($userId, [
+            new RecordedEntryStateModel(7, true, null),
+            new RecordedEntryStateModel(8, null, true),
+        ]);
+
+        self::assertFalse($this->declaredWrites()->hasStaleViews());
+    }
+
+    private function declaredWrites(): DeclaredWrites
+    {
+        $declaredWrites = self::getContainer()->get(DeclaredWrites::class);
+        self::assertInstanceOf(DeclaredWrites::class, $declaredWrites);
+
+        return $declaredWrites;
     }
 
     private function readerWrites(): ReaderWrites

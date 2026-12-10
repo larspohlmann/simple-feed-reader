@@ -13,6 +13,8 @@ final class DeclaredWrites implements ResetInterface
 
     private bool $hasReaderTableWrite = false;
 
+    private bool $hasStaleViews = false;
+
     public function recordDeclaredEffect(ListCacheWriteEffect $effect): void
     {
         $this->declaredEffect = $effect;
@@ -38,9 +40,20 @@ final class DeclaredWrites implements ResetInterface
         return $this->hasReaderTableWrite;
     }
 
+    public function recordStaleViews(): void
+    {
+        $this->hasStaleViews = true;
+    }
+
+    public function hasStaleViews(): bool
+    {
+        return $this->hasStaleViews;
+    }
+
     public function reset(): void
     {
         $this->forgetDeclaredEffect();
         $this->hasReaderTableWrite = false;
+        $this->hasStaleViews = false;
     }
 }

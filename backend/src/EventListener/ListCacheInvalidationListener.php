@@ -29,6 +29,8 @@ final readonly class ListCacheInvalidationListener
 
     private const string REBUILD_AFTER_RESPONSE = '_list_cache_rebuild_after_response';
 
+    private const string REBUILD_STALE_AFTER_RESPONSE = '_list_cache_rebuild_stale_after_response';
+
     /** A reader's opened views take longer to rebuild than PHP's 30 s request limit allows on a large install (#2803). */
     private const int REBUILD_SECONDS = 300;
 
@@ -82,12 +84,44 @@ final readonly class ListCacheInvalidationListener
         }
         $effect = $this->declaredWrites->findDeclaredEffect();
         $this->declaredWrites->forgetDeclaredEffect();
-        if (!$event->getResponse()->isSuccessful()) {
+        if ($event->getResponse()->isSuccessful()) {
+            $this->recordSuccessfulWrite($effect, $userId, $event);
+        } else {
             $this->recordFailedWrite($userId);
+        }
+        $this->scheduleStaleViewsRebuild($userId, $request);
+    }
+
+    // Runs once PHP-FPM has sent the response, so the write answers at once and the rebuild has its own time limit.
+    #[AsEventListener(event: KernelEvents::TERMINATE)]
+    public function onTerminate(TerminateEvent $event): void
+    {
+        $attributes = $event->getRequest()->attributes;
+        $userId = $attributes->get(self::REBUILD_AFTER_RESPONSE);
+        $staleUserId = $attributes->get(self::REBUILD_STALE_AFTER_RESPONSE);
+        if (\is_int($userId)) {
+            self::extendTimeLimit();
+            $this->readerWrites->rebuildUser($userId);
 
             return;
         }
+        if (\is_int($staleUserId)) {
+            self::extendTimeLimit();
+            $this->readerWrites->rebuildStaleViews($staleUserId);
+        }
+    }
 
+    // Never sets a limit where none applies, as in the CLI: set_time_limit() would impose one on the whole process.
+    private static function extendTimeLimit(): void
+    {
+        if ((int) ini_get('max_execution_time') !== 0) {
+            set_time_limit(self::REBUILD_SECONDS);
+        }
+    }
+
+    private function recordSuccessfulWrite(?ListCacheWriteEffect $effect, int $userId, ResponseEvent $event): void
+    {
+        $request = $event->getRequest();
         match ($effect) {
             ListCacheWriteEffect::None, ListCacheWriteEffect::RecordedByService => null,
             ListCacheWriteEffect::ReadState => $this->recordBatchMarkRead($userId, $request),
@@ -96,23 +130,10 @@ final readonly class ListCacheInvalidationListener
         };
     }
 
-    // Runs once PHP-FPM has sent the response, so the refresh answers at once and the rebuild has its own time limit.
-    #[AsEventListener(event: KernelEvents::TERMINATE)]
-    public function onTerminate(TerminateEvent $event): void
+    private function scheduleStaleViewsRebuild(int $userId, Request $request): void
     {
-        $userId = $event->getRequest()->attributes->get(self::REBUILD_AFTER_RESPONSE);
-        if (!\is_int($userId)) {
-            return;
-        }
-        self::extendTimeLimit();
-        $this->readerWrites->rebuildUser($userId);
-    }
-
-    // Never sets a limit where none applies, as in the CLI: set_time_limit() would impose one on the whole process.
-    private static function extendTimeLimit(): void
-    {
-        if ((int) ini_get('max_execution_time') !== 0) {
-            set_time_limit(self::REBUILD_SECONDS);
+        if ($this->declaredWrites->hasStaleViews() && $this->earlyResponse->allowsWorkAfterResponse()) {
+            $request->attributes->set(self::REBUILD_STALE_AFTER_RESPONSE, $userId);
         }
     }
 
