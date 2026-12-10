@@ -65,13 +65,17 @@ final readonly class ListCacheInvalidationListener
     public function onController(ControllerEvent $event): void
     {
         $request = $event->getRequest();
-        $isWriting = $event->isMainRequest()
-            && self::isApiWrite($request)
-            && \is_int($request->attributes->get(self::WRITING_USER_ID));
-        $declaration = $isWriting ? ($event->getAttributes(ListCacheEffect::class)[0] ?? null) : null;
-        if ($declaration !== null) {
-            $this->declaredWrites->recordDeclaredEffect($declaration->effect);
+        if (!$event->isMainRequest() || !self::isApiWrite($request)) {
+            return;
         }
+        if (!\is_int($request->attributes->get(self::WRITING_USER_ID))) {
+            return;
+        }
+        $declaration = $event->getAttributes(ListCacheEffect::class)[0] ?? null;
+        if (!$declaration instanceof ListCacheEffect) {
+            return;
+        }
+        $this->declaredWrites->recordDeclaredEffect($declaration->effect);
     }
 
     #[AsEventListener(event: KernelEvents::RESPONSE)]
@@ -101,16 +105,16 @@ final readonly class ListCacheInvalidationListener
         $attributes = $event->getRequest()->attributes;
         $userId = $attributes->get(self::REBUILD_AFTER_RESPONSE);
         $staleUserId = $attributes->get(self::REBUILD_STALE_AFTER_RESPONSE);
+        if (!\is_int($userId) && !\is_int($staleUserId)) {
+            return;
+        }
+        self::extendTimeLimit();
         if (\is_int($userId)) {
-            self::extendTimeLimit();
             $this->readerWrites->rebuildUser($userId);
 
             return;
         }
-        if (\is_int($staleUserId)) {
-            self::extendTimeLimit();
-            $this->readerWrites->rebuildStaleViews($staleUserId);
-        }
+        $this->readerWrites->rebuildStaleViews($staleUserId);
     }
 
     // Never sets a limit where none applies, as in the CLI: set_time_limit() would impose one on the whole process.
