@@ -9,6 +9,8 @@ use App\Entity\EntryText;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\NetworkExclusion;
+use App\Entity\SavedSearch;
+use App\Entity\SavedSearchEntry;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\YourStreamState;
@@ -78,6 +80,19 @@ final class YourStreamSweepTest extends DbTestCase
         self::assertEqualsWithDelta(2.0, $row['score'], 1e-6);
         self::assertSame($this->stem('solar'), $row['stems']);
         self::assertSame('2026-11-27 10:00:00', $row['matchedAt']);
+    }
+
+    public function testAnEntryTheAccountsSavedSearchHoldsGetsNoRowAndTheMarkPassesIt(): void
+    {
+        $user = $this->subscriber('holder@example.com');
+        $this->term($user, 'solar', 2.0);
+        $hit = $this->entry('Solar panels');
+        $this->hold($user, $hit);
+
+        $this->sweep()->sweep(SweepBudgetModel::seconds(10));
+
+        self::assertSame([], $this->readRows($user));
+        self::assertSame($hit->requireId(), $this->readMark($user));
     }
 
     public function testAnEntryBelowTheThresholdIsPassedButNotStored(): void
@@ -528,6 +543,16 @@ final class YourStreamSweepTest extends DbTestCase
         self::assertInstanceOf(Subscription::class, $subscription);
 
         return $subscription;
+    }
+
+    private function hold(User $user, Entry $entry): void
+    {
+        $search = new SavedSearch($user, 'term', false);
+        $this->entityManager->persist($search);
+        $this->entityManager->persist(
+            new SavedSearchEntry($search, $entry, new \DateTimeImmutable('2026-12-10 09:00:00')),
+        );
+        $this->entityManager->flush();
     }
 
     private function term(User $user, string $word, float $weight): void

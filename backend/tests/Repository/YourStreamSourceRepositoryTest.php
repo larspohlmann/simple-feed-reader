@@ -7,8 +7,13 @@ namespace App\Tests\Repository;
 use App\Entity\Entry;
 use App\Entity\EntryText;
 use App\Entity\Feed;
+use App\Entity\SavedSearch;
+use App\Entity\SavedSearchEntry;
+use App\Entity\Subscription;
+use App\Entity\User;
 use App\Enum\FeedLanguage;
 use App\Repository\YourStreamSourceRepository;
+use App\Service\Curation\YourStream\Model\StreamCandidateModel;
 use App\Service\Curation\YourStream\Model\StreamEntryModel;
 use App\Tests\DbTestCase;
 
@@ -16,6 +21,8 @@ final class YourStreamSourceRepositoryTest extends DbTestCase
 {
     private YourStreamSourceRepository $sources;
     private Feed $feed;
+    /** @var array<int, SavedSearch> */
+    private array $searches = [];
 
     protected function setUp(): void
     {
@@ -95,6 +102,59 @@ final class YourStreamSourceRepositoryTest extends DbTestCase
         self::assertNull($missing->summary);
     }
 
+    public function testAnAccountWhoseSavedSearchHoldsTheEntryIsNotACandidateForIt(): void
+    {
+        [$first, $second] = $this->subscribers();
+        $held = $this->entry('held', '2026-10-01 00:00:00');
+        $this->hold($first, $held);
+
+        $candidates = $this->sources->findCandidates(
+            [$first->requireId(), $second->requireId()],
+            [$held->requireId()],
+            new \DateTimeImmutable('2026-09-01 00:00:00'),
+        );
+
+        self::assertSame([[$held->requireId(), [$second->requireId()]]], $this->summarize($candidates));
+    }
+
+    public function testAnEntryHeldForEveryAccountCarryingItIsNoCandidate(): void
+    {
+        [$first, $second] = $this->subscribers();
+        $held = $this->entry('held', '2026-10-01 00:00:00');
+        $this->hold($first, $held);
+        $this->hold($second, $held);
+
+        $candidates = $this->sources->findCandidates(
+            [$first->requireId(), $second->requireId()],
+            [$held->requireId()],
+            new \DateTimeImmutable('2026-09-01 00:00:00'),
+        );
+
+        self::assertSame([], $candidates);
+    }
+
+    public function testAnotherEntryOfTheSameAccountStaysACandidate(): void
+    {
+        [$first, $second] = $this->subscribers();
+        $held = $this->entry('held', '2026-10-01 00:00:00');
+        $free = $this->entry('free', '2026-10-01 00:00:00');
+        $this->hold($first, $held);
+
+        $candidates = $this->sources->findCandidates(
+            [$first->requireId(), $second->requireId()],
+            [$held->requireId(), $free->requireId()],
+            new \DateTimeImmutable('2026-09-01 00:00:00'),
+        );
+
+        self::assertSame(
+            [
+                [$held->requireId(), [$second->requireId()]],
+                [$free->requireId(), [$first->requireId(), $second->requireId()]],
+            ],
+            $this->summarize($candidates),
+        );
+    }
+
     private function entry(string $guid, string $effectiveAt): Entry
     {
         $date = new \DateTimeImmutable($effectiveAt);
@@ -102,5 +162,46 @@ final class YourStreamSourceRepositoryTest extends DbTestCase
         $this->entityManager->persist($entry);
 
         return $entry;
+    }
+
+    /** @return array{User, User} */
+    private function subscribers(): array
+    {
+        $users = [];
+        foreach (['first@example.com', 'second@example.com'] as $email) {
+            $user = new User($email, new \DateTimeImmutable('2026-07-01T00:00:00Z'));
+            $this->entityManager->persist($user);
+            $this->entityManager->persist(
+                new Subscription($user, $this->feed, new \DateTimeImmutable('2026-07-01T00:00:00Z')),
+            );
+            $users[] = $user;
+        }
+        $this->entityManager->flush();
+
+        return [$users[0], $users[1]];
+    }
+
+    private function hold(User $user, Entry $entry): void
+    {
+        $userId = $user->requireId();
+        $this->searches[$userId] ??= new SavedSearch($user, 'term', false);
+        $this->entityManager->persist($this->searches[$userId]);
+        $this->entityManager->persist(
+            new SavedSearchEntry($this->searches[$userId], $entry, new \DateTimeImmutable('2026-12-10 09:00:00')),
+        );
+        $this->entityManager->flush();
+    }
+
+    /**
+     * @param list<StreamCandidateModel> $candidates
+     *
+     * @return list<array{int, list<int>}>
+     */
+    private function summarize(array $candidates): array
+    {
+        return array_map(
+            static fn (StreamCandidateModel $candidate): array => [$candidate->entry->id, $candidate->userIds],
+            $candidates,
+        );
     }
 }
