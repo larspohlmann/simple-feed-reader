@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Operations\Worker;
 
 use App\Service\Curation\Recommendation\Run\Model\RecommendationDriverKind;
-use App\Service\Operations\Worker\WorkerRunSweep;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
