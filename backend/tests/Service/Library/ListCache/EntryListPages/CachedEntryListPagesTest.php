@@ -23,6 +23,7 @@ use App\Service\Library\ListCache\Model\ListPageModel;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
+use App\Service\Library\ListCache\ReaderWrites;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\FakeEntryListPages;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
@@ -319,6 +320,24 @@ final class CachedEntryListPagesTest extends DbTestCase
         self::assertSame($stamp, $stored->stamp);
     }
 
+    public function testAsManyReadStatesAsAWriteMayPatchServeThePagePatched(): void
+    {
+        $query = $this->warmAllPageWithReadStates(ReaderWrites::MAX_PATCHED_STATES);
+
+        $page = $this->buildPages(new FakeEntryListPages())->buildPage($query);
+
+        self::assertSame(ListPageSource::CachePatched, $page->source);
+    }
+
+    public function testOneReadStateMoreThanAWriteMayPatchIsAMiss(): void
+    {
+        $query = $this->warmAllPageWithReadStates(ReaderWrites::MAX_PATCHED_STATES + 1);
+
+        $page = $this->buildPages(new FakeEntryListPages())->buildPage($query);
+
+        self::assertSame(ListPageSource::DatabaseCached, $page->source);
+    }
+
     public function testAReaderWideChangeAmongReadStatesIsAMiss(): void
     {
         $inner = new FakeEntryListPages();
@@ -381,6 +400,20 @@ final class CachedEntryListPagesTest extends DbTestCase
         self::assertNotNull($view);
 
         return $this->store()->findPage($query->userId, $view->formatPageKey($query->order));
+    }
+
+    private function warmAllPageWithReadStates(int $count): EntryQuery
+    {
+        $inner = new FakeEntryListPages();
+        $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
+        $query = $this->buildAllQuery();
+        $this->buildPages($inner)->buildPage($query);
+        $this->userChanges()->recordEntryStates($this->userId, array_map(
+            static fn (int $entryId): RecordedEntryStateModel => new RecordedEntryStateModel($entryId, true, null),
+            range(1, $count),
+        ));
+
+        return $query;
     }
 
     private function buildPages(EntryListPagesInterface $inner): CachedEntryListPages

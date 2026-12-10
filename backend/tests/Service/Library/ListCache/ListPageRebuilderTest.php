@@ -108,9 +108,22 @@ final class ListPageRebuilderTest extends ApiTestCase
         self::assertSame(0, $builds);
     }
 
+    public function testAPassedDeadlineDefersADirtyReaderWhosePagesAreAllCurrent(): void
+    {
+        $this->warmUnreadAndAllViews('deadline-before-stale-check@example.com');
+        $this->marks()->markUserDirty($this->userId);
+
+        $report = $this->rebuilder()->rebuildDirty($this->clock->now());
+
+        self::assertSame(0, $report->rebuiltUsers);
+        self::assertSame(1, $report->deferredUsers);
+        self::assertSame([$this->userId], $this->marks()->takeDirtyUsers());
+    }
+
     public function testAContentTokenStillRebuildsEveryOpenedView(): void
     {
         $this->warmUnreadAndAllViews('content-token-every-view@example.com');
+        $this->marks()->markUserDirty($this->userId);
         $this->marks()->markContentChanged();
 
         $builds = $this->countDirtyRebuildBuilds();

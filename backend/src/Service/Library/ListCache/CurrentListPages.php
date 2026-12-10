@@ -6,6 +6,7 @@ namespace App\Service\Library\ListCache;
 
 use App\Enum\ListOrder;
 use App\Enum\UserChangeKind;
+use App\Service\Foundation\UserChanges\Model\UserChangeLogModel;
 use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\ListCache\Model\ListPageModel;
 use App\Service\Library\ListCache\Model\ListPageSource;
@@ -30,12 +31,17 @@ final readonly class CurrentListPages
         if ($log->isEmpty()) {
             return new ListPageModel($page->json, ListPageSource::Cache, $page->toTimes());
         }
-        if (!$log->hasOnly(UserChangeKind::EntryState)) {
+        if (!$log->hasOnly(UserChangeKind::EntryState) || $this->isTooLongToPatch($log)) {
             return null;
         }
 
         $patched = ListPagePatch::withReadStates($page->json, $log->collectEntryStates(), $view->isUnreadView());
 
         return $patched === null ? null : new ListPageModel($patched, ListPageSource::CachePatched, $page->toTimes());
+    }
+
+    private function isTooLongToPatch(UserChangeLogModel $log): bool
+    {
+        return \count($log->changes) > ReaderWrites::MAX_PATCHED_STATES;
     }
 }

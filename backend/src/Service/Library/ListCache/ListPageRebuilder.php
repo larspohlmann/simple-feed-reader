@@ -103,9 +103,12 @@ final readonly class ListPageRebuilder
      */
     private function rebuildUserBefore(int $userId, \DateTimeImmutable $deadline, \Closure $findPages): bool
     {
+        if ($this->isPast($deadline)) {
+            return false;
+        }
         $stamp = null;
         foreach ($findPages($userId) as [$view, $orders]) {
-            if ($this->clock->now() >= $deadline) {
+            if ($this->isPast($deadline)) {
                 $this->entityManager->clear();
 
                 return false;
@@ -118,6 +121,11 @@ final readonly class ListPageRebuilder
         $this->entityManager->clear();
 
         return true;
+    }
+
+    private function isPast(\DateTimeImmutable $deadline): bool
+    {
+        return $this->clock->now() >= $deadline;
     }
 
     /**
