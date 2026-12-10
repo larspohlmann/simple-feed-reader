@@ -16,7 +16,7 @@ use App\Service\Library\Label\LabelOrdering;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Search\SavedSearchSlug;
 use App\Service\Library\Tag\Factory\TagFactory;
-use App\Service\Operations\Backup\Dto\AccountLine;
+use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
@@ -27,6 +27,7 @@ use App\Service\Operations\Backup\Pass\RestoreLoadPass;
 use App\Service\Operations\Backup\RestoreFeeds\RestoreFeedsInterface;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SeedsUsers;
+use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\UnsavedUserSettings;
 use Doctrine\DBAL\Exception as DbalException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -40,6 +41,7 @@ use Symfony\Component\String\Slugger\AsciiSlugger;
 final class RestoreLoadPassTest extends DbTestCase
 {
     use SeedsUsers;
+    use SerializesBackupLines;
 
     public function testTheFeedLookupRunsOnceForTheWholeFileAndCreatesWhatItMisses(): void
     {
@@ -233,7 +235,8 @@ final class RestoreLoadPassTest extends DbTestCase
         );
 
         $pass->run($user, (function () {
-            yield AccountLine::fromLine([
+            yield self::lines()->parseLine([
+                'kind' => 'account',
                 'locale' => 'de',
                 'scrapeFallbackEnabled' => true,
                 'mutedTerms' => [

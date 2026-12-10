@@ -21,7 +21,7 @@ use App\Enum\SocialNetwork;
 use App\Enum\Theme;
 use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
-use App\Service\Operations\Backup\Dto\AccountLine;
+use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupLineInterface;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupTotals;

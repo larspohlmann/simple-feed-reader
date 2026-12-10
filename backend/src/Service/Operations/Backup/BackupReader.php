@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup;
 
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
-use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
@@ -203,7 +202,6 @@ final readonly class BackupReader
     private function toDto(string $kind, array $decoded): object
     {
         return match ($kind) {
-            BackupSchema::KIND_ACCOUNT => AccountLine::fromLine($decoded),
             BackupSchema::KIND_ENTRY => EntryLine::fromLine($decoded),
             default => $this->lines->parseLine($decoded),
         };

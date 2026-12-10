@@ -18,7 +18,7 @@ use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Factory\MutedTermFactory;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Library\Search\SavedSearchSlug;
-use App\Service\Operations\Backup\Dto\AccountLine;
+use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;

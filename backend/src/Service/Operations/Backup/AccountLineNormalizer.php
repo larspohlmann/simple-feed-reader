@@ -1,0 +1,250 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Operations\Backup;
+
+use App\Entity\MutedTerm;
+use App\Enum\Handedness;
+use App\Enum\InclusionSurface;
+use App\Enum\MagazineStyle;
+use App\Enum\MutedTermKind;
+use App\Enum\ReadingWidth;
+use App\Enum\SidebarStyle;
+use App\Enum\SocialNetwork;
+use App\Enum\Theme;
+use App\Service\Library\Mute\Exception\InvalidMutedTermException;
+use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
+use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
+use App\Service\Library\Mute\MutedTermEditor;
+use App\Service\Library\Mute\Support\MutedTermText;
+use App\Service\Operations\Backup\Dto\BackupLine\AccountLine;
+use App\Service\Operations\Backup\Exception\InvalidBackupException;
+use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
+use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
+use App\Service\Operations\Backup\Support\BackupSchema;
+use App\Service\Operations\Backup\Support\LineField;
+use App\Service\Operations\Backup\Support\LineFieldWithDefault;
+use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
+use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+
+final readonly class AccountLineNormalizer implements NormalizerInterface, DenormalizerInterface
+{
+    private const array EXCLUDED_NETWORKS_KEYS = [
+        'forYouExcludedNetworks' => InclusionSurface::ForYou,
+        'allItemsExcludedNetworks' => InclusionSurface::AllItems,
+        'trendingExcludedNetworks' => InclusionSurface::Trending,
+        'yourStreamExcludedNetworks' => InclusionSurface::YourStream,
+    ];
+
+    /**
+     * @param array<string, mixed> $context
+     *
+     * @return array<string, mixed>
+     */
+    public function normalize(mixed $data, ?string $format = null, array $context = []): array
+    {
+        if (!$data instanceof AccountLine) {
+            throw new \InvalidArgumentException('Only an account line is normalized here.');
+        }
+
+        return [...[
+            'kind' => BackupSchema::KIND_ACCOUNT,
+            'locale' => $data->locale,
+            'scrapeFallbackEnabled' => $data->reading->scrapeFallbackEnabled,
+            'magazineStyle' => $data->reading->magazineStyle->value,
+            'sidebarStyle' => $data->reading->sidebarStyle->value,
+            'theme' => $data->reading->theme->value,
+            'handedness' => $data->reading->handedness->value,
+            'readingWidth' => $data->reading->readingWidth->value,
+            'sharingEnabled' => $data->sharingEnabled,
+            'hiddenShareTargets' => $data->hiddenShareTargets,
+            'rememberShares' => $data->rememberShares,
+            'trendingEnabled' => $data->reading->trendingEnabled,
+            'confirmMarkRead' => $data->reading->confirmMarkRead,
+            'feedDirectoryScope' => [
+                'countries' => $data->feedDirectoryScope->countries,
+                'languages' => $data->feedDirectoryScope->languages,
+            ],
+            'savedSearchIncludedNetworks' => SocialNetwork::toValues($data->networks->savedSearchIncludedNetworks),
+        ], ...array_map(
+            fn (InclusionSurface $surface): array => SocialNetwork::toValues($data->networks->excludedFrom($surface)),
+            self::EXCLUDED_NETWORKS_KEYS,
+        ), 'mutedTerms' => array_map(
+            static fn (MutedTermDefinitionModel $term): array => ['kind' => $term->kind->value, 'term' => $term->term],
+            $data->mutedTerms,
+        )];
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
+    {
+        return $data instanceof AccountLine;
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     *
+     * @throws InvalidBackupException
+     */
+    public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): AccountLine
+    {
+        if (!\is_array($data)) {
+            throw new InvalidBackupException('An account line is not an object.');
+        }
+        /** @var array<string, mixed> $data */
+
+        return new AccountLine(
+            locale: LineField::string($data, 'locale'),
+            reading: self::parseReading($data),
+            sharingEnabled: LineFieldWithDefault::bool($data, 'sharingEnabled', true),
+            hiddenShareTargets: LineFieldWithDefault::stringList($data, 'hiddenShareTargets'),
+            rememberShares: LineFieldWithDefault::bool($data, 'rememberShares', true),
+            feedDirectoryScope: self::parseFeedDirectoryScope(
+                LineField::objectOrNull($data, 'feedDirectoryScope') ?? [],
+            ),
+            networks: new AccountNetworkSwitchesModel(
+                self::parseNetworks($data, 'savedSearchIncludedNetworks'),
+                self::parseExcludedNetworks($data),
+            ),
+            mutedTerms: self::parseMutedTerms($data),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    public function supportsDenormalization(
+        mixed $data,
+        string $type,
+        ?string $format = null,
+        array $context = [],
+    ): bool {
+        return AccountLine::class === $type;
+    }
+
+    /**
+     * @return array<class-string, bool>
+     */
+    public function getSupportedTypes(?string $format): array
+    {
+        return [AccountLine::class => true];
+    }
+
+    /**
+     * An unknown value restores its default.
+     *
+     * @param array<string, mixed> $line
+     */
+    private static function parseReading(array $line): ReadingSettingsLineModel
+    {
+        return new ReadingSettingsLineModel(
+            scrapeFallbackEnabled: LineField::bool($line, 'scrapeFallbackEnabled'),
+            magazineStyle: MagazineStyle::tryFrom(
+                LineFieldWithDefault::string($line, 'magazineStyle', MagazineStyle::Boxed->value),
+            ) ?? MagazineStyle::Boxed,
+            sidebarStyle: SidebarStyle::tryFrom(
+                LineFieldWithDefault::string($line, 'sidebarStyle', SidebarStyle::Boxed->value),
+            ) ?? SidebarStyle::Boxed,
+            theme: Theme::tryFrom(
+                LineFieldWithDefault::string($line, 'theme', Theme::Graphite->value),
+            ) ?? Theme::Graphite,
+            handedness: Handedness::tryFrom(
+                LineFieldWithDefault::string($line, 'handedness', Handedness::Right->value),
+            ) ?? Handedness::Right,
+            readingWidth: ReadingWidth::tryFrom(
+                LineFieldWithDefault::string($line, 'readingWidth', ReadingWidth::Standard->value),
+            ) ?? ReadingWidth::Standard,
+            trendingEnabled: LineFieldWithDefault::bool($line, 'trendingEnabled', true),
+            confirmMarkRead: LineFieldWithDefault::bool($line, 'confirmMarkRead', true),
+        );
+    }
+
+    /** @param array<string, mixed> $fields */
+    private static function parseFeedDirectoryScope(array $fields): FeedDirectoryScopeModel
+    {
+        return FeedDirectoryScopeModel::fromListsOrEmpty(
+            LineFieldWithDefault::stringList($fields, 'countries'),
+            LineFieldWithDefault::stringList($fields, 'languages'),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $line
+     *
+     * @return array<string, list<SocialNetwork>>
+     */
+    private static function parseExcludedNetworks(array $line): array
+    {
+        $excluded = [];
+        foreach (self::EXCLUDED_NETWORKS_KEYS as $key => $surface) {
+            $excluded[$surface->value] = self::parseNetworks($line, $key);
+        }
+        if (!\array_key_exists('yourStreamExcludedNetworks', $line)) {
+            $excluded[InclusionSurface::YourStream->value] = $excluded[InclusionSurface::ForYou->value];
+        }
+
+        return $excluded;
+    }
+
+    /**
+     * @param array<string, mixed> $line
+     *
+     * @return list<SocialNetwork>
+     */
+    private static function parseNetworks(array $line, string $key): array
+    {
+        return array_values(array_filter(
+            array_map(SocialNetwork::tryFrom(...), array_unique(LineFieldWithDefault::stringList($line, $key))),
+        ));
+    }
+
+    /**
+     * @param array<string, mixed> $line
+     *
+     * @return list<MutedTermDefinitionModel>
+     */
+    private static function parseMutedTerms(array $line): array
+    {
+        $items = $line['mutedTerms'] ?? [];
+        $terms = [];
+        foreach (\is_array($items) ? $items : [] as $item) {
+            $definition = self::parseMutedTerm($item);
+            if (null === $definition) {
+                continue;
+            }
+            $normalized = self::parseNormalizedTerm($definition);
+            if (null !== $normalized) {
+                $terms[$definition->kind->value . ' ' . $normalized] ??= $definition;
+            }
+        }
+
+        return \array_slice(array_values($terms), 0, MutedTermEditor::TERMS_PER_USER);
+    }
+
+    private static function parseMutedTerm(mixed $item): ?MutedTermDefinitionModel
+    {
+        if (!\is_array($item) || !\is_string($item['kind'] ?? null) || !\is_string($item['term'] ?? null)) {
+            return null;
+        }
+        $kind = MutedTermKind::tryFrom($item['kind']);
+        if (null === $kind) {
+            return null;
+        }
+        $definition = new MutedTermDefinitionModel($kind, $item['term']);
+
+        return mb_strlen($definition->term) > MutedTerm::TERM_MAX_LENGTH ? null : $definition;
+    }
+
+    private static function parseNormalizedTerm(MutedTermDefinitionModel $definition): ?string
+    {
+        try {
+            return MutedTermText::requireNormalized($definition->kind, $definition->term);
+        } catch (InvalidMutedTermException | MutedTermTooVagueException) {
+            return null;
+        }
+    }
+}
