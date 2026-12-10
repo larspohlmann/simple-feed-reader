@@ -80,6 +80,18 @@ final class CheckCatalogUrlsCommandTest extends KernelTestCase
         self::assertSame(0, $tester->getStatusCode());
     }
 
+    public function testALimitOfZeroStillChecksOneUrl(): void
+    {
+        $client = new MockHttpClient(static fn (): MockResponse => new MockResponse(
+            '<rss version="2.0"><channel><title>x</title></channel></rss>',
+        ));
+
+        $tester = $this->tester($client);
+        $tester->execute(['--limit' => '0']);
+
+        self::assertStringContainsString('All 1 catalog URLs still serve a feed.', $tester->getDisplay());
+    }
+
     public function testReportsATransportFailureAsBroken(): void
     {
         $client = new MockHttpClient(static fn (): MockResponse => new MockResponse(

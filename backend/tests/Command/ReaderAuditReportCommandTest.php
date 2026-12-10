@@ -89,6 +89,24 @@ final class ReaderAuditReportCommandTest extends TestCase
         self::assertStringContainsString('Candidates (1 worst of 1 flagged)', $html);
     }
 
+    public function testTheTopCountDefaultsToThreeHundred(): void
+    {
+        $command = new ReaderAuditReportCommand($this->tickingClock());
+
+        self::assertSame(300, (new Command(code: $command))->getDefinition()->getOption('top')->getDefault());
+    }
+
+    public function testTheSuccessLineTellsWhereToOpenTheReport(): void
+    {
+        $tester = new CommandTester(new ReaderAuditReportCommand($this->tickingClock()));
+        $tester->execute(['--in' => $this->findingsFile(), '--out' => $this->outputPath()]);
+
+        self::assertStringContainsString(
+            'open it in a browser, every title links into the reader.',
+            preg_replace('/\s+/', ' ', $tester->getDisplay()) ?? '',
+        );
+    }
+
     public function testAMalformedTopIsRefusedBeforeTheReportIsWritten(): void
     {
         $out = $this->outputPath();

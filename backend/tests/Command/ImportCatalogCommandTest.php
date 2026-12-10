@@ -79,6 +79,26 @@ final class ImportCatalogCommandTest extends DbTestCase
         self::assertNull($feeds->findOneBy(['url' => $deletedUrl]));
     }
 
+    public function testIfEmptyIsAValueLessFlagThatIsOffByDefault(): void
+    {
+        $option = $this->findCommand('app:catalog:import')->getDefinition()->getOption('if-empty');
+
+        self::assertFalse($option->acceptValue());
+        self::assertFalse($option->isNegatable());
+        self::assertFalse($option->getDefault());
+    }
+
+    public function testWithoutIfEmptyANonEmptyCatalogIsImportedAgain(): void
+    {
+        $this->tester()->execute([]);
+
+        $tester = $this->tester();
+        $tester->execute([]);
+
+        self::assertStringNotContainsString('imported nothing', $tester->getDisplay());
+        self::assertStringContainsString('Catalog imported (merge)', $tester->getDisplay());
+    }
+
     public function testAMissingFileIsAnError(): void
     {
         $tester = $this->tester();

@@ -48,6 +48,24 @@ final class YourStreamExplainCommandTest extends DbTestCase
         self::assertMatchesRegularExpression('/widest\s+1\.0\s+3 \(3\.0\)/', $display);
     }
 
+    public function testTheDaysDefaultToSeven(): void
+    {
+        $command = $this->command(new YourStreamExplainFixtures($this->entityManager));
+
+        self::assertSame(7, (new Command(code: $command))->getDefinition()->getOption('days')->getDefault());
+    }
+
+    public function testZeroDaysAreReplayedAsOneDay(): void
+    {
+        $fixtures = new YourStreamExplainFixtures($this->entityManager);
+        $user = $fixtures->reader('explain-zero-days@example.com');
+        $tester = new CommandTester($this->command($fixtures));
+
+        $tester->execute(['--user' => (string) $user->requireId(), '--days' => '0']);
+
+        self::assertStringContainsString('entries over 1 day ', $tester->getDisplay());
+    }
+
     private function command(YourStreamExplainFixtures $fixtures): YourStreamExplainCommand
     {
         return new YourStreamExplainCommand(
