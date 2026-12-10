@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Library\ListCache;
 
+use App\Entity\Entry;
 use App\Entity\EntryLabel;
 use App\Entity\Label;
+use App\Entity\User;
 use App\Enum\CanonicalItemKind;
 use App\Enum\MutedTermKind;
 use App\Enum\UserChangeKind;
@@ -48,63 +50,40 @@ final class MuteExemptionWritesTest extends DbTestCase
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
     }
 
-    public function testRemovingALabelThatExemptsAMutedEntryRecordsReaderWide(): void
+    public function testALabelOnAMutedEntryExemptsIt(): void
     {
         $user = $this->user('exemption-label@example.com');
         $entry = $this->persistEntry($this->persistFeed(), 'labelled');
-        $label = new Label($user, 'later');
-        $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $entry));
-        $this->entityManager->flush();
+        $label = $this->persistLabel($user, $entry);
         $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'labelled'));
 
-        $this->exemptionWrites()->recordLabelRemoval($user->requireId(), $label->requireId(), $this->removal($label));
+        self::assertTrue($this->exemptionWrites()->hasExemptingLabel($user->requireId(), $label->requireId()));
+    }
+
+    public function testALabelOnUnmutedEntriesExemptsNothing(): void
+    {
+        $user = $this->user('exemption-label-unmuted@example.com');
+        $label = $this->persistLabel($user, $this->persistEntry($this->persistFeed(), 'plain'));
+
+        self::assertFalse($this->exemptionWrites()->hasExemptingLabel($user->requireId(), $label->requireId()));
+    }
+
+    public function testARemovedExemptingLabelRecordsReaderWide(): void
+    {
+        $user = $this->user('exemption-label-removed@example.com');
+
+        $this->exemptionWrites()->recordLabelRemoved($user->requireId());
 
         self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
     }
 
-    public function testTheLabelRemovalRunsBeforeTheChangeIsRecorded(): void
+    private function persistLabel(User $user, Entry $entry): Label
     {
-        $user = $this->user('exemption-label-order@example.com');
-        $entry = $this->persistEntry($this->persistFeed(), 'ordered');
         $label = new Label($user, 'later');
         $this->entityManager->persist($label);
         $this->entityManager->persist(new EntryLabel($label, $entry));
         $this->entityManager->flush();
-        $this->muteEntry($user, $entry, $this->persistMutedTerm($user, MutedTermKind::Words, 'ordered'));
-        $recordedBeforeRemoval = null;
 
-        $this->exemptionWrites()->recordLabelRemoval(
-            $user->requireId(),
-            $label->requireId(),
-            function () use ($user, $label, &$recordedBeforeRemoval): void {
-                $recordedBeforeRemoval = $this->collectRecordedKinds($user->requireId());
-                $this->removal($label)();
-            },
-        );
-
-        self::assertSame([], $recordedBeforeRemoval);
-        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
-    }
-
-    public function testRemovingALabelOnUnmutedEntriesRecordsNothing(): void
-    {
-        $user = $this->user('exemption-label-unmuted@example.com');
-        $label = new Label($user, 'later');
-        $this->entityManager->persist($label);
-        $this->entityManager->persist(new EntryLabel($label, $this->persistEntry($this->persistFeed(), 'plain')));
-        $this->entityManager->flush();
-
-        $this->exemptionWrites()->recordLabelRemoval($user->requireId(), $label->requireId(), $this->removal($label));
-
-        self::assertTrue($this->userChanges()->findSince($user->requireId(), 0)->isEmpty());
-    }
-
-    private function removal(Label $label): \Closure
-    {
-        return function () use ($label): void {
-            $this->entityManager->remove($label);
-            $this->entityManager->flush();
-        };
+        return $label;
     }
 }

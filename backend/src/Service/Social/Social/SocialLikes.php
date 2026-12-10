@@ -92,7 +92,9 @@ final readonly class SocialLikes
             throw $notFound;
         }
         $this->mirror($stored, $user, $item, $post);
-        if ((null === $stored) !== (null === $post->existingLikeId)) {
+        $wasLiked = null !== $stored;
+        $isLiked = null !== $post->existingLikeId;
+        if ($wasLiked !== $isLiked) {
             $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
         }
 

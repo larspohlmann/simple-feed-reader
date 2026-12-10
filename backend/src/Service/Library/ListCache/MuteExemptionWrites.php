@@ -23,13 +23,14 @@ final readonly class MuteExemptionWrites
         }
     }
 
-    /** Asks before the label goes, as its entries are found through it, and records once the removal committed. */
-    public function recordLabelRemoval(int $userId, int $labelId, \Closure $removeLabel): void
+    /** Ask before the label goes, as its entries are found through it. */
+    public function hasExemptingLabel(int $userId, int $labelId): bool
     {
-        $isExempting = $this->mutedEntries->hasMutedWithLabel($userId, $labelId);
-        $removeLabel();
-        if ($isExempting) {
-            $this->readerWrites->recordReaderWide($userId);
-        }
+        return $this->mutedEntries->hasMutedWithLabel($userId, $labelId);
+    }
+
+    public function recordLabelRemoved(int $userId): void
+    {
+        $this->readerWrites->recordReaderWide($userId);
     }
 }

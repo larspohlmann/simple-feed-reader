@@ -57,14 +57,13 @@ final readonly class LabelEditor
 
     public function delete(Label $label): void
     {
-        $this->exemptionWrites->recordLabelRemoval(
-            $label->getUser()->requireId(),
-            $label->requireId(),
-            function () use ($label): void {
-                $this->entityManager->remove($label);
-                $this->entityManager->flush();
-            },
-        );
+        $userId = $label->getUser()->requireId();
+        $isExempting = $this->exemptionWrites->hasExemptingLabel($userId, $label->requireId());
+        $this->entityManager->remove($label);
+        $this->entityManager->flush();
+        if ($isExempting) {
+            $this->exemptionWrites->recordLabelRemoved($userId);
+        }
     }
 
     private function persistNew(User $user, string $name): Label
