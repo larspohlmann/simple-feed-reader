@@ -401,6 +401,49 @@ final class BackupLineGoldenTest extends TestCase
             . '"publishedAt":"2026-03-04T03:06:07+00:00","createdAt":"2026-03-04T23:00:00+00:00",'
             . '"effectiveDate":"2026-03-06T15:00:00+00:00"}',
         ];
+        yield 'entry quote sparse' => [
+            new EntryLine(
+                feedUrl: 'https://example.com/feed.xml',
+                guid: 'guid-3',
+                guidHash: 'hash-3',
+                url: null,
+                title: 'Sparse quote',
+                author: null,
+                summary: null,
+                contentHtml: null,
+                imageUrl: null,
+                imageWidth: null,
+                imageHeight: null,
+                publishedAt: null,
+                createdAt: self::instant(),
+                effectiveDate: self::instant(),
+                shareKind: 'quote',
+                linkCards: [new LinkCardContent('https://example.com/bare', 'Bare card', null, null, 'Example')],
+                quote: new QuotedPostContent(
+                    'https://social.example/@c/3',
+                    'Cy',
+                    '@c@social.example',
+                    null,
+                    null,
+                    'Short',
+                    [],
+                    null,
+                ),
+                origin: new EntryOrigin(null, null),
+            ),
+            '{"kind":"entry","feedUrl":"https://example.com/feed.xml","guid":"guid-3","guidHash":"hash-3",'
+            . '"url":null,"discussionUrl":null,"commentsFeedUrl":null,"commentsLoad":null,'
+            . '"title":"Sparse quote","titleDerived":false,"shareKind":"quote",'
+            . '"quote":{"url":"https://social.example/@c/3","authorName":"Cy","authorHandle":"@c@social.example",'
+            . '"authorAvatarUrl":null,"postedAt":null,"text":"Short","media":[],"nestedQuote":null,"linkCard":null},'
+            . '"author":null,"authorUrl":null,"authorAvatarUrl":null,"summary":null,"contentHtml":null,'
+            . '"language":null,"imageUrl":null,"imageWidth":null,"imageHeight":null,"imageRenditions":[],'
+            . '"media":[],"attachments":[],"chapters":[],"chaptersUrl":null,'
+            . '"linkCards":[{"url":"https://example.com/bare","title":"Bare card","description":null,'
+            . '"imageUrl":null,"siteName":"Example"}],"categories":[],'
+            . '"origin":{"title":null,"faviconUrl":null},"publishedAt":null,'
+            . '"createdAt":"2026-03-04T03:06:07+00:00","effectiveDate":"2026-03-04T03:06:07+00:00"}',
+        ];
         yield 'entry minimal' => [
             new EntryLine(
                 'https://example.com/feed.xml',
