@@ -8,8 +8,6 @@ use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -21,7 +19,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
     name: 'app:e2e:purge-users',
     description: 'Delete the throwaway accounts the e2e suites leave behind (dev/test only).',
 )]
-final class E2ePurgeUsersCommand extends Command
+final readonly class E2ePurgeUsersCommand
 {
     /**
      * The seeded admin (app:e2e:seed-admin) shares the `e2e-` fixture prefix but
@@ -31,18 +29,15 @@ final class E2ePurgeUsersCommand extends Command
     private const string PROTECTED_ADMIN_EMAIL = 'e2e-admin@example.com';
 
     public function __construct(
-        private readonly UserRepository $users,
-        private readonly EntityManagerInterface $entityManager,
+        private UserRepository $users,
+        private EntityManagerInterface $entityManager,
         #[Autowire('%kernel.environment%')]
-        private readonly string $appEnv,
+        private string $appEnv,
     ) {
-        parent::__construct();
     }
 
-    protected function execute(InputInterface $input, OutputInterface $output): int
+    public function __invoke(SymfonyStyle $io): int
     {
-        $io = new SymfonyStyle($input, $output);
-
         if ('dev' !== $this->appEnv && 'test' !== $this->appEnv) {
             $io->error(sprintf(
                 'app:e2e:purge-users only runs in the dev or test environment, not "%s".',

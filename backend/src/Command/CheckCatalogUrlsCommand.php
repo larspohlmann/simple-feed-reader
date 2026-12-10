@@ -7,10 +7,8 @@ namespace App\Command;
 use App\Service\Sourcing\Catalog\CatalogUrlChecker;
 use App\Service\Sourcing\Catalog\Model\BrokenCatalogUrlModel;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -21,22 +19,18 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:catalog:check-urls',
     description: 'Verify every catalog URL still serves a feed',
 )]
-final class CheckCatalogUrlsCommand extends Command
+final readonly class CheckCatalogUrlsCommand
 {
-    public function __construct(private readonly CatalogUrlChecker $checker)
+    public function __construct(private CatalogUrlChecker $checker)
     {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this->addOption('limit', null, InputOption::VALUE_REQUIRED, 'Check at most this many URLs');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-        $report = $this->checker->check(ConsoleOption::limit($input));
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Option('Check at most this many URLs')]
+        ?int $limit = null,
+    ): int {
+        $report = $this->checker->check($limit === null ? null : max(1, $limit));
 
         if ($report->isHealthy()) {
             $io->success(\sprintf('All %d catalog URLs still serve a feed.', $report->checked));

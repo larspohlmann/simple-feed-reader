@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Command;
 
-use App\Command\Exception\MalformedOptionException;
 use App\Command\ReaderAuditReportCommand;
 use App\Tests\Support\TickingClock;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class ReaderAuditReportCommandTest extends TestCase
@@ -89,6 +89,24 @@ final class ReaderAuditReportCommandTest extends TestCase
         self::assertStringContainsString('Candidates (1 worst of 1 flagged)', $html);
     }
 
+    public function testTheTopCountDefaultsToThreeHundred(): void
+    {
+        $command = new ReaderAuditReportCommand($this->tickingClock());
+
+        self::assertSame(300, (new Command(code: $command))->getDefinition()->getOption('top')->getDefault());
+    }
+
+    public function testTheSuccessLineTellsWhereToOpenTheReport(): void
+    {
+        $tester = new CommandTester(new ReaderAuditReportCommand($this->tickingClock()));
+        $tester->execute(['--in' => $this->findingsFile(), '--out' => $this->outputPath()]);
+
+        self::assertStringContainsString(
+            'open it in a browser, every title links into the reader.',
+            preg_replace('/\s+/', ' ', $tester->getDisplay()) ?? '',
+        );
+    }
+
     public function testAMalformedTopIsRefusedBeforeTheReportIsWritten(): void
     {
         $out = $this->outputPath();
@@ -98,24 +116,36 @@ final class ReaderAuditReportCommandTest extends TestCase
         try {
             $tester->execute(['--in' => $this->findingsFile(), '--out' => $out, '--top' => 'abc']);
             self::fail('A malformed --top must be refused, not read as absent.');
-        } catch (MalformedOptionException) {
+        } catch (InvalidOptionException) {
             self::assertFileDoesNotExist($out);
         }
     }
 
-    public function testABlankTopOptionFallsBackToZeroCandidatesRatherThanOneOrAllButOne(): void
+    public function testABlankTopIsRefusedBeforeTheReportIsWritten(): void
     {
         $out = $this->outputPath();
-
         $tester = new CommandTester(new ReaderAuditReportCommand($this->tickingClock()));
-        $exitCode = $tester->execute(['--in' => $this->threeFlaggedFindingsFile(), '--out' => $out, '--top' => ' ']);
 
-        self::assertSame(Command::SUCCESS, $exitCode);
-        $html = file_get_contents($out) ?: '';
-        self::assertStringContainsString('Candidates (0 worst of 3 flagged)', $html);
+        try {
+            $tester->execute(['--in' => $this->threeFlaggedFindingsFile(), '--out' => $out, '--top' => ' ']);
+            self::fail('A blank --top must be refused, not read as zero.');
+        } catch (InvalidOptionException) {
+            self::assertFileDoesNotExist($out);
+        }
     }
 
-    public function testABlankInOptionFallsBackToAnEmptyPatternInsteadOfATypeError(): void
+    public function testATopOfZeroListsNoCandidates(): void
+    {
+        $out = $this->outputPath();
+        $tester = new CommandTester(new ReaderAuditReportCommand($this->tickingClock()));
+
+        $exitCode = $tester->execute(['--in' => $this->threeFlaggedFindingsFile(), '--out' => $out, '--top' => '0']);
+
+        self::assertSame(Command::SUCCESS, $exitCode);
+        self::assertStringContainsString('Candidates (0 worst of 3 flagged)', file_get_contents($out) ?: '');
+    }
+
+    public function testABlankInMatchesNoSweepFiles(): void
     {
         $tester = new CommandTester(new ReaderAuditReportCommand($this->tickingClock()));
         $exitCode = $tester->execute(['--in' => ' ', '--out' => $this->outputPath()]);

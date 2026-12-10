@@ -17,6 +17,8 @@ use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidOptionException;
+use Symfony\Component\Console\Tester\CommandCompletionTester;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class TrendingExplainCommandTest extends DbTestCase
@@ -63,14 +65,24 @@ final class TrendingExplainCommandTest extends DbTestCase
         self::assertStringContainsString('Languages: de 2, en 0, fr 1, es 0, none 1', $tester->getDisplay());
     }
 
-    public function testAnUnknownWindowFailsNamingTheChoices(): void
+    public function testAnUnknownWindowIsRefusedBeforeAnythingIsExplained(): void
     {
         $tester = new CommandTester($this->command());
 
-        $tester->execute(['--user' => '1', '--window' => 'month']);
+        $this->expectException(InvalidOptionException::class);
 
-        self::assertSame(Command::FAILURE, $tester->getStatusCode());
-        self::assertStringContainsString('Unknown window. Use one of: day, week.', $tester->getDisplay());
+        $tester->execute(['--user' => '1', '--window' => 'month']);
+    }
+
+    public function testTheWindowDefaultsToDayAndSuggestsBothWindows(): void
+    {
+        $option = (new Command(code: $this->command()))->getDefinition()->getOption('window');
+
+        self::assertSame('day', $option->getDefault());
+        self::assertSame(
+            ['day', 'week'],
+            (new CommandCompletionTester(new Command(code: $this->command())))->complete(['--window', '']),
+        );
     }
 
     public function testRejectsAMissingUser(): void

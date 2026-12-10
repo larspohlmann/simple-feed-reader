@@ -7,8 +7,8 @@ namespace App\Tests\Command;
 use App\Entity\ProxyConnection;
 use App\Entity\ProxyServerSettings;
 use App\Enum\ProxyType;
+use App\Tests\Support\FindsConsoleCommands;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -16,6 +16,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 
 final class CheckCatalogUrlsCommandProxyTest extends KernelTestCase
 {
+    use FindsConsoleCommands;
+
     private const string FEED_BODY
         = '<?xml version="1.0"?><rss version="2.0"><channel><title>x</title></channel></rss>';
 
@@ -38,9 +40,7 @@ final class CheckCatalogUrlsCommandProxyTest extends KernelTestCase
 
         self::getContainer()->set('catalog.rot_check.http_client', $client);
 
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:catalog:check-urls'));
+        return new CommandTester($this->findCommand('app:catalog:check-urls'));
     }
 
     private function enableAnEgressProxy(): void

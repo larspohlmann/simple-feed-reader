@@ -12,10 +12,8 @@ use App\Service\Sourcing\Catalog\Exception\InvalidCatalogDocumentException;
 use App\Service\Sourcing\Catalog\Model\CatalogImportMode;
 use App\Service\Sourcing\Catalog\Model\ParsedCatalogModel;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /** Imports a catalog document from disk (default: the one this release ships) to seed an install without the UI. */
@@ -23,46 +21,35 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:catalog:import',
     description: 'Import a catalog OPML document',
 )]
-final class ImportCatalogCommand extends Command
+final readonly class ImportCatalogCommand
 {
     public function __construct(
-        private readonly CatalogImporter $importer,
-        private readonly CatalogDocument $parser,
-        private readonly BundledCatalog $bundled,
-        private readonly CatalogCategoryRepository $categories,
+        private CatalogImporter $importer,
+        private CatalogDocument $parser,
+        private BundledCatalog $bundled,
+        private CatalogCategoryRepository $categories,
     ) {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this
-            ->addOption('file', null, InputOption::VALUE_REQUIRED, 'Path to a catalog OPML document')
-            ->addOption('mode', null, InputOption::VALUE_REQUIRED, 'merge or replace', CatalogImportMode::Merge->value)
-            ->addOption('if-empty', null, InputOption::VALUE_NONE, 'Import only while the catalog is still empty');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
-        $mode = $this->mode($input);
-        if (null === $mode) {
-            $io->error('Mode must be "merge" or "replace".');
-
-            return Command::FAILURE;
-        }
-
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Option('Path to a catalog OPML document')]
+        ?string $file = null,
+        #[Option('merge or replace')]
+        CatalogImportMode $mode = CatalogImportMode::Merge,
+        #[Option('Import only while the catalog is still empty')]
+        bool $ifEmpty = false,
+    ): int {
         // The seeding guard the production start script relies on: it runs on
         // every start, and a catalog the admin has since edited is theirs.
-        if ($this->skipBecauseCatalogExists($input)) {
+        if ($ifEmpty && !$this->categories->isEmpty()) {
             $io->info('The catalog already holds categories — imported nothing.');
 
             return Command::SUCCESS;
         }
 
         try {
-            $document = $this->document($input);
+            $document = $this->document($file);
         } catch (InvalidCatalogDocumentException $exception) {
             $io->error($exception->getMessage());
 
@@ -85,22 +72,10 @@ final class ImportCatalogCommand extends Command
         return Command::SUCCESS;
     }
 
-    private function mode(InputInterface $input): ?CatalogImportMode
-    {
-        $value = $input->getOption('mode');
-
-        return \is_string($value) ? CatalogImportMode::tryFrom($value) : null;
-    }
-
-    private function skipBecauseCatalogExists(InputInterface $input): bool
-    {
-        return (bool) $input->getOption('if-empty') && !$this->categories->isEmpty();
-    }
-
     /** The document named by --file, or the one this release ships. */
-    private function document(InputInterface $input): ParsedCatalogModel
+    private function document(?string $file): ParsedCatalogModel
     {
-        $path = ConsoleOption::text($input, 'file');
+        $path = ConsoleOption::parseText($file);
 
         return $path === null ? $this->bundled->document() : $this->read($path);
     }

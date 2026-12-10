@@ -17,13 +17,15 @@ use App\Repository\FeedRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\UserRepository;
 use App\Tests\DbTestCase;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
+use App\Tests\Support\FindsConsoleCommands;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class E2eSeedAdminSubscriptionCommandTest extends DbTestCase
 {
+    use FindsConsoleCommands;
+
     private const string ADMIN_EMAIL = 'e2e-admin@example.com';
     private const string FIXTURE_FEED_URL = 'https://fixtures.sfr-e2e.example/feed.xml';
 
@@ -40,9 +42,7 @@ final class E2eSeedAdminSubscriptionCommandTest extends DbTestCase
 
     private function tester(): CommandTester
     {
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:e2e:seed-admin-subscription'));
+        return new CommandTester($this->findCommand('app:e2e:seed-admin-subscription'));
     }
 
     private function countRows(string $table): int

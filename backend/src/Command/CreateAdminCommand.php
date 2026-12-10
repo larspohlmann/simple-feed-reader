@@ -7,12 +7,10 @@ namespace App\Command;
 use App\Repository\UserRepository;
 use App\Service\Identity\Auth\BootstrapAdminProvisioner;
 use App\Service\Identity\Auth\Support\PasswordPolicy;
+use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -23,27 +21,22 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:admin:create',
     description: 'Create the first administrator (prod-safe; refuses if one exists unless --force).',
 )]
-final class CreateAdminCommand extends Command
+final readonly class CreateAdminCommand
 {
     public function __construct(
-        private readonly UserRepository $users,
-        private readonly BootstrapAdminProvisioner $provisioner,
+        private UserRepository $users,
+        private BootstrapAdminProvisioner $provisioner,
     ) {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this
-            ->addArgument('email', InputArgument::REQUIRED, 'Administrator email')
-            ->addOption('force', null, InputOption::VALUE_NONE, 'Create even if an administrator already exists');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
-        if (true !== $input->getOption('force') && $this->users->hasAnyAdmin()) {
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Argument('Administrator email')]
+        string $email,
+        #[Option('Create even if an administrator already exists')]
+        bool $force = false,
+    ): int {
+        if (!$force && $this->users->hasAnyAdmin()) {
             $io->error('An administrator already exists. Re-run with --force to create another.');
 
             return Command::FAILURE;
@@ -59,8 +52,6 @@ final class CreateAdminCommand extends Command
             return Command::INVALID;
         }
 
-        /** @var string $email */
-        $email = $input->getArgument('email');
         $admin = $this->provisioner->provision($email, $password);
 
         $io->success(\sprintf('Administrator ready: %s', $admin->getEmail()));

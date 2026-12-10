@@ -9,10 +9,8 @@ use App\Service\Curation\Recommendation\Run\WorkerPresence;
 use App\Service\Operations\Worker\WorkerRunSweep;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Lock\Exception\ExceptionInterface as LockExceptionInterface;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\LockInterface;
@@ -25,7 +23,7 @@ use Symfony\Component\Lock\LockInterface;
     name: 'app:recommendations:drain',
     description: 'Advance all active recommendation and profile runs until none is left',
 )]
-final class RecommendationDrainCommand extends Command
+final class RecommendationDrainCommand
 {
     public const string LOCK_NAME = 'recommendation-drain';
 
@@ -54,22 +52,13 @@ final class RecommendationDrainCommand extends Command
         private readonly ClockInterface $clock,
         private readonly WorkerPresence $presence,
     ) {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this->addOption(
-            'detach',
-            null,
-            InputOption::VALUE_NONE,
-            'Leave the spawning request\'s session (used by the web spawner)',
-        );
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        if ((bool) $input->getOption('detach') && \function_exists('posix_setsid')) {
+    public function __invoke(
+        #[Option('Leave the spawning request\'s session (used by the web spawner)')]
+        bool $detach = false,
+    ): int {
+        if ($detach && \function_exists('posix_setsid')) {
             // The production host has no setsid binary but has ext-posix (#371's probe). Behind --detach so an
             // in-process test run cannot detach the test runner's session.
             posix_setsid();

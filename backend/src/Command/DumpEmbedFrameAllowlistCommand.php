@@ -7,8 +7,6 @@ namespace App\Command;
 use App\Service\Content\Reader\Media\EmbedProviders;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -20,14 +18,13 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
     name: 'app:embed:dump-frame-allowlist',
     description: 'Regenerate the reader client embed allow-list from the embed providers.',
 )]
-final class DumpEmbedFrameAllowlistCommand extends Command
+final readonly class DumpEmbedFrameAllowlistCommand
 {
     public function __construct(
-        private readonly EmbedProviders $providers,
+        private EmbedProviders $providers,
         #[Autowire('%kernel.project_dir%')]
-        private readonly string $projectDir,
+        private string $projectDir,
     ) {
-        parent::__construct();
     }
 
     public static function allowlistPath(string $projectDir): string
@@ -35,12 +32,12 @@ final class DumpEmbedFrameAllowlistCommand extends Command
         return \dirname($projectDir) . '/frontend/src/app/reader/media/embed-frame-allowlist.generated.json';
     }
 
-    protected function execute(InputInterface $input, OutputInterface $output): int
+    public function __invoke(SymfonyStyle $io): int
     {
         $path = self::allowlistPath($this->projectDir);
         file_put_contents($path, $this->providers->allowlistJson());
 
-        new SymfonyStyle($input, $output)->success('Wrote the reader embed allow-list to ' . $path . '.');
+        $io->success('Wrote the reader embed allow-list to ' . $path . '.');
 
         return Command::SUCCESS;
     }

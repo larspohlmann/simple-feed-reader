@@ -9,10 +9,8 @@ use App\Service\Content\ReaderAudit\Model\CleanupMarkerModel;
 use App\Service\Content\ReaderAudit\Pass\AuditReportHtml;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /** Ranks the sweep's JSONL files into the clickable report; separate, so re-scoring never re-fetches the pages. */
@@ -20,46 +18,36 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:reader:audit:report',
     description: 'Rank the reader-audit findings and write the clickable HTML report',
 )]
-final class ReaderAuditReportCommand extends Command
+final readonly class ReaderAuditReportCommand
 {
     private const int TERMINAL_ROWS = 20;
-    private const string DEFAULT_IN = 'var/reader-audit/findings*.jsonl';
-    private const string DEFAULT_OUT = 'var/reader-audit/report.html';
 
-    public function __construct(private readonly ClockInterface $clock)
+    public function __construct(private ClockInterface $clock)
     {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $required = InputOption::VALUE_REQUIRED;
-
-        $this
-            ->addOption('in', null, $required, 'Glob of the sweep JSONL files', self::DEFAULT_IN)
-            ->addOption('out', null, $required, 'HTML report to write', self::DEFAULT_OUT)
-            ->addOption('top', null, $required, 'Candidates to list in the report', '300');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
-        $pattern = ConsoleOption::text($input, 'in') ?? '';
-        $paths = glob($pattern) ?: [];
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Option('Glob of the sweep JSONL files')]
+        string $in = 'var/reader-audit/findings*.jsonl',
+        #[Option('HTML report to write')]
+        string $out = 'var/reader-audit/report.html',
+        #[Option('Candidates to list in the report')]
+        int $top = 300,
+    ): int {
+        $paths = glob($in) ?: [];
         if ($paths === []) {
-            $io->error(\sprintf('No sweep files match %s — run app:reader:audit first.', $pattern));
+            $io->error(\sprintf('No sweep files match %s — run app:reader:audit first.', $in));
 
             return Command::FAILURE;
         }
 
         $findings = AuditFindingsModel::fromJsonlFiles($paths);
-        $reportPath = ConsoleOption::text($input, 'out') ?? '';
-        $report = new AuditReportHtml(ConsoleOption::wholeNumber($input, 'top') ?? 0);
-        file_put_contents($reportPath, $report->render($findings, $this->clock->now()->format('Y-m-d H:i')));
+        $report = new AuditReportHtml($top);
+        file_put_contents($out, $report->render($findings, $this->clock->now()->format('Y-m-d H:i')));
 
         $this->printSummary($io, $findings);
-        $io->success(\sprintf('%s — open it in a browser, every title links into the reader.', $reportPath));
+        $io->success(\sprintf('%s — open it in a browser, every title links into the reader.', $out));
 
         return Command::SUCCESS;
     }

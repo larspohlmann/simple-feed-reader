@@ -59,6 +59,23 @@ final class RecommendationDrainCommandTest extends DbTestCase
     }
 
     /**
+     * Declared first on purpose: the session can only be observed changing until some drain has detached it, so a
+     * drain run by an earlier test would hide a command that detaches without being asked.
+     */
+    public function testWithoutDetachTheSessionOfTheProcessIsKept(): void
+    {
+        if (!\function_exists('posix_getsid')) {
+            self::markTestSkipped('ext-posix is not available.');
+        }
+
+        $sessionBefore = posix_getsid(0);
+
+        $this->execute($this->command());
+
+        self::assertSame($sessionBefore, posix_getsid(0));
+    }
+
+    /**
      * A two-batch run needs three sweeps (one per batch, consolidation) and a fourth that finds nothing, so reaching
      * completion proves the loop really looped.
      */
@@ -225,7 +242,12 @@ final class RecommendationDrainCommandTest extends DbTestCase
      */
     public function testTheDetachOptionIsDeclared(): void
     {
-        self::assertTrue($this->command()->getDefinition()->hasOption('detach'));
+        $definition = (new Command(code: $this->command()))->getDefinition();
+
+        self::assertTrue($definition->hasOption('detach'));
+        self::assertFalse($definition->getOption('detach')->acceptValue());
+        self::assertFalse($definition->getOption('detach')->isNegatable());
+        self::assertFalse($definition->getOption('detach')->getDefault());
     }
 
     /** The release sits in a `finally`; a clock that throws on its first reading is the cheapest failing drain body. */

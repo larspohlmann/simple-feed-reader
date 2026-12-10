@@ -13,7 +13,7 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use App\Tests\DbTestCase;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
+use App\Tests\Support\FindsConsoleCommands;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -24,6 +24,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class E2ePurgeUsersCommandTest extends DbTestCase
 {
+    use FindsConsoleCommands;
+
     private const string SEEDED_ADMIN_EMAIL = 'e2e-admin@example.com';
 
     private function seedUser(string $email): User
@@ -38,9 +40,7 @@ final class E2ePurgeUsersCommandTest extends DbTestCase
 
     private function tester(): CommandTester
     {
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:e2e:purge-users'));
+        return new CommandTester($this->findCommand('app:e2e:purge-users'));
     }
 
     /**

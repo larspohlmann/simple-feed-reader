@@ -10,28 +10,23 @@ use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Library\ListCache\ListPageRebuilder;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'app:list-cache:warm',
     description: 'Rebuild the views each reader opened',
 )]
-final class ListCacheWarmCommand extends Command
+final readonly class ListCacheWarmCommand
 {
     public function __construct(
-        private readonly ListCacheStores $stores,
-        private readonly ListCachePool $pool,
-        private readonly ListPageRebuilder $rebuilder,
+        private ListCacheStores $stores,
+        private ListCachePool $pool,
+        private ListPageRebuilder $rebuilder,
     ) {
-        parent::__construct();
     }
 
-    protected function execute(InputInterface $input, OutputInterface $output): int
+    public function __invoke(SymfonyStyle $io): int
     {
-        $io = new SymfonyStyle($input, $output);
-
         if (ListCacheStore::Off === $this->stores->activeStore()) {
             $io->writeln(ListCacheStore::Redis === $this->stores->storedStore()
                 ? 'Redis is not configured, so the list cache is off.'

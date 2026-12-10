@@ -16,11 +16,9 @@ use App\Repository\SubscriptionRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\ClockInterface;
+use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -33,7 +31,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
     name: 'app:e2e:seed-admin-subscription',
     description: 'Give the e2e admin a visible subscription to the fixture feed (non-prod only).',
 )]
-final class E2eSeedAdminSubscriptionCommand extends Command
+final readonly class E2eSeedAdminSubscriptionCommand
 {
     /**
      * A reserved-TLD host that never resolves, so the fixture feed is never
@@ -47,39 +45,31 @@ final class E2eSeedAdminSubscriptionCommand extends Command
         'SFR E2E Fixtures - Das Beste am Norden - Radio - Fernsehen - Nachrichten - Sport - Wetter';
 
     public function __construct(
-        private readonly UserRepository $users,
-        private readonly SubscriptionRepository $subscriptions,
-        private readonly FeedRepository $feeds,
-        private readonly EntryRepository $entries,
-        private readonly EntryStateRepository $entryStates,
-        private readonly EntityManagerInterface $entityManager,
-        private readonly ClockInterface $clock,
+        private UserRepository $users,
+        private SubscriptionRepository $subscriptions,
+        private FeedRepository $feeds,
+        private EntryRepository $entries,
+        private EntryStateRepository $entryStates,
+        private EntityManagerInterface $entityManager,
+        private ClockInterface $clock,
         #[Autowire('%kernel.environment%')]
-        private readonly string $appEnv,
+        private string $appEnv,
     ) {
-        parent::__construct();
-    }
-
-    protected function configure(): void
-    {
-        $this->addArgument('email', InputArgument::OPTIONAL, 'Admin email', 'e2e-admin@example.com');
     }
 
     /**
      * @throws \DateMalformedStringException
      */
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Argument('Admin email')]
+        string $email = 'e2e-admin@example.com',
+    ): int {
         if ('prod' === $this->appEnv) {
             $io->error('app:e2e:seed-admin-subscription is disabled in the prod environment.');
 
             return Command::FAILURE;
         }
-
-        /** @var string $email */
-        $email = $input->getArgument('email');
 
         $admin = $this->users->findOneByEmail($email);
         if (null === $admin) {

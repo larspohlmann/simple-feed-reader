@@ -7,17 +7,18 @@ namespace App\Tests\Command;
 use App\Entity\CatalogFeed;
 use App\Service\Sourcing\Catalog\BundledCatalog;
 use App\Tests\DbTestCase;
+use App\Tests\Support\FindsConsoleCommands;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class ImportCatalogCommandTest extends DbTestCase
 {
+    use FindsConsoleCommands;
+
     private function tester(): CommandTester
     {
-        $application = new Application(self::$kernel ?? self::bootKernel());
-
-        return new CommandTester($application->find('app:catalog:import'));
+        return new CommandTester($this->findCommand('app:catalog:import'));
     }
 
     public function testImportsTheShippedDocumentByDefault(): void
@@ -78,6 +79,26 @@ final class ImportCatalogCommandTest extends DbTestCase
         self::assertNull($feeds->findOneBy(['url' => $deletedUrl]));
     }
 
+    public function testIfEmptyIsAValueLessFlagThatIsOffByDefault(): void
+    {
+        $option = $this->findCommand('app:catalog:import')->getDefinition()->getOption('if-empty');
+
+        self::assertFalse($option->acceptValue());
+        self::assertFalse($option->isNegatable());
+        self::assertFalse($option->getDefault());
+    }
+
+    public function testWithoutIfEmptyANonEmptyCatalogIsImportedAgain(): void
+    {
+        $this->tester()->execute([]);
+
+        $tester = $this->tester();
+        $tester->execute([]);
+
+        self::assertStringNotContainsString('imported nothing', $tester->getDisplay());
+        self::assertStringContainsString('Catalog imported (merge)', $tester->getDisplay());
+    }
+
     public function testAMissingFileIsAnError(): void
     {
         $tester = $this->tester();
@@ -108,15 +129,34 @@ final class ImportCatalogCommandTest extends DbTestCase
         );
     }
 
-    public function testAnUnknownModeIsAnErrorAndImportsNothing(): void
+    public function testAnUnknownModeIsRefusedAndImportsNothing(): void
     {
         $tester = $this->tester();
-        $tester->execute(['--mode' => 'nonsense']);
 
-        self::assertSame(1, $tester->getStatusCode());
+        try {
+            $tester->execute(['--mode' => 'nonsense']);
+            self::fail('An unknown --mode must be refused.');
+        } catch (InvalidOptionException) {
+            $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+            self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+            self::assertCount(0, $entityManager->getRepository(CatalogFeed::class)->findAll());
+        }
+    }
 
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
-        self::assertCount(0, $entityManager->getRepository(CatalogFeed::class)->findAll());
+    public function testTheModeDefaultsToMerge(): void
+    {
+        $tester = $this->tester();
+        $tester->execute([]);
+
+        self::assertStringContainsString('Catalog imported (merge)', $tester->getDisplay());
+    }
+
+    public function testReplaceModeIsAccepted(): void
+    {
+        $tester = $this->tester();
+        $tester->execute(['--mode' => 'replace']);
+
+        self::assertSame(0, $tester->getStatusCode());
+        self::assertStringContainsString('Catalog imported (replace)', $tester->getDisplay());
     }
 }
