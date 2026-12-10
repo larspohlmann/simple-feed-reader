@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Command;
 
+use App\Command\Input\RefreshFeedsInput;
 use App\Command\RefreshFeedsCommand;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
 use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
@@ -25,6 +26,11 @@ final class RefreshFeedsCommandRequestTest extends TestCase
         self::assertSame(45, $request->budgetSeconds);
         self::assertTrue($request->prune);
         self::assertFalse($request->force);
+    }
+
+    public function testABudgetOfOneSecondIsAccepted(): void
+    {
+        self::assertSame(1, $this->requestFor(['--budget' => '1'])->budgetSeconds);
     }
 
     public function testNoPruneTurnsOnlyThePruningOff(): void
@@ -99,7 +105,7 @@ final class RefreshFeedsCommandRequestTest extends TestCase
         $definition = (new Command(code: new RefreshFeedsCommand(new FakeRefreshRunner(RefreshReportModel::busy()))))
             ->getDefinition();
 
-        self::assertSame(RefreshFeedsCommand::DEFAULT_BUDGET_SECONDS, $definition->getOption('budget')->getDefault());
+        self::assertSame(RefreshFeedsInput::DEFAULT_BUDGET_SECONDS, $definition->getOption('budget')->getDefault());
         self::assertFalse($definition->getOption('force')->acceptValue());
         self::assertFalse($definition->getOption('no-prune')->acceptValue());
         self::assertTrue($definition->getOption('feed')->acceptValue());

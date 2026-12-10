@@ -23,19 +23,19 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:search:reindex',
     description: 'Rebuild the search index from the database',
 )]
-final class SearchReindexCommand
+final readonly class SearchReindexCommand
 {
     /** A batch carries each episode's full transcript text, so it stays small enough for one engine request. */
     private const int BATCH_SIZE = 100;
 
     public function __construct(
-        private readonly SearchIndexWriterInterface $writer,
-        private readonly EntryRepository $entries,
-        private readonly EntityManagerInterface $entityManager,
-        private readonly SearchEngineCapability $capability,
-        private readonly SavedSearchRepository $savedSearches,
-        private readonly EntryIndexer $indexer,
-        private readonly int $batchSize = self::BATCH_SIZE,
+        private SearchIndexWriterInterface $writer,
+        private EntryRepository $entries,
+        private EntityManagerInterface $entityManager,
+        private SearchEngineCapability $capability,
+        private SavedSearchRepository $savedSearches,
+        private EntryIndexer $indexer,
+        private int $batchSize = self::BATCH_SIZE,
     ) {
     }
 

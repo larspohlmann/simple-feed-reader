@@ -19,7 +19,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
     name: 'app:e2e:purge-users',
     description: 'Delete the throwaway accounts the e2e suites leave behind (dev/test only).',
 )]
-final class E2ePurgeUsersCommand
+final readonly class E2ePurgeUsersCommand
 {
     /**
      * The seeded admin (app:e2e:seed-admin) shares the `e2e-` fixture prefix but
@@ -29,10 +29,10 @@ final class E2ePurgeUsersCommand
     private const string PROTECTED_ADMIN_EMAIL = 'e2e-admin@example.com';
 
     public function __construct(
-        private readonly UserRepository $users,
-        private readonly EntityManagerInterface $entityManager,
+        private UserRepository $users,
+        private EntityManagerInterface $entityManager,
         #[Autowire('%kernel.environment%')]
-        private readonly string $appEnv,
+        private string $appEnv,
     ) {
     }
 

@@ -24,9 +24,9 @@ final readonly class TrendingRebuildCommand
     }
 
     public function __invoke(
+        SymfonyStyle $io,
         #[Argument('day or week')]
         TrendingWindow $window,
-        SymfonyStyle $io,
         #[Option('The id of the user to build for')]
         ?int $user = null,
     ): int {

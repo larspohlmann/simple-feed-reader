@@ -21,18 +21,18 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:user:reset-password',
     description: 'Reset a user password from the shell (mailless-instance recovery).',
 )]
-final class ResetUserPasswordCommand
+final readonly class ResetUserPasswordCommand
 {
     public function __construct(
-        private readonly UserRepository $users,
-        private readonly PasswordResetter $resetter,
+        private UserRepository $users,
+        private PasswordResetter $resetter,
     ) {
     }
 
     public function __invoke(
+        SymfonyStyle $io,
         #[Argument('The account email')]
         string $email,
-        SymfonyStyle $io,
         #[Option('Generate a random password and print it')]
         bool $generate = false,
     ): int {

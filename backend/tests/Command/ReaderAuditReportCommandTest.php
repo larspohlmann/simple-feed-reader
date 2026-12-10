@@ -127,7 +127,7 @@ final class ReaderAuditReportCommandTest extends TestCase
         self::assertStringContainsString('Candidates (0 worst of 3 flagged)', file_get_contents($out) ?: '');
     }
 
-    public function testABlankInOptionFallsBackToAnEmptyPatternInsteadOfATypeError(): void
+    public function testABlankInMatchesNoSweepFiles(): void
     {
         $tester = new CommandTester(new ReaderAuditReportCommand($this->tickingClock()));
         $exitCode = $tester->execute(['--in' => ' ', '--out' => $this->outputPath()]);

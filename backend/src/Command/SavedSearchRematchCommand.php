@@ -17,9 +17,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:saved-search:rematch',
     description: 'Start every saved search over at membership mark 0, so the sweep re-matches the whole history.',
 )]
-final class SavedSearchRematchCommand
+final readonly class SavedSearchRematchCommand
 {
-    public function __construct(private readonly SavedSearchRepository $savedSearches)
+    public function __construct(private SavedSearchRepository $savedSearches)
     {
     }
 

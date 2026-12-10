@@ -18,12 +18,12 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
     name: 'app:embed:dump-frame-allowlist',
     description: 'Regenerate the reader client embed allow-list from the embed providers.',
 )]
-final class DumpEmbedFrameAllowlistCommand
+final readonly class DumpEmbedFrameAllowlistCommand
 {
     public function __construct(
-        private readonly EmbedProviders $providers,
+        private EmbedProviders $providers,
         #[Autowire('%kernel.project_dir%')]
-        private readonly string $projectDir,
+        private string $projectDir,
     ) {
     }
 

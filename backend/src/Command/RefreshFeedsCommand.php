@@ -20,12 +20,6 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'app:feeds:refresh', description: 'Fetch due feeds and ingest new entries')]
 final readonly class RefreshFeedsCommand
 {
-    /**
-     * The host caps a run at 240 s and one feed can take ~120 s (5 redirect hops x 20 s), so a feed starting near the
-     * budget still finishes, with room for the runner's margin and the pruning pass.
-     */
-    public const int DEFAULT_BUDGET_SECONDS = 120;
-
     public function __construct(private RefreshRunnerInterface $refreshRunner)
     {
     }

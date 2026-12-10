@@ -13,9 +13,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:redis:check',
     description: 'Report whether the configured Redis answers a PING',
 )]
-final class RedisCheckCommand
+final readonly class RedisCheckCommand
 {
-    public function __construct(private readonly RedisProbe $probe)
+    public function __construct(private RedisProbe $probe)
     {
     }
 

@@ -21,18 +21,18 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:admin:create',
     description: 'Create the first administrator (prod-safe; refuses if one exists unless --force).',
 )]
-final class CreateAdminCommand
+final readonly class CreateAdminCommand
 {
     public function __construct(
-        private readonly UserRepository $users,
-        private readonly BootstrapAdminProvisioner $provisioner,
+        private UserRepository $users,
+        private BootstrapAdminProvisioner $provisioner,
     ) {
     }
 
     public function __invoke(
+        SymfonyStyle $io,
         #[Argument('Administrator email')]
         string $email,
-        SymfonyStyle $io,
         #[Option('Create even if an administrator already exists')]
         bool $force = false,
     ): int {

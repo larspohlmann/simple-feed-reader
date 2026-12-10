@@ -24,16 +24,16 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
     name: 'app:e2e:seed-admin',
     description: 'Create or promote an active admin for the e2e suite (non-prod only).',
 )]
-final class E2eSeedAdminCommand
+final readonly class E2eSeedAdminCommand
 {
     public function __construct(
-        private readonly UserRepository $users,
-        private readonly ReadingSettingsRepository $readingSettings,
-        private readonly EntityManagerInterface $entityManager,
-        private readonly UserPasswordHasherInterface $hasher,
-        private readonly ClockInterface $clock,
+        private UserRepository $users,
+        private ReadingSettingsRepository $readingSettings,
+        private EntityManagerInterface $entityManager,
+        private UserPasswordHasherInterface $hasher,
+        private ClockInterface $clock,
         #[Autowire('%kernel.environment%')]
-        private readonly string $appEnv,
+        private string $appEnv,
     ) {
     }
 

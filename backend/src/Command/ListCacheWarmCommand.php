@@ -16,12 +16,12 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:list-cache:warm',
     description: 'Rebuild the views each reader opened',
 )]
-final class ListCacheWarmCommand
+final readonly class ListCacheWarmCommand
 {
     public function __construct(
-        private readonly ListCacheStores $stores,
-        private readonly ListCachePool $pool,
-        private readonly ListPageRebuilder $rebuilder,
+        private ListCacheStores $stores,
+        private ListCachePool $pool,
+        private ListPageRebuilder $rebuilder,
     ) {
     }
 

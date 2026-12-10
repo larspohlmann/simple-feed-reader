@@ -19,14 +19,14 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:users:purge-unverified',
     description: 'Delete accounts that never confirmed their email address',
 )]
-final class PurgeUnverifiedUsersCommand
+final readonly class PurgeUnverifiedUsersCommand
 {
     private const string MAX_AGE = 'PT48H';
 
     public function __construct(
-        private readonly UserRepository $users,
-        private readonly EntityManagerInterface $entityManager,
-        private readonly ClockInterface $clock,
+        private UserRepository $users,
+        private EntityManagerInterface $entityManager,
+        private ClockInterface $clock,
     ) {
     }
 
