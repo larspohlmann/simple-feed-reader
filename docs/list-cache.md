@@ -68,8 +68,9 @@ reader dirty too.
   when the entry, or a copy of its item, is muted (`MuteExemptionWrites`, one muted-entry lookup per write).
   Deleting a label does so when a muted entry carries it, and discarding an unprotected saved post records
   `ReaderWide`.
-- **Failed writes:** a non-2xx response after a write to a reader table records `ReaderWide`, since the
-  service may have committed rows it never recorded.
+- **Failed writes:** in a request that records for its caller (`ReadState`, `RecordedByService`, `ReaderWide`), a
+  non-2xx response after a write to a reader table records `ReaderWide`, since the service may have committed rows
+  it never recorded. A failed request that touched no reader table records nothing.
 
 A fill reads the reader's latest change id, the stamp, before it builds, and stores it with the page. A read
 fetches the changes after the stamp, in id order (`CurrentListPages`):
@@ -84,16 +85,19 @@ Every save is safe in any order, because a page is correct as of its stamp and a
 A fill that started before a write, or a rebuild that finishes late, can only store an older stamp. A rebuild
 reads the stamp once per reader, before that reader's first build, and stores it with every page it fills.
 
-Content written to a table a page reads (`ListContentWrites`, observed by a DBAL middleware) sets a new `content`
-token. `SHARED_TABLES` (rows every reader's pages can show) always set it. `READER_TABLES` (rows one reader owns)
-set it only outside a request that records for its caller (`ReadState`, `RecordedByService`, `ReaderWide`), because
-that request leaves the log entry that makes only that reader's pages stale; `None` and `Refresh` requests, and
-writes outside a declared request, keep the token. `canonical_item` is exempt in a `RecordedByService` request, as
-a like or vote changes only counts a page does not hold. The next rebuild rebuilds every reader with opens in that
-same run, and records the token as seen only after the run completes, so a write landing during the run is picked
-up by the next one.
+Content written to a table a page reads (`ListContentWrites`, observed by a DBAL middleware) sets a new `content` token.
+`SHARED_TABLES` (rows every reader's pages can show) always set it. `READER_TABLES` (rows one reader owns) set it only
+outside a request that records for its caller (`ReadState`, `RecordedByService`, `ReaderWide`), because that request
+leaves the log entry that makes only that reader's pages stale; `None` and `Refresh` requests, and writes outside a
+declared request, still set it (every watched table). `canonical_item` is exempt in a `RecordedByService` request, as a
+like or vote changes only counts a page does not hold. The next rebuild rebuilds every reader with opens in that same
+run, and records the token as seen only after the run completes, so a write landing during the run is picked up by the
+next one.
 
-A PHP fatal that sends no response leaves committed reader rows unrecorded; the cache accepts this gap.
+The response records the declared effect and then forgets it, so a write after the response (the rebuild that
+follows it) counts as undeclared and sets the token. A request killed before its response, by a PHP fatal or
+`max_execution_time`, records nothing for the reader rows it committed: a shutdown hook sets the token instead
+(`ListContentWrites::settleUndecidedWrites()`, no database work), so the next tick rebuilds every reader with opens.
 
 `user_change` rows are pruned at 16 days (`UserChanges::RETENTION_SECONDS`), a day beyond the 15-day item
 lifetime (`ListCachePool::LIFETIME_SECONDS`), so every stored page's stamp still has its changes. The filesystem
@@ -108,13 +112,14 @@ prunes it.
   checked before every view, so a reader it cut short, and every reader it did not reach, stays dirty for the
   next run.
 - **After a write:** a declared write that left pages stale rebuilds only those pages for the caller after the
-  response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). A failed write marks the reader dirty
-  and waits for the tick.
+  response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). A read-state change that only hides
+  entries leaves no page stale and schedules nothing. A failed write that records for its caller marks the reader
+  dirty and waits for the tick.
 - **Strato:** the `listPages` sweep runs the same tick last in the maintenance tick, because the sweeps before it
   write what the pages show, against the tick's own deadline.
-- **After a refresh:** a manual refresh whose last slice completes rebuilds all of that reader's opened views (`rebuildUser`) after the
-  response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). Elsewhere, and for slices that
-  leave feeds due, it only marks the reader dirty.
+- **After a refresh:** a manual refresh whose last slice completes rebuilds all of that reader's opened views
+  (`rebuildUser`) after the response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). Elsewhere,
+  and for slices that leave feeds due, it only marks the reader dirty.
 
 A rebuild fills both orders of each view it rebuilds; a reader whose account is gone is forgotten instead. One
 query per run finds which of its readers still have an account.
