@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Nine backup line kinds read and write through Symfony's Serializer instead of `LineField` and hand-built arrays, with schema v3 output byte-identical.
+**Goal:** Every backup line kind read and write through Symfony's Serializer instead of `LineField` and hand-built arrays, with schema v3 output byte-identical.
 
-**Architecture:** A marker `BackupLineInterface` carries a `#[DiscriminatorMap]` on `kind`; one `BackupLineSerializer` service formats and parses those lines and is the single place that turns Serializer exceptions into `InvalidBackupException`. Read-only policy (refusals, trimming, dropping) stays on the line behind a restore-gate interface. `AccountLine` and `EntryLine` keep their own code.
+**Architecture:** A marker `BackupLineInterface` carries a `#[DiscriminatorMap]` on `kind`; one `BackupLineSerializer` service formats and parses those lines and is the single place that turns Serializer exceptions into `InvalidBackupException`. Read-only policy (refusals, trimming, dropping) stays on the line behind a restore-gate interface. `AccountLine` and `EntryLine` go through custom normalizers that carry their current read and write code.
 
 **Tech Stack:** PHP 8.5, Symfony 8.1 Serializer (`ObjectNormalizer`, `DateTimeNormalizer`, `BackedEnumNormalizer`), PHPUnit 12.
 
@@ -15,7 +15,8 @@
 - Schema v3 output byte-identical: key order, nulls written, ATOM dates in UTC, `JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE` via `BackupLineFormat::encode()`.
 - Reading as strict as `LineField`: no juggling (`"1"` is not an int), missing required field fails, missing nullable is `null`, absent defaulted field takes its default.
 - `BackupSchema::VERSION` stays 3. No fixture under `tests/Fixtures/backup/` changes.
-- `AccountLine`, `EntryLine`, `ReadingSettingsLineModel` keep `fromLine()`/`toBackupLine()`.
+- `AccountLine` and `EntryLine` read and write through `AccountLineNormalizer`/`EntryLineNormalizer`, whose bodies are today's `fromLine()`/`toBackupLine()` (Lars: "we want to unify the approaches").
+- `parseLine()` denormalizes to the **concrete** class resolved from `kind` via `ClassDiscriminatorResolverInterface`: denormalizing to the interface builds the class directly and never reaches a custom normalizer (probed).
 - Message wording kept: `Field "<path>" is missing or not a <string|integer|boolean|…>.`, `Field "<path>" is not a valid date.`, `Field "<name>" is missing.`
 - House rules from CLAUDE.md apply: `final readonly`, verb-first names, no comments unless a reader would get it wrong, PHPMD-clean touched files, `ServiceRoleRule` decides folders.
 - Gate cadence: per task run only the tests named in the task plus `composer cs`/`composer stan` on changed files. Foreground commands only; no background shells, no `sleep`/`until` loops.
@@ -30,7 +31,7 @@
 
 ---
 
-### Task 1: Golden bytes for every serializer-bound line
+### Task 1: Golden bytes for every line kind
 
 **Files:**
 - Create: `backend/tests/Service/Operations/Backup/Dto/BackupLineGoldenTest.php`
@@ -48,6 +49,8 @@
   - `subscription with tags and markedReadUntil`, `subscription no tags, markedReadUntil null, customTitle null`
   - `entry state all dates set, two labels`, `entry state all dates null, no labels`
   - `entry share`
+  - `account full` (every reading enum non-default, hidden share targets, directory scope, networks per surface, two muted terms), `account defaults`
+  - `entry full` (quote with nested quote and link card, link cards, origin, chapters, categories, language, renditions, media), `entry minimal` (every optional null or empty)
 - [ ] **Step 2: Fill the expected strings from the current code** — run once with an empty expected, copy the actual bytes from the failure diff, then confirm by reading each against the class's `toBackupLine()` key list.
 - [ ] **Step 3: Run** `php bin/phpunit tests/Service/Operations/Backup/Dto/BackupLineGoldenTest.php` — Expected: all PASS on unchanged code.
 - [ ] **Step 4: Commit** `test(#2812): pin the bytes of every plain backup line kind`
@@ -66,7 +69,8 @@
   - `interface RestoreGateInterface { public function requireRestorable(): static; }` (`#[\NoDiscard]` on implementations), same folder rules.
   - `final readonly class BackupLineSerializer(SerializerInterface&NormalizerInterface&DenormalizerInterface $serializer)`:
     - `formatLine(BackupLineInterface $line): string`
-    - `parseLine(array $decoded): BackupLineInterface` — `@param array<string, mixed> $decoded`; `@throws InvalidBackupException`
+    - `parseLine(array $decoded): BackupLineInterface` — `@param array<string, mixed> $decoded`; `@throws InvalidBackupException`; resolves the class with `ClassDiscriminatorResolverInterface::getMappingForClass(BackupLineInterface::class)->getClassForType($kind)` (an unknown kind refuses), then `denormalize($decoded, $class, null, $context)`; an `InvalidBackupException` thrown inside passes through unchanged
+  - The constructor takes `ClassDiscriminatorResolverInterface $discriminators` as its second collaborator.
   - `BackupReader::__construct(BackupLineSerializer $lines, int $maxInflatedBytes = self::MAX_INFLATED_BYTES)`; `BackupPartWalk` and `BackupPartWalkFactory` gain `BackupLineSerializer $lines`.
 - Context both ways: `DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::ATOM`, `TIMEZONE_KEY => 'UTC'`, `FORCE_TIMEZONE_KEY => true`; parse adds `BackedEnumNormalizer::ALLOW_INVALID_VALUES => true`. `parseLine` calls `requireRestorable()` when the line implements `RestoreGateInterface`.
 
@@ -151,7 +155,44 @@
 - [ ] **Step 4: Run** `php bin/phpunit tests/Service/Operations/Backup` — Expected: PASS.
 - [ ] **Step 5: Commit** `refactor(#2812): feed, label and entry state lines through the serializer`
 
-### Task 6: Golden test on the serializer, `LineField` trimmed
+### Task 6: Account line through `AccountLineNormalizer`
+
+**Files:**
+- Create: `AccountLineNormalizer` where `ServiceRoleRule` puts it (expected module root `src/Service/Operations/Backup/AccountLineNormalizer.php`)
+- Modify: `Dto/AccountLine.php`, `Model/ReadingSettingsLineModel.php`, `AccountLineSource.php`, `BackupReader.php`, `BackupLineInterface` mapping
+- Test: `Dto/AccountLineTest.php`, `AccountLineSourceTest.php`, `BackupLineSerializerTest.php`
+
+**Interfaces:**
+- Produces: `final readonly class AccountLineNormalizer implements NormalizerInterface, DenormalizerInterface`
+  - `normalize(mixed $data, ?string $format = null, array $context = []): array` — today's `toBackupLine()` array, `kind` first
+  - `denormalize(mixed $data, string $type, ?string $format = null, array $context = []): AccountLine` — today's `fromLine()`; a non-array `$data` throws `InvalidBackupException`
+  - `supportsNormalization()` / `supportsDenormalization()` true only for `AccountLine`; `getSupportedTypes(): [AccountLine::class => true]`
+  - `ReadingSettingsLineModel::fromLine()` moves in as a private helper; `fromSettings()` stays.
+  - `AccountLineSource::buildAccountLine()` returns `formatLine(...)`.
+
+- [ ] **Step 1: Write failing tests** — move every read-side case of `AccountLineTest` to `BackupLineSerializerTest` (`parseLine` on the same arrays, same assertions), plus `testAnAccountLineReachesItsNormalizer`: a line whose muted terms repeat reads deduplicated (only the custom code does that).
+- [ ] **Step 2: Run** — Expected: FAIL (`account` not mapped).
+- [ ] **Step 3: Implement**; `AccountLine` loses `fromLine()`/`toBackupLine()` and the `EXCLUDED_NETWORKS_KEYS` constant moves to the normalizer.
+- [ ] **Step 4: Run** `php bin/phpunit tests/Service/Operations/Backup` — Expected: PASS, golden `account` cases unchanged.
+- [ ] **Step 5: Commit** `refactor(#2812): account line through its own normalizer`
+
+### Task 7: Entry line through `EntryLineNormalizer`
+
+**Files:**
+- Create: `EntryLineNormalizer` where `ServiceRoleRule` puts it (expected `src/Service/Operations/Backup/EntryLineNormalizer.php`)
+- Modify: `Dto/EntryLine.php`, `BackupReader.php`, `Pass/BackupPartWalk.php`, `BackupLineInterface` mapping
+- Test: `Dto/EntryLineTest.php`, `EntryMediaBackupRoundTripTest.php`, `CanonicalItemRestoreTest.php`, `BackupLineSerializerTest.php`
+
+**Interfaces:**
+- Produces: `final readonly class EntryLineNormalizer implements NormalizerInterface, DenormalizerInterface`, same shape as Task 6 for `EntryLine`. `EntryLine` keeps its constructor, `fromEntry()` and `withContentHtml()`; `fromLine()`, `toBackupLine()` and the private parse/field helpers move to the normalizer.
+
+- [ ] **Step 1: Write failing tests** — move every read-side case of `EntryLineTest` to `BackupLineSerializerTest` (`parseLine`, same assertions), plus `testAnEntryLineReachesItsNormalizer`: a `url` with a tracking parameter reads stripped.
+- [ ] **Step 2: Run** — Expected: FAIL (`entry` not mapped).
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** `php bin/phpunit tests/Service/Operations/Backup` — Expected: PASS, golden `entry` cases unchanged.
+- [ ] **Step 5: Commit** `refactor(#2812): entry line through its own normalizer`
+
+### Task 8: Golden test on the serializer, `LineField` trimmed
 
 **Files:**
 - Modify: `tests/Service/Operations/Backup/Dto/BackupLineGoldenTest.php`, `Support/LineField.php`, `Support/LineFieldWithDefault.php`, the `Dto/*LineTest` files still calling a removed method
@@ -161,6 +202,6 @@
 - Consumes: everything above.
 
 - [ ] **Step 1:** Switch `BackupLineGoldenTest` to `BackupLineSerializer::formatLine()` from the container; expected strings unchanged.
-- [ ] **Step 2:** Delete every `LineField`/`LineFieldWithDefault` method with no remaining caller (`grep -rn "LineField::" src tests`).
+- [ ] **Step 2:** `BackupReader::toDto()` is one `parseLine()` call with no `match`; delete every `LineField`/`LineFieldWithDefault` method with no remaining caller (`grep -rn "LineField::" src tests`).
 - [ ] **Step 3: Run** `php bin/phpunit tests/Service/Operations/Backup`, `composer cs`, `composer stan` — Expected: PASS, no errors.
 - [ ] **Step 4: Commit** `refactor(#2812): golden bytes through the serializer, unused line fields gone`

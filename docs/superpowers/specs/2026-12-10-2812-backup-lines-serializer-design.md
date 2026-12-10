@@ -4,8 +4,9 @@
 
 The backup line DTOs in `Service/Operations/Backup/Dto` read every field through `LineField::` and write every line
 as a hand-built array. Symfony's Serializer is installed (8.1, with `symfony/type-info` and the phpDocumentor
-extractors) and does both from the constructor types. The plain line kinds move onto it; the two lines whose reading
-is mostly bespoke policy keep their code.
+extractors) and does both from the constructor types. Every line kind moves onto it, so a backup line is read and
+written one way: the plain kinds through `ObjectNormalizer`, the two whose reading is bespoke policy through a
+custom normalizer each.
 
 **Goals:** less hand-written mapping; one place that turns a parse failure into `InvalidBackupException`.
 **Non-goals:** no schema change; `BackupSchema::VERSION` stays 3; no change to what a restore accepts, drops or
@@ -19,9 +20,9 @@ restores is refused, or a file it refuses is restored.
   JSON_UNESCAPED_UNICODE` (`BackupLineFormat::encode` keeps writing the JSON).
 - Reading stays as strict as `LineField`: no type juggling (`"1"` is not an int), a missing required field fails,
   a missing nullable field is `null`, a field a pre-existing file lacks takes its documented default.
-- `AccountLine` and `EntryLine` keep their own `fromLine()`/`toBackupLine()` (the issue allows it): their reading is
-  bespoke policy (`EXCLUDED_NETWORKS_KEYS`, muted-term dedup, quote and link-card gates, URL clamps, lenient
-  categories), and a custom normalizer would move that code, not shrink it.
+- `AccountLine` and `EntryLine` get custom normalizers (Lars, 2026-12-10: "we want to unify the approaches"). Their
+  reading is bespoke policy (`EXCLUDED_NETWORKS_KEYS`, muted-term dedup, quote and link-card gates, URL clamps,
+  lenient categories) that moves into the normalizer unchanged; the gain is one entry point, not fewer lines.
 
 ## Probe results (Symfony 8.1.11, run against `vendor/`)
 
@@ -35,30 +36,32 @@ restores is refused, or a file it refuses is restored.
   takes the default; extra keys are ignored.
 - `DateTimeNormalizer` with `TIMEZONE_KEY => 'UTC'` and `FORCE_TIMEZONE_KEY => true` reads any offset into UTC and
   writes `Y-m-d\TH:i:sP` in UTC (identical to `BackupLineFormat::date`); `''` throws.
+- `denormalize($data, BackupLineInterface::class)` resolves the class from `kind` and builds it itself, **without**
+  asking the chain: a custom normalizer for that class is never reached. `denormalize($data, $concreteClass)` reaches
+  it. So `parseLine()` resolves the class first, through the container's `ClassDiscriminatorResolverInterface`.
 - `ObjectNormalizer` writes every public property **and** every `is*`/`has*`/`get*`/`can*` method:
   `BackupHeader::isFoundation()` needs `#[Ignore]`.
 
 ## Approaches
 
-1. **Serializer for the nine plain line kinds, Account and Entry keep their code** *(chosen)*. Header, footer, tag,
-   label, saved search, feed, subscription, entry state and entry share go through one service; the nested
-   `SubscriptionTagReference` and `BackupTotals` come along as typed properties. Most of the line count drops
-   here, and the two lines whose reading is policy stay readable.
-2. **All eleven through the Serializer, with custom normalizers for Account and Entry.** Uniform, but the two
-   normalizers are the old `fromLine()`/`toBackupLine()` bodies with a new signature: no lines saved, one more
-   indirection, and the issue does not require it.
+1. **Serializer for the nine plain line kinds, Account and Entry keep their code.** Most of the line count drops,
+   but a line is then read and written two ways.
+2. **All eleven through the Serializer, with custom normalizers for Account and Entry** *(chosen by Lars: one
+   approach for every line)*. The two normalizers carry the old `fromLine()`/`toBackupLine()` bodies; callers see
+   only `formatLine()`/`parseLine()`.
 3. **Serializer on the write side only.** Smallest risk, but reading is where the 97 `LineField::` calls are; it
    saves almost nothing.
 
 ## Design
 
 - **`BackupLineInterface`** (empty marker) carries `#[DiscriminatorMap(typeProperty: 'kind', mapping: [...])]` with
-  the nine `BackupSchema::KIND_*` constants. The nine line classes implement it; its folder follows
+  all eleven `BackupSchema::KIND_*` line kinds. Every line class implements it; its folder follows
   `ServiceRoleRule` (an interface sits in a folder named after it with its same-module implementations).
 - **`BackupLineSerializer`** (`final readonly`, module root) wraps the container's `SerializerInterface`:
   - `formatLine(BackupLineInterface $line): string` — normalizes with the UTC/ATOM date context and hands the
     array to `BackupLineFormat::encode()`.
-  - `parseLine(array $decoded): BackupLineInterface` — denormalizes to the interface with the same context and
+  - `parseLine(array $decoded): BackupLineInterface` — resolves the concrete class for `kind` through
+    `ClassDiscriminatorResolverInterface`, denormalizes to that class with the same context and
     `BackedEnumNormalizer::ALLOW_INVALID_VALUES` (an unknown nullable enum reads as `null`, as `tryFrom` did), then
     applies the line's restore gate (below). It is the one place that translates
     `NotNormalizableValueException` and `MissingConstructorArgumentsException` into `InvalidBackupException`,
@@ -74,17 +77,23 @@ restores is refused, or a file it refuses is restored.
   `style(): LabelStyle`; `TagLine` and `SubscriptionLine` take the five `includeIn…` booleans (defaults `true`,
   `includeInYourStream` defaulting to `includeInForYou` when absent) and expose `inclusions(): InclusionSwitches`;
   `BackupInclusions` goes. Constructor parameter order is the wire key order.
-- **Callers.** `BackupReader::toDto()` sends account and entry lines to their `fromLine()`, every other kind to
-  `parseLine()`; `BackupHeader::fromLine` and `FooterLine::fromLine` go. `AccountBackupExporter`,
-  `BackupPartWalk` (through `BackupPartWalkFactory`) write through `formatLine()` except
-  for account and entry lines. The named constructors from entities (`fromTag()`, `fromSubscription()`, …) stay.
-- **`LineField`/`LineFieldWithDefault`** shrink to what `AccountLine`, `EntryLine`, `ReadingSettingsLineModel` and
-  the reader still call; methods nothing calls go.
+- **`AccountLineNormalizer` and `EntryLineNormalizer`** implement `NormalizerInterface` and `DenormalizerInterface`
+  for their one class (`getSupportedTypes()` returns only it), autoconfigured into the Serializer. `normalize()`
+  returns today's `toBackupLine()` array, `kind` first; `denormalize()` is today's `fromLine()`, its private helpers
+  moving with it. `ReadingSettingsLineModel::fromLine()` moves into `AccountLineNormalizer` too. The
+  `InvalidBackupException`s they throw pass through `parseLine()` untouched. `AccountLine` and `EntryLine` lose
+  `fromLine()`/`toBackupLine()`; `EntryLine::withContentHtml()` and `fromEntry()` stay.
+- **Callers.** `BackupReader::toDto()` becomes one `parseLine()` call; `BackupHeader::fromLine` and
+  `FooterLine::fromLine` go. `AccountBackupExporter`, `AccountLineSource` and `BackupPartWalk` (through
+  `BackupPartWalkFactory`) write every line through `formatLine()`. The named constructors from entities
+  (`fromTag()`, `fromSubscription()`, …) stay.
+- **`LineField`/`LineFieldWithDefault`** shrink to what the two normalizers and the reader still call; methods
+  nothing calls go.
 
 ## Tests
 
 - **Golden bytes first**, before any production change: `BackupLineGoldenTest` builds every serializer-bound
-  line kind with fixed values (both header shapes, nullable dates set and unset, a non-UTC offset, tags with
+  line kind with fixed values (account and entry lines included, both header shapes, nullable dates set and unset, a non-UTC offset, tags with
   parents, mixed inclusions, a label with and without style, an entry state with labels) and pins the exact bytes
   today's `toBackupLine()` writes. A whole-export fixture is not deterministic (`backupId` is random); line-level
   bytes are, and the reader-side golden corpus already exists. The test stays as the guard, switched to
@@ -100,12 +109,13 @@ restores is refused, or a file it refuses is restored.
 
 - Exact exception-message mapping from Serializer type names to the `LineField` words (`int` → `integer`).
 - Whether the restore-gate interface and `BackupLineInterface` share a folder, as `ServiceRoleRule` decides.
+- Where the two normalizers sit, as `ServiceRoleRule` decides.
 - Whether the read-side `#[Ignore]`s and context live as attributes or in the serializer's context.
 
 ## Framework check
 
 **Installed:** `symfony/serializer` 8.1 with `ObjectNormalizer`, `BackedEnumNormalizer`, `DateTimeNormalizer`,
-`#[DiscriminatorMap]` and constructor-default handling — using it for nine line kinds. `symfony/validator` was
+`#[DiscriminatorMap]` and constructor-default handling — using it for every line kind, with a custom normalizer for the account and entry lines. `symfony/validator` was
 considered for the restore gates and does not fit: the gates normalise (trim, drop, null a language) as well as
 refuse, and the refusals carry their own typed messages.
 **Not installed:** nothing applies.
