@@ -6,7 +6,7 @@ namespace App\Service\Operations\Backup\Pass;
 
 use App\Entity\Tag;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
-use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;

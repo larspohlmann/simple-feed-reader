@@ -2,17 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Backup\Dto;
+namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
-use App\Service\Operations\Backup\Dto\BackupHeader;
-use App\Service\Operations\Backup\Dto\BackupTotals;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupTotals;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Support\BackupSchema;
-use PHPUnit\Framework\TestCase;
+use App\Tests\Support\SerializesBackupLines;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class BackupHeaderTest extends TestCase
+final class BackupHeaderTest extends KernelTestCase
 {
+    use SerializesBackupLines;
+
     public function testANegativePartIsRefused(): void
     {
         $this->expectException(InvalidBackupException::class);
@@ -107,7 +110,7 @@ final class BackupHeaderTest extends TestCase
                 . '"backupId":"backup-2110","part":0,"parts":3,"totals":{"entries":12,"entryStates":5}}',
                 BackupSchema::VERSION,
             ),
-            BackupHeader::foundation(self::provenance(), 3, new BackupTotals(12, 5))->toBackupLine(),
+            self::lines()->formatLine(BackupHeader::foundation(self::provenance(), 3, new BackupTotals(12, 5))),
         );
     }
 
@@ -120,7 +123,7 @@ final class BackupHeaderTest extends TestCase
                 . '"backupId":"backup-2110","part":2,"parts":null,"totals":null}',
                 BackupSchema::VERSION,
             ),
-            BackupHeader::entryPart(self::provenance(), 2)->toBackupLine(),
+            self::lines()->formatLine(BackupHeader::entryPart(self::provenance(), 2)),
         );
     }
 

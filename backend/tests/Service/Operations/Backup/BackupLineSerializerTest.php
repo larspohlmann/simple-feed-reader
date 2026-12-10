@@ -6,9 +6,13 @@ namespace App\Tests\Service\Operations\Backup;
 
 use App\Enum\Theme;
 use App\Service\Operations\Backup\BackupLineSerializer;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupTotals;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
+use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\ThemedBackupLine;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -148,6 +152,113 @@ final class BackupLineSerializerTest extends KernelTestCase
                 'https://example.com/feed.xml',
                 'hash-1',
                 new \DateTimeImmutable('2026-03-04T05:06:07+02:00'),
+            )),
+        );
+    }
+
+    private const array FOUNDATION_HEADER = [
+        'kind' => 'header',
+        'schemaVersion' => 3,
+        'createdAt' => '2026-03-04T05:06:07+02:00',
+        'sourceUrl' => null,
+        'sourceEmail' => null,
+        'backupId' => 'backup-1',
+        'part' => 0,
+        'parts' => 3,
+        'totals' => ['entries' => 10, 'entryStates' => 4],
+    ];
+
+    public function testItParsesAFoundationHeaderWithTotals(): void
+    {
+        $header = self::lines()->parseLine(self::FOUNDATION_HEADER);
+
+        self::assertInstanceOf(BackupHeader::class, $header);
+        self::assertEquals(new BackupTotals(10, 4), $header->totals);
+        self::assertSame(3, $header->parts);
+    }
+
+    public function testItParsesAnEntryPartHeaderWithoutTotals(): void
+    {
+        $header = self::lines()->parseLine(['part' => 2, 'parts' => null, 'totals' => null] + self::FOUNDATION_HEADER);
+
+        self::assertInstanceOf(BackupHeader::class, $header);
+        self::assertNull($header->parts);
+        self::assertNull($header->totals);
+    }
+
+    public function testItParsesAHeaderWhosePartsAndTotalsAreAbsent(): void
+    {
+        $line = self::FOUNDATION_HEADER;
+        unset($line['parts'], $line['totals']);
+
+        $header = self::lines()->parseLine($line);
+
+        self::assertInstanceOf(BackupHeader::class, $header);
+        self::assertNull($header->parts);
+        self::assertNull($header->totals);
+    }
+
+    public function testItRefusesATotalsEntryThatIsNotAnInteger(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException(
+            'Field "totals.entries" is missing or not an integer.',
+        ));
+
+        self::lines()->parseLine(['totals' => ['entries' => '10', 'entryStates' => 4]] + self::FOUNDATION_HEADER);
+    }
+
+    public function testItParsesAFooter(): void
+    {
+        self::assertEquals(
+            new FooterLine(['tag' => 3]),
+            self::lines()->parseLine(['kind' => 'footer', 'counts' => ['tag' => 3]]),
+        );
+    }
+
+    public function testItRefusesANonIntegerFooterCount(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException('Field "counts[tag]" is missing or not an integer.'));
+
+        self::lines()->parseLine(['kind' => 'footer', 'counts' => ['tag' => '3']]);
+    }
+
+    public function testItRefusesAFooterWithoutCounts(): void
+    {
+        $this->expectExceptionObject(new InvalidBackupException('Field "counts" is missing.'));
+
+        self::lines()->parseLine(['kind' => 'footer']);
+    }
+
+    public function testItDoesNotWriteIsFoundation(): void
+    {
+        $line = self::lines()->formatLine(BackupHeader::entryPart(
+            new BackupProvenanceModel(
+                'backup-1',
+                new \DateTimeImmutable('2026-03-04T05:06:07Z'),
+                null,
+                'me@example.com',
+            ),
+            1,
+        ));
+
+        self::assertStringNotContainsString('oundation', $line);
+    }
+
+    public function testItWritesAHeaderWithItsTotalsNested(): void
+    {
+        self::assertSame(
+            '{"kind":"header","schemaVersion":3,"createdAt":"2026-03-04T03:06:07+00:00","sourceUrl":null,'
+            . '"sourceEmail":null,"backupId":"backup-1","part":0,"parts":3,'
+            . '"totals":{"entries":10,"entryStates":4}}',
+            self::lines()->formatLine(new BackupHeader(
+                3,
+                new \DateTimeImmutable('2026-03-04T05:06:07+02:00'),
+                null,
+                null,
+                'backup-1',
+                0,
+                3,
+                new BackupTotals(10, 4),
             )),
         );
     }

@@ -49,9 +49,9 @@ final readonly class BackupLineSerializer
 
     public function formatLine(BackupLineInterface $line): string
     {
-        return BackupLineFormat::encode(
-            self::requireObjectFields($this->serializer->normalize($line, null, self::WRITE_CONTEXT)),
-        );
+        $fields = self::requireObjectFields($this->serializer->normalize($line, null, self::WRITE_CONTEXT));
+
+        return BackupLineFormat::encode(self::putKindFirst($fields));
     }
 
     /**
@@ -64,6 +64,18 @@ final readonly class BackupLineSerializer
         $line = $this->denormalizeLine($decoded, $this->requireClassFor(LineField::string($decoded, 'kind')));
 
         return $line instanceof RestoreGateInterface ? $line->requireRestorable() : $line;
+    }
+
+    /**
+     * A class with an #[Ignore]d accessor gets its discriminator appended instead of prepended.
+     *
+     * @param array<string, mixed> $fields
+     *
+     * @return array<string, mixed>
+     */
+    private static function putKindFirst(array $fields): array
+    {
+        return \array_key_exists('kind', $fields) ? ['kind' => $fields['kind']] + $fields : $fields;
     }
 
     /**

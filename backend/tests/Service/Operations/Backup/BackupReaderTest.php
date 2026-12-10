@@ -8,7 +8,7 @@ use App\Enum\InclusionSurface;
 use App\Enum\MagazineStyle;
 use App\Service\Operations\Backup\BackupReader;
 use App\Service\Operations\Backup\Dto\AccountLine;
-use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Dto\FeedLine;

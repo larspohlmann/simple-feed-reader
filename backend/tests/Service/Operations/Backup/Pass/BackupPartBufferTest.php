@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup\Pass;
 
-use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
-use App\Service\Operations\Backup\Dto\FooterLine;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Pass\BackupPartBuffer;
 use App\Service\Operations\Backup\Support\BackupSchema;
@@ -34,16 +34,16 @@ final class BackupPartBufferTest extends KernelTestCase
         $lines = explode("\n", rtrim((string) gzdecode($part->gzipBytes), "\n"));
 
         self::assertSame([
-            BackupHeader::entryPart(self::provenance(), 1)->toBackupLine(),
+            self::lines()->formatLine(BackupHeader::entryPart(self::provenance(), 1)),
             self::entryLine('hash-1')->toBackupLine(),
             self::entryLine('hash-2')->toBackupLine(),
             self::stateLine('hash-1')->toBackupLine(),
             self::lines()->formatLine(self::shareLine('hash-2')),
-            FooterLine::fromCounts([
+            self::lines()->formatLine(FooterLine::fromCounts([
                 BackupSchema::KIND_ENTRY => 2,
                 BackupSchema::KIND_ENTRY_STATE => 1,
                 BackupSchema::KIND_ENTRY_SHARE => 1,
-            ])->toBackupLine(),
+            ])),
         ], $lines);
         self::assertTrue($buffer->isEmpty());
     }
@@ -54,7 +54,7 @@ final class BackupPartBufferTest extends KernelTestCase
         $buffer->add(self::entryLine('hash-1'), null);
 
         self::assertStringEndsWith(
-            "\n" . FooterLine::fromCounts([BackupSchema::KIND_ENTRY => 1])->toBackupLine() . "\n",
+            "\n" . self::lines()->formatLine(FooterLine::fromCounts([BackupSchema::KIND_ENTRY => 1])) . "\n",
             (string) gzdecode($buffer->drainPart()->gzipBytes),
         );
     }
@@ -70,7 +70,7 @@ final class BackupPartBufferTest extends KernelTestCase
         self::assertSame('001-entries.ndjson.gz', $first->memberName);
         self::assertSame('002-entries.ndjson.gz', $second->memberName);
         self::assertStringStartsWith(
-            BackupHeader::entryPart(self::provenance(), 2)->toBackupLine() . "\n",
+            self::lines()->formatLine(BackupHeader::entryPart(self::provenance(), 2)) . "\n",
             (string) gzdecode($second->gzipBytes),
         );
         self::assertSame(2, $buffer->partsWritten());

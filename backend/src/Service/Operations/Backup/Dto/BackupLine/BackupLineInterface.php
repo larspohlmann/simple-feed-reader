@@ -10,6 +10,8 @@ use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
 #[DiscriminatorMap(typeProperty: 'kind', mapping: [
     BackupSchema::KIND_SAVED_SEARCH => SavedSearchLine::class,
     BackupSchema::KIND_ENTRY_SHARE => EntryShareLine::class,
+    BackupSchema::KIND_HEADER => BackupHeader::class,
+    BackupSchema::KIND_FOOTER => FooterLine::class,
 ])]
 interface BackupLineInterface
 {

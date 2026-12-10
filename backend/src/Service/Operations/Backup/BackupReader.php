@@ -6,11 +6,11 @@ namespace App\Service\Operations\Backup;
 
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Operations\Backup\Dto\AccountLine;
-use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
-use App\Service\Operations\Backup\Dto\FooterLine;
 use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
@@ -82,7 +82,7 @@ final readonly class BackupReader
 
             if (BackupSchema::KIND_HEADER === $kind) {
                 $this->assertKnownSchemaVersion($decoded);
-                $header = BackupHeader::fromLine($decoded)->requireCoherent();
+                $header = $this->parseHeader($decoded);
                 $guard = new BackupPartGuard($header);
                 yield $header;
                 continue;
@@ -92,7 +92,7 @@ final readonly class BackupReader
 
             if (BackupSchema::KIND_FOOTER === $kind) {
                 $this->assertAccountSeen($header, $accountSeen);
-                $this->verifyFooter(FooterLine::fromLine($decoded), $counts);
+                $this->verifyFooter($this->parseFooter($decoded), $counts);
                 $footerSeen = true;
                 continue;
             }
@@ -217,9 +217,34 @@ final readonly class BackupReader
     }
 
     /**
-     * Checked from the raw line before BackupHeader::fromLine parses the
-     * version-3-only fields, so a real version-2 file reports its version
-     * rather than a missing "backupId".
+     * @param array<string, mixed> $decoded
+     */
+    private function parseHeader(array $decoded): BackupHeader
+    {
+        $header = $this->lines->parseLine($decoded);
+        if (!$header instanceof BackupHeader) {
+            throw new \LogicException('A header line did not parse to a header.');
+        }
+
+        return $header->requireCoherent();
+    }
+
+    /**
+     * @param array<string, mixed> $decoded
+     */
+    private function parseFooter(array $decoded): FooterLine
+    {
+        $footer = $this->lines->parseLine($decoded);
+        if (!$footer instanceof FooterLine) {
+            throw new \LogicException('A footer line did not parse to a footer.');
+        }
+
+        return $footer;
+    }
+
+    /**
+     * Checked from the raw line before the header is parsed, so a real version-2 file
+     * reports its version rather than a missing "backupId".
      *
      * @param array<string, mixed> $decoded
      */

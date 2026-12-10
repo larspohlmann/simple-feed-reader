@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Service\Operations\Backup\Pass;
 
 use App\Service\Operations\Backup\BackupLineSerializer;
-use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
-use App\Service\Operations\Backup\Dto\FooterLine;
 use App\Service\Operations\Backup\Model\BackupPartModel;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Support\BackupSchema;
@@ -95,11 +95,11 @@ final class BackupPartBuffer
     {
         ++$this->partsWritten;
         $lines = [
-            BackupHeader::entryPart($this->provenance, $this->partsWritten)->toBackupLine(),
+            $this->lines->formatLine(BackupHeader::entryPart($this->provenance, $this->partsWritten)),
             ...$this->entryLines,
             ...$this->entryStateLines,
             ...$this->entryShareLines,
-            $this->buildFooter()->toBackupLine(),
+            $this->lines->formatLine($this->buildFooter()),
         ];
         $part = BackupPartModel::entries($this->partsWritten, BackupPartModel::gzip(implode("\n", $lines) . "\n"));
         $this->reset();

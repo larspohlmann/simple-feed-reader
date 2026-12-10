@@ -14,10 +14,10 @@ use App\Repository\SavedSearchRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\TagRepository;
 use App\Service\Library\Tag\Pass\TagTree;
-use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
-use App\Service\Operations\Backup\Dto\FooterLine;
 use App\Service\Operations\Backup\Dto\LabelLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
@@ -116,9 +116,12 @@ final readonly class AccountBackupExporter
         BackupProvenanceModel $provenance,
         BackupPartWalk $walk,
     ): BackupPartModel {
-        $header = BackupHeader::foundation($provenance, $walk->partsWritten() + 1, $walk->totals())->toBackupLine();
+        $header = BackupHeader::foundation($provenance, $walk->partsWritten() + 1, $walk->totals());
 
-        return $snapshot->part($header, FooterLine::fromCounts($snapshot->counts())->toBackupLine());
+        return $snapshot->part(
+            $this->lines->formatLine($header),
+            $this->lines->formatLine(FooterLine::fromCounts($snapshot->counts())),
+        );
     }
 
     /**
