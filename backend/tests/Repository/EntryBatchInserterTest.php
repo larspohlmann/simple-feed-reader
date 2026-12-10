@@ -16,7 +16,7 @@ use App\Enum\ShareKind;
 use App\Repository\EntryBatchInserter;
 use App\Repository\LinkCardRepository;
 use App\Repository\PendingImageVerificationRepository;
-use App\Service\Operations\Backup\Dto\EntryLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Tests\DbTestCase;
 use App\Tests\Support\PostEnrichers;
 

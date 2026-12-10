@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Backup\Pass;
 
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
-use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Pass\BackupPartBuffer;
 use App\Service\Operations\Backup\Support\BackupSchema;
@@ -35,8 +35,8 @@ final class BackupPartBufferTest extends KernelTestCase
 
         self::assertSame([
             self::lines()->formatLine(BackupHeader::entryPart(self::provenance(), 1)),
-            self::entryLine('hash-1')->toBackupLine(),
-            self::entryLine('hash-2')->toBackupLine(),
+            self::lines()->formatLine(self::entryLine('hash-1')),
+            self::lines()->formatLine(self::entryLine('hash-2')),
             self::lines()->formatLine(self::stateLine('hash-1')),
             self::lines()->formatLine(self::shareLine('hash-2')),
             self::lines()->formatLine(FooterLine::fromCounts([
@@ -102,7 +102,7 @@ final class BackupPartBufferTest extends KernelTestCase
     {
         $smallEntry = self::entryLine('hash-2');
         $state = self::stateLine('hash-2');
-        $smallBytes = \strlen($smallEntry->toBackupLine()) + \strlen(self::lines()->formatLine($state));
+        $smallBytes = \strlen(self::lines()->formatLine($smallEntry)) + \strlen(self::lines()->formatLine($state));
         $buffer = self::buffer();
         $buffer->add(self::entryLineOfBytes(BackupPartBuffer::MAX_BYTES - $smallBytes), null);
         self::assertFalse($buffer->isFull());
@@ -143,8 +143,8 @@ final class BackupPartBufferTest extends KernelTestCase
     private static function entryLineOfBytes(int $bytes): EntryLine
     {
         $empty = self::entryLine('hash')->withContentHtml('');
-        $line = $empty->withContentHtml(str_repeat('a', $bytes - \strlen($empty->toBackupLine())));
-        self::assertSame($bytes, \strlen($line->toBackupLine()));
+        $line = $empty->withContentHtml(str_repeat('a', $bytes - \strlen(self::lines()->formatLine($empty))));
+        self::assertSame($bytes, \strlen(self::lines()->formatLine($line)));
 
         return $line;
     }

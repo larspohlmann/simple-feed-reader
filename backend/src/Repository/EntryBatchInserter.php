@@ -12,7 +12,7 @@ use App\Enum\CommentsLoad;
 use App\Enum\ShareKind;
 use App\Service\Foundation\Url\EntryUrlHash;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
-use App\Service\Operations\Backup\Dto\EntryLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 

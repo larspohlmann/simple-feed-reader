@@ -18,6 +18,7 @@ use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
     BackupSchema::KIND_LABEL => LabelLine::class,
     BackupSchema::KIND_ENTRY_STATE => EntryStateLine::class,
     BackupSchema::KIND_ACCOUNT => AccountLine::class,
+    BackupSchema::KIND_ENTRY => EntryLine::class,
 ])]
 interface BackupLineInterface
 {

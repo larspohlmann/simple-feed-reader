@@ -10,7 +10,6 @@ use App\Service\Operations\Backup\Dto\BackupLine\EntryStateLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FeedLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\BackupLine\LabelLine;
-use App\Service\Operations\Backup\Dto\EntryLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupLineOrderModel;
 use App\Service\Operations\Backup\Pass\BackupPartGuard;
@@ -104,7 +103,7 @@ final readonly class BackupReader
                 ++$counts[$kind];
             }
 
-            yield $this->toDto($kind, self::rebound($decoded, $restoringUserId));
+            yield $this->lines->parseLine(self::rebound($decoded, $restoringUserId));
         }
 
         if (!$footerSeen) {
@@ -194,17 +193,6 @@ final readonly class BackupReader
         }
 
         return $decoded;
-    }
-
-    /**
-     * @param array<string, mixed> $decoded
-     */
-    private function toDto(string $kind, array $decoded): object
-    {
-        return match ($kind) {
-            BackupSchema::KIND_ENTRY => EntryLine::fromLine($decoded),
-            default => $this->lines->parseLine($decoded),
-        };
     }
 
     /**

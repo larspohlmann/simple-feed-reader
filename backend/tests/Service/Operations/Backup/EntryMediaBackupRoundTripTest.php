@@ -14,14 +14,26 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\EntryBatchInserter;
 use App\Service\Operations\Backup\AccountBackupExporter;
-use App\Service\Operations\Backup\Dto\EntryLine;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryLine;
 use App\Tests\DbTestCase;
 use App\Tests\Support\EntryUrlHashes;
+use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\UserFactory;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class EntryMediaBackupRoundTripTest extends DbTestCase
 {
+    use SerializesBackupLines;
+
+    /** @param array<string, mixed> $line */
+    private static function parseEntry(array $line): EntryLine
+    {
+        $parsed = self::lines()->parseLine($line);
+        self::assertInstanceOf(EntryLine::class, $parsed);
+
+        return $parsed;
+    }
+
     public function testEntryMediaSurvivesExportAndRestore(): void
     {
         $user = $this->makeUser('media-backup@example.com');
@@ -63,7 +75,7 @@ final class EntryMediaBackupRoundTripTest extends DbTestCase
         $targetId = $target->getId();
         self::assertNotNull($targetId);
 
-        $this->inserter()->insert($targetId, [EntryLine::fromLine($entryLine)], []);
+        $this->inserter()->insert($targetId, [self::parseEntry($entryLine)], []);
 
         $this->entityManager->clear();
         $restoredFeed = $this->entityManager
@@ -116,7 +128,7 @@ final class EntryMediaBackupRoundTripTest extends DbTestCase
         $this->entityManager->flush();
         $targetId = $target->requireId();
 
-        $this->inserter()->insert($targetId, [EntryLine::fromLine($entryLine)], []);
+        $this->inserter()->insert($targetId, [self::parseEntry($entryLine)], []);
 
         $this->entityManager->clear();
         $restored = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $targetId]);
@@ -169,7 +181,7 @@ final class EntryMediaBackupRoundTripTest extends DbTestCase
         $this->entityManager->flush();
         $targetId = $target->requireId();
 
-        $this->inserter()->insert($targetId, array_map(EntryLine::fromLine(...), array_values($lines)), []);
+        $this->inserter()->insert($targetId, array_map(self::parseEntry(...), array_values($lines)), []);
 
         $this->entityManager->clear();
         $restoredByGuid = [];
