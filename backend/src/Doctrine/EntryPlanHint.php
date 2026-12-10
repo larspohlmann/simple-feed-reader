@@ -16,7 +16,10 @@ enum EntryPlanHint
     /** Forces idx_entry_article_hash for the share lookup; unhinted, a full page drives from the whole stream (#2698). */
     case ArticleShareLookup;
 
-    /** Forces idx_entry_feed_root for one subscription's page; unhinted, MySQL intersects feed_id and parent_id. */
+    /**
+     * Forces idx_entry_feed_root: unhinted, one subscription's page intersects feed_id and parent_id, and the
+     * retention over-cap tally aggregates on a temporary table, seconds instead of 40 ms (#2823).
+     */
     case FeedRootWalk;
 
     /** Drives the saved-search tallies from the memberships; unhinted, MySQL may walk every subscribed root. */
