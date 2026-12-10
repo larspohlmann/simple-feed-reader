@@ -73,7 +73,7 @@ final readonly class ListCacheInvalidationListener
             return;
         }
         $declaration = $event->getAttributes(ListCacheEffect::class)[0] ?? null;
-        if ($declaration === null) {
+        if (!$declaration instanceof ListCacheEffect) {
             return;
         }
         $this->declaredWrites->recordDeclaredEffect($declaration->effect);
