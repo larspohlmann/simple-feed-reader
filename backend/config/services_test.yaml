@@ -68,6 +68,13 @@ services:
     App\Service\Foundation\Process\EarlyResponse\EarlyResponseInterface:
         alias: App\Tests\Support\StubEarlyResponse
 
+    # PHP's shutdown functions would keep every booted kernel alive until the test process exits.
+    # Public: tests run the recorded hooks.
+    App\Tests\Support\RecordingShutdownHooks:
+        public: true
+    App\Service\Foundation\Process\ShutdownHooks\ShutdownHooksInterface:
+        alias: App\Tests\Support\RecordingShutdownHooks
+
     # Public: nothing here takes it, as StubChatClient replaces its one consumer, OpenAiCompatibleChatClient.
     App\Service\Curation\Recommendation\Run\ProviderCallHeartbeat\ProviderCallHeartbeatInterface:
         alias: App\Service\Curation\Recommendation\Run\ProviderCallHeartbeat\CompositeProviderCallHeartbeat

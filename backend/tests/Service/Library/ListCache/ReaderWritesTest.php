@@ -7,7 +7,7 @@ namespace App\Tests\Service\Library\ListCache;
 use App\Enum\ListCacheStore;
 use App\Enum\UserChangeKind;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
-use App\Service\Library\ListCache\DeclaredWrites;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\ListCache\ReaderWrites;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\SwitchesListCache;
@@ -92,12 +92,25 @@ final class ReaderWritesTest extends DbTestCase
         self::assertFalse($this->declaredWrites()->hasStaleViews());
     }
 
-    private function declaredWrites(): DeclaredWrites
+    public function testARequestKilledBeforeItsResponseSetsTheTokenAtShutdown(): void
     {
-        $declaredWrites = self::getContainer()->get(DeclaredWrites::class);
-        self::assertInstanceOf(DeclaredWrites::class, $declaredWrites);
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+        $this->declaredWrites()->recordReaderTableWrite();
 
-        return $declaredWrites;
+        $this->readerWrites()->settleUndecidedWrites();
+
+        self::assertNotNull($this->marks()->findUnseenContentToken());
+    }
+
+    public function testADecidedResponseLeavesTheTokenAloneAtShutdown(): void
+    {
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+        $this->declaredWrites()->recordReaderTableWrite();
+        $this->declaredWrites()->markDecided();
+
+        $this->readerWrites()->settleUndecidedWrites();
+
+        self::assertNull($this->marks()->findUnseenContentToken());
     }
 
     private function readerWrites(): ReaderWrites

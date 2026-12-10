@@ -34,7 +34,6 @@ use App\Enum\VoteScore;
 use App\Http\EntryListPageJson;
 use App\Repository\EntryQuery;
 use App\Repository\NetworkScope;
-use App\Service\Library\ListCache\DeclaredWrites;
 use App\Service\Library\ListCache\ListCacheMarks;
 use App\Service\Library\ListCache\ListContentWrites;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
@@ -206,29 +205,6 @@ final class ListContentWritesTest extends DbTestCase
 
         self::assertNull($marks->findUnseenContentToken());
         self::assertTrue($this->declaredWrites()->hasReaderTableWrite());
-    }
-
-    public function testARequestKilledBeforeItsResponseSetsTheTokenAtShutdown(): void
-    {
-        $marks = $this->requireMarks();
-        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
-        $this->contentWrites()->recordWrites(['entry_state']);
-
-        $this->contentWrites()->settleUndecidedWrites();
-
-        self::assertNotNull($marks->findUnseenContentToken());
-    }
-
-    public function testADecidedResponseLeavesTheTokenAloneAtShutdown(): void
-    {
-        $marks = $this->requireMarks();
-        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
-        $this->contentWrites()->recordWrites(['entry_state']);
-        $this->declaredWrites()->forgetDeclaredEffect();
-
-        $this->contentWrites()->settleUndecidedWrites();
-
-        self::assertNull($marks->findUnseenContentToken());
     }
 
     public function testAReaderTableWrittenOutsideADeclaredRequestSetsTheToken(): void
@@ -462,14 +438,6 @@ final class ListContentWritesTest extends DbTestCase
         self::assertInstanceOf(ListContentWrites::class, $contentWrites);
 
         return $contentWrites;
-    }
-
-    private function declaredWrites(): DeclaredWrites
-    {
-        $declaredWrites = self::getContainer()->get(DeclaredWrites::class);
-        self::assertInstanceOf(DeclaredWrites::class, $declaredWrites);
-
-        return $declaredWrites;
     }
 
     private function pages(): EntryListPageJson

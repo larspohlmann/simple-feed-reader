@@ -55,7 +55,7 @@ the caller's pages with `#[ListCacheEffect]`; a router test fails until a new ro
 | `Refresh` | the listener | nothing per entry: a slice that completes warms the reader's views, any other slice only marks the reader dirty |
 | `None` | nobody | nothing |
 
-A write with no declaration records `ReaderWide`; so does a GET network sync of likes or votes that changed a
+A write with no declaration (`Undeclared`) records `ReaderWide`; so does a GET network sync of likes or votes that changed a
 muted item. A read-state change that unhides an entry marks the reader dirty. The first open of a view marks the
 reader dirty too.
 
@@ -94,10 +94,12 @@ like or vote changes only counts a page does not hold. The next rebuild rebuilds
 run, and records the token as seen only after the run completes, so a write landing during the run is picked up by the
 next one.
 
-The response records the declared effect and then forgets it, so a write after the response (the rebuild that
-follows it) counts as undeclared and sets the token. A request killed before its response, by a PHP fatal or
-`max_execution_time`, records nothing for the reader rows it committed: a shutdown hook sets the token instead
-(`ListContentWrites::settleUndecidedWrites()`, no database work), so the next tick rebuilds every reader with opens.
+The response records the declared effect and only then marks it decided (`DeclaredWrites::markDecided()`), so a
+write after the response (the rebuild that follows it) counts as `Undeclared` and sets the token. A request killed
+before its response, by a PHP fatal or `max_execution_time`, or whose recording itself fails, records nothing for the
+reader rows it committed: a shutdown hook, which the listener registers once per request that records for its caller
+while the cache is on, sets the token instead (`ReaderWrites::settleUndecidedWrites()`, no database work), so the next
+tick rebuilds every reader with opens.
 
 `user_change` rows are pruned at 16 days (`UserChanges::RETENTION_SECONDS`), a day beyond the 15-day item
 lifetime (`ListCachePool::LIFETIME_SECONDS`), so every stored page's stamp still has its changes. The filesystem

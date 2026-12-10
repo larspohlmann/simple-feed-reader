@@ -14,7 +14,6 @@ final readonly class ReaderWrites
     public function __construct(
         private UserChanges $userChanges,
         private ListCacheMarks $marks,
-        private ListPageRebuilder $rebuilder,
         private DeclaredWrites $declaredWrites,
     ) {
     }
@@ -48,13 +47,11 @@ final readonly class ReaderWrites
         $this->marks->markUserDirty($userId);
     }
 
-    public function rebuildUser(int $userId): void
+    /** A request killed before its response (a fatal, `max_execution_time`) never recorded the rows it committed. */
+    public function settleUndecidedWrites(): void
     {
-        $this->rebuilder->rebuildUser($userId);
-    }
-
-    public function rebuildStaleViews(int $userId): void
-    {
-        $this->rebuilder->rebuildStaleViews($userId);
+        if ($this->declaredWrites->hasUndecidedReaderTableWrite()) {
+            $this->marks->markContentChanged();
+        }
     }
 }

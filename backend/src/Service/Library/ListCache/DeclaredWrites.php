@@ -9,7 +9,7 @@ use Symfony\Contracts\Service\ResetInterface;
 
 final class DeclaredWrites implements ResetInterface
 {
-    private ?ListCacheWriteEffect $declaredEffect = null;
+    private ListCacheWriteEffect $declaredEffect = ListCacheWriteEffect::Undeclared;
 
     private bool $hasReaderTableWrite = false;
 
@@ -20,14 +20,15 @@ final class DeclaredWrites implements ResetInterface
         $this->declaredEffect = $effect;
     }
 
-    public function findDeclaredEffect(): ?ListCacheWriteEffect
+    public function readDeclaredEffect(): ListCacheWriteEffect
     {
         return $this->declaredEffect;
     }
 
-    public function forgetDeclaredEffect(): void
+    /** Once the response has recorded the request's writes, a later write counts as undeclared. */
+    public function markDecided(): void
     {
-        $this->declaredEffect = null;
+        $this->declaredEffect = ListCacheWriteEffect::Undeclared;
     }
 
     public function recordReaderTableWrite(): void
@@ -40,10 +41,9 @@ final class DeclaredWrites implements ResetInterface
         return $this->hasReaderTableWrite;
     }
 
-    /** The response decision forgets the effect, so a write still under one was never recorded. */
     public function hasUndecidedReaderTableWrite(): bool
     {
-        return $this->hasReaderTableWrite && $this->declaredEffect !== null;
+        return $this->hasReaderTableWrite && $this->declaredEffect !== ListCacheWriteEffect::Undeclared;
     }
 
     public function recordStaleViews(): void
@@ -58,7 +58,7 @@ final class DeclaredWrites implements ResetInterface
 
     public function reset(): void
     {
-        $this->forgetDeclaredEffect();
+        $this->declaredEffect = ListCacheWriteEffect::Undeclared;
         $this->hasReaderTableWrite = false;
         $this->hasStaleViews = false;
     }

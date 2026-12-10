@@ -7,9 +7,13 @@ namespace App\EventListener;
 use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Service\Foundation\Process\EarlyResponse\EarlyResponseInterface;
+use App\Service\Foundation\Process\ShutdownHooks\ShutdownHooksInterface;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
 use App\Service\Library\ListCache\DeclaredWrites;
+use App\Service\Library\ListCache\ListCachePool;
+use App\Service\Library\ListCache\ListPageRebuilder;
+use App\Service\Library\ListCache\Model\AfterResponseRebuild;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\ListCache\ReaderWrites;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -29,16 +33,17 @@ final readonly class ListCacheInvalidationListener
 
     private const string REBUILD_AFTER_RESPONSE = '_list_cache_rebuild_after_response';
 
-    private const string REBUILD_STALE_AFTER_RESPONSE = '_list_cache_rebuild_stale_after_response';
-
     /** A reader's opened views take longer to rebuild than PHP's 30 s request limit allows on a large install (#2803). */
     private const int REBUILD_SECONDS = 300;
 
     public function __construct(
         private ReaderWrites $readerWrites,
         private DeclaredWrites $declaredWrites,
+        private ListPageRebuilder $rebuilder,
+        private ListCachePool $pool,
         private TokenStorageInterface $tokens,
         private EarlyResponseInterface $earlyResponse,
+        private ShutdownHooksInterface $shutdownHooks,
     ) {
     }
 
@@ -64,38 +69,28 @@ final readonly class ListCacheInvalidationListener
     #[AsEventListener(event: KernelEvents::CONTROLLER)]
     public function onController(ControllerEvent $event): void
     {
-        $request = $event->getRequest();
-        if (!$event->isMainRequest() || !self::isApiWrite($request)) {
-            return;
-        }
-        if (!\is_int($request->attributes->get(self::WRITING_USER_ID))) {
+        if (!$event->isMainRequest() || !\is_int($event->getRequest()->attributes->get(self::WRITING_USER_ID))) {
             return;
         }
         $declaration = $event->getAttributes(ListCacheEffect::class)[0] ?? null;
-        if (!$declaration instanceof ListCacheEffect) {
+        if ($declaration === null) {
             return;
         }
         $this->declaredWrites->recordDeclaredEffect($declaration->effect);
+        if ($declaration->effect->isRecordedForTheCaller() && $this->pool->isAvailable()) {
+            $this->shutdownHooks->registerHook($this->readerWrites->settleUndecidedWrites(...));
+        }
     }
 
     #[AsEventListener(event: KernelEvents::RESPONSE)]
     public function onResponse(ResponseEvent $event): void
     {
-        $request = $event->getRequest();
-        $userId = $request->attributes->get(self::WRITING_USER_ID);
+        $userId = $event->getRequest()->attributes->get(self::WRITING_USER_ID);
         if (!$event->isMainRequest() || !\is_int($userId)) {
             return;
         }
-        $effect = $this->declaredWrites->findDeclaredEffect();
-        $this->declaredWrites->forgetDeclaredEffect();
-        // A failed write may leave the connection broken, so its rebuild waits for the worker or cron.
-        if (!$event->getResponse()->isSuccessful()) {
-            $this->recordFailedWrite($userId);
-
-            return;
-        }
-        $this->recordSuccessfulWrite($effect, $userId, $event);
-        $this->scheduleStaleViewsRebuild($userId, $request);
+        $this->recordWrite($userId, $event);
+        $this->declaredWrites->markDecided();
     }
 
     // Runs once PHP-FPM has sent the response, so the write answers at once and the rebuild has its own time limit.
@@ -103,18 +98,16 @@ final readonly class ListCacheInvalidationListener
     public function onTerminate(TerminateEvent $event): void
     {
         $attributes = $event->getRequest()->attributes;
-        $userId = $attributes->get(self::REBUILD_AFTER_RESPONSE);
-        $staleUserId = $attributes->get(self::REBUILD_STALE_AFTER_RESPONSE);
-        if (!\is_int($userId) && !\is_int($staleUserId)) {
+        $rebuild = $attributes->get(self::REBUILD_AFTER_RESPONSE);
+        $userId = $attributes->get(self::WRITING_USER_ID);
+        if (!$rebuild instanceof AfterResponseRebuild || !\is_int($userId)) {
             return;
         }
         self::extendTimeLimit();
-        if (\is_int($userId)) {
-            $this->readerWrites->rebuildUser($userId);
-
-            return;
-        }
-        $this->readerWrites->rebuildStaleViews($staleUserId);
+        match ($rebuild) {
+            AfterResponseRebuild::AllViews => $this->rebuilder->rebuildUser($userId),
+            AfterResponseRebuild::StaleViews => $this->rebuilder->rebuildStaleViews($userId),
+        };
     }
 
     // Never sets a limit where none applies, as in the CLI: set_time_limit() would impose one on the whole process.
@@ -125,21 +118,38 @@ final readonly class ListCacheInvalidationListener
         }
     }
 
-    private function recordSuccessfulWrite(?ListCacheWriteEffect $effect, int $userId, ResponseEvent $event): void
+    private function recordWrite(int $userId, ResponseEvent $event): void
+    {
+        // A failed write may leave the connection broken, so its rebuild waits for the worker or cron.
+        if (!$event->getResponse()->isSuccessful()) {
+            $this->recordFailedWrite($userId);
+
+            return;
+        }
+        $this->recordSuccessfulWrite($userId, $event);
+        $this->scheduleStaleViewsRebuild($event->getRequest());
+    }
+
+    private function recordSuccessfulWrite(int $userId, ResponseEvent $event): void
     {
         $request = $event->getRequest();
-        match ($effect) {
+        match ($this->declaredWrites->readDeclaredEffect()) {
             ListCacheWriteEffect::None, ListCacheWriteEffect::RecordedByService => null,
             ListCacheWriteEffect::ReadState => $this->recordBatchMarkRead($userId, $request),
             ListCacheWriteEffect::Refresh => $this->settleRefreshSlice($userId, $request, $event->getResponse()),
-            ListCacheWriteEffect::ReaderWide, null => $this->readerWrites->recordReaderWide($userId),
+            ListCacheWriteEffect::ReaderWide,
+            ListCacheWriteEffect::Undeclared => $this->readerWrites->recordReaderWide($userId),
         };
     }
 
-    private function scheduleStaleViewsRebuild(int $userId, Request $request): void
+    private function scheduleStaleViewsRebuild(Request $request): void
     {
-        if ($this->declaredWrites->hasStaleViews() && $this->earlyResponse->allowsWorkAfterResponse()) {
-            $request->attributes->set(self::REBUILD_STALE_AFTER_RESPONSE, $userId);
+        if (
+            $this->declaredWrites->hasStaleViews()
+            && !$request->attributes->has(self::REBUILD_AFTER_RESPONSE)
+            && $this->earlyResponse->allowsWorkAfterResponse()
+        ) {
+            $request->attributes->set(self::REBUILD_AFTER_RESPONSE, AfterResponseRebuild::StaleViews);
         }
     }
 
@@ -148,7 +158,7 @@ final readonly class ListCacheInvalidationListener
     {
         $isCompleted = (self::parseResponseBody($response)['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED;
         if ($isCompleted && $this->earlyResponse->allowsWorkAfterResponse()) {
-            $request->attributes->set(self::REBUILD_AFTER_RESPONSE, $userId);
+            $request->attributes->set(self::REBUILD_AFTER_RESPONSE, AfterResponseRebuild::AllViews);
 
             return;
         }

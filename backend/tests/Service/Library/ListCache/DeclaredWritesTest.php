@@ -10,38 +10,38 @@ use PHPUnit\Framework\TestCase;
 
 final class DeclaredWritesTest extends TestCase
 {
-    public function testNothingIsDeclaredUntilAnEffectIsRecorded(): void
+    public function testARequestIsUndeclaredUntilAnEffectIsRecorded(): void
     {
-        self::assertNull(new DeclaredWrites()->findDeclaredEffect());
+        self::assertSame(ListCacheWriteEffect::Undeclared, new DeclaredWrites()->readDeclaredEffect());
     }
 
-    public function testTheRecordedEffectIsFound(): void
+    public function testTheRecordedEffectIsRead(): void
     {
         $declaredWrites = new DeclaredWrites();
 
         $declaredWrites->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
 
-        self::assertSame(ListCacheWriteEffect::ReadState, $declaredWrites->findDeclaredEffect());
+        self::assertSame(ListCacheWriteEffect::ReadState, $declaredWrites->readDeclaredEffect());
     }
 
-    public function testResetForgetsTheDeclaredEffect(): void
+    public function testResetLeavesTheRequestUndeclared(): void
     {
         $declaredWrites = new DeclaredWrites();
         $declaredWrites->recordDeclaredEffect(ListCacheWriteEffect::ReaderWide);
 
         $declaredWrites->reset();
 
-        self::assertNull($declaredWrites->findDeclaredEffect());
+        self::assertSame(ListCacheWriteEffect::Undeclared, $declaredWrites->readDeclaredEffect());
     }
 
-    public function testForgettingTheDeclaredEffectLeavesNothingDeclared(): void
+    public function testADecidedResponseLeavesLaterWritesUndeclared(): void
     {
         $declaredWrites = new DeclaredWrites();
         $declaredWrites->recordDeclaredEffect(ListCacheWriteEffect::ReaderWide);
 
-        $declaredWrites->forgetDeclaredEffect();
+        $declaredWrites->markDecided();
 
-        self::assertNull($declaredWrites->findDeclaredEffect());
+        self::assertSame(ListCacheWriteEffect::Undeclared, $declaredWrites->readDeclaredEffect());
     }
 
     public function testNoReaderTableIsWrittenUntilAWriteIsRecorded(): void
@@ -49,13 +49,13 @@ final class DeclaredWritesTest extends TestCase
         self::assertFalse(new DeclaredWrites()->hasReaderTableWrite());
     }
 
-    public function testAReaderTableWriteOutlivesTheForgottenDeclaration(): void
+    public function testAReaderTableWriteOutlivesTheDecision(): void
     {
         $declaredWrites = new DeclaredWrites();
         $declaredWrites->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
 
         $declaredWrites->recordReaderTableWrite();
-        $declaredWrites->forgetDeclaredEffect();
+        $declaredWrites->markDecided();
 
         self::assertTrue($declaredWrites->hasReaderTableWrite());
     }
@@ -80,13 +80,13 @@ final class DeclaredWritesTest extends TestCase
         self::assertTrue($declaredWrites->hasUndecidedReaderTableWrite());
     }
 
-    public function testAForgottenDeclarationLeavesNoUndecidedWrite(): void
+    public function testADecidedResponseLeavesNoUndecidedWrite(): void
     {
         $declaredWrites = new DeclaredWrites();
         $declaredWrites->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
         $declaredWrites->recordReaderTableWrite();
 
-        $declaredWrites->forgetDeclaredEffect();
+        $declaredWrites->markDecided();
 
         self::assertFalse($declaredWrites->hasUndecidedReaderTableWrite());
     }

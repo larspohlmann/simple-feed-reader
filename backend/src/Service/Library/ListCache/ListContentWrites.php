@@ -9,9 +9,8 @@ use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 
 final readonly class ListContentWrites implements ContentWriteObserverInterface
 {
-    /** Tables holding rows every reader's pages can show; a write to one changes other readers' pages. */
-    public const array SHARED_TABLES = [
-        'canonical_item',
+    /** A like or vote writes only counts and scores to `canonical_item`, and a cached page holds neither. */
+    private const array SHARED_TABLES_BESIDES_CANONICAL_ITEM = [
         'entry',
         'entry_category',
         'feed',
@@ -21,6 +20,9 @@ final readonly class ListContentWrites implements ContentWriteObserverInterface
         'share_enrichment',
         'shared_link',
     ];
+
+    /** Tables holding rows every reader's pages can show; a write to one changes other readers' pages. */
+    public const array SHARED_TABLES = ['canonical_item', ...self::SHARED_TABLES_BESIDES_CANONICAL_ITEM];
 
     /** Tables owned by one reader; a declared request records what its write to one changes. */
     public const array READER_TABLES = [
@@ -45,65 +47,31 @@ final readonly class ListContentWrites implements ContentWriteObserverInterface
     public function __construct(
         private ListCacheMarks $marks,
         private DeclaredWrites $declaredWrites,
-        private ListCachePool $pool,
     ) {
     }
 
     public function recordWrites(array $tables): void
     {
-        $effect = $this->declaredWrites->findDeclaredEffect();
-        if (self::isRecordedForTheCaller($effect) && array_intersect($tables, self::READER_TABLES) !== []) {
-            $this->recordReaderTableWrite();
+        $effect = $this->declaredWrites->readDeclaredEffect();
+        if ($effect->isRecordedForTheCaller() && array_intersect($tables, self::READER_TABLES) !== []) {
+            $this->declaredWrites->recordReaderTableWrite();
         }
         if (array_intersect($tables, self::collectContentTables($effect)) !== []) {
             $this->marks->markContentChanged();
         }
     }
 
-    /** A request killed before its response (a fatal, `max_execution_time`) never recorded the rows it committed. */
-    public function settleUndecidedWrites(): void
-    {
-        if ($this->declaredWrites->hasUndecidedReaderTableWrite()) {
-            $this->marks->markContentChanged();
-        }
-    }
-
-    // Asking for the pool now reads the store setting, so the shutdown hook needs no database.
-    private function recordReaderTableWrite(): void
-    {
-        if (!$this->declaredWrites->hasReaderTableWrite() && $this->pool->isAvailable()) {
-            $contentWrites = \WeakReference::create($this);
-            // Weak, so a test process does not keep every booted kernel alive until it exits.
-            register_shutdown_function(static function () use ($contentWrites): void {
-                $contentWrites->get()?->settleUndecidedWrites();
-            });
-        }
-        $this->declaredWrites->recordReaderTableWrite();
-    }
-
-    private static function isRecordedForTheCaller(?ListCacheWriteEffect $effect): bool
-    {
-        return match ($effect) {
-            ListCacheWriteEffect::ReadState,
-            ListCacheWriteEffect::RecordedByService,
-            ListCacheWriteEffect::ReaderWide => true,
-            ListCacheWriteEffect::None, ListCacheWriteEffect::Refresh, null => false,
-        };
-    }
-
     /**
      * @return list<string>
      */
-    private static function collectContentTables(?ListCacheWriteEffect $effect): array
+    private static function collectContentTables(ListCacheWriteEffect $effect): array
     {
-        if (!self::isRecordedForTheCaller($effect)) {
+        if (!$effect->isRecordedForTheCaller()) {
             return self::WATCHED_TABLES;
         }
-        if ($effect !== ListCacheWriteEffect::RecordedByService) {
-            return self::SHARED_TABLES;
-        }
 
-        // A like or vote writes only counts and scores here, and a cached page holds neither.
-        return array_values(array_diff(self::SHARED_TABLES, ['canonical_item']));
+        return $effect === ListCacheWriteEffect::RecordedByService
+            ? self::SHARED_TABLES_BESIDES_CANONICAL_ITEM
+            : self::SHARED_TABLES;
     }
 }
