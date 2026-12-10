@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Operations\Backup;
+
+use App\Service\Operations\Backup\Dto\BackupLine\BackupLineInterface;
+use App\Service\Operations\Backup\Dto\RestoreGate\RestoreGateInterface;
+use App\Service\Operations\Backup\Exception\InvalidBackupException;
+use App\Service\Operations\Backup\Support\BackupLineFormat;
+use App\Service\Operations\Backup\Support\LineField;
+use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
+use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
+use Symfony\Component\Serializer\Mapping\ClassDiscriminatorResolverInterface;
+use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
+use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
+use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
+use Symfony\Component\Serializer\SerializerInterface;
+
+final readonly class BackupLineSerializer
+{
+    private const array UTC_CONTEXT = [
+        DateTimeNormalizer::TIMEZONE_KEY => 'UTC',
+        DateTimeNormalizer::FORCE_TIMEZONE_KEY => true,
+    ];
+
+    private const array WRITE_CONTEXT = self::UTC_CONTEXT + [
+        DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::ATOM,
+    ];
+
+    private const array READ_CONTEXT = self::UTC_CONTEXT + [
+        DateTimeNormalizer::FORMAT_KEY => null,
+        BackedEnumNormalizer::ALLOW_INVALID_VALUES => true,
+    ];
+
+    private const array TYPE_WORDS = [
+        'string' => 'a string',
+        'int' => 'an integer',
+        'bool' => 'a boolean',
+        'array' => 'an array',
+    ];
+
+    public function __construct(
+        private SerializerInterface&NormalizerInterface&DenormalizerInterface $serializer,
+        private ClassDiscriminatorResolverInterface $discriminators,
+    ) {
+    }
+
+    public function formatLine(BackupLineInterface $line): string
+    {
+        return BackupLineFormat::encode(
+            self::requireObjectFields($this->serializer->normalize($line, null, self::WRITE_CONTEXT)),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $decoded
+     *
+     * @throws InvalidBackupException
+     */
+    public function parseLine(array $decoded): BackupLineInterface
+    {
+        $line = $this->denormalizeLine($decoded, $this->requireClassFor(LineField::string($decoded, 'kind')));
+
+        return $line instanceof RestoreGateInterface ? $line->requireRestorable() : $line;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function requireObjectFields(mixed $normalized): array
+    {
+        if (!\is_array($normalized)) {
+            throw new \LogicException('A backup line did not normalize to an object.');
+        }
+
+        $fields = [];
+        foreach ($normalized as $key => $value) {
+            if (!\is_string($key)) {
+                throw new \LogicException('A backup line did not normalize to an object.');
+            }
+
+            $fields[$key] = $value;
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @return class-string<BackupLineInterface>
+     */
+    private function requireClassFor(string $kind): string
+    {
+        $class = $this->discriminators->getMappingForClass(BackupLineInterface::class)?->getClassForType($kind);
+        if (null === $class || !is_a($class, BackupLineInterface::class, true)) {
+            throw new InvalidBackupException(sprintf('Unknown line kind "%s".', $kind));
+        }
+
+        return $class;
+    }
+
+    /**
+     * @param array<string, mixed>              $decoded
+     * @param class-string<BackupLineInterface> $class
+     */
+    private function denormalizeLine(array $decoded, string $class): BackupLineInterface
+    {
+        try {
+            $line = $this->serializer->denormalize($decoded, $class, null, self::READ_CONTEXT);
+        } catch (MissingConstructorArgumentsException $exception) {
+            throw new InvalidBackupException(sprintf(
+                'Field "%s" is missing.',
+                $exception->getMissingConstructorArguments()[0] ?? '?',
+            ));
+        } catch (NotNormalizableValueException $exception) {
+            throw self::buildValueRefusal($exception);
+        }
+
+        if (!$line instanceof BackupLineInterface) {
+            throw new \LogicException(sprintf('%s did not denormalize to a backup line.', $class));
+        }
+
+        return $line;
+    }
+
+    /**
+     * A value of the expected JSON type that is still refused can only be a date the normalizer could not read.
+     */
+    private static function buildValueRefusal(NotNormalizableValueException $exception): InvalidBackupException
+    {
+        $expectedTypes = array_map(strval(...), $exception->getExpectedTypes() ?? []);
+        $field = $exception->getPath() ?? '?';
+        if (\in_array($exception->getCurrentType(), $expectedTypes, true)) {
+            return new InvalidBackupException(sprintf('Field "%s" is not a valid date.', $field));
+        }
+
+        return new InvalidBackupException(sprintf(
+            'Field "%s" is missing or not %s.',
+            $field,
+            self::TYPE_WORDS[$expectedTypes[0] ?? ''] ?? 'of type ' . implode('|', $expectedTypes),
+        ));
+    }
+}

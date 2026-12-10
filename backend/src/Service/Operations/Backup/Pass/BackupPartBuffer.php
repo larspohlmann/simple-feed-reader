@@ -4,11 +4,19 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Backup\Pass;
 
+use App\Service\Operations\Backup\BackupLineSerializer;
+use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\EntryLine;
+use App\Service\Operations\Backup\Dto\EntryStateLine;
+use App\Service\Operations\Backup\Dto\FooterLine;
 use App\Service\Operations\Backup\Model\BackupPartModel;
+use App\Service\Operations\Backup\Model\BackupProvenanceModel;
+use App\Service\Operations\Backup\Support\BackupSchema;
 
 /**
- * Accumulates one entry part's lines until its byte or entry budget is hit, then drains them as gzip bytes and resets
- * for the next part.
+ * Accumulates one entry part's lines until its byte or entry budget is hit, then drains them as the next numbered
+ * part, between its header and footer, and resets for the part after.
  */
 final class BackupPartBuffer
 {
@@ -25,22 +33,32 @@ final class BackupPartBuffer
     private array $entryShareLines = [];
 
     private int $bytes = 0;
+    private int $partsWritten = 0;
 
-    public function add(string $entryLine, ?string $entryStateLine): void
+    public function __construct(
+        private readonly BackupLineSerializer $lines,
+        private readonly BackupProvenanceModel $provenance,
+    ) {
+    }
+
+    public function add(EntryLine $entryLine, ?EntryStateLine $entryStateLine): void
     {
-        $this->entryLines[] = $entryLine;
-        $this->bytes += \strlen($entryLine);
+        $entryBytes = $entryLine->toBackupLine();
+        $this->entryLines[] = $entryBytes;
+        $this->bytes += \strlen($entryBytes);
 
         if (null !== $entryStateLine) {
-            $this->entryStateLines[] = $entryStateLine;
-            $this->bytes += \strlen($entryStateLine);
+            $stateBytes = $entryStateLine->toBackupLine();
+            $this->entryStateLines[] = $stateBytes;
+            $this->bytes += \strlen($stateBytes);
         }
     }
 
-    public function addShare(string $entryShareLine): void
+    public function addShare(EntryShareLine $entryShareLine): void
     {
-        $this->entryShareLines[] = $entryShareLine;
-        $this->bytes += \strlen($entryShareLine);
+        $shareBytes = $this->lines->formatLine($entryShareLine);
+        $this->entryShareLines[] = $shareBytes;
+        $this->bytes += \strlen($shareBytes);
     }
 
     public function isFull(): bool
@@ -68,13 +86,34 @@ final class BackupPartBuffer
         return \count($this->entryShareLines);
     }
 
-    public function drain(string $headerLine, string $footerLine): string
+    public function partsWritten(): int
     {
-        $lines = [$headerLine, ...$this->entryLines, ...$this->entryStateLines, ...$this->entryShareLines, $footerLine];
-        $gzipBytes = BackupPartModel::gzip(implode("\n", $lines) . "\n");
+        return $this->partsWritten;
+    }
+
+    public function drainPart(): BackupPartModel
+    {
+        ++$this->partsWritten;
+        $lines = [
+            BackupHeader::entryPart($this->provenance, $this->partsWritten)->toBackupLine(),
+            ...$this->entryLines,
+            ...$this->entryStateLines,
+            ...$this->entryShareLines,
+            $this->buildFooter()->toBackupLine(),
+        ];
+        $part = BackupPartModel::entries($this->partsWritten, BackupPartModel::gzip(implode("\n", $lines) . "\n"));
         $this->reset();
 
-        return $gzipBytes;
+        return $part;
+    }
+
+    private function buildFooter(): FooterLine
+    {
+        return FooterLine::fromCounts([
+            BackupSchema::KIND_ENTRY => $this->entryCount(),
+            BackupSchema::KIND_ENTRY_STATE => $this->entryStateCount(),
+            BackupSchema::KIND_ENTRY_SHARE => $this->entryShareCount(),
+        ]);
     }
 
     private function reset(): void

@@ -11,7 +11,9 @@ use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\LinkCardRepository;
 use App\Repository\SavedEntryOriginRepository;
+use App\Service\Operations\Backup\BackupLineSerializer;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
+use App\Service\Operations\Backup\Pass\BackupPartBuffer;
 use App\Service\Operations\Backup\Pass\BackupPartWalk;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -26,6 +28,7 @@ final readonly class BackupPartWalkFactory
         private LinkCardRepository $linkCards,
         private EntryCategoryRepository $entryCategories,
         private SavedEntryOriginRepository $savedOrigins,
+        private BackupLineSerializer $lines,
     ) {
     }
 
@@ -40,7 +43,7 @@ final readonly class BackupPartWalkFactory
             $this->linkCards,
             $this->entryCategories,
             $this->savedOrigins,
-            $provenance,
+            new BackupPartBuffer($this->lines, $provenance),
             $userId,
         );
     }

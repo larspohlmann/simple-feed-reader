@@ -28,6 +28,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\FullyPopulatedAccount;
 use App\Tests\Support\PersistsLabels;
+use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
 use App\Tests\Support\StateMarks;
@@ -37,6 +38,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 final class AccountBackupExporterTest extends DbTestCase
 {
     use PersistsLabels;
+    use SerializesBackupLines;
 
     private function hasher(): UserPasswordHasherInterface
     {
@@ -587,7 +589,7 @@ final class AccountBackupExporterTest extends DbTestCase
 
         foreach ($this->exporter()->parts($user, 'https://source.example') as $part) {
             $lineCount = 0;
-            foreach ((new BackupReader())->read($part->gzipBytes) as $line) {
+            foreach (new BackupReader(self::lines())->read($part->gzipBytes) as $line) {
                 ++$lineCount;
             }
             self::assertGreaterThan(0, $lineCount);

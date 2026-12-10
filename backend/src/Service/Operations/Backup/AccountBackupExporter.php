@@ -15,10 +15,10 @@ use App\Repository\SubscriptionRepository;
 use App\Repository\TagRepository;
 use App\Service\Library\Tag\Pass\TagTree;
 use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
 use App\Service\Operations\Backup\Dto\FooterLine;
 use App\Service\Operations\Backup\Dto\LabelLine;
-use App\Service\Operations\Backup\Dto\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
 use App\Service\Operations\Backup\Factory\BackupPartWalkFactory;
@@ -45,6 +45,7 @@ final readonly class AccountBackupExporter
         private BackupPartWalkFactory $walkFactory,
         private ClockInterface $clock,
         private ExportedFeeds $exportedFeeds,
+        private BackupLineSerializer $lines,
     ) {
     }
 
@@ -91,8 +92,9 @@ final readonly class AccountBackupExporter
                 $this->labels->findForUser($userId),
             ),
             array_map(
-                static fn (SavedSearch $savedSearch): string => SavedSearchLine::fromSavedSearch($savedSearch)
-                    ->toBackupLine(),
+                fn (SavedSearch $savedSearch): string => $this->lines->formatLine(
+                    SavedSearchLine::fromSavedSearch($savedSearch),
+                ),
                 $this->savedSearches->findForUser($userId),
             ),
             array_map(

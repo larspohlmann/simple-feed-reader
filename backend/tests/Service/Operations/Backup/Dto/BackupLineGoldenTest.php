@@ -24,14 +24,15 @@ use App\Service\Ingestion\Parser\Model\ParsedCategoryModel;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\BackupLineInterface;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
+use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\BackupTotals;
 use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryShareLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
 use App\Service\Operations\Backup\Dto\FooterLine;
 use App\Service\Operations\Backup\Dto\LabelLine;
-use App\Service\Operations\Backup\Dto\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\SubscriptionTagReference;
 use App\Service\Operations\Backup\Dto\TagLine;
@@ -39,20 +40,35 @@ use App\Service\Operations\Backup\Model\AccountNetworkSwitchesModel;
 use App\Service\Operations\Backup\Model\ReadingSettingsLineModel;
 use App\Service\Operations\Backup\Support\BackupSchema;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
+use App\Tests\Support\SerializesBackupLines;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class BackupLineGoldenTest extends TestCase
+final class BackupLineGoldenTest extends KernelTestCase
 {
-    #[DataProvider('lines')]
+    use SerializesBackupLines;
+
+    #[DataProvider('goldenLines')]
     public function testTheLineWritesTheseExactBytes(object $line, string $expected): void
     {
+        self::assertSame($expected, self::formatLine($line));
+    }
+
+    private static function formatLine(object $line): string
+    {
+        if ($line instanceof BackupLineInterface) {
+            return self::lines()->formatLine($line);
+        }
+
         self::assertTrue(method_exists($line, 'toBackupLine'));
-        self::assertSame($expected, $line->toBackupLine());
+        $bytes = $line->toBackupLine();
+        self::assertIsString($bytes);
+
+        return $bytes;
     }
 
     /** @return iterable<string, array{object, string}> */
-    public static function lines(): iterable
+    public static function goldenLines(): iterable
     {
         yield from self::headerAndFooterLines();
         yield from self::organisingLines();

@@ -12,16 +12,12 @@ use App\Repository\EntryShareRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\LinkCardRepository;
 use App\Repository\SavedEntryOriginRepository;
-use App\Service\Operations\Backup\Dto\BackupHeader;
+use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
 use App\Service\Operations\Backup\Dto\BackupTotals;
 use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryShareLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
-use App\Service\Operations\Backup\Dto\FooterLine;
 use App\Service\Operations\Backup\Model\BackupPartModel;
-use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Operations\Backup\Model\EntryCompanionsModel;
-use App\Service\Operations\Backup\Support\BackupSchema;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -32,8 +28,6 @@ final class BackupPartWalk
 {
     private const int ENTRY_BATCH = 500;
 
-    private readonly BackupPartBuffer $buffer;
-    private int $partsWritten = 0;
     private int $totalEntries = 0;
     private int $totalEntryStates = 0;
 
@@ -46,10 +40,9 @@ final class BackupPartWalk
         private readonly LinkCardRepository $linkCards,
         private readonly EntryCategoryRepository $entryCategories,
         private readonly SavedEntryOriginRepository $savedOrigins,
-        private readonly BackupProvenanceModel $provenance,
+        private readonly BackupPartBuffer $buffer,
         private readonly int $userId,
     ) {
-        $this->buffer = new BackupPartBuffer();
     }
 
     /**
@@ -64,13 +57,13 @@ final class BackupPartWalk
         }
 
         if (!$this->buffer->isEmpty()) {
-            yield $this->closePart();
+            yield $this->buffer->drainPart();
         }
     }
 
     public function partsWritten(): int
     {
-        return $this->partsWritten;
+        return $this->buffer->partsWritten();
     }
 
     public function totals(): BackupTotals
@@ -112,19 +105,19 @@ final class BackupPartWalk
             $state = $statesByEntryId[$entry->requireId()] ?? null;
             $sharedAt = $sharedAtByEntryId[$entry->requireId()] ?? null;
             if (null !== $sharedAt) {
-                $this->buffer->addShare(EntryShareLine::fromEntry($entry, $sharedAt, $feedUrl)->toBackupLine());
+                $this->buffer->addShare(EntryShareLine::fromEntry($entry, $sharedAt, $feedUrl));
             }
             yield from $this->bufferLines(
                 EntryLine::fromEntry($entry, $feedUrl, new EntryCompanionsModel(
                     $cardsByEntryId[$entry->requireId()] ?? [],
                     $originsByEntryId[$entry->requireId()] ?? null,
                     $categoriesByEntryId[$entry->requireId()] ?? [],
-                ))->toBackupLine(),
+                )),
                 null !== $state ? EntryStateLine::fromState(
                     $state,
                     $feedUrl,
                     array_column($labelsByEntryId[$entry->requireId()] ?? [], 'name'),
-                )->toBackupLine() : null,
+                ) : null,
             );
         }
     }
@@ -132,7 +125,7 @@ final class BackupPartWalk
     /**
      * @return \Generator<int, BackupPartModel>
      */
-    private function bufferLines(string $entryLine, ?string $stateLine): \Generator
+    private function bufferLines(EntryLine $entryLine, ?EntryStateLine $stateLine): \Generator
     {
         $this->buffer->add($entryLine, $stateLine);
         ++$this->totalEntries;
@@ -141,21 +134,8 @@ final class BackupPartWalk
         }
 
         if ($this->buffer->isFull()) {
-            yield $this->closePart();
+            yield $this->buffer->drainPart();
         }
-    }
-
-    private function closePart(): BackupPartModel
-    {
-        ++$this->partsWritten;
-        $header = BackupHeader::entryPart($this->provenance, $this->partsWritten)->toBackupLine();
-        $footer = FooterLine::fromCounts([
-            BackupSchema::KIND_ENTRY => $this->buffer->entryCount(),
-            BackupSchema::KIND_ENTRY_STATE => $this->buffer->entryStateCount(),
-            BackupSchema::KIND_ENTRY_SHARE => $this->buffer->entryShareCount(),
-        ])->toBackupLine();
-
-        return BackupPartModel::entries($this->partsWritten, $this->buffer->drain($header, $footer));
     }
 
     /**

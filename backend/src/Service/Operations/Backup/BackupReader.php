@@ -8,12 +8,10 @@ use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Operations\Backup\Dto\AccountLine;
 use App\Service\Operations\Backup\Dto\BackupHeader;
 use App\Service\Operations\Backup\Dto\EntryLine;
-use App\Service\Operations\Backup\Dto\EntryShareLine;
 use App\Service\Operations\Backup\Dto\EntryStateLine;
 use App\Service\Operations\Backup\Dto\FeedLine;
 use App\Service\Operations\Backup\Dto\FooterLine;
 use App\Service\Operations\Backup\Dto\LabelLine;
-use App\Service\Operations\Backup\Dto\SavedSearchLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
@@ -44,6 +42,7 @@ final readonly class BackupReader
     ];
 
     public function __construct(
+        private BackupLineSerializer $lines,
         private int $maxInflatedBytes = self::MAX_INFLATED_BYTES,
     ) {
     }
@@ -209,13 +208,11 @@ final readonly class BackupReader
             BackupSchema::KIND_ACCOUNT => AccountLine::fromLine($decoded),
             BackupSchema::KIND_TAG => TagLine::fromLine($decoded),
             BackupSchema::KIND_LABEL => LabelLine::fromLine($decoded),
-            BackupSchema::KIND_SAVED_SEARCH => SavedSearchLine::fromLine($decoded),
             BackupSchema::KIND_FEED => FeedLine::fromLine($decoded),
             BackupSchema::KIND_SUBSCRIPTION => SubscriptionLine::fromLine($decoded),
             BackupSchema::KIND_ENTRY => EntryLine::fromLine($decoded),
             BackupSchema::KIND_ENTRY_STATE => EntryStateLine::fromLine($decoded),
-            BackupSchema::KIND_ENTRY_SHARE => EntryShareLine::fromLine($decoded),
-            default => throw new \LogicException(sprintf('BackupLineOrderModel admitted unknown kind "%s".', $kind)),
+            default => $this->lines->parseLine($decoded),
         };
     }
 

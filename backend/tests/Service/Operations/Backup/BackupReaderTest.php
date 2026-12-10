@@ -15,13 +15,21 @@ use App\Service\Operations\Backup\Dto\FeedLine;
 use App\Service\Operations\Backup\Dto\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\TagLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
-use PHPUnit\Framework\TestCase;
+use App\Tests\Support\SerializesBackupLines;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class BackupReaderTest extends TestCase
+final class BackupReaderTest extends KernelTestCase
 {
+    use SerializesBackupLines;
+
     /** The production ceiling is 64 MiB; a fixture that size costs hundreds of
      *  MB per test and ran Infection's single-process initial run out of memory (#1083). */
     private const int SMALL_CEILING = 8_192;
+
+    private static function reader(): BackupReader
+    {
+        return new BackupReader(self::lines());
+    }
 
     /** @param list<array<string, mixed>> $lines */
     private static function gzipOf(array $lines): string
@@ -126,7 +134,7 @@ final class BackupReaderTest extends TestCase
     {
         $gzip = self::gzipOf([self::header(), self::account(), self::footer()]);
 
-        $objects = iterator_to_array(new BackupReader()->read($gzip), false);
+        $objects = iterator_to_array(self::reader()->read($gzip), false);
 
         self::assertCount(2, $objects);
         self::assertInstanceOf(BackupHeader::class, $objects[0]);
@@ -151,7 +159,7 @@ final class BackupReaderTest extends TestCase
             self::footer(['tag' => 1, 'feed' => 1, 'subscription' => 1]),
         ]);
 
-        $objects = iterator_to_array(new BackupReader()->read($gzip), false);
+        $objects = iterator_to_array(self::reader()->read($gzip), false);
 
         self::assertCount(5, $objects);
         self::assertInstanceOf(TagLine::class, $objects[2]);
@@ -176,7 +184,7 @@ final class BackupReaderTest extends TestCase
             self::footer(['entry' => 1, 'entryState' => 1]),
         ]);
 
-        $objects = iterator_to_array(new BackupReader()->read($gzip), false);
+        $objects = iterator_to_array(self::reader()->read($gzip), false);
 
         self::assertCount(3, $objects);
         self::assertInstanceOf(EntryLine::class, $objects[1]);
@@ -190,7 +198,7 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessageMatches('/schema version/i');
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testRefusesWhenTheFirstLineIsNotAHeader(): void
@@ -199,7 +207,7 @@ final class BackupReaderTest extends TestCase
 
         $this->expectException(InvalidBackupException::class);
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testRefusesKindsOutOfOrder(): void
@@ -217,7 +225,7 @@ final class BackupReaderTest extends TestCase
 
         $this->expectException(InvalidBackupException::class);
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testRefusesAFileWithoutAFooter(): void
@@ -228,7 +236,7 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessageMatches('/truncated/i');
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testRefusesAFooterWhoseCountsDisagree(): void
@@ -242,7 +250,7 @@ final class BackupReaderTest extends TestCase
 
         $this->expectException(InvalidBackupException::class);
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     /**
@@ -259,7 +267,7 @@ final class BackupReaderTest extends TestCase
             self::footer(['tag' => 1]),
         ]);
 
-        $objects = iterator_to_array(new BackupReader()->read($gzip), false);
+        $objects = iterator_to_array(self::reader()->read($gzip), false);
 
         self::assertCount(3, $objects);
     }
@@ -281,7 +289,7 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessageMatches('/savedSearch/');
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testRefusesLinesAfterTheFooter(): void
@@ -293,7 +301,7 @@ final class BackupReaderTest extends TestCase
 
         $this->expectException(InvalidBackupException::class);
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testRefusesBrokenJsonWithTheLineNumber(): void
@@ -304,7 +312,7 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessageMatches('/line 2/');
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testRefusesAMistypedFieldNamingTheKey(): void
@@ -318,7 +326,7 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessageMatches('/name/');
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testRefusesAFileMissingItsAccountLine(): void
@@ -328,7 +336,7 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessageMatches('/account/i');
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testRefusesAnEmptyDateStringInsteadOfDefaultingToNow(): void
@@ -345,12 +353,12 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessageMatches('/createdAt/');
 
-        iterator_to_array(new BackupReader()->read($gzip), false);
+        iterator_to_array(self::reader()->read($gzip), false);
     }
 
     public function testAnEntryPartNeedsNoAccountLine(): void
     {
-        $lines = iterator_to_array((new BackupReader())->read(self::gzipOf([
+        $lines = iterator_to_array(self::reader()->read(self::gzipOf([
             self::header(1),
             self::entry(),
             self::entryState(),
@@ -369,7 +377,7 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessage('Line 3 of kind "entry" does not belong in part 0.');
 
-        iterator_to_array((new BackupReader())->read(self::gzipOf([
+        iterator_to_array(self::reader()->read(self::gzipOf([
             self::header(0), self::account(), self::entry(), self::footer(['entry' => 1]),
         ])), false);
     }
@@ -379,7 +387,7 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessage('Line 2 of kind "feed" does not belong in part 1.');
 
-        iterator_to_array((new BackupReader())->read(self::gzipOf([
+        iterator_to_array(self::reader()->read(self::gzipOf([
             self::header(1), self::feed(), self::footer(['feed' => 1]),
         ])), false);
     }
@@ -390,7 +398,7 @@ final class BackupReaderTest extends TestCase
         $header['parts'] = null;
         $this->expectException(InvalidBackupException::class);
 
-        iterator_to_array((new BackupReader())->read(self::gzipOf([$header, self::account(), self::footer()])), false);
+        iterator_to_array(self::reader()->read(self::gzipOf([$header, self::account(), self::footer()])), false);
     }
 
     public function testFoundationWithPartsBelowOneButValidTotalsIsRefused(): void
@@ -399,7 +407,7 @@ final class BackupReaderTest extends TestCase
         $header['parts'] = 0;
         $this->expectException(InvalidBackupException::class);
 
-        iterator_to_array((new BackupReader())->read(self::gzipOf([$header, self::account(), self::footer()])), false);
+        iterator_to_array(self::reader()->read(self::gzipOf([$header, self::account(), self::footer()])), false);
     }
 
     public function testFoundationWithValidPartsButMissingTotalsIsRefused(): void
@@ -408,7 +416,7 @@ final class BackupReaderTest extends TestCase
         $header['totals'] = null;
         $this->expectException(InvalidBackupException::class);
 
-        iterator_to_array((new BackupReader())->read(self::gzipOf([$header, self::account(), self::footer()])), false);
+        iterator_to_array(self::reader()->read(self::gzipOf([$header, self::account(), self::footer()])), false);
     }
 
     public function testAnEntryPartDeclaringOnlyPartsIsRefused(): void
@@ -417,7 +425,7 @@ final class BackupReaderTest extends TestCase
         $header['parts'] = 2;
         $this->expectException(InvalidBackupException::class);
 
-        iterator_to_array((new BackupReader())->read(self::gzipOf([$header, self::footer()])), false);
+        iterator_to_array(self::reader()->read(self::gzipOf([$header, self::footer()])), false);
     }
 
     public function testVersionTwoIsRefused(): void
@@ -425,7 +433,7 @@ final class BackupReaderTest extends TestCase
         $this->expectException(InvalidBackupException::class);
         $this->expectExceptionMessage('Unsupported schema version 2; this instance reads version 3.');
 
-        iterator_to_array((new BackupReader())->read(self::gzipOf([self::bareHeader(2)])), false);
+        iterator_to_array(self::reader()->read(self::gzipOf([self::bareHeader(2)])), false);
     }
 
     public function testAPartOverTheEntryCeilingIsRefusedBeforeTheExtraLineIsYielded(): void
@@ -437,7 +445,7 @@ final class BackupReaderTest extends TestCase
         $yielded = 0;
 
         try {
-            foreach ((new BackupReader())->read(self::gzipOf($lines)) as $line) {
+            foreach (self::reader()->read(self::gzipOf($lines)) as $line) {
                 $yielded += $line instanceof EntryLine ? 1 : 0;
             }
             self::fail('The ceiling did not trip.');
@@ -501,7 +509,7 @@ final class BackupReaderTest extends TestCase
     private static function drain(string $gzip, int $maxInflatedBytes): int
     {
         $yielded = 0;
-        foreach ((new BackupReader($maxInflatedBytes))->read($gzip) as $ignored) {
+        foreach (new BackupReader(self::lines(), $maxInflatedBytes)->read($gzip) as $ignored) {
             unset($ignored);
             ++$yielded;
         }
