@@ -14,9 +14,7 @@ final readonly class ChapterProblems implements ExceptionProblemsInterface
     public function problems(): array
     {
         return [
-            EmbedDescriptionUnreachableException::class => static fn (
-                EmbedDescriptionUnreachableException $exception,
-            ): ResolvedProblem => ResolvedProblem::expected(
+            EmbedDescriptionUnreachableException::class => static fn (): ResolvedProblem => ResolvedProblem::expected(
                 ApiProblem::forStatus(Response::HTTP_SERVICE_UNAVAILABLE),
             ),
         ];
