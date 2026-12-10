@@ -225,7 +225,10 @@ final class RecommendationDrainCommandTest extends DbTestCase
      */
     public function testTheDetachOptionIsDeclared(): void
     {
-        self::assertTrue($this->command()->getDefinition()->hasOption('detach'));
+        $definition = (new Command(code: $this->command()))->getDefinition();
+
+        self::assertTrue($definition->hasOption('detach'));
+        self::assertFalse($definition->getOption('detach')->acceptValue());
     }
 
     /** The release sits in a `finally`; a clock that throws on its first reading is the cheapest failing drain body. */

@@ -37,6 +37,15 @@ final class ResetUserPasswordCommandTest extends DbTestCase
         return $repository;
     }
 
+    public function testItDeclaresTheEmailArgumentAndTheGenerateFlag(): void
+    {
+        $application = new Application(self::$kernel ?? self::bootKernel());
+        $definition = $application->find('app:user:reset-password')->getDefinition();
+
+        self::assertTrue($definition->getArgument('email')->isRequired());
+        self::assertFalse($definition->getOption('generate')->acceptValue());
+    }
+
     public function testGenerateResetsAnExistingUserAndPrintsThePassword(): void
     {
         $hasher = $this->hasher();

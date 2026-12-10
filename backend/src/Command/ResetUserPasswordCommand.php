@@ -7,12 +7,10 @@ namespace App\Command;
 use App\Repository\UserRepository;
 use App\Service\Identity\Auth\PasswordResetter;
 use App\Service\Identity\Auth\Support\PasswordPolicy;
+use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -23,28 +21,21 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:user:reset-password',
     description: 'Reset a user password from the shell (mailless-instance recovery).',
 )]
-final class ResetUserPasswordCommand extends Command
+final class ResetUserPasswordCommand
 {
     public function __construct(
         private readonly UserRepository $users,
         private readonly PasswordResetter $resetter,
     ) {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this
-            ->addArgument('email', InputArgument::REQUIRED, 'The account email')
-            ->addOption('generate', null, InputOption::VALUE_NONE, 'Generate a random password and print it');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
-        /** @var string $email */
-        $email = $input->getArgument('email');
+    public function __invoke(
+        #[Argument('The account email')]
+        string $email,
+        SymfonyStyle $io,
+        #[Option('Generate a random password and print it')]
+        bool $generate = false,
+    ): int {
         $user = $this->users->findOneByEmail($email);
         if (null === $user) {
             $io->error(\sprintf('No account with email %s.', $email));
@@ -52,7 +43,7 @@ final class ResetUserPasswordCommand extends Command
             return Command::FAILURE;
         }
 
-        if (true === $input->getOption('generate')) {
+        if ($generate) {
             $generated = $this->resetter->generateAndSet($user);
             $io->success(\sprintf('Password reset for %s.', $user->getEmail()));
             $io->writeln(\sprintf('New password: %s', $generated));

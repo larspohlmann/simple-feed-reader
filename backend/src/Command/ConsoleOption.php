@@ -9,6 +9,15 @@ use Symfony\Component\Console\Input\InputInterface;
 
 final class ConsoleOption
 {
+    public static function parseText(?string $value): ?string
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        return trim($value);
+    }
+
     public static function text(InputInterface $input, string $name): ?string
     {
         $value = $input->getOption($name);

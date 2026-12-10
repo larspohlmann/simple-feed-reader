@@ -13,8 +13,6 @@ use App\Service\Library\Search\SearchEngineCapability;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -25,7 +23,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:search:reindex',
     description: 'Rebuild the search index from the database',
 )]
-final class SearchReindexCommand extends Command
+final class SearchReindexCommand
 {
     /** A batch carries each episode's full transcript text, so it stays small enough for one engine request. */
     private const int BATCH_SIZE = 100;
@@ -39,13 +37,10 @@ final class SearchReindexCommand extends Command
         private readonly EntryIndexer $indexer,
         private readonly int $batchSize = self::BATCH_SIZE,
     ) {
-        parent::__construct();
     }
 
-    protected function execute(InputInterface $input, OutputInterface $output): int
+    public function __invoke(SymfonyStyle $io): int
     {
-        $io = new SymfonyStyle($input, $output);
-
         if (!$this->capability->isConfigured()) {
             $io->error('No search engine is configured (MEILISEARCH_URL is empty); there is nothing to rebuild.');
 

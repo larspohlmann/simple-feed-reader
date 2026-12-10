@@ -31,6 +31,12 @@ final class ConsoleOptionTest extends TestCase
         self::assertSame($read, ConsoleOption::text($this->input('value', $given), 'value'));
     }
 
+    #[DataProvider('texts')]
+    public function testParseTextTrimsAndReadsBlankAsAbsent(?string $given, ?string $read): void
+    {
+        self::assertSame($read, ConsoleOption::parseText($given));
+    }
+
     /** @return iterable<string, array{?string, ?int}> */
     public static function numbers(): iterable
     {

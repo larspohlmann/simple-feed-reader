@@ -36,6 +36,15 @@ final class CreateAdminCommandTest extends DbTestCase
         (new UserFactory($this->entityManager, $hasher))->create('existing@example.com', roles: ['ROLE_ADMIN']);
     }
 
+    public function testItDeclaresTheEmailArgumentAndTheForceFlag(): void
+    {
+        $application = new Application(self::$kernel ?? self::bootKernel());
+        $definition = $application->find('app:admin:create')->getDefinition();
+
+        self::assertTrue($definition->getArgument('email')->isRequired());
+        self::assertFalse($definition->getOption('force')->acceptValue());
+    }
+
     public function testCreatesAdminOnAnEmptyInstance(): void
     {
         $tester = $this->tester();

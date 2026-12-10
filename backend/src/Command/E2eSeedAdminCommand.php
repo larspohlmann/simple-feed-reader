@@ -9,11 +9,9 @@ use App\Repository\ReadingSettingsRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\ClockInterface;
+use Symfony\Component\Console\Attribute\Argument;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -26,7 +24,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
     name: 'app:e2e:seed-admin',
     description: 'Create or promote an active admin for the e2e suite (non-prod only).',
 )]
-final class E2eSeedAdminCommand extends Command
+final class E2eSeedAdminCommand
 {
     public function __construct(
         private readonly UserRepository $users,
@@ -37,30 +35,20 @@ final class E2eSeedAdminCommand extends Command
         #[Autowire('%kernel.environment%')]
         private readonly string $appEnv,
     ) {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this
-            ->addArgument('email', InputArgument::OPTIONAL, 'Admin email', 'e2e-admin@example.com')
-            ->addArgument('password', InputArgument::OPTIONAL, 'Admin password', 'e2e-admin-password-123');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Argument('Admin email')]
+        string $email = 'e2e-admin@example.com',
+        #[Argument('Admin password')]
+        string $password = 'e2e-admin-password-123',
+    ): int {
         if ('prod' === $this->appEnv) {
             $io->error('app:e2e:seed-admin is disabled in the prod environment.');
 
             return Command::FAILURE;
         }
-
-        /** @var string $email */
-        $email = $input->getArgument('email');
-        /** @var string $password */
-        $password = $input->getArgument('password');
 
         $now = $this->clock->now();
         $user = $this->users->findOneByEmail($email) ?? new User($email, $now);

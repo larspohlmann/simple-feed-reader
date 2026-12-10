@@ -9,8 +9,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -21,7 +19,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:users:purge-unverified',
     description: 'Delete accounts that never confirmed their email address',
 )]
-final class PurgeUnverifiedUsersCommand extends Command
+final class PurgeUnverifiedUsersCommand
 {
     private const string MAX_AGE = 'PT48H';
 
@@ -30,16 +28,13 @@ final class PurgeUnverifiedUsersCommand extends Command
         private readonly EntityManagerInterface $entityManager,
         private readonly ClockInterface $clock,
     ) {
-        parent::__construct();
     }
 
     /**
      * @throws \DateInvalidOperationException
      */
-    protected function execute(InputInterface $input, OutputInterface $output): int
+    public function __invoke(SymfonyStyle $io): int
     {
-        $io = new SymfonyStyle($input, $output);
-
         $cutoff = $this->clock->now()->sub(new \DateInterval(self::MAX_AGE));
         $stale = $this->users->findUnverifiedCreatedBefore($cutoff);
 
