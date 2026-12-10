@@ -66,10 +66,11 @@ final readonly class FeedLine implements BackupLineInterface, RestoreGateInterfa
         if (!\is_string($sourceFormat) || !SourceFormat::carriesFeedLanguage($sourceFormat)) {
             return [...$decoded, 'language' => null];
         }
-        if (!\is_string($decoded['language'] ?? null) && null !== ($decoded['language'] ?? null)) {
+        $language = $decoded['language'] ?? null;
+        if (null !== $language && !\is_string($language)) {
             throw new InvalidBackupException('Field "language" is not a string.');
         }
 
-        return $decoded;
+        return [...$decoded, 'language' => null === $language ? null : FeedLanguage::tryFrom($language)?->value];
     }
 }

@@ -43,10 +43,7 @@ final class EntryLineNormalizerTest extends KernelTestCase
     /** @param array<string, mixed> $line */
     private static function parseEntry(array $line): EntryLine
     {
-        $parsed = self::lines()->parseLine(['kind' => 'entry'] + $line);
-        self::assertInstanceOf(EntryLine::class, $parsed);
-
-        return $parsed;
+        return self::lines()->requireLine(EntryLine::class, ['kind' => 'entry'] + $line);
     }
 
     public function testAnEntryLineReachesItsNormalizer(): void

@@ -18,7 +18,6 @@ use App\Service\Operations\Backup\Support\LineField;
 use Symfony\Component\Serializer\Exception\MissingConstructorArgumentsException;
 use Symfony\Component\Serializer\Exception\NotNormalizableValueException;
 use Symfony\Component\Serializer\Mapping\ClassDiscriminatorResolverInterface;
-use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -33,11 +32,12 @@ final readonly class BackupLineSerializer
 
     private const array WRITE_CONTEXT = self::UTC_CONTEXT + [
         DateTimeNormalizer::FORMAT_KEY => \DateTimeInterface::ATOM,
+        'cache_key' => 'backup-line-write',
     ];
 
     private const array READ_CONTEXT = self::UTC_CONTEXT + [
         DateTimeNormalizer::FORMAT_KEY => null,
-        BackedEnumNormalizer::ALLOW_INVALID_VALUES => true,
+        'cache_key' => 'backup-line-read',
     ];
 
     private const array TYPE_WORDS = [
@@ -47,10 +47,14 @@ final readonly class BackupLineSerializer
         'array' => 'an array',
     ];
 
+    /** @var array<string, class-string<BackupLineInterface>> */
+    private array $classesByKind;
+
     public function __construct(
         private SerializerInterface&NormalizerInterface&DenormalizerInterface $serializer,
-        private ClassDiscriminatorResolverInterface $discriminators,
+        ClassDiscriminatorResolverInterface $discriminators,
     ) {
+        $this->classesByKind = self::collectClassesByKind($discriminators);
     }
 
     public function formatLine(BackupLineInterface $line): string
@@ -71,6 +75,26 @@ final readonly class BackupLineSerializer
         $line = $this->denormalizeLine(self::resolveWire($class, $decoded), $class);
 
         return $line instanceof RestoreGateInterface ? $line->requireRestorable() : $line;
+    }
+
+    /**
+     * @template T of BackupLineInterface
+     *
+     * @param class-string<T>      $class
+     * @param array<string, mixed> $decoded
+     *
+     * @return T
+     *
+     * @throws InvalidBackupException
+     */
+    public function requireLine(string $class, array $decoded): BackupLineInterface
+    {
+        $line = $this->parseLine($decoded);
+        if (!is_a($line, $class)) {
+            throw new \LogicException(sprintf('%s did not parse to a %s.', $line::class, $class));
+        }
+
+        return $line;
     }
 
     /**
@@ -98,11 +122,11 @@ final readonly class BackupLineSerializer
      */
     private static function flattenWire(BackupLineInterface $line, array $fields): array
     {
-        return match (true) {
-            $line instanceof TagLine,
-            $line instanceof SubscriptionLine => InclusionSwitchWire::flattenSwitches($fields, $line->inclusions),
-            default => $fields,
-        };
+        if ($line instanceof TagLine || $line instanceof SubscriptionLine) {
+            return InclusionSwitchWire::flattenSwitches($fields, $line->inclusions);
+        }
+
+        return $fields;
     }
 
     /**
@@ -114,7 +138,11 @@ final readonly class BackupLineSerializer
      */
     private static function putKindFirst(array $fields): array
     {
-        return \array_key_exists('kind', $fields) ? ['kind' => $fields['kind']] + $fields : $fields;
+        if (!\array_key_exists('kind', $fields) || 'kind' === array_key_first($fields)) {
+            return $fields;
+        }
+
+        return ['kind' => $fields['kind']] + $fields;
     }
 
     /**
@@ -122,20 +150,36 @@ final readonly class BackupLineSerializer
      */
     private static function requireObjectFields(mixed $normalized): array
     {
-        if (!\is_array($normalized)) {
+        if (!\is_array($normalized) || self::hasNonStringKey($normalized)) {
             throw new \LogicException('A backup line did not normalize to an object.');
         }
 
-        $fields = [];
-        foreach ($normalized as $key => $value) {
-            if (!\is_string($key)) {
-                throw new \LogicException('A backup line did not normalize to an object.');
-            }
+        /** @var array<string, mixed> $normalized */
+        return $normalized;
+    }
 
-            $fields[$key] = $value;
+    /**
+     * @param array<mixed> $normalized
+     */
+    private static function hasNonStringKey(array $normalized): bool
+    {
+        return array_any($normalized, static fn (mixed $value, mixed $key): bool => !\is_string($key));
+    }
+
+    /**
+     * @return array<string, class-string<BackupLineInterface>>
+     */
+    private static function collectClassesByKind(ClassDiscriminatorResolverInterface $discriminators): array
+    {
+        $classesByKind = [];
+        $mapping = $discriminators->getMappingForClass(BackupLineInterface::class);
+        foreach ($mapping?->getTypesMapping() ?? [] as $kind => $class) {
+            if (\is_string($kind) && \is_string($class) && is_a($class, BackupLineInterface::class, true)) {
+                $classesByKind[$kind] = $class;
+            }
         }
 
-        return $fields;
+        return $classesByKind;
     }
 
     /**
@@ -143,12 +187,8 @@ final readonly class BackupLineSerializer
      */
     private function requireClassFor(string $kind): string
     {
-        $class = $this->discriminators->getMappingForClass(BackupLineInterface::class)?->getClassForType($kind);
-        if (null === $class || !is_a($class, BackupLineInterface::class, true)) {
-            throw new InvalidBackupException(sprintf('Unknown line kind "%s".', $kind));
-        }
-
-        return $class;
+        return $this->classesByKind[$kind]
+            ?? throw new InvalidBackupException(sprintf('Unknown line kind "%s".', $kind));
     }
 
     /**
@@ -166,8 +206,6 @@ final readonly class BackupLineSerializer
             ));
         } catch (NotNormalizableValueException $exception) {
             throw self::buildValueRefusal($exception);
-        } catch (\TypeError $exception) {
-            throw self::buildConstructorRefusal($exception, $class);
         }
 
         if (!$line instanceof BackupLineInterface) {
@@ -175,30 +213,6 @@ final readonly class BackupLineSerializer
         }
 
         return $line;
-    }
-
-    /**
-     * @param class-string<BackupLineInterface> $class
-     */
-    private static function buildConstructorRefusal(\TypeError $exception, string $class): \Throwable
-    {
-        if (!str_starts_with($exception->getMessage(), $class . '::__construct(')) {
-            return $exception;
-        }
-
-        return new InvalidBackupException(sprintf(
-            'Field "%s" is missing or not a valid value.',
-            self::parseParameterName($exception) ?? '?',
-        ));
-    }
-
-    /**
-     * ALLOW_INVALID_VALUES turns an unknown enum value into null, which a non-nullable constructor parameter refuses
-     * with a TypeError; the parameter is named like its wire key.
-     */
-    private static function parseParameterName(\TypeError $exception): ?string
-    {
-        return 1 === preg_match('/\(\$(\w+)\)/', $exception->getMessage(), $match) ? $match[1] : null;
     }
 
     /**

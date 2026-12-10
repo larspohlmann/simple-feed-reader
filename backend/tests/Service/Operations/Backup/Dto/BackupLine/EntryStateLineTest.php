@@ -59,7 +59,7 @@ final class EntryStateLineTest extends KernelTestCase
         $written = self::lines()->formatLine(EntryStateLine::fromState($state, 'https://one.example/rss', []));
         /** @var array<string, mixed> $decoded */
         $decoded = json_decode($written, true, flags: JSON_THROW_ON_ERROR);
-        $line = self::parseState($decoded);
+        $line = self::lines()->requireLine(EntryStateLine::class, $decoded);
 
         self::assertStringContainsString('"likedAt":"2026-11-27T09:00:00+00:00"', $written);
         self::assertEquals(new \DateTimeImmutable('2026-11-27T09:00:00Z'), $line->likedAt);
@@ -67,12 +67,12 @@ final class EntryStateLineTest extends KernelTestCase
 
     public function testALineWrittenBeforeLikesHaveNoLikedAt(): void
     {
-        self::assertNull(self::parseState(self::lineWith([]))->likedAt);
+        self::assertNull(self::lines()->requireLine(EntryStateLine::class, self::lineWith([]))->likedAt);
     }
 
     public function testLineWithoutLabelsRestores(): void
     {
-        $line = self::parseState(self::lineWith([]));
+        $line = self::lines()->requireLine(EntryStateLine::class, self::lineWith([]));
 
         self::assertSame([], $line->labels);
         self::assertTrue($line->isFavorite);
@@ -80,18 +80,9 @@ final class EntryStateLineTest extends KernelTestCase
 
     public function testALineReadsItsLabelNames(): void
     {
-        self::assertSame(['Work', 'Read later'], self::parseState(self::lineWith([
+        self::assertSame(['Work', 'Read later'], self::lines()->requireLine(EntryStateLine::class, self::lineWith([
             'labels' => ['Work', 'Read later'],
         ]))->labels);
-    }
-
-    /** @param array<string, mixed> $decoded */
-    private static function parseState(array $decoded): EntryStateLine
-    {
-        $line = self::lines()->parseLine($decoded);
-        self::assertInstanceOf(EntryStateLine::class, $line);
-
-        return $line;
     }
 
     /**

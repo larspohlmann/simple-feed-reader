@@ -18,7 +18,8 @@ final class TagLineTest extends KernelTestCase
 
     public function testALineWithoutAParentKeyReadsAsARoot(): void
     {
-        $line = self::parseTag(
+        $line = self::lines()->requireLine(
+            TagLine::class,
             ['kind' => 'tag', 'name' => 'Reading', 'color' => null, 'icon' => null, 'position' => 0],
         );
 
@@ -27,7 +28,8 @@ final class TagLineTest extends KernelTestCase
 
     public function testALineNamingAParentCarriesIt(): void
     {
-        $line = self::parseTag(
+        $line = self::lines()->requireLine(
+            TagLine::class,
             [
                 'kind' => 'tag', 'name' => 'Long reads', 'color' => null, 'icon' => null, 'position' => 1,
                 'parent' => 'Reading',
@@ -39,7 +41,8 @@ final class TagLineTest extends KernelTestCase
 
     public function testALineWithoutSwitchesReadsAsIncludedEverywhere(): void
     {
-        $line = self::parseTag(
+        $line = self::lines()->requireLine(
+            TagLine::class,
             ['kind' => 'tag', 'name' => 'Reading', 'color' => null, 'icon' => null, 'position' => 0],
         );
 
@@ -59,7 +62,7 @@ final class TagLineTest extends KernelTestCase
 
     public function testItReadsTheSwitchesTheLineStates(): void
     {
-        $line = self::parseTag([
+        $line = self::lines()->requireLine(TagLine::class, [
             'kind' => 'tag', 'name' => 'Noise', 'color' => null, 'icon' => null, 'position' => 0,
             'includeInAllItems' => false, 'includeInForYou' => true, 'includeInSavedSearches' => false,
             'includeInTrending' => false, 'includeInYourStream' => true,
@@ -116,7 +119,7 @@ final class TagLineTest extends KernelTestCase
 
     public function testAnOlderLineTakesYourStreamFromForYou(): void
     {
-        $line = self::parseTag([
+        $line = self::lines()->requireLine(TagLine::class, [
             'kind' => 'tag', 'name' => 'Noise', 'color' => null, 'icon' => null, 'position' => 0,
             'includeInForYou' => false,
         ]);
@@ -131,18 +134,9 @@ final class TagLineTest extends KernelTestCase
 
         /** @var array<string, mixed> $decoded */
         $decoded = json_decode(self::lines()->formatLine(TagLine::fromTag($tag)), true, flags: \JSON_THROW_ON_ERROR);
-        $line = self::parseTag($decoded);
+        $line = self::lines()->requireLine(TagLine::class, $decoded);
 
         self::assertTrue($line->inclusions->isIncludedIn(InclusionSurface::ForYou));
         self::assertFalse($line->inclusions->isIncludedIn(InclusionSurface::YourStream));
-    }
-
-    /** @param array<string, mixed> $decoded */
-    private static function parseTag(array $decoded): TagLine
-    {
-        $line = self::lines()->parseLine($decoded);
-        self::assertInstanceOf(TagLine::class, $line);
-
-        return $line;
     }
 }

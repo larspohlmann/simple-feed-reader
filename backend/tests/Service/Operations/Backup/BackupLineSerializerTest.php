@@ -8,7 +8,6 @@ use App\Entity\Label;
 use App\Enum\FeedLanguage;
 use App\Enum\InclusionSurface;
 use App\Enum\SourceFormat;
-use App\Enum\Theme;
 use App\Service\Operations\Backup\BackupLineSerializer;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupTotals;
@@ -26,7 +25,6 @@ use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Tests\Support\FixedLineKinds;
 use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\StubSerializer;
-use App\Tests\Support\ThemedBackupLine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -287,28 +285,22 @@ final class BackupLineSerializerTest extends KernelTestCase
         );
     }
 
-    public function testItRefusesAnUnknownValueForARequiredEnum(): void
-    {
-        $this->expectExceptionObject(new InvalidBackupException('Field "theme" is missing or not a valid value.'));
-
-        self::themedLines()->parseLine(['kind' => 'themed', 'theme' => 'neon']);
-    }
-
-    public function testATypeErrorOutsideTheLineConstructorIsNotARefusal(): void
-    {
-        $failing = new \TypeError('strlen(): Argument #1 ($string) must be of type string, array given');
-        $this->expectExceptionObject($failing);
-
-        self::themedLinesThrough(new StubSerializer($failing))->parseLine(['kind' => 'themed', 'theme' => 'x']);
-    }
-
     public function testALineThatDenormalizesToAnotherObjectIsALogicError(): void
     {
         $this->expectExceptionObject(new \LogicException(
-            ThemedBackupLine::class . ' did not denormalize to a backup line.',
+            LabelLine::class . ' did not denormalize to a backup line.',
         ));
 
-        self::themedLinesThrough(new StubSerializer(new \stdClass()))->parseLine(['kind' => 'themed']);
+        self::labelLinesThrough(new StubSerializer(new \stdClass()))->parseLine(['kind' => 'label']);
+    }
+
+    public function testALineOfAnotherKindThanRequiredIsALogicError(): void
+    {
+        $this->expectExceptionObject(new \LogicException(
+            sprintf('%s did not parse to a %s.', LabelLine::class, BackupHeader::class),
+        ));
+
+        self::lines()->requireLine(BackupHeader::class, ['kind' => 'label', 'name' => 'Work', 'position' => 0]);
     }
 
     #[DataProvider('normalizationsThatAreNoObject')]
@@ -316,22 +308,14 @@ final class BackupLineSerializerTest extends KernelTestCase
     {
         $this->expectExceptionObject(new \LogicException('A backup line did not normalize to an object.'));
 
-        self::themedLinesThrough(new StubSerializer($normalized))->formatLine(new ThemedBackupLine(Theme::Classic));
+        self::labelLinesThrough(new StubSerializer($normalized))->formatLine(new LabelLine('Work', 0, null, null));
     }
 
     /** @return iterable<string, array{mixed}> */
     public static function normalizationsThatAreNoObject(): iterable
     {
-        yield 'a string' => ['themed'];
-        yield 'a list' => [['themed']];
-    }
-
-    public function testItReadsAKnownValueForARequiredEnum(): void
-    {
-        self::assertEquals(
-            new ThemedBackupLine(Theme::Classic),
-            self::themedLines()->parseLine(['kind' => 'themed', 'theme' => 'classic']),
-        );
+        yield 'a string' => ['label'];
+        yield 'a list' => [['label']];
     }
 
     public function testAnOldTagLineSeedsYourStreamFromForYou(): void
@@ -402,13 +386,10 @@ final class BackupLineSerializerTest extends KernelTestCase
     /** @param array<string, mixed> $fields */
     private static function parseSubscription(array $fields): SubscriptionLine
     {
-        $line = self::lines()->parseLine($fields + [
+        return self::lines()->requireLine(SubscriptionLine::class, $fields + [
             'kind' => 'subscription', 'feedUrl' => 'https://one.example/rss', 'customTitle' => null, 'position' => 0,
             'markedReadUntil' => null, 'createdAt' => '2026-07-01T00:00:00+00:00', 'tags' => [],
         ]);
-        self::assertInstanceOf(SubscriptionLine::class, $line);
-
-        return $line;
     }
 
     public function testItIgnoresACraftedInclusionsKey(): void
@@ -608,15 +589,12 @@ final class BackupLineSerializerTest extends KernelTestCase
      */
     private static function parseEntryState(array $extra): EntryStateLine
     {
-        $line = self::lines()->parseLine([
+        return self::lines()->requireLine(EntryStateLine::class, [
             'kind' => 'entryState', 'feedUrl' => 'https://one.example/rss', 'guidHash' => 'hash',
             'isHidden' => false, 'isFavorite' => true, 'isKept' => false, 'hiddenAt' => null,
             'isViewed' => false, 'viewedAt' => null, 'likedAt' => null,
             ...$extra,
         ]);
-        self::assertInstanceOf(EntryStateLine::class, $line);
-
-        return $line;
     }
 
     /** @return array<string, mixed> */
@@ -628,13 +606,8 @@ final class BackupLineSerializerTest extends KernelTestCase
         ];
     }
 
-    private static function themedLines(): BackupLineSerializer
+    private static function labelLinesThrough(StubSerializer $serializer): BackupLineSerializer
     {
-        return self::linesWithKinds(['themed' => ThemedBackupLine::class]);
-    }
-
-    private static function themedLinesThrough(StubSerializer $serializer): BackupLineSerializer
-    {
-        return new BackupLineSerializer($serializer, new FixedLineKinds(['themed' => ThemedBackupLine::class]));
+        return new BackupLineSerializer($serializer, new FixedLineKinds(['label' => LabelLine::class]));
     }
 }

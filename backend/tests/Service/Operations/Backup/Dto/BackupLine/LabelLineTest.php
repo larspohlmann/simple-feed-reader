@@ -30,7 +30,7 @@ final class LabelLineTest extends KernelTestCase
     {
         $name = str_repeat('ä', Label::NAME_MAX_LENGTH);
 
-        $line = self::parseLabel(['kind' => 'label', 'name' => $name, 'position' => 3]);
+        $line = self::lines()->requireLine(LabelLine::class, ['kind' => 'label', 'name' => $name, 'position' => 3]);
 
         self::assertSame($name, $line->name);
         self::assertSame(3, $line->position);
@@ -47,7 +47,7 @@ final class LabelLineTest extends KernelTestCase
             true,
             flags: \JSON_THROW_ON_ERROR,
         );
-        $line = self::parseLabel($decoded);
+        $line = self::lines()->requireLine(LabelLine::class, $decoded);
 
         self::assertSame('#ff8800', $line->color);
         self::assertSame('restaurant', $line->icon);
@@ -56,17 +56,8 @@ final class LabelLineTest extends KernelTestCase
 
     public function testOldLineWithoutStyleReadsUnstyled(): void
     {
-        $line = self::parseLabel(['kind' => 'label', 'name' => 'Work', 'position' => 0]);
+        $line = self::lines()->requireLine(LabelLine::class, ['kind' => 'label', 'name' => 'Work', 'position' => 0]);
 
         self::assertEquals(new LabelStyle(null, null), $line->style());
-    }
-
-    /** @param array<string, mixed> $decoded */
-    private static function parseLabel(array $decoded): LabelLine
-    {
-        $line = self::lines()->parseLine($decoded);
-        self::assertInstanceOf(LabelLine::class, $line);
-
-        return $line;
     }
 }

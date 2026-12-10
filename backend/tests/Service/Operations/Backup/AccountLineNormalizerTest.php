@@ -533,9 +533,6 @@ final class AccountLineNormalizerTest extends KernelTestCase
     /** @param array<string, mixed> $fields */
     private static function parseAccount(array $fields): AccountLine
     {
-        $line = self::lines()->parseLine(['kind' => 'account'] + $fields);
-        self::assertInstanceOf(AccountLine::class, $line);
-
-        return $line;
+        return self::lines()->requireLine(AccountLine::class, ['kind' => 'account'] + $fields);
     }
 }

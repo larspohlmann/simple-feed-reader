@@ -44,7 +44,7 @@ final class SubscriptionLineTest extends KernelTestCase
 
     public function testAnOlderLineTakesYourStreamFromForYou(): void
     {
-        $line = self::parseSubscription([
+        $line = self::lines()->requireLine(SubscriptionLine::class, [
             'kind' => 'subscription', 'feedUrl' => 'https://one.example/rss', 'customTitle' => null, 'position' => 0,
             'markedReadUntil' => null, 'createdAt' => '2026-07-01T00:00:00+00:00', 'tags' => [],
             'includeInForYou' => false,
@@ -62,18 +62,9 @@ final class SubscriptionLineTest extends KernelTestCase
         $encoded = self::lines()->formatLine(SubscriptionLine::fromSubscription($exported));
         /** @var array<string, mixed> $decoded */
         $decoded = json_decode($encoded, true, flags: \JSON_THROW_ON_ERROR);
-        $line = self::parseSubscription($decoded);
+        $line = self::lines()->requireLine(SubscriptionLine::class, $decoded);
 
         self::assertTrue($line->inclusions->isIncludedIn(InclusionSurface::ForYou));
         self::assertFalse($line->inclusions->isIncludedIn(InclusionSurface::YourStream));
-    }
-
-    /** @param array<string, mixed> $decoded */
-    private static function parseSubscription(array $decoded): SubscriptionLine
-    {
-        $line = self::lines()->parseLine($decoded);
-        self::assertInstanceOf(SubscriptionLine::class, $line);
-
-        return $line;
     }
 }

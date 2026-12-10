@@ -16,7 +16,6 @@ use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Tests\Support\SerializesBackupLines;
-use App\Tests\Support\ThemedBackupLine;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class BackupReaderTest extends KernelTestCase
@@ -129,30 +128,6 @@ final class BackupReaderTest extends KernelTestCase
         return ['kind' => 'footer', 'counts' => $counts + [
             'tag' => 0, 'feed' => 0, 'subscription' => 0, 'entry' => 0, 'entryState' => 0,
         ]];
-    }
-
-    public function testAHeaderKindMappedToAnotherLineIsALogicError(): void
-    {
-        $reader = new BackupReader(self::linesWithKinds(['header' => ThemedBackupLine::class]));
-        $this->expectExceptionObject(new \LogicException('A header line did not parse to a header.'));
-
-        iterator_to_array($reader->read(self::gzipOf([self::header() + ['theme' => 'classic']])), false);
-    }
-
-    public function testAFooterKindMappedToAnotherLineIsALogicError(): void
-    {
-        $reader = new BackupReader(self::linesWithKinds([
-            'header' => BackupHeader::class,
-            'account' => AccountLine::class,
-            'footer' => ThemedBackupLine::class,
-        ]));
-        $this->expectExceptionObject(new \LogicException('A footer line did not parse to a footer.'));
-
-        iterator_to_array($reader->read(self::gzipOf([
-            self::header(),
-            self::account(),
-            self::footer() + ['theme' => 'classic'],
-        ])), false);
     }
 
     public function testReadsAMinimalValidFile(): void

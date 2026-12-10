@@ -200,12 +200,7 @@ final readonly class BackupReader
      */
     private function parseHeader(array $decoded): BackupHeader
     {
-        $header = $this->lines->parseLine($decoded);
-        if (!$header instanceof BackupHeader) {
-            throw new \LogicException('A header line did not parse to a header.');
-        }
-
-        return $header->requireCoherent();
+        return $this->lines->requireLine(BackupHeader::class, $decoded)->requireCoherent();
     }
 
     /**
@@ -213,12 +208,7 @@ final readonly class BackupReader
      */
     private function parseFooter(array $decoded): FooterLine
     {
-        $footer = $this->lines->parseLine($decoded);
-        if (!$footer instanceof FooterLine) {
-            throw new \LogicException('A footer line did not parse to a footer.');
-        }
-
-        return $footer;
+        return $this->lines->requireLine(FooterLine::class, $decoded);
     }
 
     /**
