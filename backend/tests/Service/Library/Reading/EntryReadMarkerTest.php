@@ -9,14 +9,19 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\UserChangeKind;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Library\ListCache\ReaderWrites;
 use App\Service\Library\Reading\EntryReadMarker;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostCopies;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\ReloadsEntities;
 use App\Tests\Support\SeedsUsers;
 
 final class EntryReadMarkerTest extends DbTestCase
 {
+    use ReadsListCacheServices;
     use ReloadsEntities;
     use SeedsUsers;
 
@@ -143,6 +148,64 @@ final class EntryReadMarkerTest extends DbTestCase
         $this->marker()->markEntriesRead($this->reader->requireId(), [$copies->localCopy->requireId()]);
 
         self::assertTrue($this->stateOf($copies->allCopy)?->isHidden());
+    }
+
+    public function testMarkingEntriesRecordsTheCopiesItMarked(): void
+    {
+        $copies = LemmyPostCopies::persistPair($this->entityManager, $this->reader);
+
+        $this->marker()->markEntriesRead($this->reader->requireId(), [$copies->localCopy->requireId()]);
+
+        $allCopyId = $copies->allCopy->requireId();
+        self::assertEquals(
+            [$allCopyId => new RecordedEntryStateModel($allCopyId, true, false)],
+            $this->userChanges()->findSince($this->reader->requireId(), 0)->collectEntryStates(),
+        );
+    }
+
+    public function testMarkingListedEntriesRecordsTheIdsAndTheirCopies(): void
+    {
+        $copies = LemmyPostCopies::persistPair($this->entityManager, $this->reader);
+
+        $this->marker()->markListedEntriesRead($this->reader->requireId(), [$copies->localCopy->requireId()]);
+
+        $localId = $copies->localCopy->requireId();
+        $allId = $copies->allCopy->requireId();
+        self::assertEquals(
+            [
+                $localId => new RecordedEntryStateModel($localId, true, null),
+                $allId => new RecordedEntryStateModel($allId, true, false),
+            ],
+            $this->userChanges()->findSince($this->reader->requireId(), 0)->collectEntryStates(),
+        );
+    }
+
+    public function testListedEntriesAndTheirCopiesPastThePatchLimitTogetherRecordReaderWide(): void
+    {
+        $copies = LemmyPostCopies::persistPair($this->entityManager, $this->reader);
+        $entryIds = [$copies->localCopy->requireId()];
+        $published = new \DateTimeImmutable('2026-07-01T00:00:00Z');
+        $plainEntries = [];
+        for ($index = 1; $index < ReaderWrites::MAX_PATCHED_STATES; ++$index) {
+            $entry = new Entry($this->feed, 'listed-' . $index, null, 'Listed ' . $index, $published, $published);
+            $this->entityManager->persist($entry);
+            $plainEntries[] = $entry;
+        }
+        $this->entityManager->flush();
+        foreach ($plainEntries as $entry) {
+            $entryIds[] = $entry->requireId();
+        }
+
+        $this->marker()->markListedEntriesRead($this->reader->requireId(), $entryIds);
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($this->reader->requireId()));
+    }
+
+    public function testMarkingNoListedEntriesRecordsNothing(): void
+    {
+        $this->marker()->markListedEntriesRead($this->reader->requireId(), []);
+
+        self::assertSame([], $this->userChanges()->findSince($this->reader->requireId(), 0)->collectEntryStates());
     }
 
     public function testMarkingACopyAndItsCopyTogetherMarksBothOnce(): void

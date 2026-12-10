@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\MutedTerm\MutedTermRequest;
 use App\Entity\User;
 use App\Http\MutedTermJson;
 use App\Repository\MutedEntryRepository;
 use App\Repository\MutedTermRepository;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Mute\MutedTermEditor;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +39,7 @@ final readonly class MutedTermController
         ));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('', name: 'api_muted_terms_create', methods: ['POST'])]
     public function create(
         #[CurrentUser] User $user,
@@ -47,6 +50,7 @@ final readonly class MutedTermController
         return new JsonResponse(['term' => MutedTermJson::one($term, 0)], Response::HTTP_CREATED);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('/{id}', name: 'api_muted_terms_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function delete(int $id, #[CurrentUser] User $user): JsonResponse
     {

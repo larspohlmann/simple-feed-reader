@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Feed\DiscoverFeedsRequest;
 use App\Dto\Feed\PreviewFeedRequest;
 use App\Entity\User;
 use App\Http\FeedPreviewJson;
 use App\Http\PreviewedDiscoveryJson;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Sourcing\Preview\FeedPreviewService;
 use App\Service\Sourcing\Preview\PreviewedDiscovery;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -33,6 +35,7 @@ final readonly class FeedPreviewController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/preview', name: 'api_feeds_preview', methods: ['POST'])]
     public function preview(
         #[CurrentUser] User $user,
@@ -44,6 +47,7 @@ final readonly class FeedPreviewController
         return new JsonResponse(FeedPreviewJson::one($preview));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/discover', name: 'api_feeds_discover', methods: ['POST'])]
     public function discover(
         #[CurrentUser] User $user,

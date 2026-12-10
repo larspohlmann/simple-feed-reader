@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\OAuth\OAuthExchangeRequest;
 use App\Http\OAuth\CallbackParameters;
 use App\Http\OAuth\Factory\OAuthRedirectFactory;
@@ -15,6 +16,7 @@ use App\Service\Identity\OAuth\OAuthCallback;
 use App\Service\Identity\OAuth\OAuthProviderRegistry;
 use App\Service\Identity\OAuth\OAuthSignIn;
 use App\Service\Identity\OAuth\OAuthStateStore;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Psr\Cache\InvalidArgumentException;
 use Random\RandomException;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -66,6 +68,7 @@ final readonly class OAuthController
      * Step 3: the SPA trades the code for the JWT in a POST body. It must send credentials: without the flow cookie
      * the answer is the same 400 as a bad code.
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/exchange', name: 'api_auth_oauth_exchange', methods: ['POST'])]
     public function exchange(
         Request $httpRequest,
@@ -93,6 +96,7 @@ final readonly class OAuthController
      * @throws InvalidArgumentException
      * @throws RandomException
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/{provider}/callback',
         name: 'api_auth_oauth_callback',

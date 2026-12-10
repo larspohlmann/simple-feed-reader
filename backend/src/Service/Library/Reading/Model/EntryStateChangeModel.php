@@ -16,6 +16,16 @@ final readonly class EntryStateChangeModel
     ) {
     }
 
+    public function hasMarkChange(): bool
+    {
+        return null !== $this->isFavorite || null !== $this->isKept;
+    }
+
+    public function hasReadStateChange(): bool
+    {
+        return null !== $this->isHidden || null !== $this->isViewed;
+    }
+
     public function isRemovingProtection(): bool
     {
         return false === $this->isFavorite || false === $this->isKept || false === $this->isShared;

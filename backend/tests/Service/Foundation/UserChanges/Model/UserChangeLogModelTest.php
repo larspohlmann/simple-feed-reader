@@ -20,11 +20,11 @@ final class UserChangeLogModelTest extends TestCase
         self::assertTrue($log->hasOnly(UserChangeKind::EntryState));
     }
 
-    public function testOneUnclassifiedChangeMeansNotOnlyEntryStates(): void
+    public function testOneReaderWideChangeMeansNotOnlyEntryStates(): void
     {
         $log = new UserChangeLogModel([
             $this->entryStateChange(1, 5, true, null),
-            new UserChangeModel(2, UserChangeKind::Unclassified, null),
+            new UserChangeModel(2, UserChangeKind::ReaderWide, null),
         ]);
 
         self::assertFalse($log->isEmpty());

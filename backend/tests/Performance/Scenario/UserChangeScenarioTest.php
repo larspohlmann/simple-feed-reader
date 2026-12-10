@@ -28,7 +28,7 @@ final class UserChangeScenarioTest extends PerfTestCase
         $changes = $this->service(UserChanges::class);
         $userId = $this->mainUser()->requireId();
         $changes->recordEntryStates($userId, self::buildEntryStates(self::CHANGES_OF_THE_READER));
-        $changes->recordUnclassified($userId);
+        $changes->recordReaderWide($userId);
         foreach ($this->seededIds()->findOtherUserIds($userId) as $otherUserId) {
             $changes->recordEntryStates($otherUserId, self::buildEntryStates(self::CHANGES_PER_OTHER_READER));
         }
@@ -45,7 +45,7 @@ final class UserChangeScenarioTest extends PerfTestCase
     public function testPruningTheLog(): void
     {
         $changes = $this->service(UserChanges::class);
-        $changes->recordUnclassified($this->mainUser()->requireId());
+        $changes->recordReaderWide($this->mainUser()->requireId());
 
         $this->assertScenario(
             ScenarioKind::Background,

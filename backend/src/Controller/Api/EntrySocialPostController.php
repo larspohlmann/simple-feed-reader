@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Social\PostDraftRequest;
 use App\Entity\User;
 use App\Http\ComposerContextJson;
@@ -12,6 +13,7 @@ use App\Http\PublishedPostJson;
 use App\Http\PublishedReplyJson;
 use App\Repository\EntryListRepository;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Publishing\Model\ComposerKind;
 use App\Service\Social\Publishing\Model\ResponseTargetModel;
 use App\Service\Social\Publishing\SocialResponses;
@@ -70,6 +72,7 @@ final readonly class EntrySocialPostController
         return new JsonResponse(ComposerContextJson::from($context));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}/social/replies', name: 'api_entries_social_reply', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function reply(
         int $id,
@@ -90,6 +93,7 @@ final readonly class EntrySocialPostController
         return new JsonResponse($this->publishedReplyJson->from($published), Response::HTTP_CREATED);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('/{id}/social/quotes', name: 'api_entries_social_quote', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function quote(
         int $id,
@@ -110,6 +114,7 @@ final readonly class EntrySocialPostController
         return new JsonResponse(PublishedPostJson::from($published), Response::HTTP_CREATED);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/{id}/comments/reply',
         name: 'api_entries_comment_delete_reply',
@@ -129,6 +134,7 @@ final readonly class EntrySocialPostController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route('/{id}/post', name: 'api_entries_delete_post', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function deletePost(int $id, #[CurrentUser] User $user): JsonResponse
     {

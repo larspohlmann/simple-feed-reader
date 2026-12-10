@@ -43,11 +43,11 @@ final class ListCacheUpkeepTest extends DbTestCase
     public function testChangesOlderThanTheRetentionArePrunedOnEveryTick(): void
     {
         $userId = $this->user('upkeep-retention@example.com')->requireId();
-        $this->userChanges()->recordUnclassified($userId);
+        $this->userChanges()->recordReaderWide($userId);
         $this->clock->modify('+1 hour');
-        $this->userChanges()->recordUnclassified($userId);
+        $this->userChanges()->recordReaderWide($userId);
         $this->clock->modify('+15 days');
-        $this->userChanges()->recordUnclassified($userId);
+        $this->userChanges()->recordReaderWide($userId);
 
         $this->clock->modify('-1 hour +1 day +1 second');
         $prunedFirst = $this->upkeep()->runTick($this->buildOpenDeadline())->prunedChanges;

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
 use App\Enum\SocialNetwork;
 use App\Repository\NetworkExclusionRepository;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Reading\NetworkExclusions;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,6 +44,7 @@ final readonly class NetworkExclusionsController
         ]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route(
         '/{network}',
         name: 'api_exclude_network',
@@ -58,6 +61,7 @@ final readonly class NetworkExclusionsController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route(
         '/{network}',
         name: 'api_include_network',

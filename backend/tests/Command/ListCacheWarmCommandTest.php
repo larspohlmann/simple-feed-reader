@@ -9,6 +9,7 @@ use App\Enum\EntryView;
 use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Repository\EntryQuery;
+use App\Service\Library\ListCache\CurrentListPages;
 use App\Service\Library\ListCache\ListCacheStores;
 use App\Service\Library\ListCache\ListPageFiller;
 use App\Service\Library\ListCache\ListPageRebuilder;
@@ -134,6 +135,7 @@ final class ListCacheWarmCommandTest extends DbTestCase
             $this->opens(),
             $this->marks(),
             $this->store(),
+            new CurrentListPages($this->store(), $this->userChanges()),
             $this->userChanges(),
             $this->entityManager,
             $clock,

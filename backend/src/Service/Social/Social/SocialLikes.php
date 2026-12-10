@@ -11,6 +11,7 @@ use App\Entity\SocialLike;
 use App\Entity\User;
 use App\Repository\SocialLikeRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Social\Social\Exception\NotASocialPostException;
 use App\Service\Social\Social\Exception\SocialPostNotFoundException;
 use App\Service\Social\Social\Exception\SocialPostRemovedException;
@@ -30,6 +31,7 @@ final readonly class SocialLikes
         private NaiveUtcClock $clock,
         private LiveLikeCounts $likeCounts,
         private ConfirmedDeletion $confirmedDeletion,
+        private MuteExemptionWrites $exemptionWrites,
     ) {
     }
 
@@ -90,6 +92,11 @@ final readonly class SocialLikes
             throw $notFound;
         }
         $this->mirror($stored, $user, $item, $post);
+        $wasLiked = null !== $stored;
+        $isLiked = null !== $post->existingLikeId;
+        if ($wasLiked !== $isLiked) {
+            $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
+        }
 
         return $post;
     }

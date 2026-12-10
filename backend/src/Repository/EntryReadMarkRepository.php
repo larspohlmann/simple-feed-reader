@@ -64,10 +64,12 @@ final readonly class EntryReadMarkRepository
      * themselves left out.
      *
      * @param list<int> $entryIds
+     *
+     * @return list<int> the copies the change altered
      */
-    public function spreadToItemCopies(CopyReadChange $change, ReadMarking $marking, array $entryIds): void
+    public function spreadToItemCopies(CopyReadChange $change, ReadMarking $marking, array $entryIds): array
     {
-        $this->spreadToCopies($change, $marking, CopySelection::fromItemSources($entryIds));
+        return $this->spreadToAlteredCopies($change, $marking, CopySelection::fromItemSources($entryIds));
     }
 
     /**
@@ -75,10 +77,12 @@ final readonly class EntryReadMarkRepository
      * not; the entries themselves left out.
      *
      * @param list<int> $entryIds
+     *
+     * @return list<int> the copies the change altered
      */
-    public function spreadToAddressCopies(CopyReadChange $change, ReadMarking $marking, array $entryIds): void
+    public function spreadToAddressCopies(CopyReadChange $change, ReadMarking $marking, array $entryIds): array
     {
-        $this->spreadToCopies($change, $marking, CopySelection::fromAddressSources($entryIds));
+        return $this->spreadToAlteredCopies($change, $marking, CopySelection::fromAddressSources($entryIds));
     }
 
     /**
@@ -134,6 +138,36 @@ final readonly class EntryReadMarkRepository
                 'ids' => ArrayParameterType::INTEGER,
             ],
         );
+    }
+
+    /** @return list<int> the copies the change altered */
+    private function spreadToAlteredCopies(CopyReadChange $change, ReadMarking $marking, CopySelection $copies): array
+    {
+        if ($copies->isEmpty()) {
+            return [];
+        }
+
+        $copyIds = $this->findAlteredCopyIds($change, $marking, $copies);
+        $this->spreadToCopies($change, $marking, CopySelection::fromCopyIds($copyIds));
+
+        return $copyIds;
+    }
+
+    /** @return list<int> */
+    private function findAlteredCopyIds(CopyReadChange $change, ReadMarking $marking, CopySelection $copies): array
+    {
+        /** @var list<int|string> $copyIds */
+        $copyIds = $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT copy.id FROM entry copy'
+            . ' JOIN subscription reader ON reader.feed_id = copy.feed_id AND reader.user_id = :user'
+            . ' LEFT JOIN entry_state copy_state'
+            . ' ON copy_state.entry_id = copy.id AND copy_state.user_id = reader.user_id'
+            . sprintf(' WHERE %s AND %s', $copies->predicate, self::buildAlteredPredicate($change)),
+            ['user' => $marking->userId, 'yes' => true, 'no' => false, ...$copies->parameters],
+            ['user' => Types::INTEGER, 'yes' => Types::BOOLEAN, 'no' => Types::BOOLEAN, ...$copies->types],
+        );
+
+        return array_map(static fn (int|string $copyId): int => (int) $copyId, $copyIds);
     }
 
     /**

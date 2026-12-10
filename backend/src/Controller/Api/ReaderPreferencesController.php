@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Me\UpdateFeedDirectoryScopeRequest;
 use App\Dto\Me\UpdatePreferencesRequest;
 use App\Dto\Me\UpdateSharingRequest;
@@ -11,6 +12,7 @@ use App\Entity\User;
 use App\Http\MeProfileJson;
 use App\Http\PartialPatchPayload;
 use App\Service\Identity\Account\AccountPreferencesWriter;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
@@ -25,6 +27,7 @@ final readonly class ReaderPreferencesController
     }
 
     /** Sharing, digest, feed-directory scope and locale keep their own routes: each has validation of its own. */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/me/preferences', name: 'api_me_update_preferences', methods: ['PATCH'])]
     public function updatePreferences(
         #[CurrentUser] User $user,
@@ -35,6 +38,7 @@ final readonly class ReaderPreferencesController
         return new JsonResponse($this->profile->from($user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/me/sharing', name: 'api_me_update_sharing', methods: ['PATCH'])]
     public function updateSharing(
         #[CurrentUser] User $user,
@@ -45,6 +49,7 @@ final readonly class ReaderPreferencesController
         return new JsonResponse($this->profile->from($user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/me/feed-directory-scope', name: 'api_me_update_feed_directory_scope', methods: ['PATCH'])]
     public function updateFeedDirectoryScope(
         #[CurrentUser] User $user,

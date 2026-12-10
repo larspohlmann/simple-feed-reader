@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Enum\FeedGroup;
 use App\Http\RefreshJson;
@@ -11,6 +12,7 @@ use App\Repository\NetworkScope;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
 use App\Service\Ingestion\Refresh\TrackedRefreshRunner;
 use App\Service\Ingestion\Refresh\UserRefreshScope;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
@@ -34,6 +36,7 @@ final readonly class RefreshController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::Refresh)]
     #[Route('/api/refresh', name: 'api_refresh', methods: ['POST'])]
     public function __invoke(
         #[CurrentUser] User $user,

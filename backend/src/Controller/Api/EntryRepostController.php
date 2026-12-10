@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Http\SocialRepostJson;
 use App\Repository\EntryListRepository;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Social\SocialReposts;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -29,6 +31,7 @@ final readonly class EntryRepostController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('/{id}/repost', name: 'api_entries_repost', methods: ['PUT'], requirements: ['id' => '\d+'])]
     public function repost(int $id, #[CurrentUser] User $user): JsonResponse
     {
@@ -40,6 +43,7 @@ final readonly class EntryRepostController
         return new JsonResponse(SocialRepostJson::from(true));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}/repost', name: 'api_entries_unrepost', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function unrepost(int $id, #[CurrentUser] User $user): JsonResponse
     {
@@ -51,6 +55,7 @@ final readonly class EntryRepostController
         return new JsonResponse(SocialRepostJson::from(false));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/{id}/comments/repost',
         name: 'api_entries_comment_repost',
@@ -70,6 +75,7 @@ final readonly class EntryRepostController
         return new JsonResponse(SocialRepostJson::from(true));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/{id}/comments/repost',
         name: 'api_entries_comment_unrepost',

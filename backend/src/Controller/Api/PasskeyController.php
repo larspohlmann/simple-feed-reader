@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Passkey\RegisterPasskeyRequest;
 use App\Entity\User;
 use App\Http\PasskeyJson;
@@ -14,6 +15,7 @@ use App\Service\Identity\Passkey\Factory\RegistrationOptionsFactory;
 use App\Service\Identity\Passkey\PasskeyListing;
 use App\Service\Identity\Passkey\PasskeyRemoval;
 use App\Service\Identity\Passkey\PasskeySignInAvailability;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Psr\Cache\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -43,6 +45,7 @@ final readonly class PasskeyController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/auth/passkey/register/options', name: 'api_auth_passkey_register_options', methods: ['POST'])]
     public function registerOptions(#[CurrentUser] User $user): JsonResponse
     {
@@ -55,6 +58,7 @@ final readonly class PasskeyController
      * Anonymous, on its own `passkey_challenge` budget: every login-page view calls it and each call writes a cache
      * entry. The limiter runs before the guard, so a disabled instance still 429s instead of refusing for free.
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/auth/passkey/login/options', name: 'api_auth_passkey_login_options', methods: ['POST'])]
     public function loginOptions(Request $request): JsonResponse
     {
@@ -65,6 +69,7 @@ final readonly class PasskeyController
     }
 
     /** Never executed: PasskeyAuthenticator's firewall answers. The route keeps RouterListener from 404ing first. */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/auth/passkey/login', name: 'api_auth_passkey_login', methods: ['POST'])]
     public function login(): JsonResponse
     {
@@ -74,6 +79,7 @@ final readonly class PasskeyController
     /**
      * @throws InvalidArgumentException
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/auth/passkey/register', name: 'api_auth_passkey_register', methods: ['POST'])]
     public function register(
         #[CurrentUser] User $user,
@@ -94,6 +100,7 @@ final readonly class PasskeyController
     }
 
     /** Own credential 204; a foreign or unknown id 404 — see PasskeyRemoval. */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/api/auth/passkeys/{id}',
         name: 'api_auth_passkeys_delete',

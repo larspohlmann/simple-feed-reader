@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\SavedSearch\CreateSavedSearchRequest;
 use App\Dto\SavedSearch\UpdateSavedSearchRequest;
 use App\Entity\SavedSearch;
@@ -12,6 +13,7 @@ use App\Enum\SocialNetwork;
 use App\Http\SavedSearchJson;
 use App\Repository\SavedSearchNetworkInclusionRepository;
 use App\Repository\SavedSearchRepository;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Search\SavedSearchEditor;
 use App\Service\Library\Search\SavedSearchNetworks;
 use App\Service\Library\Search\SavedSearchTallies;
@@ -52,6 +54,7 @@ final readonly class SavedSearchController
         ]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_saved_searches_create', methods: ['POST'])]
     public function create(
         #[CurrentUser] User $user,
@@ -67,6 +70,7 @@ final readonly class SavedSearchController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/included-networks/{network}',
         name: 'api_saved_searches_include_network',
@@ -80,6 +84,7 @@ final readonly class SavedSearchController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/included-networks/{network}',
         name: 'api_saved_searches_exclude_network',
@@ -93,6 +98,7 @@ final readonly class SavedSearchController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}', name: 'api_saved_searches_update', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function update(
         int $id,
@@ -109,6 +115,7 @@ final readonly class SavedSearchController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}', name: 'api_saved_searches_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function delete(int $id, #[CurrentUser] User $user): JsonResponse
     {

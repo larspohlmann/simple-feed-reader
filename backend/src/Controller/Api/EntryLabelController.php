@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Repository\EntryListRepository;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\EntryLabeling;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -23,6 +25,7 @@ final readonly class EntryLabelController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('', name: 'api_entry_labels_attach', methods: ['PUT'])]
     public function attach(int $id, int $labelId, #[CurrentUser] User $user): JsonResponse
     {
@@ -34,6 +37,7 @@ final readonly class EntryLabelController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('', name: 'api_entry_labels_detach', methods: ['DELETE'])]
     public function detach(int $id, int $labelId, #[CurrentUser] User $user): JsonResponse
     {

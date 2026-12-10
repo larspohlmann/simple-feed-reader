@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Admin\SetSubscriptionLimitRequest;
 use App\Dto\Admin\StartTrialRequest;
 use App\Http\AdminUserLimitsJson;
 use App\Repository\UserRepository;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Operations\Admin\UserLimits;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -22,6 +24,7 @@ final readonly class AdminUserLimitsController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}/trial', name: 'api_admin_users_start_trial', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function startTrial(int $id, #[MapRequestPayload] StartTrialRequest $request): JsonResponse
     {
@@ -31,6 +34,7 @@ final readonly class AdminUserLimitsController
         return new JsonResponse(AdminUserLimitsJson::trial($user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}/trial', name: 'api_admin_users_clear_trial', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function clearTrial(int $id): JsonResponse
     {
@@ -40,6 +44,7 @@ final readonly class AdminUserLimitsController
         return new JsonResponse(AdminUserLimitsJson::trial($user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/{id}/subscription-limit',
         name: 'api_admin_users_set_subscription_limit',

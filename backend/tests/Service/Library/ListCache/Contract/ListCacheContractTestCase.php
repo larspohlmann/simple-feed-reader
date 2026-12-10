@@ -9,6 +9,7 @@ use App\Enum\ListCacheStore;
 use App\Enum\ListOrder;
 use App\Repository\EntryQuery;
 use App\Repository\UserRepository;
+use App\Service\Library\ListCache\CurrentListPages;
 use App\Service\Library\ListCache\ListCacheKeys;
 use App\Service\Library\ListCache\ListOpens;
 use App\Service\Library\ListCache\ListPageFiller;
@@ -214,7 +215,7 @@ abstract class ListCacheContractTestCase extends DbTestCase
     public function testRebuildsBothOrdersOfOpenedViews(): void
     {
         $userId = $this->user('contract-rebuild@example.com')->requireId();
-        $this->userChanges()->recordUnclassified($userId);
+        $this->userChanges()->recordReaderWide($userId);
         $stamp = $this->userChanges()->findLatestId($userId);
         self::assertGreaterThan(0, $stamp);
         $builds = new FakeEntryListPages();
@@ -264,11 +265,11 @@ abstract class ListCacheContractTestCase extends DbTestCase
     public function testARebuildStampsEveryPageOfAReaderWithTheStampReadBeforeItsFirstBuild(): void
     {
         $userId = $this->user('contract-one-stamp@example.com')->requireId();
-        $this->userChanges()->recordUnclassified($userId);
+        $this->userChanges()->recordReaderWide($userId);
         $stamp = $this->userChanges()->findLatestId($userId);
         $this->opens()->recordOpen($userId, self::view(EntryView::Unread)->toKey());
         $builds = new FakeEntryListPages();
-        $builds->writeDuringBuild(fn (EntryQuery $query) => $this->userChanges()->recordUnclassified($query->userId));
+        $builds->writeDuringBuild(fn (EntryQuery $query) => $this->userChanges()->recordReaderWide($query->userId));
 
         $this->buildRebuilder($builds)->rebuildUser($userId);
 
@@ -469,6 +470,7 @@ abstract class ListCacheContractTestCase extends DbTestCase
             $this->opens(),
             $this->marks(),
             $this->pages(),
+            new CurrentListPages($this->pages(), $this->userChanges()),
             $this->userChanges(),
             $this->entityManager,
             $this->clock,

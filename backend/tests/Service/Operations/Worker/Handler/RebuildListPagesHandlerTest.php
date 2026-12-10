@@ -67,9 +67,9 @@ final class RebuildListPagesHandlerTest extends ApiTestCase
         $clock = new MockClock('2026-12-09T10:00:00Z');
         self::getContainer()->set(ClockInterface::class, $clock);
         $userId = $this->factory()->create('worker-prunes@example.com')->requireId();
-        $this->userChanges()->recordUnclassified($userId);
+        $this->userChanges()->recordReaderWide($userId);
         $clock->modify('+1 day');
-        $this->userChanges()->recordUnclassified($userId);
+        $this->userChanges()->recordReaderWide($userId);
 
         $clock->modify('+15 days +1 second');
         $this->handler()(new RebuildListPages());

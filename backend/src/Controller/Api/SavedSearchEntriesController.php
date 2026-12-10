@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\EntryPageParameters;
 use App\Dto\Entry\MarkSavedSearchesReadRequest;
 use App\Entity\User;
@@ -12,6 +13,7 @@ use App\Http\SavedSearchPage;
 use App\Repository\SavedSearchListQuery;
 use App\Repository\SavedSearchRepository;
 use App\Service\Library\EntryList\EntryListRowEnricher;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Reading\SavedSearchMarkReadService;
 use App\Service\Library\Search\SavedSearchEntries;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -82,6 +84,7 @@ final readonly class SavedSearchEntriesController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('/mark-read', name: 'api_entries_saved_searches_mark_read', methods: ['POST'])]
     public function markRead(
         #[CurrentUser] User $user,
@@ -92,6 +95,7 @@ final readonly class SavedSearchEntriesController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route(
         '/{id}/mark-read',
         name: 'api_entries_saved_search_one_mark_read',

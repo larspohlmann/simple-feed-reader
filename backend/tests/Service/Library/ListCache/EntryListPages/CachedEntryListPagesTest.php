@@ -9,6 +9,7 @@ use App\Enum\ListCacheStore;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryQuery;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Library\ListCache\CurrentListPages;
 use App\Service\Library\ListCache\EntryListPages\CachedEntryListPages;
 use App\Service\Library\ListCache\EntryListPages\EntryListPagesInterface;
 use App\Service\Library\ListCache\ListCacheKeys;
@@ -22,6 +23,7 @@ use App\Service\Library\ListCache\Model\ListPageModel;
 use App\Service\Library\ListCache\Model\ListPageSource;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
+use App\Service\Library\ListCache\ReaderWrites;
 use App\Tests\DbTestCase;
 use App\Tests\Support\ListCache\FakeEntryListPages;
 use App\Tests\Support\ListCache\ListCacheTestPrefix;
@@ -192,11 +194,11 @@ final class CachedEntryListPagesTest extends DbTestCase
 
     public function testAPageIsStampedWithTheLatestChangeReadBeforeTheBuild(): void
     {
-        $this->userChanges()->recordUnclassified($this->userId);
+        $this->userChanges()->recordReaderWide($this->userId);
         $stamp = $this->userChanges()->findLatestId($this->userId);
         $inner = new FakeEntryListPages();
         $inner->writeDuringBuild(function (EntryQuery $query): void {
-            $this->userChanges()->recordUnclassified($query->userId);
+            $this->userChanges()->recordReaderWide($query->userId);
         });
         $query = $this->buildUnreadQuery();
 
@@ -205,14 +207,14 @@ final class CachedEntryListPagesTest extends DbTestCase
         self::assertSame($stamp, $this->findStoredPage($query)?->stamp);
     }
 
-    public function testAFillThatStartedBeforeAnUnclassifiedWriteIsNotServed(): void
+    public function testAFillThatStartedBeforeAReaderWideWriteIsNotServed(): void
     {
         $inner = new FakeEntryListPages();
         $isWritten = false;
         $inner->writeDuringBuild(function (EntryQuery $query) use (&$isWritten): void {
             if (!$isWritten) {
                 $isWritten = true;
-                $this->userChanges()->recordUnclassified($query->userId);
+                $this->userChanges()->recordReaderWide($query->userId);
             }
         });
         $pages = $this->buildPages($inner);
@@ -318,7 +320,25 @@ final class CachedEntryListPagesTest extends DbTestCase
         self::assertSame($stamp, $stored->stamp);
     }
 
-    public function testAnUnclassifiedChangeAmongReadStatesIsAMiss(): void
+    public function testAsManyReadStatesAsAWriteMayPatchServeThePagePatched(): void
+    {
+        $query = $this->warmAllPageWithReadStates(ReaderWrites::MAX_PATCHED_STATES);
+
+        $page = $this->buildPages(new FakeEntryListPages())->buildPage($query);
+
+        self::assertSame(ListPageSource::CachePatched, $page->source);
+    }
+
+    public function testOneReadStateMoreThanAWriteMayPatchIsAMiss(): void
+    {
+        $query = $this->warmAllPageWithReadStates(ReaderWrites::MAX_PATCHED_STATES + 1);
+
+        $page = $this->buildPages(new FakeEntryListPages())->buildPage($query);
+
+        self::assertSame(ListPageSource::DatabaseCached, $page->source);
+    }
+
+    public function testAReaderWideChangeAmongReadStatesIsAMiss(): void
     {
         $inner = new FakeEntryListPages();
         $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
@@ -326,7 +346,7 @@ final class CachedEntryListPagesTest extends DbTestCase
         $query = $this->buildAllQuery();
         $pages->buildPage($query);
         $this->recordEntryState($this->userId, new RecordedEntryStateModel(5, true, null));
-        $this->userChanges()->recordUnclassified($this->userId);
+        $this->userChanges()->recordReaderWide($this->userId);
         $this->recordEntryState($this->userId, new RecordedEntryStateModel(6, true, null));
 
         self::assertSame(ListPageSource::DatabaseCached, $pages->buildPage($query)->source);
@@ -382,6 +402,20 @@ final class CachedEntryListPagesTest extends DbTestCase
         return $this->store()->findPage($query->userId, $view->formatPageKey($query->order));
     }
 
+    private function warmAllPageWithReadStates(int $count): EntryQuery
+    {
+        $inner = new FakeEntryListPages();
+        $inner->willBuild(self::PAGE_WITH_ROWS_5_AND_6);
+        $query = $this->buildAllQuery();
+        $this->buildPages($inner)->buildPage($query);
+        $this->userChanges()->recordEntryStates($this->userId, array_map(
+            static fn (int $entryId): RecordedEntryStateModel => new RecordedEntryStateModel($entryId, true, null),
+            range(1, $count),
+        ));
+
+        return $query;
+    }
+
     private function buildPages(EntryListPagesInterface $inner): CachedEntryListPages
     {
         return $this->buildPagesOnPool($inner, $this->pool());
@@ -414,7 +448,7 @@ final class CachedEntryListPagesTest extends DbTestCase
             $store,
             new ListOpens($pool, $keys, $store, $clock),
             new ListCacheMarks($pool, $keys),
-            $this->userChanges(),
+            new CurrentListPages($store, $this->userChanges()),
             new ListPageFiller($inner, $store, $this->userChanges(), $clock),
         );
     }

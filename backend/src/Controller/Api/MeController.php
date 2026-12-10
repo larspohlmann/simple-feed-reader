@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Me\UpdateLocaleRequest;
 use App\Entity\User;
 use App\Http\MeProfileJson;
@@ -11,6 +12,7 @@ use App\Service\Foundation\RateLimit\RateLimitGuard;
 use App\Service\Identity\Account\AccountDeleter;
 use App\Service\Identity\Account\AccountPreferencesWriter;
 use App\Service\Identity\Auth\RegistrationService;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,6 +44,7 @@ final readonly class MeController
      * The server is the source of truth for the account's language: it is what
      * AccountMailer reads for every email, and what a native client reads.
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/me', name: 'api_me_update_locale', methods: ['PATCH'])]
     public function updateLocale(
         #[CurrentUser] User $user,
@@ -52,6 +55,7 @@ final readonly class MeController
         return new JsonResponse($this->profile->from($user));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/me/resend-verification', name: 'api_me_resend_verification', methods: ['POST'])]
     public function resendVerification(#[CurrentUser] User $user): JsonResponse
     {
@@ -66,6 +70,8 @@ final readonly class MeController
      * deliberately not a request field: requiring one would put a browser-only
      * input in the API contract, which the native-iOS constraint forbids.
      */
+    // ListCacheAccountRemovalListener forgets the reader.
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/api/me', name: 'api_me_delete', methods: ['DELETE'])]
     public function delete(#[CurrentUser] User $user): JsonResponse
     {

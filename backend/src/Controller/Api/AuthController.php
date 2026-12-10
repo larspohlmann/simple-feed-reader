@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Auth\PasswordResetConfirmRequest;
 use App\Dto\Auth\PasswordResetRequest;
 use App\Dto\Auth\RegisterRequest;
@@ -14,6 +15,7 @@ use App\Service\Identity\Auth\AltchaService;
 use App\Service\Identity\Auth\EmailVerifier;
 use App\Service\Identity\Auth\RegistrationPolicy;
 use App\Service\Identity\Auth\RegistrationService;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Psr\Cache\InvalidArgumentException;
 use Random\RandomException;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -46,6 +48,7 @@ final readonly class AuthController
      * success/failure handlers write the response. The route exists so the
      * firewall's check_path resolves and so a GET returns 405, not 404.
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/login', name: 'api_auth_login', methods: ['POST'])]
     public function login(): JsonResponse
     {
@@ -66,6 +69,7 @@ final readonly class AuthController
      * @throws TransportExceptionInterface
      * @throws InvalidArgumentException
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/register', name: 'api_auth_register', methods: ['POST'])]
     public function register(#[MapRequestPayload] RegisterRequest $request, Request $httpRequest): JsonResponse
     {
@@ -84,6 +88,7 @@ final readonly class AuthController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/verify-email', name: 'api_auth_verify_email', methods: ['POST'])]
     public function verifyEmail(#[MapRequestPayload] VerifyEmailRequest $request): JsonResponse
     {
@@ -95,6 +100,7 @@ final readonly class AuthController
      * @throws RandomException
      * @throws InvalidArgumentException
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/password-reset-request', name: 'api_auth_password_reset_request', methods: ['POST'])]
     public function passwordResetRequest(
         #[MapRequestPayload] PasswordResetRequest $request,
@@ -112,6 +118,7 @@ final readonly class AuthController
         return new JsonResponse(['status' => 'sent']);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/password-reset', name: 'api_auth_password_reset', methods: ['POST'])]
     public function passwordReset(#[MapRequestPayload] PasswordResetConfirmRequest $request): JsonResponse
     {

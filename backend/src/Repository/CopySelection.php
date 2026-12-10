@@ -14,7 +14,7 @@ use Doctrine\DBAL\Types\Types;
 final readonly class CopySelection
 {
     /**
-     * @param list<int>                                $sourceIds the entries or feeds the copies are found from
+     * @param list<int>                                $sourceIds the entries, feeds or copies the copies are found from
      * @param array<string, mixed>                     $parameters
      * @param array<string, ArrayParameterType|string> $types
      */
@@ -40,6 +40,17 @@ final readonly class CopySelection
     public static function fromAddressSources(array $entryIds): self
     {
         return self::fromSourceEntries('url_hash', $entryIds);
+    }
+
+    /** @param list<int> $copyIds */
+    public static function fromCopyIds(array $copyIds): self
+    {
+        return new self(
+            'copy.id IN (:copies)',
+            $copyIds,
+            ['copies' => $copyIds],
+            ['copies' => ArrayParameterType::INTEGER],
+        );
     }
 
     /** @param list<int> $feedIds */

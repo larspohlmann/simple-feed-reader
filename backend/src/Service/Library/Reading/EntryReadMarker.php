@@ -11,6 +11,8 @@ use App\Entity\User;
 use App\Repository\EntryReadMarkRepository;
 use App\Repository\EntryStateRepository;
 use App\Repository\ReadMarking;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Library\ListCache\ReaderWrites;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
@@ -28,6 +30,7 @@ final readonly class EntryReadMarker
         private EntityManagerInterface $entityManager,
         private ClockInterface $clock,
         private CopyReadStatePropagator $copyReadStates,
+        private ReaderWrites $readerWrites,
     ) {
     }
 
@@ -54,24 +57,54 @@ final readonly class EntryReadMarker
     /**
      * Every item copy of each entry the caller follows is marked too, batched, so a broad list never loads every id
      * at once. The ids must be distinct and exist: a missing state row is persisted by reference, so a pruned or
-     * repeated id fails the insert.
+     * repeated id fails the insert. Records only the copies: its route's `ReadState` declaration records the ids.
      *
      * @param list<int> $entryIds
      */
     public function markEntriesRead(int $userId, array $entryIds): void
     {
+        $this->readerWrites->recordReadStates($userId, $this->markInChunks($userId, $entryIds));
+    }
+
+    /**
+     * Marks like markEntriesRead and records the listed ids with their copies in one call, so the patch threshold
+     * counts both.
+     *
+     * @param list<int> $entryIds
+     */
+    public function markListedEntriesRead(int $userId, array $entryIds): void
+    {
         if ($entryIds === []) {
             return;
         }
 
+        $listedStates = array_map(RecordedEntryStateModel::fromReadEntry(...), $entryIds);
+        $this->readerWrites->recordReadStates(
+            $userId,
+            [...$listedStates, ...$this->markInChunks($userId, $entryIds)],
+        );
+    }
+
+    /**
+     * @param list<int> $entryIds
+     * @return list<RecordedEntryStateModel> the copy states the marking changed, cut short once past the patch limit
+     */
+    private function markInChunks(int $userId, array $entryIds): array
+    {
         $marking = new ReadMarking($userId, $this->clock->now());
+        $copyStates = [];
         foreach (array_chunk($entryIds, self::BATCH) as $chunk) {
             $this->readMarks->hideUnreadAmong($marking, $chunk);
             $this->createMissing($marking, $chunk);
             $this->entityManager->flush();
             $this->entityManager->clear();
-            $this->copyReadStates->spreadRead($userId, $chunk);
+            $chunkCopyStates = $this->copyReadStates->spreadRead($userId, $chunk);
+            if (\count($copyStates) <= ReaderWrites::MAX_PATCHED_STATES) {
+                array_push($copyStates, ...$chunkCopyStates);
+            }
         }
+
+        return $copyStates;
     }
 
     private function advanceWatermark(Subscription $subscription, \DateTimeImmutable $until): void

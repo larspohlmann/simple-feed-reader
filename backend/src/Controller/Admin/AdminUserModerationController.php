@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use App\Service\Identity\Account\AccountDeleter;
 use App\Service\Identity\Auth\PasswordResetter;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Operations\Admin\UserStatusChanger;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -27,6 +29,7 @@ final readonly class AdminUserModerationController
     }
 
     /** @throws TransportExceptionInterface */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}/approve', name: 'api_admin_users_approve', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function approve(int $id): JsonResponse
     {
@@ -36,6 +39,7 @@ final readonly class AdminUserModerationController
         return new JsonResponse(['status' => $user->getStatus()->value]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}/reject', name: 'api_admin_users_reject', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function reject(int $id, #[CurrentUser] User $admin): JsonResponse
     {
@@ -45,6 +49,7 @@ final readonly class AdminUserModerationController
         return new JsonResponse(['status' => $user->getStatus()->value]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}/suspend', name: 'api_admin_users_suspend', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function suspend(int $id, #[CurrentUser] User $admin): JsonResponse
     {
@@ -59,6 +64,7 @@ final readonly class AdminUserModerationController
      * password cannot lock anybody out — the admin ends up with a working
      * account either way.
      */
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/{id}/reset-password',
         name: 'api_admin_users_reset_password',
@@ -74,6 +80,7 @@ final readonly class AdminUserModerationController
         return new JsonResponse(['password' => $this->passwordResetter->generateAndSet($user)]);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}', name: 'api_admin_users_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function delete(int $id, #[CurrentUser] User $admin): JsonResponse
     {

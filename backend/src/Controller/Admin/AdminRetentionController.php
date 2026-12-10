@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Admin\RetentionSettingsRequest;
 use App\Http\Admin\RetentionSettingsJson;
 use App\Http\FullReplacePayload;
 use App\Service\Ingestion\Retention\RetentionSettings;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
@@ -25,6 +27,8 @@ final readonly class AdminRetentionController
         return new JsonResponse(RetentionSettingsJson::from($this->settings->current()));
     }
 
+    // Stores windows only; the sweep deletes later and sets the content token.
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_admin_retention_update', methods: ['PUT'])]
     public function update(
         #[MapRequestPayload(serializationContext: FullReplacePayload::CONTEXT)] RetentionSettingsRequest $request,

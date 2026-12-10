@@ -16,6 +16,7 @@ use App\Repository\EntryListRow;
 use App\Service\Content\Comments\CommentsLoader;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 use App\Service\Library\Reading\LocalLikes;
 use App\Service\Social\Social\Exception\NoSocialAccountForNetworkException;
 use App\Service\Social\Social\Exception\NotASocialPostException;
@@ -43,6 +44,7 @@ final readonly class DiscussionVotes
         private NaiveUtcClock $clock,
         private CommentsLoader $comments,
         private LocalLikes $localLikes,
+        private MuteExemptionWrites $exemptionWrites,
     ) {
     }
 
@@ -65,8 +67,10 @@ final readonly class DiscussionVotes
 
         $result = $this->selectVoter($network)->castVoteOnPost($account, $entry, $score);
         $this->localLikes->unlike($user, $row);
+        $adopted = $this->adopt($user, $item, $account, $result);
+        $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
 
-        return $this->adopt($user, $item, $account, $result);
+        return $adopted;
     }
 
     /**
@@ -114,8 +118,13 @@ final readonly class DiscussionVotes
         $account = $this->requireVotingAccount($user, $entry, $item, $network);
 
         $result = $this->selectVoter($network)->fetchPostVoteResult($account, $entry);
+        $wasUpvoted = $this->isUpvoted($user, $item);
+        $adopted = $this->adopt($user, $item, $account, $result);
+        if ($wasUpvoted !== $this->isUpvoted($user, $item)) {
+            $this->exemptionWrites->recordExemptionChange($user->requireId(), $entry);
+        }
 
-        return $this->adopt($user, $item, $account, $result);
+        return $adopted;
     }
 
     /** @throws NoSocialAccountForNetworkException */
@@ -131,6 +140,11 @@ final readonly class DiscussionVotes
             $entry,
             $network,
         );
+    }
+
+    private function isUpvoted(User $user, CanonicalItem $item): bool
+    {
+        return VoteScore::Up === $this->votes->findOneFor($user, $item)?->getScore();
     }
 
     /** @throws NotASocialPostException */

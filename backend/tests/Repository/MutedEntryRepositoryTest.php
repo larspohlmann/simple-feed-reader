@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace App\Tests\Repository;
 
 use App\Entity\Entry;
+use App\Entity\EntryLabel;
 use App\Entity\Feed;
+use App\Entity\Label;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\User;
+use App\Enum\CanonicalItemKind;
 use App\Enum\MutedTermKind;
 use App\Repository\MutedEntryRepository;
 use App\Service\Library\Mute\Model\MutedEntryRowModel;
 use App\Service\Library\Mute\Model\MutedTermDefinitionModel;
 use App\Tests\DbTestCase;
+use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\MutesEntries;
 
 final class MutedEntryRepositoryTest extends DbTestCase
@@ -152,6 +156,102 @@ final class MutedEntryRepositoryTest extends DbTestCase
             $reasons,
         );
         self::assertSame([], $this->mutedEntries()->findReasonsForUser($this->user->requireId(), []));
+    }
+
+    public function testAMutedEntryIsFound(): void
+    {
+        $entry = $this->entryNamed('muted');
+        $this->muteEntry($this->user, $entry, $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x'));
+        $unmuted = $this->entryNamed('unmuted');
+
+        self::assertTrue(
+            $this->mutedEntries()->hasMutedEntryOrItemCopy($this->user->requireId(), $entry->requireId(), null),
+        );
+        self::assertFalse(
+            $this->mutedEntries()->hasMutedEntryOrItemCopy($this->user->requireId(), $unmuted->requireId(), null),
+        );
+    }
+
+    public function testAMutedCopyOfTheItemIsFound(): void
+    {
+        $item = CanonicalItems::buildItem(CanonicalItemKind::Mastodon, 'mastodon:muted-copy');
+        $this->entityManager->persist($item);
+        $entry = $this->entryNamed('liked');
+        $copy = $this->entryNamed('copy');
+        $entry->linkTo($item);
+        $copy->linkTo($item);
+        $this->entityManager->flush();
+        $this->muteEntry($this->user, $copy, $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x'));
+
+        self::assertTrue($this->mutedEntries()->hasMutedEntryOrItemCopy(
+            $this->user->requireId(),
+            $entry->requireId(),
+            $item->requireId(),
+        ));
+        self::assertFalse($this->mutedEntries()->hasMutedEntryOrItemCopy(
+            $this->user->requireId(),
+            $this->entryNamed('elsewhere')->requireId(),
+            null,
+        ));
+    }
+
+    public function testAnotherReadersMuteIsNotFound(): void
+    {
+        $item = CanonicalItems::buildItem(CanonicalItemKind::Mastodon, 'mastodon:their-mute');
+        $this->entityManager->persist($item);
+        $entry = $this->entryNamed('theirs');
+        $entry->linkTo($item);
+        $this->entityManager->flush();
+        $this->muteEntry($this->other, $entry, $this->persistMutedTerm($this->other, MutedTermKind::Words, 'x'));
+
+        self::assertFalse($this->mutedEntries()->hasMutedEntryOrItemCopy(
+            $this->user->requireId(),
+            $entry->requireId(),
+            $item->requireId(),
+        ));
+        self::assertFalse(
+            $this->mutedEntries()->hasMutedEntryOrItemCopy($this->user->requireId(), $entry->requireId(), null),
+        );
+    }
+
+    public function testAMutedEntryCarryingTheLabelIsFound(): void
+    {
+        $label = $this->labelNamed('reading');
+        $muted = $this->entryNamed('muted');
+        $this->attachLabel($label, $this->entryNamed('plain'));
+        $this->attachLabel($label, $muted);
+        $this->muteEntry($this->user, $muted, $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x'));
+
+        self::assertTrue($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
+        self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->other->requireId(), $label->requireId()));
+    }
+
+    public function testALabelOnUnmutedEntriesFindsNothing(): void
+    {
+        $label = $this->labelNamed('reading');
+        $this->attachLabel($label, $this->entryNamed('plain'));
+        $this->muteEntry(
+            $this->user,
+            $this->entryNamed('muted elsewhere'),
+            $this->persistMutedTerm($this->user, MutedTermKind::Words, 'x'),
+        );
+
+        self::assertFalse($this->mutedEntries()->hasMutedWithLabel($this->user->requireId(), $label->requireId()));
+    }
+
+    private function labelNamed(string $name): Label
+    {
+        $label = new Label($this->user, $name);
+        $this->entityManager->persist($label);
+        $this->entityManager->flush();
+
+        return $label;
+    }
+
+    private function attachLabel(Label $label, Entry $entry): void
+    {
+        $this->entityManager->persist(new EntryLabel($label, $entry));
+        $this->entityManager->flush();
     }
 
     private function row(Entry $entry, MutedTerm $term): MutedEntryRowModel

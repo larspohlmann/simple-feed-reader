@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Search\MarkSearchReadRequest;
 use App\Entity\User;
 use App\Http\Factory\EntrySearchRequestFactory;
 use App\Http\ListSourceHeaders;
 use App\Http\SearchPage;
 use App\Service\Library\EntryList\EntryListRowEnricher;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Reading\SearchMarkReadService;
 use App\Service\Library\Search\EntrySearch\EntrySearchInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -44,6 +46,7 @@ final readonly class EntrySearchController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('/mark-read', name: 'api_entries_search_mark_read', methods: ['POST'])]
     public function markRead(
         #[CurrentUser] User $user,

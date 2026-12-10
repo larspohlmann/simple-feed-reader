@@ -11,18 +11,26 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\MutedTermKind;
+use App\Enum\UserChangeKind;
 use App\Repository\EntryListRepository;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Library\Reading\EntryStateUpdater;
 use App\Service\Library\Reading\Model\EntryStateChangeModel;
 use App\Service\Library\Reading\Model\UpdatedEntryStateModel;
 use App\Service\Library\SavedPosts\SavedFeeds;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostCopies;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\StoredUserSettings;
 
 final class EntryStateUpdaterTest extends DbTestCase
 {
+    use MutesEntries;
+    use ReadsListCacheServices;
+
     /** @return array{User, Entry, Entry} */
     private function seedGroup(): array
     {
@@ -126,6 +134,44 @@ final class EntryStateUpdaterTest extends DbTestCase
 
         self::assertTrue($this->readStateOrDefault($user, $target)->isHidden());
         self::assertTrue($this->readStateOrDefault($user, $sibling)->isHidden());
+    }
+
+    public function testAReadStateChangeRecordsTheEntryAndItsCopies(): void
+    {
+        [$user, $target, $sibling] = $this->seedGroup();
+
+        $this->applyChange($user, $target, $this->change(isHidden: true));
+
+        self::assertEquals(
+            [
+                $target->requireId() => new RecordedEntryStateModel($target->requireId(), true, false),
+                $sibling->requireId() => new RecordedEntryStateModel($sibling->requireId(), true, false),
+            ],
+            $this->userChanges()->findSince($user->requireId(), 0)->collectEntryStates(),
+        );
+        self::assertSame(
+            [UserChangeKind::EntryState, UserChangeKind::EntryState],
+            $this->collectRecordedKinds($user->requireId()),
+        );
+    }
+
+    public function testFavouritingAnUnmutedEntryRecordsNothing(): void
+    {
+        [$user, $target] = $this->seedGroup();
+
+        $this->applyChange($user, $target, $this->change(isFavorite: true));
+
+        self::assertSame([], $this->collectRecordedKinds($user->requireId()));
+    }
+
+    public function testKeepingAMutedEntryRecordsReaderWide(): void
+    {
+        [$user, $target] = $this->seedGroup();
+        $this->muteEntry($user, $target, $this->persistMutedTerm($user, MutedTermKind::Words, 'shared'));
+
+        $this->applyChange($user, $target, $this->change(isKept: true));
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
     }
 
     public function testFavoriteDoesNotMirror(): void
@@ -375,6 +421,15 @@ final class EntryStateUpdaterTest extends DbTestCase
 
         self::assertTrue($updated->isDeleted);
         self::assertFalse($this->isEntryStored($saved));
+    }
+
+    public function testUnfavouritingASavedPostThatIsDiscardedRecordsReaderWide(): void
+    {
+        [$user, $saved] = $this->seedSavedPost();
+
+        $this->applyChange($user, $saved, $this->change(isFavorite: false, isKept: false));
+
+        self::assertSame([UserChangeKind::ReaderWide], $this->collectRecordedKinds($user->requireId()));
     }
 
     public function testASavedPostStillKeptStays(): void

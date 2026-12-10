@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Social\LinkPostDraftRequest;
 use App\Dto\Social\LinkTargetQuery;
 use App\Entity\User;
 use App\Http\ComposerContextJson;
 use App\Http\PublishedPostJson;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Publishing\LinkSharing;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -47,6 +49,7 @@ final readonly class SocialLinkPostController
         return new JsonResponse(ComposerContextJson::from($context));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/links', name: 'api_social_link', methods: ['POST'])]
     public function link(
         #[CurrentUser] User $user,

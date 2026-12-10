@@ -7,6 +7,9 @@ namespace App\Service\Library\Reading;
 use App\Entity\EntryState;
 use App\Entity\User;
 use App\Repository\EntryListRow;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Library\ListCache\MuteExemptionWrites;
+use App\Service\Library\ListCache\ReaderWrites;
 use App\Service\Library\Reading\Model\EntryStateChangeModel;
 use App\Service\Library\Reading\Model\UpdatedEntryStateModel;
 use App\Service\Library\SavedPosts\SavedPostDiscard;
@@ -26,6 +29,8 @@ final readonly class EntryStateUpdater
         private EntryShares $shares,
         private CopyReadStatePropagator $copyReadStates,
         private SavedPostDiscard $savedPosts,
+        private ReaderWrites $readerWrites,
+        private MuteExemptionWrites $exemptionWrites,
     ) {
     }
 
@@ -36,11 +41,41 @@ final readonly class EntryStateUpdater
         $this->applyMarks($state, $change);
         $sharedAt = $this->applyShared($user, $row, $change);
         $this->entityManager->flush();
-        $this->copyReadStates->spreadChange($user->requireId(), $row->entry, $change);
+        $copyStates = $this->copyReadStates->spreadChange($user->requireId(), $row->entry, $change);
+        $updated = new UpdatedEntryStateModel(
+            $state,
+            $sharedAt,
+            $change->isRemovingProtection() && $this->savedPosts->deleteIfUnprotected($row->entry),
+        );
+        $this->recordChange($change, $updated, $copyStates);
 
-        $isDeleted = $change->isRemovingProtection() && $this->savedPosts->deleteIfUnprotected($row->entry);
+        return $updated;
+    }
 
-        return new UpdatedEntryStateModel($state, $sharedAt, $isDeleted);
+    /** @param list<RecordedEntryStateModel> $copyStates */
+    private function recordChange(
+        EntryStateChangeModel $change,
+        UpdatedEntryStateModel $updated,
+        array $copyStates,
+    ): void {
+        $entry = $updated->state->getEntry();
+        $userId = $updated->state->getUser()->requireId();
+        if ($updated->isDeleted) {
+            $this->readerWrites->recordReaderWide($userId);
+
+            return;
+        }
+        if ($change->hasReadStateChange()) {
+            $ownState = new RecordedEntryStateModel(
+                $entry->requireId(),
+                $updated->state->isHidden(),
+                $updated->state->isViewed(),
+            );
+            $this->readerWrites->recordReadStates($userId, [$ownState, ...$copyStates]);
+        }
+        if ($change->hasMarkChange()) {
+            $this->exemptionWrites->recordExemptionChange($userId, $entry);
+        }
     }
 
     private function applyReadFlags(EntryState $state, EntryStateChangeModel $change): void

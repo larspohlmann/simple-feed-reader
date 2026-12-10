@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Http\VersionJson;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Operations\Version\VersionReporter;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
@@ -16,6 +18,7 @@ final readonly class AdminVersionController
     {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/check', name: 'api_admin_version_check', methods: ['POST'])]
     public function check(): JsonResponse
     {

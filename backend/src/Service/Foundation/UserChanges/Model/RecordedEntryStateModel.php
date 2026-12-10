@@ -13,6 +13,11 @@ final readonly class RecordedEntryStateModel
     ) {
     }
 
+    public static function fromReadEntry(int $entryId): self
+    {
+        return new self($entryId, true, null);
+    }
+
     /** @param array<array-key, mixed> $payload */
     public static function fromPayload(int $entryId, array $payload): self
     {

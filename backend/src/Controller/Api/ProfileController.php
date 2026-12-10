@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Recommendation\SaveProfileSettingsRequest;
 use App\Entity\User;
 use App\Http\ProfileRunJson;
@@ -14,6 +15,7 @@ use App\Service\Curation\Recommendation\Profile\ProfileDebugLogLoader;
 use App\Service\Curation\Recommendation\Profile\ProfileRunStarter;
 use App\Service\Curation\Recommendation\Profile\ProfileSettingsEditor;
 use App\Service\Curation\Recommendation\Profile\ProfileSettingsProvider;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
@@ -38,6 +40,7 @@ final readonly class ProfileController
         return new JsonResponse(ProfileSettingsJson::state($this->settings->forUser($user)));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('', name: 'api_me_ai_profile_save', methods: ['PUT'])]
     public function save(
         #[CurrentUser] User $user,
@@ -48,6 +51,7 @@ final readonly class ProfileController
         return new JsonResponse(ProfileSettingsJson::state($this->settings->forUser($user)));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/runs', name: 'api_me_ai_profile_runs_start', methods: ['POST'])]
     public function start(#[CurrentUser] User $user): JsonResponse
     {

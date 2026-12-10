@@ -21,6 +21,6 @@ final readonly class TrendingStoryMarkReadService
     public function mark(TrendingStoryListQuery $story, \DateTimeImmutable $until): void
     {
         $this->stories->requireOwnedBy($story->userId, $story->storyId);
-        $this->readMarker->markEntriesRead($story->userId, $this->members->unreadMemberIdsUpTo($story, $until));
+        $this->readMarker->markListedEntriesRead($story->userId, $this->members->unreadMemberIdsUpTo($story, $until));
     }
 }

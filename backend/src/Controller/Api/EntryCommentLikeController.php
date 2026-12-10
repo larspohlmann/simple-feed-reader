@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Http\SocialLikeJson;
 use App\Repository\EntryListRepository;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Social\SocialCommentLikes;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -29,6 +31,7 @@ final readonly class EntryCommentLikeController
     ) {
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/{id}/comments/like', name: 'api_entries_comment_like', methods: ['PUT'], requirements: ['id' => '\d+'])]
     public function like(
         int $id,
@@ -43,6 +46,7 @@ final readonly class EntryCommentLikeController
         return new JsonResponse(SocialLikeJson::from(true));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route(
         '/{id}/comments/like',
         name: 'api_entries_comment_unlike',

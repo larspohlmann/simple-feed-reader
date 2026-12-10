@@ -35,18 +35,21 @@ use App\Service\Operations\Backup\RestoreEntryShares\RestoreEntrySharesInterface
 use App\Service\Operations\Backup\RestoreEntryStates\RestoreEntryStatesInterface;
 use App\Service\Operations\Backup\RestoreFeeds\RestoreFeedsInterface;
 use App\Tests\Support\EntryUrlHashes;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
-use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\MockClock;
 
 /**
  * Pins the read-back directly: after a batch insert the loader asks for the ids of exactly the hashes it wrote, never
  * the whole feed. AccountRestorerTest covers the same path end to end.
  */
-final class RestoreEntryLoaderTest extends TestCase
+final class RestoreEntryLoaderTest extends KernelTestCase
 {
+    use ReadsListCacheServices;
+
     private const string FEED_URL = 'https://one.example/feed.xml';
 
     public function testTheIdReadBackAsksOnlyForTheHashesItJustInserted(): void
@@ -141,7 +144,9 @@ final class RestoreEntryLoaderTest extends TestCase
                         new LabelRepository($this->createStub(ManagerRegistry::class), new NextPosition()),
                     ),
                     $this->createStub(EntityManagerInterface::class),
+                    $this->exemptionWrites(),
                 ),
+                $this->exemptionWrites(),
             ),
             new RestoredEntryStateFactory(new MockClock('2026-08-01 00:00:00', 'UTC')),
             new EntryCategoryWriter(

@@ -9,6 +9,8 @@ use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
+use App\Service\Foundation\UserChanges\UserChanges;
 use App\Service\Library\Reading\SearchMarkReadService;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostCopies;
@@ -189,6 +191,27 @@ final class SearchMarkReadServiceTest extends DbTestCase
         $this->requireService()->mark($this->user, 'post', new \DateTimeImmutable('2026-11-15T00:00:00Z'));
 
         self::assertTrue($this->stateOf($lateCopy)?->isHidden());
+    }
+
+    public function testMarkingTheSearchRecordsTheMarkedEntries(): void
+    {
+        $first = $this->entry('rec-a', 'Klima recorded one');
+        $second = $this->entry('rec-b', 'Klima recorded two');
+        $this->entry('rec-c', 'Cooking tips');
+
+        $this->requireService()->mark($this->user, 'klima', new \DateTimeImmutable('2100-01-01'));
+
+        $firstId = $first->requireId();
+        $secondId = $second->requireId();
+        self::assertEquals(
+            [
+                $firstId => new RecordedEntryStateModel($firstId, true, null),
+                $secondId => new RecordedEntryStateModel($secondId, true, null),
+            ],
+            $this->requireFromContainer(UserChanges::class)
+                ->findSince($this->user->requireId(), 0)
+                ->collectEntryStates(),
+        );
     }
 
     private function requireService(): SearchMarkReadService

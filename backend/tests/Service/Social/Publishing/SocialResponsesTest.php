@@ -50,6 +50,7 @@ use App\Tests\Support\FailingEntryShareStore;
 use App\Tests\Support\FakeCommentsSource;
 use App\Tests\Support\FakeComposerDefaults;
 use App\Tests\Support\FakeMastodonNetwork;
+use App\Tests\Support\ListCache\ReadsListCacheServices;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
@@ -64,6 +65,7 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 final class SocialResponsesTest extends DbTestCase
 {
     use AssertsRefusal;
+    use ReadsListCacheServices;
     use SeedsUsers;
 
     private const string FEED_URL = 'https://mastodon.social/@Gargron.rss';
@@ -571,6 +573,7 @@ final class SocialResponsesTest extends DbTestCase
                 new FailingEntryShareStore(),
                 new MockClock('2026-11-01 12:00:00'),
                 $this->sharingSettings(),
+                $this->exemptionWrites(),
             ),
             new NullLogger(),
         );

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Social\MarkNotificationsSeenRequest;
 use App\Dto\Social\RefreshNotificationsRequest;
 use App\Entity\User;
 use App\Enum\SocialNetwork;
 use App\Http\SocialNotificationsJson;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Notification\NotificationList;
 use App\Service\Social\Notification\NotificationRefresh;
 use App\Service\Social\Notification\NotificationSeenMarker;
@@ -46,6 +48,7 @@ final readonly class SocialNotificationController
         return new JsonResponse(SocialNotificationsJson::page($this->notificationList->page($user, $network, $cursor)));
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/refresh', name: 'api_me_notifications_refresh', methods: ['POST'])]
     public function refresh(
         #[MapRequestPayload] RefreshNotificationsRequest $request,
@@ -58,6 +61,7 @@ final readonly class SocialNotificationController
         return new Response(status: Response::HTTP_NO_CONTENT);
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::None)]
     #[Route('/seen', name: 'api_me_notifications_seen', methods: ['POST'])]
     public function seen(
         #[MapRequestPayload] MarkNotificationsSeenRequest $request,

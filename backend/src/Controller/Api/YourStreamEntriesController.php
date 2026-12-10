@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Entry\EntryPageParameters;
 use App\Dto\Entry\MarkYourStreamReadRequest;
 use App\Entity\User;
@@ -12,6 +13,7 @@ use App\Http\ListSourceHeaders;
 use App\Repository\EntryListSort;
 use App\Repository\YourStreamEntryRepository;
 use App\Service\Library\EntryList\EntryListRowEnricher;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Reading\YourStreamMarkReadService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,6 +50,7 @@ final readonly class YourStreamEntriesController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::RecordedByService)]
     #[Route('/mark-read', name: 'api_entries_your_stream_mark_read', methods: ['POST'])]
     public function markRead(
         #[CurrentUser] User $user,

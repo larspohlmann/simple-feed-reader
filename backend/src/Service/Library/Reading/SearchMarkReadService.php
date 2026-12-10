@@ -22,7 +22,7 @@ final readonly class SearchMarkReadService
     {
         $userId = $user->requireId();
 
-        $this->readMarker->markEntriesRead($userId, $this->entries->unreadMatchingEntryIdsForUser(
+        $this->readMarker->markListedEntriesRead($userId, $this->entries->unreadMatchingEntryIdsForUser(
             new EntrySearchQuery($userId, SearchTermsModel::fromInput($rawQuery)),
             $until,
         ));

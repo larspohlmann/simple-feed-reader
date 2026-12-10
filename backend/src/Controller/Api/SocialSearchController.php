@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Dto\Social\SocialSearchQueryRequest;
 use App\Entity\User;
 use App\Http\SocialSearchPreviewJson;
 use App\Http\SubscriptionJson;
 use App\Repository\SubscriptionRepository;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Social\Social\SearchFeedEditor;
 use App\Service\Social\Social\SocialAccountForUser;
 use App\Service\Social\Social\SocialSearch\SocialSearchInterface;
@@ -56,6 +58,7 @@ final readonly class SocialSearchController
         );
     }
 
+    #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]
     #[Route(
         '/api/subscriptions/{id}/search-query',
         name: 'api_subscriptions_search_query',

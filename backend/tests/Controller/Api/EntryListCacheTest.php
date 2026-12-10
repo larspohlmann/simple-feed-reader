@@ -21,7 +21,6 @@ use App\Service\Library\ListCache\ListCacheKeys;
 use App\Service\Library\ListCache\Model\ListViewModel;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
 use App\Tests\Support\ApiTestCase;
-use App\Tests\Support\ListCache\CountingEntryListPages;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
 use App\Tests\Support\PointsRedisAtAClosedPort;
@@ -171,7 +170,7 @@ final class EntryListCacheTest extends ApiTestCase
         self::assertStringContainsString('"id":' . $this->taggedEntryId . ',', $pages['view=all&order=desc']);
     }
 
-    public function testMarkUnreadEvictsUnreadPages(): void
+    public function testMarkUnreadServesEveryListFromTheCache(): void
     {
         $client = self::createClient();
         $user = $this->signIn($client, 'mark-unread-cache@example.com');
@@ -181,12 +180,7 @@ final class EntryListCacheTest extends ApiTestCase
 
         $this->patchState($client, $this->taggedEntryId, ['isHidden' => false]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, [
-            'view=unread&order=desc' => 1,
-            'view=unread&order=asc' => 1,
-            'view=all&order=desc' => 0,
-            'view=all&order=asc' => 0,
-        ]);
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
     public function testOpenMarksViewed(): void
@@ -209,16 +203,16 @@ final class EntryListCacheTest extends ApiTestCase
         $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
-    public function testStarEvicts(): void
+    public function testStarringAnUnmutedEntryKeepsEveryPage(): void
     {
         [$client, $user] = $this->warmMainLists('star-cache@example.com');
 
         $this->patchState($client, $this->taggedEntryId, ['isFavorite' => true]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
-    public function testMarkAllReadEvicts(): void
+    public function testMarkAllReadRebuildsEveryListAfterTheResponse(): void
     {
         [$client, $user] = $this->warmMainLists('mark-all-cache@example.com');
 
@@ -227,29 +221,29 @@ final class EntryListCacheTest extends ApiTestCase
             'until' => '2026-12-01T00:00:00Z',
         ]);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
-    public function testMuteTermEvicts(): void
+    public function testMuteTermRebuildsEveryListAfterTheResponse(): void
     {
         [$client, $user] = $this->warmMainLists('mute-cache@example.com');
 
         $this->sendJson($client, 'POST', '/api/me/muted-terms', ['kind' => 'words', 'term' => 'tagged']);
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
-    public function testUnsubscribeEvicts(): void
+    public function testUnsubscribeRebuildsEveryListAfterTheResponse(): void
     {
         [$client, $user] = $this->warmMainLists('unsubscribe-cache@example.com');
 
         $client->request('DELETE', '/api/subscriptions/' . $this->subscriptionId);
         self::assertResponseIsSuccessful();
 
-        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
     }
 
-    public function testSubscriptionRenameEvicts(): void
+    public function testSubscriptionRenameRebuildsEveryListAfterTheResponse(): void
     {
         [$client, $user] = $this->warmMainLists('rename-cache@example.com');
 
@@ -257,7 +251,7 @@ final class EntryListCacheTest extends ApiTestCase
             'customTitle' => 'Renamed feed',
         ]);
 
-        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(1));
+        $pages = $this->assertRefetchedPagesMatchDb($client, $user, self::expectBuildsOnEveryList(0));
         self::assertStringContainsString('Renamed feed', $pages['view=all&order=desc']);
     }
 
@@ -376,14 +370,6 @@ final class EntryListCacheTest extends ApiTestCase
             content: json_encode($body, JSON_THROW_ON_ERROR),
         );
         self::assertResponseIsSuccessful();
-    }
-
-    private function countingBuilds(): CountingEntryListPages
-    {
-        $builds = self::getContainer()->get(CountingEntryListPages::class);
-        self::assertInstanceOf(CountingEntryListPages::class, $builds);
-
-        return $builds;
     }
 
     private function fetchList(KernelBrowser $client, string $url): string

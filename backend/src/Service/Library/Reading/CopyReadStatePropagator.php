@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Enum\CopyReadChange;
 use App\Repository\EntryReadMarkRepository;
 use App\Repository\ReadMarking;
+use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Library\Reading\Model\EntryStateChangeModel;
 use Psr\Clock\ClockInterface;
 
@@ -24,26 +25,33 @@ final readonly class CopyReadStatePropagator
     ) {
     }
 
-    public function spreadChange(int $userId, Entry $entry, EntryStateChangeModel $change): void
+    /** @return list<RecordedEntryStateModel> the copies the change altered, as their states now read */
+    public function spreadChange(int $userId, Entry $entry, EntryStateChangeModel $change): array
     {
         $marking = new ReadMarking($userId, $this->clock->now());
+        $states = [];
         foreach (self::collectCopyChanges($change) as $copyChange) {
-            if (null !== $entry->getCanonicalItemId()) {
-                $this->readMarks->spreadToItemCopies($copyChange, $marking, [$entry->requireId()]);
-            } elseif (null !== $entry->getLocation()->getUrlHash()) {
-                $this->readMarks->spreadToAddressCopies($copyChange, $marking, [$entry->requireId()]);
-            }
+            $copyIds = $this->spreadToCopies($copyChange, $marking, $entry);
+            array_push($states, ...self::buildRecordedStates($copyChange, $copyIds));
         }
+
+        return $states;
     }
 
-    /** @param list<int> $entryIds one batch */
-    public function spreadRead(int $userId, array $entryIds): void
+    /**
+     * @param list<int> $entryIds one batch
+     *
+     * @return list<RecordedEntryStateModel> the copies the read altered, as their states now read
+     */
+    public function spreadRead(int $userId, array $entryIds): array
     {
-        $this->readMarks->spreadToItemCopies(
+        $copyIds = $this->readMarks->spreadToItemCopies(
             CopyReadChange::Read,
             new ReadMarking($userId, $this->clock->now()),
             $entryIds,
         );
+
+        return self::buildRecordedStates(CopyReadChange::Read, $copyIds);
     }
 
     /** @param list<int> $feedIds */
@@ -67,6 +75,36 @@ final readonly class CopyReadStatePropagator
         }
 
         return $this->readMarks->inheritReadFromItemCopies($linkedIds, $this->clock->now());
+    }
+
+    /** @return list<int> the copies the change altered */
+    private function spreadToCopies(CopyReadChange $copyChange, ReadMarking $marking, Entry $entry): array
+    {
+        if (null !== $entry->getCanonicalItemId()) {
+            return $this->readMarks->spreadToItemCopies($copyChange, $marking, [$entry->requireId()]);
+        }
+        if (null !== $entry->getLocation()->getUrlHash()) {
+            return $this->readMarks->spreadToAddressCopies($copyChange, $marking, [$entry->requireId()]);
+        }
+
+        return [];
+    }
+
+    /**
+     * @param list<int> $copyIds
+     *
+     * @return list<RecordedEntryStateModel>
+     */
+    private static function buildRecordedStates(CopyReadChange $change, array $copyIds): array
+    {
+        return array_map(
+            static fn (int $copyId): RecordedEntryStateModel => new RecordedEntryStateModel(
+                $copyId,
+                $change->hiddenAfter(),
+                $change->viewedAfter(),
+            ),
+            $copyIds,
+        );
     }
 
     /** @return list<CopyReadChange> */

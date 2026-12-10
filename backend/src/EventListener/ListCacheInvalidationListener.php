@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 namespace App\EventListener;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Service\Foundation\Process\EarlyResponse\EarlyResponseInterface;
+use App\Service\Foundation\Process\ShutdownHooks\ShutdownHooksInterface;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
+use App\Service\Library\ListCache\DeclaredWrites;
+use App\Service\Library\ListCache\ListCachePool;
+use App\Service\Library\ListCache\ListPageRebuilder;
+use App\Service\Library\ListCache\Model\AfterResponseRebuild;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\ListCache\ReaderWrites;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\Exception\JsonException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
@@ -21,17 +29,6 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 
 final readonly class ListCacheInvalidationListener
 {
-    public const array NEUTRAL_ROUTES = [
-        // Answers the per-user state of listed rows; it writes nothing.
-        'api_entries_states',
-        // Records a browser error report in the log; no list row reads it.
-        'api_client_errors',
-        // Writes shared content, not the caller's state; the content-change flag rebuilds the page within a minute.
-        'api_entries_complete',
-        // The account is gone; ListCacheAccountRemovalListener forgets the reader when the entity is removed.
-        'api_me_delete',
-    ];
-
     public const string WRITING_USER_ID = '_list_cache_writing_user_id';
 
     private const string REBUILD_AFTER_RESPONSE = '_list_cache_rebuild_after_response';
@@ -39,20 +36,26 @@ final readonly class ListCacheInvalidationListener
     /** A reader's opened views take longer to rebuild than PHP's 30 s request limit allows on a large install (#2803). */
     private const int REBUILD_SECONDS = 300;
 
-    private const array READ_STATE_FIELDS = ['isHidden', 'isViewed'];
-
     public function __construct(
         private ReaderWrites $readerWrites,
+        private DeclaredWrites $declaredWrites,
+        private ListPageRebuilder $rebuilder,
+        private ListCachePool $pool,
         private TokenStorageInterface $tokens,
         private EarlyResponseInterface $earlyResponse,
+        private ShutdownHooksInterface $shutdownHooks,
     ) {
     }
 
     #[AsEventListener(event: KernelEvents::REQUEST)]
     public function onRequest(RequestEvent $event): void
     {
+        if (!$event->isMainRequest()) {
+            return;
+        }
+        $this->declaredWrites->reset();
         $request = $event->getRequest();
-        if (!$event->isMainRequest() || !self::isApiWrite($request)) {
+        if (!self::isApiWrite($request)) {
             return;
         }
 
@@ -63,36 +66,48 @@ final readonly class ListCacheInvalidationListener
         }
     }
 
+    #[AsEventListener(event: KernelEvents::CONTROLLER)]
+    public function onController(ControllerEvent $event): void
+    {
+        if (!$event->isMainRequest() || !\is_int($event->getRequest()->attributes->get(self::WRITING_USER_ID))) {
+            return;
+        }
+        $declaration = $event->getAttributes(ListCacheEffect::class)[0] ?? null;
+        if (!$declaration instanceof ListCacheEffect) {
+            return;
+        }
+        $this->declaredWrites->recordDeclaredEffect($declaration->effect);
+        if ($declaration->effect->isRecordedForTheCaller() && $this->pool->isAvailable()) {
+            $this->shutdownHooks->registerHook($this->readerWrites->settleUndecidedWrites(...));
+        }
+    }
+
     #[AsEventListener(event: KernelEvents::RESPONSE)]
     public function onResponse(ResponseEvent $event): void
     {
-        $request = $event->getRequest();
-        $userId = $request->attributes->get(self::WRITING_USER_ID);
-        $route = $request->attributes->getString('_route');
-        $isHandled = $event->isMainRequest()
-            && $event->getResponse()->isSuccessful()
-            && \is_int($userId)
-            && !\in_array($route, self::NEUTRAL_ROUTES, true);
-        if (!$isHandled) {
+        $userId = $event->getRequest()->attributes->get(self::WRITING_USER_ID);
+        if (!$event->isMainRequest() || !\is_int($userId)) {
             return;
         }
-
-        match ($route) {
-            'api_refresh' => $this->settleRefreshSlice($userId, $request, $event->getResponse()),
-            default => $this->recordOwnWrite($userId, $route, $event),
-        };
+        $this->recordWrite($userId, $event);
+        $this->declaredWrites->markDecided();
     }
 
-    // Runs once PHP-FPM has sent the response, so the refresh answers at once and the rebuild has its own time limit.
+    // Runs once PHP-FPM has sent the response, so the write answers at once and the rebuild has its own time limit.
     #[AsEventListener(event: KernelEvents::TERMINATE)]
     public function onTerminate(TerminateEvent $event): void
     {
-        $userId = $event->getRequest()->attributes->get(self::REBUILD_AFTER_RESPONSE);
-        if (!\is_int($userId)) {
+        $attributes = $event->getRequest()->attributes;
+        $rebuild = $attributes->get(self::REBUILD_AFTER_RESPONSE);
+        $userId = $attributes->get(self::WRITING_USER_ID);
+        if (!$rebuild instanceof AfterResponseRebuild || !\is_int($userId)) {
             return;
         }
         self::extendTimeLimit();
-        $this->readerWrites->rebuildUser($userId);
+        match ($rebuild) {
+            AfterResponseRebuild::AllViews => $this->rebuilder->rebuildUser($userId),
+            AfterResponseRebuild::StaleViews => $this->rebuilder->rebuildStaleViews($userId),
+        };
     }
 
     // Never sets a limit where none applies, as in the CLI: set_time_limit() would impose one on the whole process.
@@ -103,27 +118,65 @@ final readonly class ListCacheInvalidationListener
         }
     }
 
+    private function recordWrite(int $userId, ResponseEvent $event): void
+    {
+        // A failed write may leave the connection broken, so its rebuild waits for the worker or cron.
+        if (!$event->getResponse()->isSuccessful()) {
+            $this->recordFailedWrite($userId);
+
+            return;
+        }
+        $this->recordSuccessfulWrite($userId, $event);
+        $this->scheduleStaleViewsRebuild($event->getRequest());
+    }
+
+    private function recordSuccessfulWrite(int $userId, ResponseEvent $event): void
+    {
+        $request = $event->getRequest();
+        match ($this->declaredWrites->readDeclaredEffect()) {
+            ListCacheWriteEffect::None, ListCacheWriteEffect::RecordedByService => null,
+            ListCacheWriteEffect::ReadState => $this->recordBatchMarkRead($userId, $request),
+            ListCacheWriteEffect::Refresh => $this->settleRefreshSlice($userId, $request, $event->getResponse()),
+            ListCacheWriteEffect::ReaderWide,
+            ListCacheWriteEffect::Undeclared => $this->readerWrites->recordReaderWide($userId),
+        };
+    }
+
+    private function scheduleStaleViewsRebuild(Request $request): void
+    {
+        if (
+            $this->declaredWrites->hasStaleViews()
+            && !$request->attributes->has(self::REBUILD_AFTER_RESPONSE)
+            && $this->earlyResponse->allowsWorkAfterResponse()
+        ) {
+            $request->attributes->set(self::REBUILD_AFTER_RESPONSE, AfterResponseRebuild::StaleViews);
+        }
+    }
+
     /** A slice that leaves feeds due changes nothing on screen yet; the one that completes the run warms the pages. */
     private function settleRefreshSlice(int $userId, Request $request, Response $response): void
     {
         $isCompleted = (self::parseResponseBody($response)['status'] ?? null) === RefreshReportModel::STATUS_COMPLETED;
         if ($isCompleted && $this->earlyResponse->allowsWorkAfterResponse()) {
-            $request->attributes->set(self::REBUILD_AFTER_RESPONSE, $userId);
+            $request->attributes->set(self::REBUILD_AFTER_RESPONSE, AfterResponseRebuild::AllViews);
 
             return;
         }
         $this->readerWrites->deferRebuild($userId);
     }
 
-    private function recordOwnWrite(int $userId, string $route, ResponseEvent $event): void
+    private function recordFailedWrite(int $userId): void
     {
-        $states = match ($route) {
-            'api_entries_state' => self::parseEntryState($event->getRequest(), $event->getResponse()),
-            'api_entries_mark_read_batch' => self::parseBatchMarkRead($event->getRequest()),
-            default => null,
-        };
+        if ($this->declaredWrites->hasReaderTableWrite()) {
+            $this->readerWrites->recordReaderWide($userId);
+        }
+    }
+
+    private function recordBatchMarkRead(int $userId, Request $request): void
+    {
+        $states = self::parseBatchMarkRead($request);
         if ($states === null) {
-            $this->readerWrites->recordOtherWrite($userId);
+            $this->readerWrites->recordReaderWide($userId);
 
             return;
         }
@@ -135,28 +188,6 @@ final readonly class ListCacheInvalidationListener
     {
         return !$request->isMethodSafe()
             && str_starts_with($request->getPathInfo(), '/api/');
-    }
-
-    /**
-     * @return list<RecordedEntryStateModel>|null null when the change reaches beyond read state, or a body is not one
-     */
-    private static function parseEntryState(Request $request, Response $response): ?array
-    {
-        $change = self::parseRequestBody($request);
-        $answer = self::parseResponseBody($response);
-        $state = $answer['state'] ?? null;
-        if ($change === null || !\is_array($state) || self::changesMoreThanReadState($change)) {
-            return null;
-        }
-
-        $isReadStateAnswer = \is_int($state['entryId'] ?? null)
-            && \is_bool($state['isHidden'] ?? null)
-            && \is_bool($state['isViewed'] ?? null)
-            && ($state['isDeleted'] ?? null) === false;
-
-        return $isReadStateAnswer
-            ? [new RecordedEntryStateModel($state['entryId'], $state['isHidden'], $state['isViewed'])]
-            : null;
     }
 
     /**
@@ -174,22 +205,10 @@ final readonly class ListCacheInvalidationListener
             if (!\is_int($id)) {
                 return null;
             }
-            $states[] = new RecordedEntryStateModel($id, true, null);
+            $states[] = RecordedEntryStateModel::fromReadEntry($id);
         }
 
         return $states;
-    }
-
-    /**
-     * @param array<mixed> $change
-     */
-    private static function changesMoreThanReadState(array $change): bool
-    {
-        return array_any(
-            $change,
-            static fn (mixed $value, int|string $field): bool => $value !== null
-                && !\in_array($field, self::READ_STATE_FIELDS, true),
-        );
     }
 
     /**

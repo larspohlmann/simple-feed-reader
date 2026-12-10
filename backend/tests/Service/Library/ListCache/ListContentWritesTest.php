@@ -9,6 +9,7 @@ use App\Entity\DiscussionVote;
 use App\Entity\Entry;
 use App\Entity\EntryCategory;
 use App\Entity\EntryOrigin;
+use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
@@ -35,6 +36,7 @@ use App\Repository\EntryQuery;
 use App\Repository\NetworkScope;
 use App\Service\Library\ListCache\ListCacheMarks;
 use App\Service\Library\ListCache\ListContentWrites;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Tests\DbTestCase;
 use App\Tests\Support\CanonicalItems;
@@ -175,6 +177,112 @@ final class ListContentWritesTest extends DbTestCase
             'UPDATE feed SET title = ? WHERE id = ?',
             ['Renamed', $feed->requireId()],
         );
+
+        self::assertNotNull($marks->findUnseenContentToken());
+    }
+
+    public function testEveryWatchedTableIsSharedOrPerReaderNotBoth(): void
+    {
+        self::assertSame([], array_intersect(ListContentWrites::SHARED_TABLES, ListContentWrites::READER_TABLES));
+        self::assertCount(22, array_unique(ListContentWrites::WATCHED_TABLES));
+    }
+
+    /** @return iterable<string, array{ListCacheWriteEffect}> */
+    public static function effectsRecordedForTheCaller(): iterable
+    {
+        yield 'read state' => [ListCacheWriteEffect::ReadState];
+        yield 'recorded by service' => [ListCacheWriteEffect::RecordedByService];
+        yield 'reader wide' => [ListCacheWriteEffect::ReaderWide];
+    }
+
+    #[DataProvider('effectsRecordedForTheCaller')]
+    public function testAReaderTableWrittenInsideADeclaredRequestLeavesTheTokenAlone(ListCacheWriteEffect $effect): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect($effect);
+
+        $this->contentWrites()->recordWrites(['entry_label']);
+
+        self::assertNull($marks->findUnseenContentToken());
+        self::assertTrue($this->declaredWrites()->hasReaderTableWrite());
+    }
+
+    public function testAReaderTableWrittenOutsideADeclaredRequestSetsTheToken(): void
+    {
+        $marks = $this->requireMarks();
+        $user = $this->user('undeclared-reader-write@example.com');
+        $entry = $this->subscribedEntry($user, 'https://f.test/undeclared', 'undeclared');
+        $this->entityManager->persist(new EntryState($user, $entry));
+        $this->entityManager->flush();
+        $marks->recordContentSeen((string) $marks->findUnseenContentToken());
+
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE entry_state SET is_hidden = ? WHERE user_id = ?',
+            [1, $user->requireId()],
+        );
+
+        self::assertNotNull($marks->findUnseenContentToken());
+        self::assertFalse($this->declaredWrites()->hasReaderTableWrite());
+    }
+
+    public function testAReaderTableWrittenInsideARequestDeclaringNoEffectSetsTheToken(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::None);
+
+        $this->contentWrites()->recordWrites(['subscription']);
+
+        self::assertNotNull($marks->findUnseenContentToken());
+        self::assertFalse($this->declaredWrites()->hasReaderTableWrite());
+    }
+
+    public function testAReaderTableWrittenInsideARefreshSetsTheToken(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::Refresh);
+
+        $this->contentWrites()->recordWrites(['muted_entry']);
+
+        self::assertNotNull($marks->findUnseenContentToken());
+        self::assertFalse($this->declaredWrites()->hasReaderTableWrite());
+    }
+
+    public function testASharedTableWrittenInsideADeclaredRequestSetsTheToken(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
+
+        $this->contentWrites()->recordWrites(['entry_state', 'entry']);
+
+        self::assertNotNull($marks->findUnseenContentToken());
+    }
+
+    public function testACanonicalItemWriteInsideARecordedByServiceRequestLeavesTheTokenAlone(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
+
+        $this->contentWrites()->recordWrites(['canonical_item', 'discussion_vote']);
+
+        self::assertNull($marks->findUnseenContentToken());
+    }
+
+    public function testACanonicalItemWriteInsideAReaderWideRequestSetsTheToken(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReaderWide);
+
+        $this->contentWrites()->recordWrites(['canonical_item']);
+
+        self::assertNotNull($marks->findUnseenContentToken());
+    }
+
+    public function testACanonicalItemWriteInsideARefreshSetsTheToken(): void
+    {
+        $marks = $this->requireMarks();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::Refresh);
+
+        $this->contentWrites()->recordWrites(['canonical_item']);
 
         self::assertNotNull($marks->findUnseenContentToken());
     }

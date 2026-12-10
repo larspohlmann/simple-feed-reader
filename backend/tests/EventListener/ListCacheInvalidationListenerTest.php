@@ -4,42 +4,40 @@ declare(strict_types=1);
 
 namespace App\Tests\EventListener;
 
+use App\Controller\Attribute\ListCacheEffect;
 use App\Entity\User;
 use App\Enum\ListCacheStore;
 use App\Enum\UserChangeKind;
 use App\EventListener\ListCacheInvalidationListener;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Foundation\UserChanges\Model\UserChangeModel;
+use App\Service\Library\ListCache\ListContentWrites;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\RecordingShutdownHooks;
+use App\Tests\Support\SettingsRequests;
 use App\Tests\Support\StubEarlyResponse;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
-use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 
 final class ListCacheInvalidationListenerTest extends ApiTestCase
 {
     use SwitchesListCache;
 
     private const string UNREAD_PAGE = 'v=unread;s=;t=;g=;n=|desc';
-
-    public function testEveryNeutralRouteExists(): void
-    {
-        $router = self::getContainer()->get(RouterInterface::class);
-        self::assertInstanceOf(RouterInterface::class, $router);
-
-        foreach (ListCacheInvalidationListener::NEUTRAL_ROUTES as $route) {
-            self::assertNotNull($router->getRouteCollection()->get($route), $route);
-        }
-    }
 
     public function testGetAndFailedRequestsDoNothing(): void
     {
@@ -82,16 +80,237 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertSame([], $this->marks()->takeDirtyUsers());
     }
 
-    public function testAnyOtherWriteRecordsOneUnclassifiedChangeAndMarksTheReaderDirty(): void
+    public function testAReaderWideWriteRecordsOneReaderWideChangeAndMarksTheReaderDirty(): void
     {
-        [$client, $user, $entryId] = $this->warmUnreadPage();
+        [$client, $user, , , $subscriptionId] = $this->warmUnreadPage();
         $this->marks()->takeDirtyUsers();
 
-        $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isFavorite' => true]);
+        $this->renameSubscription($client, $subscriptionId);
 
         self::assertResponseIsSuccessful();
-        self::assertSame([UserChangeKind::Unclassified], self::collectKinds($this->findChanges($user)));
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
         self::assertSame([$user->requireId()], $this->marks()->takeDirtyUsers());
+    }
+
+    public function testANoneWriteRecordsNothing(): void
+    {
+        [$client] = $this->warmUnreadPage();
+        $admin = $this->admin();
+        $this->authenticate($client, $admin);
+        $client->request('GET', '/api/entries?view=unread&limit=100');
+        self::assertResponseIsSuccessful();
+
+        $this->sendJson($client, 'PUT', '/api/admin/settings', (array) SettingsRequests::instance(
+            listCacheStore: ListCacheStore::Filesystem->value,
+        ));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([], $this->findChanges($admin));
+    }
+
+    public function testAnUndeclaredWriteRecordsReaderWide(): void
+    {
+        $user = $this->bootWithReader();
+        $request = self::buildRequest('POST', '{}');
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
+
+        $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
+
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
+    }
+
+    public function testTheControllerDeclarationDecidesWhatTheResponseRecords(): void
+    {
+        $user = $this->bootWithReader();
+        $request = $this->startWrite($user, 'POST');
+
+        $this->listener()->onController(self::buildControllerEvent($request, HttpKernelInterface::MAIN_REQUEST));
+        $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
+
+        self::assertSame([], $this->findChanges($user));
+    }
+
+    public function testASubRequestControllerDeclaresNothing(): void
+    {
+        $user = $this->bootWithReader();
+        $request = $this->startWrite($user, 'POST');
+
+        $this->listener()->onController(self::buildControllerEvent($request, HttpKernelInterface::SUB_REQUEST));
+
+        self::assertSame(ListCacheWriteEffect::Undeclared, $this->declaredWrites()->readDeclaredEffect());
+    }
+
+    public function testAReadDeclaresNothing(): void
+    {
+        $user = $this->bootWithReader();
+        $this->tokenStorage()->setToken(new UsernamePasswordToken($user, 'api', $user->getRoles()));
+        $request = self::buildRequest('GET', '');
+        $this->listener()->onRequest(
+            new RequestEvent(self::requireKernel(), $request, HttpKernelInterface::MAIN_REQUEST),
+        );
+
+        $this->listener()->onController(self::buildControllerEvent($request, HttpKernelInterface::MAIN_REQUEST));
+
+        self::assertFalse($request->attributes->has(ListCacheInvalidationListener::WRITING_USER_ID));
+        self::assertSame(ListCacheWriteEffect::Undeclared, $this->declaredWrites()->readDeclaredEffect());
+    }
+
+    public function testAWriteRecordedForTheCallerArmsTheShutdownSafetyNetOnce(): void
+    {
+        $user = $this->bootWithReader();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $request = $this->startWrite($user, 'POST');
+
+        $this->listener()->onController(self::buildReadStateControllerEvent($request));
+        $this->contentWrites()->recordWrites(['entry_state']);
+        $this->contentWrites()->recordWrites(['entry_label']);
+        $this->shutdownHooks()->runHooks();
+
+        self::assertCount(1, $this->shutdownHooks()->hooks);
+        self::assertNotNull($this->marks()->findUnseenContentToken());
+    }
+
+    public function testTheShutdownSafetyNetDoesNothingOnceTheResponseRecordedTheWrite(): void
+    {
+        $user = $this->bootWithReader();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $request = $this->startWrite($user, 'POST');
+        $this->listener()->onController(self::buildReadStateControllerEvent($request));
+        $this->contentWrites()->recordWrites(['entry_state']);
+
+        $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
+        $this->shutdownHooks()->runHooks();
+
+        self::assertNull($this->marks()->findUnseenContentToken());
+    }
+
+    public function testAWriteThatRecordsNothingForTheCallerArmsNoShutdownSafetyNet(): void
+    {
+        $user = $this->bootWithReader();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $request = $this->startWrite($user, 'POST');
+
+        $this->listener()->onController(self::buildControllerEvent($request, HttpKernelInterface::MAIN_REQUEST));
+
+        self::assertSame([], $this->shutdownHooks()->hooks);
+    }
+
+    public function testWithTheListCacheOffNoShutdownSafetyNetIsArmed(): void
+    {
+        $user = $this->bootWithReader();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Off);
+        $request = $this->startWrite($user, 'POST');
+
+        $this->listener()->onController(self::buildReadStateControllerEvent($request));
+
+        self::assertSame([], $this->shutdownHooks()->hooks);
+    }
+
+    public function testARecordingThatFailsLeavesTheWriteUndecidedForTheShutdownSafetyNet(): void
+    {
+        $user = $this->bootWithReader();
+        $request = self::buildRequest('POST', '{"ids":[5]}');
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId() + 1000);
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+        $isRejected = false;
+
+        try {
+            $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
+        } catch (ForeignKeyConstraintViolationException) {
+            $isRejected = true;
+        }
+
+        self::assertTrue($isRejected);
+        self::assertSame(ListCacheWriteEffect::ReadState, $this->declaredWrites()->readDeclaredEffect());
+    }
+
+    public function testAnAnonymousControllerDeclaresNothing(): void
+    {
+        self::bootKernel();
+        $request = self::buildRequest('POST', '{}');
+
+        $this->listener()->onController(self::buildControllerEvent($request, HttpKernelInterface::MAIN_REQUEST));
+
+        self::assertSame(ListCacheWriteEffect::Undeclared, $this->declaredWrites()->readDeclaredEffect());
+    }
+
+    public function testANewRequestForgetsTheEarlierDeclaration(): void
+    {
+        self::bootKernel();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::None);
+
+        $this->listener()->onRequest(new RequestEvent(
+            self::requireKernel(),
+            self::buildRequest('GET', ''),
+            HttpKernelInterface::MAIN_REQUEST,
+        ));
+
+        self::assertSame(ListCacheWriteEffect::Undeclared, $this->declaredWrites()->readDeclaredEffect());
+    }
+
+    public function testASubRequestKeepsTheMainRequestsDeclaration(): void
+    {
+        self::bootKernel();
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::None);
+
+        $this->listener()->onRequest(new RequestEvent(
+            self::requireKernel(),
+            self::buildRequest('GET', ''),
+            HttpKernelInterface::SUB_REQUEST,
+        ));
+
+        self::assertSame(ListCacheWriteEffect::None, $this->declaredWrites()->readDeclaredEffect());
+    }
+
+    public function testTheResponseForgetsTheDeclarationOnceItHasDecided(): void
+    {
+        $user = $this->bootWithReader();
+        $request = $this->startWrite($user, 'POST');
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::None);
+
+        $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
+
+        self::assertSame(ListCacheWriteEffect::Undeclared, $this->declaredWrites()->readDeclaredEffect());
+    }
+
+    public function testARejectedWriteForgetsTheDeclarationToo(): void
+    {
+        $user = $this->bootWithReader();
+        $request = $this->startWrite($user, 'POST');
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+
+        $this->listener()->onResponse(
+            self::buildFailedResponseEvent($request, Response::HTTP_UNPROCESSABLE_ENTITY),
+        );
+
+        self::assertSame(ListCacheWriteEffect::Undeclared, $this->declaredWrites()->readDeclaredEffect());
+    }
+
+    public function testAFailedDeclaredWriteAfterAReaderTableWriteRecordsReaderWide(): void
+    {
+        $user = $this->bootWithReader();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $request = $this->startWrite($user, 'POST');
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
+        $this->contentWrites()->recordWrites(['entry_state']);
+
+        $this->listener()->onResponse(self::buildFailedResponseEvent($request, Response::HTTP_INTERNAL_SERVER_ERROR));
+
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
+        self::assertNull($this->marks()->findUnseenContentToken());
+    }
+
+    public function testAFailedDeclaredWriteWithoutAReaderTableWriteRecordsNothing(): void
+    {
+        $user = $this->bootWithReader();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $request = $this->startWrite($user, 'POST');
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
+
+        $this->listener()->onResponse(self::buildFailedResponseEvent($request, Response::HTTP_INTERNAL_SERVER_ERROR));
+
+        self::assertSame([], $this->findChanges($user));
+        self::assertNull($this->marks()->findUnseenContentToken());
     }
 
     public function testDeletingTheirAccountForgetsTheReadersOpens(): void
@@ -107,7 +326,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNotContains($userId, $this->opens()->findUsersWithOpens());
     }
 
-    public function testAnAdminDeletingAReaderForgetsTheirOpensAndRecordsTheAdminsWrite(): void
+    public function testAnAdminDeletingAReaderForgetsTheirOpensAndRecordsNothingForTheAdmin(): void
     {
         [$client, $reader] = $this->warmUnreadPage();
         $readerId = $reader->requireId();
@@ -120,21 +339,21 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertNull($this->store()->findPage($readerId, self::UNREAD_PAGE));
         self::assertSame([], $this->opens()->findOpenedViewKeys($readerId));
         self::assertNotContains($readerId, $this->opens()->findUsersWithOpens());
-        self::assertSame([UserChangeKind::Unclassified], self::collectKinds($this->findChanges($admin)));
+        self::assertSame([], $this->findChanges($admin));
     }
 
     public function testOffStillRecordsChanges(): void
     {
-        [$client, $user, $entryId] = $this->warmUnreadPage();
+        [$client, $user, $entryId, , $subscriptionId] = $this->warmUnreadPage();
         self::storeListCacheStore(ListCacheStore::Off);
 
         $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isHidden' => true]);
         self::assertResponseIsSuccessful();
-        $this->sendJson($client, 'PATCH', '/api/entries/' . $entryId . '/state', ['isFavorite' => true]);
+        $this->renameSubscription($client, $subscriptionId);
         self::assertResponseIsSuccessful();
 
         self::assertSame(
-            [UserChangeKind::EntryState, UserChangeKind::Unclassified],
+            [UserChangeKind::EntryState, UserChangeKind::ReaderWide],
             self::collectKinds($this->findChanges($user)),
         );
     }
@@ -142,7 +361,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     public function testAnAnonymousWriteChangesNoPage(): void
     {
         self::bootKernel();
-        $request = self::buildRequest('POST', 'api_entries_mark_read_batch', '{"ids":[5]}');
+        $request = self::buildRequest('POST', '{"ids":[5]}');
 
         $this->listener()->onRequest(
             new RequestEvent(self::requireKernel(), $request, HttpKernelInterface::MAIN_REQUEST),
@@ -155,25 +374,27 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     public function testASubRequestChangesNoPage(): void
     {
         $user = $this->bootWithReader();
-        $request = self::buildRequest('PATCH', 'api_entries_state', '{"isHidden":true}');
+        $request = self::buildRequest('POST', '{"ids":[5]}');
         $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
 
         $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::SUB_REQUEST));
 
         self::assertSame([], $this->findChanges($user));
     }
 
-    public function testASuccessfulWriteWithAnUnparseableBodyRecordsUnclassified(): void
+    public function testASuccessfulWriteWithAnUnparseableBodyRecordsReaderWide(): void
     {
         $user = $this->bootWithReader();
-        $request = self::buildRequest('PATCH', 'api_entries_state', '{"isHidden":');
+        $request = self::buildRequest('POST', '{"ids":');
         $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
 
         $this->listener()->onResponse(
             self::buildResponseEvent($request, 'not json', HttpKernelInterface::MAIN_REQUEST),
         );
 
-        self::assertSame([UserChangeKind::Unclassified], self::collectKinds($this->findChanges($user)));
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
     }
 
     public function testARefreshSliceThatLeavesFeedsDueKeepsThePages(): void
@@ -224,12 +445,88 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
 
     public function testTheRebuildAfterTheResponseRaisesAnExistingTimeLimit(): void
     {
-        self::assertSame('300', $this->rebuildAfterResponseUnderTimeLimit('30'));
+        [, $user] = $this->warmUnreadPage();
+        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+
+        self::assertSame('300', $this->terminateUnderTimeLimit($request, '30'));
     }
 
     public function testTheRebuildAfterTheResponseAddsNoTimeLimitWhereNoneApplies(): void
     {
-        self::assertSame('0', $this->rebuildAfterResponseUnderTimeLimit('0'));
+        [, $user] = $this->warmUnreadPage();
+        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+
+        self::assertSame('0', $this->terminateUnderTimeLimit($request, '0'));
+    }
+
+    public function testAReaderWideWriteRebuildsTheStaleViewsAfterTheResponse(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $page = $this->findUnreadPage($user);
+
+        $request = $this->respondToWrite($user, ListCacheWriteEffect::ReaderWide, '{}');
+        self::assertEquals($page, $this->findUnreadPage($user));
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertSame(
+            $this->userChanges()->findLatestId($user->requireId()),
+            $this->findUnreadPage($user)->stamp,
+        );
+    }
+
+    public function testWithoutAnEarlyResponseAReaderWideWriteOnlyMarksTheReaderDirty(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $page = $this->findUnreadPage($user);
+        $this->marks()->takeDirtyUsers();
+        $this->earlyResponse()->allowsWorkAfterResponse = false;
+
+        $request = $this->respondToWrite($user, ListCacheWriteEffect::ReaderWide, '{}');
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertEquals($page, $this->findUnreadPage($user));
+        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
+    }
+
+    public function testAFailedWriteAfterAReaderTableWriteLeavesTheRebuildToTheWorker(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $page = $this->findUnreadPage($user);
+        $this->marks()->takeDirtyUsers();
+        $request = $this->startWrite($user, 'POST');
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
+        $this->contentWrites()->recordWrites(['entry_state']);
+
+        $this->listener()->onResponse(self::buildFailedResponseEvent($request, Response::HTTP_INTERNAL_SERVER_ERROR));
+        $this->listener()->onTerminate(new TerminateEvent(self::requireKernel(), $request, new Response()));
+
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
+        self::assertEquals($page, $this->findUnreadPage($user));
+        self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
+    }
+
+    public function testAReadOnlyBatchSchedulesNoRebuildAfterTheResponse(): void
+    {
+        $user = $this->bootWithReader();
+        $request = self::buildRequest('POST', '{"ids":[5]}');
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::ReadState);
+
+        $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
+
+        self::assertSame([UserChangeKind::EntryState], self::collectKinds($this->findChanges($user)));
+        self::assertSame(
+            [ListCacheInvalidationListener::WRITING_USER_ID => $user->requireId()],
+            $request->attributes->all(),
+        );
+    }
+
+    public function testTheStaleRebuildRaisesAnExistingTimeLimit(): void
+    {
+        [, $user] = $this->warmUnreadPage();
+        $request = $this->respondToWrite($user, ListCacheWriteEffect::ReaderWide, '{}');
+
+        self::assertSame('300', $this->terminateUnderTimeLimit($request, '30'));
     }
 
     public function testAResponseThatIsNotACompletedRefreshRebuildsNothingAfterward(): void
@@ -255,10 +552,24 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertContains($user->requireId(), $this->marks()->takeDirtyUsers());
     }
 
-    private function rebuildAfterResponseUnderTimeLimit(string $seconds): string
+    private function renameSubscription(KernelBrowser $client, int $subscriptionId): void
     {
-        [, $user] = $this->warmUnreadPage();
-        $request = $this->respondToRefreshSlice($user, '{"status":"completed","remaining":0}');
+        $this->sendJson($client, 'PATCH', '/api/subscriptions/' . $subscriptionId, ['customTitle' => 'Renamed']);
+    }
+
+    private function startWrite(User $user, string $method): Request
+    {
+        $request = self::buildRequest($method, '{}');
+        $this->listener()->onRequest(
+            new RequestEvent(self::requireKernel(), $request, HttpKernelInterface::MAIN_REQUEST),
+        );
+        $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
+
+        return $request;
+    }
+
+    private function terminateUnderTimeLimit(Request $request, string $seconds): string
+    {
         $previous = (string) ini_get('max_execution_time');
         ini_set('max_execution_time', $seconds);
         try {
@@ -272,8 +583,14 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
 
     private function respondToRefreshSlice(User $user, string $body): Request
     {
-        $request = self::buildRequest('POST', 'api_refresh', '');
+        return $this->respondToWrite($user, ListCacheWriteEffect::Refresh, $body);
+    }
+
+    private function respondToWrite(User $user, ListCacheWriteEffect $effect, string $body): Request
+    {
+        $request = self::buildRequest('POST', '');
         $request->attributes->set(ListCacheInvalidationListener::WRITING_USER_ID, $user->requireId());
+        $this->declaredWrites()->recordDeclaredEffect($effect);
 
         $this->listener()->onResponse(self::buildResponseEvent($request, $body, HttpKernelInterface::MAIN_REQUEST));
 
@@ -292,17 +609,56 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         return array_column($page['entries'], 'id');
     }
 
-    private static function buildRequest(string $method, string $route, string $body): Request
+    private static function buildRequest(string $method, string $body): Request
     {
-        $request = Request::create('/api/entries', $method, content: $body);
-        $request->attributes->set('_route', $route);
+        return Request::create('/api/entries', $method, content: $body);
+    }
 
-        return $request;
+    private static function buildControllerEvent(Request $request, int $requestType): ControllerEvent
+    {
+        return new ControllerEvent(
+            self::requireKernel(),
+            [new class () {
+                #[ListCacheEffect(ListCacheWriteEffect::None)]
+                public function update(): Response
+                {
+                    return new Response();
+                }
+            }, 'update'],
+            $request,
+            $requestType,
+        );
+    }
+
+    private static function buildReadStateControllerEvent(Request $request): ControllerEvent
+    {
+        return new ControllerEvent(
+            self::requireKernel(),
+            [new class () {
+                #[ListCacheEffect(ListCacheWriteEffect::ReadState)]
+                public function update(): Response
+                {
+                    return new Response();
+                }
+            }, 'update'],
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+        );
     }
 
     private static function buildResponseEvent(Request $request, string $body, int $requestType): ResponseEvent
     {
         return new ResponseEvent(self::requireKernel(), $request, $requestType, new Response($body));
+    }
+
+    private static function buildFailedResponseEvent(Request $request, int $status): ResponseEvent
+    {
+        return new ResponseEvent(
+            self::requireKernel(),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            new Response('{}', $status),
+        );
     }
 
     private static function requireKernel(): KernelInterface
@@ -374,6 +730,30 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         return $earlyResponse;
     }
 
+    private function shutdownHooks(): RecordingShutdownHooks
+    {
+        $shutdownHooks = self::getContainer()->get(RecordingShutdownHooks::class);
+        self::assertInstanceOf(RecordingShutdownHooks::class, $shutdownHooks);
+
+        return $shutdownHooks;
+    }
+
+    private function tokenStorage(): TokenStorageInterface
+    {
+        $tokenStorage = self::getContainer()->get(TokenStorageInterface::class);
+        self::assertInstanceOf(TokenStorageInterface::class, $tokenStorage);
+
+        return $tokenStorage;
+    }
+
+    private function contentWrites(): ListContentWrites
+    {
+        $contentWrites = self::getContainer()->get(ListContentWrites::class);
+        self::assertInstanceOf(ListContentWrites::class, $contentWrites);
+
+        return $contentWrites;
+    }
+
     private function listener(): ListCacheInvalidationListener
     {
         $listener = self::getContainer()->get(ListCacheInvalidationListener::class);
@@ -383,7 +763,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
     }
 
     /**
-     * @return array{KernelBrowser, User, int, int}
+     * @return array{KernelBrowser, User, int, int, int}
      */
     private function warmUnreadPage(): array
     {
@@ -398,7 +778,7 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         $this->findUnreadPage($user);
 
-        return [$client, $user, $entry->requireId(), $otherEntry->requireId()];
+        return [$client, $user, $entry->requireId(), $otherEntry->requireId(), $subscription->requireId()];
     }
 
     /**

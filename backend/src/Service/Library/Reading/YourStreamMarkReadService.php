@@ -20,6 +20,9 @@ final readonly class YourStreamMarkReadService
     {
         $userId = $user->requireId();
 
-        $this->readMarker->markEntriesRead($userId, $this->streamEntries->findUnreadMemberIdsUpTo($userId, $until));
+        $this->readMarker->markListedEntriesRead(
+            $userId,
+            $this->streamEntries->findUnreadMemberIdsUpTo($userId, $until),
+        );
     }
 }

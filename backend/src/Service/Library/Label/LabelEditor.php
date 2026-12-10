@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Repository\LabelRepository;
 use App\Service\Library\Label\Exception\LabelNameTakenException;
 use App\Service\Library\Label\Model\LabelChangeModel;
+use App\Service\Library\ListCache\MuteExemptionWrites;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -18,6 +19,7 @@ final readonly class LabelEditor
         private LabelRepository $labels,
         private LabelNameLock $nameLock,
         private EntityManagerInterface $entityManager,
+        private MuteExemptionWrites $exemptionWrites,
     ) {
     }
 
@@ -55,8 +57,13 @@ final readonly class LabelEditor
 
     public function delete(Label $label): void
     {
+        $userId = $label->getUser()->requireId();
+        $isExempting = $this->exemptionWrites->hasExemptingLabel($userId, $label->requireId());
         $this->entityManager->remove($label);
         $this->entityManager->flush();
+        if ($isExempting) {
+            $this->exemptionWrites->recordLabelRemoved($userId);
+        }
     }
 
     private function persistNew(User $user, string $name): Label
