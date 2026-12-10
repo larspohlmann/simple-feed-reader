@@ -31,6 +31,7 @@ use App\Tests\Support\SavedPostFixtures;
 use App\Tests\Support\SettingsRequests;
 use App\Tests\Support\StubEarlyResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -39,6 +40,16 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
 {
     use RoutesSocialApis;
     use SwitchesListCache;
+
+    protected function setUp(): void
+    {
+        // social_writes counts in a FILESYSTEM pool that outlives the run, so a prior case's spend would trip a 429.
+        self::bootKernel();
+        $rateLimiterCache = self::getContainer()->get('test.cache.rate_limiter');
+        self::assertInstanceOf(CacheItemPoolInterface::class, $rateLimiterCache);
+        $rateLimiterCache->clear();
+        self::ensureKernelShutdown();
+    }
 
     private const int MISSING_ENTRY_ID = 999999;
 
