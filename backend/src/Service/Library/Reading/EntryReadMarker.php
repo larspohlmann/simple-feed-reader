@@ -57,7 +57,7 @@ final readonly class EntryReadMarker
     /**
      * Every item copy of each entry the caller follows is marked too, batched, so a broad list never loads every id
      * at once. The ids must be distinct and exist: a missing state row is persisted by reference, so a pruned or
-     * repeated id fails the insert.
+     * repeated id fails the insert. Records only the copies: its route's `ReadState` declaration records the ids.
      *
      * @param list<int> $entryIds
      */
