@@ -30,8 +30,8 @@ duplicate-collapse semi-join, so the collapse picks its representative among eli
 
 `forIds()` and `span()` (a resumed run's exact snapshot) stay as they are: the snapshot was taken at creation.
 
-The fragment is a private helper of the repository, binding its `:user`; it has no second DQL user, so it gets
-no class of its own.
+The fragment is `Repository/SavedSearchMemberDql::buildHeld()` (beside `MutedEntryDql`), binding the caller's
+`:user`; the saved-search list reads use the same definition narrowed to `:searchIds`.
 
 ### Your stream
 
