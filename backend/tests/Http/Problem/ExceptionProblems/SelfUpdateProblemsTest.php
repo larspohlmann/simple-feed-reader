@@ -10,6 +10,7 @@ use App\Service\Operations\SelfUpdate\Exception\NoUpdateAvailableException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateInProgressException;
 use App\Service\Operations\SelfUpdate\Exception\UpdateRequestNotSavedException;
 use App\Service\Operations\SelfUpdate\Exception\UpdaterUnavailableException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,9 +20,8 @@ final class SelfUpdateProblemsTest extends TestCase
     #[DataProvider('mappedExceptions')]
     public function testMapsEachRefusalToItsProblem(\Throwable $exception, string $type, int $status): void
     {
-        $resolved = (new SelfUpdateProblems())->resolve($exception);
+        $resolved = SingleMapperCatalog::resolve(new SelfUpdateProblems(), $exception);
 
-        self::assertNotNull($resolved);
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($status, $resolved->problem->status);
         self::assertSame($exception->getMessage(), $resolved->problem->detail);
@@ -55,20 +55,23 @@ final class SelfUpdateProblemsTest extends TestCase
 
     public function testAMissingUpdaterIsAnExpectedAnswerNotAServerFault(): void
     {
-        self::assertFalse(
-            (new SelfUpdateProblems())->resolve(new UpdaterUnavailableException('gone'))?->isServerFault(),
-        );
+        $resolved = SingleMapperCatalog::resolve(new SelfUpdateProblems(), new UpdaterUnavailableException('gone'));
+
+        self::assertFalse($resolved->isServerFault());
     }
 
     public function testAnUnreadableStateIsAServerFault(): void
     {
-        self::assertTrue(
-            (new SelfUpdateProblems())->resolve(new MalformedUpdateStateException('broken'))?->isServerFault(),
-        );
+        $resolved = SingleMapperCatalog::resolve(new SelfUpdateProblems(), new MalformedUpdateStateException('broken'));
+
+        self::assertTrue($resolved->isServerFault());
     }
 
     public function testOtherExceptionsPassThrough(): void
     {
-        self::assertNull((new SelfUpdateProblems())->resolve(new \RuntimeException('x')));
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(new SelfUpdateProblems(), new \RuntimeException('x'))->problem->type,
+        );
     }
 }

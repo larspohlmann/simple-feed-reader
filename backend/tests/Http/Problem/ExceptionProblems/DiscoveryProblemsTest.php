@@ -6,6 +6,7 @@ namespace App\Tests\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\ExceptionProblems\DiscoveryProblems;
 use App\Service\Sourcing\Discovery\Exception\SiteThrottledException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -13,9 +14,8 @@ final class DiscoveryProblemsTest extends TestCase
 {
     public function testAThrottledSiteIsServiceUnavailable(): void
     {
-        $resolved = (new DiscoveryProblems())->resolve(new SiteThrottledException());
+        $resolved = SingleMapperCatalog::resolve(new DiscoveryProblems(), new SiteThrottledException());
 
-        self::assertNotNull($resolved);
         self::assertSame('feed_throttled', $resolved->problem->type);
         self::assertSame('Site is rationing requests', $resolved->problem->title);
         self::assertSame(Response::HTTP_SERVICE_UNAVAILABLE, $resolved->problem->status);
@@ -24,6 +24,9 @@ final class DiscoveryProblemsTest extends TestCase
 
     public function testOtherExceptionsPassThrough(): void
     {
-        self::assertNull((new DiscoveryProblems())->resolve(new \RuntimeException('x')));
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(new DiscoveryProblems(), new \RuntimeException('x'))->problem->type,
+        );
     }
 }

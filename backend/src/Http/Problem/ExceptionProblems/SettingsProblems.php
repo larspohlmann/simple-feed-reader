@@ -11,10 +11,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class SettingsProblems implements ExceptionProblemsInterface
 {
-    public function resolve(\Throwable $exception): ?ResolvedProblem
+    public function problems(): array
     {
-        return match (true) {
-            $exception instanceof RelyingPartyChangeRequiresConfirmationException => new ResolvedProblem(
+        return [
+            RelyingPartyChangeRequiresConfirmationException::class => static fn (
+                RelyingPartyChangeRequiresConfirmationException $exception,
+            ): ResolvedProblem => new ResolvedProblem(
                 new ApiProblem(
                     'relying_party_change_requires_confirmation',
                     'Relying party change requires confirmation',
@@ -23,7 +25,6 @@ final readonly class SettingsProblems implements ExceptionProblemsInterface
                 ),
                 extensions: ['invalidatedPasskeyCount' => $exception->invalidatedPasskeyCount],
             ),
-            default => null,
-        };
+        ];
     }
 }

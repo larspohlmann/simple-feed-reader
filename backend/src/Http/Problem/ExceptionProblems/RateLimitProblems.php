@@ -11,10 +11,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class RateLimitProblems implements ExceptionProblemsInterface
 {
-    public function resolve(\Throwable $exception): ?ResolvedProblem
+    public function problems(): array
     {
-        return match (true) {
-            $exception instanceof RateLimitedException => new ResolvedProblem(
+        return [
+            RateLimitedException::class => static fn (
+                RateLimitedException $exception,
+            ): ResolvedProblem => new ResolvedProblem(
                 new ApiProblem(
                     'rate_limited',
                     'Too many requests',
@@ -23,7 +25,6 @@ final readonly class RateLimitProblems implements ExceptionProblemsInterface
                 ),
                 ['Retry-After' => (string) $exception->retryAfterSeconds],
             ),
-            default => null,
-        };
+        ];
     }
 }

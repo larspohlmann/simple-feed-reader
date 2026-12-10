@@ -59,13 +59,27 @@ final readonly class ProblemCatalog
     private function mapped(\Throwable $exception): ?ResolvedProblem
     {
         foreach ($this->mappers as $mapper) {
-            $resolved = $mapper->resolve($exception);
-            if (null !== $resolved) {
-                return $resolved;
+            foreach ($mapper->problems() as $exceptionClass => $row) {
+                if (is_a($exception, $exceptionClass)) {
+                    return self::resolveRow($row, $exception);
+                }
             }
         }
 
         return null;
+    }
+
+    private static function resolveRow(ApiProblem|MessageProblem|\Closure $row, \Throwable $exception): ResolvedProblem
+    {
+        $resolved = match (true) {
+            $row instanceof ApiProblem => new ResolvedProblem($row),
+            $row instanceof MessageProblem => new ResolvedProblem($row->buildProblem($exception)),
+            default => $row($exception),
+        };
+
+        return $resolved instanceof ResolvedProblem ? $resolved : throw new \LogicException(
+            sprintf('The problem row for %s did not build a resolved problem.', $exception::class),
+        );
     }
 
     private static function fromFramework(\Throwable $exception): ?ResolvedProblem

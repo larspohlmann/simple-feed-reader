@@ -9,6 +9,7 @@ use App\Service\Library\Subscription\Exception\AlreadySubscribedException;
 use App\Service\Library\Subscription\Exception\FeedLanguageNotSettableException;
 use App\Service\Library\Subscription\Exception\NotAFeedException;
 use App\Service\Library\Subscription\Exception\SubscriptionLimitReachedException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -16,9 +17,11 @@ final class SubscriptionProblemsTest extends TestCase
 {
     public function testTheLimitIsAConflictWithItsOwnMessage(): void
     {
-        $resolved = (new SubscriptionProblems())->resolve(new SubscriptionLimitReachedException(500));
+        $resolved = SingleMapperCatalog::resolve(
+            new SubscriptionProblems(),
+            new SubscriptionLimitReachedException(500),
+        );
 
-        self::assertNotNull($resolved);
         self::assertSame('subscription_limit_reached', $resolved->problem->type);
         self::assertSame('Subscription limit reached', $resolved->problem->title);
         self::assertSame(Response::HTTP_CONFLICT, $resolved->problem->status);
@@ -27,9 +30,8 @@ final class SubscriptionProblemsTest extends TestCase
 
     public function testAnExistingSubscriptionIsAConflict(): void
     {
-        $resolved = (new SubscriptionProblems())->resolve(new AlreadySubscribedException());
+        $resolved = SingleMapperCatalog::resolve(new SubscriptionProblems(), new AlreadySubscribedException());
 
-        self::assertNotNull($resolved);
         self::assertSame('already_subscribed', $resolved->problem->type);
         self::assertSame('Already subscribed to that feed', $resolved->problem->title);
         self::assertSame(Response::HTTP_CONFLICT, $resolved->problem->status);
@@ -37,9 +39,8 @@ final class SubscriptionProblemsTest extends TestCase
 
     public function testANonFeedIsUnprocessable(): void
     {
-        $resolved = (new SubscriptionProblems())->resolve(new NotAFeedException());
+        $resolved = SingleMapperCatalog::resolve(new SubscriptionProblems(), new NotAFeedException());
 
-        self::assertNotNull($resolved);
         self::assertSame('not_a_feed', $resolved->problem->type);
         self::assertSame('Not a feed', $resolved->problem->title);
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resolved->problem->status);
@@ -48,9 +49,11 @@ final class SubscriptionProblemsTest extends TestCase
 
     public function testAFeedWhoseLanguageCannotBeSetIsUnprocessable(): void
     {
-        $resolved = (new SubscriptionProblems())->resolve(new FeedLanguageNotSettableException('Per post.'));
+        $resolved = SingleMapperCatalog::resolve(
+            new SubscriptionProblems(),
+            new FeedLanguageNotSettableException('Per post.'),
+        );
 
-        self::assertNotNull($resolved);
         self::assertSame('feed_language_not_settable', $resolved->problem->type);
         self::assertSame('This feed has no language to set', $resolved->problem->title);
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $resolved->problem->status);
@@ -59,6 +62,9 @@ final class SubscriptionProblemsTest extends TestCase
 
     public function testOtherExceptionsPassThrough(): void
     {
-        self::assertNull((new SubscriptionProblems())->resolve(new \RuntimeException('x')));
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(new SubscriptionProblems(), new \RuntimeException('x'))->problem->type,
+        );
     }
 }

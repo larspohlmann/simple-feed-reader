@@ -6,19 +6,23 @@ namespace App\Tests\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\ExceptionProblems\RateLimitProblems;
 use App\Service\Foundation\RateLimit\Exception\RateLimitedException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\TestCase;
 
 final class RateLimitProblemsTest extends TestCase
 {
     public function testRetryAfterHeaderIsAStringOfExactlyTheSeconds(): void
     {
-        $resolved = (new RateLimitProblems())->resolve(new RateLimitedException(120));
+        $resolved = SingleMapperCatalog::resolve(new RateLimitProblems(), new RateLimitedException(120));
 
-        self::assertSame(['Retry-After' => '120'], $resolved?->headers);
+        self::assertSame(['Retry-After' => '120'], $resolved->headers);
     }
 
-    public function testAnUnrelatedExceptionResolvesToNull(): void
+    public function testAnUnrelatedExceptionIsLeftToTheCatalog(): void
     {
-        self::assertNull((new RateLimitProblems())->resolve(new \RuntimeException()));
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(new RateLimitProblems(), new \RuntimeException())->problem->type,
+        );
     }
 }

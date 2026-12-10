@@ -5,26 +5,22 @@ declare(strict_types=1);
 namespace App\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\ApiProblem;
-use App\Http\Problem\ResolvedProblem;
+use App\Http\Problem\MessageProblem;
 use App\Service\Outbound\Mail\Digest\Exception\TestDigestUnavailableException;
 use App\Service\Outbound\Mail\Settings\Exception\IncompleteMailConfigurationException;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class MailProblems implements ExceptionProblemsInterface
 {
-    public function resolve(\Throwable $exception): ?ResolvedProblem
+    public function problems(): array
     {
-        return match (true) {
-            $exception instanceof IncompleteMailConfigurationException => new ResolvedProblem(new ApiProblem(
+        return [
+            IncompleteMailConfigurationException::class => new MessageProblem(
                 'incomplete_mail_configuration',
                 'Incomplete mail configuration',
                 Response::HTTP_UNPROCESSABLE_ENTITY,
-                $exception->getMessage(),
-            )),
-            $exception instanceof TestDigestUnavailableException => new ResolvedProblem(
-                ApiProblem::forStatus(Response::HTTP_FORBIDDEN),
             ),
-            default => null,
-        };
+            TestDigestUnavailableException::class => ApiProblem::forStatus(Response::HTTP_FORBIDDEN),
+        ];
     }
 }

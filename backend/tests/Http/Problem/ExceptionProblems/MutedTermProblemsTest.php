@@ -10,6 +10,7 @@ use App\Service\Library\Mute\Exception\MutedTermLimitReachedException;
 use App\Service\Library\Mute\Exception\MutedTermNotAHandleException;
 use App\Service\Library\Mute\Exception\MutedTermTakenException;
 use App\Service\Library\Mute\Exception\MutedTermTooVagueException;
+use App\Tests\Support\SingleMapperCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,9 +24,8 @@ final class MutedTermProblemsTest extends TestCase
         string $title,
         int $status,
     ): void {
-        $resolved = (new MutedTermProblems())->resolve($exception);
+        $resolved = SingleMapperCatalog::resolve(new MutedTermProblems(), $exception);
 
-        self::assertNotNull($resolved);
         self::assertSame($type, $resolved->problem->type);
         self::assertSame($title, $resolved->problem->title);
         self::assertSame($status, $resolved->problem->status);
@@ -69,6 +69,9 @@ final class MutedTermProblemsTest extends TestCase
 
     public function testAnotherModulesExceptionIsLeftAlone(): void
     {
-        self::assertNull((new MutedTermProblems())->resolve(new \LogicException()));
+        self::assertSame(
+            'internal_error',
+            SingleMapperCatalog::resolve(new MutedTermProblems(), new \LogicException())->problem->type,
+        );
     }
 }

@@ -15,34 +15,36 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class AuthProblems implements ExceptionProblemsInterface
 {
-    public function resolve(\Throwable $exception): ?ResolvedProblem
+    public function problems(): array
     {
-        return match (true) {
-            $exception instanceof InvalidCredentialsException => new ResolvedProblem(new ApiProblem(
+        return [
+            InvalidCredentialsException::class => new ApiProblem(
                 'invalid_credentials',
                 'Invalid credentials',
                 Response::HTTP_UNAUTHORIZED,
                 'Email address or password is incorrect.',
-            )),
-            $exception instanceof InvalidTokenException => new ResolvedProblem(new ApiProblem(
+            ),
+            InvalidTokenException::class => new ApiProblem(
                 'invalid_token',
                 'Invalid token',
                 Response::HTTP_BAD_REQUEST,
                 'This link is invalid, already used, or expired.',
-            )),
-            $exception instanceof InvalidSetupSecretException => new ResolvedProblem(new ApiProblem(
+            ),
+            InvalidSetupSecretException::class => new ApiProblem(
                 'invalid_setup_secret',
                 'Forbidden',
                 Response::HTTP_FORBIDDEN,
                 'The setup secret is incorrect.',
-            )),
-            $exception instanceof SetupUnavailableException => new ResolvedProblem(new ApiProblem(
+            ),
+            SetupUnavailableException::class => new ApiProblem(
                 'setup_unavailable',
                 'Not found',
                 Response::HTTP_NOT_FOUND,
                 'Setup is not available.',
-            )),
-            $exception instanceof AccountNotActiveException => new ResolvedProblem(
+            ),
+            AccountNotActiveException::class => static fn (
+                AccountNotActiveException $exception,
+            ): ResolvedProblem => new ResolvedProblem(
                 new ApiProblem(
                     'account_not_active',
                     'Account not active',
@@ -51,7 +53,6 @@ final readonly class AuthProblems implements ExceptionProblemsInterface
                 ),
                 extensions: ['accountStatus' => $exception->accountStatus],
             ),
-            default => null,
-        };
+        ];
     }
 }
