@@ -21,9 +21,9 @@ final class PollSocialNotificationsTest extends DbTestCase
         $clock = new MockClock('2026-11-17 12:00:00', 'UTC');
         /** @var UserPasswordHasherInterface $hasher */
         $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
-        $owner = new UserFactory($this->entityManager, $hasher)->create('poll-handler-owner@example.test');
+        $owner = new UserFactory($this->entityManager, $hasher)->create('poll-task-owner@example.test');
         for ($index = 1; $index <= 21; ++$index) {
-            $this->entityManager->persist(SocialAccounts::blueskyAs($owner, 'did:plc:handler-' . $index));
+            $this->entityManager->persist(SocialAccounts::blueskyAs($owner, 'did:plc:task-' . $index));
         }
         $this->entityManager->flush();
         $source = new StubNotificationSource();
