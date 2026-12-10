@@ -182,10 +182,7 @@ final readonly class BackupLineSerializer
         } catch (NotNormalizableValueException $exception) {
             throw self::buildValueRefusal($exception);
         } catch (\TypeError $exception) {
-            throw new InvalidBackupException(sprintf(
-                'Field "%s" is missing or not a valid value.',
-                self::parseParameterName($exception) ?? '?',
-            ));
+            throw self::buildConstructorRefusal($exception, $class);
         }
 
         if (!$line instanceof BackupLineInterface) {
@@ -193,6 +190,21 @@ final readonly class BackupLineSerializer
         }
 
         return $line;
+    }
+
+    /**
+     * @param class-string<BackupLineInterface> $class
+     */
+    private static function buildConstructorRefusal(\TypeError $exception, string $class): \Throwable
+    {
+        if (!str_starts_with($exception->getMessage(), $class . '::__construct(')) {
+            return $exception;
+        }
+
+        return new InvalidBackupException(sprintf(
+            'Field "%s" is missing or not a valid value.',
+            self::parseParameterName($exception) ?? '?',
+        ));
     }
 
     /**

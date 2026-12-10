@@ -35,6 +35,7 @@ use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
+use App\Tests\Support\FailingDenormalizer;
 use App\Tests\Support\SerializesBackupLines;
 use App\Tests\Support\ThemedBackupLine;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -307,6 +308,14 @@ final class BackupLineSerializerTest extends KernelTestCase
         $this->expectExceptionObject(new InvalidBackupException('Field "theme" is missing or not a valid value.'));
 
         self::themedLines()->parseLine(['kind' => 'themed', 'theme' => 'neon']);
+    }
+
+    public function testATypeErrorOutsideTheLineConstructorIsNotARefusal(): void
+    {
+        $failing = new \TypeError('strlen(): Argument #1 ($string) must be of type string, array given');
+        $this->expectExceptionObject($failing);
+
+        self::themedLinesThrough(new FailingDenormalizer($failing))->parseLine(['kind' => 'themed', 'theme' => 'x']);
     }
 
     public function testItReadsAKnownValueForARequiredEnum(): void
@@ -1131,6 +1140,12 @@ final class BackupLineSerializerTest extends KernelTestCase
         self::assertInstanceOf(NormalizerInterface::class, $serializer);
         self::assertInstanceOf(DenormalizerInterface::class, $serializer);
 
+        return self::themedLinesThrough($serializer);
+    }
+
+    private static function themedLinesThrough(
+        SerializerInterface&NormalizerInterface&DenormalizerInterface $serializer,
+    ): BackupLineSerializer {
         return new BackupLineSerializer($serializer, new class () implements ClassDiscriminatorResolverInterface {
             public function getMappingForClass(string $class): ClassDiscriminatorMapping
             {
