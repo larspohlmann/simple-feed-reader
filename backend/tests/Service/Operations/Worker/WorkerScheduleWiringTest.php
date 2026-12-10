@@ -38,7 +38,7 @@ use Symfony\Component\Scheduler\Schedule;
 /** Pins what the container wires, so a refactor cannot silently drop a task or change its cadence. */
 final class WorkerScheduleWiringTest extends KernelTestCase
 {
-    public function testTheWorkerScheduleCarriesExactlyTheDecidedEntries(): void
+    public function testTheWorkerScheduleCarriesTheDecidedTasksInAPersistentPool(): void
     {
         self::bootKernel();
         $recurringMessages = self::workerSchedule()->getRecurringMessages();
@@ -46,12 +46,10 @@ final class WorkerScheduleWiringTest extends KernelTestCase
         self::assertCount(22, $recurringMessages);
         $cadences = [];
         foreach ($recurringMessages as $recurring) {
-            // PeriodicalTrigger::__toString() is what `debug:scheduler` prints as "Trigger".
             $cadences[self::taskOf($recurring)] = (string) $recurring->getTrigger();
         }
-        ksort($cadences);
 
-        $expected = [
+        self::assertEquals([
             AdvanceRecommendationRuns::class => 'every 10 seconds',
             BackfillMutedTerms::class => 'every 1 minute',
             CompleteQueuedLinkCards::class => 'every 1 minute',
@@ -74,16 +72,8 @@ final class WorkerScheduleWiringTest extends KernelTestCase
             SwitchHiddenProfileFeeds::class => 'every 10 minutes',
             SyncPrivateFeeds::class => 'every 10 minutes',
             VerifyPendingImages::class => 'every 1 minute',
-        ];
-        ksort($expected);
-        self::assertSame($expected, $cadences);
-    }
-
-    /** Without a persistent pool the daily task never fires: an in-process checkpoint re-anchors at each restart. */
-    public function testTheScheduleKeepsItsCheckpointsInAPersistentPool(): void
-    {
-        self::bootKernel();
-
+        ], $cadences);
+        // Without a persistent pool the daily task never fires: an in-process checkpoint re-anchors at each restart.
         self::assertSame(self::getContainer()->get('scheduler.state.cache'), self::workerSchedule()->getState());
     }
 
