@@ -149,7 +149,7 @@ final readonly class YourStreamSourceRepository
         return self::buildCandidates(
             $rows,
             $userIdsByFeed,
-            $this->findSavedSearchHolders($userIds, array_column($rows, 'id')),
+            $this->findSavedSearchHolders($userIds, $entryIds),
         );
     }
 
@@ -177,16 +177,13 @@ final readonly class YourStreamSourceRepository
     }
 
     /**
-     * @param list<int> $userIds
-     * @param list<int> $entryIds
+     * @param list<int>           $userIds
+     * @param non-empty-list<int> $entryIds
      *
      * @return array<int, list<int>> entry id => the accounts of $userIds whose saved searches hold it
      */
     private function findSavedSearchHolders(array $userIds, array $entryIds): array
     {
-        if ([] === $entryIds) {
-            return [];
-        }
         /** @var list<array{entryId: int|string, userId: int|string}> $rows */
         $rows = $this->entityManager->createQueryBuilder()
             ->select('IDENTITY(held.entry) AS entryId', 'IDENTITY(savedSearch.user) AS userId')

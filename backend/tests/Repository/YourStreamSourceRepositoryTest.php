@@ -154,6 +154,29 @@ final class YourStreamSourceRepositoryTest extends DbTestCase
         );
     }
 
+    public function testEveryHeldEntryOfTheChunkLosesItsHolder(): void
+    {
+        [$first, $second] = $this->subscribers();
+        $heldByFirst = $this->entry('held-by-first', '2026-10-01 00:00:00');
+        $heldBySecond = $this->entry('held-by-second', '2026-10-01 00:00:00');
+        $this->holdInSavedSearch($first, $heldByFirst);
+        $this->holdInSavedSearch($second, $heldBySecond);
+
+        $candidates = $this->sources->findCandidates(
+            [$first->requireId(), $second->requireId()],
+            [$heldByFirst->requireId(), $heldBySecond->requireId()],
+            new \DateTimeImmutable('2026-09-01 00:00:00'),
+        );
+
+        self::assertSame(
+            [
+                [$heldByFirst->requireId(), [$second->requireId()]],
+                [$heldBySecond->requireId(), [$first->requireId()]],
+            ],
+            $this->summarize($candidates),
+        );
+    }
+
     private function entry(string $guid, string $effectiveAt): Entry
     {
         $date = new \DateTimeImmutable($effectiveAt);

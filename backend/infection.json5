@@ -68,6 +68,8 @@
                 'App\\Repository\\SavedSearchEntryRepository::memberCountsBySavedSearch',
                 'App\\Repository\\SocialNotificationRepository::findRankedRowIds',
                 'App\\Repository\\SubscriptionRepository::entryCountsForUser',
+                'App\\Repository\\YourStreamSourceRepository::buildCandidates',
+                'App\\Repository\\YourStreamSourceRepository::findSavedSearchHolders',
             ],
         },
         // Doctrine turns empty IN parameter into always-false predicate,
