@@ -35,16 +35,12 @@ use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Service\Sourcing\FeedDirectory\Model\FeedDirectoryScopeModel;
-use App\Tests\Support\FailingDenormalizer;
+use App\Tests\Support\FixedLineKinds;
 use App\Tests\Support\SerializesBackupLines;
+use App\Tests\Support\StubSerializer;
 use App\Tests\Support\ThemedBackupLine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Serializer\Mapping\ClassDiscriminatorMapping;
-use Symfony\Component\Serializer\Mapping\ClassDiscriminatorResolverInterface;
-use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
-use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
-use Symfony\Component\Serializer\SerializerInterface;
 
 final class BackupLineSerializerTest extends KernelTestCase
 {
@@ -315,7 +311,31 @@ final class BackupLineSerializerTest extends KernelTestCase
         $failing = new \TypeError('strlen(): Argument #1 ($string) must be of type string, array given');
         $this->expectExceptionObject($failing);
 
-        self::themedLinesThrough(new FailingDenormalizer($failing))->parseLine(['kind' => 'themed', 'theme' => 'x']);
+        self::themedLinesThrough(new StubSerializer($failing))->parseLine(['kind' => 'themed', 'theme' => 'x']);
+    }
+
+    public function testALineThatDenormalizesToAnotherObjectIsALogicError(): void
+    {
+        $this->expectExceptionObject(new \LogicException(
+            ThemedBackupLine::class . ' did not denormalize to a backup line.',
+        ));
+
+        self::themedLinesThrough(new StubSerializer(new \stdClass()))->parseLine(['kind' => 'themed']);
+    }
+
+    #[DataProvider('normalizationsThatAreNoObject')]
+    public function testALineThatNormalizesToNoObjectIsALogicError(mixed $normalized): void
+    {
+        $this->expectExceptionObject(new \LogicException('A backup line did not normalize to an object.'));
+
+        self::themedLinesThrough(new StubSerializer($normalized))->formatLine(new ThemedBackupLine(Theme::Classic));
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function normalizationsThatAreNoObject(): iterable
+    {
+        yield 'a string' => ['themed'];
+        yield 'a list' => [['themed']];
     }
 
     public function testItReadsAKnownValueForARequiredEnum(): void
@@ -1135,32 +1155,11 @@ final class BackupLineSerializerTest extends KernelTestCase
 
     private static function themedLines(): BackupLineSerializer
     {
-        $serializer = self::getContainer()->get('serializer');
-        self::assertInstanceOf(SerializerInterface::class, $serializer);
-        self::assertInstanceOf(NormalizerInterface::class, $serializer);
-        self::assertInstanceOf(DenormalizerInterface::class, $serializer);
-
-        return self::themedLinesThrough($serializer);
+        return self::linesWithKinds(['themed' => ThemedBackupLine::class]);
     }
 
-    private static function themedLinesThrough(
-        SerializerInterface&NormalizerInterface&DenormalizerInterface $serializer,
-    ): BackupLineSerializer {
-        return new BackupLineSerializer($serializer, new class () implements ClassDiscriminatorResolverInterface {
-            public function getMappingForClass(string $class): ClassDiscriminatorMapping
-            {
-                return new ClassDiscriminatorMapping('kind', ['themed' => ThemedBackupLine::class]);
-            }
-
-            public function getMappingForMappedObject(object|string $object): ?ClassDiscriminatorMapping
-            {
-                return null;
-            }
-
-            public function getTypeForMappedObject(object|string $object): ?string
-            {
-                return null;
-            }
-        });
+    private static function themedLinesThrough(StubSerializer $serializer): BackupLineSerializer
+    {
+        return new BackupLineSerializer($serializer, new FixedLineKinds(['themed' => ThemedBackupLine::class]));
     }
 }
