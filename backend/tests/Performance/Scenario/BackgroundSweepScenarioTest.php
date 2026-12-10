@@ -37,6 +37,7 @@ use Doctrine\ORM\QueryBuilder;
 final class BackgroundSweepScenarioTest extends PerfTestCase
 {
     private const string HELD_BY_ENTRY = 'idx_saved_search_entry_entry';
+    private const string STORY_MEMBER_BY_ENTRY = 'IDX_8C835665BA364942';
     private const int SWEEP_WINDOW_SECONDS = 60;
     private const int INGEST_BATCH_SIZE = 50;
 
@@ -169,7 +170,15 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
         $builder = $this->service(TrendingSnapshotBuilder::class);
         $userId = $this->mainUser()->requireId();
 
-        $this->assertScenario(ScenarioKind::Background, static fn () => $builder->build($userId, $window));
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => $builder->build($userId, $window),
+            new PlanPin(
+                'TrendingStoryHistoryRepository::findEarliestJoins',
+                'trending_story_entry',
+                self::STORY_MEMBER_BY_ENTRY,
+            ),
+        );
     }
 
     private function findFeed(int $feedId): Feed
