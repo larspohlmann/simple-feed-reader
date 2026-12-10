@@ -86,7 +86,10 @@ final class RefreshFeedsCommandTest extends DbTestCase
 
         $exitCode = $tester->run(['command' => 'app:feeds:refresh', '--budget' => 'not-a-number']);
 
-        self::assertSame(Command::INVALID, $exitCode);
-        self::assertStringContainsString('"not-a-number" is not', $tester->getDisplay());
+        self::assertSame(Command::FAILURE, $exitCode);
+        self::assertStringContainsString(
+            'The value "not-a-number" is not valid for the "budget" option',
+            $tester->getDisplay(),
+        );
     }
 }

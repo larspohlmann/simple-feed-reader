@@ -10,10 +10,8 @@ use App\Service\Curation\YourStream\Model\YourStreamExplanationModel;
 use App\Service\Curation\YourStream\YourStreamBackground;
 use App\Service\Curation\YourStream\YourStreamExplainer;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
@@ -21,33 +19,28 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     description: 'Build one account\'s Your stream words in memory and replay its recent entries at every precision. '
         . 'Writes nothing.',
 )]
-final class YourStreamExplainCommand extends Command
+final readonly class YourStreamExplainCommand
 {
     private const int DEFAULT_DAYS = 7;
     private const string CUT_FORM = 'cut form';
 
-    public function __construct(private readonly YourStreamExplainer $explainer)
+    public function __construct(private YourStreamExplainer $explainer)
     {
-        parent::__construct();
     }
 
-    protected function configure(): void
-    {
-        $this->addOption('user', null, InputOption::VALUE_REQUIRED, 'The user id whose Your stream is explained');
-        $this->addOption('days', null, InputOption::VALUE_REQUIRED, 'How many days of entries to replay');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-        $userId = ConsoleOption::wholeNumber($input, 'user');
-        if ($userId === null) {
+    public function __invoke(
+        SymfonyStyle $io,
+        #[Option('The user id whose Your stream is explained')]
+        ?int $user = null,
+        #[Option('How many days of entries to replay')]
+        ?int $days = null,
+    ): int {
+        if ($user === null) {
             $io->error('The --user option is required: the id of the user whose Your stream is explained.');
 
             return Command::INVALID;
         }
-        $days = max(1, ConsoleOption::wholeNumber($input, 'days') ?? self::DEFAULT_DAYS);
-        $explanation = $this->explainer->buildExplanation($userId, $days);
+        $explanation = $this->explainer->buildExplanation($user, max(1, $days ?? self::DEFAULT_DAYS));
         self::printWords($io, $explanation->words);
         self::printMatches($io, $explanation);
 

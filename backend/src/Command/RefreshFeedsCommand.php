@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Command\Input\RefreshFeedsInput;
 use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
 use App\Service\Ingestion\Refresh\Model\RefreshTarget\EveryFeedTargetModel;
 use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunnerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\MapInput;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -19,53 +18,34 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * the maintenance endpoint instead: the production host has no crontab.
  */
 #[AsCommand(name: 'app:feeds:refresh', description: 'Fetch due feeds and ingest new entries')]
-final class RefreshFeedsCommand extends Command
+final readonly class RefreshFeedsCommand
 {
     /**
      * The host caps a run at 240 s and one feed can take ~120 s (5 redirect hops x 20 s), so a feed starting near the
      * budget still finishes, with room for the runner's margin and the pruning pass.
      */
-    private const int DEFAULT_BUDGET_SECONDS = 120;
+    public const int DEFAULT_BUDGET_SECONDS = 120;
 
-    public function __construct(private readonly RefreshRunnerInterface $refreshRunner)
+    public function __construct(private RefreshRunnerInterface $refreshRunner)
     {
-        parent::__construct();
     }
 
-    protected function configure(): void
+    public function __invoke(SymfonyStyle $io, #[MapInput] RefreshFeedsInput $input): int
     {
-        $this
-            ->addOption(
-                'budget',
-                null,
-                InputOption::VALUE_REQUIRED,
-                'Time budget in seconds',
-                (string) self::DEFAULT_BUDGET_SECONDS,
-            )
-            ->addOption('force', null, InputOption::VALUE_NONE, 'Ignore the schedule (5-minute cooldown still applies)')
-            ->addOption('feed', null, InputOption::VALUE_REQUIRED, 'Refresh a single feed by id')
-            ->addOption('user', null, InputOption::VALUE_REQUIRED, 'Refresh only feeds this user id subscribes to')
-            ->addOption('no-prune', null, InputOption::VALUE_NONE, 'Skip retention pruning');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
-        $budget = ConsoleOption::wholeNumber($input, 'budget');
-        if ($budget === null || $budget < 1) {
+        if ($input->budget < 1) {
             $io->error('The --budget option must be a positive integer number of seconds.');
 
             return Command::INVALID;
         }
 
-        $feedId = ConsoleOption::wholeNumber($input, 'feed');
-        $userId = ConsoleOption::wholeNumber($input, 'user');
-
         $request = match (true) {
-            $feedId !== null => RefreshRequestModel::forFeed($feedId, $budget),
-            $userId !== null => RefreshRequestModel::forUser($userId, new EveryFeedTargetModel(), $budget),
-            default => $this->allDueRequest($input, $budget),
+            $input->feed !== null => RefreshRequestModel::forFeed($input->feed, $input->budget),
+            $input->user !== null => RefreshRequestModel::forUser(
+                $input->user,
+                new EveryFeedTargetModel(),
+                $input->budget,
+            ),
+            default => $this->allDueRequest($input),
         };
 
         $report = $this->refreshRunner->run($request);
@@ -93,13 +73,13 @@ final class RefreshFeedsCommand extends Command
         return Command::SUCCESS;
     }
 
-    private function allDueRequest(InputInterface $input, int $budget): RefreshRequestModel
+    private function allDueRequest(RefreshFeedsInput $input): RefreshRequestModel
     {
-        $request = RefreshRequestModel::allDue($budget);
-        if ($input->getOption('no-prune') === true) {
+        $request = RefreshRequestModel::allDue($input->budget);
+        if ($input->noPrune) {
             $request = $request->withoutPruning();
         }
-        if ($input->getOption('force') === true) {
+        if ($input->force) {
             $request = $request->ignoringSchedule();
         }
 
