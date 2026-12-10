@@ -5,27 +5,32 @@ declare(strict_types=1);
 namespace App\Service\Library\ListCache;
 
 use App\Doctrine\ContentWrite\ContentWriteObserverInterface;
+use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 
 final readonly class ListContentWrites implements ContentWriteObserverInterface
 {
-    /** Every table a cached page reads; `ListContentWritesTest` fails when a page starts reading another. */
-    public const array WATCHED_TABLES = [
+    /** Tables holding rows every reader's pages can show; a write to one changes other readers' pages. */
+    public const array SHARED_TABLES = [
         'canonical_item',
-        'discussion_vote',
         'entry',
         'entry_category',
-        'entry_label',
-        'entry_share',
-        'entry_state',
         'feed',
-        'label',
         'lemmy_post',
         'link_card',
-        'muted_entry',
-        'network_exclusion',
         'saved_entry_origin',
         'share_enrichment',
         'shared_link',
+    ];
+
+    /** Tables owned by one reader; a declared request records what its write to one changes. */
+    public const array READER_TABLES = [
+        'discussion_vote',
+        'entry_label',
+        'entry_share',
+        'entry_state',
+        'label',
+        'muted_entry',
+        'network_exclusion',
         'social_account',
         'social_feed',
         'social_like',
@@ -34,14 +39,38 @@ final readonly class ListContentWrites implements ContentWriteObserverInterface
         'tag',
     ];
 
-    public function __construct(private ListCacheMarks $marks)
-    {
+    /** Every table a cached page reads; `ListContentWritesTest` fails when a page starts reading another. */
+    public const array WATCHED_TABLES = [...self::SHARED_TABLES, ...self::READER_TABLES];
+
+    public function __construct(
+        private ListCacheMarks $marks,
+        private DeclaredWrites $declaredWrites,
+    ) {
     }
 
     public function recordWrites(array $tables): void
     {
-        if (array_intersect($tables, self::WATCHED_TABLES) !== []) {
+        $effect = $this->declaredWrites->findDeclaredEffect();
+        if ($effect !== null && array_intersect($tables, self::READER_TABLES) !== []) {
+            $this->declaredWrites->recordReaderTableWrite();
+        }
+        if (array_intersect($tables, self::collectContentTables($effect)) !== []) {
             $this->marks->markContentChanged();
         }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function collectContentTables(?ListCacheWriteEffect $effect): array
+    {
+        return match ($effect) {
+            null => self::WATCHED_TABLES,
+            // A like or vote writes only counts and scores here, and a cached page holds neither.
+            ListCacheWriteEffect::RecordedByService => array_values(
+                array_diff(self::SHARED_TABLES, ['canonical_item']),
+            ),
+            default => self::SHARED_TABLES,
+        };
     }
 }

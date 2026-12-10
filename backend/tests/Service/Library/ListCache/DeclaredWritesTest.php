@@ -43,4 +43,30 @@ final class DeclaredWritesTest extends TestCase
 
         self::assertNull($declaredWrites->findDeclaredEffect());
     }
+
+    public function testNoReaderTableIsWrittenUntilAWriteIsRecorded(): void
+    {
+        self::assertFalse(new DeclaredWrites()->hasReaderTableWrite());
+    }
+
+    public function testAReaderTableWriteOutlivesTheForgottenDeclaration(): void
+    {
+        $declaredWrites = new DeclaredWrites();
+        $declaredWrites->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
+
+        $declaredWrites->recordReaderTableWrite();
+        $declaredWrites->forgetDeclaredEffect();
+
+        self::assertTrue($declaredWrites->hasReaderTableWrite());
+    }
+
+    public function testResetForgetsTheReaderTableWrite(): void
+    {
+        $declaredWrites = new DeclaredWrites();
+        $declaredWrites->recordReaderTableWrite();
+
+        $declaredWrites->reset();
+
+        self::assertFalse($declaredWrites->hasReaderTableWrite());
+    }
 }

@@ -26,16 +26,23 @@ use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\LemmyPostCopies;
 use App\Tests\Support\ListCache\SwitchesListCache;
 use App\Tests\Support\NetworkFeedSubscriptions;
+use App\Tests\Support\RoutesSocialApis;
 use App\Tests\Support\SavedPostFixtures;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Request;
 
 final class ListCacheWriteEffectsTest extends ApiTestCase
 {
+    use RoutesSocialApis;
     use SwitchesListCache;
 
     private const int MISSING_ENTRY_ID = 999999;
+
+    private const string LEMMY_LIKE = 'POST https://lemmy.example/api/v3/post/like';
+
+    private const string LEMMY_FIXTURES = __DIR__ . '/../../Fixtures/lemmy/';
 
     public function testMarkingAnEntryReadPatchesItsCopyOnAnotherView(): void
     {
@@ -131,6 +138,43 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         );
     }
 
+    public function testALabelAttachLeavesTheContentTokenUnset(): void
+    {
+        $client = self::createClient();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $reader = $this->signIn($client, 'label-attach-token@example.com');
+        $fixtures = new NetworkFeedSubscriptions($this->entityManager());
+        $subscription = $fixtures->subscribe($reader, 'https://example.com/label-attach-token.xml');
+        $entry = $fixtures->persistPost($subscription, 'label-attach-token', '2026-11-27T08:00:00Z');
+        $label = new Label($reader, 'attached');
+        $this->entityManager()->persist($label);
+        $this->entityManager()->flush();
+        $this->forgetContentChanges();
+
+        $client->request('PUT', '/api/entries/' . $entry->requireId() . '/labels/' . $label->requireId());
+
+        self::assertResponseIsSuccessful();
+        self::assertNull($this->marks()->findUnseenContentToken());
+    }
+
+    public function testAnUpvoteLeavesTheContentTokenUnset(): void
+    {
+        $client = $this->clientRouting(['lemmy.example'], [
+            self::LEMMY_LIKE => new MockResponse((string) file_get_contents(self::LEMMY_FIXTURES . 'post-like.json')),
+        ]);
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $reader = $this->signIn($client, 'upvote-token@example.com');
+        $this->lemmyAccountOf($reader);
+        $entryId = $this->persistLemmyPost($reader);
+        $this->forgetContentChanges();
+
+        $client->jsonRequest('PUT', '/api/entries/' . $entryId . '/vote', ['score' => 1]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([self::LEMMY_LIKE], $this->routesAsked());
+        self::assertNull($this->marks()->findUnseenContentToken());
+    }
+
     /**
      * @return iterable<string, array{\Closure(self, KernelBrowser, Entry, Subscription): void, list<UserChangeKind>}>
      */
@@ -200,6 +244,13 @@ final class ListCacheWriteEffectsTest extends ApiTestCase
         $labelId = $label->getId();
         self::assertNotNull($labelId);
         $client->request('PUT', '/api/entries/' . $entry->requireId() . '/labels/' . $labelId);
+    }
+
+    private function forgetContentChanges(): void
+    {
+        $token = $this->marks()->findUnseenContentToken();
+        self::assertNotNull($token);
+        $this->marks()->recordContentSeen($token);
     }
 
     private function fetchUnreadPage(KernelBrowser $client): string

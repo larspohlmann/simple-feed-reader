@@ -12,6 +12,7 @@ use App\EventListener\ListCacheInvalidationListener;
 use App\Service\Foundation\UserChanges\Model\RecordedEntryStateModel;
 use App\Service\Foundation\UserChanges\Model\UserChangeModel;
 use App\Service\Library\ListCache\DeclaredWrites;
+use App\Service\Library\ListCache\ListContentWrites;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\ListCache\Model\StoredListPageModel;
 use App\Tests\Support\ApiTestCase;
@@ -193,6 +194,31 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         $this->listener()->onResponse(self::buildResponseEvent($request, '{}', HttpKernelInterface::MAIN_REQUEST));
 
         self::assertNull($this->declaredWrites()->findDeclaredEffect());
+    }
+
+    public function testAFailedDeclaredWriteAfterAReaderTableWriteRecordsReaderWide(): void
+    {
+        $user = $this->bootWithReader();
+        $this->switchToEmptyListCacheStore(ListCacheStore::Filesystem);
+        $request = $this->startWrite($user, 'POST');
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
+        $this->contentWrites()->recordWrites(['entry_state']);
+
+        $this->listener()->onResponse(self::buildFailedResponseEvent($request));
+
+        self::assertSame([UserChangeKind::ReaderWide], self::collectKinds($this->findChanges($user)));
+        self::assertNull($this->marks()->findUnseenContentToken());
+    }
+
+    public function testAFailedDeclaredWriteWithoutAReaderTableWriteRecordsNothing(): void
+    {
+        $user = $this->bootWithReader();
+        $request = $this->startWrite($user, 'POST');
+        $this->declaredWrites()->recordDeclaredEffect(ListCacheWriteEffect::RecordedByService);
+
+        $this->listener()->onResponse(self::buildFailedResponseEvent($request));
+
+        self::assertSame([], $this->findChanges($user));
     }
 
     public function testDeletingTheirAccountForgetsTheReadersOpens(): void
@@ -438,6 +464,16 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         return new ResponseEvent(self::requireKernel(), $request, $requestType, new Response($body));
     }
 
+    private static function buildFailedResponseEvent(Request $request): ResponseEvent
+    {
+        return new ResponseEvent(
+            self::requireKernel(),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            new Response('{}', Response::HTTP_INTERNAL_SERVER_ERROR),
+        );
+    }
+
     private static function requireKernel(): KernelInterface
     {
         self::assertNotNull(self::$kernel);
@@ -513,6 +549,14 @@ final class ListCacheInvalidationListenerTest extends ApiTestCase
         self::assertInstanceOf(DeclaredWrites::class, $declaredWrites);
 
         return $declaredWrites;
+    }
+
+    private function contentWrites(): ListContentWrites
+    {
+        $contentWrites = self::getContainer()->get(ListContentWrites::class);
+        self::assertInstanceOf(ListContentWrites::class, $contentWrites);
+
+        return $contentWrites;
     }
 
     private function listener(): ListCacheInvalidationListener

@@ -83,6 +83,8 @@ final readonly class ListCacheInvalidationListener
         $effect = $this->declaredWrites->findDeclaredEffect();
         $this->declaredWrites->forgetDeclaredEffect();
         if (!$event->getResponse()->isSuccessful()) {
+            $this->recordFailedWrite($userId);
+
             return;
         }
 
@@ -124,6 +126,14 @@ final readonly class ListCacheInvalidationListener
             return;
         }
         $this->readerWrites->deferRebuild($userId);
+    }
+
+    // A failed write may have committed reader rows before it threw, and its service never recorded them.
+    private function recordFailedWrite(int $userId): void
+    {
+        if ($this->declaredWrites->hasReaderTableWrite()) {
+            $this->readerWrites->recordReaderWide($userId);
+        }
     }
 
     private function recordBatchMarkRead(int $userId, Request $request): void

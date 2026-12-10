@@ -11,6 +11,8 @@ final class DeclaredWrites implements ResetInterface
 {
     private ?ListCacheWriteEffect $declaredEffect = null;
 
+    private bool $hasReaderTableWrite = false;
+
     public function recordDeclaredEffect(ListCacheWriteEffect $effect): void
     {
         $this->declaredEffect = $effect;
@@ -26,8 +28,19 @@ final class DeclaredWrites implements ResetInterface
         $this->declaredEffect = null;
     }
 
+    public function recordReaderTableWrite(): void
+    {
+        $this->hasReaderTableWrite = true;
+    }
+
+    public function hasReaderTableWrite(): bool
+    {
+        return $this->hasReaderTableWrite;
+    }
+
     public function reset(): void
     {
         $this->forgetDeclaredEffect();
+        $this->hasReaderTableWrite = false;
     }
 }
