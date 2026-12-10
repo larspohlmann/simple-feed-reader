@@ -12,6 +12,8 @@ use Symfony\Component\Serializer\Attribute\DiscriminatorMap;
     BackupSchema::KIND_ENTRY_SHARE => EntryShareLine::class,
     BackupSchema::KIND_HEADER => BackupHeader::class,
     BackupSchema::KIND_FOOTER => FooterLine::class,
+    BackupSchema::KIND_TAG => TagLine::class,
+    BackupSchema::KIND_SUBSCRIPTION => SubscriptionLine::class,
 ])]
 interface BackupLineInterface
 {

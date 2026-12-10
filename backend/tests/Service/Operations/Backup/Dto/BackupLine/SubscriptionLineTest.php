@@ -2,20 +2,23 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Backup\Dto;
+namespace App\Tests\Service\Operations\Backup\Dto\BackupLine;
 
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\Tag;
 use App\Enum\InclusionSurface;
 use App\Enum\SourceFormat;
-use App\Service\Operations\Backup\Dto\SubscriptionLine;
+use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
 use App\Service\Social\Social\Model\ExportedSubscriptionModel;
 use App\Tests\Support\BackupLineRecords;
-use PHPUnit\Framework\TestCase;
+use App\Tests\Support\SerializesBackupLines;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-final class SubscriptionLineTest extends TestCase
+final class SubscriptionLineTest extends KernelTestCase
 {
+    use SerializesBackupLines;
+
     public function testItWritesItsSettingsAndItsTagsInPositionOrder(): void
     {
         $user = BackupLineRecords::user();
@@ -35,13 +38,13 @@ final class SubscriptionLineTest extends TestCase
             . '"tags":[{"name":"Science","position":0},{"name":"Reading","position":1}],'
             . '"includeInAllItems":true,"includeInForYou":false,"includeInSavedSearches":true,'
             . '"includeInTrending":false,"includeInYourStream":true}',
-            SubscriptionLine::fromSubscription($exported)->toBackupLine(),
+            self::lines()->formatLine(SubscriptionLine::fromSubscription($exported)),
         );
     }
 
     public function testAnOlderLineTakesYourStreamFromForYou(): void
     {
-        $line = SubscriptionLine::fromLine([
+        $line = self::parseSubscription([
             'kind' => 'subscription', 'feedUrl' => 'https://one.example/rss', 'customTitle' => null, 'position' => 0,
             'markedReadUntil' => null, 'createdAt' => '2026-07-01T00:00:00+00:00', 'tags' => [],
             'includeInForYou' => false,
@@ -56,12 +59,21 @@ final class SubscriptionLineTest extends TestCase
         $subscription->changeInclusions(new InclusionChange(forYou: true, yourStream: false));
         $exported = new ExportedSubscriptionModel($subscription, 'https://one.example/rss', SourceFormat::XML);
 
-        $encoded = SubscriptionLine::fromSubscription($exported)->toBackupLine();
+        $encoded = self::lines()->formatLine(SubscriptionLine::fromSubscription($exported));
         /** @var array<string, mixed> $decoded */
         $decoded = json_decode($encoded, true, flags: \JSON_THROW_ON_ERROR);
-        $line = SubscriptionLine::fromLine($decoded);
+        $line = self::parseSubscription($decoded);
 
         self::assertTrue($line->inclusions->isIncludedIn(InclusionSurface::ForYou));
         self::assertFalse($line->inclusions->isIncludedIn(InclusionSurface::YourStream));
+    }
+
+    /** @param array<string, mixed> $decoded */
+    private static function parseSubscription(array $decoded): SubscriptionLine
+    {
+        $line = self::lines()->parseLine($decoded);
+        self::assertInstanceOf(SubscriptionLine::class, $line);
+
+        return $line;
     }
 }

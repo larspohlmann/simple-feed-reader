@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Backup;
 
+use App\Enum\InclusionSurface;
 use App\Enum\Theme;
 use App\Service\Operations\Backup\BackupLineSerializer;
 use App\Service\Operations\Backup\Dto\BackupLine\BackupHeader;
@@ -11,6 +12,8 @@ use App\Service\Operations\Backup\Dto\BackupLine\BackupTotals;
 use App\Service\Operations\Backup\Dto\BackupLine\EntryShareLine;
 use App\Service\Operations\Backup\Dto\BackupLine\FooterLine;
 use App\Service\Operations\Backup\Dto\BackupLine\SavedSearchLine;
+use App\Service\Operations\Backup\Dto\BackupLine\SubscriptionLine;
+use App\Service\Operations\Backup\Dto\BackupLine\TagLine;
 use App\Service\Operations\Backup\Exception\InvalidBackupException;
 use App\Service\Operations\Backup\Model\BackupProvenanceModel;
 use App\Tests\Support\SerializesBackupLines;
@@ -276,6 +279,55 @@ final class BackupLineSerializerTest extends KernelTestCase
             new ThemedBackupLine(Theme::Classic),
             self::themedLines()->parseLine(['kind' => 'themed', 'theme' => 'classic']),
         );
+    }
+
+    public function testAnOldTagLineSeedsYourStreamFromForYou(): void
+    {
+        $line = self::lines()->parseLine([
+            'kind' => 'tag', 'name' => 'Noise', 'color' => null, 'icon' => null, 'position' => 0,
+            'includeInForYou' => false,
+        ]);
+
+        self::assertInstanceOf(TagLine::class, $line);
+        self::assertFalse($line->inclusions->isIncludedIn(InclusionSurface::YourStream));
+    }
+
+    public function testAnOldSubscriptionLineIncludesEverywhere(): void
+    {
+        $line = self::lines()->parseLine([
+            'kind' => 'subscription', 'feedUrl' => 'https://one.example/rss', 'customTitle' => null, 'position' => 0,
+            'markedReadUntil' => null, 'createdAt' => '2026-07-01T00:00:00+00:00', 'tags' => [],
+        ]);
+
+        self::assertInstanceOf(SubscriptionLine::class, $line);
+        foreach (InclusionSurface::cases() as $surface) {
+            self::assertTrue($line->inclusions->isIncludedIn($surface), $surface->name);
+        }
+    }
+
+    public function testItRefusesATagReferenceWithAStringPosition(): void
+    {
+        $this->expectExceptionObject(
+            new InvalidBackupException('Field "tags[0].position" is missing or not an integer.'),
+        );
+
+        self::lines()->parseLine([
+            'kind' => 'subscription', 'feedUrl' => 'https://one.example/rss', 'customTitle' => null, 'position' => 0,
+            'markedReadUntil' => null, 'createdAt' => '2026-07-01T00:00:00+00:00',
+            'tags' => [['name' => 'a', 'position' => '1']],
+        ]);
+    }
+
+    public function testItRefusesANonBooleanSwitchNamingTheWireKey(): void
+    {
+        $this->expectExceptionObject(
+            new InvalidBackupException('Field "includeInForYou" is missing or not a boolean.'),
+        );
+
+        self::lines()->parseLine([
+            'kind' => 'tag', 'name' => 'Noise', 'color' => null, 'icon' => null, 'position' => 0,
+            'includeInForYou' => 'no',
+        ]);
     }
 
     private static function themedLines(): BackupLineSerializer
