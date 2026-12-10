@@ -43,17 +43,40 @@ A view's pages are found by recomputing their names from the opens, so nothing s
 
 ## Freshness
 
-The `user_change` table is a per-reader log. A request that writes the caller's state appends to it
-(`ListCacheInvalidationListener` through `ReaderWrites`): a single or batch read-state change records the entries'
-`isHidden`/`isViewed`; any other successful write records one unclassified change and marks the reader dirty.
-The first open of a view marks the reader dirty too.
+The `user_change` table is a per-reader log. Every state-changing `/api/` action declares what its write does to
+the caller's pages with `#[ListCacheEffect]`; a router test fails until a new route carries one.
+`ListCacheInvalidationListener` reads the declaration, and `ReaderWrites` records:
+
+| Effect | Recorded by | Records |
+|---|---|---|
+| `ReadState` | the listener, from the request (batch mark-read) | the entries' `isHidden`/`isViewed`; a body it cannot read records `ReaderWide` |
+| `RecordedByService` | the service that writes (`EntryStateUpdater`, `EntryReadMarker`, `MuteExemptionWrites`, likes, votes, shares, labels) | read states, or `ReaderWide` where a write can lift a mute |
+| `ReaderWide` | the listener | one change stored as `unclassified`, and the reader is marked dirty |
+| `Refresh` | the listener | nothing per entry: a slice that completes warms the reader's views, any other slice only marks the reader dirty |
+| `None` | nobody | nothing |
+
+A write with no declaration records `ReaderWide`; so does a GET network sync of likes or votes that changed a
+muted item. A read-state change that unhides an entry marks the reader dirty. The first open of a view marks the
+reader dirty too.
+
+- **Copies:** a read state also lands on the entry's other copies of the same item. They are recorded with it
+  (`CopyReadStatePropagator::spreadChange()`, one copy-id select per spread). A narrow race between that select and a
+  concurrent upsert can leave a copy unrecorded; the cache accepts this gap.
+- **Large batches:** a call that changes more than 500 entry states (`ReaderWrites::MAX_PATCHED_STATES`) records
+  `ReaderWide`, and a page with more than 500 state changes since its stamp is a miss, which bounds the patch cost.
+- **Mute exemptions:** a favourite, keep, like, vote, share or label lifts a mute, so it records `ReaderWide` only
+  when the entry, or a copy of its item, is muted (`MuteExemptionWrites`, one muted-entry lookup per write).
+  Deleting a label does so when a muted entry carries it, and discarding an unprotected saved post records
+  `ReaderWide`.
+- **Failed writes:** a non-2xx response after a write to a reader table records `ReaderWide`, since the
+  service may have committed rows it never recorded.
 
 A fill reads the reader's latest change id, the stamp, before it builds, and stores it with the page. A read
-fetches the changes after the stamp, in id order:
+fetches the changes after the stamp, in id order (`CurrentListPages`):
 
 - none: the page is served as stored (`cache`);
-- only read-state changes: the page is patched with the latest flags per entry and served (`cache-patched`),
-  hiding rows that became read in an unread view;
+- only read-state changes, at most 500: the page is patched with the latest flags per entry and served
+  (`cache-patched`), hiding rows that became read in an unread view;
 - anything else, a read-state change that carries no flag, a page that fails to parse or is no JSON object, or an
   unread view that gains an entry not on the page: a miss, and the request fills the page from the database.
 
@@ -61,9 +84,16 @@ Every save is safe in any order, because a page is correct as of its stamp and a
 A fill that started before a write, or a rebuild that finishes late, can only store an older stamp. A rebuild
 reads the stamp once per reader, before that reader's first build, and stores it with every page it fills.
 
-Content written to a table a page reads (`ListContentWrites::WATCHED_TABLES`, observed by a DBAL middleware) sets
-a new `content` token. The next rebuild rebuilds every reader with opens in that same run, and records the token
-as seen only after the run completes, so a write landing during the run is picked up by the next one.
+Content written to a table a page reads (`ListContentWrites`, observed by a DBAL middleware) sets a new `content`
+token. `SHARED_TABLES` (rows every reader's pages can show) always set it. `READER_TABLES` (rows one reader owns)
+set it only outside a request that records for its caller (`ReadState`, `RecordedByService`, `ReaderWide`), because
+that request leaves the log entry that makes only that reader's pages stale; `None` and `Refresh` requests, and
+writes outside a declared request, keep the token. `canonical_item` is exempt in a `RecordedByService` request, as
+a like or vote changes only counts a page does not hold. The next rebuild rebuilds every reader with opens in that
+same run, and records the token as seen only after the run completes, so a write landing during the run is picked
+up by the next one.
+
+A PHP fatal that sends no response leaves committed reader rows unrecorded; the cache accepts this gap.
 
 `user_change` rows are pruned at 16 days (`UserChanges::RETENTION_SECONDS`), a day beyond the 15-day item
 lifetime (`ListCachePool::LIFETIME_SECONDS`), so every stored page's stamp still has its changes. The filesystem
@@ -73,15 +103,20 @@ prunes it.
 ## Rebuilding
 
 - **Worker:** `RebuildListPages` runs every minute (`ListCacheUpkeep::runTick()`): it prunes `user_change`, then
-  rebuilds the dirty readers within a 50 s budget, then prunes the pool. The budget is checked before every view, so a reader it cut short, and every reader it did not
-  reach, stays dirty for the next run.
+  rebuilds within a 50 s budget, then prunes the pool. A dirty reader gets only the pages that would miss
+  (`rebuildStaleViews`); a new content token rebuilds every opened view of every reader with opens. The budget is
+  checked before every view, so a reader it cut short, and every reader it did not reach, stays dirty for the
+  next run.
+- **After a write:** a declared write that left pages stale rebuilds only those pages for the caller after the
+  response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). A failed write marks the reader dirty
+  and waits for the tick.
 - **Strato:** the `listPages` sweep runs the same tick last in the maintenance tick, because the sweeps before it
   write what the pages show, against the tick's own deadline.
-- **After a refresh:** a manual refresh whose last slice completes rebuilds that reader's opened views after the
+- **After a refresh:** a manual refresh whose last slice completes rebuilds all of that reader's opened views (`rebuildUser`) after the
   response is sent, where `fastcgi_finish_request()` exists (time limit 300 s). Elsewhere, and for slices that
   leave feeds due, it only marks the reader dirty.
 
-A rebuild fills both orders of every opened view; a reader whose account is gone is forgotten instead. One
+A rebuild fills both orders of each view it rebuilds; a reader whose account is gone is forgotten instead. One
 query per run finds which of its readers still have an account.
 Deleting an account drops the reader's opens and pages.
 
@@ -89,8 +124,10 @@ Deleting an account drops the reader's opens and pages.
 
 A hit costs one indexed `user_change` read (`idx_user_change_user`); a fill costs one for the stamp. Recording an
 open rewrites the reader's opens at most hourly per view, and the `users` item at most hourly per reader, since a
-repeat inside the hour changes nothing. A rebuild of N dirty readers costs two builds per opened view and stops at
-its deadline: 50 s in the worker, the tick's own deadline on Strato.
+repeat inside the hour changes nothing. A rebuild of N dirty readers costs one read per opened page and two builds
+per view that missed, all views after a content write, and stops at its deadline: 50 s in the worker, the tick's
+own deadline on Strato. A mute-exemption write adds one muted-entry lookup, and a read-state spread one copy-id
+select.
 
 ## Clearing and warming
 
