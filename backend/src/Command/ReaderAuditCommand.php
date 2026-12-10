@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Command\Input\ReaderAuditInput;
 use App\Service\Content\ReaderAudit\AuditSampler;
 use App\Service\Content\ReaderAudit\AuditUserResolver;
 use App\Service\Content\ReaderAudit\Model\AuditSampleModel;
@@ -13,10 +14,8 @@ use App\Service\Content\ReaderAudit\Model\SampledEntryModel;
 use App\Service\Content\ReaderAudit\Pass\AuditFindingsFile;
 use App\Service\Content\ReaderAudit\ReaderAuditRunner;
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Attribute\MapInput;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
@@ -28,45 +27,20 @@ use Symfony\Component\Console\Style\SymfonyStyle;
     name: 'app:reader:audit',
     description: 'Sweep subscribed articles through the reader pipeline and record bad-cleanup markers',
 )]
-final class ReaderAuditCommand extends Command
+final readonly class ReaderAuditCommand
 {
-    private const int DEFAULT_LIMIT = 1000;
-    private const int DEFAULT_PER_FEED = 8;
-    private const int DEFAULT_SEED = 20260831;
-    private const string DEFAULT_BASE_URL = 'http://localhost:4200';
-
     public function __construct(
-        private readonly AuditUserResolver $users,
-        private readonly AuditSampler $sampler,
-        private readonly ReaderAuditRunner $runner,
+        private AuditUserResolver $users,
+        private AuditSampler $sampler,
+        private ReaderAuditRunner $runner,
     ) {
-        parent::__construct();
     }
 
-    protected function configure(): void
+    public function __invoke(SymfonyStyle $io, #[MapInput] ReaderAuditInput $input): int
     {
-        $required = InputOption::VALUE_REQUIRED;
-
-        $this
-            ->addOption('user', null, $required, 'Account id or email; defaults to the widest subscriber')
-            ->addOption('limit', null, $required, 'Articles to audit in total', (string) self::DEFAULT_LIMIT)
-            ->addOption('per-feed', null, $required, 'Cap per feed', (string) self::DEFAULT_PER_FEED)
-            ->addOption('seed', null, $required, 'Sample seed; shards share it', (string) self::DEFAULT_SEED)
-            ->addOption('before', null, $required, 'Sample entries stored before this instant; shards share it')
-            ->addOption('entries', null, $required, 'Audit these entry ids instead of drawing a sample')
-            ->addOption('shards', null, $required, 'Split the sample into this many runs', '1')
-            ->addOption('shard', null, $required, 'Which shard this process runs, from 0', '0')
-            ->addOption('base-url', null, $required, 'SPA origin the report links to', self::DEFAULT_BASE_URL)
-            ->addOption('out', null, $required, 'JSONL file to write', 'var/reader-audit/findings.jsonl');
-    }
-
-    protected function execute(InputInterface $input, OutputInterface $output): int
-    {
-        $io = new SymfonyStyle($input, $output);
-
-        $userId = $this->users->resolve(ConsoleOption::text($input, 'user'));
+        $userId = $this->users->resolve(ConsoleOption::parseText($input->user));
         $sample = $this->articlesToAudit($input, $userId);
-        $shard = new AuditShardModel($this->number($input, 'shard'), $this->number($input, 'shards'));
+        $shard = new AuditShardModel($input->shard, $input->shards);
         $shardEntries = $shard->pick($sample);
 
         $io->text(\sprintf(
@@ -80,8 +54,8 @@ final class ReaderAuditCommand extends Command
             \count($shardEntries),
         ));
 
-        $file = AuditFindingsFile::create((string) ConsoleOption::text($input, 'out'));
-        $link = new ReaderLinkModel((string) ConsoleOption::text($input, 'base-url'));
+        $file = AuditFindingsFile::create((string) ConsoleOption::parseText($input->out));
+        $link = new ReaderLinkModel((string) ConsoleOption::parseText($input->baseUrl));
 
         $io->progressStart(\count($shardEntries));
         $flagged = 0;
@@ -99,24 +73,19 @@ final class ReaderAuditCommand extends Command
     }
 
     /** @return list<SampledEntryModel> */
-    private function articlesToAudit(InputInterface $input, int $userId): array
+    private function articlesToAudit(ReaderAuditInput $input, int $userId): array
     {
-        $named = ConsoleOption::text($input, 'entries');
+        $named = ConsoleOption::parseText($input->entries);
         if ($named !== null) {
             return $this->sampler->pick(array_map(intval(...), explode(',', $named)), $userId);
         }
 
         return $this->sampler->sample(new AuditSampleModel(
             $userId,
-            $this->number($input, 'limit'),
-            $this->number($input, 'per-feed'),
-            $this->number($input, 'seed'),
-            new \DateTimeImmutable(ConsoleOption::text($input, 'before') ?? 'now'),
+            $input->limit,
+            $input->perFeed,
+            $input->seed,
+            new \DateTimeImmutable(ConsoleOption::parseText($input->before) ?? 'now'),
         ));
-    }
-
-    private function number(InputInterface $input, string $name): int
-    {
-        return ConsoleOption::wholeNumber($input, $name) ?? 0;
     }
 }

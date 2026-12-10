@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Command;
 
-use App\Command\Exception\MalformedOptionException;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\Subscription;
@@ -17,6 +16,7 @@ use App\Tests\Support\FakeArticleExtractor;
 use App\Tests\Support\SeedsUsers;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Tester\CommandTester;
 
 final class ReaderAuditCommandTest extends DbTestCase
@@ -45,12 +45,12 @@ final class ReaderAuditCommandTest extends DbTestCase
         try {
             $tester->execute(['--user' => 'audit-malformed@example.com', '--limit' => 'abc']);
             self::fail('A malformed --limit must be refused, not passed through to the sampler.');
-        } catch (MalformedOptionException) {
+        } catch (InvalidOptionException) {
             self::assertSame([], $extractor->calls);
         }
     }
 
-    public function testAnAbsentUserFallsBackToTheWidestSubscriberAndBlankShardOptionsFallBackToZero(): void
+    public function testAnAbsentUserFallsBackToTheWidestSubscriber(): void
     {
         $entry = $this->subscribedEntries('audit-widest@example.com', 1)[0];
 
@@ -62,8 +62,6 @@ final class ReaderAuditCommandTest extends DbTestCase
         $tester = $this->tester();
         $exitCode = $tester->execute([
             '--entries' => (string) $entry->requireId(),
-            '--shard' => ' ',
-            '--shards' => ' ',
             '--out' => $outPath,
         ]);
 
@@ -71,7 +69,40 @@ final class ReaderAuditCommandTest extends DbTestCase
         self::assertContains($entry->getUrl(), $extractor->calls);
     }
 
-    public function testABlankShardWithTwoShardsSelectsHalfNotNone(): void
+    public function testABlankUserMeansTheWidestSubscriber(): void
+    {
+        $entry = $this->subscribedEntries('audit-blank-user@example.com', 1)[0];
+
+        $extractor = $this->extractorReturningOk((string) $entry->getUrl());
+        self::getContainer()->set(ArticleExtractorInterface::class, $extractor);
+
+        $exitCode = $this->tester()->execute([
+            '--user' => ' ',
+            '--entries' => (string) $entry->requireId(),
+            '--out' => $this->outputPath('blank-user'),
+        ]);
+
+        self::assertSame(Command::SUCCESS, $exitCode);
+        self::assertContains($entry->getUrl(), $extractor->calls);
+    }
+
+    public function testItDeclaresTheTenOptionsWithTheirDefaults(): void
+    {
+        $definition = (new Application(self::$kernel ?? self::bootKernel()))->find('app:reader:audit')->getDefinition();
+
+        self::assertSame(1000, $definition->getOption('limit')->getDefault());
+        self::assertSame(8, $definition->getOption('per-feed')->getDefault());
+        self::assertSame(20260831, $definition->getOption('seed')->getDefault());
+        self::assertSame(1, $definition->getOption('shards')->getDefault());
+        self::assertSame(0, $definition->getOption('shard')->getDefault());
+        self::assertSame('http://localhost:4200', $definition->getOption('base-url')->getDefault());
+        self::assertSame('var/reader-audit/findings.jsonl', $definition->getOption('out')->getDefault());
+        self::assertNull($definition->getOption('user')->getDefault());
+        self::assertNull($definition->getOption('before')->getDefault());
+        self::assertNull($definition->getOption('entries')->getDefault());
+    }
+
+    public function testTheDefaultShardWithTwoShardsSelectsHalfNotNone(): void
     {
         $entries = $this->subscribedEntries('audit-shard@example.com', 2);
 
@@ -85,16 +116,11 @@ final class ReaderAuditCommandTest extends DbTestCase
         $exitCode = $tester->execute([
             '--entries' => implode(',', $entryIds),
             '--shards' => '2',
-            '--shard' => ' ',
             '--out' => $outPath,
         ]);
 
         self::assertSame(Command::SUCCESS, $exitCode);
-        self::assertCount(
-            1,
-            $extractor->calls,
-            'A blank --shard must fall back to index 0, which keeps one of every two, not none.',
-        );
+        self::assertCount(1, $extractor->calls, 'The default shard 0 keeps one of every two, not none.');
     }
 
     public function testTheSummaryCountsTheSampleItsDistinctFeedsAndTheShard(): void
@@ -167,24 +193,23 @@ final class ReaderAuditCommandTest extends DbTestCase
         );
     }
 
-    public function testABlankPerFeedOptionFallsBackToZeroRatherThanSamplingOne(): void
+    public function testABlankPerFeedIsRefusedBeforeAnyFetch(): void
     {
         $this->subscribedEntries('audit-per-feed@example.com', 1);
 
         $extractor = new FakeArticleExtractor();
         self::getContainer()->set(ArticleExtractorInterface::class, $extractor);
 
-        $outPath = $this->outputPath('per-feed');
-
-        $tester = $this->tester();
-        $exitCode = $tester->execute([
-            '--user' => 'audit-per-feed@example.com',
-            '--per-feed' => ' ',
-            '--out' => $outPath,
-        ]);
-
-        self::assertSame(Command::SUCCESS, $exitCode);
-        self::assertSame([], $extractor->calls, 'A per-feed cap of zero draws nothing, not one article per feed.');
+        try {
+            $this->tester()->execute([
+                '--user' => 'audit-per-feed@example.com',
+                '--per-feed' => ' ',
+                '--out' => $this->outputPath('per-feed'),
+            ]);
+            self::fail('A blank --per-feed is not a number and must be refused.');
+        } catch (InvalidOptionException) {
+            self::assertSame([], $extractor->calls);
+        }
     }
 
     public function testABlankOutOptionIsReportedAsUnwritableInsteadOfATypeError(): void
