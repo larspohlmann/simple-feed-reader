@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { pluralKey } from '../../core/i18n/plural-key';
 import { IMAGE_CAP_BYTES } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
@@ -45,6 +46,10 @@ export class OfflineSectionComponent {
       cap: this.formatMegabytes(IMAGE_CAP_BYTES),
     };
   });
+
+  readonly statusKey = computed(() =>
+    pluralKey('settings.offline.status', this.library.stats().items),
+  );
 
   setImagesEnabled(enabled: boolean): void {
     this.imagesSetting.setEnabled(enabled);

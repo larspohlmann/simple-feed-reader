@@ -55,6 +55,14 @@ describe('OfflineSectionComponent', () => {
     );
   });
 
+  it('uses the singular for one article', () => {
+    stats.set({ items: 1, itemsWithImages: 0, imageBytes: 0 });
+    const element = mount().nativeElement as HTMLElement;
+    expect(element.querySelector('.status')?.textContent?.trim()).toBe(
+      '1 article · 0 with images · 0.0 MB of 300 MB',
+    );
+  });
+
   it('rounds used space to whole megabytes from ten up', () => {
     stats.set({ items: 1, itemsWithImages: 1, imageBytes: 41.6 * MEGABYTE });
     const element = mount().nativeElement as HTMLElement;

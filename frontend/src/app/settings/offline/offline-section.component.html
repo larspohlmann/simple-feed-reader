@@ -18,7 +18,7 @@
     </app-settings-row>
 
     <div class="info">
-      <p class="status">{{ 'settings.offline.status' | transloco: statusParams() }}</p>
+      <p class="status">{{ statusKey() | transloco: statusParams() }}</p>
       @if (sync.running()) {
         <p class="downloading">{{ 'settings.offline.downloading' | transloco }}</p>
       }
