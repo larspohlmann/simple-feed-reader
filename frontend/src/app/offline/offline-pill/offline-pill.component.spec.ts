@@ -1,8 +1,8 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
-import { ConnectivityService } from '../connectivity.service';
 import { OfflineCheckDialogComponent } from './offline-check-dialog.component';
 import { OfflinePillComponent } from './offline-pill.component';
 
@@ -16,7 +16,7 @@ describe('OfflinePillComponent', () => {
     TestBed.configureTestingModule({
       imports: [OfflinePillComponent, provideTranslocoTesting()],
       providers: [
-        { provide: ConnectivityService, useValue: { offline } },
+        ...provideConnectivityForTest(offline),
         { provide: Dialog, useValue: { open } },
       ],
     });
