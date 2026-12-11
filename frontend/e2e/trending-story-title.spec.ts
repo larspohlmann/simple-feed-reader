@@ -388,6 +388,16 @@ async function leaveAnimation(
 }
 
 /** Checks how the story slides in and, through its back button, out: `sliding` is what moves. */
+/** Once the list beneath is out of the render tree, the story's header still stands in its column (#2815). */
+async function expectChromeInColumn(page: Page): Promise<void> {
+  await expect(page.locator('section.list')).toHaveCSS('display', 'none');
+  await nextFrames(page);
+  const column = (await page.locator('.main.split > .story-overlay').boundingBox())!;
+  const back = (await layer(page).locator('.story-back').boundingBox())!;
+  expect(back.x).toBeGreaterThanOrEqual(column.x);
+  expect(back.x + back.width).toBeLessThanOrEqual(column.x + column.width);
+}
+
 async function expectSlides(
   page: Page,
   reducedMotion: 'no-preference' | 'reduce',
@@ -442,6 +452,7 @@ test.describe("a story's list slides inside the list column in the split layout"
 
       expect(clip.overflow).toBe('clip');
       expect(clip.gap).toBeGreaterThanOrEqual(-1);
+      await expectChromeInColumn(page);
       await expectSlides(page, reducedMotion, '.story-overlay > app-story-layer');
     });
   }
