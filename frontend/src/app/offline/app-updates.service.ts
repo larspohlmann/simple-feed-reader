@@ -2,7 +2,19 @@ import { DestroyRef, Injectable, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
-import { Observable, filter, fromEvent, merge, switchMap, take } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  exhaustMap,
+  filter,
+  from,
+  fromEvent,
+  map,
+  merge,
+  of,
+  switchMap,
+  take,
+} from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
 import { isTabHidden } from '../core/tab-visibility';
 
@@ -24,23 +36,34 @@ export class AppUpdates {
         filter((event) => event.type === 'VERSION_READY'),
         take(1),
         switchMap(() => this.quietMoments()),
+        exhaustMap(() => this.activateUpdate()),
+        filter((activated) => activated),
         take(1),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(() => void this.activateAndReload());
+      .subscribe(() => this.reloadPage());
   }
 
   private quietMoments(): Observable<unknown> {
-    const tabShown = fromEvent(document, 'visibilitychange').pipe(filter(() => !isTabHidden()));
+    const tabShown = fromEvent(document, 'visibilitychange').pipe(
+      filter(() => !isTabHidden() && !this.isArticleOpen(this.router.url)),
+    );
     const listReached = this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
-      filter((event) => !this.router.parseUrl(event.urlAfterRedirects).queryParamMap.has('entry')),
+      filter((event) => !this.isArticleOpen(event.urlAfterRedirects)),
     );
     return merge(tabShown, listReached);
   }
 
-  private async activateAndReload(): Promise<void> {
-    await this.swUpdate.activateUpdate();
-    this.reloadPage();
+  private isArticleOpen(url: string): boolean {
+    return this.router.parseUrl(url).queryParamMap.has('entry');
+  }
+
+  /** False when activation failed: the update then waits for the next quiet moment. */
+  private activateUpdate(): Observable<boolean> {
+    return from(this.swUpdate.activateUpdate()).pipe(
+      map(() => true),
+      catchError(() => of(false)),
+    );
   }
 }

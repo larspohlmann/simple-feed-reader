@@ -68,9 +68,21 @@ describe('AppUpdates', () => {
     expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 
-  it('activates and reloads when the tab returns from hidden', async () => {
+  it('the tab returning from hidden while an article is open does not reload', async () => {
     startWith(true);
     await router.navigateByUrl('/?view=kept&entry=12');
+    versionUpdates.next(versionReady);
+    setVisibility('hidden');
+    setVisibility('visible');
+    await Promise.resolve();
+
+    expect(activateUpdate).not.toHaveBeenCalled();
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it('activates and reloads when the tab returns from hidden on a list', async () => {
+    startWith(true);
+    await router.navigateByUrl('/?view=kept');
     versionUpdates.next(versionReady);
     setVisibility('hidden');
     expect(activateUpdate).not.toHaveBeenCalled();
@@ -78,6 +90,26 @@ describe('AppUpdates', () => {
     await Promise.resolve();
 
     expect(activateUpdate).toHaveBeenCalledTimes(1);
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed activation waits for the next quiet moment instead of reloading', async () => {
+    startWith(true);
+    activateUpdate.mockRejectedValueOnce(new Error('activation failed'));
+    await router.navigateByUrl('/?view=kept&entry=12');
+    versionUpdates.next(versionReady);
+    await router.navigateByUrl('/?view=kept');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(activateUpdate).toHaveBeenCalledTimes(1);
+    expect(reloadPage).not.toHaveBeenCalled();
+
+    await router.navigateByUrl('/?view=unread');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(activateUpdate).toHaveBeenCalledTimes(2);
     expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 
