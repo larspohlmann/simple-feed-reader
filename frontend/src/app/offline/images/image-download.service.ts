@@ -151,9 +151,11 @@ export class ImageDownload {
 
   private async evictDownTo(cap: number, mayGoOn: () => boolean): Promise<void> {
     if (!mayGoOn() || this.library.stats().imageBytes <= cap) return;
-    const items = [...(await this.library.listItems())].sort(newestFirst);
-    const summaries = await this.library.listImageSummaries();
-    const dropped = oldestGroupsOverCap(items, summaries, cap);
+    const [items, summaries] = await Promise.all([
+      this.library.listItems(),
+      this.library.listImageSummaries(),
+    ]);
+    const dropped = oldestGroupsOverCap([...items].sort(newestFirst), summaries, cap);
     if (dropped.length === 0 || !mayGoOn()) return;
     await this.library.removeImages(dropped);
   }
