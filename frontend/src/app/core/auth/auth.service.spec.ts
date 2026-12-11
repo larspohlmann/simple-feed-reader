@@ -1,9 +1,4 @@
-import * as v8 from 'node:v8';
-
-globalThis.structuredClone ??= <T>(value: T): T => v8.deserialize(v8.serialize(value)) as T;
-
-import 'fake-indexeddb/auto';
-import { IDBFactory } from 'fake-indexeddb';
+import { useFreshIndexedDb } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -32,6 +27,8 @@ import { ReaderLocationService } from './reader-location.service';
 import { SHARING_EVERYTHING } from '../preferences/sharing';
 
 describe('AuthService', () => {
+  useFreshIndexedDb();
+
   let service: AuthService;
   let ctrl: HttpTestingController;
   let tokens: TokenStore;
@@ -40,7 +37,6 @@ describe('AuthService', () => {
   let writeSharing: jest.Mock;
 
   beforeEach(() => {
-    (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
     localStorage.clear();
     sessionStorage.clear();
     events = new Subject<unknown>();

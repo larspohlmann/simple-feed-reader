@@ -1,11 +1,4 @@
-import * as v8 from 'node:v8';
-
-// jsdom's global scope lacks structuredClone, which fake-indexeddb needs to
-// store records. Node's v8 (de)serialize pair is the canonical polyfill.
-globalThis.structuredClone ??= <T>(value: T): T => v8.deserialize(v8.serialize(value)) as T;
-
-import 'fake-indexeddb/auto';
-import { IDBFactory } from 'fake-indexeddb';
+import { useFreshIndexedDb } from '../../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { ReaderOutputVersion } from '../../../core/http/reader-output-version';
 import { ReaderCacheService } from './reader-cache.service';
@@ -44,12 +37,12 @@ function within<T>(ms: number, promise: Promise<T>): Promise<T> {
 }
 
 describe('ReaderCacheService', () => {
+  useFreshIndexedDb();
+
   let cache: ReaderCacheService;
   let readerVersion: ReaderOutputVersion;
 
   beforeEach(async () => {
-    // Fresh DB per test.
-    (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
     TestBed.resetTestingModule();
     cache = TestBed.inject(ReaderCacheService);
     readerVersion = TestBed.inject(ReaderOutputVersion);

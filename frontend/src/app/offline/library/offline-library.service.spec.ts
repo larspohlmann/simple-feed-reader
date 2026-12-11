@@ -1,10 +1,4 @@
-import * as v8 from 'node:v8';
-
-// jsdom's global scope lacks structuredClone, which fake-indexeddb needs to store records.
-globalThis.structuredClone ??= <T>(value: T): T => v8.deserialize(v8.serialize(value)) as T;
-
-import 'fake-indexeddb/auto';
-import { IDBFactory } from 'fake-indexeddb';
+import { useFreshIndexedDb } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { TokenStore } from '../../core/auth/token.store';
 import { OfflineLibrary } from './offline-library.service';
@@ -19,10 +13,11 @@ function image(url: string, entryIds: number[], size = 4): OfflineImage {
 }
 
 describe('OfflineLibrary', () => {
+  useFreshIndexedDb();
+
   let library: OfflineLibrary;
 
   beforeEach(() => {
-    (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
     TestBed.resetTestingModule();
     library = TestBed.inject(OfflineLibrary);
   });
