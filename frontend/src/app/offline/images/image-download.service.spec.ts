@@ -321,7 +321,7 @@ describe('ImageDownload', () => {
     it('drops every image of a rank together, though one would suffice', async () => {
       const removeImages = jest.spyOn(library, 'removeImages');
 
-      await download.evictOverCap(5, pass);
+      await download.evictOverCap(7, pass);
 
       expect(removeImages).toHaveBeenCalledTimes(1);
       expect(new Set(removeImages.mock.calls[0][0])).toEqual(
