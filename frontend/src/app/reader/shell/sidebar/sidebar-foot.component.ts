@@ -8,10 +8,10 @@ import { ViewControlsComponent } from '../view-controls/view-controls.component'
 import { AuthService } from '../../../core/auth/auth.service';
 import { VersionService } from '../../../core/version.service';
 import { LayoutService } from '../../layout.service';
-import { ConnectivityService } from '../../../offline/connectivity.service';
 import { buildVersion } from '../../../../environments/version';
 import { trialDaysRemaining } from '../../format';
 import { REPOSITORY_URL, releasePageUrl } from '../../../core/repository';
+import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 
 /**
  * The sidebar drawer's foot: Organise switch (coarse pointers only), text-size
@@ -28,6 +28,7 @@ import { REPOSITORY_URL, releasePageUrl } from '../../../core/repository';
     BrightnessControlComponent,
     ViewControlsComponent,
     TranslocoPipe,
+    NeedsServerDirective,
   ],
   templateUrl: './sidebar-foot.component.html',
   styleUrl: './sidebar-foot.component.scss',
@@ -42,7 +43,6 @@ export class SidebarFootComponent {
   private readonly versions = inject(VersionService);
   readonly auth = inject(AuthService);
   readonly screen = inject(LayoutService);
-  protected readonly offline = inject(ConnectivityService).offline;
 
   /** Toggled by the Organise switch and read by the sidebar to hide the nav. */
   readonly organising = model(false);

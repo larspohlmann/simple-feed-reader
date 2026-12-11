@@ -30,8 +30,8 @@ import { parseProblem } from '../../core/problem';
 import { ListDebug } from './list-debug';
 import { ListPage } from './list-page';
 import { pickEntryState } from './entry-state';
-import { ConnectivityService } from '../../offline/connectivity.service';
 import { OfflineReading } from '../../offline/reading/offline-reading.service';
+import { injectOffline } from '../../offline/connectivity.service';
 
 /** A first page, and whether it came from the offline library, whose rows carry their own state. */
 interface FirstPage {
@@ -50,7 +50,7 @@ export class EntriesStore {
   private readonly trendingApi = inject(TrendingApi);
   private readonly rows = inject(EntryRowCache);
   private readonly states = inject(EntryStatesLoader);
-  private readonly connectivity = inject(ConnectivityService);
+  private readonly offline = injectOffline();
   private readonly offlineReading = inject(OfflineReading);
 
   private readonly heldItems = signal<HeldItem[]>([]);
@@ -134,7 +134,7 @@ export class EntriesStore {
   private firstPage(query: EntryQuery): Observable<FirstPage> {
     const requested = this.api.entries(query).pipe(map((page) => ({ page, stored: false })));
     if (query.view !== 'kept') return requested;
-    if (this.connectivity.offline()) return this.storedKeptPage(query, requested);
+    if (this.offline()) return this.storedKeptPage(query, requested);
     return requested.pipe(
       catchError((error: HttpErrorResponse) => {
         const failure = throwError(() => error);

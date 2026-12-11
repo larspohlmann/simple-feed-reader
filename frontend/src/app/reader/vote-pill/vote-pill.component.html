@@ -7,7 +7,8 @@
       type="button"
       class="arrow"
       [class.voted]="vote === pressedValue"
-      [disabled]="busy() || offline()"
+      appNeedsServer
+      [disabledOnline]="busy()"
       [attr.aria-pressed]="vote === pressedValue"
       [attr.aria-label]="'reader.vote.' + direction | transloco"
       (click)="press(direction, $event)"

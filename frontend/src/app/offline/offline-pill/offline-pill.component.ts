@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ConnectivityService } from '../connectivity.service';
+import { injectOffline } from '../connectivity.service';
 
 /** The host stays a live region while empty, so the switch is announced. */
 @Component({
@@ -12,5 +12,5 @@ import { ConnectivityService } from '../connectivity.service';
   host: { role: 'status' },
 })
 export class OfflinePillComponent {
-  protected readonly offline = inject(ConnectivityService).offline;
+  protected readonly offline = injectOffline();
 }

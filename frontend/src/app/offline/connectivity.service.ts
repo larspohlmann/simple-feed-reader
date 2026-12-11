@@ -114,3 +114,7 @@ export class ConnectivityService {
     }
   }
 }
+
+export function injectOffline(): Signal<boolean> {
+  return inject(ConnectivityService).offline;
+}

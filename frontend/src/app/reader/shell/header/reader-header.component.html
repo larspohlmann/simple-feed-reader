@@ -31,7 +31,7 @@
           class="search-btn"
           type="button"
           [attr.aria-label]="'reader.search' | transloco"
-          [disabled]="connectivity.offline()"
+          appNeedsServer
           (click)="openSearch()"
         >
           <app-icon name="search" size="md" />
@@ -142,8 +142,8 @@
 @if (tags().length && !searchOpen()) {
   <nav
     class="tagrow"
-    [class.offline]="connectivity.offline()"
-    [attr.inert]="connectivity.offline() ? '' : null"
+    [class.offline]="offline()"
+    [attr.inert]="offline() ? '' : null"
     [attr.aria-label]="'reader.tags' | transloco"
   >
     <!-- Clears the tag filter — the row's counterpart to the sidebar's All Items

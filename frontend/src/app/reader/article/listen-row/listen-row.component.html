@@ -1,4 +1,4 @@
-<button class="listen" type="button" [disabled]="offline()" (click)="audio().play()">
+<button class="listen" type="button" appNeedsServer (click)="audio().play()">
   <app-icon name="play_circle" size="lg" />
   <span class="listen-label">{{
     (offline() ? 'reader.needsConnection' : 'reader.audioPlayer.listen') | transloco
@@ -11,7 +11,7 @@
   class="listen queue"
   type="button"
   [class.queued]="audio().queued()"
-  [disabled]="offline()"
+  appNeedsServer
   (click)="audio().toggleQueued()"
 >
   <app-icon [name]="audio().queued() ? 'playlist_add_check' : 'playlist_add'" size="md" />

@@ -8,18 +8,23 @@ import { pluralKey } from '../../core/i18n/plural-key';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { PendingDotsComponent } from '../../shared/pending-dots/pending-dots.component';
 import { VoteValue, nextVote } from './vote';
-import { ConnectivityService } from '../../offline/connectivity.service';
+import { NeedsServerDirective } from '../../offline/needs-server.directive';
 
 @Component({
   selector: 'app-vote-pill',
-  imports: [IconComponent, NgTemplateOutlet, PendingDotsComponent, TranslocoPipe],
+  imports: [
+    IconComponent,
+    NgTemplateOutlet,
+    PendingDotsComponent,
+    TranslocoPipe,
+    NeedsServerDirective,
+  ],
   templateUrl: './vote-pill.component.html',
   styleUrl: './vote-pill.component.scss',
   host: { '[class.bare]': "variant() === 'bare'" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VotePillComponent {
-  protected readonly offline = inject(ConnectivityService).offline;
   readonly score = input.required<number | null>();
   /** `framed` takes its height from `--vote-pill-height` and its colour from where it sits. */
   readonly variant = input<'framed' | 'bare'>('framed');

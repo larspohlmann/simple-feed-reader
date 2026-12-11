@@ -5,7 +5,6 @@ import { CaughtUpIllustrationComponent } from '../caught-up-illustration/caught-
 import { CatalogAvailability } from '../../feeds/catalog/catalog-availability';
 import { EmptyListReload } from './empty-list-reload';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
-import { ConnectivityService } from '../../../offline/connectivity.service';
 import {
   Selection,
   isUnreadOnly,
@@ -13,6 +12,7 @@ import {
   trendingWindowOf,
   visibleSearchTerm,
 } from '../../query/query';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 const FEW_SUBSCRIPTIONS = 5;
 
@@ -32,11 +32,11 @@ export class ListEmptyStateComponent {
 
   private readonly catalog = inject(CatalogAvailability);
   private readonly subscriptions = inject(SubscriptionsStore);
-  private readonly connectivity = inject(ConnectivityService);
+  private readonly offline = injectOffline();
 
   /** Kept is stored on the device; every other list needs the server (#2830). */
   protected readonly unavailableOffline = computed(
-    () => this.connectivity.offline() && this.selection().kind !== 'kept',
+    () => this.offline() && this.selection().kind !== 'kept',
   );
 
   /** The search term for the message — the trailing space is the server's

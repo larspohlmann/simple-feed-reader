@@ -32,7 +32,6 @@ import { Problem } from '../../../core/problem';
 import { LayoutService } from '../../layout.service';
 import { ListFrameComponent } from '../list-frame/list-frame.component';
 import { observeSentinel } from '../paging';
-import { ConnectivityService } from '../../../offline/connectivity.service';
 import { HandednessService } from '../../../core/preferences/handedness.service';
 import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
 import { withFoldedEntries } from './above-fold';
@@ -61,6 +60,7 @@ import { ListItem, leadOf, storyOf } from '../../state/list-item';
 import { StoryTitleComponent } from '../../trending/story-title/story-title.component';
 import { ListSourceLineComponent } from '../list-source-line/list-source-line.component';
 import { ListDebug } from '../../state/list-debug';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 // How long a reload or a command may run before it earns the overlay. One that
 // lands sooner would only flash it, which reads as a glitch rather than as progress.
@@ -224,8 +224,8 @@ export class EntryListComponent {
   private readonly rows = viewChild<ElementRef<HTMLElement>>('rows');
   private readonly nearViewport = inject(NearViewportMedia);
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
-  private readonly connectivity = inject(ConnectivityService);
-  protected readonly canPage = computed(() => this.hasMore() && !this.connectivity.offline());
+  private readonly offline = injectOffline();
+  protected readonly canPage = computed(() => this.hasMore() && !this.offline());
   private readonly frame = viewChild(ListFrameComponent);
   private readonly listHdr = computed(() => this.frame()?.header());
   private readonly header = viewChild(ListHeaderComponent);
@@ -280,7 +280,7 @@ export class EntryListComponent {
     scroller: this.scrollHost,
     enabled: () =>
       this.canRefresh() &&
-      !this.connectivity.offline() &&
+      !this.offline() &&
       !this.screen.isWide() &&
       !this.reduceMotion &&
       !this.refreshing(),

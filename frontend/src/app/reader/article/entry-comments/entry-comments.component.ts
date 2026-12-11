@@ -38,7 +38,7 @@ import { LinkCardComponent } from '../../link-card/link-card.component';
 import { CommentActionsComponent } from './comment-actions.component';
 import { SocialCountsRowComponent } from '../social-counts/social-counts-row.component';
 import { ServerHtmlDirective } from '../../../shared/server-html/server-html.directive';
-import { ConnectivityService } from '../../../offline/connectivity.service';
+import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 
 type CommentsEntry = Pick<
   EntryDto,
@@ -72,13 +72,13 @@ const DEEPEST_INDENT = 5;
     SocialCountsRowComponent,
     CommentActionsComponent,
     ServerHtmlDirective,
+    NeedsServerDirective,
   ],
   templateUrl: './entry-comments.component.html',
   styleUrl: './entry-comments.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EntryCommentsComponent {
-  protected readonly offline = inject(ConnectivityService).offline;
   readonly entry = input.required<CommentsEntry>();
   readonly refreshed = output<void>();
 

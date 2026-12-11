@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, input, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { ListenOffer } from '../../audio/listen-offer';
-import { ConnectivityService } from '../../../offline/connectivity.service';
+import { NeedsServerDirective } from '../../../offline/needs-server.directive';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 @Component({
   selector: 'app-listen-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, TranslocoPipe],
+  imports: [IconComponent, TranslocoPipe, NeedsServerDirective],
   templateUrl: './listen-row.component.html',
   styleUrl: './listen-row.component.scss',
 })
 export class ListenRowComponent {
-  protected readonly offline = inject(ConnectivityService).offline;
+  protected readonly offline = injectOffline();
   readonly audio = input.required<ListenOffer>();
 }

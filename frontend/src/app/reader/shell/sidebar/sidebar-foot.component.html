@@ -4,7 +4,7 @@
     type="button"
     role="switch"
     [attr.aria-checked]="organising()"
-    [disabled]="offline()"
+    appNeedsServer
     (click)="organising.set(!organising())"
   >
     <span class="organise-label">{{ 'reader.organise' | transloco }}</span>

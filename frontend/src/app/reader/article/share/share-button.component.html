@@ -9,7 +9,7 @@
       [attr.title]="'reader.share.button' | transloco"
       cdkOverlayOrigin
       appKeepSelection
-      [disabled]="offline()"
+      appNeedsServer
       (click)="press($event)"
     >
       <app-icon [name]="glyph" size="dense" />
@@ -25,7 +25,7 @@
       [attr.title]="'reader.share.button' | transloco"
       cdkOverlayOrigin
       appKeepSelection
-      [disabled]="offline()"
+      appNeedsServer
       (click)="press($event)"
     >
       <app-icon [name]="glyph" [size]="compactIconSize()" />
@@ -41,7 +41,7 @@
       [attr.aria-label]="'reader.share.button' | transloco"
       cdkOverlayOrigin
       appKeepSelection
-      [disabled]="offline()"
+      appNeedsServer
       (click)="press($event)"
     >
       <app-icon [name]="glyph" size="sm" />

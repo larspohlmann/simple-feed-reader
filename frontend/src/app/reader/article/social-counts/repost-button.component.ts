@@ -17,7 +17,7 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { MENU_VIEWPORT_MARGIN, TOOLBAR_MENU_POSITIONS, stepMenu } from '../../../shared/menu-keys';
 import { SocialNetworkName } from '../../../core/social-network';
 import { LayoutService } from '../../layout.service';
-import { ConnectivityService } from '../../../offline/connectivity.service';
+import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 
 const TOGGLE = 'toggle';
 const QUOTE = 'quote';
@@ -28,13 +28,19 @@ const QUOTE = 'quote';
  */
 @Component({
   selector: 'app-repost-button',
-  imports: [TranslocoPipe, IconComponent, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus],
+  imports: [
+    TranslocoPipe,
+    IconComponent,
+    CdkConnectedOverlay,
+    CdkOverlayOrigin,
+    CdkTrapFocus,
+    NeedsServerDirective,
+  ],
   templateUrl: './repost-button.component.html',
   styleUrl: './repost-button.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RepostButtonComponent {
-  protected readonly offline = inject(ConnectivityService).offline;
   readonly network = input.required<SocialNetworkName>();
   /** The repost count, already formatted for the reader's language; null before the counts load. */
   readonly countText = input.required<string | null>();

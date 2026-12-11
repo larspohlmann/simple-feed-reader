@@ -12,7 +12,7 @@ import { EntryLikeComponent } from '../entry-like/entry-like.component';
 import { ListenLauncher } from '../../audio/listen-launcher';
 import { LabelMenu } from '../../labels/label-menu.service';
 import { isLabellable } from '../../labels/labellable';
-import { ConnectivityService } from '../../../offline/connectivity.service';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 /** The per-entry action cluster; its handlers stop propagation but never `preventDefault()`, which would cancel the button's own activation. */
 @Component({
@@ -30,7 +30,7 @@ import { ConnectivityService } from '../../../offline/connectivity.service';
   host: { '[class.glyph-md]': "size() === 'md'" },
 })
 export class EntryActionsComponent {
-  protected readonly offline = inject(ConnectivityService).offline;
+  protected readonly offline = injectOffline();
   readonly entry = input.required<EntryDto>();
   /** Glyph size for the icons. The standard list (`entry-row`) renders
    *  `md`; magazine blocks keep `sm`. Only these two are offered — the

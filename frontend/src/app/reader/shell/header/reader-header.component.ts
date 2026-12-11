@@ -32,8 +32,9 @@ import { LayoutService } from '../../layout.service';
 import { TagDto } from '../../models';
 import { selectionQueryParams } from '../../query/selection-params';
 import { FaviconUnseenDot } from '../favicon-unseen-dot.service';
-import { ConnectivityService } from '../../../offline/connectivity.service';
+import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 import { OfflinePillComponent } from '../../../offline/offline-pill/offline-pill.component';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 /**
  * The app bar — the LIST's chrome, and only the list's. A full-screen article
@@ -56,6 +57,7 @@ import { OfflinePillComponent } from '../../../offline/offline-pill/offline-pill
     ForYouProgressComponent,
     ProgressHairlineComponent,
     OfflinePillComponent,
+    NeedsServerDirective,
   ],
   templateUrl: './reader-header.component.html',
   styleUrl: './reader-header.component.scss',
@@ -102,7 +104,7 @@ export class ReaderHeaderComponent {
   readonly auth = inject(AuthService);
   readonly refreshSvc = inject(RefreshService);
   readonly screen = inject(LayoutService);
-  protected readonly connectivity = inject(ConnectivityService);
+  protected readonly offline = injectOffline();
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly faviconDot = inject(FaviconUnseenDot);

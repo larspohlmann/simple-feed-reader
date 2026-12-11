@@ -5,8 +5,8 @@ import { EntryRowCache } from '../../state/entry-row-cache';
 import { ReaderApi } from '../../reader-api';
 import { ChapterDto, EntryDetailDto, TranscriptDto } from '../../models';
 import { OfflineReading } from '../../../offline/reading/offline-reading.service';
-import { ConnectivityService } from '../../../offline/connectivity.service';
 import { HttpErrorResponse } from '@angular/common/http';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 /** How many article bodies stay cached at once — one browsing session's worth
  *  of feed reading, not the whole account's history. */
@@ -43,7 +43,7 @@ export class EntryBodyService {
   private readonly cache = new Map<number, WritableSignal<EntryBodyState>>();
   private readonly rows = inject(EntryRowCache);
   private readonly offlineReading = inject(OfflineReading);
-  private readonly connectivity = inject(ConnectivityService);
+  private readonly offline = injectOffline();
   private readonly inFlight = new Map<WritableSignal<EntryBodyState>, Subscription>();
 
   constructor() {
@@ -104,7 +104,7 @@ export class EntryBodyService {
   }
 
   private load(id: number, state: WritableSignal<EntryBodyState>): void {
-    if (this.connectivity.offline()) this.serveStored(id, state, () => this.fetch(id, state));
+    if (this.offline()) this.serveStored(id, state, () => this.fetch(id, state));
     else this.fetch(id, state);
   }
 

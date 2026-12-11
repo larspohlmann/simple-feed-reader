@@ -4,7 +4,7 @@ import { onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
 import { EntryDto } from '../models';
 import { EntryRowCache } from './entry-row-cache';
-import { ConnectivityService } from '../../offline/connectivity.service';
+import { injectOffline } from '../../offline/connectivity.service';
 
 /** The most ids `POST /api/entries/state` takes: a page of 100 with its duplicates and folded shares. */
 export const MAX_STATE_IDS = 300;
@@ -15,7 +15,7 @@ export const MAX_STATE_IDS = 300;
 export class EntryStatesLoader {
   private readonly api = inject(ReaderApi);
   private readonly rows = inject(EntryRowCache);
-  private readonly connectivity = inject(ConnectivityService);
+  private readonly offline = injectOffline();
   private asking = new Set<number>();
 
   constructor() {
@@ -34,7 +34,7 @@ export class EntryStatesLoader {
 
   /** Offline a failed ask would lay neutral state over the rows, wiping the Kept and labels they show. */
   private askAbout(ids: readonly number[], wanted: (entry: EntryDto) => boolean): void {
-    if (this.connectivity.offline()) return;
+    if (this.offline()) return;
     const unasked = [...new Set(ids)].filter((id) => {
       const entry = this.rows.entry(id);
       return entry !== null && wanted(entry) && !this.asking.has(id);
