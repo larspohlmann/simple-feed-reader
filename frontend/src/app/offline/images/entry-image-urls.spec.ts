@@ -39,6 +39,22 @@ describe('collectEntryImageUrls', () => {
     ]);
   });
 
+  it('collects the stored article’s original-feed hero', () => {
+    const stored: OfflineArticle = {
+      entryId: 1,
+      content: {
+        contentHtml: '<img src="https://img.test/body.png">',
+        originalHero: { url: 'https://img.test/hero.jpg', width: null, height: null },
+      } as never,
+      readerVersion: null,
+    };
+
+    expect(collectEntryImageUrls(itemWith({}), null, stored)).toEqual([
+      'https://img.test/body.png',
+      'https://img.test/hero.jpg',
+    ]);
+  });
+
   it('takes the narrowest lead rendition at least 640 wide', () => {
     const item = itemWith({
       imageUrl: 'https://img.test/full.jpg',
