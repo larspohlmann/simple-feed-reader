@@ -13,6 +13,8 @@ use App\Service\Foundation\RateLimit\RateLimitGuard;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -28,6 +30,8 @@ final readonly class EntryReaderController
         private RateLimitGuard $rateLimitGuard,
         #[Target]
         private RateLimiterFactoryInterface $readerLimiter,
+        #[Target]
+        private RateLimiterFactoryInterface $offlineReaderLimiter,
     ) {
     }
 
@@ -35,12 +39,21 @@ final readonly class EntryReaderController
     public function reader(
         int $id,
         #[CurrentUser] User $user,
+        #[MapQueryParameter(
+            filter: \FILTER_VALIDATE_REGEXP,
+            options: ['regexp' => '/^offline$/'],
+            validationFailedStatusCode: Response::HTTP_BAD_REQUEST,
+        )]
+        ?string $for = null,
     ): JsonResponse {
         // Ownership is checked BEFORE the limiter so an unowned id 404s without spending the caller's reader budget.
         $entry = $this->entryList->getOneSubscribedForUser($user->requireId(), $id);
 
         if ($this->articleReader->hasPageToFetch($entry)) {
-            $this->rateLimitGuard->enforceForUser($this->readerLimiter, $user);
+            $this->rateLimitGuard->enforceForUser(
+                $for === null ? $this->readerLimiter : $this->offlineReaderLimiter,
+                $user,
+            );
         }
 
         return new JsonResponse(ReaderJson::one(

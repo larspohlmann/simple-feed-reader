@@ -28,6 +28,13 @@ trait ReaderEndpointFixtures
         $readerLimiter->create('user-' . $user->requireId())->consume(60);
     }
 
+    private function spendOfflineReaderBudget(User $user): void
+    {
+        $offlineReaderLimiter = self::getContainer()->get('limiter.offline_reader');
+        self::assertInstanceOf(RateLimiterFactoryInterface::class, $offlineReaderLimiter);
+        $offlineReaderLimiter->create('user-' . $user->requireId())->consume(300);
+    }
+
     private function installFake(): FakeArticleExtractor
     {
         $fake = new FakeArticleExtractor();

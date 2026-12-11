@@ -1,7 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
-import { ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { OfflineStats } from '../../offline/library/offline-records';
@@ -13,6 +12,7 @@ import {
 } from '../../offline/offline-settings.service';
 import { ConnectivityService } from '../../offline/connectivity.service';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
+import { SyncProgress, SyncProgressView } from '../../offline/sync/sync-progress.service';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { SETTINGS_SECTIONS } from '../settings-sections';
 import { OfflineSectionComponent } from './offline-section.component';
@@ -26,7 +26,6 @@ describe('OfflineSectionComponent', () => {
     imageBytes: 3.26 * MEGABYTE,
   });
   const enabled = signal(false);
-  const pendingImages = signal(0);
   const setEnabled = jest.fn();
   const wipe = jest.fn(() => Promise.resolve());
   const ensureOpen = jest.fn(() => Promise.resolve());
@@ -34,6 +33,7 @@ describe('OfflineSectionComponent', () => {
   const shrinkImagesTo = jest.fn(() => Promise.resolve());
   const running = signal(false);
   const lastSyncAt = signal<number | null>(null);
+  const progressView = signal<SyncProgressView | null>(null);
   const unreachable = signal(false);
   const mode = signal<OfflineMode>('automatic');
   const imageCap = signal<ImageCapChoice>('100');
@@ -61,9 +61,9 @@ describe('OfflineSectionComponent', () => {
           provide: OfflineSync,
           useValue: { requestPass, shrinkImagesTo, running, lastSyncAt },
         },
+        { provide: SyncProgress, useValue: { view: progressView } },
         { provide: OfflineSettings, useValue: offlineSettings },
         { provide: ConnectivityService, useValue: { unreachable } },
-        { provide: ImageDownload, useValue: { pendingImages } },
         { provide: ConfirmService, useValue: { confirmThen } },
       ],
     });
@@ -76,9 +76,9 @@ describe('OfflineSectionComponent', () => {
     jest.clearAllMocks();
     stats.set({ items: 12, itemsWithImages: 5, imageBytes: 3.26 * MEGABYTE });
     enabled.set(false);
-    pendingImages.set(0);
     running.set(false);
     lastSyncAt.set(null);
+    progressView.set(null);
     unreachable.set(false);
     mode.set('automatic');
     imageCap.set('100');
@@ -152,7 +152,7 @@ describe('OfflineSectionComponent', () => {
   it('enables every control in automatic', () => {
     const element = mount().nativeElement as HTMLElement;
     expect(imagesToggle(element).disabled).toBe(false);
-    expect(option(element, 'cap-choice', '100 MB').disabled).toBe(false);
+    expect(option(element, 'cap-choice', '100').disabled).toBe(false);
     expect(option(element, 'after-choice', '15 s').disabled).toBe(false);
     expect(syncNow(element).disabled).toBe(false);
     expect(element.querySelector('#offline-unused')).toBeNull();
@@ -163,8 +163,8 @@ describe('OfflineSectionComponent', () => {
     const element = mount().nativeElement as HTMLElement;
     expect(imagesToggle(element).disabled).toBe(true);
     expect(imagesToggle(element).getAttribute('aria-describedby')).toBe('offline-unused');
-    expect(option(element, 'cap-choice', '100 MB').disabled).toBe(true);
-    expect(option(element, 'cap-choice', '300 MB').disabled).toBe(true);
+    expect(option(element, 'cap-choice', '100').disabled).toBe(true);
+    expect(option(element, 'cap-choice', '300').disabled).toBe(true);
     expect(option(element, 'after-choice', '5 min').disabled).toBe(true);
     expect(syncNow(element).disabled).toBe(true);
     expect(
@@ -181,7 +181,7 @@ describe('OfflineSectionComponent', () => {
     mode.set('on');
     const element = mount().nativeElement as HTMLElement;
     expect(imagesToggle(element).disabled).toBe(false);
-    expect(option(element, 'cap-choice', '100 MB').disabled).toBe(false);
+    expect(option(element, 'cap-choice', '100').disabled).toBe(false);
     expect(option(element, 'after-choice', '15 s').disabled).toBe(true);
     expect(
       element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
@@ -212,14 +212,37 @@ describe('OfflineSectionComponent', () => {
 
   it('shrinks images when a smaller cap is picked', () => {
     const element = mount().nativeElement as HTMLElement;
-    option(element, 'cap-choice', '50 MB').click();
+    option(element, 'cap-choice', '50').click();
     expect(offlineSettings.setImageCap).toHaveBeenCalledWith('50');
     expect(shrinkImagesTo).toHaveBeenCalledWith(50 * MEGABYTE);
   });
 
+  it('offers None and the smaller sizes', () => {
+    const element = mount().nativeElement as HTMLElement;
+    const labels = Array.from(element.querySelectorAll('.cap-choice button')).map((button) =>
+      button.textContent?.trim(),
+    );
+    expect(labels).toEqual(['None', '10', '25', '50', '100', '300']);
+  });
+
+  it('shows an empty meter with None', () => {
+    imageCap.set('0');
+    stats.set({ items: 1, itemsWithImages: 0, imageBytes: 0 });
+    const element = mount().nativeElement as HTMLElement;
+    expect(meterFill(element).style.width).toBe('0%');
+    expect(meterFill(element).style.width).not.toContain('NaN');
+  });
+
+  it('lowering to None removes the stored images', () => {
+    const element = mount().nativeElement as HTMLElement;
+    option(element, 'cap-choice', 'None').click();
+    expect(offlineSettings.setImageCap).toHaveBeenCalledWith('0');
+    expect(shrinkImagesTo).toHaveBeenCalledWith(0);
+  });
+
   it('does not shrink images when a larger cap is picked', () => {
     const element = mount().nativeElement as HTMLElement;
-    option(element, 'cap-choice', '300 MB').click();
+    option(element, 'cap-choice', '300').click();
     expect(offlineSettings.setImageCap).toHaveBeenCalledWith('300');
     expect(shrinkImagesTo).not.toHaveBeenCalled();
   });
@@ -239,6 +262,131 @@ describe('OfflineSectionComponent', () => {
     unreachable.set(true);
     const element = mount().nativeElement as HTMLElement;
     expect(syncNow(element).disabled).toBe(true);
+  });
+
+  describe('progress tile', () => {
+    const FOREGROUND = 'keep the app open, syncing pauses in the background';
+
+    function mountRunning(view: Partial<SyncProgressView>) {
+      running.set(true);
+      progressView.set({
+        phase: 'articles',
+        done: 30,
+        total: 122,
+        remainingMs: 120_000,
+        waitingUntil: null,
+        ...view,
+      });
+      return mount();
+    }
+
+    function tile(fixture: { nativeElement: unknown }): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.progress-tile');
+    }
+
+    function label(fixture: { nativeElement: unknown }): string {
+      const text = tile(fixture)?.querySelector('.tile-label')?.textContent ?? '';
+      return text.replace(/\s+/g, ' ').trim();
+    }
+
+    it('shows the progress tile while a pass runs', () => {
+      const fixture = mountRunning({});
+      const text = tile(fixture)?.textContent ?? '';
+      expect(text).toContain('30 of 122');
+      expect(text).toContain('articles');
+      expect(label(fixture)).toBe(`About 2 min left \u00b7 ${FOREGROUND}`);
+      const fill = tile(fixture)?.querySelector<HTMLElement>('.meter-fill');
+      expect(parseFloat(fill?.style.width ?? '')).toBeCloseTo(24.59, 1);
+    });
+
+    it('is the first tile', () => {
+      const fixture = mountRunning({});
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.tiles')?.firstElementChild,
+      ).toBe(tile(fixture));
+    });
+
+    it('uses the singular unit for one', () => {
+      expect(tile(mountRunning({ phase: 'images', done: 0, total: 1 }))?.textContent).toContain(
+        '0 of 1 image',
+      );
+    });
+
+    it('leaves the time out before there is an estimate', () => {
+      expect(label(mountRunning({ remainingMs: null }))).toBe(FOREGROUND);
+    });
+
+    it('says under a minute', () => {
+      expect(label(mountRunning({ remainingMs: 45_000 }))).toBe(
+        `Under 1 min left \u00b7 ${FOREGROUND}`,
+      );
+    });
+
+    it('shows a wait', () => {
+      expect(label(mountRunning({ waitingUntil: Date.now() + 90_000 }))).toBe(
+        `Waiting, continues in 2 min \u00b7 ${FOREGROUND}`,
+      );
+    });
+
+    describe('while waiting', () => {
+      beforeEach(() => jest.useFakeTimers());
+
+      afterEach(() => jest.useRealTimers());
+
+      it('counts the wait down as the progress republishes it', () => {
+        const fixture = mountRunning({ waitingUntil: Date.now() + 150_000 });
+        expect(label(fixture)).toBe(`Waiting, continues in 3 min \u00b7 ${FOREGROUND}`);
+
+        jest.advanceTimersByTime(60_000);
+        progressView.update((view) => (view === null ? null : { ...view }));
+        fixture.detectChanges();
+
+        expect(label(fixture)).toBe(`Waiting, continues in 2 min \u00b7 ${FOREGROUND}`);
+      });
+
+      it('runs no timer of its own', () => {
+        const setInterval = jest.spyOn(globalThis, 'setInterval');
+
+        mountRunning({ waitingUntil: Date.now() + 150_000 });
+
+        expect(setInterval).not.toHaveBeenCalled();
+      });
+    });
+
+    it('hides the tile without a running pass', () => {
+      progressView.set({
+        phase: 'texts',
+        done: 1,
+        total: 2,
+        remainingMs: null,
+        waitingUntil: null,
+      });
+      expect(tile(mount())).toBeNull();
+    });
+
+    it('hides the tile without a view', () => {
+      running.set(true);
+      expect(tile(mount())).toBeNull();
+    });
+
+    it('shows the last sync in the row while idle', () => {
+      const element = mount().nativeElement as HTMLElement;
+      expect(element.querySelector('.device .row-desc')?.textContent?.trim()).toBe(
+        'Not synced yet',
+      );
+    });
+
+    it('reads Syncing now\u2026 in the row while a pass runs', () => {
+      const element = mountRunning({}).nativeElement as HTMLElement;
+      expect(element.querySelector('.device .row-desc')?.textContent?.trim()).toBe(
+        'Syncing now\u2026',
+      );
+    });
+
+    it('no longer shows a downloading hint', () => {
+      const element = mountRunning({ phase: 'images' }).nativeElement as HTMLElement;
+      expect(element.querySelector('.downloading')).toBeNull();
+    });
   });
 
   it('shows the insecure warning only without a secure context', () => {
@@ -394,22 +542,6 @@ describe('OfflineSectionComponent', () => {
     stats.set({ items: 1, itemsWithImages: 1, imageBytes: 450 * MEGABYTE });
     const element = mount().nativeElement as HTMLElement;
     expect(meterFill(element).style.width).toBe('100%');
-  });
-
-  it('shows how many images are still downloading, only while there are any', () => {
-    const fixture = mount();
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.downloading')).toBeNull();
-
-    pendingImages.set(23);
-    fixture.detectChanges();
-    expect(element.querySelector('.device .tiles ~ .hint.downloading')?.textContent?.trim()).toBe(
-      'Downloading 23 images…',
-    );
-
-    pendingImages.set(1);
-    fixture.detectChanges();
-    expect(element.querySelector('.downloading')?.textContent?.trim()).toBe('Downloading 1 image…');
   });
 
   it('turns image downloads on and asks for a pass at once', () => {

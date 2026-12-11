@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { pluralKey } from '../../core/i18n/plural-key';
-import { ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { ConnectivityService } from '../../offline/connectivity.service';
@@ -14,6 +13,7 @@ import {
   OfflineSettings,
 } from '../../offline/offline-settings.service';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
+import { SyncProgress } from '../../offline/sync/sync-progress.service';
 import { formatLongDateTime } from '../../reader/format';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
@@ -32,6 +32,20 @@ import {
 const MEGABYTES_PER_GIGABYTE = 1000;
 const WHOLE_NUMBER_FROM = 10;
 const FULL_SHARE = 100;
+const MILLISECONDS_PER_MINUTE = 60_000;
+
+interface ProgressTime {
+  key: string;
+  params: Record<string, number>;
+}
+
+export interface ProgressTile {
+  done: number;
+  total: number;
+  unitKey: string;
+  share: number;
+  time: ProgressTime | null;
+}
 
 @Component({
   selector: 'app-offline-section',
@@ -53,8 +67,8 @@ const FULL_SHARE = 100;
 export class OfflineSectionComponent {
   readonly imagesSetting = inject(OfflineImagesSetting);
   readonly library = inject(OfflineLibrary);
-  readonly imageDownload = inject(ImageDownload);
   readonly sync = inject(OfflineSync);
+  private readonly syncProgress = inject(SyncProgress);
   readonly settings = inject(OfflineSettings);
   private readonly connectivity = inject(ConnectivityService);
   private readonly confirm = inject(ConfirmService);
@@ -105,15 +119,20 @@ export class OfflineSectionComponent {
   readonly usedSize = computed(() => this.formatSize(this.library.stats().imageBytes));
   readonly capSize = computed(() => this.formatSize(this.settings.imageCapBytes()));
   readonly imageShare = computed(() =>
-    Math.min(
-      FULL_SHARE,
-      (this.library.stats().imageBytes / this.settings.imageCapBytes()) * FULL_SHARE,
-    ),
+    percentOf(this.library.stats().imageBytes, this.settings.imageCapBytes()),
   );
 
-  readonly downloadingKey = computed(() =>
-    pluralKey('settings.offline.downloading', this.imageDownload.pendingImages()),
-  );
+  readonly progress = computed<ProgressTile | null>(() => {
+    const view = this.syncProgress.view();
+    if (!this.sync.running() || view === null) return null;
+    return {
+      done: view.done,
+      total: view.total,
+      unitKey: pluralKey(`settings.offline.progressUnit.${view.phase}`, view.total),
+      share: percentOf(view.done, view.total),
+      time: this.buildProgressTime(view.remainingMs, view.waitingUntil),
+    };
+  });
 
   constructor() {
     void this.library.ensureOpen();
@@ -142,6 +161,24 @@ export class OfflineSectionComponent {
     this.confirm.confirmThen(data, () => void this.deleteCopies());
   }
 
+  private buildProgressTime(
+    remainingMs: number | null,
+    waitingUntil: number | null,
+  ): ProgressTime | null {
+    const waitMs = waitingUntil === null ? 0 : waitingUntil - Date.now();
+    if (waitMs > 0) return this.minutesLeft('settings.offline.waiting', waitMs);
+    if (remainingMs === null) return null;
+    if (remainingMs < MILLISECONDS_PER_MINUTE) {
+      return { key: 'settings.offline.underAMinute', params: {} };
+    }
+    return this.minutesLeft('settings.offline.minutesLeft', remainingMs);
+  }
+
+  private minutesLeft(base: string, milliseconds: number): ProgressTime {
+    const minutes = Math.ceil(milliseconds / MILLISECONDS_PER_MINUTE);
+    return { key: pluralKey(base, minutes), params: { count: minutes } };
+  }
+
   private async deleteCopies(): Promise<void> {
     await this.library.wipe();
     this.sync.requestPass();
@@ -165,4 +202,8 @@ export class OfflineSectionComponent {
       maximumFractionDigits: amount < WHOLE_NUMBER_FROM ? 1 : 0,
     }).format(amount);
   }
+}
+
+function percentOf(part: number, whole: number): number {
+  return whole === 0 ? 0 : Math.min(FULL_SHARE, (part / whole) * FULL_SHARE);
 }

@@ -4,9 +4,9 @@ describe('PacedQueue', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('lets 30 through and holds the 31st until the first leaves the window', async () => {
+  it('lets a window full through and holds the next until the first leaves the window', async () => {
     const queue = new PacedQueue(READER_PER_WINDOW, PACE_WINDOW_MS);
-    for (let index = 0; index < 30; index++) await queue.next();
+    for (let index = 0; index < READER_PER_WINDOW; index++) await queue.next();
     let released = false;
     void queue.next().then(() => (released = true));
 

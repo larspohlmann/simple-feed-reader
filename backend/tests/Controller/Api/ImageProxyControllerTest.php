@@ -11,6 +11,8 @@ use App\Service\Outbound\Image\Model\ProxiedImageModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\StubImageProxy;
 use Psr\Cache\CacheItemPoolInterface;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 final class ImageProxyControllerTest extends ApiTestCase
 {
@@ -96,5 +98,52 @@ final class ImageProxyControllerTest extends ApiTestCase
         $client->request('GET', '/api/image-proxy', ['url' => self::IMAGE], [], $headers);
         self::assertResponseStatusCodeSame(429);
         self::assertCount(300, $proxy->fetched);
+    }
+
+    public function testTheOfflineSyncSpendsItsOwnBudget(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $user = $this->factory()->create('image-proxy-offline-own@example.com');
+        $headers = $this->bearerFor($user);
+        $this->install(new ProxiedImageModel('png-bytes', 'image/png'));
+        $imageProxyLimiter = self::getContainer()->get('limiter.image_proxy');
+        self::assertInstanceOf(RateLimiterFactoryInterface::class, $imageProxyLimiter);
+        $imageProxyLimiter->create('user-' . $user->requireId())->consume(300);
+
+        $client->request('GET', '/api/image-proxy', ['url' => self::IMAGE], [], $headers);
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+
+        $client->request('GET', '/api/image-proxy', ['url' => self::IMAGE, 'for' => 'offline'], [], $headers);
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testRateLimitsTheOfflineSyncPerUser(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        $user = $this->factory()->create('image-proxy-offline-limit@example.com');
+        $headers = $this->bearerFor($user);
+        $this->install(new ProxiedImageModel('png-bytes', 'image/png'));
+        $offlineLimiter = self::getContainer()->get('limiter.offline_image_proxy');
+        self::assertInstanceOf(RateLimiterFactoryInterface::class, $offlineLimiter);
+        $offlineLimiter->create('user-' . $user->requireId())->consume(1500);
+
+        $client->request('GET', '/api/image-proxy', ['url' => self::IMAGE, 'for' => 'offline'], [], $headers);
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+
+        $client->request('GET', '/api/image-proxy', ['url' => self::IMAGE], [], $headers);
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testAnUnknownPurposeIsABadRequest(): void
+    {
+        $client = self::createClient();
+        $headers = $this->bearerFor($this->factory()->create('image-proxy-purpose@example.com'));
+        $this->install(new ProxiedImageModel('png-bytes', 'image/png'));
+
+        $client->request('GET', '/api/image-proxy', ['url' => self::IMAGE, 'for' => 'prefetch'], [], $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
     }
 }
