@@ -122,6 +122,10 @@ Lars picked A on 2026-12-11.
 - During that minute nothing is greyed out; a request that fails behaves as it does today.
   Reading is unaffected anyway, because stored Kept articles and images are read from the
   store first (§5), online or not.
+- **Switching by hand** (Lars, 2026-12-11). Wherever the app shows that a request failed
+  for lack of a connection (the list's "no connection" banner, and an article that could not
+  load for the same reason), the message offers **Switch to offline mode**, next to Retry. It
+  switches at once, without waiting out the minute. Leaving it is automatic, as below.
 - Back **online** at once on the first successful request or probe (probes every 10 s
   while offline), or on the browser's `online` event followed by a successful probe.
 - `navigator.onLine === false` starts the same one-minute check; it does not switch at once
