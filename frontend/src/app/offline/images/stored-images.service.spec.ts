@@ -153,6 +153,15 @@ describe('StoredImages', () => {
       expect(storedImages.isStored(STORED)).toBe(true);
     });
 
+    it('keeps its url set while online when a compressed url is added', () => {
+      const urls = storedImages.urls();
+
+      imageUrls.set(new Set([STORED, COPY, 'https://img.test/copy-2.jpg']));
+      compressedImageUrls.set(new Set([COPY, 'https://img.test/copy-2.jpg']));
+
+      expect(storedImages.urls()).toBe(urls);
+    });
+
     it('switches an open view to the copy when the app goes offline', () => {
       expect(storedImages.urls()).toEqual(new Set([STORED]));
 

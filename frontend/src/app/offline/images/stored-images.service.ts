@@ -1,6 +1,7 @@
 import { Injectable, Signal, computed, effect, inject } from '@angular/core';
 import { ConnectivityService } from '../connectivity.service';
 import { OfflineLibrary } from '../library/offline-library.service';
+import { hasSameMembers } from '../library/same-members';
 
 @Injectable({ providedIn: 'root' })
 export class StoredImages {
@@ -8,8 +9,9 @@ export class StoredImages {
   private readonly connectivity = inject(ConnectivityService);
   private readonly objectUrls = new Map<string, Promise<string | null>>();
   /** Compressed copies stand in only offline; online the original loads from the network. */
-  readonly urls: Signal<ReadonlySet<string>> = computed(() =>
-    this.connectivity.offline() ? this.library.imageUrls() : this.withoutCompressed(),
+  readonly urls: Signal<ReadonlySet<string>> = computed(
+    () => (this.connectivity.offline() ? this.library.imageUrls() : this.withoutCompressed()),
+    { equal: hasSameMembers },
   );
   readonly ready: Signal<boolean> = this.library.ready;
 

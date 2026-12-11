@@ -75,6 +75,6 @@ describe('OfflineSettings', () => {
     expect(localStorage.getItem('sfr.user.1.offlineImageCompression')).toBe('off');
     settings.setCompressImages(true);
     expect(settings.compressImages()).toBe(true);
-    expect(localStorage.getItem('sfr.user.1.offlineImageCompression')).not.toBe('off');
+    expect(localStorage.getItem('sfr.user.1.offlineImageCompression')).toBe('on');
   });
 });

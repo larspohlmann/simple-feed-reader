@@ -10,6 +10,7 @@ import {
 import { whenTransactionEnds } from '../../core/indexed-db';
 import { OfflineDatabase, StoreName } from './offline-database';
 import { dropOwner, readIndexesDroppingOrphans } from './stored-indexes';
+import { hasSameMembers } from './same-members';
 
 interface OwnerRecord {
   key: 'owner';
@@ -290,8 +291,4 @@ function countStats(
   let itemsWithImages = 0;
   for (const entryId of itemIds) if (counted.has(entryId)) itemsWithImages++;
   return { items: itemIds.size, itemsWithImages, imageBytes };
-}
-
-function hasSameMembers(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
-  return left.size === right.size && [...left].every((url) => right.has(url));
 }
