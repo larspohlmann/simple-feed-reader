@@ -1973,7 +1973,7 @@
       "checking": "Comprobando la conexión…",
       "reachable": "El servidor vuelve a responder.",
       "unreachable": "Todavía no se puede acceder al servidor.",
-      "goOnline": "Conectarte",
+      "goOnline": "Conectarse",
       "checkAgain": "Comprobar de nuevo",
       "close": "Cerrar"
     },

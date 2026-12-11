@@ -1970,7 +1970,7 @@
     "offline": "Offline",
     "offlineCheck": {
       "title": "Offline-Modus",
-      "checking": "Verbindung wird geprüft …",
+      "checking": "Verbindung wird geprüft…",
       "reachable": "Der Server antwortet wieder.",
       "unreachable": "Der Server ist weiterhin nicht erreichbar.",
       "goOnline": "Online gehen",
