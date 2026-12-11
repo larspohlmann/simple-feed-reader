@@ -10,6 +10,12 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release brings the list cache to every install.
+
+**List cache everywhere.** The cache that makes lists open faster now works without Redis too. Admins pick Redis, the filesystem or Off in the instance settings.
+
 ## [v1.11.8] - 2026-12-08
 
 ### Highlights
