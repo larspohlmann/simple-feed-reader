@@ -20,7 +20,7 @@ export class ConnectivityService {
   private offlineAfterMs = OFFLINE_AFTER_MS;
   private offlineTimer: ReturnType<typeof setTimeout> | null = null;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
-  private probeInFlight = false;
+  private probeAnswer: ((reachable: boolean) => void) | null = null;
 
   readonly offline: Signal<boolean> = this.offlineState.asReadonly();
   readonly unreachable: Signal<boolean> = this.failing.asReadonly();
@@ -62,7 +62,7 @@ export class ConnectivityService {
   }
 
   checkNow(): Promise<boolean> {
-    return firstValueFrom(this.fetchReachable());
+    return firstValueFrom(this.fetchReachable(), { defaultValue: false });
   }
 
   goOnline(): void {
@@ -96,7 +96,7 @@ export class ConnectivityService {
     this.clearTimers();
     this.failing.set(true);
     this.offlineState.set(true);
-    if (!this.probeInFlight) {
+    if (this.probeAnswer === null) {
       this.scheduleProbe();
     }
   }
@@ -110,7 +110,7 @@ export class ConnectivityService {
   private leaveOfflineForGood(): void {
     this.clearOfflineTimer();
     this.offlineState.set(false);
-    if (this.failing() && !this.probeInFlight) {
+    if (this.failing() && this.probeAnswer === null) {
       this.scheduleProbe();
     }
   }
@@ -143,18 +143,25 @@ export class ConnectivityService {
   }
 
   private recheck(): void {
-    this.startProbe((reachable) => (reachable ? this.noteSuccess() : this.noteFailure()));
+    const settle = (reachable: boolean): void =>
+      reachable ? this.noteSuccess() : this.noteFailure();
+    if (this.probeAnswer !== null) {
+      this.probeAnswer = settle;
+      return;
+    }
+    this.startProbe(settle);
   }
 
-  private startProbe(finish: (reachable: boolean) => void): void {
-    if (this.probeInFlight || this.modeState() === 'on') {
+  private startProbe(answer: (reachable: boolean) => void): void {
+    if (this.probeAnswer !== null || this.modeState() === 'on') {
       return;
     }
     this.clearProbeTimer();
-    this.probeInFlight = true;
+    this.probeAnswer = answer;
     this.fetchReachable().subscribe((reachable) => {
-      this.probeInFlight = false;
-      finish(reachable);
+      const settle = this.probeAnswer;
+      this.probeAnswer = null;
+      settle?.(reachable);
     });
   }
 
@@ -168,6 +175,9 @@ export class ConnectivityService {
   }
 
   private finishProbe(reachable: boolean): void {
+    if (this.modeState() === 'on') {
+      return;
+    }
     if (reachable) {
       this.noteSuccess();
       return;

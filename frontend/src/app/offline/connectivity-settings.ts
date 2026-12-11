@@ -1,4 +1,4 @@
-import { effect, inject } from '@angular/core';
+import { effect, inject, untracked } from '@angular/core';
 import { ConnectivityService } from './connectivity.service';
 import { OfflineSettings } from './offline-settings.service';
 
@@ -7,5 +7,9 @@ import { OfflineSettings } from './offline-settings.service';
 export function startConnectivitySettings(): void {
   const connectivity = inject(ConnectivityService);
   const settings = inject(OfflineSettings);
-  effect(() => connectivity.applySettings(settings.mode(), settings.offlineAfterMs()));
+  effect(() => {
+    const mode = settings.mode();
+    const offlineAfterMs = settings.offlineAfterMs();
+    untracked(() => connectivity.applySettings(mode, offlineAfterMs));
+  });
 }
