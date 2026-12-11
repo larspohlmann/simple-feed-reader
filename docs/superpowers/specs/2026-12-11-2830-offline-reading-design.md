@@ -197,8 +197,11 @@ removes it. Favouriting has no effect on the store.
   clickable.
 - **No automatic navigation** (Lars). Going offline or starting offline leaves you on the
   route you are on.
-  - Going offline with a list on screen: it stays as it is; opening an article in it works
-    only if the article is stored.
+  - Going offline with a list on screen: it stays as it is, rows and scroll position, never
+    replaced by a message (Lars, 2026-12-11). Opening an article in it works only if the
+    article is stored. Loading more rows at its end and its refresh are greyed out.
+  - The "not available offline" empty state is only for a list area that has nothing loaded,
+    which happens only when the app starts offline.
   - Starting offline on any view but Kept: the list area shows an empty state, "This list
     isn't available offline", with the sidebar's Kept as the way on *(my call on the wording)*.
   - Starting offline on an article route: it opens if stored, else the same empty state.
