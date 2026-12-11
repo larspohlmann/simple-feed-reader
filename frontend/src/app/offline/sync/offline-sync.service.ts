@@ -210,6 +210,7 @@ export class OfflineSync {
     const rows = new Map<number, EntryListRowDto>();
     let cursor: string | null = null;
     do {
+      this.abortIfInterrupted();
       const page: ListPage = await firstValueFrom(this.api.entries({ view: 'kept' }, cursor));
       for (const row of page.items.flatMap(articlesOf)) rows.set(row.id, row);
       cursor = page.nextCursor;
@@ -220,6 +221,7 @@ export class OfflineSync {
   private async fetchStates(ids: readonly number[]): Promise<Map<number, EntryStateDto>> {
     const states = new Map<number, EntryStateDto>();
     for (let start = 0; start < ids.length; start += MAX_STATE_IDS) {
+      this.abortIfInterrupted();
       const chunk = ids.slice(start, start + MAX_STATE_IDS);
       for (const state of await firstValueFrom(this.api.entryStates(chunk))) {
         states.set(state.id, state);
@@ -294,11 +296,17 @@ export class OfflineSync {
     return this.passInterrupted;
   }
 
+  private abortIfInterrupted(): void {
+    if (this.isInterrupted()) throw new PassInterrupted();
+  }
+
   /** Checked before every write: an unkeep or a change of account during the pass wins over what it fetched. */
   private isStillWanted(entryId: number): boolean {
     return this.identity.userId() === this.passOwner && !this.unkeptDuringPass.has(entryId);
   }
 }
+
+class PassInterrupted extends Error {}
 
 function isUnchanged(item: OfflineItem, stored: OfflineItem | undefined): boolean {
   return stored !== undefined && JSON.stringify(stored.entry) === JSON.stringify(item.entry);

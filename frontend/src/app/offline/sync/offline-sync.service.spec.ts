@@ -236,6 +236,38 @@ describe('OfflineSync', () => {
     expect(await library.findItem(9)).not.toBeNull();
   });
 
+  it('walks no further and removes nothing once the mode leaves automatic during the kept list', async () => {
+    const rows = [article(1), article(2), article(3)];
+    await library.claimFor(1);
+    await library.putItem({ entryId: 9, entry: article(9) as never, enteredAt: 5 });
+    sync.requestPass();
+    await answerUntil(
+      rows,
+      (url) => url === '/api/entries',
+      () => mode.set('off'),
+    );
+    await serve(rows);
+
+    expect(requested).toEqual(['GET /api/entries?limit=100&view=kept']);
+    expect(await library.findItem(9)).not.toBeNull();
+  });
+
+  it('requests no state chunk once the mode turns on after the kept list', async () => {
+    const rows = [article(1)];
+    await library.claimFor(1);
+    await library.putItem({ entryId: 9, entry: article(9) as never, enteredAt: 5 });
+    sync.requestPass();
+    await answerUntil(
+      rows,
+      (url) => url === '/api/entries',
+      () => mode.set('on'),
+    );
+    await serve(rows);
+
+    expect(requested.filter((line) => line.startsWith('POST'))).toEqual([]);
+    expect(await library.findItem(9)).not.toBeNull();
+  });
+
   it('fetches a body for each item that has none', async () => {
     await library.claimFor(1);
     await library.putBody({
