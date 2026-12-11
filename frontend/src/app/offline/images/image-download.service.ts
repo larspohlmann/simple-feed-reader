@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { Injectable, InjectionToken, Signal, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { OfflineLibrary } from '../library/offline-library.service';
@@ -19,6 +19,11 @@ export const IMAGE_CAP = new InjectionToken<number>('IMAGE_CAP', {
 export interface ImagePass {
   isInterrupted(): boolean;
   isStillWanted(entryId: number): boolean;
+}
+
+interface PlannedItem {
+  item: OfflineItem;
+  urls: string[];
 }
 
 interface FetchedImage {
@@ -61,27 +66,49 @@ export class ImageDownload {
   private readonly setting = inject(OfflineImagesSetting);
   private readonly cap = inject(IMAGE_CAP);
   private readonly imageQueue = new PacedQueue(IMAGES_PER_WINDOW, PACE_WINDOW_MS);
+  private readonly pendingState = signal(0);
+  /** Images this run has still to fetch; zero outside a run. */
+  readonly pendingImages: Signal<number> = this.pendingState.asReadonly();
 
   async run(items: OfflineItem[], pass: ImagePass): Promise<void> {
     if (!this.setting.enabled()) return;
     const ordered = [...items].sort(newestFirst);
-    const run = new DownloadRun(pass, this.cap);
-    for (const item of ordered) {
-      if (run.isExhausted() || !this.mayGoOn(pass)) break;
-      if (pass.isStillWanted(item.entryId)) await this.downloadItem(item, run);
+    const planned = await this.planItems(ordered);
+    this.pendingState.set(await this.countMissing(planned));
+    try {
+      await this.downloadPlanned(planned, new DownloadRun(pass, this.cap));
+    } finally {
+      this.pendingState.set(0);
     }
     await this.evictOverCap(ordered, pass);
   }
 
-  private async downloadItem(item: OfflineItem, run: DownloadRun): Promise<void> {
-    const { entryId } = item;
-    const [body, article] = await Promise.all([
-      this.library.findBody(entryId),
-      this.library.findArticle(entryId),
-    ]);
-    for (const url of collectEntryImageUrls(item, body, article)) {
-      if (!this.mayStore(run, entryId)) return;
-      await this.downloadImage(url, entryId, run);
+  private async planItems(ordered: readonly OfflineItem[]): Promise<PlannedItem[]> {
+    const planned: PlannedItem[] = [];
+    for (const item of ordered) {
+      const [body, article] = await Promise.all([
+        this.library.findBody(item.entryId),
+        this.library.findArticle(item.entryId),
+      ]);
+      planned.push({ item, urls: collectEntryImageUrls(item, body, article) });
+    }
+    return planned;
+  }
+
+  private async countMissing(planned: readonly PlannedItem[]): Promise<number> {
+    const stored = await this.library.listImageSummaries();
+    const missing = new Set(planned.flatMap(({ urls }) => urls).filter((url) => !stored.has(url)));
+    return missing.size;
+  }
+
+  private async downloadPlanned(planned: readonly PlannedItem[], run: DownloadRun): Promise<void> {
+    for (const { item, urls } of planned) {
+      if (run.isExhausted() || !this.mayGoOn(run.pass)) return;
+      if (!run.pass.isStillWanted(item.entryId)) continue;
+      for (const url of urls) {
+        if (!this.mayStore(run, item.entryId)) break;
+        await this.downloadImage(url, item.entryId, run);
+      }
     }
   }
 
@@ -95,6 +122,7 @@ export class ImageDownload {
     await this.imageQueue.next();
     if (!this.mayStore(run, entryId)) return;
     const fetched = await this.fetchImage(url).catch(() => null);
+    this.pendingState.update((pending) => Math.max(0, pending - 1));
     if (fetched === null || !this.mayStore(run, entryId)) return;
     const size = fetched.bytes.byteLength;
     if (size > this.cap || !run.claimRoom(size)) return;

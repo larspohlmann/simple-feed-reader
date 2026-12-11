@@ -217,7 +217,8 @@
       "imagesHint": "Schalte das ein, solange du eine günstige Verbindung hast. Wenn du es ausschaltest, bleiben die bereits gespeicherten Bilder erhalten. Wird auf diesem Gerät gespeichert.",
       "statusOne": "{{items}} Artikel · {{withImages}} mit Bildern · {{used}} von {{cap}}",
       "statusOther": "{{items}} Artikel · {{withImages}} mit Bildern · {{used}} von {{cap}}",
-      "downloading": "Wird heruntergeladen…",
+      "downloadingOne": "{{count}} Bild wird heruntergeladen…",
+      "downloadingOther": "{{count}} Bilder werden heruntergeladen…",
       "delete": "Offline-Kopien löschen",
       "deleteTitle": "Offline-Kopien löschen?",
       "deleteMessage": "Dadurch werden der gespeicherte Text und die Bilder von diesem Gerät entfernt. Der Text wird bei der nächsten Synchronisierung erneut gespeichert."

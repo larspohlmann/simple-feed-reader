@@ -217,7 +217,8 @@
       "imagesHint": "Actívalo mientras tengas una conexión barata. Si lo desactivas, se conservan las imágenes ya guardadas. Se guarda en este dispositivo.",
       "statusOne": "{{items}} artículo · {{withImages}} con imágenes · {{used}} de {{cap}}",
       "statusOther": "{{items}} artículos · {{withImages}} con imágenes · {{used}} de {{cap}}",
-      "downloading": "Descargando…",
+      "downloadingOne": "Descargando {{count}} imagen…",
+      "downloadingOther": "Descargando {{count}} imágenes…",
       "delete": "Eliminar copias sin conexión",
       "deleteTitle": "¿Eliminar las copias sin conexión?",
       "deleteMessage": "Esto elimina el texto y las imágenes guardados de este dispositivo. El texto se vuelve a guardar en la próxima sincronización."

@@ -217,7 +217,8 @@
       "imagesHint": "Activez cette option lorsque vous disposez d'une connexion bon marché. La désactiver conserve les images déjà enregistrées. Enregistré sur cet appareil.",
       "statusOne": "{{items}} article · {{withImages}} avec images · {{used}} sur {{cap}}",
       "statusOther": "{{items}} articles · {{withImages}} avec images · {{used}} sur {{cap}}",
-      "downloading": "Téléchargement…",
+      "downloadingOne": "Téléchargement de {{count}} image…",
+      "downloadingOther": "Téléchargement de {{count}} images…",
       "delete": "Supprimer les copies hors ligne",
       "deleteTitle": "Supprimer les copies hors ligne ?",
       "deleteMessage": "Cela supprime le texte et les images enregistrés de cet appareil. Le texte est de nouveau enregistré à la prochaine synchronisation."

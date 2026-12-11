@@ -19,8 +19,10 @@
 
     <div class="info">
       <p class="status">{{ statusKey() | transloco: statusParams() }}</p>
-      @if (sync.running()) {
-        <p class="downloading">{{ 'settings.offline.downloading' | transloco }}</p>
+      @if (imageDownload.pendingImages() > 0) {
+        <p class="downloading">
+          {{ downloadingKey() | transloco: { count: imageDownload.pendingImages() } }}
+        </p>
       }
     </div>
 

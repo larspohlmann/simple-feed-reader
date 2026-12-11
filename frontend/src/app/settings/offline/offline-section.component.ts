@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { pluralKey } from '../../core/i18n/plural-key';
-import { IMAGE_CAP_BYTES } from '../../offline/images/image-download.service';
+import { IMAGE_CAP_BYTES, ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
@@ -33,7 +33,8 @@ const WHOLE_NUMBER_FROM_MEGABYTES = 10;
 export class OfflineSectionComponent {
   readonly imagesSetting = inject(OfflineImagesSetting);
   readonly library = inject(OfflineLibrary);
-  readonly sync = inject(OfflineSync);
+  readonly imageDownload = inject(ImageDownload);
+  private readonly sync = inject(OfflineSync);
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(TranslocoService);
 
@@ -49,6 +50,10 @@ export class OfflineSectionComponent {
 
   readonly statusKey = computed(() =>
     pluralKey('settings.offline.status', this.library.stats().items),
+  );
+
+  readonly downloadingKey = computed(() =>
+    pluralKey('settings.offline.downloading', this.imageDownload.pendingImages()),
   );
 
   setImagesEnabled(enabled: boolean): void {

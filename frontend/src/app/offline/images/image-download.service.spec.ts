@@ -121,6 +121,39 @@ describe('ImageDownload', () => {
     expect(await library.findImageSummary(url('old'))).not.toBeNull();
   });
 
+  it('counts down the images still to fetch, and none outside a run', async () => {
+    const items = [item(1, 1, url('a')), item(2, 2, url('b')), item(3, 3, url('c'))];
+    await store(items);
+    await library.putImage({
+      url: url('b'),
+      bytes: new ArrayBuffer(1),
+      type: 'image/png',
+      size: 1,
+      entryIds: [2],
+    });
+    const pendingAtFetch: number[] = [];
+    expect(download.pendingImages()).toBe(0);
+
+    await run(items, { onFetch: () => pendingAtFetch.push(download.pendingImages()) });
+
+    expect(pendingAtFetch).toEqual([2, 1]);
+    expect(download.pendingImages()).toBe(0);
+  });
+
+  it('counts a failed fetch as done', async () => {
+    const items = [item(1, 1, url('a')), item(2, 2, url('b'))];
+    await store(items);
+    const pendingAtFetch: number[] = [];
+
+    await run(items, {
+      failing: [url('b')],
+      onFetch: () => pendingAtFetch.push(download.pendingImages()),
+    });
+
+    expect(pendingAtFetch).toEqual([2, 1]);
+    expect(download.pendingImages()).toBe(0);
+  });
+
   it('downloads the newest entered first, then the newest entry, through the image proxy', async () => {
     const older = item(1, 1, url('a'));
     const earlier = {
