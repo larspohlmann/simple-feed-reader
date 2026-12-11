@@ -68,6 +68,15 @@ export class OfflineSectionComponent {
 
   readonly storingUnused = computed(() => this.settings.mode() === 'off');
   readonly switchingUnused = computed(() => this.settings.mode() !== 'automatic');
+  readonly unusedNoteId = 'offline-unused';
+  readonly storingUnusedNote = computed(() => (this.storingUnused() ? this.unusedNoteId : null));
+  readonly switchingUnusedNote = computed(() =>
+    this.switchingUnused() ? this.unusedNoteId : null,
+  );
+  readonly disabledImageCaps = computed(() => (this.storingUnused() ? this.imageCaps : []));
+  readonly disabledOfflineAfters = computed(() =>
+    this.switchingUnused() ? this.offlineAfters : [],
+  );
   readonly syncBlocked = computed(
     () => this.switchingUnused() || this.sync.running() || this.connectivity.unreachable(),
   );
