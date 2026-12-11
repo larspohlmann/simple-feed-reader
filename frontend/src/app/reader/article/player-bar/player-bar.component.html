@@ -14,6 +14,7 @@
     class="reader-listen__button"
     [class.reader-listen__button--queued]="queued()"
     [attr.aria-pressed]="queued()"
+    [disabled]="offline()"
     (click)="offer.toggleQueued()"
   >
     <app-icon [name]="queued() ? 'playlist_add_check' : 'playlist_add'" size="xs" />

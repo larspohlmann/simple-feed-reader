@@ -9,6 +9,7 @@
   class="listen queue"
   type="button"
   [class.queued]="audio().queued()"
+  [disabled]="offline()"
   (click)="audio().toggleQueued()"
 >
   <app-icon [name]="audio().queued() ? 'playlist_add_check' : 'playlist_add'" size="md" />

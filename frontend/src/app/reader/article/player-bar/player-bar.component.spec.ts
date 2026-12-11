@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { VIDEO_MEDIA } from '../../../../testing/embed-media-testing';
 import { StubAudioPlayer } from '../../../../testing/stub-audio-player';
@@ -7,12 +8,14 @@ import { EmbedListen } from './embed-listen';
 import { PlayerBarComponent } from './player-bar.component';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
+const offline = signal(false);
+
 function render(inputs: { cinemaBox?: HTMLElement | null; listen?: EmbedListen | null }) {
   const player = new StubAudioPlayer();
   TestBed.configureTestingModule({
     imports: [PlayerBarComponent, provideTranslocoTesting()],
     providers: [
-      ...provideConnectivityForTest(),
+      ...provideConnectivityForTest(offline),
       { provide: AudioPlayerService, useValue: player.asService() },
     ],
   });
@@ -63,6 +66,16 @@ describe('PlayerBarComponent', () => {
     element.querySelectorAll<HTMLButtonElement>('.reader-listen__button')[0].click();
 
     expect(listen.listen).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables Listen and the queue toggle offline (#2830)', () => {
+    const { fixture, element } = render({ listen: offer() });
+    offline.set(true);
+    fixture.detectChanges();
+
+    const buttons = [...element.querySelectorAll<HTMLButtonElement>('.reader-listen__button')];
+    expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
+    offline.set(false);
   });
 
   it('runs the offer when the queue toggle is clicked', () => {
