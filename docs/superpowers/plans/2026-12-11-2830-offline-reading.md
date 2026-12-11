@@ -272,7 +272,7 @@ Screenshot (per the screenshot recipe: demo account from `frontend/.env.screensh
 Section copy (en only, as the rest of the page):
 - eyebrow `Offline`
 - `<h2>Kept articles, without a connection.</h2>`
-- `<p class="muted">Everything on the Kept list is saved on the device, its full text always and its images when you turn that on in the settings, so it stays readable on a flight or in a tunnel. The app starts without a connection, says when it is offline and greys out what needs one; a short dropout changes nothing. It works in any current browser; installed to the home screen, on a phone or a computer, the saved articles are kept for good.</p>`
+- `<p class="muted">Everything on the Kept list is saved on the device: the full text always, the images once you switch them on in the settings. So it stays readable on a flight or in a tunnel. With no connection the app still opens, an Offline badge appears next to its name, and the lists and buttons that need the internet are greyed out until the connection is back. A short dropout does not count. It works in any current browser; added to the home screen, on a phone or a computer, the saved articles are kept for good.</p>`
 - image alt `The Kept list on a phone with no connection, showing the Offline badge`
 
 `docs/features.md` bullet: `- Offline reading of the Kept list: full text, and images on request, saved on the device; the app starts and reads with no connection.`
