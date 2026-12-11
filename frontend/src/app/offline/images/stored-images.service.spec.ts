@@ -12,8 +12,6 @@ function anImage(url: string): OfflineImage {
     url,
     bytes: new TextEncoder().encode('jpeg').buffer,
     type: 'image/jpeg',
-    size: 4,
-    entryIds: [1],
   };
 }
 

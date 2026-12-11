@@ -1,4 +1,4 @@
-import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
+import { countValueReads, useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { forceCloseDatabase } from 'fake-indexeddb';
 import { TokenStore } from '../../core/auth/token.store';
@@ -9,8 +9,44 @@ function item(entryId: number): OfflineItem {
   return { entryId, entry: { id: entryId, isKept: true } as never, enteredAt: entryId * 10 };
 }
 
-function image(url: string, entryIds: number[], size = 4): OfflineImage {
-  return { url, bytes: new ArrayBuffer(size), type: 'image/png', size, entryIds };
+function image(url: string, size = 4): OfflineImage {
+  return { url, bytes: new ArrayBuffer(size), type: 'image/png' };
+}
+
+async function writeV1Library(): Promise<void> {
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('sfr-offline', 1);
+    request.onupgradeneeded = () => {
+      const created = request.result;
+      created.createObjectStore('meta', { keyPath: 'key' });
+      created.createObjectStore('items', { keyPath: 'entryId' });
+      created.createObjectStore('bodies', { keyPath: 'entryId' });
+      created.createObjectStore('articles', { keyPath: 'entryId' });
+      created.createObjectStore('images', { keyPath: 'url' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const stores = ['meta', 'items', 'bodies', 'images'];
+  const tx = database.transaction(stores, 'readwrite');
+  tx.objectStore('meta').put({ key: 'owner', userId: 7 });
+  tx.objectStore('items').put(item(1));
+  tx.objectStore('bodies').put({
+    entryId: 1,
+    detail: { contentHtml: null, chapters: [], transcript: null },
+  });
+  tx.objectStore('images').put({
+    url: 'https://a.test/v1.png',
+    bytes: new ArrayBuffer(4),
+    type: 'image/png',
+    size: 4,
+    entryIds: [1],
+  });
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  database.close();
 }
 
 describe('OfflineLibrary', () => {
@@ -27,7 +63,7 @@ describe('OfflineLibrary', () => {
 
   it('is ready once its first load lands, with the stored image urls already published', async () => {
     await library.putItem(item(1));
-    await library.putImage(image('https://img.test/a.png', [1]));
+    await library.putImage(image('https://img.test/a.png'), [1]);
     TestBed.resetTestingModule();
     const reopened = TestBed.inject(OfflineLibrary);
     expect(reopened.ready()).toBe(false);
@@ -75,7 +111,7 @@ describe('OfflineLibrary', () => {
   });
 
   it('round-trips an image and lists its url', async () => {
-    await library.putImage(image('https://a.test/1.png', [1], 8));
+    await library.putImage(image('https://a.test/1.png', 8), [1]);
     const stored = await library.findImage('https://a.test/1.png');
     expect(stored?.bytes.byteLength).toBe(8);
     expect(stored?.type).toBe('image/png');
@@ -97,32 +133,33 @@ describe('OfflineLibrary', () => {
   });
 
   it('keeps an image another kept entry still owns', async () => {
-    await library.putImage(image('https://a.test/shared.png', [1, 2]));
+    await library.putImage(image('https://a.test/shared.png'), [1, 2]);
     await library.removeEntry(1);
-    expect((await library.findImage('https://a.test/shared.png'))?.entryIds).toEqual([2]);
+    expect((await library.findImageSummary('https://a.test/shared.png'))?.entryIds).toEqual([2]);
     await library.removeEntry(2);
     expect(await library.findImage('https://a.test/shared.png')).toBeNull();
   });
 
   it('lists and finds image sizes and owners without reading their bytes', async () => {
-    await library.putImage(image('https://a.test/1.png', [1, 2], 6));
-    await library.putImage(image('https://a.test/2.png', [2], 3));
+    await library.putImage(image('https://a.test/1.png', 6), [1, 2]);
+    await library.putImage(image('https://a.test/2.png', 3), [2]);
 
     expect(await library.findImageSummary('https://a.test/1.png')).toEqual({
+      url: 'https://a.test/1.png',
       size: 6,
       entryIds: [1, 2],
     });
     expect(await library.findImageSummary('https://a.test/none.png')).toBeNull();
     expect(await library.listImageSummaries()).toEqual(
       new Map([
-        ['https://a.test/1.png', { size: 6, entryIds: [1, 2] }],
-        ['https://a.test/2.png', { size: 3, entryIds: [2] }],
+        ['https://a.test/1.png', { url: 'https://a.test/1.png', size: 6, entryIds: [1, 2] }],
+        ['https://a.test/2.png', { url: 'https://a.test/2.png', size: 3, entryIds: [2] }],
       ]),
     );
   });
 
   it('removeImage deletes one image', async () => {
-    await library.putImage(image('https://a.test/1.png', [1]));
+    await library.putImage(image('https://a.test/1.png'), [1]);
     await library.removeImage('https://a.test/1.png');
     expect(await library.findImage('https://a.test/1.png')).toBeNull();
   });
@@ -142,7 +179,7 @@ describe('OfflineLibrary', () => {
   it('wipe clears every store and the owner', async () => {
     await library.claimFor(7);
     await library.putItem(item(1));
-    await library.putImage(image('https://a.test/1.png', [1]));
+    await library.putImage(image('https://a.test/1.png'), [1]);
     await library.wipe();
     expect(await library.findOwner()).toBeNull();
     expect(await library.listItems()).toEqual([]);
@@ -154,8 +191,8 @@ describe('OfflineLibrary', () => {
     await library.putItem(item(1));
     await library.putItem(item(2));
     await library.putItem(item(3));
-    await library.putImage(image('https://a.test/1.png', [1, 2], 10));
-    await library.putImage(image('https://a.test/2.png', [2], 5));
+    await library.putImage(image('https://a.test/1.png', 10), [1, 2]);
+    await library.putImage(image('https://a.test/2.png', 5), [2]);
     expect(library.stats()).toEqual({ items: 3, itemsWithImages: 2, imageBytes: 15 });
 
     await library.removeEntry(2);
@@ -164,7 +201,7 @@ describe('OfflineLibrary', () => {
 
   it('loads stats and image urls from storage on the first open', async () => {
     await library.putItem(item(1));
-    await library.putImage(image('https://a.test/1.png', [1], 6));
+    await library.putImage(image('https://a.test/1.png', 6), [1]);
 
     TestBed.resetTestingModule();
     const reopened = TestBed.inject(OfflineLibrary);
@@ -174,8 +211,8 @@ describe('OfflineLibrary', () => {
   });
 
   it('imageUrls reflects puts and removals', async () => {
-    await library.putImage(image('https://a.test/1.png', [1]));
-    await library.putImage(image('https://a.test/2.png', [2]));
+    await library.putImage(image('https://a.test/1.png'), [1]);
+    await library.putImage(image('https://a.test/2.png'), [2]);
     expect(library.imageUrls()).toEqual(new Set(['https://a.test/1.png', 'https://a.test/2.png']));
     await library.removeImage('https://a.test/1.png');
     await library.removeEntry(2);
@@ -207,7 +244,7 @@ describe('OfflineLibrary', () => {
     const opening = fresh.findOwner();
     await pause();
     let written = false;
-    const writing = fresh.putImage(image('https://a.test/1.png', [1], 9)).then(() => {
+    const writing = fresh.putImage(image('https://a.test/1.png', 9), [1]).then(() => {
       written = true;
     });
     await pause();
@@ -222,7 +259,7 @@ describe('OfflineLibrary', () => {
   it('resets stats and image urls when claimFor wipes for another user', async () => {
     await library.claimFor(7);
     await library.putItem(item(1));
-    await library.putImage(image('https://a.test/1.png', [1], 5));
+    await library.putImage(image('https://a.test/1.png', 5), [1]);
     await library.claimFor(8);
     expect(library.stats()).toEqual({ items: 0, itemsWithImages: 0, imageBytes: 0 });
     expect(library.imageUrls().size).toBe(0);
@@ -230,7 +267,7 @@ describe('OfflineLibrary', () => {
 
   it('drops itemsWithImages when an item loses its only image', async () => {
     await library.putItem(item(1));
-    await library.putImage(image('https://a.test/1.png', [1], 5));
+    await library.putImage(image('https://a.test/1.png', 5), [1]);
     expect(library.stats().itemsWithImages).toBe(1);
     await library.removeImage('https://a.test/1.png');
     expect(library.stats()).toEqual({ items: 1, itemsWithImages: 0, imageBytes: 0 });
@@ -245,7 +282,7 @@ describe('OfflineLibrary', () => {
       this: IDBDatabase,
       ...transactionArguments
     ) {
-      if ([transactionArguments[0]].flat().includes('images')) {
+      if ([transactionArguments[0]].flat().includes('imageSummaries')) {
         throw new DOMException('lost', 'UnknownError');
       }
       return transaction.apply(this, transactionArguments);
@@ -267,9 +304,9 @@ describe('OfflineLibrary', () => {
   });
 
   it('removes an entry without reading the images of other entries', async () => {
-    await library.putImage(image('https://a.test/1.png', [1, 2]));
-    await library.putImage(image('https://a.test/2.png', [2]));
-    await library.putImage(image('https://a.test/3.png', [3]));
+    await library.putImage(image('https://a.test/1.png'), [1, 2]);
+    await library.putImage(image('https://a.test/2.png'), [2]);
+    await library.putImage(image('https://a.test/3.png'), [3]);
     const cursors = jest.spyOn(IDBObjectStore.prototype, 'openCursor');
     const reads = jest.spyOn(IDBObjectStore.prototype, 'get');
 
@@ -280,13 +317,61 @@ describe('OfflineLibrary', () => {
       'https://a.test/1.png',
       'https://a.test/2.png',
     ]);
-    expect((await library.findImage('https://a.test/1.png'))?.entryIds).toEqual([1]);
+    expect((await library.findImageSummary('https://a.test/1.png'))?.entryIds).toEqual([1]);
     expect(await library.findImage('https://a.test/2.png')).toBeNull();
-    expect((await library.findImage('https://a.test/3.png'))?.entryIds).toEqual([3]);
+    expect((await library.findImageSummary('https://a.test/3.png'))?.entryIds).toEqual([3]);
+  });
+
+  it('starts without reading a single image byte, the orphan sweep included', async () => {
+    await library.putItem(item(1));
+    await library.putImage(image('https://a.test/own.png'), [1]);
+    await library.putImage(image('https://a.test/orphan.png'), [9]);
+    TestBed.resetTestingModule();
+    const imageReads = countValueReads('images');
+
+    const reopened = TestBed.inject(OfflineLibrary);
+    await reopened.ensureOpen();
+
+    expect(imageReads()).toBe(0);
+    expect(reopened.imageUrls()).toEqual(new Set(['https://a.test/own.png']));
+    expect(await reopened.findImage('https://a.test/orphan.png')).toBeNull();
+  });
+
+  it('adds an owner by writing only the summary', async () => {
+    await library.putImage(image('https://a.test/shared.png', 3), [1]);
+    const imageReads = countValueReads('images');
+
+    await library.addImageOwner('https://a.test/shared.png', 2);
+    await library.addImageOwner('https://a.test/shared.png', 2);
+
+    expect(imageReads()).toBe(0);
+    expect(await library.findImageSummary('https://a.test/shared.png')).toEqual({
+      url: 'https://a.test/shared.png',
+      size: 3,
+      entryIds: [1, 2],
+    });
+  });
+
+  it('adds no owner to an image that is gone', async () => {
+    await library.addImageOwner('https://a.test/gone.png', 2);
+    expect(await library.findImageSummary('https://a.test/gone.png')).toBeNull();
+    expect(library.imageUrls().size).toBe(0);
+  });
+
+  it('upgrades a v1 library: keeps the text, drops the images', async () => {
+    await writeV1Library();
+    TestBed.resetTestingModule();
+    const upgraded = TestBed.inject(OfflineLibrary);
+
+    expect(await upgraded.listItems()).toEqual([item(1)]);
+    expect(await upgraded.findBody(1)).not.toBeNull();
+    expect(await upgraded.findOwner()).toBe(7);
+    expect(upgraded.imageUrls().size).toBe(0);
+    expect(upgraded.stats().imageBytes).toBe(0);
   });
 
   it('keeps its image url set while the urls stay the same', async () => {
-    await library.putImage(image('https://a.test/1.png', [1]));
+    await library.putImage(image('https://a.test/1.png'), [1]);
     const urls = library.imageUrls();
 
     await library.putItem(item(1));
@@ -306,7 +391,7 @@ describe('OfflineLibrary', () => {
     it('learns what the other tab stored once it reloads', async () => {
       await library.ensureOpen();
       await otherTab.putItem(item(1));
-      await otherTab.putImage(image('https://a.test/1.png', [1]));
+      await otherTab.putImage(image('https://a.test/1.png'), [1]);
       expect(await library.isStored(1)).toBe(false);
 
       await library.reload();
@@ -317,9 +402,9 @@ describe('OfflineLibrary', () => {
 
     it('drops on load an image whose owners are all gone, and keeps one an item still owns', async () => {
       await otherTab.putItem(item(1));
-      await otherTab.putImage(image('https://a.test/orphan.png', [5], 7));
-      await otherTab.putImage(image('https://a.test/shared.png', [1, 5], 3));
-      await otherTab.putImage(image('https://a.test/own.png', [1], 2));
+      await otherTab.putImage(image('https://a.test/orphan.png', 7), [5]);
+      await otherTab.putImage(image('https://a.test/shared.png', 3), [1, 5]);
+      await otherTab.putImage(image('https://a.test/own.png', 2), [1]);
 
       await library.ensureOpen();
 

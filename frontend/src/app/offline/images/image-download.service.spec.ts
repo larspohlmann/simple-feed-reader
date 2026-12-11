@@ -106,13 +106,10 @@ describe('ImageDownload', () => {
   it('does nothing while switched off, not even evicting over the cap', async () => {
     const items = [item(1, 1, url('new'))];
     await store(items);
-    await library.putImage({
-      url: url('old'),
-      bytes: new ArrayBuffer(CAP + 1),
-      type: 'image/png',
-      size: CAP + 1,
-      entryIds: [1],
-    });
+    await library.putImage(
+      { url: url('old'), bytes: new ArrayBuffer(CAP + 1), type: 'image/png' },
+      [1],
+    );
     setting.setEnabled(false);
 
     await run(items);
@@ -124,13 +121,7 @@ describe('ImageDownload', () => {
   it('counts down the images still to fetch, and none outside a run', async () => {
     const items = [item(1, 1, url('a')), item(2, 2, url('b')), item(3, 3, url('c'))];
     await store(items);
-    await library.putImage({
-      url: url('b'),
-      bytes: new ArrayBuffer(1),
-      type: 'image/png',
-      size: 1,
-      entryIds: [2],
-    });
+    await library.putImage({ url: url('b'), bytes: new ArrayBuffer(1), type: 'image/png' }, [2]);
     const pendingAtFetch: number[] = [];
     expect(download.pendingImages()).toBe(0);
 
@@ -170,18 +161,20 @@ describe('ImageDownload', () => {
 
     expect(fetched).toEqual([url('c'), url('b'), url('a')]);
     const stored = await library.findImage(url('c'));
-    expect(stored).toEqual(expect.objectContaining({ type: 'image/webp', size: 3, entryIds: [3] }));
+    expect(stored).toEqual(expect.objectContaining({ type: 'image/webp' }));
     expect(stored?.bytes.byteLength).toBe(3);
+    expect(await library.findImageSummary(url('c'))).toEqual({
+      url: url('c'),
+      size: 3,
+      entryIds: [3],
+    });
   });
 
   it('adds an entry to an image already stored, without fetching it again', async () => {
-    await library.putImage({
-      url: url('shared'),
-      bytes: new ArrayBuffer(2),
-      type: 'image/png',
-      size: 2,
-      entryIds: [5],
-    });
+    await library.putImage(
+      { url: url('shared'), bytes: new ArrayBuffer(2), type: 'image/png' },
+      [5],
+    );
     const items = [item(6, 2, url('shared')), item(7, 1, url('shared'))];
     await store(items);
 
@@ -235,20 +228,11 @@ describe('ImageDownload', () => {
     const detail = { contentHtml: `<img src="${url('shared')}">`, chapters: [], transcript: null };
     await library.putBody({ entryId: 1, detail });
     await library.putBody({ entryId: 2, detail });
-    await library.putImage({
-      url: url('old'),
-      bytes: new ArrayBuffer(6),
-      type: 'image/png',
-      size: 6,
-      entryIds: [1],
-    });
-    await library.putImage({
-      url: url('shared'),
-      bytes: new ArrayBuffer(2),
-      type: 'image/png',
-      size: 2,
-      entryIds: [1, 2],
-    });
+    await library.putImage({ url: url('old'), bytes: new ArrayBuffer(6), type: 'image/png' }, [1]);
+    await library.putImage(
+      { url: url('shared'), bytes: new ArrayBuffer(2), type: 'image/png' },
+      [1, 2],
+    );
 
     await run([oldest, newest], { sizes: { [url('new')]: 6 } });
 
@@ -260,13 +244,10 @@ describe('ImageDownload', () => {
   });
 
   async function storeImage(source: string, size: number, entryIds: number[]): Promise<void> {
-    await library.putImage({
-      url: source,
-      bytes: new ArrayBuffer(size),
-      type: 'image/png',
-      size,
+    await library.putImage(
+      { url: source, bytes: new ArrayBuffer(size), type: 'image/png' },
       entryIds,
-    });
+    );
   }
 
   it('still evicts over the cap after an image stopped the downloads', async () => {

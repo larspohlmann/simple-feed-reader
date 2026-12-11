@@ -116,7 +116,7 @@ export class ImageDownload {
     const stored = await this.library.findImageSummary(url);
     if (stored) {
       run.count(url, stored.size);
-      if (!stored.entryIds.includes(entryId)) await this.addOwner(url, entryId);
+      if (!stored.entryIds.includes(entryId)) await this.library.addImageOwner(url, entryId);
       return;
     }
     await this.imageQueue.next();
@@ -126,14 +126,8 @@ export class ImageDownload {
     if (fetched === null || !this.mayStore(run, entryId)) return;
     const size = fetched.bytes.byteLength;
     if (size > this.cap || !run.claimRoom(size)) return;
-    await this.library.putImage({ url, ...fetched, size, entryIds: [entryId] });
+    await this.library.putImage({ url, ...fetched }, [entryId]);
     run.count(url, size);
-  }
-
-  private async addOwner(url: string, entryId: number): Promise<void> {
-    const image = await this.library.findImage(url);
-    if (image === null) return;
-    await this.library.putImage({ ...image, entryIds: [...image.entryIds, entryId] });
   }
 
   private async fetchImage(url: string): Promise<FetchedImage> {

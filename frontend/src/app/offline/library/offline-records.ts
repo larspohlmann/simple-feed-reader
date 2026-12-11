@@ -23,11 +23,10 @@ export interface OfflineImage {
   url: string;
   bytes: ArrayBuffer;
   type: string;
-  size: number;
-  entryIds: number[];
 }
 
 export interface OfflineImageSummary {
+  url: string;
   size: number;
   entryIds: number[];
 }

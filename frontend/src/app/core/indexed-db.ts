@@ -1,7 +1,7 @@
 export interface DatabaseSchema {
   readonly name: string;
   readonly version: number;
-  upgrade(database: IDBDatabase): void;
+  upgrade(database: IDBDatabase, oldVersion: number): void;
   /** Runs on every successful open, a late one after `onblocked` included; a promise holds the open back. */
   opened(database: IDBDatabase): Promise<void> | void;
   released(): void;
@@ -12,7 +12,7 @@ export function openDatabase(schema: DatabaseSchema): Promise<IDBDatabase | null
   return new Promise((resolve) => {
     if (typeof indexedDB === 'undefined') return resolve(null);
     const request = indexedDB.open(schema.name, schema.version);
-    request.onupgradeneeded = () => schema.upgrade(request.result);
+    request.onupgradeneeded = (event) => schema.upgrade(request.result, event.oldVersion);
     request.onblocked = () => resolve(null);
     request.onsuccess = () => {
       const database = request.result;
