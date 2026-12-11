@@ -130,7 +130,6 @@ export class OfflineSync {
     try {
       await this.whileNoOtherTabSyncs(() => this.runRequestedPasses());
     } finally {
-      this.progress.clear();
       this.runningState.set(false);
     }
   }
