@@ -9,6 +9,7 @@ export function fakeStoredImages(objectUrls: Record<string, string> = {}) {
     urls: computed(() => new Set(Object.keys(stored()))),
     ready: signal(true),
     isStored: (url: string) => url in stored(),
+    holds: (url: string) => url in stored(),
     findObjectUrl: jest.fn((url: string) => Promise.resolve(stored()[url] ?? null)),
     findBytes: jest.fn((url: string) =>
       Promise.resolve(url in stored() ? new Blob([`bytes of ${url}`]) : null),

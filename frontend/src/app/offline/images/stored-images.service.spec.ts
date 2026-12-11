@@ -162,6 +162,26 @@ describe('StoredImages', () => {
       expect(storedImages.urls()).toBe(urls);
     });
 
+    it('keeps a compressed copy’s object URL when the app comes back online', async () => {
+      offline.set(true);
+      const objectUrl = await storedImages.findObjectUrl(COPY);
+
+      offline.set(false);
+      TestBed.tick();
+      await Promise.resolve();
+
+      expect(revoked).toEqual([]);
+      offline.set(true);
+      await expect(storedImages.findObjectUrl(COPY)).resolves.toBe(objectUrl);
+    });
+
+    it('holds a compressed copy online and offline', () => {
+      expect(storedImages.holds(COPY)).toBe(true);
+      offline.set(true);
+      expect(storedImages.holds(COPY)).toBe(true);
+      expect(storedImages.holds('https://img.test/elsewhere.jpg')).toBe(false);
+    });
+
     it('switches an open view to the copy when the app goes offline', () => {
       expect(storedImages.urls()).toEqual(new Set([STORED]));
 

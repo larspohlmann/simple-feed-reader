@@ -16,12 +16,17 @@ export class StoredImages {
   readonly ready: Signal<boolean> = this.library.ready;
 
   constructor() {
-    effect(() => this.revokeLeft(this.urls()));
+    effect(() => this.revokeLeft(this.library.imageUrls()));
     void this.library.ensureOpen();
   }
 
   isStored(url: string): boolean {
     return this.urls().has(url);
+  }
+
+  /** Whether the device holds the image, whether or not it is offered right now. */
+  holds(url: string): boolean {
+    return this.library.imageUrls().has(url);
   }
 
   findObjectUrl(url: string): Promise<string | null> {
