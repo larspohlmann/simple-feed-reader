@@ -128,4 +128,15 @@ describe('ConnectivityService', () => {
     jest.advanceTimersByTime(PROBE_WHILE_OFFLINE_MS);
     expect(http.match('/api/health')).toHaveLength(1);
   });
+
+  it('a failed probe sent before a success is ignored', () => {
+    service.noteFailure();
+    jest.advanceTimersByTime(PROBE_EVERY_MS);
+    const stale = http.expectOne('/api/health');
+    service.noteSuccess();
+    stale.error(new ProgressEvent('error'));
+    expect(service.unreachable()).toBe(false);
+    jest.advanceTimersByTime(PROBE_WHILE_OFFLINE_MS);
+    expect(http.match('/api/health')).toHaveLength(0);
+  });
 });
