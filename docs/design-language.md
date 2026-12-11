@@ -1397,6 +1397,9 @@ disclosures.
 | `title` | `string` | `''` |
 | `caption` | `string` | `''` — omits the caption line when empty |
 
+Without a `title` the whole header is omitted: the panel then continues the titled group above it
+(Settings › Offline puts its explanation in a titled group and its controls in a headless one below).
+
 ```html
 <app-settings-group
   [icon]="'smart_toy'"

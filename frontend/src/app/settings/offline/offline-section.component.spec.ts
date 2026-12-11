@@ -104,6 +104,19 @@ describe('OfflineSectionComponent', () => {
     return element.querySelector<HTMLInputElement>('#offline-images-toggle')!;
   }
 
+  it('puts the explanation in its own titled group above a headless controls group', () => {
+    const element = mount().nativeElement as HTMLElement;
+    const [explanation, controls] = Array.from(element.querySelectorAll('app-settings-group'));
+    expect(explanation.querySelector('.g-title')?.textContent?.trim()).toBe('Offline reading');
+    expect(explanation.querySelector('.panel app-offline-explanation')).not.toBeNull();
+    expect(explanation.querySelector('.panel app-settings-row')).toBeNull();
+    expect(controls.querySelector('.g-head')).toBeNull();
+    expect(
+      controls.querySelector('.panel')?.firstElementChild?.querySelector('.mode-choice'),
+    ).not.toBeNull();
+    expect(controls.querySelector('app-offline-explanation')).toBeNull();
+  });
+
   it('marks the section experimental', () => {
     const element = mount().nativeElement as HTMLElement;
     const badge = element.querySelector('.g-title-line [data-testid="offline-experimental"]');

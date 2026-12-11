@@ -7,7 +7,10 @@
     <span groupTitleTip class="badge" data-testid="offline-experimental">{{
       'settings.experimental' | transloco
     }}</span>
+    <app-offline-explanation />
+  </app-settings-group>
 
+  <app-settings-group>
     <app-settings-row [title]="'settings.offline.modeLabel' | transloco">
       <app-segmented-choice
         class="mode-choice"
@@ -21,8 +24,6 @@
     @if (switchingUnused()) {
       <p id="offline-unused" class="unused">{{ 'settings.offline.unusedInMode' | transloco }}</p>
     }
-
-    <app-offline-explanation />
 
     @if (insecure) {
       <app-warning-box class="insecure">

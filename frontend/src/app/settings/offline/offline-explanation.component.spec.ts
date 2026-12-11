@@ -45,14 +45,51 @@ describe('OfflineExplanationComponent', () => {
     return element.querySelector('.home-screen')?.textContent?.trim();
   }
 
-  it('explains the three modes and the secure-connection need', () => {
+  it('opens with a short paragraph on what is saved', () => {
     device(MAC);
-    const text = render().textContent ?? '';
-    expect(text).toContain('Your Kept articles are saved on this device');
-    expect(text).toContain('Automatic: when the server stops answering');
-    expect(text).toContain('On: the app stays in offline mode');
-    expect(text).toContain('Off: the app never switches to offline mode');
-    expect(text).toContain('Offline reading needs a secure connection (HTTPS).');
+    const first = render().firstElementChild;
+    expect(first?.tagName).toBe('P');
+    expect(first?.textContent).toContain('Your Kept articles are saved on this device');
+  });
+
+  it('lists the three modes as terms with their descriptions', () => {
+    device(MAC);
+    const modes = render().querySelector('dl');
+    const terms = Array.from(modes?.querySelectorAll('dt') ?? []).map((term) =>
+      term.textContent?.trim(),
+    );
+    expect(terms).toEqual(['Automatic', 'On', 'Off']);
+    const descriptions = Array.from(modes?.querySelectorAll('dd') ?? []).map(
+      (description) => description.textContent?.trim() ?? '',
+    );
+    expect(descriptions).toHaveLength(3);
+    expect(descriptions[0]).toMatch(/^When the server stops answering/);
+    expect(descriptions[1]).toMatch(/^The app stays in offline mode/);
+    expect(descriptions[2]).toMatch(/^The app never switches to offline mode/);
+  });
+
+  it('splits the threshold trade-off of Automatic into two bullets before the skip hint', () => {
+    device(MAC);
+    const automatic = render().querySelector('dd')!;
+    const bullets = Array.from(automatic.querySelectorAll('ul > li')).map((item) =>
+      item.textContent?.trim(),
+    );
+    expect(bullets).toEqual([
+      'A shorter time switches sooner on a dead connection, but may trip on a brief dropout.',
+      'A longer time rides out dropouts, but you wait longer.',
+    ]);
+    expect(automatic.lastElementChild?.textContent?.trim()).toBe(
+      'Switch to offline mode skips the wait.',
+    );
+  });
+
+  it('puts the secure-connection need under its own subheading', () => {
+    device(MAC);
+    const heading = render().querySelector('h3');
+    expect(heading?.textContent?.trim()).toBe('Secure connection');
+    expect(heading?.nextElementSibling?.textContent).toContain(
+      'Offline reading needs a secure connection (HTTPS).',
+    );
   });
 
   it('links to the Tailscale HTTPS guide in a new tab', () => {
@@ -66,7 +103,9 @@ describe('OfflineExplanationComponent', () => {
 
   it('shows the home-screen hint only on iOS outside the home screen', () => {
     device(IPHONE);
-    expect(homeScreenHint(render())).toBe(HOME_SCREEN_HINT);
+    const element = render();
+    expect(homeScreenHint(element)).toBe(HOME_SCREEN_HINT);
+    expect(element.lastElementChild?.classList).toContain('home-screen');
 
     device(MAC, 5);
     expect(homeScreenHint(render())).toBe(HOME_SCREEN_HINT);
