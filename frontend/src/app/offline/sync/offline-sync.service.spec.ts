@@ -284,13 +284,32 @@ describe('OfflineSync', () => {
     expect(extractions()).toHaveLength(2);
   });
 
-  it('stores nothing for a failed extraction and tries again next pass', async () => {
+  it('stores nothing for a failed extraction and tries again once the reader version changes', async () => {
     await runPass([article(1)], { failingExtractions: [1] });
     expect(await library.findArticle(1)).toBeNull();
 
     await runPass([article(1)]);
+    expect(extractions()).toHaveLength(1);
+
+    TestBed.inject(ReaderOutputVersion).current.set('v2');
+    await runPass([article(1)]);
     expect(await library.findArticle(1)).not.toBeNull();
     expect(extractions()).toHaveLength(2);
+  });
+
+  it('tries an extraction that failed at the network level again next pass', async () => {
+    sync.requestPass();
+    await answerUntil(
+      [article(1)],
+      (url) => url === '/api/entries/1',
+      () => undefined,
+    );
+    (await nextRequest()).error(new ProgressEvent('error'));
+    await serve([article(1)]);
+    expect(await library.findArticle(1)).toBeNull();
+
+    await runPass([article(1)]);
+    expect(await library.findArticle(1)).not.toBeNull();
   });
 
   it('sends no request at all while unreachable', async () => {
@@ -334,6 +353,66 @@ describe('OfflineSync', () => {
     expect(await library.findBody(9)).toBeNull();
     answer(list, [], {});
     await serve([]);
+  });
+
+  it('claims the library for a new account at once, even while unreachable', async () => {
+    await library.claimFor(1);
+    await library.putBody({
+      entryId: 9,
+      detail: { contentHtml: 'theirs', chapters: [], transcript: null },
+    });
+    unreachable.set(true);
+    sync.start();
+    await settle();
+
+    userId.set(2);
+    TestBed.tick();
+    for (let attempt = 0; attempt < 20; attempt++) await macrotask();
+
+    expect(await library.findOwner()).toBe(2);
+    expect(await library.findBody(9)).toBeNull();
+    expect(requested).toEqual([]);
+  });
+
+  describe('across tabs', () => {
+    const request = jest.fn();
+
+    beforeEach(() => {
+      request.mockReset();
+      Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+    });
+
+    afterEach(() => {
+      delete (navigator as { locks?: unknown }).locks;
+    });
+
+    it('skips the pass while another tab holds the sync lock', async () => {
+      request.mockImplementation(
+        (_name: string, _options: LockOptions, callback: LockGrantedCallback<unknown>) =>
+          Promise.resolve(callback(null)),
+      );
+
+      sync.requestPass();
+      await settle();
+
+      expect(request).toHaveBeenCalledWith(
+        'sfr-offline-sync',
+        { ifAvailable: true },
+        expect.any(Function),
+      );
+      expect(requested).toEqual([]);
+    });
+
+    it('runs the pass while it holds the sync lock', async () => {
+      request.mockImplementation(
+        (_name: string, _options: LockOptions, callback: LockGrantedCallback<unknown>) =>
+          Promise.resolve(callback({ name: 'sfr-offline-sync', mode: 'exclusive' } as Lock)),
+      );
+
+      await runPass([article(1)]);
+
+      expect(await library.findItem(1)).not.toBeNull();
+    });
   });
 
   it('runs a pass on start, and again on a keep and on reconnecting', async () => {

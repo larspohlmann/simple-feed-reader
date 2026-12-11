@@ -17,6 +17,8 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineArticle } from '../library/offline-records';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from './paced-queue';
 
+const SYNC_LOCK = 'sfr-offline-sync';
+
 @Injectable({ providedIn: 'root' })
 export class OfflineSync {
   private readonly api = inject(ReaderApi);
@@ -37,11 +39,13 @@ export class OfflineSync {
   private persistenceAsked = false;
   private passOwner: number | null = null;
   private unkeptDuringPass = new Set<number>();
+  private readonly unextractableUnder = new Map<number, string | null>();
 
   start(): void {
     if (this.started) return;
     this.started = true;
     this.rows.keptChanges.subscribe((change) => this.adoptKeptChange(change));
+    this.claimOnAccountChange();
     this.requestPassOnReconnect();
     this.requestPass();
   }
@@ -64,6 +68,16 @@ export class OfflineSync {
     void this.library.removeEntry(entryId);
   }
 
+  private claimOnAccountChange(): void {
+    effect(
+      () => {
+        const userId = this.identity.userId();
+        if (userId !== null) untracked(() => void this.library.claimFor(userId));
+      },
+      { injector: this.injector },
+    );
+  }
+
   private requestPassOnReconnect(): void {
     let wasReady = this.isReady();
     effect(
@@ -83,13 +97,24 @@ export class OfflineSync {
   private async runPasses(): Promise<void> {
     this.runningState.set(true);
     try {
-      do {
-        this.passRequested = false;
-        await this.runPass().catch(() => undefined);
-      } while (this.passRequested);
+      await this.whileNoOtherTabSyncs(() => this.runRequestedPasses());
     } finally {
       this.runningState.set(false);
     }
+  }
+
+  /** Another tab's pass would spend the same per-user rate budget on the same downloads. */
+  private async whileNoOtherTabSyncs(work: () => Promise<void>): Promise<void> {
+    const locks = navigator.locks as LockManager | undefined;
+    if (!locks) return work();
+    await locks.request(SYNC_LOCK, { ifAvailable: true }, (lock) => (lock ? work() : undefined));
+  }
+
+  private async runRequestedPasses(): Promise<void> {
+    do {
+      this.passRequested = false;
+      await this.runPass().catch(() => undefined);
+    } while (this.passRequested);
   }
 
   private async runPass(): Promise<void> {
@@ -182,15 +207,16 @@ export class OfflineSync {
   private async storeArticle(entryId: number): Promise<void> {
     if (!this.isStillWanted(entryId)) return;
     if (this.isCurrent(await this.library.findArticle(entryId))) return;
+    if (this.isKnownUnextractable(entryId)) return;
     await this.readerQueue.next();
     if (this.isInterrupted() || !this.isStillWanted(entryId)) return;
     const content = await firstValueFrom(this.api.readerContent(entryId));
-    if (content.status !== 'ok' || !this.isStillWanted(entryId)) return;
-    await this.library.putArticle({
-      entryId,
-      content,
-      readerVersion: this.readerVersion.current(),
-    });
+    if (content.status !== 'ok') {
+      this.unextractableUnder.set(entryId, this.readerVersion.current());
+      return;
+    }
+    if (!this.isStillWanted(entryId)) return;
+    await this.library.putArticle({ entryId, content, readerVersion: this.readerVersion.current() });
   }
 
   private async syncImages(): Promise<void> {
@@ -199,6 +225,14 @@ export class OfflineSync {
       isInterrupted: () => this.isInterrupted(),
       isStillWanted: (entryId) => this.isStillWanted(entryId),
     });
+  }
+
+  /** Until the reader version changes or the app reloads, a failed extraction would only fail again. */
+  private isKnownUnextractable(entryId: number): boolean {
+    return (
+      this.unextractableUnder.has(entryId) &&
+      this.unextractableUnder.get(entryId) === this.readerVersion.current()
+    );
   }
 
   private isCurrent(article: OfflineArticle | null): boolean {
