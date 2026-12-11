@@ -118,7 +118,7 @@ export class ArticleLightbox extends PostMediaLightbox {
 
   private proxiedBytes(image: HTMLImageElement): LightboxBytes | null {
     const storedUrl = image.getAttribute(DEFERRED_SRC_ATTRIBUTE);
-    if (storedUrl !== null && this.showsStoredBytes(image, storedUrl)) {
+    if (storedUrl !== null && this.showsStoredBytes(storedUrl)) {
       return () => this.storedImages.findBytes(storedUrl);
     }
     return this.imageProxy.isRecovered(image)
@@ -127,7 +127,7 @@ export class ArticleLightbox extends PostMediaLightbox {
   }
 
   /** A compressed copy shown offline stays on screen after reconnecting, while no longer offered. */
-  private showsStoredBytes(image: HTMLImageElement, storedUrl: string): boolean {
+  private showsStoredBytes(storedUrl: string): boolean {
     return this.storedImages.isStored(storedUrl) || this.storedImages.isShown(storedUrl);
   }
 
