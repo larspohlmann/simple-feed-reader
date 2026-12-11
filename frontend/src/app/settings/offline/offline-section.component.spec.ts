@@ -213,6 +213,29 @@ describe('OfflineSectionComponent', () => {
     expect(shrinkImagesTo).toHaveBeenCalledWith(50 * MEGABYTE);
   });
 
+  it('offers None and the smaller sizes', () => {
+    const element = mount().nativeElement as HTMLElement;
+    const labels = Array.from(element.querySelectorAll('.cap-choice button')).map((button) =>
+      button.textContent?.trim(),
+    );
+    expect(labels).toEqual(['None', '10 MB', '25 MB', '50 MB', '100 MB', '300 MB']);
+  });
+
+  it('shows an empty meter with None', () => {
+    imageCap.set('0');
+    stats.set({ items: 1, itemsWithImages: 0, imageBytes: 0 });
+    const element = mount().nativeElement as HTMLElement;
+    expect(meterFill(element).style.width).toBe('0%');
+    expect(meterFill(element).style.width).not.toContain('NaN');
+  });
+
+  it('lowering to None removes the stored images', () => {
+    const element = mount().nativeElement as HTMLElement;
+    option(element, 'cap-choice', 'None').click();
+    expect(offlineSettings.setImageCap).toHaveBeenCalledWith('0');
+    expect(shrinkImagesTo).toHaveBeenCalledWith(0);
+  });
+
   it('does not shrink images when a larger cap is picked', () => {
     const element = mount().nativeElement as HTMLElement;
     option(element, 'cap-choice', '300 MB').click();

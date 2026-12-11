@@ -249,6 +249,9 @@
       "imageCap": "Image cache size",
       "imageCapHint": "Lowering it removes the oldest articles' images at once. Text is never removed.",
       "imageCapOption": {
+        "0": "None",
+        "10": "10 MB",
+        "25": "25 MB",
         "50": "50 MB",
         "100": "100 MB",
         "300": "300 MB"

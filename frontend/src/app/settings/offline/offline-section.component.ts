@@ -102,12 +102,11 @@ export class OfflineSectionComponent {
 
   readonly usedSize = computed(() => this.formatSize(this.library.stats().imageBytes));
   readonly capSize = computed(() => this.formatSize(this.settings.imageCapBytes()));
-  readonly imageShare = computed(() =>
-    Math.min(
-      FULL_SHARE,
-      (this.library.stats().imageBytes / this.settings.imageCapBytes()) * FULL_SHARE,
-    ),
-  );
+  readonly imageShare = computed(() => {
+    const capBytes = this.settings.imageCapBytes();
+    if (capBytes === 0) return 0;
+    return Math.min(FULL_SHARE, (this.library.stats().imageBytes / capBytes) * FULL_SHARE);
+  });
 
   constructor() {
     void this.library.ensureOpen();

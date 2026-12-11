@@ -10,7 +10,7 @@ import {
 export type OfflineMode = 'automatic' | 'on' | 'off';
 export const OFFLINE_MODES: readonly OfflineMode[] = ['automatic', 'on', 'off'];
 
-export const IMAGE_CAP_CHOICES = ['50', '100', '300'] as const;
+export const IMAGE_CAP_CHOICES = ['0', '10', '25', '50', '100', '300'] as const;
 export type ImageCapChoice = (typeof IMAGE_CAP_CHOICES)[number];
 
 const MODE_NAME = 'offlineMode';

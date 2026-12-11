@@ -249,6 +249,9 @@
       "imageCap": "Tamaño de la caché de imágenes",
       "imageCapHint": "Reducirlo elimina al instante las imágenes de los artículos más antiguos. El texto nunca se elimina.",
       "imageCapOption": {
+        "0": "Ninguna",
+        "10": "10 MB",
+        "25": "25 MB",
         "50": "50 MB",
         "100": "100 MB",
         "300": "300 MB"

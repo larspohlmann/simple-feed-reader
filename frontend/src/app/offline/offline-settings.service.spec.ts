@@ -1,6 +1,6 @@
 import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { OfflineSettings } from './offline-settings.service';
+import { IMAGE_CAP_CHOICES, OfflineSettings } from './offline-settings.service';
 import { provideAccountIdentity } from '../../testing/account-identity-testing';
 
 describe('OfflineSettings', () => {
@@ -36,6 +36,25 @@ describe('OfflineSettings', () => {
     const settings = TestBed.inject(OfflineSettings);
     expect(settings.imageCap()).toBe('100');
     expect(settings.imageCapBytes()).toBe(100 * 1024 * 1024);
+  });
+
+  it('stores and reads every cache size', () => {
+    const settings = TestBed.inject(OfflineSettings);
+    for (const choice of IMAGE_CAP_CHOICES) {
+      settings.setImageCap(choice);
+      expect(settings.imageCap()).toBe(choice);
+      expect(settings.imageCapBytes()).toBe(Number(choice) * 1024 * 1024);
+    }
+    settings.setImageCap('0');
+    expect(settings.imageCapBytes()).toBe(0);
+    settings.setImageCap('10');
+    expect(settings.imageCapBytes()).toBe(10 * 1024 * 1024);
+  });
+
+  it('falls back to 100 MB for an unknown stored value', () => {
+    localStorage.setItem('sfr.user.1.offlineImageCap', '15');
+    const settings = TestBed.inject(OfflineSettings);
+    expect(settings.imageCap()).toBe('100');
   });
 
   it('writes and reads back each setting', () => {

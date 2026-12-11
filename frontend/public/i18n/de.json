@@ -249,6 +249,9 @@
       "imageCap": "Bild-Cache-Größe",
       "imageCapHint": "Verkleinern entfernt sofort die Bilder der ältesten Artikel. Text wird nie entfernt.",
       "imageCapOption": {
+        "0": "Keine",
+        "10": "10 MB",
+        "25": "25 MB",
         "50": "50 MB",
         "100": "100 MB",
         "300": "300 MB"

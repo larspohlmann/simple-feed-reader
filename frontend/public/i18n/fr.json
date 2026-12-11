@@ -249,6 +249,9 @@
       "imageCap": "Taille du cache d'images",
       "imageCapHint": "La réduire supprime aussitôt les images des articles les plus anciens. Le texte n'est jamais supprimé.",
       "imageCapOption": {
+        "0": "Aucune",
+        "10": "10 Mo",
+        "25": "25 Mo",
         "50": "50 Mo",
         "100": "100 Mo",
         "300": "300 Mo"
