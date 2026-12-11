@@ -1,0 +1,148 @@
+import * as v8 from 'node:v8';
+
+// jsdom's global scope lacks structuredClone, which fake-indexeddb needs to store records.
+globalThis.structuredClone ??= <T>(value: T): T => v8.deserialize(v8.serialize(value)) as T;
+
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { TestBed } from '@angular/core/testing';
+import { TokenStore } from '../../core/auth/token.store';
+import { OfflineLibrary } from './offline-library.service';
+import { OfflineImage, OfflineItem } from './offline-records';
+
+function item(entryId: number): OfflineItem {
+  return { entryId, entry: { id: entryId, isKept: true } as never, enteredAt: entryId * 10 };
+}
+
+function image(url: string, entryIds: number[], size = 4): OfflineImage {
+  return { url, bytes: new ArrayBuffer(size), type: 'image/png', size, entryIds };
+}
+
+describe('OfflineLibrary', () => {
+  let library: OfflineLibrary;
+
+  beforeEach(() => {
+    (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
+    TestBed.resetTestingModule();
+    library = TestBed.inject(OfflineLibrary);
+  });
+
+  it('round-trips an item and lists it', async () => {
+    await library.putItem(item(1));
+    await library.putItem(item(2));
+    expect(await library.findItem(1)).toEqual(item(1));
+    expect(await library.findItem(3)).toBeNull();
+    expect((await library.listItems()).map((stored) => stored.entryId)).toEqual([1, 2]);
+  });
+
+  it('round-trips a body and an article', async () => {
+    const detail = { contentHtml: '<p>x</p>', chapters: [], transcript: null };
+    await library.putBody({ entryId: 1, detail });
+    expect(await library.findBody(1)).toEqual({ entryId: 1, detail });
+    expect(await library.findBody(2)).toBeNull();
+
+    const content = { status: 'ok', url: 'https://a.test' } as never;
+    await library.putArticle({ entryId: 1, content, readerVersion: 'v1' });
+    expect(await library.findArticle(1)).toEqual({ entryId: 1, content, readerVersion: 'v1' });
+    expect(await library.findArticle(2)).toBeNull();
+  });
+
+  it('round-trips an image and lists its url', async () => {
+    await library.putImage(image('https://a.test/1.png', [1], 8));
+    const stored = await library.findImage('https://a.test/1.png');
+    expect(stored?.bytes.byteLength).toBe(8);
+    expect(stored?.type).toBe('image/png');
+    expect(await library.listImageUrls()).toEqual(['https://a.test/1.png']);
+    expect(await library.findImage('https://a.test/none.png')).toBeNull();
+  });
+
+  it('removeEntry deletes the item, body and article', async () => {
+    await library.putItem(item(1));
+    await library.putBody({
+      entryId: 1,
+      detail: { contentHtml: null, chapters: [], transcript: null },
+    });
+    await library.putArticle({ entryId: 1, content: {} as never, readerVersion: null });
+    await library.removeEntry(1);
+    expect(await library.findItem(1)).toBeNull();
+    expect(await library.findBody(1)).toBeNull();
+    expect(await library.findArticle(1)).toBeNull();
+  });
+
+  it('keeps an image another kept entry still owns', async () => {
+    await library.putImage(image('https://a.test/shared.png', [1, 2]));
+    await library.removeEntry(1);
+    expect((await library.findImage('https://a.test/shared.png'))?.entryIds).toEqual([2]);
+    await library.removeEntry(2);
+    expect(await library.findImage('https://a.test/shared.png')).toBeNull();
+  });
+
+  it('removeImage deletes one image', async () => {
+    await library.putImage(image('https://a.test/1.png', [1]));
+    await library.removeImage('https://a.test/1.png');
+    expect(await library.findImage('https://a.test/1.png')).toBeNull();
+  });
+
+  it('claimFor keeps the data for the same user and wipes it for another', async () => {
+    await library.claimFor(7);
+    await library.putItem(item(1));
+    await library.claimFor(7);
+    expect(await library.findItem(1)).not.toBeNull();
+    expect(await library.findOwner()).toBe(7);
+
+    await library.claimFor(8);
+    expect(await library.findItem(1)).toBeNull();
+    expect(await library.findOwner()).toBe(8);
+  });
+
+  it('wipe clears every store and the owner', async () => {
+    await library.claimFor(7);
+    await library.putItem(item(1));
+    await library.putImage(image('https://a.test/1.png', [1]));
+    await library.wipe();
+    expect(await library.findOwner()).toBeNull();
+    expect(await library.listItems()).toEqual([]);
+    expect(await library.listImageUrls()).toEqual([]);
+    expect(library.stats()).toEqual({ items: 0, itemsWithImages: 0, imageBytes: 0 });
+  });
+
+  it('stats count items, items owning an image, and the stored image bytes', async () => {
+    await library.putItem(item(1));
+    await library.putItem(item(2));
+    await library.putItem(item(3));
+    await library.putImage(image('https://a.test/1.png', [1, 2], 10));
+    await library.putImage(image('https://a.test/2.png', [2], 5));
+    expect(library.stats()).toEqual({ items: 3, itemsWithImages: 2, imageBytes: 15 });
+
+    await library.removeEntry(2);
+    expect(library.stats()).toEqual({ items: 2, itemsWithImages: 1, imageBytes: 10 });
+  });
+
+  it('loads stats and image urls from storage on the first open', async () => {
+    await library.putItem(item(1));
+    await library.putImage(image('https://a.test/1.png', [1], 6));
+
+    TestBed.resetTestingModule();
+    const reopened = TestBed.inject(OfflineLibrary);
+    await reopened.findOwner();
+    expect(reopened.stats()).toEqual({ items: 1, itemsWithImages: 1, imageBytes: 6 });
+    expect(reopened.imageUrls()).toEqual(new Set(['https://a.test/1.png']));
+  });
+
+  it('imageUrls reflects puts and removals', async () => {
+    await library.putImage(image('https://a.test/1.png', [1]));
+    await library.putImage(image('https://a.test/2.png', [2]));
+    expect(library.imageUrls()).toEqual(new Set(['https://a.test/1.png', 'https://a.test/2.png']));
+    await library.removeImage('https://a.test/1.png');
+    await library.removeEntry(2);
+    expect(library.imageUrls().size).toBe(0);
+  });
+
+  it('keeps the library when the token is cleared', async () => {
+    const tokens = TestBed.inject(TokenStore);
+    tokens.set('jwt');
+    await library.putItem(item(1));
+    tokens.clear();
+    expect(await library.findItem(1)).not.toBeNull();
+  });
+});
