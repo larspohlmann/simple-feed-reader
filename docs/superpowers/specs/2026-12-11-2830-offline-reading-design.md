@@ -1,21 +1,20 @@
-# Offline reading for Kept and Favorites (#2830)
+# Offline reading for Kept (#2830)
 
 ## Intent
 
 Lars reads on flights and in the U-Bahn, where the connection is gone or drops without
-warning. In those moments he wants to **read** his Kept and Favorite articles, with their
-images, and do nothing else. A U-Bahn tunnel gives no warning, so the copies must already be
-on the device: no "prepare for offline" step before reading.
+warning. In those moments he wants to **read** his Kept articles, with their images, and
+do nothing else. Favorites are not part of it (Lars, 2026-12-11). A U-Bahn tunnel gives no
+warning, so the copies must already be on the device: no "prepare for offline" step before reading.
 
 Success: open the app with no network (installed to the iPhone home screen, or a browser tab
-that loaded it before) and read any Kept or Favorite article in full, its images included
+that loaded it before) and read any Kept article in full, its images included
 when he had image downloads on.
 
 ## Goals
 
 - The app starts with no network.
-- Every Kept and Favorite article (both lists, all labels) has a local copy of its full
-  extracted text, synced in the background whenever the app runs online.
+- Every Kept article (all labels) has a local copy of its full text, synced in the background whenever the app runs online.
 - Images of those articles are stored locally when the user has switched **Download images**
   on, up to a 300 MB cap.
 - Stored images are shown **online too**, so an expensive connection costs nothing for those
@@ -28,27 +27,32 @@ when he had image downloads on.
   no queue of actions to sync later. Offline is read-only.
 - Audio and video offline. Players show "needs a connection"; the post's text and images still
   show.
-- Offline copies of any other list (All items, Unread, saved searches, For you, Trending,
+- Offline copies of any other list (Favorites, All items, Unread, saved searches, For you, Trending,
   feeds, tags, networks).
 - Background sync while the app is closed (Safari has no Background Sync API).
 
 ## Anti-goals
 
-- **An offline copy that disappears on its own.** Nothing still marked Kept or Favorite is
+- **An offline copy that disappears on its own.** Nothing still Kept is
   evicted, except images beyond the cap (text stays).
 - **A switch that destroys data.** Turning **Download images** off stops downloads; it never
   deletes. Deleting is a separate, explicit button.
 - **Downloads behind the user's back over an expensive connection.** Image downloads run only
   while the switch is on, and it is off by default.
+- **Offline mode flickering on for a short dropout.** A U-Bahn gap of a few seconds must not
+  switch the app's UI into offline mode (Lars, 2026-12-11).
+- **The app moving you somewhere on its own.** Starting or going offline never navigates
+  (Lars, 2026-12-11).
 - A service worker that strands users on an old build or breaks the boot and navigation
   watchdogs (#280/#282/#285).
 
 ## Constraints
 
-- Strato data (2026-12-11): one account with marks; 124 Kept, 276 Favorites, 379 distinct
-  articles, oldest from March 2023; 318 with a lead image, ~370 `<img>` in feed HTML (more in
-  extracted text); ~5.5 KB of text each; ~20 SoundCloud entries. Estimated image volume
-  100–250 MB, hence the 300 MB cap.
+- Strato data (2026-12-11): one account with marks; **124 Kept** (276 Favorites, not in
+  scope). Across Kept and Favorites together: oldest from March 2023, ~84% with a lead image,
+  ~1 `<img>` per article in feed HTML (more in extracted text), ~5.5 KB of text each.
+  Estimated image volume for Kept: 35–85 MB. The 300 MB cap leaves room for the list to grow
+  and protects a small device.
 - Article images are cross-origin. Page script cannot read their bytes, so stored copies come
   through the app's own `/api/image-proxy`, which is rate-limited per user
   (`image_proxy`: 300 per 5 minutes, sliding window) and shared with the proxy's existing
@@ -62,7 +66,7 @@ when he had image downloads on.
 - Multi-user: the offline store belongs to one user. It is wiped on an **explicit sign-out** or
   when a **different user** signs in on the same browser, and **kept when the session expires**
   (a 401 clearing the token; JWTs live 7 days). Lars decided this on 2026-12-11: an expiry
-  must not cost a re-download of up to 300 MB. Hooking the wipe into `onIdentityChange`, which
+  must not cost a re-download of the whole library. Hooking the wipe into `onIdentityChange`, which
   treats expiry like logout, would break this.
 - Strato serves the app under the `/reader/` subpath; Docker at the root. Scope and paths
   must follow `<base href>`.
@@ -74,7 +78,7 @@ when he had image downloads on.
 **A. Angular's service worker for the app shell; the app keeps its own offline library
 (chosen).** `@angular/service-worker` caches only the built app. A sync service in the app
 keeps an IndexedDB store of list items, extracted articles and image blobs, with exact rules:
-every marked article, byte-measured cap, deletion on unmark, read-only UI, stored images used
+every Kept article, byte-measured cap, deletion on unmark, read-only UI, stored images used
 online. Most code of the three, but the only one that meets "ready before I need it".
 
 **B. Service worker caches `/api` responses and images as they pass.** Little code, but it
@@ -110,11 +114,19 @@ Lars picked A on 2026-12-11.
 ### 2. Connectivity
 
 - One `ConnectivityService` with a signal `offline`.
-- Goes **offline** when an API request fails at the network level (status 0) or times out;
-  goes **online** after a successful request, or a light probe (`GET /api/version`) every
-  10 s while offline, and on the browser's `online` event.
-- `navigator.onLine === false` also counts as offline at once (but `true` proves nothing:
-  U-Bahn).
+- **A short dropout does not count** (Lars). A request that fails at the network level
+  (status 0) or times out only starts a check: light probes (`GET /api/version`) every few
+  seconds. The app switches to **offline** only when the failures last **15 s** without a
+  single success *(my call on the number)*. Any success before that cancels the check, and
+  the UI never changes.
+- During those 15 s nothing is greyed out; a request that fails behaves as it does today.
+  Reading is unaffected anyway, because stored Kept articles and images are read from the
+  store first (§5), online or not.
+- Back **online** at once on the first successful request or probe (probes every 10 s
+  while offline), or on the browser's `online` event followed by a successful probe.
+- `navigator.onLine === false` starts the same 15 s check; it does not switch at once
+  either (`true` proves nothing: U-Bahn). At app start with no network, the first failed
+  boot requests start the check like any other.
 - A functional HTTP interceptor feeds it; nothing else reads `navigator.onLine`.
 
 ### 3. The offline store
@@ -125,7 +137,7 @@ A new IndexedDB database `sfr-offline`, separate from `sfr-reader` (the reader c
 | Store | Key | Holds |
 |---|---|---|
 | `meta` | constant | owner user id, last full sync time, image switch state |
-| `items` | entry id | the list item DTO exactly as the list endpoint returns it, plus `kept`/`favorite` flags and the time it first entered the store |
+| `items` | entry id | the list item DTO exactly as the Kept list endpoint returns it, and the time it first entered the store |
 | `bodies` | entry id | the entry detail from `GET /api/entries/{id}` (`contentHtml`, chapters, transcript): what `ArticleSource` shows for posts, URL-less entries and failed extractions |
 | `articles` | entry id | the extracted `ReaderContent` and the reader-output version it was made with |
 | `images` | source URL | image `Blob`, byte size, owning entry ids, last used |
@@ -139,41 +151,40 @@ A new IndexedDB database `sfr-offline`, separate from `sfr-reader` (the reader c
 
 ### 4. Sync
 
-Runs while online, from app start and after each keep/favourite change, serially, in the
+Runs while online, from app start and after each keep or unkeep, serially, in the
 background:
 
-1. **Membership:** page fully through the existing list endpoint for `view=kept` and
-   `view=favorites` (keyset cursors; ~400 items is a handful of pages). Upsert `items`; delete
-   items, articles and image references for entries no longer in either list. No new backend
-   endpoint.
+1. **Membership:** page fully through the existing list endpoint for `view=kept` (keyset
+   cursors; ~125 items is two pages). Upsert `items`; delete items, bodies, articles and image
+   references for entries no longer kept. No new backend endpoint.
 2. **Text:** for each item without a body, fetch `GET /api/entries/{id}` *(builder-check call:
    the list DTO holds only the summary, so the feed body must be stored for "read in full")*.
    Then, only for entries the app would extract today (not posts, which `isPost` marks, and
    not URL-less entries; the same rule `ArticleSource` applies), for each item without an article, or whose article was made under an older
    reader-output version, fetch `/api/entries/{id}/reader`, a few at a time with a pause, so a
-   first sync of ~380 extractions does not flood Strato. A failed extraction is retried on a
+   first sync of ~125 extractions does not flood Strato. A failed extraction is retried on a
    later sync; the item still shows its feed text.
 3. **Images (only while the switch is on):** collect the image URLs of each item (lead image,
    the media set's images, `<img>`/`srcset` in the stored body and article HTML, choosing one phone-sized
    candidate per `srcset`), newest first by the time the item entered the store, then by
-   `effectiveDate` *(my call: there is no kept/favourited timestamp on the server, and adding
+   `effectiveDate` *(my call: there is no kept timestamp on the server, and adding
    one is out of scope; the first fill orders by entry date, later additions by arrival)*. Fetch the missing ones through
    `/api/image-proxy`, paced to use at most half of the proxy's per-user budget, until the cap.
    Over the cap: drop images of the oldest articles first, in the same order (never text). Images shared between
    entries are stored once.
 
-A keep or favourite done online updates the store directly (no wait for the next full pass);
-an unmark removes it.
+A keep done online updates the store directly (no wait for the next full pass); an unkeep
+removes it. Favouriting has no effect on the store.
 
 ### 5. Reading from the store
 
-- **Lists:** while offline, the Kept and Favorites views (with label narrowing and order)
-  render from `items`, filtered and sorted locally. Online they behave as today.
+- **Lists:** while offline, the Kept view (with label narrowing and order) renders from
+  `items`, filtered and sorted locally. Online they behave as today.
 - **Articles:** the reader looks in `articles` and `bodies` before the network, offline always and online
   too when the stored copy is current.
 - **Images, online and offline:** when an image's URL is in `images`, it is shown from the
-  stored blob (object URL), wherever it appears in a Kept or Favorite article, its list row
-  included. A missing image offline shows the existing broken-image treatment.
+  stored blob (object URL), wherever it appears in a Kept article, its list row included,
+  and in any other list that shows that same article. A missing image offline shows the existing broken-image treatment.
 - Audio and video players in a stored item show a "needs a connection" state offline.
 
 ### 6. Offline UI
@@ -181,12 +192,16 @@ an unmark removes it.
 - **Pill "Offline"** in the header: right after the "simple feed reader" title on tablet and
   desktop; on the phone, where the title is hidden, after the search icon. Muted status style
   from the design language. Shown while `offline` is true.
-- **Sidebar:** Kept and Favorites, with their label subfolders, stay as they are. Every other
-  view, tag, feed, network, saved search, search and refresh are greyed out and not
+- **Sidebar:** Kept, with its label subfolders, stays as it is. Every other view (Favorites
+  included), tag, feed, network, saved search, search and refresh are greyed out and not
   clickable.
-- **Current list:** if the connection drops while an unavailable list is on screen, it stays
-  as it is; opening an article in it works only if the article is stored. Starting the app
-  offline lands on Kept instead of the last view.
+- **No automatic navigation** (Lars). Going offline or starting offline leaves you on the
+  route you are on.
+  - Going offline with a list on screen: it stays as it is; opening an article in it works
+    only if the article is stored.
+  - Starting offline on any view but Kept: the list area shows an empty state, "This list
+    isn't available offline", with the sidebar's Kept as the way on *(my call on the wording)*.
+  - Starting offline on an article route: it opens if stored, else the same empty state.
 - **Actions:** favourite, keep, read, label, like, share, vote and comment controls are
   disabled while offline, in rows, toolbar and article.
 
@@ -197,7 +212,7 @@ A new section under Settings:
 ```
 Offline reading
   Download images        [ off ]
-  379 articles · 341 with images · 186 MB of 300 MB
+  124 articles · 112 with images · 58 MB of 300 MB
   ⟳ Downloading 23 images…            (only while it runs)
   [Delete offline copies]
 ```
@@ -212,10 +227,11 @@ Offline reading
 
 ### 8. Tests
 
-- Unit (Jest): connectivity transitions; store owner wipe; sync diff (add, remove, reader
+- Unit (Jest): connectivity transitions, a dropout under 15 s changing nothing; store owner wipe; sync diff (add, remove, reader
   version bump); image cap eviction order and dedup; switch-off keeps images; offline list
   filter and sort with labels.
-- Playwright: offline start lands on Kept, pill visible, sidebar greyed, an article opens
+- Playwright: offline start stays on its route (Kept shows stored items, another view the
+  empty state), pill visible, sidebar greyed, an article opens
   from the store with a stored image (route the proxy, `context.setOffline(true)`); the
   service worker only in a production-build smoke.
 
@@ -238,5 +254,5 @@ is not installed.
 using it for the app shell only, since its `dataGroups` cannot meet the prefetch-all,
 byte-cap and unmark rules. Workbox was considered and does not fit: it would replace the
 framework's service worker with a second, hand-configured one for no gain on Safari. `idb`
-and Dexie were considered for IndexedDB and do not fit: the store is four object stores with
+and Dexie were considered for IndexedDB and do not fit: the store is five object stores with
 key lookups, which the existing raw-IndexedDB pattern already covers.
