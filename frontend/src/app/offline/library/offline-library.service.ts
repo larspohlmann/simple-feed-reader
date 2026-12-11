@@ -63,6 +63,12 @@ export class OfflineLibrary {
     });
   }
 
+  /** From the ids loaded at open, so an entry the library does not hold costs no read. */
+  async isStored(entryId: number): Promise<boolean> {
+    await this.open();
+    return this.itemIds.has(entryId);
+  }
+
   findItem(entryId: number): Promise<OfflineItem | null> {
     return this.read<OfflineItem>('items', entryId);
   }

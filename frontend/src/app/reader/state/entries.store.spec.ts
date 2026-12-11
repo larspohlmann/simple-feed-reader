@@ -82,10 +82,7 @@ describe('EntriesStore', () => {
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: ConnectivityService, useValue: { offline, unreachable: signal(false) } },
-        {
-          provide: OfflineReading,
-          useValue: { buildKeptPage, findBody: jest.fn().mockResolvedValue(null) },
-        },
+        { provide: OfflineReading, useValue: { buildKeptPage } },
       ],
     });
     tokens = TestBed.inject(TokenStore);
@@ -313,7 +310,7 @@ describe('EntriesStore', () => {
       .flush({ entries: [entry(1)], nextCursor: null });
     answerStates(entry(1));
     TestBed.inject(EntryBodyService).body(1);
-    await new Promise((resolve) => setTimeout(resolve));
+    await Promise.resolve();
 
     store.setState(1, { isFavorite: true });
     ctrl.expectOne('https://api.test/api/entries/1/state').flush({ state: {} });

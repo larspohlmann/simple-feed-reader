@@ -5,6 +5,7 @@ import { EntryDto } from '../../reader/models';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineItem } from '../library/offline-records';
 import { OfflineReading } from './offline-reading.service';
+import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 
 const LABEL = { id: 7, name: 'Later', color: null, icon: null };
 
@@ -18,6 +19,8 @@ describe('OfflineReading', () => {
     findItem: jest.Mock;
     findBody: jest.Mock;
     findArticle: jest.Mock;
+    isStored: jest.Mock;
+    putArticle: jest.Mock;
   };
   let reading: OfflineReading;
 
@@ -27,6 +30,8 @@ describe('OfflineReading', () => {
       findItem: jest.fn().mockResolvedValue(null),
       findBody: jest.fn().mockResolvedValue(null),
       findArticle: jest.fn().mockResolvedValue(null),
+      isStored: jest.fn(async (id: number) => id === 1),
+      putArticle: jest.fn().mockResolvedValue(undefined),
     };
     TestBed.configureTestingModule({ providers: [{ provide: OfflineLibrary, useValue: library }] });
     reading = TestBed.inject(OfflineReading);
@@ -94,5 +99,29 @@ describe('OfflineReading', () => {
     expect(await reading.findEntry(1)).toEqual(entry);
     expect(await reading.findBody(2)).toBeNull();
     expect(await reading.findEntry(2)).toBeNull();
+  });
+
+  it('reads nothing back for an entry it does not hold', async () => {
+    expect(await reading.findArticle(2)).toBeNull();
+    expect(await reading.findBody(2)).toBeNull();
+    expect(await reading.findEntry(2)).toBeNull();
+    expect(library.findArticle).not.toHaveBeenCalled();
+    expect(library.findBody).not.toHaveBeenCalled();
+    expect(library.findItem).not.toHaveBeenCalled();
+  });
+
+  it('replaces a stored article with a reloaded one under the current reader version', async () => {
+    TestBed.inject(ReaderOutputVersion).current.set('v9');
+    const article = aReaderArticle({ url: 'https://x/fresh' });
+
+    await reading.updateArticle(1, article);
+    await reading.updateArticle(2, article);
+
+    expect(library.putArticle).toHaveBeenCalledTimes(1);
+    expect(library.putArticle).toHaveBeenCalledWith({
+      entryId: 1,
+      content: article,
+      readerVersion: 'v9',
+    });
   });
 });

@@ -30,10 +30,15 @@ export class ReaderContentService {
     );
   }
 
-  /** Drop the target's cached copy, then fetch and re-cache a fresh one. */
+  /** Past the library: drop the target's cached copy, then fetch and re-cache a fresh one, stored ones included. */
   reload(target: ReaderTarget): Observable<ReaderContent> {
     return from(this.cache.delete(readerCacheKey(target))).pipe(
       switchMap(() => this.fetchAndCache(target)),
+      tap((content) => {
+        if (content.status === 'ok' && typeof target === 'number') {
+          void this.offlineReading.updateArticle(target, content);
+        }
+      }),
     );
   }
 

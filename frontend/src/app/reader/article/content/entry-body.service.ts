@@ -5,6 +5,8 @@ import { EntryRowCache } from '../../state/entry-row-cache';
 import { ReaderApi } from '../../reader-api';
 import { ChapterDto, EntryDetailDto, TranscriptDto } from '../../models';
 import { OfflineReading } from '../../../offline/reading/offline-reading.service';
+import { ConnectivityService } from '../../../offline/connectivity.service';
+import { HttpErrorResponse } from '@angular/common/http';
 
 /** How many article bodies stay cached at once — one browsing session's worth
  *  of feed reading, not the whole account's history. */
@@ -26,6 +28,10 @@ function okBody(detail: BodyOfDetail): EntryBodyState {
   };
 }
 
+function showFailure(state: WritableSignal<EntryBodyState>): void {
+  if (state().status !== 'ok') state.set({ status: 'error' });
+}
+
 /**
  * The reader's in-memory body cache — a `Map`, not `reader-cache.service`'s
  * IndexedDB store: bodies are cheap to refetch. Insertion order doubles as
@@ -37,6 +43,7 @@ export class EntryBodyService {
   private readonly cache = new Map<number, WritableSignal<EntryBodyState>>();
   private readonly rows = inject(EntryRowCache);
   private readonly offlineReading = inject(OfflineReading);
+  private readonly connectivity = inject(ConnectivityService);
   private readonly inFlight = new Map<WritableSignal<EntryBodyState>, Subscription>();
 
   constructor() {
@@ -96,14 +103,23 @@ export class EntryBodyService {
     return state;
   }
 
-  /** A body stored for offline reading needs no request, online or not. */
   private load(id: number, state: WritableSignal<EntryBodyState>): void {
+    if (this.connectivity.offline()) this.serveStored(id, state, () => this.fetch(id, state));
+    else this.fetch(id, state);
+  }
+
+  /** The body stored for offline reading, else `otherwise`. */
+  private serveStored(
+    id: number,
+    state: WritableSignal<EntryBodyState>,
+    otherwise: () => void,
+  ): void {
     this.cancel(state);
     const lookup = from(this.offlineReading.findBody(id))
       .pipe(finalize(() => this.inFlight.delete(state)))
       .subscribe((stored) => {
         if (stored) state.set(okBody(stored));
-        else this.fetch(id, state);
+        else otherwise();
       });
     this.inFlight.set(state, lookup);
   }
@@ -134,8 +150,9 @@ export class EntryBodyService {
           this.rows.mergeCompleted([response.completed]);
           adoptState(response.entry);
         },
-        error: () => {
-          if (state().status !== 'ok') state.set({ status: 'error' });
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 0) this.serveStored(id, state, () => showFailure(state));
+          else showFailure(state);
         },
       });
     this.inFlight.set(state, request);

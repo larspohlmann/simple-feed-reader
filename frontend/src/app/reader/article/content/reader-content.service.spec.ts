@@ -17,6 +17,7 @@ describe('ReaderContentService', () => {
   let cachePut: jest.Mock;
   let cacheDelete: jest.Mock;
   let findArticle: jest.Mock;
+  let updateArticle: jest.Mock;
 
   beforeEach(() => {
     apiGet = jest.fn();
@@ -25,6 +26,7 @@ describe('ReaderContentService', () => {
     cachePut = jest.fn().mockResolvedValue(undefined);
     cacheDelete = jest.fn().mockResolvedValue(undefined);
     findArticle = jest.fn().mockResolvedValue(null);
+    updateArticle = jest.fn().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
         ReaderContentService,
@@ -36,7 +38,7 @@ describe('ReaderContentService', () => {
           provide: ReaderCacheService,
           useValue: { get: cacheGet, put: cachePut, delete: cacheDelete },
         },
-        { provide: OfflineReading, useValue: { findArticle } },
+        { provide: OfflineReading, useValue: { findArticle, updateArticle } },
       ],
     });
   });
@@ -67,6 +69,24 @@ describe('ReaderContentService', () => {
       const result = await firstValueFrom(TestBed.inject(ReaderContentService).load(1));
       expect(result).toEqual(ARTICLE);
       expect(cacheGet).toHaveBeenCalledWith(1);
+    });
+
+    it('reloads past the library and stores the fresh article for the next open', async () => {
+      findArticle.mockResolvedValue(STORED);
+      apiGet.mockReturnValue(of(ARTICLE));
+      const result = await firstValueFrom(TestBed.inject(ReaderContentService).reload(1));
+      expect(result).toEqual(ARTICLE);
+      expect(findArticle).not.toHaveBeenCalled();
+      expect(updateArticle).toHaveBeenCalledWith(1, ARTICLE);
+    });
+
+    it('stores no failed reload, nor a signed url', async () => {
+      apiGet.mockReturnValue(of(aReaderFailure()));
+      signedApiGet.mockReturnValue(of(ARTICLE));
+      const service = TestBed.inject(ReaderContentService);
+      await firstValueFrom(service.reload(1));
+      await firstValueFrom(service.reload({ url: 'https://x/story', token: A_READER_TOKEN }));
+      expect(updateArticle).not.toHaveBeenCalled();
     });
 
     it('never looks up a signed url in the library', async () => {

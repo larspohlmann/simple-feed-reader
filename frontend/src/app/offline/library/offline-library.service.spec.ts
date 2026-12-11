@@ -35,6 +35,14 @@ describe('OfflineLibrary', () => {
     expect((await library.listItems()).map((stored) => stored.entryId)).toEqual([1, 2]);
   });
 
+  it('knows which entries it holds without reading them back', async () => {
+    expect(await library.isStored(1)).toBe(false);
+    await library.putItem(item(1));
+    expect(await library.isStored(1)).toBe(true);
+    await library.removeEntry(1);
+    expect(await library.isStored(1)).toBe(false);
+  });
+
   it('round-trips a body and an article', async () => {
     const detail = { contentHtml: '<p>x</p>', chapters: [], transcript: null };
     await library.putBody({ entryId: 1, detail });
