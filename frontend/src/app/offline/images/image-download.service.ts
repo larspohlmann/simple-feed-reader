@@ -15,7 +15,6 @@ export const IMAGE_CAP = new InjectionToken<number>('IMAGE_CAP', {
   factory: () => IMAGE_CAP_BYTES,
 });
 
-/** The sync pass an image run belongs to: it stops when the pass would, and skips what the pass no longer wants. */
 export interface ImagePass {
   isInterrupted(): boolean;
   isStillWanted(entryId: number): boolean;
@@ -26,7 +25,6 @@ interface FetchedImage {
   type: string;
 }
 
-/** One run's walk: the bytes the images of the items walked so far take up, each url counted once. */
 class DownloadRun {
   private readonly counted = new Set<string>();
   private bytes = 0;
@@ -37,8 +35,8 @@ class DownloadRun {
     private readonly cap: number,
   ) {}
 
-  isOver(): boolean {
-    return this.exhausted || this.pass.isInterrupted();
+  isExhausted(): boolean {
+    return this.exhausted;
   }
 
   /** False once an image would pass the cap: older items' images are not worth fetching any more. */
@@ -54,7 +52,6 @@ class DownloadRun {
   }
 }
 
-/** Downloads the images of stored Kept items through the image proxy, newest first, within the cap. */
 @Injectable({ providedIn: 'root' })
 export class ImageDownload {
   private readonly http = inject(HttpClient);
@@ -69,10 +66,10 @@ export class ImageDownload {
     const ordered = [...items].sort(newestFirst);
     const run = new DownloadRun(pass, this.cap);
     for (const item of ordered) {
-      if (!this.mayGoOn(run)) return;
+      if (run.isExhausted() || !this.mayGoOn(pass)) break;
       if (pass.isStillWanted(item.entryId)) await this.downloadItem(item, run);
     }
-    if (this.mayGoOn(run)) await this.evictOverCap(ordered);
+    await this.evictOverCap(ordered, pass);
   }
 
   private async downloadItem(item: OfflineItem, run: DownloadRun): Promise<void> {
@@ -125,26 +122,27 @@ export class ImageDownload {
     };
   }
 
-  /** Drops the images only the oldest items own, item by item from the end, until the total fits. */
-  private async evictOverCap(ordered: readonly OfflineItem[]): Promise<void> {
+  private async evictOverCap(ordered: readonly OfflineItem[], pass: ImagePass): Promise<void> {
+    const summaries = await this.library.listImageSummaries();
     const evicted = new Set<number>();
     for (let index = ordered.length - 1; index >= 0; index--) {
       if (this.library.stats().imageBytes <= this.cap) return;
       evicted.add(ordered[index].entryId);
-      for (const [url, summary] of await this.library.listImageSummaries()) {
-        if (summary.entryIds.every((entryId) => evicted.has(entryId))) {
-          await this.library.removeImage(url);
-        }
+      for (const [url, summary] of summaries) {
+        if (!summary.entryIds.every((entryId) => evicted.has(entryId))) continue;
+        if (!this.mayGoOn(pass)) return;
+        await this.library.removeImage(url);
+        summaries.delete(url);
       }
     }
   }
 
-  private mayGoOn(run: DownloadRun): boolean {
-    return this.setting.enabled() && !run.isOver();
+  private mayGoOn(pass: ImagePass): boolean {
+    return this.setting.enabled() && !pass.isInterrupted();
   }
 
   private mayStore(run: DownloadRun, entryId: number): boolean {
-    return this.mayGoOn(run) && run.pass.isStillWanted(entryId);
+    return !run.isExhausted() && this.mayGoOn(run.pass) && run.pass.isStillWanted(entryId);
   }
 }
 

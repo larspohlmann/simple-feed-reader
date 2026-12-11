@@ -17,7 +17,6 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineArticle } from '../library/offline-records';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from './paced-queue';
 
-/** Keeps the offline library in step with Kept, one pass at a time: membership, feed bodies, articles, then images. */
 @Injectable({ providedIn: 'root' })
 export class OfflineSync {
   private readonly api = inject(ReaderApi);

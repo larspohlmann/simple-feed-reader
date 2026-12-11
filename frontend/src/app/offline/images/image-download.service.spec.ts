@@ -231,6 +231,62 @@ describe('ImageDownload', () => {
     expect(await library.findBody(1)).not.toBeNull();
   });
 
+  async function storeImage(source: string, size: number, entryIds: number[]): Promise<void> {
+    await library.putImage({
+      url: source,
+      bytes: new ArrayBuffer(size),
+      type: 'image/png',
+      size,
+      entryIds,
+    });
+  }
+
+  it('still evicts over the cap after an image stopped the downloads', async () => {
+    const newest = item(1, 3, url('a'));
+    const older = item(2, 2, url('b'));
+    const oldest = item(3, 1, url('c'));
+    await store([newest, older, oldest]);
+    await storeImage(url('b'), 8, [2]);
+
+    await run([newest, older, oldest], { sizes: { [url('a')]: 3, [url('c')]: 1 } });
+
+    expect(fetched).toEqual([url('a'), url('c')]);
+    expect(library.imageUrls()).toEqual(new Set([url('a')]));
+    expect(library.stats().imageBytes).toBeLessThanOrEqual(CAP);
+  });
+
+  describe('stops evicting before the next removal', () => {
+    const items = [item(1, 3, url('first')), item(2, 2, url('second')), item(3, 1, url('third'))];
+
+    beforeEach(async () => {
+      await store(items);
+      await storeImage(url('first'), 6, [1]);
+      await storeImage(url('second'), 6, [2]);
+      await storeImage(url('third'), 6, [3]);
+    });
+
+    async function evictWhile(meanwhile: () => void): Promise<void> {
+      const removeImage = library.removeImage.bind(library);
+      jest.spyOn(library, 'removeImage').mockImplementation(async (source) => {
+        await removeImage(source);
+        meanwhile();
+      });
+      await run(items);
+    }
+
+    it('when the switch turns off', async () => {
+      await evictWhile(() => setting.setEnabled(false));
+
+      expect(library.imageUrls()).toEqual(new Set([url('first'), url('second')]));
+    });
+
+    it('when another account signs in', async () => {
+      await evictWhile(() => (interrupted = true));
+
+      expect(library.imageUrls()).toEqual(new Set([url('first'), url('second')]));
+    });
+  });
+
   it('skips a failed fetch and tries it again next run', async () => {
     const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
     await store(items);
