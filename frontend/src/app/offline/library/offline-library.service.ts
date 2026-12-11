@@ -36,6 +36,10 @@ export class OfflineLibrary {
 
   private claiming: { userId: number; done: Promise<void> } | null = null;
 
+  constructor() {
+    void this.open();
+  }
+
   async ensureOpen(): Promise<void> {
     await this.open();
   }

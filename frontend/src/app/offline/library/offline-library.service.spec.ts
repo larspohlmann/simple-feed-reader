@@ -1,6 +1,6 @@
 import { countValueReads, useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
-import { forceCloseDatabase } from 'fake-indexeddb';
+import { IDBFactory, forceCloseDatabase } from 'fake-indexeddb';
 import { TokenStore } from '../../core/auth/token.store';
 import { OfflineLibrary } from './offline-library.service';
 import { OfflineImage, OfflineItem } from './offline-records';
@@ -72,6 +72,18 @@ describe('OfflineLibrary', () => {
 
     expect(reopened.ready()).toBe(true);
     expect(reopened.imageUrls()).toEqual(new Set(['https://img.test/a.png']));
+  });
+
+  it('opens itself, so its stored counts load with nobody asking', async () => {
+    await library.putItem(item(1));
+    TestBed.resetTestingModule();
+    const reopened = TestBed.inject(OfflineLibrary);
+
+    for (let attempt = 0; attempt < 50 && !reopened.ready(); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+
+    expect(reopened.stats().items).toBe(1);
   });
 
   it('is ready without IndexedDB, so nothing waits on it forever', async () => {
@@ -389,6 +401,8 @@ describe('OfflineLibrary', () => {
   });
 
   it('upgrades a v1 library: keeps the text, drops the images', async () => {
+    TestBed.resetTestingModule();
+    (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
     await writeV1Library();
     TestBed.resetTestingModule();
     const upgraded = TestBed.inject(OfflineLibrary);
@@ -436,7 +450,7 @@ describe('OfflineLibrary', () => {
       await otherTab.putImage(image('https://a.test/shared.png', 3), [1, 5]);
       await otherTab.putImage(image('https://a.test/own.png', 2), [1]);
 
-      await library.ensureOpen();
+      await library.reload();
 
       expect(await library.findImage('https://a.test/orphan.png')).toBeNull();
       expect([...library.imageUrls()]).toEqual([

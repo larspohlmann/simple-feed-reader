@@ -29,7 +29,6 @@ describe('OfflineSectionComponent', () => {
   const pendingImages = signal(0);
   const setEnabled = jest.fn();
   const wipe = jest.fn(() => Promise.resolve());
-  const ensureOpen = jest.fn(() => Promise.resolve());
   const requestPass = jest.fn();
   const shrinkImagesTo = jest.fn(() => Promise.resolve());
   const running = signal(false);
@@ -56,7 +55,7 @@ describe('OfflineSectionComponent', () => {
       imports: [provideTranslocoTesting()],
       providers: [
         { provide: OfflineImagesSetting, useValue: { enabled, setEnabled } },
-        { provide: OfflineLibrary, useValue: { stats, wipe, ensureOpen } },
+        { provide: OfflineLibrary, useValue: { stats, wipe } },
         {
           provide: OfflineSync,
           useValue: { requestPass, shrinkImagesTo, running, lastSyncAt },
@@ -116,11 +115,6 @@ describe('OfflineSectionComponent', () => {
     expect(explanation.querySelector('.g-head')).toBeNull();
     expect(explanation.querySelector('.panel app-offline-explanation')).not.toBeNull();
     expect(explanation.querySelector('app-settings-row')).toBeNull();
-  });
-
-  it('asks the library to open, so a direct load shows the stored counts', () => {
-    mount();
-    expect(ensureOpen).toHaveBeenCalledTimes(1);
   });
 
   it('stacks the mode, image cache and offline-after rows on narrow screens', () => {
