@@ -60,6 +60,10 @@ node --env-file=.env.screenshots scripts/screenshots/labels-setup.mjs teardown
 node --env-file=.env.screenshots scripts/screenshots/podcast-setup.mjs        # prints PODCAST_TAG=<id>
 PODCAST_TAG=<id> node --env-file=.env.screenshots scripts/screenshots/shots.mjs listening
 node --env-file=.env.screenshots scripts/screenshots/podcast-setup.mjs teardown
+
+# The offline shot needs no setup, but the demo must have kept articles: the sync stores them on the
+# device, then every /api request is cut and the Offline pill is waited for.
+node --env-file=.env.screenshots scripts/screenshots/shots.mjs offline
 ```
 
 Before a retake, `backlog-setup.mjs` marks everything older than two days read, so the sidebar
@@ -82,7 +86,7 @@ end of the post with its votes and to the first comments.
 The post shots open the newest post of one followed account, `BLUESKY_POST_ACCOUNT` (a title
 substring, default "Lily Hay Newman"), by its title; check that the post suits a public README.
 
-`shots.mjs` takes set names (`public`, `admin`, `library`, `trending`, `social`, `listening`, `all`) or individual
+`shots.mjs` takes set names (`public`, `admin`, `library`, `trending`, `social`, `listening`, `offline`, `all`) or individual
 shot names, writes the WebP files straight into `docs/screenshots/`, and keeps the raw PNGs
 under the system temp directory. It needs `cwebp` on the PATH (`brew install webp`).
 

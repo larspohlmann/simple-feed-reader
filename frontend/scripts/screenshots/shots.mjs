@@ -1,7 +1,7 @@
 // Captures the docs/screenshots set against the dev stack. See README.md next to this file.
 //
 //   node --env-file=.env.screenshots shots.mjs [set|shot ...]
-//   sets: public, admin, library, trending, social, collections, listening, all
+//   sets: public, admin, library, trending, social, collections, listening, offline, all
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -410,6 +410,66 @@ async function openFavoritesExport(page) {
   await settle(page, 800);
 }
 
+// The offline shot needs the Kept list stored on the device before the connection goes: the sync
+// stores it once the list has rendered, with images when this device's switch is on; a request still
+// in flight when the connection goes would succeed and switch the pill off again.
+async function switchOfflineImagesOn(page) {
+  const { id } = await apiGet(page, '/api/me');
+  await page.evaluate(
+    (userId) => localStorage.setItem(`sfr.user.${userId}.offlineImages`, 'on'),
+    id,
+  );
+  await page.reload();
+  await articles(page).first().waitFor();
+}
+async function waitForStoredLibrary(page) {
+  let inFlight = 0;
+  const isImage = (request) => request.url().includes('/api/image-proxy');
+  page.on('request', (request) => isImage(request) && inFlight++);
+  page.on('requestfinished', (request) => isImage(request) && inFlight--);
+  page.on('requestfailed', (request) => isImage(request) && inFlight--);
+  const counts = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const request = indexedDB.open('sfr-offline');
+          request.onerror = () => resolve({ items: 0, images: 0 });
+          request.onsuccess = () => {
+            const database = request.result;
+            const transaction = database.transaction(['items', 'images'], 'readonly');
+            const items = transaction.objectStore('items').count();
+            const images = transaction.objectStore('images').count();
+            transaction.oncomplete = () => {
+              database.close();
+              resolve({ items: items.result, images: images.result });
+            };
+          };
+        }),
+    );
+  let previous = '';
+  let unchangedSeconds = 0;
+  for (let attempt = 0; attempt < 90; attempt++) {
+    const { items, images } = await counts();
+    unchangedSeconds = `${items}/${images}` === previous ? unchangedSeconds + 1 : 0;
+    previous = `${items}/${images}`;
+    if (items > 0 && images > 0 && unchangedSeconds >= 4 && inFlight === 0) return;
+    await page.waitForTimeout(1000);
+  }
+  throw new Error('The sync stored no Kept articles with images');
+}
+// The dev build has no service worker, so setOffline would block the dev server too: every /api
+// request fails instead, and the browser's offline event follows once the page holds its fonts.
+async function goOffline(page) {
+  await switchOfflineImagesOn(page);
+  await waitForStoredLibrary(page);
+  await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
+  await page.context().setOffline(true);
+  await page.clock.fastForward('00:50');
+  await page.clock.fastForward('00:11');
+  await page.locator('app-offline-pill .pill').waitFor();
+  await settle(page, 1500);
+}
+
 const magazine = { layout: 'magazine' };
 const classic = { themeName: 'classic' };
 const LEMMY_COMMUNITIES = '/?network=lemmy&feedKind=profile';
@@ -599,6 +659,13 @@ const SETS = {
       }),
     ];
   },
+  offline: [
+    phone('mobile-offline-light', '/?view=kept', {
+      ...magazine,
+      stub: (page) => page.clock.install(),
+      before: goOffline,
+    }),
+  ],
 };
 
 function selectShots(arguments_) {
