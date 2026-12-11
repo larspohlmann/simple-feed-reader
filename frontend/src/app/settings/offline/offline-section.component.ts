@@ -107,6 +107,7 @@ export class OfflineSectionComponent {
   );
 
   constructor() {
+    void this.library.ensureOpen();
     void this.readQuota();
   }
 
