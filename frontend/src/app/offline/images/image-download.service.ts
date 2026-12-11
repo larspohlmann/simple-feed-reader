@@ -145,7 +145,7 @@ export class ImageDownload {
     };
   }
 
-  async evictOverCap(cap: number, pass: ImagePass): Promise<void> {
+  async evictOverCap(cap: number, pass: Pick<ImagePass, 'isInterrupted'>): Promise<void> {
     if (!this.mayGoOn(pass)) return;
     const items = [...(await this.library.listItems())].sort(newestFirst);
     const summaries = await this.library.listImageSummaries();
@@ -154,7 +154,7 @@ export class ImageDownload {
     await this.library.removeImages(dropped);
   }
 
-  private mayGoOn(pass: ImagePass): boolean {
+  private mayGoOn(pass: Pick<ImagePass, 'isInterrupted'>): boolean {
     return this.setting.enabled() && !pass.isInterrupted();
   }
 

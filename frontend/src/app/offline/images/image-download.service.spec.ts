@@ -338,6 +338,19 @@ describe('ImageDownload', () => {
     });
   });
 
+  it('ranks every stored item, not only the items of the run', async () => {
+    const oldest = item(1, 1, url('old'));
+    const newer = item(2, 2, url('new'));
+    await store([oldest, newer]);
+    await storeImage(url('old'), 6, [1]);
+    await storeImage(url('new'), 6, [2]);
+
+    await run([newer]);
+
+    expect(library.imageUrls()).toEqual(new Set([url('new')]));
+    expect(fetched).toEqual([]);
+  });
+
   it('never evicts an image one of whose owners is not stored', async () => {
     await store([item(3, 1, url('c'))]);
     await storeImage(url('x'), 6, [3, 99]);
