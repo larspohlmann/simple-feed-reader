@@ -189,3 +189,17 @@ test('offers offline mode when a request fails', async ({ page }) => {
 
   await expect(pill(page)).toBeVisible({ timeout: 1_000 });
 });
+
+test('starts offline on Kept with the stored items', async ({ page }) => {
+  const connection = await stubReader(page);
+  await page.goto('/?view=kept');
+  await expect(page.getByText(LABELLED.title).first()).toBeVisible();
+  await expect.poll(() => countStored(page), { timeout: 15_000 }).toEqual({ items: 2, images: 1 });
+
+  connection.failRequests();
+  await page.reload();
+
+  for (const entry of KEPT) await expect(page.getByText(entry.title).first()).toBeVisible();
+  await expect(pill(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/\?view=kept$/);
+});
