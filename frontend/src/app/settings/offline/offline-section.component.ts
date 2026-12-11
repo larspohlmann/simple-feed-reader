@@ -145,25 +145,14 @@ export class OfflineSectionComponent {
 
   private formatSize(bytes: number): string {
     const megabytes = bytes / BYTES_PER_MEGABYTE;
-    if (megabytes < MEGABYTES_PER_GIGABYTE) {
-      return `${this.formatAmount(megabytes, this.fractionDigits(megabytes))} MB`;
-    }
-    const gigabytes = megabytes / MEGABYTES_PER_GIGABYTE;
-    return `${this.formatAmount(gigabytes, 0, this.fractionDigits(gigabytes))} GB`;
+    return megabytes < MEGABYTES_PER_GIGABYTE
+      ? `${this.formatAmount(megabytes)} MB`
+      : `${this.formatAmount(megabytes / MEGABYTES_PER_GIGABYTE)} GB`;
   }
 
-  private fractionDigits(amount: number): number {
-    return amount < WHOLE_NUMBER_FROM ? 1 : 0;
-  }
-
-  private formatAmount(
-    amount: number,
-    minimumDigits: number,
-    maximumDigits = minimumDigits,
-  ): string {
+  private formatAmount(amount: number): string {
     return new Intl.NumberFormat(this.i18n.getActiveLang(), {
-      minimumFractionDigits: minimumDigits,
-      maximumFractionDigits: maximumDigits,
+      maximumFractionDigits: amount < WHOLE_NUMBER_FROM ? 1 : 0,
     }).format(amount);
   }
 }

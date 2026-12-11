@@ -1398,7 +1398,7 @@ disclosures.
 | `caption` | `string` | `''` — omits the caption line when empty |
 
 Without a `title` the whole header is omitted: the panel then continues the titled group above it
-(Settings › Offline puts its explanation in a titled group and its controls in a headless one below).
+(Settings › Offline puts its explanation in a headless group below its titled controls group).
 
 ```html
 <app-settings-group

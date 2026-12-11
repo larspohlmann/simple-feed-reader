@@ -104,17 +104,17 @@ describe('OfflineSectionComponent', () => {
     return element.querySelector<HTMLInputElement>('#offline-images-toggle')!;
   }
 
-  it('puts the explanation in its own titled group above a headless controls group', () => {
+  it('heads the controls group with the section title, the explanation untitled below it', () => {
     const element = mount().nativeElement as HTMLElement;
-    const [explanation, controls] = Array.from(element.querySelectorAll('app-settings-group'));
-    expect(explanation.querySelector('.g-title')?.textContent?.trim()).toBe('Offline reading');
-    expect(explanation.querySelector('.panel app-offline-explanation')).not.toBeNull();
-    expect(explanation.querySelector('.panel app-settings-row')).toBeNull();
-    expect(controls.querySelector('.g-head')).toBeNull();
+    const [controls, explanation] = Array.from(element.querySelectorAll('app-settings-group'));
+    expect(controls.querySelector('.g-title')?.textContent?.trim()).toBe('Offline reading');
     expect(
       controls.querySelector('.panel')?.firstElementChild?.querySelector('.mode-choice'),
     ).not.toBeNull();
     expect(controls.querySelector('app-offline-explanation')).toBeNull();
+    expect(explanation.querySelector('.g-head')).toBeNull();
+    expect(explanation.querySelector('.panel app-offline-explanation')).not.toBeNull();
+    expect(explanation.querySelector('app-settings-row')).toBeNull();
   });
 
   it('marks the section experimental', () => {
@@ -366,7 +366,7 @@ describe('OfflineSectionComponent', () => {
       'with image',
       'Image space',
     ]);
-    expect(tiles(element)[2].value).toBe('0.0 MB of 300 MB');
+    expect(tiles(element)[2].value).toBe('0 MB of 300 MB');
   });
 
   it('rounds used space to whole megabytes from ten up', () => {

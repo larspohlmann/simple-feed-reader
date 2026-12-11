@@ -7,10 +7,6 @@
     <span groupTitleTip class="badge" data-testid="offline-experimental">{{
       'settings.experimental' | transloco
     }}</span>
-    <app-offline-explanation />
-  </app-settings-group>
-
-  <app-settings-group>
     <app-settings-row [title]="'settings.offline.modeLabel' | transloco">
       <app-segmented-choice
         class="mode-choice"
@@ -140,5 +136,9 @@
         {{ 'settings.offline.delete' | transloco }}
       </app-button>
     </div>
+  </app-settings-group>
+
+  <app-settings-group>
+    <app-offline-explanation />
   </app-settings-group>
 </app-settings-stack>
