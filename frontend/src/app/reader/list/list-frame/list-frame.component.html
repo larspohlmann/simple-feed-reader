@@ -24,6 +24,7 @@
           : null
       "
       [actionLabel]="'reader.retry' | transloco"
+      [actionDisabled]="connectivity.offline()"
       [dismissLabel]="'reader.dismiss' | transloco"
       (secondaryAction)="connectivity.goOffline()"
       (action)="retry.emit()"

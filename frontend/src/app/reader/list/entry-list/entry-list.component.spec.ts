@@ -1330,16 +1330,36 @@ describe('EntryListComponent', () => {
   describe('offline (#2830)', () => {
     const OFFLINE_COPY = "This list isn't available offline.";
 
-    it('hides Load more while offline and brings it back online', () => {
+    it('greys out Load more while offline and brings it back online', () => {
       const fixture = mount({ hasMore: true });
       const element = fixture.nativeElement as HTMLElement;
       connectivity.offline.set(true);
       fixture.detectChanges();
-      expect(element.querySelector('.load-more')).toBeNull();
+      expect(element.querySelector<HTMLButtonElement>('.load-more')?.disabled).toBe(true);
 
       connectivity.offline.set(false);
       fixture.detectChanges();
-      expect(element.querySelector('.load-more')).not.toBeNull();
+      expect(element.querySelector<HTMLButtonElement>('.load-more')?.disabled).toBe(false);
+    });
+
+    it('does not page when the sentinel comes into view offline', () => {
+      installMockIntersectionObserver();
+      try {
+        const fixture = mount({ hasMore: true });
+        const loads = jest.fn();
+        fixture.componentInstance.loadMore.subscribe(loads);
+        const foot = (fixture.nativeElement as HTMLElement).querySelector('.foot')!;
+        connectivity.offline.set(true);
+        fixture.detectChanges();
+        MockIntersectionObserver.report(foot, 1);
+        expect(loads).not.toHaveBeenCalled();
+
+        connectivity.offline.set(false);
+        MockIntersectionObserver.report(foot, 1);
+        expect(loads).toHaveBeenCalledTimes(1);
+      } finally {
+        restoreIntersectionObserver();
+      }
     });
 
     it('keeps loaded rows when the app goes offline', () => {
@@ -1663,6 +1683,15 @@ describe('EntryListComponent', () => {
 
     it('ignores the gesture in the cross-feed saved views', () => {
       const fixture = mount({ selection: { kind: 'favorites' } });
+      let hits = 0;
+      fixture.componentInstance.refresh.subscribe(() => hits++);
+      pullBy(fixture, 140);
+      expect(hits).toBe(0);
+    });
+
+    it('ignores the gesture offline (#2830)', () => {
+      const fixture = mount();
+      connectivity.offline.set(true);
       let hits = 0;
       fixture.componentInstance.refresh.subscribe(() => hits++);
       pullBy(fixture, 140);

@@ -360,3 +360,8 @@ app-progress-hairline {
   // 2px strip would swallow taps that land on a chip's bottom edge.
   pointer-events: none;
 }
+
+.search-btn:disabled {
+  cursor: default;
+  opacity: busy.$dimmed-opacity;
+}

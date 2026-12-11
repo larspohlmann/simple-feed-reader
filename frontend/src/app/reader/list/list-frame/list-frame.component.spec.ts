@@ -119,6 +119,18 @@ describe('ListFrameComponent', () => {
       expect(switchButton(element)).toBeNull();
     });
 
+    it('greys out Retry once offline', () => {
+      const { fixture, element, host } = mount();
+      host.problem.set(problemWith(0));
+      fixture.detectChanges();
+      const retry = element.querySelector<HTMLButtonElement>('app-error-banner .action')!;
+      expect(retry.disabled).toBe(false);
+
+      connectivity.offline.set(true);
+      fixture.detectChanges();
+      expect(retry.disabled).toBe(true);
+    });
+
     it('drops the switch once offline', () => {
       const { fixture, element, host } = mount();
       host.problem.set(problemWith(0));

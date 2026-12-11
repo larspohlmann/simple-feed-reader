@@ -260,6 +260,14 @@ describe('ArticlePageComponent', () => {
       expect(switchButton(element)).toBeNull();
     });
 
+    it('greys out Retry once offline', () => {
+      const element = mount((stub) => stub.failure.set(lostFailure));
+      offline.set(true);
+      rerender();
+
+      expect(element.querySelector<HTMLButtonElement>('button.note-link')!.disabled).toBe(true);
+    });
+
     it('drops the switch once offline', () => {
       const element = mount((stub) => stub.failure.set(lostFailure));
       offline.set(true);

@@ -41,6 +41,8 @@ function offer(): EmbedListen {
 const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, '') ?? '';
 
 describe('PlayerBarComponent', () => {
+  beforeEach(() => offline.set(false));
+
   it('is the player bar, offering Listen and the queue toggle before the cinema toggle', () => {
     const { element } = render({ cinemaBox: document.createElement('div'), listen: offer() });
 
@@ -75,7 +77,6 @@ describe('PlayerBarComponent', () => {
 
     const buttons = [...element.querySelectorAll<HTMLButtonElement>('.reader-listen__button')];
     expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
-    offline.set(false);
   });
 
   it('runs the offer when the queue toggle is clicked', () => {

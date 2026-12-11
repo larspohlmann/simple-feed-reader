@@ -225,8 +225,7 @@ export class EntryListComponent {
   private readonly nearViewport = inject(NearViewportMedia);
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
   private readonly connectivity = inject(ConnectivityService);
-  /** Offline, a list shows what it has: no Load more and no sentinel paging (#2830). */
-  protected readonly pagesOnline = computed(() => this.hasMore() && !this.connectivity.offline());
+  protected readonly canPage = computed(() => this.hasMore() && !this.connectivity.offline());
   private readonly frame = viewChild(ListFrameComponent);
   private readonly listHdr = computed(() => this.frame()?.header());
   private readonly header = viewChild(ListHeaderComponent);
@@ -280,7 +279,11 @@ export class EntryListComponent {
   readonly pull = new PullToRefresh({
     scroller: this.scrollHost,
     enabled: () =>
-      this.canRefresh() && !this.screen.isWide() && !this.reduceMotion && !this.refreshing(),
+      this.canRefresh() &&
+      !this.connectivity.offline() &&
+      !this.screen.isWide() &&
+      !this.reduceMotion &&
+      !this.refreshing(),
     refreshing: this.refreshing,
     reduceMotion: this.reduceMotion,
     onTrigger: () => this.refresh.emit(),
@@ -299,7 +302,7 @@ export class EntryListComponent {
     if (!node || !scroller) return;
     onCleanup(
       observeSentinel(scroller, node, () => {
-        if (this.hasMore() && !this.loadingMore()) this.loadMore.emit();
+        if (this.canPage() && !this.loadingMore()) this.loadMore.emit();
       }),
     );
   });

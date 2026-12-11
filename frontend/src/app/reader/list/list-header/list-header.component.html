@@ -138,7 +138,7 @@
       class="refresh"
       type="button"
       [class.spinning]="refreshing()"
-      [disabled]="refreshing()"
+      [disabled]="refreshing() || offline()"
       (click)="refresh.emit()"
       [attr.aria-label]="'reader.refresh' | transloco"
       [attr.title]="'reader.refresh' | transloco"

@@ -115,6 +115,11 @@ describe('ReaderHeaderComponent', () => {
       expect(pill.previousElementSibling?.classList).toContain('brand');
     });
 
+    it('greys out the phone search button offline', () => {
+      const element = createOffline().nativeElement as HTMLElement;
+      expect(element.querySelector<HTMLButtonElement>('.search-btn')!.disabled).toBe(true);
+    });
+
     it('makes the tag row inert offline', () => {
       const fixture = createOffline();
       fixture.componentRef.setInput('tags', [

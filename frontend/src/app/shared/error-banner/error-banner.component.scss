@@ -1,3 +1,5 @@
+@use '../../theme/busy';
+
 .banner {
   padding: var(--space-3);
   border-radius: var(--radius);
@@ -35,4 +37,9 @@
 .dismiss {
   line-height: 1;
   font-size: var(--fs-lg);
+}
+
+.action:disabled {
+  cursor: default;
+  opacity: busy.$dimmed-opacity;
 }

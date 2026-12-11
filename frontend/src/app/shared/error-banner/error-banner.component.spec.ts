@@ -10,6 +10,7 @@ import { ErrorBannerComponent } from './error-banner.component';
       [actionLabel]="actionLabel()"
       [dismissLabel]="dismissLabel()"
       [secondaryActionLabel]="secondaryActionLabel()"
+      [actionDisabled]="actionDisabled()"
       (action)="onAction()"
       (dismiss)="onDismiss()"
       (secondaryAction)="onSecondaryAction()"
@@ -21,6 +22,7 @@ class Host {
   readonly actionLabel = signal<string | null>(null);
   readonly dismissLabel = signal<string | null>(null);
   readonly secondaryActionLabel = signal<string | null>(null);
+  readonly actionDisabled = signal(false);
   readonly onAction = jest.fn();
   readonly onSecondaryAction = jest.fn();
   readonly onDismiss = jest.fn();
@@ -89,6 +91,16 @@ describe('ErrorBannerComponent', () => {
     (fixture.nativeElement.querySelector('.dismiss') as HTMLButtonElement).click();
     expect(fixture.componentInstance.onAction).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('greys out the action when asked', async () => {
+    const fixture = await mount();
+    fixture.componentInstance.actionLabel.set('Retry');
+    fixture.componentInstance.actionDisabled.set(true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.action') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 
   it('renders no second action without its label', async () => {

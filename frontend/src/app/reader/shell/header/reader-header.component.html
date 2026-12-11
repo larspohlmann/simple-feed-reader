@@ -31,6 +31,7 @@
           class="search-btn"
           type="button"
           [attr.aria-label]="'reader.search' | transloco"
+          [disabled]="connectivity.offline()"
           (click)="openSearch()"
         >
           <app-icon name="search" size="md" />

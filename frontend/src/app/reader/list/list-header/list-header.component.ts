@@ -35,6 +35,7 @@ import { relativeTime, relativeTimeUntil } from '../../format';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { FeedLanguage, feedLanguageNameKey } from '../../feed-language';
 import { STORY_ICON } from '../../trending/story';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 
 /** Each list's heading icon; null means the heading leads with its own glyph, favicon or logo. */
 const LIST_ICON: Record<SelectionKind, string | null> = {
@@ -123,6 +124,7 @@ export class ListHeaderComponent {
   readonly markAllRead = output<void>();
 
   private readonly language = inject(LanguageService);
+  protected readonly offline = inject(ConnectivityService).offline;
   private readonly titleElement = viewChild<ElementRef<HTMLElement>>('listTitle');
 
   /** The refresh button is hidden in the cross-feed saved views. */

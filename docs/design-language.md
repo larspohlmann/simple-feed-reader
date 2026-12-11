@@ -966,6 +966,7 @@ action, or neither for a plain inline failure message.
 | `message` | `string` (required) | — |
 | `actionLabel` | `string \| null` | `null` — omits the button |
 | `action` | `output<void>` | — |
+| `actionDisabled` | `boolean` | `false` — greys the action out (Retry while offline) |
 | `secondaryActionLabel` | `string \| null` | `null` — omits the second button, rendered before the first |
 | `secondaryAction` | `output<void>` | — |
 

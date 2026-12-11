@@ -41,6 +41,7 @@ import { SHARING_EVERYTHING } from '../../../core/preferences/sharing';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
 import { ExclusionSurface, INCLUSION_FLAG } from '../../feed-exclusions';
 import { ConnectivityService } from '../../../offline/connectivity.service';
+import { LabelsStore } from '../../labels/labels.store';
 
 const textPosts = { open: jest.fn() };
 
@@ -3228,6 +3229,36 @@ describe('sidebar offline (#2830)', () => {
     expect(inert(element.querySelector('.search-card [aria-label="Refresh"]'))).toBe(true);
     expect(inert(element.querySelector('.search-card [aria-label="Add feed"]'))).toBe(true);
     expect(inert(element.querySelector('.search-card .collapse'))).toBe(false);
+  });
+
+  it("keeps Kept's label folders usable", () => {
+    TestBed.overrideProvider(LabelsStore, {
+      useValue: {
+        labels: signal([
+          {
+            id: 1,
+            name: 'Work',
+            color: null,
+            icon: null,
+            favoriteCount: 1,
+            keptCount: 1,
+            articleCount: 2,
+          },
+        ]),
+        unlabeled: signal({ favoriteCount: 0, keptCount: 0 }),
+        order: signal(new Map<number, number>()),
+      },
+    });
+    const fixture = mount({ offline: true });
+    const kept = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-sidebar-collection[collection="kept"]',
+    )!;
+    kept.querySelector<HTMLButtonElement>('.chevzone')!.click();
+    fixture.detectChanges();
+
+    const folder = kept.querySelector<HTMLAnchorElement>('.label-row a')!;
+    expect(folder.textContent).toContain('Work');
+    expect(inert(folder)).toBe(false);
   });
 
   it('makes the drawer tools inert on a narrow layout, not its close button', () => {

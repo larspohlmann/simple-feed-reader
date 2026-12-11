@@ -25,7 +25,8 @@ export class ErrorBannerComponent {
 
   readonly action = output<void>();
 
-  /** A second, optional action rendered before the first; `null` renders none. */
+  readonly actionDisabled = input(false);
+
   readonly secondaryActionLabel = input<string | null>(null);
 
   readonly secondaryAction = output<void>();

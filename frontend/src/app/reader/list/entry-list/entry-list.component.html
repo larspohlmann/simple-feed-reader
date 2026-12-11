@@ -126,12 +126,12 @@
           </div>
         }
       }
-      @if (pagesOnline()) {
+      @if (hasMore()) {
         <div class="foot" #sentinel>
           <button
             class="load-more"
             type="button"
-            [disabled]="loadingMore()"
+            [disabled]="loadingMore() || !canPage()"
             (click)="loadMore.emit()"
           >
             {{ loadingMore() ? ('common.loading' | transloco) : ('reader.loadMore' | transloco) }}
@@ -199,12 +199,12 @@
           </div>
         }
       }
-      @if (pagesOnline()) {
+      @if (hasMore()) {
         <div class="foot" #sentinel>
           <button
             class="load-more"
             type="button"
-            [disabled]="loadingMore()"
+            [disabled]="loadingMore() || !canPage()"
             (click)="loadMore.emit()"
           >
             {{ loadingMore() ? ('common.loading' | transloco) : ('reader.loadMore' | transloco) }}
