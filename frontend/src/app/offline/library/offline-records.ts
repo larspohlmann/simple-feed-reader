@@ -27,6 +27,11 @@ export interface OfflineImage {
   entryIds: number[];
 }
 
+export interface OfflineImageSummary {
+  size: number;
+  entryIds: number[];
+}
+
 export interface OfflineStats {
   items: number;
   itemsWithImages: number;

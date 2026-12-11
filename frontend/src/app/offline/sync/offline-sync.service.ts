@@ -11,11 +11,13 @@ import { MAX_STATE_IDS } from '../../reader/state/entry-states-loader';
 import { articlesOf } from '../../reader/state/list-item';
 import { ListPage } from '../../reader/state/list-page';
 import { ConnectivityService } from '../connectivity.service';
+import { ImageDownload } from '../images/image-download.service';
+import { OfflineImagesSetting } from '../images/offline-images-setting.service';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineArticle } from '../library/offline-records';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from './paced-queue';
 
-/** Keeps the offline library in step with Kept, one pass at a time: membership, feed bodies, then articles. */
+/** Keeps the offline library in step with Kept, one pass at a time: membership, feed bodies, articles, then images. */
 @Injectable({ providedIn: 'root' })
 export class OfflineSync {
   private readonly api = inject(ReaderApi);
@@ -25,6 +27,8 @@ export class OfflineSync {
   private readonly readerVersion = inject(ReaderOutputVersion);
   private readonly rows = inject(EntryRowCache);
   private readonly injector = inject(Injector);
+  private readonly imageDownload = inject(ImageDownload);
+  private readonly imagesSetting = inject(OfflineImagesSetting);
   private readonly readerQueue = new PacedQueue(READER_PER_WINDOW, PACE_WINDOW_MS);
   private readonly runningState = signal(false);
   readonly running: Signal<boolean> = this.runningState.asReadonly();
@@ -99,6 +103,7 @@ export class OfflineSync {
     const entries = await this.syncMembership();
     await this.syncBodies(entries);
     await this.syncArticles(entries);
+    await this.syncImages();
   }
 
   private askForPersistentStorage(): void {
@@ -117,9 +122,10 @@ export class OfflineSync {
       .map((row) =>
         withAdoptedState(withHeldState(row, undefined), states.get(row.id), () => false),
       );
+    const passStart = Date.now();
     for (const entry of entries) {
       if (!this.isStillWanted(entry.id)) continue;
-      const enteredAt = stored.get(entry.id)?.enteredAt ?? Date.now();
+      const enteredAt = stored.get(entry.id)?.enteredAt ?? passStart;
       await this.library.putItem({ entryId: entry.id, entry, enteredAt });
     }
     const keptIds = new Set(rows.map((row) => row.id));
@@ -185,6 +191,14 @@ export class OfflineSync {
       entryId,
       content,
       readerVersion: this.readerVersion.current(),
+    });
+  }
+
+  private async syncImages(): Promise<void> {
+    if (!this.imagesSetting.enabled() || this.isInterrupted()) return;
+    await this.imageDownload.run(await this.library.listItems(), {
+      isInterrupted: () => this.isInterrupted(),
+      isStillWanted: (entryId) => this.isStillWanted(entryId),
     });
   }
 

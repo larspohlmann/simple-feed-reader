@@ -3,6 +3,7 @@ import {
   OfflineArticle,
   OfflineBody,
   OfflineImage,
+  OfflineImageSummary,
   OfflineItem,
   OfflineStats,
 } from './offline-records';
@@ -21,11 +22,6 @@ interface RequestPlan<T> {
   fallback: T;
 }
 
-interface ImageSummary {
-  size: number;
-  entryIds: number[];
-}
-
 const OWNER_KEY = 'owner';
 const NO_STATS: OfflineStats = { items: 0, itemsWithImages: 0, imageBytes: 0 };
 
@@ -42,7 +38,7 @@ export class OfflineLibrary {
 
   private db: Promise<IDBDatabase | null> | null = null;
   private itemIds = new Set<number>();
-  private imageSummaries = new Map<string, ImageSummary>();
+  private imageSummaries = new Map<string, OfflineImageSummary>();
 
   async findOwner(): Promise<number | null> {
     const record = await this.read<OwnerRecord>('meta', OWNER_KEY);
@@ -101,6 +97,16 @@ export class OfflineLibrary {
     await this.write('images', image);
     this.imageSummaries.set(image.url, { size: image.size, entryIds: image.entryIds });
     this.publish();
+  }
+
+  async findImageSummary(url: string): Promise<OfflineImageSummary | null> {
+    await this.open();
+    return this.imageSummaries.get(url) ?? null;
+  }
+
+  async listImageSummaries(): Promise<Map<string, OfflineImageSummary>> {
+    await this.open();
+    return new Map(this.imageSummaries);
   }
 
   async listImageUrls(): Promise<string[]> {
@@ -267,8 +273,8 @@ export class OfflineLibrary {
         fallback: [],
       }),
     );
-    this.imageSummaries = await new Promise<Map<string, ImageSummary>>((resolve) => {
-      const summaries = new Map<string, ImageSummary>();
+    this.imageSummaries = await new Promise<Map<string, OfflineImageSummary>>((resolve) => {
+      const summaries = new Map<string, OfflineImageSummary>();
       const tx = database.transaction('images', 'readonly');
       tx.objectStore('images').openCursor().onsuccess = (event) => {
         const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;

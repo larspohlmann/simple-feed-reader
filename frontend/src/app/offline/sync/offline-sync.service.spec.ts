@@ -19,6 +19,7 @@ import { AccountIdentity } from '../../core/auth/account-identity';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { EntryRowCache, KeptChange } from '../../reader/state/entry-row-cache';
 import { ConnectivityService } from '../connectivity.service';
+import { OfflineImagesSetting } from '../images/offline-images-setting.service';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineSync } from './offline-sync.service';
 import { PACE_WINDOW_MS, READER_PER_WINDOW } from './paced-queue';
@@ -109,6 +110,9 @@ describe('OfflineSync', () => {
     if (reader) return answerExtraction(request, Number(reader[1]), options);
     const detail = /^\/api\/entries\/(\d+)$/.exec(url);
     if (detail) return answerDetail(request, Number(detail[1]));
+    if (method === 'GET' && url === '/api/image-proxy') {
+      return request.flush(new ArrayBuffer(2), { headers: { 'Content-Type': 'image/png' } });
+    }
     throw new Error(`unexpected request ${method} ${url}`);
   }
 
@@ -417,6 +421,47 @@ describe('OfflineSync', () => {
 
     expect(articleLookups.mock.calls).toEqual([[1]]);
     expect(extractions()).toEqual(['GET /api/entries/1/reader']);
+  });
+
+  it('gives the items new to one pass one entry time, so the entry date orders them', async () => {
+    let clock = 0;
+    const now = jest.spyOn(Date, 'now').mockImplementation(() => ++clock);
+
+    await runPass([article(1), article(2), article(3)]);
+    now.mockRestore();
+
+    const times = (await library.listItems()).map((stored) => stored.enteredAt);
+    expect(new Set(times).size).toBe(1);
+  });
+
+  describe('images', () => {
+    const pictured = (id: number) => ({
+      ...article(id),
+      imageUrl: `https://img.test/${id}.png`,
+      imageRenditions: [],
+      media: [],
+    });
+
+    function proxied(): string[] {
+      return requested.filter((line) => line.startsWith('GET /api/image-proxy'));
+    }
+
+    it('are not downloaded while the switch is off', async () => {
+      await runPass([pictured(1)]);
+
+      expect(proxied()).toEqual([]);
+      expect(library.imageUrls().size).toBe(0);
+    });
+
+    it('are downloaded as the last step while the switch is on', async () => {
+      TestBed.inject(OfflineImagesSetting).setEnabled(true);
+
+      await runPass([pictured(1)]);
+
+      expect(requested.at(-1)).toBe('GET /api/image-proxy?url=https://img.test/1.png');
+      expect(proxied()).toHaveLength(1);
+      expect(library.imageUrls()).toEqual(new Set(['https://img.test/1.png']));
+    });
   });
 
   describe('an extraction waiting for the pace window', () => {

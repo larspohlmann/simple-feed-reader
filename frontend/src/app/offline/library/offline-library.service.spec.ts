@@ -77,6 +77,23 @@ describe('OfflineLibrary', () => {
     expect(await library.findImage('https://a.test/shared.png')).toBeNull();
   });
 
+  it('lists and finds image sizes and owners without reading their bytes', async () => {
+    await library.putImage(image('https://a.test/1.png', [1, 2], 6));
+    await library.putImage(image('https://a.test/2.png', [2], 3));
+
+    expect(await library.findImageSummary('https://a.test/1.png')).toEqual({
+      size: 6,
+      entryIds: [1, 2],
+    });
+    expect(await library.findImageSummary('https://a.test/none.png')).toBeNull();
+    expect(await library.listImageSummaries()).toEqual(
+      new Map([
+        ['https://a.test/1.png', { size: 6, entryIds: [1, 2] }],
+        ['https://a.test/2.png', { size: 3, entryIds: [2] }],
+      ]),
+    );
+  });
+
   it('removeImage deletes one image', async () => {
     await library.putImage(image('https://a.test/1.png', [1]));
     await library.removeImage('https://a.test/1.png');
