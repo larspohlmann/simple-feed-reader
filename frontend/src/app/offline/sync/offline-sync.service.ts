@@ -62,7 +62,7 @@ export class OfflineSync {
   async shrinkImagesTo(capBytes: number): Promise<void> {
     await this.underSyncLock(async () => {
       await this.library.reload();
-      await this.imageDownload.evictOverCap(capBytes, { isInterrupted: () => false });
+      await this.imageDownload.shrinkTo(capBytes);
     });
   }
 

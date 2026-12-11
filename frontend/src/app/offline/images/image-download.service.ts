@@ -141,11 +141,20 @@ export class ImageDownload {
   }
 
   async evictOverCap(cap: number, pass: Pick<ImagePass, 'isInterrupted'>): Promise<void> {
-    if (!this.mayGoOn(pass) || this.library.stats().imageBytes <= cap) return;
+    await this.evictDownTo(cap, () => this.mayGoOn(pass));
+  }
+
+  /** Stored images still count against a lowered cap while downloading is switched off. */
+  async shrinkTo(cap: number): Promise<void> {
+    await this.evictDownTo(cap, () => true);
+  }
+
+  private async evictDownTo(cap: number, mayGoOn: () => boolean): Promise<void> {
+    if (!mayGoOn() || this.library.stats().imageBytes <= cap) return;
     const items = [...(await this.library.listItems())].sort(newestFirst);
     const summaries = await this.library.listImageSummaries();
     const dropped = oldestGroupsOverCap(items, summaries, cap);
-    if (dropped.length === 0 || !this.mayGoOn(pass)) return;
+    if (dropped.length === 0 || !mayGoOn()) return;
     await this.library.removeImages(dropped);
   }
 

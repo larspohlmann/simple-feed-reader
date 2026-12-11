@@ -443,7 +443,7 @@ describe('OfflineSync', () => {
       const calls: string[] = [];
       jest.spyOn(library, 'reload').mockImplementation(async () => void calls.push('reload'));
       const evict = jest
-        .spyOn(TestBed.inject(ImageDownload), 'evictOverCap')
+        .spyOn(TestBed.inject(ImageDownload), 'shrinkTo')
         .mockImplementation(async () => void calls.push('evict'));
       let release: () => Promise<unknown> = () => Promise.resolve();
       request.mockImplementation((_name: string, callback: LockGrantedCallback<unknown>) => {
@@ -462,9 +462,22 @@ describe('OfflineSync', () => {
       await release();
       await shrinking;
       expect(calls).toEqual(['reload', 'evict']);
-      expect(evict).toHaveBeenCalledWith(100 * MEGABYTE, expect.anything());
-      expect(evict.mock.calls[0][1].isInterrupted()).toBe(false);
+      expect(evict).toHaveBeenCalledWith(100 * MEGABYTE);
     });
+  });
+
+  it('shrinks even when downloading images is off', async () => {
+    await library.claimFor(1);
+    await library.putItem({ entryId: 1, entry: article(1) as never, enteredAt: 1 });
+    await library.putImage(
+      { url: 'https://img.test/1.png', bytes: new ArrayBuffer(6), type: 'image/png' },
+      [1],
+    );
+
+    await sync.shrinkImagesTo(1);
+
+    expect(library.imageUrls().size).toBe(0);
+    expect(await library.findItem(1)).not.toBeNull();
   });
 
   it('runs no pass in on or off', async () => {
