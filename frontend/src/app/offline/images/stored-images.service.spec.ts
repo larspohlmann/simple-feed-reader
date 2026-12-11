@@ -1,0 +1,98 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { OfflineLibrary } from '../library/offline-library.service';
+import { OfflineImage } from '../library/offline-records';
+import { StoredImages } from './stored-images.service';
+
+const STORED = 'https://img.test/stored.jpg';
+const OTHER = 'https://img.test/other.jpg';
+
+function anImage(url: string): OfflineImage {
+  return {
+    url,
+    bytes: new TextEncoder().encode('jpeg').buffer,
+    type: 'image/jpeg',
+    size: 4,
+    entryIds: [1],
+  };
+}
+
+describe('StoredImages', () => {
+  let imageUrls: ReturnType<typeof signal<ReadonlySet<string>>>;
+  let findImage: jest.Mock<Promise<OfflineImage | null>, [string]>;
+  let created: Blob[];
+  let revoked: string[];
+  let storedImages: StoredImages;
+
+  beforeEach(() => {
+    imageUrls = signal<ReadonlySet<string>>(new Set([STORED, OTHER]));
+    findImage = jest.fn((url: string) => Promise.resolve(anImage(url)));
+    created = [];
+    revoked = [];
+    Object.assign(URL, {
+      createObjectURL: jest.fn((blob: Blob) => {
+        created.push(blob);
+        return `blob:app/${created.length}`;
+      }),
+      revokeObjectURL: jest.fn((objectUrl: string) => revoked.push(objectUrl)),
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: OfflineLibrary, useValue: { imageUrls, findImage } }],
+    });
+    storedImages = TestBed.inject(StoredImages);
+  });
+
+  it('knows a stored url at once and an unstored one as not stored', () => {
+    expect(storedImages.isStored(STORED)).toBe(true);
+    expect(storedImages.isStored('https://img.test/elsewhere.jpg')).toBe(false);
+  });
+
+  it('gives a stored image its bytes with their type', async () => {
+    const bytes = await storedImages.findBytes(STORED);
+
+    expect(bytes?.type).toBe('image/jpeg');
+    await expect(bytes?.text()).resolves.toBe('jpeg');
+  });
+
+  it('has no bytes for an image the device does not hold', async () => {
+    findImage.mockResolvedValue(null);
+
+    await expect(storedImages.findBytes(STORED)).resolves.toBeNull();
+  });
+
+  it('makes one object URL per stored url, however often it is asked', async () => {
+    const first = await storedImages.findObjectUrl(STORED);
+    const again = await storedImages.findObjectUrl(STORED);
+
+    expect(first).toBe('blob:app/1');
+    expect(again).toBe(first);
+    expect(created).toHaveLength(1);
+  });
+
+  it('makes no object URL for an unstored url', async () => {
+    await expect(storedImages.findObjectUrl('https://img.test/elsewhere.jpg')).resolves.toBeNull();
+    expect(findImage).not.toHaveBeenCalled();
+  });
+
+  it('revokes the object URL once its url leaves the library, and only that one', async () => {
+    await storedImages.findObjectUrl(STORED);
+    await storedImages.findObjectUrl(OTHER);
+
+    imageUrls.set(new Set([OTHER]));
+    TestBed.tick();
+    await Promise.resolve();
+
+    expect(revoked).toEqual(['blob:app/1']);
+    expect(storedImages.isStored(STORED)).toBe(false);
+  });
+
+  it('makes a fresh object URL when a url is stored again after leaving', async () => {
+    await storedImages.findObjectUrl(STORED);
+    imageUrls.set(new Set());
+    TestBed.tick();
+    imageUrls.set(new Set([STORED]));
+    TestBed.tick();
+
+    await expect(storedImages.findObjectUrl(STORED)).resolves.toBe('blob:app/2');
+  });
+});

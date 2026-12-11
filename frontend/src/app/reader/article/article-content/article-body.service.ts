@@ -37,6 +37,8 @@ import { ArticleUnplayableVideos } from './article-unplayable-videos';
 import { ArticleEmbedDetails } from './article-embed-details';
 import { ArticleBodyPictures } from './article-body-pictures';
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
+import { StoredImages } from '../../../offline/images/stored-images.service';
+import { DEFERRED_SRC_ATTRIBUTE } from '../../../offline/images/stored-image-source';
 
 interface ChapteredEmbed {
   readonly frame: HTMLIFrameElement;
@@ -76,6 +78,7 @@ export class ArticleBody {
   private readonly embedAudio = new ArticleEmbedAudio(this.audio, this.launcher);
   private readonly bodyAudio = new ArticleBodyAudio(this.islands, this.audio, this.launcher);
   private readonly embedDetails = new ArticleEmbedDetails(inject(EmbedDetailsApi), this.audio);
+  private readonly storedImages = inject(StoredImages);
 
   constructor() {
     const onKeydown = (event: KeyboardEvent): void => this.playerBars.toggleCinemaByKey(event);
@@ -130,7 +133,9 @@ export class ArticleBody {
         queueMicrotask(() => {
           const host = parts.content()?.nativeElement;
           if (!host || cancelled) return;
-          this.render(parts, host, chapterList);
+          this.afterStoredImagesShow(host, () => {
+            if (!cancelled) this.render(parts, host, chapterList);
+          });
         });
       },
       { injector: this.injector },
@@ -167,6 +172,20 @@ export class ArticleBody {
     this.islands.releaseAll();
     this.embedDetails.release();
     this.pictures.release();
+  }
+
+  /** Decoration judges each picture by its `src`, so a stored picture shows its device copy first. */
+  private afterStoredImagesShow(host: HTMLElement, then: () => void): void {
+    const deferred = Array.from(
+      host.querySelectorAll<HTMLImageElement>(`img[${DEFERRED_SRC_ATTRIBUTE}]`),
+    );
+    if (deferred.length === 0) return then();
+    void Promise.all(deferred.map((image) => this.showStoredImage(image))).then(then);
+  }
+
+  private async showStoredImage(image: HTMLImageElement): Promise<void> {
+    const url = image.getAttribute(DEFERRED_SRC_ATTRIBUTE) ?? '';
+    image.setAttribute('src', (await this.storedImages.findObjectUrl(url)) ?? url);
   }
 
   private render(parts: ArticleBodyParts, host: HTMLElement, chapterList: ChapterDto[]): void {

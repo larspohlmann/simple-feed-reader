@@ -10,6 +10,8 @@ import { LightboxMedium, PostMediaLightbox } from '../../../shared/lightbox/post
 import { PhotoSwipeLoadFailedError } from '../../../shared/lightbox/photoswipe-loader';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
 import { ImageRenditionDto } from '../../models';
+import { StoredImages } from '../../../offline/images/stored-images.service';
+import { DEFERRED_SRC_ATTRIBUTE } from '../../../offline/images/stored-image-source';
 import { collectArticlePictures } from './article-pictures';
 import { bodyPictureSlide, leadSlide, postMediumSlide } from './picture-slide';
 
@@ -28,6 +30,7 @@ interface OpenGallery {
 export class ArticleLightbox extends PostMediaLightbox {
   private readonly lightbox = inject(ImageLightbox);
   private readonly imageProxy = inject(ImageProxyService);
+  private readonly storedImages = inject(StoredImages);
   private lead: ShownLead | null = null;
   private host: HTMLElement | null = null;
   private open: OpenGallery | null = null;
@@ -114,6 +117,10 @@ export class ArticleLightbox extends PostMediaLightbox {
   }
 
   private proxiedBytes(image: HTMLImageElement): LightboxBytes | null {
+    const storedUrl = image.getAttribute(DEFERRED_SRC_ATTRIBUTE);
+    if (storedUrl !== null && this.storedImages.isStored(storedUrl)) {
+      return () => this.storedImages.findBytes(storedUrl);
+    }
     return this.imageProxy.isRecovered(image)
       ? () => this.imageProxy.fetchRecoveredBytes(image)
       : null;

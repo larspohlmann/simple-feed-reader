@@ -9,6 +9,8 @@ import { ReaderModeService } from './reader-mode.service';
 import { isPost } from '../../entry/entry-text';
 import { articlePostMedia } from '../post-media/article-post-media';
 import { textOf } from '../../../shared/text-of';
+import { StoredImages } from '../../../offline/images/stored-images.service';
+import { deferStoredImages } from '../../../offline/images/stored-image-source';
 
 const NO_ARTICLE_REASONS: ReadonlySet<ReaderFailure['reason']> = new Set([
   'unextractable',
@@ -24,6 +26,7 @@ export class ArticleSource {
   private readonly reader = inject(ReaderContentService);
   private readonly bodyService = inject(EntryBodyService);
   private readonly readerMode = inject(ReaderModeService);
+  private readonly storedImages = inject(StoredImages);
   private readonly shownEntry = signal<EntryDto | null>(null);
   readonly entry = computed(() => this.shownEntry() ?? notShownYet());
 
@@ -99,7 +102,11 @@ export class ArticleSource {
     return body?.status === 'ok' && body.transcript !== null && textOf(body.html) === '';
   });
 
-  readonly displayHtml = computed(() => {
+  readonly displayHtml = computed(() =>
+    deferStoredImages(this.shownHtml(), (url) => this.storedImages.isStored(url)),
+  );
+
+  private readonly shownHtml = computed(() => {
     const article = this.article();
     if (this.readerMode.mode() === 'reader' && article) return article.contentHtml;
     // The summary renders at once; the body (once the store fetches it)
