@@ -10,6 +10,7 @@ export class StoredImages {
 
   constructor() {
     effect(() => this.revokeLeft(this.urls()));
+    void this.library.ensureOpen();
   }
 
   isStored(url: string): boolean {

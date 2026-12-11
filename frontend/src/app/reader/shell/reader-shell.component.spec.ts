@@ -84,7 +84,6 @@ import {
 } from '../../../testing/entry-testing';
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
-import { provideEmptyOfflineLibraryForTest } from '../../../testing/offline-library-testing';
 
 describe('ReaderShellComponent', () => {
   let screen: {
@@ -240,7 +239,6 @@ describe('ReaderShellComponent', () => {
         { provide: LayoutService, useValue: screen },
         bodies,
         { provide: OfflineSync, useValue: { start: () => undefined } },
-        ...provideEmptyOfflineLibraryForTest(),
         // Defaults to "available", matching every test in this file written before
         // #624 follow-up's instance-wide toggle existed. The "first-login passkey
         // offer" describe block below overrides this per test to cover false/null.
