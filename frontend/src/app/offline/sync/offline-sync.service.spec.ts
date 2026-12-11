@@ -1,4 +1,4 @@
-import { useFreshIndexedDb } from '../../../testing/fake-indexeddb-testing';
+import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -43,7 +43,7 @@ function labelOf(id: number): { id: number; name: string; color: null; icon: nul
 }
 
 describe('OfflineSync', () => {
-  useFreshIndexedDb();
+  useFreshIndexedDatabase();
 
   let http: HttpTestingController;
   let library: OfflineLibrary;

@@ -1,4 +1,4 @@
-import { useFreshIndexedDb } from '../../../testing/fake-indexeddb-testing';
+import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -27,7 +27,7 @@ import { ReaderLocationService } from './reader-location.service';
 import { SHARING_EVERYTHING } from '../preferences/sharing';
 
 describe('AuthService', () => {
-  useFreshIndexedDb();
+  useFreshIndexedDatabase();
 
   let service: AuthService;
   let ctrl: HttpTestingController;

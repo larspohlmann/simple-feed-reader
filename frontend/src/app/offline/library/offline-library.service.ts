@@ -207,7 +207,9 @@ export class OfflineLibrary {
   /** A new set re-runs every stored-image lookup on screen, so it goes out only when a url came or went. */
   private isPublishedUrlSet(summaries: ReadonlyMap<string, OfflineImageSummary>): boolean {
     const published = this.imageUrlsState();
-    return published.size === summaries.size && [...summaries.keys()].every((url) => published.has(url));
+    return (
+      published.size === summaries.size && [...summaries.keys()].every((url) => published.has(url))
+    );
   }
 
   private async read<T>(name: StoreName, key: IDBValidKey): Promise<T | null> {

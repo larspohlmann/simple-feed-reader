@@ -108,9 +108,7 @@ describe('StoredImages', () => {
 
   it('keeps a newer object URL when an older lookup for the same url finds nothing', async () => {
     let answerFirstLookup: (image: OfflineImage | null) => void = () => undefined;
-    findImage.mockImplementationOnce(
-      () => new Promise((resolve) => (answerFirstLookup = resolve)),
-    );
+    findImage.mockImplementationOnce(() => new Promise((resolve) => (answerFirstLookup = resolve)));
     const firstLookup = storedImages.findObjectUrl(STORED);
     imageUrls.set(new Set());
     TestBed.tick();

@@ -1,4 +1,4 @@
-import { useFreshIndexedDb } from '../../../../testing/fake-indexeddb-testing';
+import { useFreshIndexedDatabase } from '../../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { ReaderOutputVersion } from '../../../core/http/reader-output-version';
 import { ReaderCacheService } from './reader-cache.service';
@@ -37,7 +37,7 @@ function within<T>(ms: number, promise: Promise<T>): Promise<T> {
 }
 
 describe('ReaderCacheService', () => {
-  useFreshIndexedDb();
+  useFreshIndexedDatabase();
 
   let cache: ReaderCacheService;
   let readerVersion: ReaderOutputVersion;

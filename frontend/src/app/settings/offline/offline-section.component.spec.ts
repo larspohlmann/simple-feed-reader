@@ -84,9 +84,7 @@ describe('OfflineSectionComponent', () => {
 
     pendingImages.set(1);
     fixture.detectChanges();
-    expect(element.querySelector('.downloading')?.textContent?.trim()).toBe(
-      'Downloading 1 image…',
-    );
+    expect(element.querySelector('.downloading')?.textContent?.trim()).toBe('Downloading 1 image…');
   });
 
   it('turns image downloads on and asks for a pass at once', () => {

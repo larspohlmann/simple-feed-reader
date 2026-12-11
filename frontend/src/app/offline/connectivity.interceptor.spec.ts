@@ -71,7 +71,9 @@ describe('connectivityInterceptor', () => {
         { provide: ConnectivityService, useValue: { noteFailure, noteSuccess } },
       ],
     });
-    TestBed.inject(HttpClient).get('/api/entries').subscribe({ error: () => undefined });
+    TestBed.inject(HttpClient)
+      .get('/api/entries')
+      .subscribe({ error: () => undefined });
     expect(noteFailure).not.toHaveBeenCalled();
     expect(noteSuccess).not.toHaveBeenCalled();
   });

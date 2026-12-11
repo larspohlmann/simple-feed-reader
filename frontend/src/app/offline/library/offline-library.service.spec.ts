@@ -1,4 +1,4 @@
-import { useFreshIndexedDb } from '../../../testing/fake-indexeddb-testing';
+import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { forceCloseDatabase } from 'fake-indexeddb';
 import { TokenStore } from '../../core/auth/token.store';
@@ -14,7 +14,7 @@ function image(url: string, entryIds: number[], size = 4): OfflineImage {
 }
 
 describe('OfflineLibrary', () => {
-  useFreshIndexedDb();
+  useFreshIndexedDatabase();
 
   let library: OfflineLibrary;
 
@@ -240,12 +240,13 @@ describe('OfflineLibrary', () => {
     TestBed.resetTestingModule();
     const reopened = TestBed.inject(OfflineLibrary);
     const transaction = IDBDatabase.prototype.transaction;
-    jest
-      .spyOn(IDBDatabase.prototype, 'transaction')
-      .mockImplementation(function (this: IDBDatabase, ...args) {
-        if (args[0] === 'images') throw new DOMException('lost', 'UnknownError');
-        return transaction.apply(this, args);
-      });
+    jest.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (
+      this: IDBDatabase,
+      ...transactionArguments
+    ) {
+      if (transactionArguments[0] === 'images') throw new DOMException('lost', 'UnknownError');
+      return transaction.apply(this, transactionArguments);
+    });
 
     await expect(reopened.listItems()).resolves.toEqual([item(1)]);
     expect(reopened.ready()).toBe(true);

@@ -1,4 +1,4 @@
-import { useFreshIndexedDb } from '../../../testing/fake-indexeddb-testing';
+import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -32,7 +32,7 @@ function url(name: string): string {
 }
 
 describe('ImageDownload', () => {
-  useFreshIndexedDb();
+  useFreshIndexedDatabase();
 
   let http: HttpTestingController;
   let library: OfflineLibrary;

@@ -216,7 +216,11 @@ export class OfflineSync {
       return;
     }
     if (!this.isStillWanted(entryId)) return;
-    await this.library.putArticle({ entryId, content, readerVersion: this.readerVersion.current() });
+    await this.library.putArticle({
+      entryId,
+      content,
+      readerVersion: this.readerVersion.current(),
+    });
   }
 
   private async syncImages(): Promise<void> {
