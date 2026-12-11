@@ -45,7 +45,7 @@ function labelOf(id: number): { id: number; name: string; color: null; icon: nul
   return { id: id * 100, name: `label ${id}`, color: null, icon: null };
 }
 
-function installLocks(request: (...args: never[]) => unknown): void {
+function installLocks(request: (...lockArguments: never[]) => unknown): void {
   Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
 }
 

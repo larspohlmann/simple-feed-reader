@@ -15,10 +15,7 @@ describe('OfflinePillComponent', () => {
     open.mockReset();
     TestBed.configureTestingModule({
       imports: [OfflinePillComponent, provideTranslocoTesting()],
-      providers: [
-        ...provideConnectivityForTest(offline),
-        { provide: Dialog, useValue: { open } },
-      ],
+      providers: [...provideConnectivityForTest(offline), { provide: Dialog, useValue: { open } }],
     });
     const fixture = TestBed.createComponent(OfflinePillComponent);
     fixture.detectChanges();

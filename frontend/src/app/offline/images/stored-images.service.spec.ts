@@ -36,9 +36,7 @@ describe('StoredImages', () => {
       revokeObjectURL: jest.fn((objectUrl: string) => revoked.push(objectUrl)),
     });
     TestBed.configureTestingModule({
-      providers: [
-        { provide: OfflineLibrary, useValue: { imageUrls, findImage, ready } },
-      ],
+      providers: [{ provide: OfflineLibrary, useValue: { imageUrls, findImage, ready } }],
     });
     storedImages = TestBed.inject(StoredImages);
   });
