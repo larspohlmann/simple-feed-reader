@@ -13,12 +13,20 @@ a sync action, and a text that says how it works and what it needs.
 - **Offline mode: Automatic / On / Off**, a `segmented-choice` at the top of the section, per device
   (`UserDeviceStorage`, like `offlineImages`), default Automatic.
   - **Automatic:** today's behaviour, unchanged.
-  - **On:** the app goes offline at once and stays there: no health probes, no sync, the Offline
-    pill and the greyed-out UI stay until the setting changes. The Settings › Offline section stays
-    reachable and usable in this mode, since it is the way back.
+  - **On:** the app goes offline at once and stays there: no automatic health probes, no sync, the
+    Offline pill and the greyed-out UI stay until you leave offline mode through the pill (below) or
+    change the setting.
   - **Off:** the app never switches to offline. A dropped connection shows the normal error states;
     the "Switch to offline mode" links (list frame, article page) are hidden; no sync runs. Stored
     copies are kept and "Delete offline copies" stays.
+- **The Offline pill is a button** (all modes in which it shows). Tapping it opens a dialog that
+  checks the connection at once (one health probe, with a "Checking…" state):
+  - server answers: says so and offers **Go online**, which leaves offline mode; in On it also sets
+    the mode back to Automatic, so the app does not drop straight back into offline;
+  - no answer: says the server is still unreachable and offers **Check again**;
+  - **Close** in both cases keeps offline mode.
+  The check is user-initiated, so it is allowed in On. The pill keeps its `role="status"` live
+  region for the announcement; the button sits inside it.
 - **Image cache size:** 100 MB / 300 MB (default) / 1 GB, per device, replacing the constant
   `IMAGE_CAP_BYTES` as the source of `IMAGE_CAP`. Lowering it evicts at once:
   take `SYNC_LOCK`, `OfflineLibrary.reload()`, then `ImageDownload.evictOverCap(newCap, pass)`.
