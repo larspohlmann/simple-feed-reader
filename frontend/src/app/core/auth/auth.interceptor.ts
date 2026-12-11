@@ -5,6 +5,7 @@ import { catchError, throwError } from 'rxjs';
 import { API_BASE_URL } from '../api';
 import { ClientErrorReporter } from '../errors/client-error-reporter';
 import { rememberHttpMethod } from '../errors/client-error-http-method';
+import { ConnectivityService } from '../../offline/connectivity.service';
 import { ReaderLocationService } from './reader-location.service';
 import { TokenStore } from './token.store';
 
@@ -16,6 +17,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const router = inject(Router);
   const readerLocation = inject(ReaderLocationService);
   const reporter = inject(ClientErrorReporter);
+  const connectivity = inject(ConnectivityService);
 
   const isApi = request.url.startsWith(base ? base : '/') || request.url.startsWith('/api');
   const token = tokens.token();
@@ -39,7 +41,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       // Report real breakage, but never the report endpoint's own failure — that
       // would loop. 401 is handled above and is not breakage worth reporting.
       const isClientErrorEndpoint = request.url.includes('/api/client-errors');
-      if (!isClientErrorEndpoint && (error.status === 0 || error.status >= 500)) {
+      const isKnownOutage = error.status === 0 && connectivity.unreachable();
+      if (!isClientErrorEndpoint && !isKnownOutage && (error.status === 0 || error.status >= 500)) {
         rememberHttpMethod(error, request.method);
         reporter.report(error);
       }

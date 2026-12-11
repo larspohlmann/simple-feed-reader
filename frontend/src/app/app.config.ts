@@ -15,6 +15,7 @@ import { routes } from './app.routes';
 import { CollapsedBarLocationStrategy } from './core/collapsed-bar-location-strategy';
 import { provideHeldPageDialogs } from './shared/page-hold/page-hold-scroll-strategy';
 import { API_BASE_URL } from './core/api';
+import { connectivityInterceptor } from './offline/connectivity.interceptor';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { readerOutputVersionInterceptor } from './core/http/reader-output-version';
 import { transientGatewayRetryInterceptor } from './core/http/retry-transient-gateway-errors';
@@ -61,6 +62,7 @@ export const appConfig: ApplicationConfig = {
     provideHeldPageDialogs(),
     provideHttpClient(
       withInterceptors([
+        connectivityInterceptor,
         authInterceptor,
         readerOutputVersionInterceptor,
         transientGatewayRetryInterceptor,
