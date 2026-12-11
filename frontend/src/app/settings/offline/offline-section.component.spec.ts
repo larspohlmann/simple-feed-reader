@@ -128,24 +128,25 @@ describe('OfflineSectionComponent', () => {
     expect(option(element, 'cap-choice', '100 MB').disabled).toBe(false);
     expect(option(element, 'after-choice', '15 s').disabled).toBe(false);
     expect(syncNow(element).disabled).toBe(false);
-    expect(element.querySelector('[id^="offline-"][id$="-unused"]')).toBeNull();
+    expect(element.querySelector('#offline-unused')).toBeNull();
   });
 
   it('disables images, cache size and threshold in off', () => {
     mode.set('off');
     const element = mount().nativeElement as HTMLElement;
     expect(imagesToggle(element).disabled).toBe(true);
-    expect(imagesToggle(element).getAttribute('aria-describedby')).toBe('offline-images-unused');
+    expect(imagesToggle(element).getAttribute('aria-describedby')).toBe('offline-unused');
     expect(option(element, 'cap-choice', '100 MB').disabled).toBe(true);
     expect(option(element, 'cap-choice', '1 GB').disabled).toBe(true);
     expect(option(element, 'after-choice', '5 min').disabled).toBe(true);
     expect(syncNow(element).disabled).toBe(true);
-    expect(element.querySelector('#offline-cap-unused')?.textContent?.trim()).toBe(
-      'Not used in this mode.',
-    );
     expect(
       element.querySelector('.cap-choice [role="group"]')?.getAttribute('aria-describedby'),
-    ).toBe('offline-cap-unused');
+    ).toBe('offline-unused');
+    expect(
+      element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
+    ).toBe('offline-unused');
+    expect(syncNow(element).getAttribute('aria-describedby')).toBe('offline-unused');
     expect(element.querySelector<HTMLButtonElement>('.delete button')!.disabled).toBe(false);
   });
 
@@ -157,9 +158,29 @@ describe('OfflineSectionComponent', () => {
     expect(option(element, 'after-choice', '15 s').disabled).toBe(true);
     expect(
       element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
-    ).toBe('offline-after-unused');
+    ).toBe('offline-unused');
+    expect(
+      element.querySelector('.cap-choice [role="group"]')?.getAttribute('aria-describedby'),
+    ).toBeNull();
+    expect(imagesToggle(element).hasAttribute('aria-describedby')).toBe(false);
     expect(syncNow(element).disabled).toBe(true);
-    expect(syncNow(element).getAttribute('aria-describedby')).toBe('offline-sync-unused');
+    expect(syncNow(element).getAttribute('aria-describedby')).toBe('offline-unused');
+  });
+
+  it('says once, under the mode, why greyed-out settings are unused', () => {
+    mode.set('off');
+    const element = mount().nativeElement as HTMLElement;
+    const note = element.querySelector('#offline-unused');
+    expect(note?.textContent?.trim()).toBe("Greyed-out settings aren't used in this mode.");
+    expect(note?.previousElementSibling?.querySelector('.mode-choice')).not.toBeNull();
+    const mentions = (element.textContent ?? '').split("aren't used in this mode").length - 1;
+    expect(mentions).toBe(1);
+  });
+
+  it('shows the 1 GB cap in gigabytes', () => {
+    imageCap.set('1000');
+    const element = mount().nativeElement as HTMLElement;
+    expect(element.querySelector('.status')?.textContent).toContain('of 1 GB');
   });
 
   it('sets the threshold', () => {
@@ -250,7 +271,15 @@ describe('OfflineSectionComponent', () => {
       reportQuota({ quota: 2048 * MEGABYTE, usage: 0 });
       const element = await settle(mount());
       expect(element.querySelector('.quota')?.textContent?.trim()).toBe(
-        'The browser allows this site up to 2.0 GB.',
+        'The browser allows this site up to 2 GB.',
+      );
+    });
+
+    it('shows a fraction of a gigabyte with one decimal', async () => {
+      reportQuota({ quota: 1536 * MEGABYTE });
+      const element = await settle(mount());
+      expect(element.querySelector('.quota')?.textContent?.trim()).toBe(
+        'The browser allows this site up to 1.5 GB.',
       );
     });
 
@@ -264,6 +293,11 @@ describe('OfflineSectionComponent', () => {
 
     it('shows no quota line without one', async () => {
       reportQuota({ usage: 10 });
+      expect((await settle(mount())).querySelector('.quota')).toBeNull();
+    });
+
+    it('shows no quota line when the storage API has no estimate', async () => {
+      Object.defineProperty(navigator, 'storage', { value: {}, configurable: true });
       expect((await settle(mount())).querySelector('.quota')).toBeNull();
     });
 

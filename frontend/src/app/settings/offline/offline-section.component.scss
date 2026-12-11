@@ -21,9 +21,16 @@
 }
 
 .badge {
-  @include settings-badge.chip;
-
   line-height: var(--lh-normal);
+
+  @include settings-badge.chip;
+}
+
+.unused {
+  margin: 0;
+  padding: var(--space-2) var(--panel-inset-x) 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
 }
 
 .insecure {

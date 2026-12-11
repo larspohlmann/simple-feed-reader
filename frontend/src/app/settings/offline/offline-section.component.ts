@@ -29,7 +29,7 @@ import {
 } from './offline-explanation.component';
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
-const MEGABYTES_PER_GIGABYTE = 1024;
+const MEGABYTES_PER_GIGABYTE = 1000;
 const WHOLE_NUMBER_FROM = 10;
 
 @Component({
@@ -134,24 +134,32 @@ export class OfflineSectionComponent {
   }
 
   private async readQuota(): Promise<void> {
-    if (!('storage' in navigator)) return;
+    if (typeof navigator.storage?.estimate !== 'function') return;
     const { quota } = await navigator.storage.estimate().catch(() => ({ quota: undefined }));
     if (quota !== undefined) this.quotaBytes.set(quota);
   }
 
   private formatSize(bytes: number): string {
     const megabytes = bytes / BYTES_PER_MEGABYTE;
-    return megabytes < MEGABYTES_PER_GIGABYTE
-      ? this.formatAmount(megabytes, 'MB')
-      : this.formatAmount(megabytes / MEGABYTES_PER_GIGABYTE, 'GB');
+    if (megabytes < MEGABYTES_PER_GIGABYTE) {
+      return `${this.formatAmount(megabytes, this.fractionDigits(megabytes))} MB`;
+    }
+    const gigabytes = megabytes / MEGABYTES_PER_GIGABYTE;
+    return `${this.formatAmount(gigabytes, 0, this.fractionDigits(gigabytes))} GB`;
   }
 
-  private formatAmount(amount: number, unit: string): string {
-    const digits = amount < WHOLE_NUMBER_FROM ? 1 : 0;
-    const number = new Intl.NumberFormat(this.i18n.getActiveLang(), {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
+  private fractionDigits(amount: number): number {
+    return amount < WHOLE_NUMBER_FROM ? 1 : 0;
+  }
+
+  private formatAmount(
+    amount: number,
+    minimumDigits: number,
+    maximumDigits = minimumDigits,
+  ): string {
+    return new Intl.NumberFormat(this.i18n.getActiveLang(), {
+      minimumFractionDigits: minimumDigits,
+      maximumFractionDigits: maximumDigits,
     }).format(amount);
-    return `${number} ${unit}`;
   }
 }

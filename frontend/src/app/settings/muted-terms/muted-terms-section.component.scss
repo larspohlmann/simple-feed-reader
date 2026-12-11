@@ -1,9 +1,9 @@
 @use '../../theme/settings-badge';
 
 .badge {
-  @include settings-badge.chip;
-
   line-height: var(--lh-normal);
+
+  @include settings-badge.chip;
 }
 
 .add-form {

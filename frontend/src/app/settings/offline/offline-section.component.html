@@ -18,6 +18,9 @@
         (pick)="settings.setMode($event)"
       />
     </app-settings-row>
+    @if (switchingUnused()) {
+      <p id="offline-unused" class="unused">{{ 'settings.offline.unusedInMode' | transloco }}</p>
+    }
 
     <app-offline-explanation />
 
@@ -34,58 +37,45 @@
 
     <app-settings-row
       [title]="'settings.offline.images' | transloco"
+      [description]="'settings.offline.imagesHint' | transloco"
       labelFor="offline-images-toggle"
     >
-      <span rowDescription>
-        {{ 'settings.offline.imagesHint' | transloco }}
-        @if (storingUnused()) {
-          <span id="offline-images-unused">{{
-            'settings.offline.disabledInMode' | transloco
-          }}</span>
-        }
-      </span>
       <app-toggle
         inputId="offline-images-toggle"
         [checked]="imagesSetting.enabled()"
         [disabled]="storingUnused()"
-        [describedBy]="storingUnused() ? 'offline-images-unused' : null"
+        [describedBy]="storingUnused() ? 'offline-unused' : null"
         [label]="'settings.offline.images' | transloco"
         (toggled)="setImagesEnabled($event)"
       />
     </app-settings-row>
 
-    <app-settings-row [title]="'settings.offline.imageCap' | transloco">
-      <span rowDescription>
-        {{ 'settings.offline.imageCapHint' | transloco }}
-        @if (storingUnused()) {
-          <span id="offline-cap-unused">{{ 'settings.offline.disabledInMode' | transloco }}</span>
-        }
-      </span>
+    <app-settings-row
+      [title]="'settings.offline.imageCap' | transloco"
+      [description]="'settings.offline.imageCapHint' | transloco"
+    >
       <app-segmented-choice
         class="cap-choice"
         [options]="imageCaps"
         [selected]="settings.imageCap()"
         [disabledOptions]="storingUnused() ? imageCaps : []"
-        [describedBy]="storingUnused() ? 'offline-cap-unused' : null"
+        [describedBy]="storingUnused() ? 'offline-unused' : null"
         ariaLabelKey="settings.offline.imageCap"
         labelPrefix="settings.offline.imageCapOption."
         (pick)="pickImageCap($event)"
       />
     </app-settings-row>
 
-    <app-settings-row [title]="'settings.offline.offlineAfter' | transloco">
-      <span rowDescription>
-        {{ 'settings.offline.offlineAfterHint' | transloco }}
-        @if (switchingUnused()) {
-          <span id="offline-after-unused">{{ 'settings.offline.disabledInMode' | transloco }}</span>
-        }
-      </span>
+    <app-settings-row
+      [title]="'settings.offline.offlineAfter' | transloco"
+      [description]="'settings.offline.offlineAfterHint' | transloco"
+    >
       <app-segmented-choice
         class="after-choice"
         [options]="offlineAfters"
         [selected]="settings.offlineAfter()"
         [disabledOptions]="switchingUnused() ? offlineAfters : []"
-        [describedBy]="switchingUnused() ? 'offline-after-unused' : null"
+        [describedBy]="switchingUnused() ? 'offline-unused' : null"
         ariaLabelKey="settings.offline.offlineAfter"
         labelPrefix="settings.offline.offlineAfterOption."
         (pick)="settings.setOfflineAfter($event)"
@@ -109,13 +99,10 @@
           {{ downloadingKey() | transloco: { count: imageDownload.pendingImages() } }}
         </p>
       }
-      @if (switchingUnused()) {
-        <p id="offline-sync-unused">{{ 'settings.offline.disabledInMode' | transloco }}</p>
-      }
       <app-button
         class="sync-now"
         [disabled]="syncBlocked()"
-        [ariaDescribedBy]="switchingUnused() ? 'offline-sync-unused' : null"
+        [ariaDescribedBy]="switchingUnused() ? 'offline-unused' : null"
         (click)="sync.requestPass()"
       >
         {{ 'settings.offline.syncNow' | transloco }}

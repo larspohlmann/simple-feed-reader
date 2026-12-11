@@ -251,7 +251,7 @@
         "60": "1 min",
         "300": "5 min"
       },
-      "disabledInMode": "Non utilisé dans ce mode.",
+      "unusedInMode": "Les réglages grisés ne sont pas utilisés dans ce mode.",
       "lastSync": "Dernière synchronisation : {{when}}",
       "neverSynced": "Pas encore synchronisé",
       "quota": "Le navigateur autorise ce site à utiliser jusqu'à {{quota}}.",
