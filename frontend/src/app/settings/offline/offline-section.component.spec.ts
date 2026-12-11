@@ -1,7 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
-import { ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { OfflineStats } from '../../offline/library/offline-records';
@@ -26,7 +25,6 @@ describe('OfflineSectionComponent', () => {
     imageBytes: 3.26 * MEGABYTE,
   });
   const enabled = signal(false);
-  const pendingImages = signal(0);
   const setEnabled = jest.fn();
   const wipe = jest.fn(() => Promise.resolve());
   const ensureOpen = jest.fn(() => Promise.resolve());
@@ -63,7 +61,6 @@ describe('OfflineSectionComponent', () => {
         },
         { provide: OfflineSettings, useValue: offlineSettings },
         { provide: ConnectivityService, useValue: { unreachable } },
-        { provide: ImageDownload, useValue: { pendingImages } },
         { provide: ConfirmService, useValue: { confirmThen } },
       ],
     });
@@ -76,7 +73,6 @@ describe('OfflineSectionComponent', () => {
     jest.clearAllMocks();
     stats.set({ items: 12, itemsWithImages: 5, imageBytes: 3.26 * MEGABYTE });
     enabled.set(false);
-    pendingImages.set(0);
     running.set(false);
     lastSyncAt.set(null);
     unreachable.set(false);
@@ -394,22 +390,6 @@ describe('OfflineSectionComponent', () => {
     stats.set({ items: 1, itemsWithImages: 1, imageBytes: 450 * MEGABYTE });
     const element = mount().nativeElement as HTMLElement;
     expect(meterFill(element).style.width).toBe('100%');
-  });
-
-  it('shows how many images are still downloading, only while there are any', () => {
-    const fixture = mount();
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.downloading')).toBeNull();
-
-    pendingImages.set(23);
-    fixture.detectChanges();
-    expect(element.querySelector('.device .tiles ~ .hint.downloading')?.textContent?.trim()).toBe(
-      'Downloading 23 images…',
-    );
-
-    pendingImages.set(1);
-    fixture.detectChanges();
-    expect(element.querySelector('.downloading')?.textContent?.trim()).toBe('Downloading 1 image…');
   });
 
   it('turns image downloads on and asks for a pass at once', () => {

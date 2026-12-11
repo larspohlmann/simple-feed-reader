@@ -121,11 +121,6 @@
         </div>
       </div>
 
-      @if (imageDownload.pendingImages() > 0) {
-        <p class="hint downloading">
-          {{ downloadingKey() | transloco: { count: imageDownload.pendingImages() } }}
-        </p>
-      }
       @if (quota(); as quota) {
         <p class="hint quota">{{ 'settings.offline.quota' | transloco: { quota } }}</p>
       }

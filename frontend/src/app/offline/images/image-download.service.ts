@@ -1,19 +1,17 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, Signal, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineSettings } from '../offline-settings.service';
 import { OfflineImageSummary, OfflineItem } from '../library/offline-records';
+import { DownloadPass } from '../sync/download-pass';
 import { IMAGES_PER_WINDOW, PACE_WINDOW_MS, PacedQueue } from '../sync/paced-queue';
+import { RateLimitWait, sendWhileRateLimited } from '../sync/rate-limited';
+import { SyncProgress } from '../sync/sync-progress.service';
 import { collectEntryImageUrls } from './entry-image-urls';
 import { OfflineImagesSetting } from './offline-images-setting.service';
 import { entrySortTime } from '../entry-sort-time';
-
-export interface ImagePass {
-  isInterrupted(): boolean;
-  isStillWanted(entryId: number): boolean;
-}
 
 interface PlannedItem {
   item: OfflineItem;
@@ -31,9 +29,18 @@ class DownloadRun {
   private exhausted = false;
 
   constructor(
-    readonly pass: ImagePass,
+    readonly pass: DownloadPass,
+    readonly wait: RateLimitWait,
     readonly cap: number,
   ) {}
+
+  bytesUsed(): number {
+    return this.bytes;
+  }
+
+  countedImages(): number {
+    return this.counted.size;
+  }
 
   isExhausted(): boolean {
     return this.exhausted;
@@ -59,22 +66,21 @@ export class ImageDownload {
   private readonly library = inject(OfflineLibrary);
   private readonly setting = inject(OfflineImagesSetting);
   private readonly settings = inject(OfflineSettings);
+  private readonly progress = inject(SyncProgress);
   private readonly imageQueue = new PacedQueue(IMAGES_PER_WINDOW, PACE_WINDOW_MS);
-  private readonly pendingState = signal(0);
-  /** Images this run has still to fetch; zero outside a run. */
-  readonly pendingImages: Signal<number> = this.pendingState.asReadonly();
 
-  async run(items: OfflineItem[], pass: ImagePass): Promise<void> {
-    if (!this.setting.enabled()) return;
+  async run(items: OfflineItem[], pass: DownloadPass): Promise<void> {
+    if (!this.setting.enabled() || this.settings.imageCapBytes() === 0) return;
     const ordered = [...items].sort(newestFirst);
     const planned = await this.planItems(ordered);
-    this.pendingState.set(await this.countMissing(planned));
-    const run = new DownloadRun(pass, this.settings.imageCapBytes());
-    try {
-      await this.downloadPlanned(planned, run);
-    } finally {
-      this.pendingState.set(0);
-    }
+    const missing = await this.countMissing(planned);
+    if (missing > 0) this.progress.startPhase('images', missing, {});
+    const wait: RateLimitWait = {
+      isInterrupted: () => pass.isInterrupted(),
+      waitUntil: (time) => this.progress.waitUntil(time),
+    };
+    const run = new DownloadRun(pass, wait, this.settings.imageCapBytes());
+    await this.downloadPlanned(planned, run);
     await this.evictOverCap(run.cap, pass);
   }
 
@@ -116,22 +122,32 @@ export class ImageDownload {
     }
     await this.imageQueue.next();
     if (!this.mayStore(run, entryId)) return;
-    const fetched = await this.fetchImage(url).catch(() => null);
-    this.pendingState.update((pending) => Math.max(0, pending - 1));
+    const fetched = await this.fetchImage(url, run.wait).catch(() => null);
+    this.progress.stepDone();
     if (fetched === null || !this.mayStore(run, entryId)) return;
     const size = fetched.bytes.byteLength;
     if (size > run.cap || !run.claimRoom(size)) return;
     await this.library.putImage({ url, ...fetched }, [entryId]);
     run.count(url, size);
+    this.limitToRoomLeft(run);
   }
 
-  private async fetchImage(url: string): Promise<FetchedImage> {
-    const response = await firstValueFrom(
-      this.http.get(`${this.base}/api/image-proxy`, {
-        params: { url },
-        responseType: 'arraybuffer',
-        observe: 'response',
-      }),
+  private limitToRoomLeft(run: DownloadRun): void {
+    const averageSize = run.bytesUsed() / run.countedImages();
+    this.progress.limitRemaining(Math.floor((run.cap - run.bytesUsed()) / averageSize));
+  }
+
+  private async fetchImage(url: string, wait: RateLimitWait): Promise<FetchedImage> {
+    const response = await sendWhileRateLimited(
+      () =>
+        firstValueFrom(
+          this.http.get(`${this.base}/api/image-proxy`, {
+            params: { url, for: 'offline' },
+            responseType: 'arraybuffer',
+            observe: 'response',
+          }),
+        ),
+      wait,
     );
     if (response.body === null) throw new Error(`no image bytes for ${url}`);
     return {
@@ -140,7 +156,7 @@ export class ImageDownload {
     };
   }
 
-  async evictOverCap(cap: number, pass: Pick<ImagePass, 'isInterrupted'>): Promise<void> {
+  async evictOverCap(cap: number, pass: Pick<DownloadPass, 'isInterrupted'>): Promise<void> {
     await this.evictDownTo(cap, () => this.mayGoOn(pass));
   }
 
@@ -160,12 +176,17 @@ export class ImageDownload {
     await this.library.removeImages(dropped);
   }
 
-  private mayGoOn(pass: Pick<ImagePass, 'isInterrupted'>): boolean {
+  private mayGoOn(pass: Pick<DownloadPass, 'isInterrupted'>): boolean {
     return this.setting.enabled() && !pass.isInterrupted();
   }
 
   private mayStore(run: DownloadRun, entryId: number): boolean {
-    return !run.isExhausted() && this.mayGoOn(run.pass) && run.pass.isStillWanted(entryId);
+    return (
+      !run.isExhausted() &&
+      this.settings.imageCapBytes() > 0 &&
+      this.mayGoOn(run.pass) &&
+      run.pass.isStillWanted(entryId)
+    );
   }
 }
 

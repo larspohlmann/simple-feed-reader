@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { pluralKey } from '../../core/i18n/plural-key';
-import { ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { ConnectivityService } from '../../offline/connectivity.service';
@@ -53,7 +52,6 @@ const FULL_SHARE = 100;
 export class OfflineSectionComponent {
   readonly imagesSetting = inject(OfflineImagesSetting);
   readonly library = inject(OfflineLibrary);
-  readonly imageDownload = inject(ImageDownload);
   readonly sync = inject(OfflineSync);
   readonly settings = inject(OfflineSettings);
   private readonly connectivity = inject(ConnectivityService);
@@ -109,10 +107,6 @@ export class OfflineSectionComponent {
       FULL_SHARE,
       (this.library.stats().imageBytes / this.settings.imageCapBytes()) * FULL_SHARE,
     ),
-  );
-
-  readonly downloadingKey = computed(() =>
-    pluralKey('settings.offline.downloading', this.imageDownload.pendingImages()),
   );
 
   constructor() {

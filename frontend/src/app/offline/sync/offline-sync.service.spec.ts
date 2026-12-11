@@ -838,6 +838,20 @@ describe('OfflineSync', () => {
       expect(shown[0]).toEqual(expect.objectContaining({ phase: 'articles' }));
     });
 
+    it('starts no phase once the pass is interrupted before the downloads', async () => {
+      const rows = [article(1), article(2)];
+      const startPhase = jest.spyOn(progress, 'startPhase');
+      sync.requestPass();
+      await answerUntil(
+        rows,
+        (url) => url === '/api/entries/state',
+        () => mode.set('off'),
+      );
+      await serve(rows);
+
+      expect(startPhase).not.toHaveBeenCalled();
+    });
+
     it('shows no progress after the pass', async () => {
       await runPass([article(1)]);
 
@@ -974,7 +988,7 @@ describe('OfflineSync', () => {
 
       await runPass([pictured(1)]);
 
-      expect(requested.at(-1)).toBe('GET /api/image-proxy?url=https://img.test/1.png');
+      expect(requested.at(-1)).toBe('GET /api/image-proxy?url=https://img.test/1.png&for=offline');
       expect(proxied()).toHaveLength(1);
       expect(library.imageUrls()).toEqual(new Set(['https://img.test/1.png']));
     });

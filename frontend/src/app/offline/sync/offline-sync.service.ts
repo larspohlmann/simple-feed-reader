@@ -14,6 +14,7 @@ import { ImageDownload } from '../images/image-download.service';
 import { OfflineImagesSetting } from '../images/offline-images-setting.service';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineItem } from '../library/offline-records';
+import { DownloadPass } from './download-pass';
 import { LastSync } from './last-sync';
 import { SyncProgress } from './sync-progress.service';
 
@@ -40,6 +41,10 @@ export class OfflineSync {
   private readonly runningState = signal(false);
   readonly running: Signal<boolean> = this.runningState.asReadonly();
   readonly lastSyncAt: Signal<number | null> = this.lastSync.at;
+  private readonly downloadPass: DownloadPass = {
+    isInterrupted: () => this.isInterrupted(),
+    isStillWanted: (entryId) => this.isStillWanted(entryId),
+  };
 
   private started = false;
   private passRequested = false;
@@ -170,10 +175,7 @@ export class OfflineSync {
     await this.library.reload();
     this.askForPersistentStorage();
     const { entries, items } = await this.syncMembership();
-    await this.articleDownload.run(entries, {
-      isInterrupted: () => this.isInterrupted(),
-      isStillWanted: (entryId) => this.isStillWanted(entryId),
-    });
+    await this.articleDownload.run(entries, this.downloadPass);
     await this.syncImages(items);
     if (!this.isInterrupted()) this.lastSync.record(Date.now());
   }
@@ -242,10 +244,7 @@ export class OfflineSync {
   private async syncImages(items: OfflineItem[]): Promise<void> {
     if (!this.imagesSetting.enabled() || this.isInterrupted()) return;
     const wanted = items.filter((item) => this.isStillWanted(item.entryId));
-    await this.imageDownload.run(wanted, {
-      isInterrupted: () => this.isInterrupted(),
-      isStillWanted: (entryId) => this.isStillWanted(entryId),
-    });
+    await this.imageDownload.run(wanted, this.downloadPass);
   }
 
   /** Out of reach, out of Automatic or another account aborts the pass for the rest of its run. */

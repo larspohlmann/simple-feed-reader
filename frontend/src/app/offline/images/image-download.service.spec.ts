@@ -5,6 +5,7 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { HttpStatusCode } from '@angular/common/http';
 import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
@@ -13,7 +14,9 @@ import { anEntry } from '../../../testing/entry-testing';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineItem } from '../library/offline-records';
 import { OfflineSettings } from '../offline-settings.service';
-import { ImageDownload, ImagePass } from './image-download.service';
+import { DownloadPass } from '../sync/download-pass';
+import { SyncProgress, SyncProgressView } from '../sync/sync-progress.service';
+import { ImageDownload } from './image-download.service';
 import { OfflineImagesSetting } from './offline-images-setting.service';
 
 const realSetTimeout = globalThis.setTimeout;
@@ -22,6 +25,7 @@ const CAP = 10;
 interface Server {
   sizes?: Record<string, number>;
   failing?: readonly string[];
+  tooManyOnce?: readonly string[];
   onFetch?: (url: string) => void;
 }
 
@@ -43,12 +47,15 @@ describe('ImageDownload', () => {
   let fetched: string[];
   let interrupted: boolean;
   let unwanted: Set<number>;
-  let pass: ImagePass;
+  let pass: DownloadPass;
   let capBytes: WritableSignal<number>;
+  let progress: SyncProgress;
+  let tooManyAnswered: Set<string>;
 
   beforeEach(() => {
     localStorage.clear();
     fetched = [];
+    tooManyAnswered = new Set();
     interrupted = false;
     unwanted = new Set();
     capBytes = signal(CAP);
@@ -70,6 +77,7 @@ describe('ImageDownload', () => {
     library = TestBed.inject(OfflineLibrary);
     setting = TestBed.inject(OfflineImagesSetting);
     download = TestBed.inject(ImageDownload);
+    progress = TestBed.inject(SyncProgress);
     setting.setEnabled(true);
   });
 
@@ -88,6 +96,15 @@ describe('ImageDownload', () => {
     expect(request.request.url).toBe('/api/image-proxy');
     fetched.push(source);
     server.onFetch?.(source);
+    if (server.tooManyOnce?.includes(source) && !tooManyAnswered.has(source)) {
+      tooManyAnswered.add(source);
+      request.flush(new ArrayBuffer(0), {
+        status: HttpStatusCode.TooManyRequests,
+        statusText: 'Too Many Requests',
+        headers: { 'Retry-After': '2' },
+      });
+      return;
+    }
     if (server.failing?.includes(source)) {
       request.flush(new ArrayBuffer(0), { status: 502, statusText: 'Bad Gateway' });
       return;
@@ -122,31 +139,114 @@ describe('ImageDownload', () => {
     expect(await library.findImageSummary(url('old'))).not.toBeNull();
   });
 
-  it('counts down the images still to fetch, and none outside a run', async () => {
+  it('asks the image proxy for the offline budget', async () => {
+    const items = [item(1, 1, url('a'))];
+    await store(items);
+    const params: (string | null)[] = [];
+    void download.run([...items], pass);
+    for (let attempt = 0; attempt < 100 && params.length === 0; attempt++) {
+      for (const request of http.match(() => true)) {
+        params.push(request.request.params.get('for'));
+        respond(request, {});
+      }
+      await macrotask();
+    }
+
+    expect(params).toEqual(['offline']);
+  });
+
+  it('fetches nothing with the cache size None', async () => {
+    const items = [item(1, 1, url('a'))];
+    await store(items);
+    capBytes.set(0);
+    const startPhase = jest.spyOn(progress, 'startPhase');
+
+    await run(items);
+
+    expect(fetched).toEqual([]);
+    expect(startPhase).not.toHaveBeenCalled();
+  });
+
+  it('shows the images phase with the missing count', async () => {
     const items = [item(1, 1, url('a')), item(2, 2, url('b')), item(3, 3, url('c'))];
     await store(items);
     await library.putImage({ url: url('b'), bytes: new ArrayBuffer(1), type: 'image/png' }, [2]);
-    const pendingAtFetch: number[] = [];
-    expect(download.pendingImages()).toBe(0);
+    const viewsAtFetch: (SyncProgressView | null)[] = [];
 
-    await run(items, { onFetch: () => pendingAtFetch.push(download.pendingImages()) });
+    await run(items, { onFetch: () => viewsAtFetch.push(progress.view()) });
 
-    expect(pendingAtFetch).toEqual([2, 1]);
-    expect(download.pendingImages()).toBe(0);
+    expect(viewsAtFetch).toEqual([
+      expect.objectContaining({ phase: 'images', total: 2, done: 0 }),
+      expect.objectContaining({ phase: 'images', total: 2, done: 1 }),
+    ]);
   });
 
   it('counts a failed fetch as done', async () => {
     const items = [item(1, 1, url('a')), item(2, 2, url('b'))];
     await store(items);
-    const pendingAtFetch: number[] = [];
 
-    await run(items, {
-      failing: [url('b')],
-      onFetch: () => pendingAtFetch.push(download.pendingImages()),
+    await run(items, { failing: [url('b')] });
+
+    expect(progress.view()).toEqual(expect.objectContaining({ phase: 'images', done: 2 }));
+  });
+
+  it('limits the remaining count by the room left', async () => {
+    const megabyte = 1_000_000;
+    const imageSize = 300_000;
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+    const items = names.map((name, index) => item(index + 1, names.length - index, url(name)));
+    await store(items);
+    capBytes.set(megabyte);
+    const limitRemaining = jest.spyOn(progress, 'limitRemaining');
+    const sizes = Object.fromEntries(names.map((name) => [url(name), imageSize]));
+
+    await run(items, { sizes });
+
+    expect(progress.view()?.total).toBe(10);
+    expect(limitRemaining).toHaveBeenNthCalledWith(2, 1);
+  });
+
+  it('stops when the cache size turns None mid-run', async () => {
+    const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
+    await store(items);
+
+    await run(items, { onFetch: () => capBytes.set(0) });
+
+    expect(fetched).toEqual([url('a')]);
+  });
+
+  describe('under a rate limit', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
     });
 
-    expect(pendingAtFetch).toEqual([2, 1]);
-    expect(download.pendingImages()).toBe(0);
+    afterEach(() => jest.useRealTimers());
+
+    it('waits out a 429, then stores the image', async () => {
+      const items = [item(1, 1, url('a'))];
+      await store(items);
+      let done = false;
+      void download.run([...items], pass).then(() => (done = true));
+      for (let attempt = 0; attempt < 100 && fetched.length === 0; attempt++) {
+        for (const request of http.match(() => true)) {
+          respond(request, { tooManyOnce: [url('a')] });
+        }
+        await macrotask();
+      }
+      for (let tick = 0; tick < 20; tick++) await macrotask();
+
+      expect(progress.view()?.waitingUntil).toEqual(expect.any(Number));
+      expect(http.match(() => true)).toEqual([]);
+      await jest.advanceTimersByTimeAsync(2000);
+      for (let attempt = 0; attempt < 100 && !done; attempt++) {
+        for (const request of http.match(() => true)) respond(request, {});
+        await macrotask();
+      }
+
+      expect(done).toBe(true);
+      expect(fetched).toEqual([url('a'), url('a')]);
+      expect(library.imageUrls()).toEqual(new Set([url('a')]));
+    });
   });
 
   it('downloads the newest entered first, then the newest entry, through the image proxy', async () => {
