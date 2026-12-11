@@ -58,6 +58,5 @@
 }
 
 .reader-listen__button:disabled {
-  cursor: default;
-  opacity: busy.$dimmed-opacity;
+  @include busy.unavailable;
 }

@@ -55,6 +55,5 @@
 }
 
 .listen:disabled {
-  cursor: default;
-  opacity: busy.$dimmed-opacity;
+  @include busy.unavailable;
 }

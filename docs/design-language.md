@@ -1706,7 +1706,8 @@ The dimming is the `busy.dimmed` mixin in `src/app/theme/_busy.scss`.
 
 **Offline** (#2830): what needs the server goes to the same `busy.$dimmed-opacity`. A
 `BusyDirective` button is `disabled` (not `aria-busy`); other network controls bind
-`[disabled]` to `ConnectivityService.offline()`; sidebar sections but Kept, and the
+`[disabled]` to `ConnectivityService.offline()` and style `:disabled` with
+`@include busy.unavailable` (the dimming plus a plain cursor); sidebar sections but Kept, and the
 mobile tag row, are `inert`. The header's `<app-offline-pill>` ("Offline") takes the
 settings "Experimental" badge's muted look (`--text-secondary`, `--fs-xs`,
 `--radius-pill`, a `--border` ring) in a `role="status"` host: after the name on a wide

@@ -8,3 +8,9 @@ $dimmed-opacity: 0.35;
     pointer-events: none;
   }
 }
+
+// A control that needs the server while there is none (#2830).
+@mixin unavailable {
+  cursor: default;
+  opacity: $dimmed-opacity;
+}
