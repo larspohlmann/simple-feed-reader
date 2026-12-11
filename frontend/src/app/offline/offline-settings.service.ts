@@ -16,7 +16,7 @@ export type ImageCapChoice = (typeof IMAGE_CAP_CHOICES)[number];
 const MODE_NAME = 'offlineMode';
 const IMAGE_CAP_NAME = 'offlineImageCap';
 const OFFLINE_AFTER_NAME = 'offlineAfter';
-const BYTES_PER_MEGABYTE = 1024 * 1024;
+export const BYTES_PER_MEGABYTE = 1024 * 1024;
 
 function pickChoice<Choice extends string>(
   stored: string | null,

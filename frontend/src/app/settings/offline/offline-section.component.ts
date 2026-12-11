@@ -7,6 +7,7 @@ import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { ConnectivityService } from '../../offline/connectivity.service';
 import { OFFLINE_AFTER_CHOICES } from '../../offline/offline-after';
 import {
+  BYTES_PER_MEGABYTE,
   IMAGE_CAP_CHOICES,
   ImageCapChoice,
   OFFLINE_MODES,
@@ -28,7 +29,6 @@ import {
   TAILSCALE_HTTPS_GUIDE,
 } from './offline-explanation.component';
 
-const BYTES_PER_MEGABYTE = 1024 * 1024;
 const MEGABYTES_PER_GIGABYTE = 1000;
 const WHOLE_NUMBER_FROM = 10;
 const FULL_SHARE = 100;
