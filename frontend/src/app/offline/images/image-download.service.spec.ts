@@ -1,11 +1,10 @@
 import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpStatusCode, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { HttpStatusCode } from '@angular/common/http';
 import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
@@ -165,6 +164,40 @@ describe('ImageDownload', () => {
 
     expect(fetched).toEqual([]);
     expect(startPhase).not.toHaveBeenCalled();
+  });
+
+  it('cleans out every stored image with the cache size None', async () => {
+    const items = [item(1, 1, url('a'))];
+    await store(items);
+    await library.putImage({ url: url('a'), bytes: new ArrayBuffer(2), type: 'image/png' }, [1]);
+    capBytes.set(0);
+
+    await run(items);
+
+    expect(fetched).toEqual([]);
+    expect(library.imageUrls()).toEqual(new Set());
+  });
+
+  it('starts no images phase once the pass is interrupted', async () => {
+    const items = [item(1, 1, url('a'))];
+    await store(items);
+    interrupted = true;
+    const startPhase = jest.spyOn(progress, 'startPhase');
+
+    await run(items);
+
+    expect(startPhase).not.toHaveBeenCalled();
+    expect(fetched).toEqual([]);
+  });
+
+  it('tries a URL shared by two items once a run, so done never passes total', async () => {
+    const items = [item(1, 2, url('shared')), item(2, 1, url('shared'))];
+    await store(items);
+
+    await run(items, { failing: [url('shared')] });
+
+    expect(fetched).toEqual([url('shared')]);
+    expect(progress.view()).toEqual(expect.objectContaining({ done: 1, total: 1 }));
   });
 
   it('shows the images phase with the missing count', async () => {
@@ -347,19 +380,34 @@ describe('ImageDownload', () => {
     expect(await library.findBody(1)).not.toBeNull();
   });
 
-  it('uses the cap set when the run starts', async () => {
+  it('keeps the cap set when the run starts though a larger one is picked mid-run', async () => {
     const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
     await store(items);
 
     await run(items, {
       sizes: { [url('a')]: 6, [url('b')]: 6 },
       onFetch: (source) => {
-        if (source === url('a')) capBytes.set(1);
+        if (source === url('a')) capBytes.set(100);
       },
     });
 
     expect(fetched).toEqual([url('a'), url('b')]);
     expect(library.imageUrls()).toEqual(new Set([url('a')]));
+  });
+
+  it('stops storing at a smaller cap picked mid-run', async () => {
+    const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
+    await store(items);
+
+    await run(items, {
+      sizes: { [url('a')]: 3, [url('b')]: 3 },
+      onFetch: (source) => {
+        if (source === url('a')) capBytes.set(4);
+      },
+    });
+
+    expect(library.imageUrls()).toEqual(new Set([url('a')]));
+    expect(library.stats().imageBytes).toBeLessThanOrEqual(4);
   });
 
   async function storeImage(source: string, size: number, entryIds: number[]): Promise<void> {

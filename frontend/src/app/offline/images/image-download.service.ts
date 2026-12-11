@@ -25,6 +25,7 @@ interface FetchedImage {
 
 class DownloadRun {
   private readonly counted = new Set<string>();
+  private readonly attempted = new Set<string>();
   private bytes = 0;
   private exhausted = false;
 
@@ -47,9 +48,15 @@ class DownloadRun {
   }
 
   /** False once an image would pass the cap: older items' images are not worth fetching any more. */
-  claimRoom(size: number): boolean {
-    this.exhausted = this.bytes + size > this.cap;
+  claimRoom(size: number, cap: number): boolean {
+    this.exhausted = this.bytes + size > cap;
     return !this.exhausted;
+  }
+
+  claimAttempt(url: string): boolean {
+    if (this.attempted.has(url)) return false;
+    this.attempted.add(url);
+    return true;
   }
 
   count(url: string, size: number): void {
@@ -70,18 +77,19 @@ export class ImageDownload {
   private readonly imageQueue = new PacedQueue(IMAGES_PER_WINDOW, PACE_WINDOW_MS);
 
   async run(items: OfflineItem[], pass: DownloadPass): Promise<void> {
-    if (!this.setting.enabled() || this.settings.imageCapBytes() === 0) return;
+    if (!this.setting.enabled()) return;
+    if (this.settings.imageCapBytes() === 0) return this.evictOverCap(0, pass);
     const ordered = [...items].sort(newestFirst);
     const planned = await this.planItems(ordered);
     const missing = await this.countMissing(planned);
-    if (missing > 0) this.progress.startPhase('images', missing, {});
+    if (missing > 0 && !pass.isInterrupted()) this.progress.startPhase('images', missing, {});
     const wait: RateLimitWait = {
       isInterrupted: () => pass.isInterrupted(),
       waitUntil: (time) => this.progress.waitUntil(time),
     };
     const run = new DownloadRun(pass, wait, this.settings.imageCapBytes());
     await this.downloadPlanned(planned, run);
-    await this.evictOverCap(run.cap, pass);
+    await this.evictOverCap(this.capFor(run), pass);
   }
 
   private async planItems(ordered: readonly OfflineItem[]): Promise<PlannedItem[]> {
@@ -120,13 +128,15 @@ export class ImageDownload {
       if (!stored.entryIds.includes(entryId)) await this.library.addImageOwner(url, entryId);
       return;
     }
+    if (!run.claimAttempt(url)) return;
     await this.imageQueue.next();
     if (!this.mayStore(run, entryId)) return;
     const fetched = await this.fetchImage(url, run.wait).catch(() => null);
     this.progress.stepDone();
     if (fetched === null || !this.mayStore(run, entryId)) return;
     const size = fetched.bytes.byteLength;
-    if (size > run.cap || !run.claimRoom(size)) return;
+    const cap = this.capFor(run);
+    if (size > cap || !run.claimRoom(size, cap)) return;
     await this.library.putImage({ url, ...fetched }, [entryId]);
     run.count(url, size);
     this.limitToRoomLeft(run);
@@ -134,7 +144,12 @@ export class ImageDownload {
 
   private limitToRoomLeft(run: DownloadRun): void {
     const averageSize = run.bytesUsed() / run.countedImages();
-    this.progress.limitRemaining(Math.floor((run.cap - run.bytesUsed()) / averageSize));
+    this.progress.limitRemaining(Math.floor((this.capFor(run) - run.bytesUsed()) / averageSize));
+  }
+
+  /** A cap picked mid-run applies at once when smaller, and from the next run when larger. */
+  private capFor(run: DownloadRun): number {
+    return Math.min(run.cap, this.settings.imageCapBytes());
   }
 
   private async fetchImage(url: string, wait: RateLimitWait): Promise<FetchedImage> {
