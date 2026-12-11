@@ -1,0 +1,46 @@
+import { DestroyRef, Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { SwUpdate } from '@angular/service-worker';
+import { Observable, filter, fromEvent, merge, switchMap, take } from 'rxjs';
+import { PAGE_RELOAD } from '../core/page-reload';
+import { isTabHidden } from '../core/tab-visibility';
+
+/** Moves the app onto a new build the service worker has ready, never mid-article. */
+@Injectable({ providedIn: 'root' })
+export class AppUpdates {
+  private readonly swUpdate = inject(SwUpdate);
+  private readonly router = inject(Router);
+  private readonly reloadPage = inject(PAGE_RELOAD);
+  private readonly destroyRef = inject(DestroyRef);
+
+  start(): void {
+    if (!this.swUpdate.isEnabled) return;
+    this.swUpdate.unrecoverable
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.reloadPage());
+    this.swUpdate.versionUpdates
+      .pipe(
+        filter((event) => event.type === 'VERSION_READY'),
+        take(1),
+        switchMap(() => this.quietMoments()),
+        take(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => void this.activateAndReload());
+  }
+
+  private quietMoments(): Observable<unknown> {
+    const tabShown = fromEvent(document, 'visibilitychange').pipe(filter(() => !isTabHidden()));
+    const listReached = this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      filter((event) => !this.router.parseUrl(event.urlAfterRedirects).queryParamMap.has('entry')),
+    );
+    return merge(tabShown, listReached);
+  }
+
+  private async activateAndReload(): Promise<void> {
+    await this.swUpdate.activateUpdate();
+    this.reloadPage();
+  }
+}
