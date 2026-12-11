@@ -158,10 +158,17 @@ describe('OfflineLibrary', () => {
     );
   });
 
-  it('removeImage deletes one image', async () => {
+  it('removeImages deletes the bytes and the summary of every url it is given', async () => {
     await library.putImage(image('https://a.test/1.png'), [1]);
-    await library.removeImage('https://a.test/1.png');
+    await library.putImage(image('https://a.test/2.png'), [2]);
+    await library.putImage(image('https://a.test/3.png'), [3]);
+    await library.removeImages(['https://a.test/1.png', 'https://a.test/2.png']);
     expect(await library.findImage('https://a.test/1.png')).toBeNull();
+    expect(await library.findImage('https://a.test/2.png')).toBeNull();
+    expect(await library.findImageSummary('https://a.test/1.png')).toBeNull();
+    expect(await library.findImageSummary('https://a.test/2.png')).toBeNull();
+    expect(await library.findImage('https://a.test/3.png')).not.toBeNull();
+    expect(library.imageUrls()).toEqual(new Set(['https://a.test/3.png']));
   });
 
   it('claimFor keeps the data for the same user and wipes it for another', async () => {
@@ -214,7 +221,7 @@ describe('OfflineLibrary', () => {
     await library.putImage(image('https://a.test/1.png'), [1]);
     await library.putImage(image('https://a.test/2.png'), [2]);
     expect(library.imageUrls()).toEqual(new Set(['https://a.test/1.png', 'https://a.test/2.png']));
-    await library.removeImage('https://a.test/1.png');
+    await library.removeImages(['https://a.test/1.png']);
     await library.removeEntry(2);
     expect(library.imageUrls().size).toBe(0);
   });
@@ -269,7 +276,7 @@ describe('OfflineLibrary', () => {
     await library.putItem(item(1));
     await library.putImage(image('https://a.test/1.png', 5), [1]);
     expect(library.stats().itemsWithImages).toBe(1);
-    await library.removeImage('https://a.test/1.png');
+    await library.removeImages(['https://a.test/1.png']);
     expect(library.stats()).toEqual({ items: 1, itemsWithImages: 0, imageBytes: 0 });
   });
 

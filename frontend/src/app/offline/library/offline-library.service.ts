@@ -226,20 +226,23 @@ export class OfflineLibrary {
     });
   }
 
-  async removeImage(url: string): Promise<void> {
+  async removeImages(urls: readonly string[]): Promise<void> {
+    if (urls.length === 0) return;
     const database = await this.open();
     if (!database) return;
     try {
       const tx = database.transaction(['images', 'imageSummaries'], 'readwrite');
-      tx.objectStore('images').delete(url);
-      tx.objectStore('imageSummaries').delete(url);
+      for (const url of urls) {
+        tx.objectStore('images').delete(url);
+        tx.objectStore('imageSummaries').delete(url);
+      }
       await whenTransactionEnds(tx);
     } catch {
       return;
     }
     this.imageSummaries.update((summaries) => {
       const remaining = new Map(summaries);
-      remaining.delete(url);
+      for (const url of urls) remaining.delete(url);
       return remaining;
     });
   }

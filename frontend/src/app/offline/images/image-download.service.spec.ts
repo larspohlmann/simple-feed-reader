@@ -264,7 +264,7 @@ describe('ImageDownload', () => {
     expect(library.stats().imageBytes).toBeLessThanOrEqual(CAP);
   });
 
-  describe('stops evicting before the next removal', () => {
+  describe('drops nothing when the pass stops before the drop', () => {
     const items = [item(1, 3, url('first')), item(2, 2, url('second')), item(3, 1, url('third'))];
 
     beforeEach(async () => {
@@ -275,25 +275,76 @@ describe('ImageDownload', () => {
     });
 
     async function evictWhile(meanwhile: () => void): Promise<void> {
-      const removeImage = library.removeImage.bind(library);
-      jest.spyOn(library, 'removeImage').mockImplementation(async (source) => {
-        await removeImage(source);
+      const listItems = library.listItems.bind(library);
+      jest.spyOn(library, 'listItems').mockImplementation(async () => {
+        const listed = await listItems();
         meanwhile();
+        return listed;
       });
-      await run(items);
+      await download.evictOverCap(CAP, pass);
     }
 
     it('when the switch turns off', async () => {
       await evictWhile(() => setting.setEnabled(false));
 
-      expect(library.imageUrls()).toEqual(new Set([url('first'), url('second')]));
+      expect(library.imageUrls().size).toBe(3);
     });
 
     it('when another account signs in', async () => {
       await evictWhile(() => (interrupted = true));
 
-      expect(library.imageUrls()).toEqual(new Set([url('first'), url('second')]));
+      expect(library.imageUrls().size).toBe(3);
     });
+  });
+
+  describe('evictOverCap', () => {
+    const items = [item(1, 3, url('a')), item(2, 2, url('b1')), item(3, 1, url('c'))];
+
+    beforeEach(async () => {
+      await store(items);
+      await storeImage(url('a'), 4, [1]);
+      await storeImage(url('b1'), 3, [2]);
+      await storeImage(url('b2'), 3, [2]);
+      await storeImage(url('c'), 4, [3]);
+    });
+
+    it('removes oldest items first, a whole item at a time, in one call', async () => {
+      const removeImages = jest.spyOn(library, 'removeImages');
+
+      await download.evictOverCap(CAP, pass);
+
+      expect(removeImages).toHaveBeenCalledTimes(1);
+      expect(removeImages).toHaveBeenCalledWith([url('c')]);
+      expect(library.imageUrls()).toEqual(new Set([url('a'), url('b1'), url('b2')]));
+    });
+
+    it('drops every image of a rank together, though one would suffice', async () => {
+      const removeImages = jest.spyOn(library, 'removeImages');
+
+      await download.evictOverCap(5, pass);
+
+      expect(removeImages).toHaveBeenCalledTimes(1);
+      expect(new Set(removeImages.mock.calls[0][0])).toEqual(
+        new Set([url('c'), url('b1'), url('b2')]),
+      );
+      expect(library.imageUrls()).toEqual(new Set([url('a')]));
+    });
+
+    it('evicts down to a smaller cap outside a download run, without a request', async () => {
+      await download.evictOverCap(4, pass);
+
+      expect(library.imageUrls()).toEqual(new Set([url('a')]));
+      expect(fetched).toEqual([]);
+    });
+  });
+
+  it('never evicts an image one of whose owners is not stored', async () => {
+    await store([item(3, 1, url('c'))]);
+    await storeImage(url('x'), 6, [3, 99]);
+
+    await download.evictOverCap(0, pass);
+
+    expect(library.imageUrls()).toEqual(new Set([url('x')]));
   });
 
   it('skips a failed fetch and tries it again next run', async () => {
