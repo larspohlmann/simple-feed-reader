@@ -64,6 +64,8 @@ a sync action, and a text that says how it works and what it needs.
 - **Stale library fix (from #2836's comment):** every pass starts with `OfflineLibrary.reload()`, so
   a tab that takes `SYNC_LOCK` uncontended right after another tab's pass works on current
   summaries.
+- **Experimental:** the section's group title carries the shared "Experimental" badge
+  (`settings.experimental`, as Muted terms does with `groupTitleTip`).
 - All texts in en, de, fr, es.
 
 ## Non-goals
