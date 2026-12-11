@@ -214,7 +214,7 @@
       "title": "Lecture hors ligne",
       "intro": "Les articles conservés sont enregistrés sur cet appareil pour que vous puissiez les lire sans connexion.",
       "images": "Télécharger les images",
-      "imagesHint": "Activez cette option lorsque vous disposez d’une connexion bon marché. La désactiver conserve les images déjà enregistrées. Enregistré sur cet appareil.",
+      "imagesHint": "Activez cette option lorsque vous disposez d'une connexion bon marché. La désactiver conserve les images déjà enregistrées. Enregistré sur cet appareil.",
       "statusOne": "{{items}} article · {{withImages}} avec images · {{used}} sur {{cap}}",
       "statusOther": "{{items}} articles · {{withImages}} avec images · {{used}} sur {{cap}}",
       "downloading": "Téléchargement…",
