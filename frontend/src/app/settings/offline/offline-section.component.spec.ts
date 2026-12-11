@@ -123,6 +123,14 @@ describe('OfflineSectionComponent', () => {
     expect(ensureOpen).toHaveBeenCalledTimes(1);
   });
 
+  it('stacks the mode, image cache and offline-after rows on narrow screens', () => {
+    const element = mount().nativeElement as HTMLElement;
+    const stackable = Array.from(element.querySelectorAll('app-settings-row'))
+      .filter((row) => row.querySelector('.mode-choice, .cap-choice, .after-choice'))
+      .map((row) => row.querySelector('.row')?.classList.contains('stackable'));
+    expect(stackable).toEqual([true, true, true]);
+  });
+
   it('marks the section experimental', () => {
     const element = mount().nativeElement as HTMLElement;
     const badge = element.querySelector('.g-title-line [data-testid="offline-experimental"]');

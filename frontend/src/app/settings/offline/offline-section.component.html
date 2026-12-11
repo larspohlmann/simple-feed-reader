@@ -7,7 +7,7 @@
     <span groupTitleTip class="badge" data-testid="offline-experimental">{{
       'settings.experimental' | transloco
     }}</span>
-    <app-settings-row [title]="'settings.offline.modeLabel' | transloco">
+    <app-settings-row [title]="'settings.offline.modeLabel' | transloco" [stackable]="true">
       <app-segmented-choice
         class="mode-choice"
         [options]="modes"
@@ -50,6 +50,7 @@
     <app-settings-row
       [title]="'settings.offline.imageCap' | transloco"
       [description]="'settings.offline.imageCapHint' | transloco"
+      [stackable]="true"
     >
       <app-segmented-choice
         class="cap-choice"
@@ -66,6 +67,7 @@
     <app-settings-row
       [title]="'settings.offline.offlineAfter' | transloco"
       [description]="'settings.offline.offlineAfterHint' | transloco"
+      [stackable]="true"
     >
       <app-segmented-choice
         class="after-choice"
