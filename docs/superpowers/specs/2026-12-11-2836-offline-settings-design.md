@@ -31,7 +31,7 @@ a sync action, and a text that says how it works and what it needs.
   - **Close** in both cases keeps offline mode.
   The check is user-initiated, so it is allowed in On. The pill keeps its `role="status"` live
   region for the announcement; the button sits inside it.
-- **Image cache size:** 100 MB / 300 MB (default) / 1 GB, per device, replacing the constant
+- **Image cache size:** 50 MB / 100 MB (default) / 300 MB, per device, replacing the constant
   `IMAGE_CAP_BYTES` as the source of `IMAGE_CAP`. Lowering it evicts at once:
   take `SYNC_LOCK`, `OfflineLibrary.reload()`, then `ImageDownload.evictOverCap(newCap, pass)`.
   Oldest items' images go first; text is never evicted.
