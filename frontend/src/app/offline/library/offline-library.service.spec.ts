@@ -1,5 +1,6 @@
 import { useFreshIndexedDb } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
+import { forceCloseDatabase } from 'fake-indexeddb';
 import { TokenStore } from '../../core/auth/token.store';
 import { OfflineLibrary } from './offline-library.service';
 import { OfflineImage, OfflineItem } from './offline-records';
@@ -21,6 +22,8 @@ describe('OfflineLibrary', () => {
     TestBed.resetTestingModule();
     library = TestBed.inject(OfflineLibrary);
   });
+
+  afterEach(() => jest.restoreAllMocks());
 
   it('is ready once its first load lands, with the stored image urls already published', async () => {
     await library.putImage(image('https://img.test/a.png', [1]));
@@ -230,5 +233,32 @@ describe('OfflineLibrary', () => {
     expect(library.stats().itemsWithImages).toBe(1);
     await library.removeImage('https://a.test/1.png');
     expect(library.stats()).toEqual({ items: 1, itemsWithImages: 0, imageBytes: 0 });
+  });
+
+  it('answers rather than hangs when its first load fails', async () => {
+    await library.putItem(item(1));
+    TestBed.resetTestingModule();
+    const reopened = TestBed.inject(OfflineLibrary);
+    const transaction = IDBDatabase.prototype.transaction;
+    jest
+      .spyOn(IDBDatabase.prototype, 'transaction')
+      .mockImplementation(function (this: IDBDatabase, ...args) {
+        if (args[0] === 'images') throw new DOMException('lost', 'UnknownError');
+        return transaction.apply(this, args);
+      });
+
+    await expect(reopened.listItems()).resolves.toEqual([item(1)]);
+    expect(reopened.ready()).toBe(true);
+  });
+
+  it('reopens after the browser closes its connection', async () => {
+    await library.ensureOpen();
+    const connection = await (library as unknown as { db: Promise<IDBDatabase> }).db;
+    forceCloseDatabase(connection as never);
+
+    await library.putItem(item(1));
+
+    TestBed.resetTestingModule();
+    expect(await TestBed.inject(OfflineLibrary).findItem(1)).toEqual(item(1));
   });
 });

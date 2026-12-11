@@ -268,7 +268,12 @@ export class OfflineLibrary {
           database.close();
           this.db = null;
         };
-        void this.load(database).then(() => resolve(database));
+        database.onclose = () => {
+          this.db = null;
+        };
+        void this.load(database)
+          .catch(() => undefined)
+          .then(() => resolve(database));
       };
       request.onerror = () => resolve(null);
     });
@@ -285,20 +290,28 @@ export class OfflineLibrary {
         fallback: [],
       }),
     );
-    this.imageSummaries = await new Promise<Map<string, OfflineImageSummary>>((resolve) => {
-      const summaries = new Map<string, OfflineImageSummary>();
-      const tx = database.transaction('images', 'readonly');
-      tx.objectStore('images').openCursor().onsuccess = (event) => {
-        const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
-        if (!cursor) return;
-        const image = cursor.value as OfflineImage;
-        summaries.set(image.url, { size: image.size, entryIds: image.entryIds });
-        cursor.continue();
-      };
-      tx.oncomplete = () => resolve(summaries);
-      tx.onerror = () => resolve(summaries);
-      tx.onabort = () => resolve(summaries);
-    });
+    this.imageSummaries = await this.readImageSummaries(database);
     this.publish();
+  }
+
+  private readImageSummaries(database: IDBDatabase): Promise<Map<string, OfflineImageSummary>> {
+    return new Promise((resolve) => {
+      const summaries = new Map<string, OfflineImageSummary>();
+      try {
+        const tx = database.transaction('images', 'readonly');
+        tx.objectStore('images').openCursor().onsuccess = (event) => {
+          const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
+          if (!cursor) return;
+          const image = cursor.value as OfflineImage;
+          summaries.set(image.url, { size: image.size, entryIds: image.entryIds });
+          cursor.continue();
+        };
+        tx.oncomplete = () => resolve(summaries);
+        tx.onerror = () => resolve(summaries);
+        tx.onabort = () => resolve(summaries);
+      } catch {
+        resolve(summaries);
+      }
+    });
   }
 }
