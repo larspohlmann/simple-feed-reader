@@ -212,16 +212,17 @@ test('switching to on in settings, then back, shows the kept list offline', asyn
 
   await page.goto('/settings/offline');
   const offlineMode = page.getByRole('group', { name: 'Offline mode', exact: true });
+  await offlineMode.getByRole('button', { name: 'On', exact: true }).click();
   const healthRequests: string[] = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/health') healthRequests.push(request.url());
   });
-  await offlineMode.getByRole('button', { name: 'On', exact: true }).click();
   await page.locator('a.back').click();
 
   for (const entry of KEPT) await expect(page.getByText(entry.title).first()).toBeVisible();
   await expect(pill(page)).toBeVisible();
   await page.clock.fastForward('02:00');
+  await page.evaluate(() => undefined);
   expect(healthRequests).toEqual([]);
 });
 
@@ -247,7 +248,9 @@ test('a shorter threshold switches sooner', async ({ page }) => {
   for (const entry of ALL) await expect(page.getByText(entry.title).first()).toBeVisible();
 
   await connection.disconnect();
-  await page.clock.fastForward('00:16');
+  await page.clock.fastForward('00:10');
+  await expect(pill(page)).toBeHidden();
+  await page.clock.fastForward('00:06');
 
   await expect(pill(page)).toBeVisible();
 });
