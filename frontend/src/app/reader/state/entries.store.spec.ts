@@ -1,7 +1,9 @@
 import {
   EnvironmentInjector,
+  WritableSignal,
   createEnvironmentInjector,
   runInInjectionContext,
+  signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -34,6 +36,9 @@ import { TrendingStoryDto } from '../trending/trending.models';
 import { storyOf } from './list-item';
 import { listPageOf } from './list-page';
 import { aThreadPost } from '../../../testing/thread-testing';
+import { ConnectivityService } from '../../offline/connectivity.service';
+import { OfflineReading } from '../../offline/reading/offline-reading.service';
+import { ListPage } from './list-page';
 
 const entry = (id: number, over: Partial<EntryDto> = {}): EntryDto =>
   anEntry({
@@ -65,13 +70,22 @@ describe('EntriesStore', () => {
   let socialActs: EntrySocialActs;
   let ctrl: HttpTestingController;
   let tokens: TokenStore;
+  let offline: WritableSignal<boolean>;
+  let buildKeptPage: jest.Mock<Promise<ListPage | null>>;
   beforeEach(() => {
     localStorage.clear();
+    offline = signal(false);
+    buildKeptPage = jest.fn().mockResolvedValue(null);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([transientGatewayRetryInterceptor])),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
+        { provide: ConnectivityService, useValue: { offline, unreachable: signal(false) } },
+        {
+          provide: OfflineReading,
+          useValue: { buildKeptPage, findBody: jest.fn().mockResolvedValue(null) },
+        },
       ],
     });
     tokens = TestBed.inject(TokenStore);
@@ -299,7 +313,7 @@ describe('EntriesStore', () => {
       .flush({ entries: [entry(1)], nextCursor: null });
     answerStates(entry(1));
     TestBed.inject(EntryBodyService).body(1);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve));
 
     store.setState(1, { isFavorite: true });
     ctrl.expectOne('https://api.test/api/entries/1/state').flush({ state: {} });
@@ -433,6 +447,89 @@ describe('EntriesStore', () => {
     // showing the previous view's entries under an error banner (#254).
     expect(store.entries()).toEqual([]);
     expect(store.error()).not.toBeNull();
+  });
+
+  describe('Kept from the offline library (#2830)', () => {
+    const ENTRIES_URL = 'https://api.test/api/entries';
+    const STATE_URL = 'https://api.test/api/entries/state';
+    const LABEL = { id: 7, name: 'Later', color: null, icon: null };
+    const stored = [
+      entry(4, { isKept: true, labels: [LABEL], stateLoaded: true }),
+      entry(5, { isKept: true, labels: [], stateLoaded: true }),
+    ];
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    const failOffline = () =>
+      ctrl
+        .expectOne((request) => request.url === ENTRIES_URL)
+        .error(new ProgressEvent('error'), { status: 0 });
+
+    beforeEach(() => buildKeptPage.mockResolvedValue({ items: stored, nextCursor: null }));
+
+    it('falls back to the library on a status-0 failure before offline mode', async () => {
+      store.load({ view: 'kept', label: 7 });
+      failOffline();
+      await settle();
+
+      expect(buildKeptPage).toHaveBeenCalledWith({ view: 'kept', label: 7 });
+      expect(store.entries()).toEqual([
+        expect.objectContaining({ id: 4, isKept: true, labels: [LABEL], stateLoaded: true }),
+        expect.objectContaining({ id: 5, isKept: true, labels: [], stateLoaded: true }),
+      ]);
+      expect(store.loading()).toBe(false);
+      expect(store.error()).toBeNull();
+      expect(store.nextCursor()).toBeNull();
+      ctrl.expectNone(STATE_URL);
+    });
+
+    it('serves Kept from the library without a request while offline', async () => {
+      offline.set(true);
+      store.load({ view: 'kept' });
+      ctrl.expectNone((request) => request.url === ENTRIES_URL);
+      await settle();
+
+      expect(store.entries().map((listed) => listed.id)).toEqual([4, 5]);
+      expect(rows.entry(4)).toEqual(expect.objectContaining({ isKept: true, labels: [LABEL] }));
+      ctrl.expectNone(STATE_URL);
+    });
+
+    it('asks the server when the library holds nothing, offline or not', async () => {
+      buildKeptPage.mockResolvedValue(null);
+      offline.set(true);
+      store.load({ view: 'kept' });
+      await settle();
+
+      failOffline();
+      await settle();
+      expect(store.entries()).toEqual([]);
+      expect(store.error()).not.toBeNull();
+    });
+
+    it('lets a newer load supersede a library read still pending', async () => {
+      offline.set(true);
+      store.load({ view: 'kept' });
+      offline.set(false);
+      store.load({ view: 'all' });
+      ctrl
+        .expectOne((request) => request.url === ENTRIES_URL)
+        .flush({ entries: [entry(1)], nextCursor: null });
+      await settle();
+
+      expect(store.entries().map((listed) => listed.id)).toEqual([1]);
+    });
+
+    it('keeps the rows already shown when another view fails with status 0', () => {
+      store.load({ view: 'all' });
+      ctrl
+        .expectOne((request) => request.url === ENTRIES_URL)
+        .flush({ entries: [entry(1)], nextCursor: 'C1' });
+
+      store.load({ view: 'unread' });
+      failOffline();
+
+      expect(store.entries().map((listed) => listed.id)).toEqual([1]);
+      expect(store.error()).not.toBeNull();
+      expect(buildKeptPage).not.toHaveBeenCalled();
+    });
   });
 
   it('a first page sets the list debug and a later page leaves it', () => {

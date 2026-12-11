@@ -5,6 +5,8 @@ import { ReaderCacheService } from './reader-cache.service';
 import { ReaderApi } from '../../reader-api';
 import { A_READER_TOKEN } from '../../../../testing/entry-testing';
 import { aReaderArticle, aReaderFailure } from '../../../../testing/reader-content-testing';
+import { ReaderOutputVersion } from '../../../core/http/reader-output-version';
+import { OfflineReading } from '../../../offline/reading/offline-reading.service';
 
 const ARTICLE = aReaderArticle({ url: 'https://x/1' });
 
@@ -14,6 +16,7 @@ describe('ReaderContentService', () => {
   let cacheGet: jest.Mock;
   let cachePut: jest.Mock;
   let cacheDelete: jest.Mock;
+  let findArticle: jest.Mock;
 
   beforeEach(() => {
     apiGet = jest.fn();
@@ -21,6 +24,7 @@ describe('ReaderContentService', () => {
     cacheGet = jest.fn();
     cachePut = jest.fn().mockResolvedValue(undefined);
     cacheDelete = jest.fn().mockResolvedValue(undefined);
+    findArticle = jest.fn().mockResolvedValue(null);
     TestBed.configureTestingModule({
       providers: [
         ReaderContentService,
@@ -32,7 +36,48 @@ describe('ReaderContentService', () => {
           provide: ReaderCacheService,
           useValue: { get: cacheGet, put: cachePut, delete: cacheDelete },
         },
+        { provide: OfflineReading, useValue: { findArticle } },
       ],
+    });
+  });
+
+  describe('the offline library (#2830)', () => {
+    const STORED = aReaderArticle({ url: 'https://x/stored' });
+
+    it('serves a stored article while the reader version is unknown', async () => {
+      expect(TestBed.inject(ReaderOutputVersion).current()).toBeNull();
+      cacheGet.mockResolvedValue(null);
+      findArticle.mockResolvedValue(STORED);
+      const result = await firstValueFrom(TestBed.inject(ReaderContentService).load(1));
+      expect(result).toEqual(STORED);
+      expect(findArticle).toHaveBeenCalledWith(1);
+      expect(apiGet).not.toHaveBeenCalled();
+    });
+
+    it('prefers the stored article to the cache, online too', async () => {
+      cacheGet.mockResolvedValue(ARTICLE);
+      findArticle.mockResolvedValue(STORED);
+      const result = await firstValueFrom(TestBed.inject(ReaderContentService).load(1));
+      expect(result).toEqual(STORED);
+    });
+
+    it('falls back to the cache, then the network, for an article it does not hold', async () => {
+      cacheGet.mockResolvedValue(null);
+      apiGet.mockReturnValue(of(ARTICLE));
+      const result = await firstValueFrom(TestBed.inject(ReaderContentService).load(1));
+      expect(result).toEqual(ARTICLE);
+      expect(cacheGet).toHaveBeenCalledWith(1);
+    });
+
+    it('never looks up a signed url in the library', async () => {
+      cacheGet.mockResolvedValue(ARTICLE);
+      await firstValueFrom(
+        TestBed.inject(ReaderContentService).load({
+          url: 'https://x/story',
+          token: A_READER_TOKEN,
+        }),
+      );
+      expect(findArticle).not.toHaveBeenCalled();
     });
   });
 

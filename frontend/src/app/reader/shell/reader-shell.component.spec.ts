@@ -1649,7 +1649,7 @@ describe('ReaderShellComponent', () => {
 
     qp.next(convertToParamMap({ entry: '1' }));
     fixture.detectChanges();
-    await Promise.resolve();
+    await jest.advanceTimersByTimeAsync(0);
     ctrl.expectOne('https://api.test/api/entries/1').flush({
       entry: { ...entry, ...post, pending: false, contentHtml: '<p>A post</p>' },
       completed: { id: 1, pending: false },

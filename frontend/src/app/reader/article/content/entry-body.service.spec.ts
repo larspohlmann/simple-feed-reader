@@ -6,6 +6,7 @@ import { TokenStore } from '../../../core/auth/token.store';
 import { EntryRowCache } from '../../state/entry-row-cache';
 import { EntryBodyService } from './entry-body.service';
 import { anEntry } from '../../../../testing/entry-testing';
+import { OfflineReading } from '../../../offline/reading/offline-reading.service';
 
 describe('EntryBodyService', () => {
   let store: EntryBodyService;
@@ -14,18 +15,21 @@ describe('EntryBodyService', () => {
   let mergeCompleted: jest.Mock;
   let adoptState: jest.Mock;
   let detailStateAdopter: jest.Mock;
+  let findBody: jest.Mock;
 
   beforeEach(() => {
     localStorage.clear();
     mergeCompleted = jest.fn();
     adoptState = jest.fn();
     detailStateAdopter = jest.fn(() => adoptState);
+    findBody = jest.fn().mockResolvedValue(null);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: EntryRowCache, useValue: { mergeCompleted, detailStateAdopter } },
+        { provide: OfflineReading, useValue: { findBody } },
       ],
     });
     tokens = TestBed.inject(TokenStore);
@@ -36,9 +40,25 @@ describe('EntryBodyService', () => {
 
   afterEach(() => ctrl.verify());
 
-  /** The store defers its own fetch past the current microtask (so a mocked,
-   *  synchronously-emitting observable can never write mid-`computed()`) — flush it. */
-  const settle = () => Promise.resolve();
+  /** The store looks in the offline library, then defers its fetch past the current microtask (so a mocked,
+   *  synchronously-emitting observable can never write mid-`computed()`) — flush both. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('serves a stored body from the offline library without a request (#2830)', async () => {
+    const detail = { contentHtml: '<p>stored</p>', chapters: [], transcript: null };
+    findBody.mockImplementation(async (id: number) => (id === 1 ? detail : null));
+    const state = store.body(1);
+    await settle();
+
+    expect(state()).toEqual({
+      status: 'ok',
+      html: '<p>stored</p>',
+      chapters: [],
+      transcript: null,
+    });
+    expect(findBody).toHaveBeenCalledWith(1);
+    ctrl.expectNone('https://api.test/api/entries/1');
+  });
 
   it('fetches the body on first request', async () => {
     const state = store.body(1);

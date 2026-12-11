@@ -1,6 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
-import { Observable, Subject, Subscription, finalize } from 'rxjs';
+import {
+  Observable,
+  Subject,
+  Subscription,
+  catchError,
+  finalize,
+  from,
+  map,
+  of,
+  switchMap,
+  throwError,
+} from 'rxjs';
 import { wireTimestamp } from '../../core/wire-timestamp';
 import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
@@ -17,6 +28,16 @@ import { HeldItem } from './held-item';
 import { EntryStatesLoader } from './entry-states-loader';
 import { parseProblem } from '../../core/problem';
 import { ListDebug } from './list-debug';
+import { ListPage } from './list-page';
+import { pickEntryState } from './entry-state';
+import { ConnectivityService } from '../../offline/connectivity.service';
+import { OfflineReading } from '../../offline/reading/offline-reading.service';
+
+/** A first page, and whether it came from the offline library, whose rows carry their own state. */
+interface FirstPage {
+  readonly page: ListPage;
+  readonly stored: boolean;
+}
 
 /** `StateActOutcome` for a caller the list's banner already tells what failed. */
 export type StateSaveOutcome = Partial<StateActOutcome>;
@@ -29,6 +50,8 @@ export class EntriesStore {
   private readonly trendingApi = inject(TrendingApi);
   private readonly rows = inject(EntryRowCache);
   private readonly states = inject(EntryStatesLoader);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly offlineReading = inject(OfflineReading);
 
   private readonly heldItems = signal<HeldItem[]>([]);
   /** The open entry when the loaded list does not hold it, e.g. a deep link; `entries()` never shows it. */
@@ -81,11 +104,13 @@ export class EntriesStore {
     this.failure.clear();
     this.loadedAt.set(wireTimestamp(new Date()));
     this.listRequest?.unsubscribe();
-    this.listRequest = this.api.entries(query).subscribe({
-      next: (page) => {
+    this.listRequest = this.firstPage(query).subscribe({
+      next: ({ page, stored }) => {
         const held = this.rows.cached(page.items);
         this.keep(held, this.unlisted());
-        this.states.refresh(held.flatMap((item) => item.ids));
+        const ids = held.flatMap((item) => item.ids);
+        if (stored) this.adoptStoredStates(page, ids);
+        else this.states.refresh(ids);
         this.nextCursor.set(page.nextCursor);
         this.listDebug.set(page.debug ?? null);
         this.searchMatches.replaceWith(page);
@@ -95,7 +120,8 @@ export class EntriesStore {
       error: (error: HttpErrorResponse) => {
         // Drop the retained rows: loading ends here, so they would un-dim and
         // turn interactive again while belonging to a view the user has left.
-        this.keep([], this.unlisted());
+        // A lost connection keeps them, so going offline never empties the list on screen.
+        if (error.status !== 0) this.keep([], this.unlisted());
         this.listDebug.set(null);
         this.searchMatches.clear();
         this.failure.report(error, () => this.load(query));
@@ -103,6 +129,33 @@ export class EntriesStore {
         this.landedLists.next({ query, page: null });
       },
     });
+  }
+
+  /** Kept comes from the offline library while offline, and when a request finds no connection before that. */
+  private firstPage(query: EntryQuery): Observable<FirstPage> {
+    const requested = this.api.entries(query).pipe(map((page) => ({ page, stored: false })));
+    if (query.view !== 'kept') return requested;
+    if (this.connectivity.offline()) return this.storedKeptPage(query, requested);
+    return requested.pipe(
+      catchError((error: HttpErrorResponse) => {
+        const failure = throwError(() => error);
+        return error.status === 0 ? this.storedKeptPage(query, failure) : failure;
+      }),
+    );
+  }
+
+  private storedKeptPage(
+    query: EntryQuery,
+    otherwise: Observable<FirstPage>,
+  ): Observable<FirstPage> {
+    return from(this.offlineReading.buildKeptPage(query)).pipe(
+      switchMap((page) => (page ? of({ page, stored: true }) : otherwise)),
+    );
+  }
+
+  private adoptStoredStates(page: ListPage, ids: number[]): void {
+    const states = page.items.flatMap(articlesOf).map(pickEntryState);
+    this.rows.adoptStates(states, ids, this.rows.changesSince(ids));
   }
 
   private dropList(): void {

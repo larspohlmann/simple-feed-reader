@@ -1,9 +1,10 @@
 import { Injectable, Signal, WritableSignal, inject, signal } from '@angular/core';
-import { Subscription, asapScheduler, finalize, subscribeOn } from 'rxjs';
+import { Subscription, asapScheduler, finalize, from, subscribeOn } from 'rxjs';
 import { onIdentityChange } from '../../../core/auth/session-identity';
 import { EntryRowCache } from '../../state/entry-row-cache';
 import { ReaderApi } from '../../reader-api';
 import { ChapterDto, EntryDetailDto, TranscriptDto } from '../../models';
+import { OfflineReading } from '../../../offline/reading/offline-reading.service';
 
 /** How many article bodies stay cached at once — one browsing session's worth
  *  of feed reading, not the whole account's history. */
@@ -35,6 +36,7 @@ export class EntryBodyService {
   private readonly api = inject(ReaderApi);
   private readonly cache = new Map<number, WritableSignal<EntryBodyState>>();
   private readonly rows = inject(EntryRowCache);
+  private readonly offlineReading = inject(OfflineReading);
   private readonly inFlight = new Map<WritableSignal<EntryBodyState>, Subscription>();
 
   constructor() {
@@ -90,8 +92,20 @@ export class EntryBodyService {
     }
     const state = signal<EntryBodyState>({ status: 'loading' });
     this.touch(id, state);
-    this.fetch(id, state);
+    this.load(id, state);
     return state;
+  }
+
+  /** A body stored for offline reading needs no request, online or not. */
+  private load(id: number, state: WritableSignal<EntryBodyState>): void {
+    this.cancel(state);
+    const lookup = from(this.offlineReading.findBody(id))
+      .pipe(finalize(() => this.inFlight.delete(state)))
+      .subscribe((stored) => {
+        if (stored) state.set(okBody(stored));
+        else this.fetch(id, state);
+      });
+    this.inFlight.set(state, lookup);
   }
 
   /** Records `id => state` as the most recently used, evicting the oldest
