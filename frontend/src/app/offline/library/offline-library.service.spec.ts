@@ -171,6 +171,25 @@ describe('OfflineLibrary', () => {
     expect(library.imageUrls()).toEqual(new Set(['https://a.test/3.png']));
   });
 
+  it('removeImages keeps the urls listed when its transaction aborts', async () => {
+    await library.putImage(image('https://a.test/1.png'), [1]);
+    const original = IDBObjectStore.prototype.delete;
+    jest.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore['delete']>
+    ) {
+      const request = original.apply(this, args);
+      if (this.name === 'imageSummaries') this.transaction.abort();
+      return request;
+    });
+
+    await library.removeImages(['https://a.test/1.png']);
+    jest.restoreAllMocks();
+
+    expect(library.imageUrls()).toEqual(new Set(['https://a.test/1.png']));
+    expect(await library.findImage('https://a.test/1.png')).not.toBeNull();
+  });
+
   it('claimFor keeps the data for the same user and wipes it for another', async () => {
     await library.claimFor(7);
     await library.putItem(item(1));
@@ -314,12 +333,14 @@ describe('OfflineLibrary', () => {
     await library.putImage(image('https://a.test/1.png'), [1, 2]);
     await library.putImage(image('https://a.test/2.png'), [2]);
     await library.putImage(image('https://a.test/3.png'), [3]);
+    const imageReads = countValueReads('images');
     const cursors = jest.spyOn(IDBObjectStore.prototype, 'openCursor');
     const reads = jest.spyOn(IDBObjectStore.prototype, 'get');
 
     await library.removeEntry(2);
 
     expect(cursors).not.toHaveBeenCalled();
+    expect(imageReads()).toBe(0);
     expect(reads.mock.calls.map(([key]) => key).sort()).toEqual([
       'https://a.test/1.png',
       'https://a.test/2.png',

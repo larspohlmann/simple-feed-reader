@@ -152,7 +152,7 @@ export class OfflineLibrary {
   async addImageOwner(url: string, entryId: number): Promise<void> {
     const database = await this.open();
     if (!database) return;
-    let owned = null as OfflineImageSummary | null;
+    let owned: OfflineImageSummary | null = null;
     try {
       const tx = database.transaction('imageSummaries', 'readwrite');
       const summaries = tx.objectStore('imageSummaries');
@@ -163,13 +163,13 @@ export class OfflineLibrary {
         owned = { ...summary, entryIds: [...summary.entryIds, entryId] };
         summaries.put(owned);
       };
-      if (!(await settled(tx, () => true, false))) return;
+      owned = await settled(tx, () => owned, null);
     } catch {
       return;
     }
-    const stored = owned;
-    if (stored === null) return;
-    this.imageSummaries.update((summaries) => new Map(summaries).set(url, stored));
+    if (owned === null) return;
+    const summary = owned;
+    this.imageSummaries.update((summaries) => new Map(summaries).set(url, summary));
   }
 
   async findImageSummary(url: string): Promise<OfflineImageSummary | null> {
@@ -236,7 +236,7 @@ export class OfflineLibrary {
         tx.objectStore('images').delete(url);
         tx.objectStore('imageSummaries').delete(url);
       }
-      await whenTransactionEnds(tx);
+      if (!(await settled(tx, () => true, false))) return;
     } catch {
       return;
     }
