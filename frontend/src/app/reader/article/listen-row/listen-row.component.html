@@ -1,4 +1,4 @@
-<button class="listen" type="button" (click)="audio().play()">
+<button class="listen" type="button" [disabled]="offline()" (click)="audio().play()">
   <app-icon name="play_circle" size="lg" />
   <span class="listen-label">{{ 'reader.audioPlayer.listen' | transloco }}</span>
   @if (audio().duration(); as duration) {

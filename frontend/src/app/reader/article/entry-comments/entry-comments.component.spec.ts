@@ -17,6 +17,7 @@ import {
   aMastodonAccount,
   provideSocialAccounts,
 } from '../../../../testing/social-accounts-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const DISCUSSION = 'https://www.reddit.com/r/x/comments/1/t/';
 
@@ -59,6 +60,7 @@ describe('EntryCommentsComponent', () => {
     TestBed.configureTestingModule({
       imports: [EntryCommentsComponent, provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         { provide: CommentsService, useValue: service },
         { provide: ArticlePostActions, useValue: responses },
         { provide: LinkReaderNavigation, useValue: navigation },

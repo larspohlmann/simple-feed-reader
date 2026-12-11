@@ -32,6 +32,7 @@ import { aMastodonAccount } from '../../../../testing/social-accounts-testing';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SocialAccountRefDto } from '../../social-feed';
 import { fakeStoredImages } from '../../../../testing/stored-images-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 jest.mock('hls.js', () => jest.requireActual('../../../../testing/hls-testing').fakeHlsModule);
 
@@ -139,6 +140,7 @@ describe('ArticleBody', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         provideAccountIdentity(),
         {
           provide: SubscriptionsStore,

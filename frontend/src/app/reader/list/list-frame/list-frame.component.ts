@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Problem } from '../../../core/problem';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { PaneBarComponent } from '../../../shared/pane-bar/pane-bar.component';
 
@@ -28,6 +29,8 @@ export class ListFrameComponent {
   readonly dismiss = output<void>();
 
   readonly header = viewChild.required('header', { read: ElementRef<HTMLElement> });
+
+  protected readonly connectivity = inject(ConnectivityService);
 
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 

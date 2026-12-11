@@ -40,6 +40,7 @@ import { TagActions } from '../../feeds/manage/tag-actions.service';
 import { SHARING_EVERYTHING } from '../../../core/preferences/sharing';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
 import { ExclusionSurface, INCLUSION_FLAG } from '../../feed-exclusions';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 
 const textPosts = { open: jest.fn() };
 
@@ -193,6 +194,7 @@ function mount(
     savedSearches: SavedSearchDto[];
     mailEnabled: boolean;
     digestEnabled: boolean;
+    offline: boolean;
   }> = {},
 ) {
   TestBed.configureTestingModule({
@@ -216,6 +218,7 @@ function mount(
       },
       { provide: ActionSheet, useValue: { open: jest.fn(() => of(over.sheetChoice)) } },
       { provide: TextPostComposer, useValue: textPosts },
+      { provide: ConnectivityService, useValue: { offline: signal(over.offline ?? false) } },
     ],
   });
   TestBed.inject(TagsStore).tags.set(flattenTagTree(over.tagTree ?? []).map((node) => node.tag));
@@ -3203,5 +3206,40 @@ describe('organise mode', () => {
       expect(social.querySelector('.handle')).toBeNull();
       expect(edited).toHaveBeenCalledWith(section.accounts[0].subscriptions[0]);
     });
+  });
+});
+
+describe('sidebar offline (#2830)', () => {
+  const inert = (element: Element | null): boolean => element?.closest('[inert]') != null;
+
+  it('greys out and makes inert every section but Kept', () => {
+    const element = mount({ offline: true, tagTree: [tagNodeFixture], untagged: [sub(4)] })
+      .nativeElement as HTMLElement;
+    expect(element.querySelector('nav.sidebar')!.classList).toContain('offline');
+    expect(inert(element.querySelector('app-sidebar-collection[collection="kept"]'))).toBe(false);
+    expect(inert(element.querySelector('app-sidebar-collection[collection="favorites"]'))).toBe(
+      true,
+    );
+    expect(inert(element.querySelector('app-sidebar-views'))).toBe(true);
+    expect(inert(element.querySelector('app-sidebar-saved-searches'))).toBe(true);
+    expect(inert(element.querySelector('.tags-head'))).toBe(true);
+    expect(inert(element.querySelector('.feeds-card'))).toBe(true);
+    expect(inert(element.querySelector('.search-card app-search-field'))).toBe(true);
+    expect(inert(element.querySelector('.search-card [aria-label="Refresh"]'))).toBe(true);
+    expect(inert(element.querySelector('.search-card [aria-label="Add feed"]'))).toBe(true);
+    expect(inert(element.querySelector('.search-card .collapse'))).toBe(false);
+  });
+
+  it('makes the drawer tools inert on a narrow layout, not its close button', () => {
+    const element = mount({ offline: true, narrow: true }).nativeElement as HTMLElement;
+    expect(inert(element.querySelector('.drawer-head [aria-label="Refresh"]'))).toBe(true);
+    expect(inert(element.querySelector('.drawer-head .close-drawer'))).toBe(false);
+  });
+
+  it('leaves everything usable online', () => {
+    const element = mount({ tagTree: [tagNodeFixture], untagged: [sub(4)] })
+      .nativeElement as HTMLElement;
+    expect(element.querySelector('nav.sidebar')!.classList).not.toContain('offline');
+    expect(element.querySelector('[inert]')).toBeNull();
   });
 });

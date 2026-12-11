@@ -6,6 +6,7 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { WIDGET_URL, fakeListenActions } from '../../../../testing/embed-media-testing';
 import { ListenActions } from '../player-bar/embed-listen';
 import { ArticlePlayerBars } from './article-player-bars';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const YOUTUBE_FRAME =
   '<iframe src="https://www.youtube-nocookie.com/embed/GhUuOxrCato?enablejsapi=1&origin=x"></iframe>';
@@ -50,7 +51,7 @@ describe('ArticlePlayerBars', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
-      providers: [provideAccountIdentity()],
+      providers: [...provideConnectivityForTest(), provideAccountIdentity()],
     });
   });
 

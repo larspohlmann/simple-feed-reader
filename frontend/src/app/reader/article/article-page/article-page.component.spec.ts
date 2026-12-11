@@ -18,6 +18,7 @@ import { ArticlePageComponent } from './article-page.component';
 import { scrollerOf, stubCssEscape } from '../../../../testing/scroll-testing';
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { noAutoplayRegion, provideArticlePage } from './provide-article-page';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 @Injectable()
 class StubPageSource extends StubArticlePageSource {
@@ -70,7 +71,12 @@ describe('ArticlePageComponent', () => {
     installMockResizeObserver();
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
-      providers: [provideAccountIdentity(), NO_EMBED_DETAILS, ...provideArticlePageStubs()],
+      providers: [
+        ...provideConnectivityForTest(),
+        provideAccountIdentity(),
+        NO_EMBED_DETAILS,
+        ...provideArticlePageStubs(),
+      ],
     });
   });
 

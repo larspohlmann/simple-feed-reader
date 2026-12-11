@@ -1,5 +1,6 @@
 @use '../../../theme/glass-rim';
 @use '../../../theme/icon-lead';
+@use '../../../theme/busy';
 @use 'sidebar-row' as row;
 @include row.card;
 @include row.row-parts;
@@ -418,4 +419,8 @@
 
 .organising .card.collections-card {
   padding: var(--card-pad-y) var(--sidebar-card-pad);
+}
+
+.offline [inert] {
+  opacity: busy.$dimmed-opacity;
 }

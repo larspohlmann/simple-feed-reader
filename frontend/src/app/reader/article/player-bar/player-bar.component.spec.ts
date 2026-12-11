@@ -5,12 +5,16 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { AudioPlayerService, AudioTrack } from '../../audio-player.service';
 import { EmbedListen } from './embed-listen';
 import { PlayerBarComponent } from './player-bar.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 function render(inputs: { cinemaBox?: HTMLElement | null; listen?: EmbedListen | null }) {
   const player = new StubAudioPlayer();
   TestBed.configureTestingModule({
     imports: [PlayerBarComponent, provideTranslocoTesting()],
-    providers: [{ provide: AudioPlayerService, useValue: player.asService() }],
+    providers: [
+      ...provideConnectivityForTest(),
+      { provide: AudioPlayerService, useValue: player.asService() },
+    ],
   });
   const fixture = TestBed.createComponent(PlayerBarComponent);
   fixture.componentRef.setInput('cinemaBox', inputs.cinemaBox ?? null);

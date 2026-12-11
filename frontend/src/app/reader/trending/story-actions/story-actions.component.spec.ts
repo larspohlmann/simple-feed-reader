@@ -8,6 +8,7 @@ import { TrendingApi } from '../trending-api';
 import { TrendingStoryDto } from '../trending.models';
 import { STORY_ACTIONS, StoryActions } from './story-actions';
 import { StoryActionsComponent } from './story-actions.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 describe('StoryActionsComponent (#2128)', () => {
   const follow = jest.fn();
@@ -18,7 +19,7 @@ describe('StoryActionsComponent (#2128)', () => {
   const mount = (story: TrendingStoryDto) => {
     TestBed.configureTestingModule({
       imports: [StoryActionsComponent, provideTranslocoTesting()],
-      providers: [{ provide: STORY_ACTIONS, useValue: provided }],
+      providers: [...provideConnectivityForTest(), { provide: STORY_ACTIONS, useValue: provided }],
     });
     const fixture = TestBed.createComponent(StoryActionsComponent);
     fixture.componentRef.setInput('story', story);
@@ -68,6 +69,7 @@ describe('StoryActionsComponent (#2128)', () => {
   it('unfollowing from the sidebar unfollows the card', () => {
     TestBed.configureTestingModule({
       providers: [
+        ...provideConnectivityForTest(),
         {
           provide: TrendingApi,
           useValue: {
@@ -119,6 +121,7 @@ describe('StoryActionsComponent (#2128)', () => {
 
   it('offers nothing on a card rendered outside the reader shell', () => {
     TestBed.configureTestingModule({
+      providers: provideConnectivityForTest(),
       imports: [StoryActionsComponent, provideTranslocoTesting()],
     });
     const fixture = TestBed.createComponent(StoryActionsComponent);

@@ -17,6 +17,7 @@ import {
   aMastodonAccount,
   provideSocialAccounts,
 } from '../../../../testing/social-accounts-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 @Component({
   imports: [ArticleContentComponent],
@@ -59,6 +60,7 @@ describe('ArticleContentComponent', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         provideAccountIdentity(),
         provideSocialAccounts([aMastodonAccount('https://home.example')]),
         { provide: ListAutoplayService, useValue: { enabled: signal(false) } },

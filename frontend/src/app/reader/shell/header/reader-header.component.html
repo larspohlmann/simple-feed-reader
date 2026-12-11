@@ -15,6 +15,9 @@
         />
         <span class="name">simple feed reader</span>
       </a>
+      @if (!screen.isNarrow()) {
+        <app-offline-pill />
+      }
       <button
         class="menu-btn"
         [attr.aria-label]="'reader.toggleSidebar' | transloco"
@@ -32,6 +35,7 @@
         >
           <app-icon name="search" size="md" />
         </button>
+        <app-offline-pill />
       }
     </div>
     <!-- A live run's progress, in the room this bar has and the phone bar does not.
@@ -135,7 +139,12 @@
 </header>
 
 @if (tags().length && !searchOpen()) {
-  <nav class="tagrow" [attr.aria-label]="'reader.tags' | transloco">
+  <nav
+    class="tagrow"
+    [class.offline]="connectivity.offline()"
+    [attr.inert]="connectivity.offline() ? '' : null"
+    [attr.aria-label]="'reader.tags' | transloco"
+  >
     <!-- Clears the tag filter — the row's counterpart to the sidebar's All Items
          entry, which is otherwise two taps away behind the drawer. Label only:
          no glyph competes with the tag pills' own icons. -->

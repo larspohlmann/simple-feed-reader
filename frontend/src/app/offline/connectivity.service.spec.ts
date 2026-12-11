@@ -7,6 +7,7 @@ import {
   OFFLINE_AFTER_MS,
   PROBE_EVERY_MS,
   PROBE_TIMEOUT_MS,
+  PROBE_WHILE_OFFLINE_MS,
 } from './connectivity.service';
 
 describe('ConnectivityService', () => {
@@ -124,6 +125,30 @@ describe('ConnectivityService', () => {
     service.noteFailure();
     stale.error(new ProgressEvent('error'));
     jest.advanceTimersByTime(PROBE_EVERY_MS);
+    expect(http.match('/api/health')).toHaveLength(1);
+  });
+
+  it('goes offline by hand at once and probes at the offline interval', () => {
+    service.goOffline();
+    expect(service.offline()).toBe(true);
+    expect(service.unreachable()).toBe(true);
+
+    jest.advanceTimersByTime(PROBE_EVERY_MS);
+    expect(http.match('/api/health')).toHaveLength(0);
+    jest.advanceTimersByTime(PROBE_WHILE_OFFLINE_MS - PROBE_EVERY_MS);
+    http.expectOne('/api/health').error(new ProgressEvent('error'));
+    expect(service.offline()).toBe(true);
+
+    jest.advanceTimersByTime(PROBE_WHILE_OFFLINE_MS);
+    http.expectOne('/api/health').flush({ status: 'ok' });
+    expect(service.offline()).toBe(false);
+    expect(service.unreachable()).toBe(false);
+  });
+
+  it('going offline by hand during a dropout keeps one probe at the offline interval', () => {
+    service.noteFailure();
+    service.goOffline();
+    jest.advanceTimersByTime(PROBE_WHILE_OFFLINE_MS);
     expect(http.match('/api/health')).toHaveLength(1);
   });
 });

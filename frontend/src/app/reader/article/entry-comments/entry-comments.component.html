@@ -18,6 +18,7 @@
         class="reload"
         [attr.aria-label]="'reader.comments.reload' | transloco"
         [title]="'reader.comments.reload' | transloco"
+        [disabled]="offline()"
         (click)="refresh()"
       >
         <app-icon name="refresh" size="sm" />
@@ -28,7 +29,7 @@
   @switch (s.status) {
     @case ('idle') {
       @if (entry().comments === 'manual') {
-        <button appListAction type="button" class="load" (click)="load()">
+        <button appListAction type="button" class="load" [disabled]="offline()" (click)="load()">
           <app-icon name="forum" size="sm" />
           <span class="txt">{{ 'reader.comments.load' | transloco }}</span>
         </button>
@@ -180,7 +181,7 @@
 </section>
 
 <ng-template #recovery>
-  <button type="button" class="retry note-link" (click)="reload()">
+  <button type="button" class="retry note-link" [disabled]="offline()" (click)="reload()">
     {{ 'reader.retry' | transloco }}
   </button>
   @if (entry().discussionUrl; as url) {

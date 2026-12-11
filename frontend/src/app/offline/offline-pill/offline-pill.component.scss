@@ -1,0 +1,16 @@
+@use '../../theme/glass-rim';
+
+:host {
+  display: inline-flex;
+}
+
+.pill {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+
+  @include glass-rim.ring(var(--border), control);
+}

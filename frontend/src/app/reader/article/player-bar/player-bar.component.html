@@ -3,6 +3,7 @@
     type="button"
     class="reader-listen__button"
     [title]="'reader.audioPlayer.listenEmbed' | transloco"
+    [disabled]="offline()"
     (click)="offer.listen()"
   >
     <app-icon name="play_circle" size="xs" />

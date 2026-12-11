@@ -13,6 +13,7 @@ import { SHARE_RECORDER } from '../share/share-recorder';
 import { ArticleSelection } from './article-selection.service';
 import { SelectedQuote } from './selected-quote';
 import { SelectionShareComponent } from './selection-share.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const QUOTE: SelectedQuote = { text: 'One two three', words: 3, anchorable: true };
 
@@ -87,6 +88,7 @@ describe('SelectionShareComponent', () => {
     TestBed.configureTestingModule({
       imports: [SelectionShareComponent, provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         { provide: ArticleSelection, useValue: selection },
         { provide: ArticlePostActions, useValue: postActions },
         { provide: SHARE_RECORDER, useValue: recorder },

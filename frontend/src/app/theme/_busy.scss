@@ -1,6 +1,8 @@
+$dimmed-opacity: 0.35;
+
 // A control whose state has not loaded yet (#2779): dimmed, and its glyphs let no click through to the card.
 @mixin dimmed($glyphs: '> *') {
-  opacity: 0.35;
+  opacity: $dimmed-opacity;
 
   #{$glyphs} {
     pointer-events: none;

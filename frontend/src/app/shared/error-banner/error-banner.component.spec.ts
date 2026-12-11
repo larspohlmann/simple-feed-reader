@@ -9,8 +9,10 @@ import { ErrorBannerComponent } from './error-banner.component';
       [message]="message()"
       [actionLabel]="actionLabel()"
       [dismissLabel]="dismissLabel()"
+      [secondaryActionLabel]="secondaryActionLabel()"
       (action)="onAction()"
       (dismiss)="onDismiss()"
+      (secondaryAction)="onSecondaryAction()"
     />
   `,
 })
@@ -18,7 +20,9 @@ class Host {
   readonly message = signal('Something went wrong');
   readonly actionLabel = signal<string | null>(null);
   readonly dismissLabel = signal<string | null>(null);
+  readonly secondaryActionLabel = signal<string | null>(null);
   readonly onAction = jest.fn();
+  readonly onSecondaryAction = jest.fn();
   readonly onDismiss = jest.fn();
 }
 
@@ -85,5 +89,27 @@ describe('ErrorBannerComponent', () => {
     (fixture.nativeElement.querySelector('.dismiss') as HTMLButtonElement).click();
     expect(fixture.componentInstance.onAction).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders no second action without its label', async () => {
+    const fixture = await mount();
+    fixture.componentInstance.actionLabel.set('Retry');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.secondary')).toBeNull();
+  });
+
+  it('renders the second action before the first and emits it', async () => {
+    const fixture = await mount();
+    fixture.componentInstance.actionLabel.set('Retry');
+    fixture.componentInstance.secondaryActionLabel.set('Switch to offline mode');
+    fixture.detectChanges();
+
+    const buttons = [...fixture.nativeElement.querySelectorAll('.controls button')].map((button) =>
+      (button as HTMLButtonElement).textContent?.trim(),
+    );
+    expect(buttons).toEqual(['Switch to offline mode', 'Retry']);
+    (fixture.nativeElement.querySelector('.secondary') as HTMLButtonElement).click();
+    expect(fixture.componentInstance.onSecondaryAction).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.onAction).not.toHaveBeenCalled();
   });
 });

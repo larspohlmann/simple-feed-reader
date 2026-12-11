@@ -12,6 +12,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { AudioPlayerService } from '../../audio-player.service';
 import { EmbedListen } from './embed-listen';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 
 const WIDENED = 'reader-cinema--on';
 
@@ -23,6 +24,7 @@ const WIDENED = 'reader-cinema--on';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlayerBarComponent {
+  protected readonly offline = inject(ConnectivityService).offline;
   readonly cinemaBox = input<HTMLElement | null>(null);
   readonly listen = input<EmbedListen | null>(null);
 

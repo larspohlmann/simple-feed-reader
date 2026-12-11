@@ -40,6 +40,7 @@ import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { isHttpUrl } from '../../../shared/url-host';
 import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.directive';
 import { LightboxPictureDirective } from '../../../shared/lightbox/lightbox-picture.directive';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 
 function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): boolean {
   if (left === null || right === null) return left === right;
@@ -74,6 +75,7 @@ function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): 
   styleUrl: './article-page.component.scss',
 })
 export class ArticlePageComponent {
+  protected readonly offline = inject(ConnectivityService).offline;
   readonly fullscreen = input(false);
   readonly backLabel = input.required<string>();
   readonly trailing = input<readonly TrailingPart[]>([]);

@@ -32,6 +32,7 @@ import { Problem } from '../../../core/problem';
 import { LayoutService } from '../../layout.service';
 import { ListFrameComponent } from '../list-frame/list-frame.component';
 import { observeSentinel } from '../paging';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 import { HandednessService } from '../../../core/preferences/handedness.service';
 import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
 import { withFoldedEntries } from './above-fold';
@@ -223,6 +224,9 @@ export class EntryListComponent {
   private readonly rows = viewChild<ElementRef<HTMLElement>>('rows');
   private readonly nearViewport = inject(NearViewportMedia);
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
+  private readonly connectivity = inject(ConnectivityService);
+  /** Offline, a list shows what it has: no Load more and no sentinel paging (#2830). */
+  protected readonly pagesOnline = computed(() => this.hasMore() && !this.connectivity.offline());
   private readonly frame = viewChild(ListFrameComponent);
   private readonly listHdr = computed(() => this.frame()?.header());
   private readonly header = viewChild(ListHeaderComponent);

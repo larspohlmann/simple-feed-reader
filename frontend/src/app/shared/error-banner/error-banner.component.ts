@@ -25,6 +25,11 @@ export class ErrorBannerComponent {
 
   readonly action = output<void>();
 
+  /** A second, optional action rendered before the first; `null` renders none. */
+  readonly secondaryActionLabel = input<string | null>(null);
+
+  readonly secondaryAction = output<void>();
+
   /** The dismiss control's accessible label; `null` renders no dismiss control,
    *  mirroring how `actionLabel` gates the action button. */
   readonly dismissLabel = input<string | null>(null);

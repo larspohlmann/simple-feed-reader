@@ -63,6 +63,7 @@ import {
 const memory = { save: jest.fn(), read: jest.fn().mockReturnValue(0) };
 // A stub for the two signals `catalogEmpty` reads, so the real CatalogAvailability (and AuthService) stay out of this unit test.
 const catalog = { knownEmpty: signal(false) };
+const connectivity = { offline: signal(false) };
 const subscriptionsStore = { resolved: signal(true), subscriptions: signal<SubscriptionDto[]>([]) };
 
 function subscribedTo(count: number): void {
@@ -98,6 +99,7 @@ function mount(
 ) {
   memory.save.mockClear();
   memory.read.mockClear().mockReturnValue(0);
+  connectivity.offline.set(false);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [EntryListComponent, provideTranslocoTesting()],
@@ -107,6 +109,7 @@ function mount(
       ...provideEntryActionsContext(),
       { provide: ListScrollMemory, useValue: memory },
       { provide: CatalogAvailability, useValue: catalog },
+      { provide: ConnectivityService, useValue: connectivity },
       { provide: SubscriptionsStore, useValue: subscriptionsStore },
       { provide: PREFERENCES_WRITER, useValue: { write: () => of(true) } },
       { provide: ScrollHosts, useClass: ElementBackedScrollHosts },
@@ -1322,6 +1325,38 @@ describe('EntryListComponent', () => {
     (element.querySelector('.load-more') as HTMLButtonElement).click();
     (element.querySelector('.mark-all') as HTMLButtonElement).click();
     expect([more, mar]).toEqual([1, 1]);
+  });
+
+  describe('offline (#2830)', () => {
+    const OFFLINE_COPY = "This list isn't available offline.";
+
+    it('hides Load more while offline and brings it back online', () => {
+      const fixture = mount({ hasMore: true });
+      const element = fixture.nativeElement as HTMLElement;
+      connectivity.offline.set(true);
+      fixture.detectChanges();
+      expect(element.querySelector('.load-more')).toBeNull();
+
+      connectivity.offline.set(false);
+      fixture.detectChanges();
+      expect(element.querySelector('.load-more')).not.toBeNull();
+    });
+
+    it('keeps loaded rows when the app goes offline', () => {
+      const fixture = mount({ items: [entry(1), entry(2)] });
+      connectivity.offline.set(true);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelectorAll('.row-slot')).toHaveLength(2);
+      expect(element.textContent).not.toContain(OFFLINE_COPY);
+    });
+
+    it('says the list is not available offline when no rows are loaded', () => {
+      const fixture = mount({ items: [] });
+      connectivity.offline.set(true);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(OFFLINE_COPY);
+    });
   });
 
   it('keeps the sentinel foot inside the scroll container', () => {

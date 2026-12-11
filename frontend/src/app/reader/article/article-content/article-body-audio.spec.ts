@@ -9,6 +9,7 @@ import { StubListenLauncher } from '../../../../testing/stub-listen-launcher';
 import { embedTrackOrigin } from '../../audio/embed-track';
 import { ArticleIslands } from './article-islands';
 import { ArticleBodyAudio } from './article-body-audio';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const ORIGIN = embedTrackOrigin(anEntry({ id: 7, title: 'The article' }));
 const CLIP =
@@ -22,7 +23,7 @@ describe('ArticleBodyAudio', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
-      providers: [provideAccountIdentity()],
+      providers: [...provideConnectivityForTest(), provideAccountIdentity()],
     });
     islands = injectIslands();
     player = new StubAudioPlayer();

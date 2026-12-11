@@ -52,6 +52,15 @@ export class ConnectivityService {
     this.offlineState.set(false);
   }
 
+  goOffline(): void {
+    this.clearTimers();
+    this.failing.set(true);
+    this.offlineState.set(true);
+    if (!this.probeInFlight) {
+      this.scheduleProbe();
+    }
+  }
+
   private clearTimers(): void {
     if (this.offlineTimer !== null) {
       clearTimeout(this.offlineTimer);

@@ -10,6 +10,7 @@
   cdkOverlayOrigin
   #origin="cdkOverlayOrigin"
   #button
+  [disabled]="offline()"
   (click)="press()"
 >
   <app-icon name="repeat" size="sm" [fill]="reposted()" />

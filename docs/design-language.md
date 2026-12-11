@@ -966,6 +966,8 @@ action, or neither for a plain inline failure message.
 | `message` | `string` (required) | — |
 | `actionLabel` | `string \| null` | `null` — omits the button |
 | `action` | `output<void>` | — |
+| `secondaryActionLabel` | `string \| null` | `null` — omits the second button, rendered before the first |
+| `secondaryAction` | `output<void>` | — |
 
 ```html
 @if (error()) {
@@ -1700,6 +1702,14 @@ know the shape of what is coming.
 `[appFlagToggleBusy]`, the label button `[appBusy]` (`BusyDirective`, which the
 toggle composes), the vote pill `[busy]`; the like reads its entry's `stateLoaded`.
 The dimming is the `busy.dimmed` mixin in `src/app/theme/_busy.scss`.
+
+**Offline** (#2830): what needs the server goes to the same `busy.$dimmed-opacity`. A
+`BusyDirective` button is `disabled` (not `aria-busy`); other network controls bind
+`[disabled]` to `ConnectivityService.offline()`; sidebar sections but Kept, and the
+mobile tag row, are `inert`. The header's `<app-offline-pill>` ("Offline") takes the
+settings "Experimental" badge's muted look (`--text-secondary`, `--fs-xs`,
+`--radius-pill`, a `--border` ring) in a `role="status"` host: after the name on a wide
+bar, after the search button on a narrow one.
 
 ---
 

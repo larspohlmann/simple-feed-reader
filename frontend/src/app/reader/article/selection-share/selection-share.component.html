@@ -1,4 +1,4 @@
-@if (url(); as link) {
+@if (!offline() && url(); as link) {
   @if (coarse()) {
     @if (barQuote(); as selected) {
       <app-selection-actions class="selection-bar" [url]="link" [title]="title()">
