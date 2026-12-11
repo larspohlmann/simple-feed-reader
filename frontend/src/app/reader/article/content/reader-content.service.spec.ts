@@ -43,6 +43,8 @@ describe('ReaderContentService', () => {
     });
   });
 
+  afterEach(() => jest.useRealTimers());
+
   describe('the offline library (#2830)', () => {
     const STORED = aReaderArticle({ url: 'https://x/stored' });
 
@@ -65,7 +67,6 @@ describe('ReaderContentService', () => {
       await jest.advanceTimersByTimeAsync(2_000);
       expect(apiGet).toHaveBeenCalledWith(1);
       await expect(loaded).resolves.toEqual(ARTICLE);
-      jest.useRealTimers();
     });
 
     it('prefers the stored article to the cache, online too', async () => {
@@ -130,7 +131,6 @@ describe('ReaderContentService', () => {
     // Well under the 30 s load timeout.
     await jest.advanceTimersByTimeAsync(5_000);
     await expect(loaded).resolves.toEqual(ARTICLE);
-    jest.useRealTimers();
   });
 
   it('gives up on a fetch that never answers', async () => {
@@ -141,7 +141,6 @@ describe('ReaderContentService', () => {
     const rejection = expect(loaded).rejects.toBeInstanceOf(TimeoutError);
     await jest.advanceTimersByTimeAsync(30_000);
     await rejection;
-    jest.useRealTimers();
   });
 
   it('fetches and caches on a miss', async () => {
