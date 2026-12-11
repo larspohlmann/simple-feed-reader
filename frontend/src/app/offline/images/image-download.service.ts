@@ -146,7 +146,7 @@ export class ImageDownload {
   }
 
   async evictOverCap(cap: number, pass: Pick<ImagePass, 'isInterrupted'>): Promise<void> {
-    if (!this.mayGoOn(pass)) return;
+    if (!this.mayGoOn(pass) || this.library.stats().imageBytes <= cap) return;
     const items = [...(await this.library.listItems())].sort(newestFirst);
     const summaries = await this.library.listImageSummaries();
     const dropped = oldestGroupsOverCap(items, summaries, cap);
@@ -179,7 +179,9 @@ function oldestGroupsOverCap(
     bytes += summary.size;
     const newestOwner = newestOwnerRank(summary, rankOf);
     if (newestOwner === null) continue;
-    groups.set(newestOwner, [...(groups.get(newestOwner) ?? []), summary]);
+    const group = groups.get(newestOwner) ?? [];
+    group.push(summary);
+    groups.set(newestOwner, group);
   }
   const dropped: string[] = [];
   for (const rank of [...groups.keys()].sort((left, right) => right - left)) {

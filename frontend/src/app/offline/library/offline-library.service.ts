@@ -24,6 +24,13 @@ interface RequestPlan<T> {
   fallback: T;
 }
 
+interface TransactionPlan<T> {
+  stores: StoreName | StoreName[];
+  work: (tx: IDBTransaction) => void;
+  outcome: () => T;
+  fallback: T;
+}
+
 const OWNER_KEY = 'owner';
 
 @Injectable({ providedIn: 'root' })
@@ -136,40 +143,36 @@ export class OfflineLibrary {
       size: image.bytes.byteLength,
       entryIds: [...entryIds],
     };
-    const database = await this.open();
-    if (!database) return;
-    try {
-      const tx = database.transaction(['images', 'imageSummaries'], 'readwrite');
-      tx.objectStore('images').put(image);
-      tx.objectStore('imageSummaries').put(summary);
-      if (!(await settled(tx, () => true, false))) return;
-    } catch {
-      return;
-    }
-    this.imageSummaries.update((summaries) => new Map(summaries).set(summary.url, summary));
+    const stored = await this.transact({
+      stores: ['images', 'imageSummaries'],
+      work: (tx) => {
+        tx.objectStore('images').put(image);
+        tx.objectStore('imageSummaries').put(summary);
+      },
+      outcome: () => true,
+      fallback: false,
+    });
+    if (stored) this.changeSummaries((summaries) => summaries.set(summary.url, summary));
   }
 
   async addImageOwner(url: string, entryId: number): Promise<void> {
-    const database = await this.open();
-    if (!database) return;
-    let owned: OfflineImageSummary | null = null;
-    try {
-      const tx = database.transaction('imageSummaries', 'readwrite');
-      const summaries = tx.objectStore('imageSummaries');
-      const read = summaries.get(url);
-      read.onsuccess = () => {
-        const summary = read.result as OfflineImageSummary | undefined;
-        if (!summary || summary.entryIds.includes(entryId)) return;
-        owned = { ...summary, entryIds: [...summary.entryIds, entryId] };
-        summaries.put(owned);
-      };
-      owned = await settled(tx, () => owned, null);
-    } catch {
-      return;
-    }
-    if (owned === null) return;
-    const summary = owned;
-    this.imageSummaries.update((summaries) => new Map(summaries).set(url, summary));
+    let written: OfflineImageSummary | null = null;
+    const owned = await this.transact({
+      stores: 'imageSummaries',
+      work: (tx) => {
+        const summaries = tx.objectStore('imageSummaries');
+        const read = summaries.get(url);
+        read.onsuccess = () => {
+          const summary = read.result as OfflineImageSummary | undefined;
+          if (!summary || summary.entryIds.includes(entryId)) return;
+          written = { ...summary, entryIds: [...summary.entryIds, entryId] };
+          summaries.put(written);
+        };
+      },
+      outcome: () => written,
+      fallback: null,
+    });
+    if (owned) this.changeSummaries((summaries) => summaries.set(url, owned));
   }
 
   async findImageSummary(url: string): Promise<OfflineImageSummary | null> {
@@ -203,9 +206,12 @@ export class OfflineLibrary {
         const summary = read.result as OfflineImageSummary | undefined;
         if (!summary) return;
         const owned = dropOwner(summary, entryId);
-        if (owned !== null) return void summaries.put(owned);
-        summaries.delete(url);
-        images.delete(url);
+        if (owned) {
+          summaries.put(owned);
+        } else {
+          summaries.delete(url);
+          images.delete(url);
+        }
       };
     }
     await whenTransactionEnds(tx);
@@ -214,37 +220,32 @@ export class OfflineLibrary {
       remaining.delete(entryId);
       return remaining;
     });
-    this.imageSummaries.update((summaries) => {
-      const remaining = new Map(summaries);
-      for (const [url, summary] of summaries) {
+    this.changeSummaries((remaining) => {
+      for (const [url, summary] of remaining) {
         if (!summary.entryIds.includes(entryId)) continue;
         const owned = dropOwner(summary, entryId);
         if (owned === null) remaining.delete(url);
         else remaining.set(url, owned);
       }
-      return remaining;
     });
   }
 
   async removeImages(urls: readonly string[]): Promise<void> {
     if (urls.length === 0) return;
-    const database = await this.open();
-    if (!database) return;
-    try {
-      const tx = database.transaction(['images', 'imageSummaries'], 'readwrite');
-      for (const url of urls) {
-        tx.objectStore('images').delete(url);
-        tx.objectStore('imageSummaries').delete(url);
-      }
-      if (!(await settled(tx, () => true, false))) return;
-    } catch {
-      return;
-    }
-    this.imageSummaries.update((summaries) => {
-      const remaining = new Map(summaries);
-      for (const url of urls) remaining.delete(url);
-      return remaining;
+    const removed = await this.transact({
+      stores: ['images', 'imageSummaries'],
+      work: (tx) => {
+        const images = tx.objectStore('images');
+        const summaries = tx.objectStore('imageSummaries');
+        for (const url of urls) {
+          images.delete(url);
+          summaries.delete(url);
+        }
+      },
+      outcome: () => true,
+      fallback: false,
     });
+    if (removed) this.changeSummaries((remaining) => urls.forEach((url) => remaining.delete(url)));
   }
 
   async wipe(): Promise<void> {
@@ -288,6 +289,27 @@ export class OfflineLibrary {
     } catch {
       return;
     }
+  }
+
+  private async transact<T>(plan: TransactionPlan<T>): Promise<T> {
+    const { stores, work, outcome, fallback } = plan;
+    const database = await this.open();
+    if (!database) return fallback;
+    try {
+      const tx = database.transaction(stores, 'readwrite');
+      work(tx);
+      return await settled(tx, outcome, fallback);
+    } catch {
+      return fallback;
+    }
+  }
+
+  private changeSummaries(mutate: (summaries: Map<string, OfflineImageSummary>) => void): void {
+    this.imageSummaries.update((summaries) => {
+      const changed = new Map(summaries);
+      mutate(changed);
+      return changed;
+    });
   }
 
   private request<T>(database: IDBDatabase, plan: RequestPlan<T>): Promise<T> {

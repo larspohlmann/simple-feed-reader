@@ -287,13 +287,13 @@ describe('ImageDownload', () => {
     it('when the switch turns off', async () => {
       await evictWhile(() => setting.setEnabled(false));
 
-      expect(library.imageUrls().size).toBe(3);
+      expect(library.imageUrls()).toEqual(new Set([url('first'), url('second'), url('third')]));
     });
 
     it('when another account signs in', async () => {
       await evictWhile(() => (interrupted = true));
 
-      expect(library.imageUrls().size).toBe(3);
+      expect(library.imageUrls()).toEqual(new Set([url('first'), url('second'), url('third')]));
     });
   });
 
