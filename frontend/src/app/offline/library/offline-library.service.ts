@@ -1,4 +1,4 @@
-import { Injectable, Signal, signal } from '@angular/core';
+import { Injectable, Signal, computed, signal } from '@angular/core';
 import {
   OfflineArticle,
   OfflineBody,
@@ -7,7 +7,7 @@ import {
   OfflineItem,
   OfflineStats,
 } from './offline-records';
-import { readIndexesDroppingOrphans } from './stored-indexes';
+import { dropOwner, readIndexesDroppingOrphans } from './stored-indexes';
 
 type StoreName = 'meta' | 'items' | 'bodies' | 'articles' | 'images';
 
@@ -24,25 +24,28 @@ interface RequestPlan<T> {
 }
 
 const OWNER_KEY = 'owner';
-const NO_STATS: OfflineStats = { items: 0, itemsWithImages: 0, imageBytes: 0 };
 
 @Injectable({ providedIn: 'root' })
 export class OfflineLibrary {
   private static readonly DB = 'sfr-offline';
   private static readonly VERSION = 1;
 
-  private readonly statsState = signal<OfflineStats>(NO_STATS);
-  private readonly imageUrlsState = signal<ReadonlySet<string>>(new Set());
+  private readonly itemIds = signal<ReadonlySet<number>>(new Set());
+  private readonly imageSummaries = signal<ReadonlyMap<string, OfflineImageSummary>>(new Map());
   private readonly readyState = signal(false);
-  readonly stats: Signal<OfflineStats> = this.statsState.asReadonly();
-  readonly imageUrls: Signal<ReadonlySet<string>> = this.imageUrlsState.asReadonly();
+  readonly stats: Signal<OfflineStats> = computed(() =>
+    countStats(this.itemIds(), this.imageSummaries()),
+  );
+  /** A new set re-runs every stored-image lookup on screen, so it goes out only when a url came or went. */
+  readonly imageUrls: Signal<ReadonlySet<string>> = computed(
+    () => new Set(this.imageSummaries().keys()),
+    { equal: hasSameMembers },
+  );
   /** True once the first load published what the device holds, or found no database to load. */
   readonly ready: Signal<boolean> = this.readyState.asReadonly();
 
   private db: Promise<IDBDatabase | null> | null = null;
   private claiming: { userId: number; done: Promise<void> } | null = null;
-  private itemIds = new Set<number>();
-  private imageSummaries = new Map<string, OfflineImageSummary>();
 
   async ensureOpen(): Promise<void> {
     await this.open();
@@ -85,7 +88,7 @@ export class OfflineLibrary {
 
   async isStored(entryId: number): Promise<boolean> {
     await this.open();
-    return this.itemIds.has(entryId);
+    return this.itemIds().has(entryId);
   }
 
   findItem(entryId: number): Promise<OfflineItem | null> {
@@ -94,8 +97,7 @@ export class OfflineLibrary {
 
   async putItem(item: OfflineItem): Promise<void> {
     await this.write('items', item);
-    this.itemIds.add(item.entryId);
-    this.publish();
+    this.itemIds.update((ids) => new Set(ids).add(item.entryId));
   }
 
   findBody(entryId: number): Promise<OfflineBody | null> {
@@ -120,35 +122,25 @@ export class OfflineLibrary {
 
   async putImage(image: OfflineImage): Promise<void> {
     await this.write('images', image);
-    this.imageSummaries.set(image.url, { size: image.size, entryIds: image.entryIds });
-    this.publish();
+    this.imageSummaries.update((summaries) =>
+      new Map(summaries).set(image.url, { size: image.size, entryIds: image.entryIds }),
+    );
   }
 
   async findImageSummary(url: string): Promise<OfflineImageSummary | null> {
     await this.open();
-    return this.imageSummaries.get(url) ?? null;
+    return this.imageSummaries().get(url) ?? null;
   }
 
   async listImageSummaries(): Promise<Map<string, OfflineImageSummary>> {
     await this.open();
-    return new Map(this.imageSummaries);
-  }
-
-  async listImageUrls(): Promise<string[]> {
-    const database = await this.open();
-    if (!database) return [];
-    return this.request<string[]>(database, {
-      name: 'images',
-      mode: 'readonly',
-      action: (store) => store.getAllKeys() as IDBRequest<string[]>,
-      fallback: [],
-    });
+    return new Map(this.imageSummaries());
   }
 
   async removeEntry(entryId: number): Promise<void> {
     const database = await this.open();
     if (!database) return;
-    const ownedUrls = [...this.imageSummaries]
+    const ownedUrls = [...this.imageSummaries()]
       .filter(([, summary]) => summary.entryIds.includes(entryId))
       .map(([url]) => url);
     await new Promise<void>((resolve) => {
@@ -162,29 +154,39 @@ export class OfflineLibrary {
         read.onsuccess = () => {
           const image = read.result as OfflineImage | undefined;
           if (!image) return;
-          const remaining = image.entryIds.filter((id) => id !== entryId);
-          if (remaining.length === 0) images.delete(url);
-          else images.put({ ...image, entryIds: remaining });
+          const owned = dropOwner(image, entryId);
+          if (owned === null) images.delete(url);
+          else images.put(owned);
         };
       }
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
       tx.onabort = () => resolve();
     });
-    this.itemIds.delete(entryId);
-    for (const [url, summary] of this.imageSummaries) {
-      if (!summary.entryIds.includes(entryId)) continue;
-      const remaining = summary.entryIds.filter((id) => id !== entryId);
-      if (remaining.length === 0) this.imageSummaries.delete(url);
-      else this.imageSummaries.set(url, { ...summary, entryIds: remaining });
-    }
-    this.publish();
+    this.itemIds.update((ids) => {
+      const remaining = new Set(ids);
+      remaining.delete(entryId);
+      return remaining;
+    });
+    this.imageSummaries.update((summaries) => {
+      const remaining = new Map(summaries);
+      for (const [url, summary] of summaries) {
+        if (!summary.entryIds.includes(entryId)) continue;
+        const owned = dropOwner(summary, entryId);
+        if (owned === null) remaining.delete(url);
+        else remaining.set(url, owned);
+      }
+      return remaining;
+    });
   }
 
   async removeImage(url: string): Promise<void> {
     await this.remove('images', url);
-    this.imageSummaries.delete(url);
-    this.publish();
+    this.imageSummaries.update((summaries) => {
+      const remaining = new Map(summaries);
+      remaining.delete(url);
+      return remaining;
+    });
   }
 
   async wipe(): Promise<void> {
@@ -198,9 +200,8 @@ export class OfflineLibrary {
       tx.onerror = () => resolve();
       tx.onabort = () => resolve();
     });
-    this.itemIds = new Set();
-    this.imageSummaries = new Map();
-    this.publish();
+    this.itemIds.set(new Set());
+    this.imageSummaries.set(new Map());
   }
 
   private async claimNow(userId: number): Promise<void> {
@@ -208,29 +209,6 @@ export class OfflineLibrary {
     if (owner === userId) return;
     await this.wipe();
     await this.write('meta', { key: OWNER_KEY, userId } satisfies OwnerRecord);
-  }
-
-  private publish(): void {
-    const counted = new Set<number>();
-    let imageBytes = 0;
-    for (const summary of this.imageSummaries.values()) {
-      imageBytes += summary.size;
-      for (const entryId of summary.entryIds) counted.add(entryId);
-    }
-    let itemsWithImages = 0;
-    for (const entryId of this.itemIds) if (counted.has(entryId)) itemsWithImages++;
-    this.statsState.set({ items: this.itemIds.size, itemsWithImages, imageBytes });
-    if (!this.isPublishedUrlSet(this.imageSummaries)) {
-      this.imageUrlsState.set(new Set(this.imageSummaries.keys()));
-    }
-  }
-
-  /** A new set re-runs every stored-image lookup on screen, so it goes out only when a url came or went. */
-  private isPublishedUrlSet(summaries: ReadonlyMap<string, OfflineImageSummary>): boolean {
-    const published = this.imageUrlsState();
-    return (
-      published.size === summaries.size && [...summaries.keys()].every((url) => published.has(url))
-    );
   }
 
   private async read<T>(name: StoreName, key: IDBValidKey): Promise<T | null> {
@@ -317,8 +295,26 @@ export class OfflineLibrary {
 
   private async load(database: IDBDatabase): Promise<void> {
     const indexes = await readIndexesDroppingOrphans(database);
-    this.itemIds = indexes.itemIds;
-    this.imageSummaries = indexes.imageSummaries;
-    this.publish();
+    this.itemIds.set(indexes.itemIds);
+    this.imageSummaries.set(indexes.imageSummaries);
   }
+}
+
+function countStats(
+  itemIds: ReadonlySet<number>,
+  imageSummaries: ReadonlyMap<string, OfflineImageSummary>,
+): OfflineStats {
+  const counted = new Set<number>();
+  let imageBytes = 0;
+  for (const summary of imageSummaries.values()) {
+    imageBytes += summary.size;
+    for (const entryId of summary.entryIds) counted.add(entryId);
+  }
+  let itemsWithImages = 0;
+  for (const entryId of itemIds) if (counted.has(entryId)) itemsWithImages++;
+  return { items: itemIds.size, itemsWithImages, imageBytes };
+}
+
+function hasSameMembers(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  return left.size === right.size && [...left].every((url) => right.has(url));
 }

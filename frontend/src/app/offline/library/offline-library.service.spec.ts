@@ -79,7 +79,7 @@ describe('OfflineLibrary', () => {
     const stored = await library.findImage('https://a.test/1.png');
     expect(stored?.bytes.byteLength).toBe(8);
     expect(stored?.type).toBe('image/png');
-    expect(await library.listImageUrls()).toEqual(['https://a.test/1.png']);
+    expect([...library.imageUrls()]).toEqual(['https://a.test/1.png']);
     expect(await library.findImage('https://a.test/none.png')).toBeNull();
   });
 
@@ -146,7 +146,7 @@ describe('OfflineLibrary', () => {
     await library.wipe();
     expect(await library.findOwner()).toBeNull();
     expect(await library.listItems()).toEqual([]);
-    expect(await library.listImageUrls()).toEqual([]);
+    expect(library.imageUrls().size).toBe(0);
     expect(library.stats()).toEqual({ items: 0, itemsWithImages: 0, imageBytes: 0 });
   });
 
@@ -324,7 +324,7 @@ describe('OfflineLibrary', () => {
       await library.ensureOpen();
 
       expect(await library.findImage('https://a.test/orphan.png')).toBeNull();
-      expect(await library.listImageUrls()).toEqual([
+      expect([...library.imageUrls()]).toEqual([
         'https://a.test/own.png',
         'https://a.test/shared.png',
       ]);

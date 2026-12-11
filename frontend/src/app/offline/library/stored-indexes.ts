@@ -1,5 +1,11 @@
 import { OfflineImage, OfflineImageSummary } from './offline-records';
 
+/** Null once the entry was the image's last owner. */
+export function dropOwner<T extends { entryIds: number[] }>(owned: T, entryId: number): T | null {
+  const entryIds = owned.entryIds.filter((ownerId) => ownerId !== entryId);
+  return entryIds.length === 0 ? null : { ...owned, entryIds };
+}
+
 export interface StoredIndexes {
   itemIds: Set<number>;
   imageSummaries: Map<string, OfflineImageSummary>;
