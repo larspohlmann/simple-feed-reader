@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, NgZone, Provider, TemplateRef, ViewChild, inject, signal } from '@angular/core';
-import { ConnectivityService } from '../../../offline/connectivity.service';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -109,7 +109,7 @@ function mount(
       ...provideEntryActionsContext(),
       { provide: ListScrollMemory, useValue: memory },
       { provide: CatalogAvailability, useValue: catalog },
-      { provide: ConnectivityService, useValue: connectivity },
+      ...provideConnectivityForTest(connectivity.offline),
       { provide: SubscriptionsStore, useValue: subscriptionsStore },
       { provide: PREFERENCES_WRITER, useValue: { write: () => of(true) } },
       { provide: ScrollHosts, useClass: ElementBackedScrollHosts },
@@ -466,7 +466,7 @@ describe('EntryListComponent', () => {
           { provide: TrendingApi, useValue: {} },
           { provide: SocialPostApi, useValue: {} },
           { provide: FollowedStoriesStore, useValue: { markOpened: jest.fn() } },
-          { provide: ConnectivityService, useValue: { offline: signal(false) } },
+          ...provideConnectivityForTest(),
           { provide: ListContext, useFactory: () => new TestListContext(inject(EntriesStore)) },
           FollowedStoryVisit,
         ]);
