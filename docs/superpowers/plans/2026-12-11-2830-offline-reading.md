@@ -259,6 +259,28 @@ Uses `stubAuthToken`, `stubOneFeedReader`, `entryWire`, `entryDetailJson`, `stub
 - [ ] **Step 2: Run** `cd frontend && npx playwright test e2e/offline-reading.spec.ts` (Docker stack up) — Expected: PASS (it exercises Tasks 1–8 already built).
 - [ ] **Step 3: Commit** `test(#2830): read kept articles offline, end to end`
 
+### Task 11: Homepage section and feature list
+
+**Files:**
+- Modify: `frontend/scripts/screenshots/shots.mjs` (a new group `offline`), `frontend/scripts/screenshots/README.md` (one line on running it), `docs/homepage/index.html` (a new `<section id="offline">` right after `<section id="mobile">`, same `split` layout and `shot phone digest-phone` markup as `#digest`), `docs/features.md` (a bullet under `## Reading`)
+- Create: `docs/screenshots/mobile-offline-light.webp`
+
+Requested by Lars on 2026-12-11. The homepage is public and deploys on its own when `develop` changes, so the copy describes only what Tasks 1–10 built.
+
+Screenshot (per the screenshot recipe: demo account from `frontend/.env.screenshots`, phone 390×760 at 2x, `isMobile`, `hasTouch`, phone frame from `frame.mjs`, `cwebp -q 90`, light theme, mouse parked at 0,0): keep two or three demo articles if the demo has none kept (and unkeep exactly those afterwards, leaving the account as found), let the sync store them with images on (`sfr.user.<id>.offlineImages = 'on'`), then `context.setOffline(true)` and wait until the pill shows (`page.clock` may fast-forward the minute). Shot: the Kept list on the phone with the **Offline** pill after the search icon.
+
+Section copy (en only, as the rest of the page):
+- eyebrow `Offline`
+- `<h2>Kept articles, without a connection.</h2>`
+- `<p class="muted">Everything on the Kept list is saved on the device, its full text always and its images when you turn that on in the settings, so it stays readable on a flight or in a tunnel. The app starts without a connection, says when it is offline and greys out what needs one; a short dropout changes nothing. Installed to the home screen, the saved articles stay on an iPhone.</p>`
+- image alt `The Kept list on a phone with no connection, showing the Offline badge`
+
+`docs/features.md` bullet: `- Offline reading of the Kept list: full text, and images on request, saved on the device; the app starts and reads with no connection.`
+
+- [ ] **Step 1: Add the `offline` group to `shots.mjs`** and run it: `cd frontend && node --env-file=.env.screenshots scripts/screenshots/shots.mjs offline` — Expected: `docs/screenshots/mobile-offline-light.webp` written; view it and check the pill and the list are visible.
+- [ ] **Step 2: Add the section and the bullet**, then open `docs/homepage/index.html` from the checkout in the browser at 1440 and 390 wide — Expected: the section renders like `#digest`, with the screenshot.
+- [ ] **Step 3: Commit** `docs(#2830): an offline reading section on the homepage`
+
 ---
 
 Before the PR (once, per CLAUDE.md "Gate cadence"; frontend-only branch, so the backend gates are skipped): `/simplify`, then `docker compose exec -T frontend npm run check`, `npm run build`, the Playwright spec above, and a live check on the iPhone of the Strato deploy only after Lars asks for a tag.
