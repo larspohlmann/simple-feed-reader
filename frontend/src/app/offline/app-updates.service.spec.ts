@@ -1,9 +1,11 @@
+import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { SwUpdate, UnrecoverableStateEvent, VersionEvent } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
 import { AppUpdates } from './app-updates.service';
+import { ConnectivityService } from './connectivity.service';
 
 describe('AppUpdates', () => {
   let versionUpdates: Subject<VersionEvent>;
@@ -11,6 +13,7 @@ describe('AppUpdates', () => {
   let activateUpdate: jest.Mock<Promise<boolean>, []>;
   let reloadPage: jest.Mock<void, []>;
   let router: Router;
+  let unreachable: WritableSignal<boolean>;
 
   const versionReady: VersionEvent = {
     type: 'VERSION_READY',
@@ -32,6 +35,7 @@ describe('AppUpdates', () => {
           useValue: { isEnabled, versionUpdates, unrecoverable, activateUpdate },
         },
         { provide: PAGE_RELOAD, useValue: reloadPage },
+        { provide: ConnectivityService, useValue: { unreachable } },
       ],
     });
     router = TestBed.inject(Router);
@@ -43,7 +47,29 @@ describe('AppUpdates', () => {
     unrecoverable = new Subject<UnrecoverableStateEvent>();
     activateUpdate = jest.fn(() => Promise.resolve(true));
     reloadPage = jest.fn();
+    unreachable = signal(false);
     setVisibility('visible');
+  });
+
+  it('waits while the server is unreachable, then reloads at the next quiet moment', async () => {
+    startWith(true);
+    await router.navigateByUrl('/?view=kept');
+    versionUpdates.next(versionReady);
+    unreachable.set(true);
+    setVisibility('hidden');
+    setVisibility('visible');
+    await router.navigateByUrl('/?view=all');
+    await Promise.resolve();
+
+    expect(activateUpdate).not.toHaveBeenCalled();
+    expect(reloadPage).not.toHaveBeenCalled();
+
+    unreachable.set(false);
+    setVisibility('hidden');
+    setVisibility('visible');
+    await Promise.resolve();
+
+    expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 
   it('a version ready while an article is open does not reload', async () => {

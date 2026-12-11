@@ -17,6 +17,7 @@ import {
 } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
 import { isTabHidden } from '../core/tab-visibility';
+import { ConnectivityService } from './connectivity.service';
 
 /** Moves the app onto a new build the service worker has ready, never mid-article. */
 @Injectable({ providedIn: 'root' })
@@ -25,6 +26,7 @@ export class AppUpdates {
   private readonly router = inject(Router);
   private readonly reloadPage = inject(PAGE_RELOAD);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly connectivity = inject(ConnectivityService);
 
   start(): void {
     if (!this.swUpdate.isEnabled) return;
@@ -52,7 +54,7 @@ export class AppUpdates {
       filter((event) => event instanceof NavigationEnd),
       filter((event) => !this.isArticleOpen(event.urlAfterRedirects)),
     );
-    return merge(tabShown, listReached);
+    return merge(tabShown, listReached).pipe(filter(() => !this.connectivity.unreachable()));
   }
 
   private isArticleOpen(url: string): boolean {
