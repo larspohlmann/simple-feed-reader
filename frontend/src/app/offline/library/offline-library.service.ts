@@ -7,6 +7,7 @@ import {
   OfflineItem,
   OfflineStats,
 } from './offline-records';
+import { readIndexesDroppingOrphans } from './stored-indexes';
 
 type StoreName = 'meta' | 'items' | 'bodies' | 'articles' | 'images';
 
@@ -20,11 +21,6 @@ interface RequestPlan<T> {
   mode: IDBTransactionMode;
   action: (store: IDBObjectStore) => IDBRequest;
   fallback: T;
-}
-
-interface StoredIndexes {
-  itemIds: Set<number>;
-  imageSummaries: Map<string, OfflineImageSummary>;
 }
 
 const OWNER_KEY = 'owner';
@@ -59,16 +55,15 @@ export class OfflineLibrary {
 
   /** Concurrent claims for one account share one, so a second wipe never lands after the first claim wrote. */
   claimFor(userId: number): Promise<void> {
-    if (this.claiming?.userId !== userId) {
-      const after = this.claiming?.done ?? Promise.resolve();
-      const done = after.then(() => this.claimNow(userId));
-      const claim = { userId, done };
-      this.claiming = claim;
-      void done.finally(() => {
-        if (this.claiming === claim) this.claiming = null;
+    if (this.claiming?.userId === userId) return this.claiming.done;
+    const previous = this.claiming?.done ?? Promise.resolve();
+    const done: Promise<void> = previous
+      .then(() => this.claimNow(userId))
+      .finally(() => {
+        if (this.claiming?.done === done) this.claiming = null;
       });
-    }
-    return this.claiming.done;
+    this.claiming = { userId, done };
+    return done;
   }
 
   /** Picks up what another tab stored since this one loaded. */
@@ -321,37 +316,9 @@ export class OfflineLibrary {
   }
 
   private async load(database: IDBDatabase): Promise<void> {
-    const indexes = await this.readIndexesDroppingOrphans(database);
+    const indexes = await readIndexesDroppingOrphans(database);
     this.itemIds = indexes.itemIds;
     this.imageSummaries = indexes.imageSummaries;
     this.publish();
-  }
-
-  /** One transaction, so no other tab can store an item between reading the items and dropping its images. */
-  private readIndexesDroppingOrphans(database: IDBDatabase): Promise<StoredIndexes> {
-    return new Promise((resolve) => {
-      const indexes: StoredIndexes = { itemIds: new Set(), imageSummaries: new Map() };
-      try {
-        const tx = database.transaction(['items', 'images'], 'readwrite');
-        const keys = tx.objectStore('items').getAllKeys() as IDBRequest<number[]>;
-        keys.onsuccess = () => (indexes.itemIds = new Set(keys.result));
-        tx.objectStore('images').openCursor().onsuccess = (event) => {
-          const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
-          if (!cursor) return;
-          const image = cursor.value as OfflineImage;
-          if (image.entryIds.some((entryId) => indexes.itemIds.has(entryId))) {
-            indexes.imageSummaries.set(image.url, { size: image.size, entryIds: image.entryIds });
-          } else {
-            cursor.delete();
-          }
-          cursor.continue();
-        };
-        tx.oncomplete = () => resolve(indexes);
-        tx.onerror = () => resolve(indexes);
-        tx.onabort = () => resolve(indexes);
-      } catch {
-        resolve(indexes);
-      }
-    });
   }
 }
