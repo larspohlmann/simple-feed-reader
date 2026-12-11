@@ -18,6 +18,7 @@ import { provideHeldPageDialogs } from './shared/page-hold/page-hold-scroll-stra
 import { API_BASE_URL } from './core/api';
 import { connectivityInterceptor } from './offline/connectivity.interceptor';
 import { AppUpdates } from './offline/app-updates.service';
+import { startConnectivitySettings } from './offline/connectivity-settings';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { readerOutputVersionInterceptor } from './core/http/reader-output-version';
 import { transientGatewayRetryInterceptor } from './core/http/retry-transient-gateway-errors';
@@ -107,6 +108,7 @@ export const appConfig: ApplicationConfig = {
     // Must run in an injection context, and only once the router exists.
     provideAppInitializer(() => startNavigationWatchdog()),
     provideAppInitializer(() => startTruncatedTextTitles()),
+    provideAppInitializer(() => startConnectivitySettings()),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',

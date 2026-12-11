@@ -1,7 +1,8 @@
 import { HttpBackend, HttpEventType, HttpRequest } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, inject, signal } from '@angular/core';
-import { filter, timeout } from 'rxjs';
+import { Observable, catchError, filter, firstValueFrom, map, of, timeout } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
+import { OfflineMode } from './offline-settings.service';
 
 export const OFFLINE_AFTER_MS = 60_000;
 export const PROBE_EVERY_MS = 5_000;
@@ -15,12 +16,15 @@ export class ConnectivityService {
   private readonly probeUrl = `${inject(API_BASE_URL)}/api/health`;
   private readonly failing = signal(false);
   private readonly offlineState = signal(false);
+  private readonly modeState = signal<OfflineMode>('automatic');
+  private offlineAfterMs = OFFLINE_AFTER_MS;
   private offlineTimer: ReturnType<typeof setTimeout> | null = null;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private probeInFlight = false;
 
   readonly offline: Signal<boolean> = this.offlineState.asReadonly();
   readonly unreachable: Signal<boolean> = this.failing.asReadonly();
+  readonly mode: Signal<OfflineMode> = this.modeState.asReadonly();
 
   constructor() {
     const onOffline = (): void => this.noteFailure();
@@ -38,26 +42,75 @@ export class ConnectivityService {
     });
   }
 
-  noteFailure(): void {
-    if (this.failing()) {
+  applySettings(mode: OfflineMode, offlineAfterMs: number): void {
+    this.offlineAfterMs = offlineAfterMs;
+    if (mode === this.modeState()) {
       return;
     }
-    this.failing.set(true);
-    this.offlineTimer = setTimeout(() => this.offlineState.set(true), OFFLINE_AFTER_MS);
-    this.scheduleProbe();
+    this.modeState.set(mode);
+    switch (mode) {
+      case 'on':
+        this.forceOffline();
+        return;
+      case 'off':
+        this.leaveOfflineForGood();
+        return;
+      case 'automatic':
+        this.goOnline();
+        this.recheck();
+    }
   }
 
-  noteSuccess(): void {
+  checkNow(): Promise<boolean> {
+    return firstValueFrom(this.fetchReachable());
+  }
+
+  goOnline(): void {
     this.clearTimers();
     this.failing.set(false);
     this.offlineState.set(false);
   }
 
+  noteFailure(): void {
+    if (this.failing() || this.modeState() === 'on') {
+      return;
+    }
+    this.failing.set(true);
+    if (this.modeState() === 'automatic') {
+      this.offlineTimer = setTimeout(() => this.offlineState.set(true), this.offlineAfterMs);
+    }
+    this.scheduleProbe();
+  }
+
+  noteSuccess(): void {
+    if (this.modeState() === 'on') {
+      return;
+    }
+    this.goOnline();
+  }
+
   goOffline(): void {
+    if (this.modeState() !== 'automatic') {
+      return;
+    }
     this.clearTimers();
     this.failing.set(true);
     this.offlineState.set(true);
     if (!this.probeInFlight) {
+      this.scheduleProbe();
+    }
+  }
+
+  private forceOffline(): void {
+    this.clearTimers();
+    this.failing.set(true);
+    this.offlineState.set(true);
+  }
+
+  private leaveOfflineForGood(): void {
+    this.clearOfflineTimer();
+    this.offlineState.set(false);
+    if (this.failing() && !this.probeInFlight) {
       this.scheduleProbe();
     }
   }
@@ -86,25 +139,35 @@ export class ConnectivityService {
   }
 
   private probeNow(): void {
-    if (this.probeInFlight) {
+    this.startProbe((reachable) => this.finishProbe(reachable));
+  }
+
+  private recheck(): void {
+    this.startProbe((reachable) => (reachable ? this.noteSuccess() : this.noteFailure()));
+  }
+
+  private startProbe(finish: (reachable: boolean) => void): void {
+    if (this.probeInFlight || this.modeState() === 'on') {
       return;
     }
     this.clearProbeTimer();
     this.probeInFlight = true;
-    this.backend
-      .handle(new HttpRequest('GET', this.probeUrl))
-      .pipe(
-        filter((event) => event.type === HttpEventType.Response),
-        timeout(PROBE_TIMEOUT_MS),
-      )
-      .subscribe({
-        next: () => this.finishProbe(true),
-        error: (error: { status?: number }) => this.finishProbe((error.status ?? 0) > 0),
-      });
+    this.fetchReachable().subscribe((reachable) => {
+      this.probeInFlight = false;
+      finish(reachable);
+    });
+  }
+
+  private fetchReachable(): Observable<boolean> {
+    return this.backend.handle(new HttpRequest('GET', this.probeUrl)).pipe(
+      filter((event) => event.type === HttpEventType.Response),
+      timeout(PROBE_TIMEOUT_MS),
+      map(() => true),
+      catchError((error: { status?: number }) => of((error.status ?? 0) > 0)),
+    );
   }
 
   private finishProbe(reachable: boolean): void {
-    this.probeInFlight = false;
     if (reachable) {
       this.noteSuccess();
       return;
