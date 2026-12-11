@@ -7,6 +7,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
 import { StateSaveOutcome } from '../state/entries.store';
 import { EntryRowCache, StateActOutcome } from '../state/entry-row-cache';
+import { EntrySocialActs } from '../state/entry-social-acts';
 import { buildLikePatch, buildVotePatch, localStatePatch } from '../state/optimistic-patches';
 import { RowPatch } from '../state/in-flight-patches';
 import { SubscriptionsStore } from '../state/subscriptions.store';
@@ -37,6 +38,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly route = inject(ActivatedRoute);
   private readonly list = injectListOnScreen();
   private readonly rows = inject(EntryRowCache);
+  private readonly socialActs = inject(EntrySocialActs);
   private readonly api = inject(ReaderApi);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
@@ -70,7 +72,7 @@ export class EntryStateActions implements EntryActionHandler {
       if (this.openVotableId() === null) return;
       untracked(() => {
         const entry = this.routeState.openEntry();
-        if (entry !== null) this.rows.refreshVote(entry);
+        if (entry !== null) this.socialActs.refreshVote(entry);
       });
     });
     inject(RemovedPosts)
@@ -89,11 +91,11 @@ export class EntryStateActions implements EntryActionHandler {
   like(entry: EntryDto): Observable<void> {
     const isLiked = !isEntryLiked(entry);
     const move = this.buildMarkMove(entry, buildLikePatch(entry, isLiked), this.toastFailure);
-    return this.rows.setLiked(entry, isLiked, move);
+    return this.socialActs.setLiked(entry, isLiked, move);
   }
 
   vote(entry: EntryDto, to: VoteValue): Observable<void> {
-    return this.rows.setVote(
+    return this.socialActs.setVote(
       entry,
       to,
       this.buildMarkMove(entry, buildVotePatch(to), this.toastFailure),

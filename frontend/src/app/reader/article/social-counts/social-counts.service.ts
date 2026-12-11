@@ -15,7 +15,7 @@ import {
 import { EntryDto } from '../../models';
 import { SocialPostApi } from '../../social-post-api';
 import { ItemRef, buildItemKey } from '../../state/item-key';
-import { EntryRowCache } from '../../state/entry-row-cache';
+import { EntrySocialActs } from '../../state/entry-social-acts';
 import { RemovedPosts } from '../../removed-posts.service';
 import { NetworkShares } from '../share/network-shares.service';
 
@@ -44,7 +44,7 @@ export type SocialCountsState =
 @Injectable({ providedIn: 'root' })
 export class SocialCountsService {
   private readonly api = inject(SocialPostApi);
-  private readonly rows = inject(EntryRowCache);
+  private readonly socialActs = inject(EntrySocialActs);
   private readonly removedPosts = inject(RemovedPosts);
   private readonly shares = inject(NetworkShares);
   private readonly states = new Map<string, WritableSignal<SocialCountsState>>();
@@ -128,8 +128,8 @@ export class SocialCountsService {
       next: ([counts, viewer]) => {
         if (generation !== this.generation) return;
         if (viewer !== null)
-          this.rows.adoptLike(entry.id, { from: likedBefore, to: viewer.isLiked });
-        if (viewer?.homeUrl) this.rows.adoptPostHomeUrl(entry.id, viewer.homeUrl);
+          this.socialActs.adoptLike(entry.id, { from: likedBefore, to: viewer.isLiked });
+        if (viewer?.homeUrl) this.socialActs.adoptPostHomeUrl(entry.id, viewer.homeUrl);
         state.set(loadedState(counts, viewer, likedBefore));
       },
       error: (error: unknown) => {

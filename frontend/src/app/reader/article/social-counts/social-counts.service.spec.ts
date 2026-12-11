@@ -4,7 +4,7 @@ import { TokenStore } from '../../../core/auth/token.store';
 import { SocialCountsDto, SocialViewerDto } from '../../entry-social';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SocialPostApi } from '../../social-post-api';
-import { EntryRowCache } from '../../state/entry-row-cache';
+import { EntrySocialActs } from '../../state/entry-social-acts';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { anEntry } from '../../../../testing/entry-testing';
 import { SocialCountsService } from './social-counts.service';
@@ -18,7 +18,7 @@ describe('SocialCountsService', () => {
     repost: jest.Mock;
     unrepost: jest.Mock;
   };
-  let rows: { adoptLike: jest.Mock; adoptPostHomeUrl: jest.Mock };
+  let socialActs: { adoptLike: jest.Mock; adoptPostHomeUrl: jest.Mock };
   let toast: { showProblem: jest.Mock };
   let shares: { reflect: jest.Mock };
   let tokens: TokenStore;
@@ -51,13 +51,13 @@ describe('SocialCountsService', () => {
       repost: jest.fn(() => of({ isReposted: true })),
       unrepost: jest.fn(() => of({ isReposted: false })),
     };
-    rows = { adoptLike: jest.fn(), adoptPostHomeUrl: jest.fn() };
+    socialActs = { adoptLike: jest.fn(), adoptPostHomeUrl: jest.fn() };
     toast = { showProblem: jest.fn() };
     shares = { reflect: jest.fn() };
     TestBed.configureTestingModule({
       providers: [
         { provide: SocialPostApi, useValue: api },
-        { provide: EntryRowCache, useValue: rows },
+        { provide: EntrySocialActs, useValue: socialActs },
         { provide: ToastService, useValue: toast },
         { provide: NetworkShares, useValue: shares },
       ],
@@ -118,7 +118,7 @@ describe('SocialCountsService', () => {
     service.load(post(1, false));
 
     expect(api.viewer).toHaveBeenCalledWith(1);
-    expect(rows.adoptLike).toHaveBeenCalledWith(1, { from: false, to: true });
+    expect(socialActs.adoptLike).toHaveBeenCalledWith(1, { from: false, to: true });
     expect(service.state(buildItemRef(1))()).toMatchObject({
       status: 'ok',
       counts,
@@ -131,13 +131,13 @@ describe('SocialCountsService', () => {
 
     service.load(post(1));
 
-    expect(rows.adoptPostHomeUrl).toHaveBeenCalledWith(1, 'https://m.home/@a/9');
+    expect(socialActs.adoptPostHomeUrl).toHaveBeenCalledWith(1, 'https://m.home/@a/9');
   });
 
   it('keeps no post address the viewer does not name', () => {
     service.load(post(1));
 
-    expect(rows.adoptPostHomeUrl).not.toHaveBeenCalled();
+    expect(socialActs.adoptPostHomeUrl).not.toHaveBeenCalled();
   });
 
   it('counts from the entry when the like state cannot be had', () => {
@@ -145,7 +145,7 @@ describe('SocialCountsService', () => {
 
     service.load(post(1, true));
 
-    expect(rows.adoptLike).not.toHaveBeenCalled();
+    expect(socialActs.adoptLike).not.toHaveBeenCalled();
     expect(service.state(buildItemRef(1))()).toMatchObject({
       status: 'ok',
       likedAtLoad: true,
@@ -191,7 +191,7 @@ describe('SocialCountsService', () => {
     late.next(viewer({ isLiked: true }));
     late.complete();
 
-    expect(rows.adoptLike).not.toHaveBeenCalled();
+    expect(socialActs.adoptLike).not.toHaveBeenCalled();
   });
 
   it('keeps the repost the network reports and whether it allows one', () => {

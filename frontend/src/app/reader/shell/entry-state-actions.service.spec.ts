@@ -14,6 +14,7 @@ import { EntryStateActions } from './entry-state-actions.service';
 import { EntriesStore, StateSaveOutcome } from '../state/entries.store';
 import { ListContext } from '../state/list-context';
 import { EntryRowCache, ActOutcome } from '../state/entry-row-cache';
+import { EntrySocialActs } from '../state/entry-social-acts';
 import { ReaderApi } from '../reader-api';
 import { SocialPostApi } from '../social-post-api';
 import { Selection } from '../query/query';
@@ -44,6 +45,7 @@ interface Collaborators {
   savedSearches?: object;
   toast?: object;
   rows?: object;
+  socialActs?: object;
   labels?: object;
   api?: object;
 }
@@ -60,6 +62,7 @@ function createActions(collaborators: Collaborators): EntryStateActions {
     providers: [
       EntryStateActions,
       { provide: EntryRowCache, useValue: collaborators.rows ?? {} },
+      { provide: EntrySocialActs, useValue: collaborators.socialActs ?? {} },
       { provide: ReaderApi, useValue: collaborators.api ?? {} },
       { provide: LabelsStore, useValue: collaborators.labels ?? { reload: jest.fn() } },
       provideRouter([]),
@@ -102,7 +105,8 @@ describe('EntryStateActions liking (#1600)', () => {
         EntryStateActions,
         provideRouter([]),
         ...provideRouteListForTest({}, selection),
-        { provide: EntryRowCache, useValue: { setLiked } },
+        { provide: EntryRowCache, useValue: {} },
+        { provide: EntrySocialActs, useValue: { setLiked } },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
@@ -211,6 +215,7 @@ describe('EntryStateActions opening', () => {
         { provide: ReaderApi, useValue: {} },
         EntryStateActions,
         { provide: EntryRowCache, useValue: {} },
+        { provide: EntrySocialActs, useValue: {} },
         provideRouter([]),
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: {} },
@@ -605,6 +610,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
         { provide: ReaderApi, useValue: {} },
         EntryStateActions,
         { provide: EntryRowCache, useValue: {} },
+        { provide: EntrySocialActs, useValue: {} },
         provideRouter([]),
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
@@ -668,6 +674,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
         { provide: ReaderApi, useValue: {} },
         EntryStateActions,
         { provide: EntryRowCache, useValue: {} },
+        { provide: EntrySocialActs, useValue: {} },
         provideRouter([]),
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
@@ -733,7 +740,8 @@ describe('EntryStateActions voting (#2218)', () => {
         EntryStateActions,
         provideRouter([]),
         ...provideRouteListForTest({}, selection),
-        { provide: EntryRowCache, useValue: { setVote, refreshVote } },
+        { provide: EntryRowCache, useValue: {} },
+        { provide: EntrySocialActs, useValue: { setVote, refreshVote } },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
         { provide: SavedSearchesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
@@ -1207,7 +1215,7 @@ describe('EntryStateActions moving an entry into and out of each mark (#2587)', 
         setStateQuietly: (_id: number, _patch: EntryStatePatch, outcome: MoveHooks) =>
           capture(outcome),
       },
-      rows: {
+      socialActs: {
         setLiked: (_entry: EntryDto, _isLiked: boolean, outcome: MoveHooks) => capture(outcome),
         setVote: (_entry: EntryDto, _to: VoteValue, outcome: MoveHooks) => capture(outcome),
       },

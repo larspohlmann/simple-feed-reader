@@ -16,6 +16,7 @@ import { TokenStore } from '../../core/auth/token.store';
 import { EntriesStore } from './entries.store';
 import { EntryBodyService } from '../article/content/entry-body.service';
 import { EntryRowCache } from './entry-row-cache';
+import { EntrySocialActs } from './entry-social-acts';
 import { pickEntryState } from './entry-state';
 import { LandedList } from './landed-list';
 import { EntryDetailDto, EntryDto } from '../models';
@@ -61,6 +62,7 @@ const completed = (id: number, over: Partial<CompletedEntryDto> = {}): Completed
 describe('EntriesStore', () => {
   let store: EntriesStore;
   let rows: EntryRowCache;
+  let socialActs: EntrySocialActs;
   let ctrl: HttpTestingController;
   let tokens: TokenStore;
   beforeEach(() => {
@@ -76,6 +78,7 @@ describe('EntriesStore', () => {
     tokens.set('account-a.jwt');
     store = TestBed.inject(EntriesStore);
     rows = TestBed.inject(EntryRowCache);
+    socialActs = TestBed.inject(EntrySocialActs);
     ctrl = TestBed.inject(HttpTestingController);
   });
 
@@ -1302,7 +1305,7 @@ describe('EntriesStore', () => {
     it('setsAVoteAtOnceAndTakesTheScoreFromTheAnswer', () => {
       loadVotable();
 
-      rows.setVote(store.entries()[0], 1, { onFailed: () => undefined });
+      socialActs.setVote(store.entries()[0], 1, { onFailed: () => undefined });
 
       expect(store.entries()[0]).toMatchObject({ myVote: 1, score: 10 });
       const request = ctrl.expectOne(votePath);
@@ -1315,7 +1318,7 @@ describe('EntriesStore', () => {
     it('takes a flipped vote’s score from the answer', () => {
       loadVotable(1);
 
-      rows.setVote(store.entries()[0], -1, { onFailed: () => undefined });
+      socialActs.setVote(store.entries()[0], -1, { onFailed: () => undefined });
       ctrl.expectOne(votePath).flush({ myVote: -1, score: 8 });
 
       expect(store.entries()[0]).toMatchObject({ myVote: -1, score: 8 });
@@ -1325,7 +1328,9 @@ describe('EntriesStore', () => {
       loadVotable();
       const problems: string[] = [];
 
-      rows.setVote(store.entries()[0], 1, { onFailed: (problem) => problems.push(problem.title) });
+      socialActs.setVote(store.entries()[0], 1, {
+        onFailed: (problem) => problems.push(problem.title),
+      });
       ctrl
         .expectOne(votePath)
         .flush(
@@ -1339,10 +1344,10 @@ describe('EntriesStore', () => {
 
     it('dropsAVoteWhileOneIsOnTheWire', () => {
       loadVotable();
-      rows.setVote(store.entries()[0], 1, { onFailed: () => undefined });
+      socialActs.setVote(store.entries()[0], 1, { onFailed: () => undefined });
       const first = ctrl.expectOne(votePath);
 
-      rows.setVote(store.entries()[0], -1, { onFailed: () => undefined });
+      socialActs.setVote(store.entries()[0], -1, { onFailed: () => undefined });
 
       ctrl.expectNone(votePath);
       expect(store.entries()[0]).toMatchObject({ myVote: 1, score: 10 });
@@ -1352,7 +1357,7 @@ describe('EntriesStore', () => {
     it('ignoresAnEntryWithoutAVote', () => {
       loadVotable(null);
 
-      rows.setVote(store.entries()[0], 1, { onFailed: () => undefined });
+      socialActs.setVote(store.entries()[0], 1, { onFailed: () => undefined });
 
       ctrl.expectNone(votePath);
       expect(store.entries()[0]).toMatchObject({ myVote: null, score: 10 });
@@ -1361,7 +1366,7 @@ describe('EntriesStore', () => {
     it('refreshesTheVoteFromTheNetwork', () => {
       loadVotable(0);
 
-      rows.refreshVote(store.entries()[0]);
+      socialActs.refreshVote(store.entries()[0]);
       const request = ctrl.expectOne(votePath);
       expect(request.request.method).toBe('GET');
       request.flush({ myVote: -1, score: 42 });
@@ -1372,7 +1377,7 @@ describe('EntriesStore', () => {
     it('adoptsTheNetworksScoreWhenTheVoteIsUnchanged', () => {
       loadVotable(0);
 
-      rows.refreshVote(store.entries()[0]);
+      socialActs.refreshVote(store.entries()[0]);
       ctrl.expectOne(votePath).flush({ myVote: 0, score: 42 });
 
       expect(store.entries()[0]).toMatchObject({ myVote: 0, score: 42 });
@@ -1381,7 +1386,7 @@ describe('EntriesStore', () => {
     it('staysSilentWhenTheRefreshFails', () => {
       loadVotable(0);
 
-      rows.refreshVote(store.entries()[0]);
+      socialActs.refreshVote(store.entries()[0]);
       ctrl.expectOne(votePath).flush({}, { status: 500, statusText: 'Server Error' });
 
       expect(store.entries()[0].myVote).toBe(0);
@@ -1391,15 +1396,15 @@ describe('EntriesStore', () => {
     it('asksNothingForAnEntryWithoutAVote', () => {
       loadVotable(null);
 
-      rows.refreshVote(store.entries()[0]);
+      socialActs.refreshVote(store.entries()[0]);
 
       ctrl.expectNone(votePath);
     });
 
     it('lets a vote on the wire win over the network report', () => {
       loadVotable(0);
-      rows.refreshVote(store.entries()[0]);
-      rows.setVote(store.entries()[0], 1, { onFailed: () => undefined });
+      socialActs.refreshVote(store.entries()[0]);
+      socialActs.setVote(store.entries()[0], 1, { onFailed: () => undefined });
       const cast = ctrl.expectOne({ method: 'PUT', url: votePath });
 
       ctrl.expectOne({ method: 'GET', url: votePath }).flush({ myVote: -1, score: 9 });
@@ -1413,7 +1418,7 @@ describe('EntriesStore', () => {
     it('adoptsTheHomeAddressTheReadReports', () => {
       loadVotable(0);
 
-      rows.refreshVote(store.entries()[0]);
+      socialActs.refreshVote(store.entries()[0]);
       ctrl.expectOne(votePath).flush({ myVote: 0, score: 42, discussionHomeUrl: homeUrl });
 
       expect(store.entries()[0].discussionHomeUrl).toBe(homeUrl);
@@ -1421,8 +1426,8 @@ describe('EntriesStore', () => {
 
     it('adoptsTheHomeAddressEvenWhenAVoteIsOnTheWire', () => {
       loadVotable(0);
-      rows.refreshVote(store.entries()[0]);
-      rows.setVote(store.entries()[0], 1, { onFailed: () => undefined });
+      socialActs.refreshVote(store.entries()[0]);
+      socialActs.setVote(store.entries()[0], 1, { onFailed: () => undefined });
       const cast = ctrl.expectOne({ method: 'PUT', url: votePath });
 
       ctrl
@@ -1450,7 +1455,7 @@ describe('EntriesStore', () => {
         });
       answerStates(entry(1, { score: 10, myVote: 0 }), entry(2, { score: 10, myVote: 0 }));
 
-      rows.refreshVote(store.entries()[0]);
+      socialActs.refreshVote(store.entries()[0]);
       ctrl.expectOne(votePath).flush({ myVote: 0, score: 10, discussionHomeUrl: homeUrl });
 
       expect(store.entries().map((row) => row.discussionHomeUrl)).toEqual([homeUrl, homeUrl]);
@@ -1470,7 +1475,7 @@ describe('EntriesStore', () => {
         });
       answerStates(entry(1, { score: 10, myVote: 0 }), entry(2, { score: 10, myVote: 0 }));
 
-      rows.refreshVote(store.entries()[0]);
+      socialActs.refreshVote(store.entries()[0]);
       ctrl.expectOne(votePath).flush({ myVote: 0, score: 10, discussionHomeUrl: homeUrl });
 
       expect(store.entries().map((row) => row.discussionHomeUrl)).toEqual([homeUrl, ownHome]);
@@ -1479,7 +1484,7 @@ describe('EntriesStore', () => {
     it('adoptsTheHomeAddressACastVoteReports', () => {
       loadVotable(0);
 
-      rows.setVote(store.entries()[0], 1, { onFailed: () => undefined });
+      socialActs.setVote(store.entries()[0], 1, { onFailed: () => undefined });
       ctrl.expectOne(votePath).flush({ myVote: 1, score: 11, discussionHomeUrl: homeUrl });
 
       expect(store.entries()[0].discussionHomeUrl).toBe(homeUrl);
@@ -1496,7 +1501,7 @@ describe('EntriesStore', () => {
       answerStates(entry(1, { score: 42, myVote: 0 }));
       const before = store.entries()[0];
 
-      rows.refreshVote(before);
+      socialActs.refreshVote(before);
       ctrl.expectOne(votePath).flush({ myVote: 0, score: 42 });
 
       expect(store.entries()[0]).toBe(before);
@@ -1520,7 +1525,7 @@ describe('EntriesStore', () => {
     it('likes optimistically on its own route and keeps the like once the server agrees', () => {
       loadPost();
 
-      rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], true, { onFailed: () => undefined });
       expect(store.entries()[0].social?.isLiked).toBe(true);
       const like = ctrl.expectOne('https://api.test/api/entries/1/like');
       expect(like.request.method).toBe('PUT');
@@ -1537,7 +1542,7 @@ describe('EntriesStore', () => {
     it('unlikes on DELETE', () => {
       loadPost(true);
 
-      rows.setLiked(store.entries()[0], false, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], false, { onFailed: () => undefined });
 
       expect(store.entries()[0].social?.isLiked).toBe(false);
       expect(ctrl.expectOne('https://api.test/api/entries/1/like').request.method).toBe('DELETE');
@@ -1546,7 +1551,7 @@ describe('EntriesStore', () => {
     it('adopts the like the network reports without a request', () => {
       loadPost();
 
-      rows.adoptLike(1, { from: false, to: true });
+      socialActs.adoptLike(1, { from: false, to: true });
 
       expect(store.entries()[0].social?.isLiked).toBe(true);
       ctrl.expectNone('https://api.test/api/entries/1/like');
@@ -1555,17 +1560,17 @@ describe('EntriesStore', () => {
     it('adopts a like taken back on the network', () => {
       loadPost(true);
 
-      rows.adoptLike(1, { from: true, to: false });
+      socialActs.adoptLike(1, { from: true, to: false });
 
       expect(store.entries()[0].social?.isLiked).toBe(false);
     });
 
     it('lets a like on the wire win over the network report', () => {
       loadPost();
-      rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], true, { onFailed: () => undefined });
       const like = ctrl.expectOne('https://api.test/api/entries/1/like');
 
-      rows.adoptLike(1, { from: true, to: false });
+      socialActs.adoptLike(1, { from: true, to: false });
 
       expect(store.entries()[0].social?.isLiked).toBe(true);
       like.flush({ isLiked: true });
@@ -1573,10 +1578,10 @@ describe('EntriesStore', () => {
 
     it('leaves a like settled since the network was asked alone', () => {
       loadPost();
-      rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], true, { onFailed: () => undefined });
       ctrl.expectOne('https://api.test/api/entries/1/like').flush({ isLiked: true });
 
-      rows.adoptLike(1, { from: false, to: false });
+      socialActs.adoptLike(1, { from: false, to: false });
 
       expect(store.entries()[0].social?.isLiked).toBe(true);
     });
@@ -1584,7 +1589,7 @@ describe('EntriesStore', () => {
     it('keeps the post address on the own instance the network names', () => {
       loadPost();
 
-      rows.adoptPostHomeUrl(1, 'https://m.home/@a/9');
+      socialActs.adoptPostHomeUrl(1, 'https://m.home/@a/9');
 
       expect(store.entries()[0].social?.homeUrl).toBe('https://m.home/@a/9');
     });
@@ -1595,7 +1600,7 @@ describe('EntriesStore', () => {
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [entry(1)], nextCursor: null });
 
-      rows.adoptPostHomeUrl(1, 'https://m.home/@a/9');
+      socialActs.adoptPostHomeUrl(1, 'https://m.home/@a/9');
 
       expect(store.entries()[0].social).toBeNull();
     });
@@ -1604,14 +1609,14 @@ describe('EntriesStore', () => {
       loadPost(true);
       const before = store.entries();
 
-      rows.adoptLike(1, { from: true, to: true });
+      socialActs.adoptLike(1, { from: true, to: true });
 
       expect(store.entries()).toBe(before);
     });
 
     it('keeps an in-flight like across a list reload that lands first', () => {
       loadPost();
-      rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], true, { onFailed: () => undefined });
       const like = ctrl.expectOne('https://api.test/api/entries/1/like');
 
       store.load({ view: 'all' });
@@ -1625,7 +1630,7 @@ describe('EntriesStore', () => {
 
     it('stops overlaying the like once the request has finished', () => {
       loadPost();
-      rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], true, { onFailed: () => undefined });
       ctrl.expectOne('https://api.test/api/entries/1/like').flush({ isLiked: true });
 
       store.load({ view: 'all' });
@@ -1641,7 +1646,7 @@ describe('EntriesStore', () => {
       loadPost();
       const problems: string[] = [];
 
-      rows.setLiked(store.entries()[0], true, {
+      socialActs.setLiked(store.entries()[0], true, {
         onFailed: (problem) => problems.push(problem.title),
       });
       ctrl
@@ -1658,7 +1663,7 @@ describe('EntriesStore', () => {
 
     it('stops overlaying the like once the request has failed', () => {
       loadPost();
-      rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], true, { onFailed: () => undefined });
       ctrl
         .expectOne('https://api.test/api/entries/1/like')
         .flush({ title: 'Down', status: 500 }, { status: 500, statusText: 'Server Error' });
@@ -1674,15 +1679,15 @@ describe('EntriesStore', () => {
 
     it('drops a second click while the first like is still on the wire', () => {
       loadPost();
-      rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], true, { onFailed: () => undefined });
       const like = ctrl.expectOne('https://api.test/api/entries/1/like');
 
-      rows.setLiked(store.entries()[0], false, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], false, { onFailed: () => undefined });
 
       ctrl.expectNone('https://api.test/api/entries/1/like');
       expect(store.entries()[0].social?.isLiked).toBe(true);
       like.flush({ isLiked: true });
-      rows.setLiked(store.entries()[0], false, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], false, { onFailed: () => undefined });
       expect(ctrl.expectOne('https://api.test/api/entries/1/like').request.method).toBe('DELETE');
     });
 
@@ -1703,7 +1708,7 @@ describe('EntriesStore', () => {
       it('likes the copy inside the row that holds it', () => {
         loadRowWithCopy();
 
-        rows.setLiked(copy(), true, { onFailed: () => undefined });
+        socialActs.setLiked(copy(), true, { onFailed: () => undefined });
 
         expect(store.entries()[0].duplicates?.[0].social?.isLiked).toBe(true);
         ctrl.expectOne('https://api.test/api/entries/2/like').flush({ isLiked: true });
@@ -1713,7 +1718,7 @@ describe('EntriesStore', () => {
       it('adopts the network like on the copy inside the row that holds it', () => {
         loadRowWithCopy();
 
-        rows.adoptLike(2, { from: false, to: true });
+        socialActs.adoptLike(2, { from: false, to: true });
 
         expect(store.entries()[0].duplicates?.[0].social?.isLiked).toBe(true);
       });
@@ -1721,7 +1726,7 @@ describe('EntriesStore', () => {
       it('puts the copy back when the network refuses the like', () => {
         loadRowWithCopy();
 
-        rows.setLiked(copy(), true, { onFailed: () => undefined });
+        socialActs.setLiked(copy(), true, { onFailed: () => undefined });
         expect(store.entries()[0].duplicates?.[0].social?.isLiked).toBe(true);
         ctrl
           .expectOne('https://api.test/api/entries/2/like')
@@ -1745,7 +1750,7 @@ describe('EntriesStore', () => {
 
       it("keeps the copy's in-flight like across a list reload that lands first", () => {
         loadRowWithCopy();
-        rows.setLiked(copy(), true, { onFailed: () => undefined });
+        socialActs.setLiked(copy(), true, { onFailed: () => undefined });
         const like = ctrl.expectOne('https://api.test/api/entries/2/like');
 
         loadRowWithCopy();
@@ -1761,7 +1766,7 @@ describe('EntriesStore', () => {
           .flush({ entries: [entry(1, { duplicates: [entry(3)] }), entry(4)], nextCursor: null });
         const before = store.entries();
 
-        rows.setLiked(copy(), true, { onFailed: () => undefined });
+        socialActs.setLiked(copy(), true, { onFailed: () => undefined });
         ctrl.expectOne('https://api.test/api/entries/2/like').flush({ isLiked: true });
 
         expect(store.entries()).toBe(before);
@@ -1774,7 +1779,7 @@ describe('EntriesStore', () => {
         .expectOne((request) => request.url === 'https://api.test/api/entries')
         .flush({ entries: [entry(1)], nextCursor: null });
 
-      rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], true, { onFailed: () => undefined });
 
       expect(store.entries()[0].isLiked).toBe(true);
       ctrl
@@ -1793,7 +1798,7 @@ describe('EntriesStore', () => {
         .flush({ entries: [unlikeable], nextCursor: null });
       answerStates(unlikeable);
 
-      rows.setLiked(store.entries()[0], true, { onFailed: () => undefined });
+      socialActs.setLiked(store.entries()[0], true, { onFailed: () => undefined });
 
       ctrl
         .expectOne('https://api.test/api/entries/1/like')
