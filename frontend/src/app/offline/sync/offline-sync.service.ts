@@ -47,6 +47,7 @@ export class OfflineSync {
   private persistenceAsked = false;
   private reloadQueued = false;
   private passOwner: number | null = null;
+  private passInterrupted = false;
   private unkeptDuringPass = new Set<number>();
   private readonly unextractableUnder = new Map<number, string | null>();
 
@@ -157,6 +158,7 @@ export class OfflineSync {
     if (userId === null || !this.isReady()) return;
     this.passOwner = userId;
     this.unkeptDuringPass = new Set();
+    this.passInterrupted = false;
     await this.library.claimFor(userId);
     await this.library.reload();
     this.askForPersistentStorage();
@@ -286,9 +288,10 @@ export class OfflineSync {
     return article !== null && isCurrentArticle(article, this.readerVersion.current());
   }
 
-  /** The server went out of reach, the mode left Automatic or another account signed in. */
+  /** Out of reach, out of Automatic or another account: once true, true for the rest of the pass. */
   private isInterrupted(): boolean {
-    return !this.isReady() || this.identity.userId() !== this.passOwner;
+    if (!this.isReady() || this.identity.userId() !== this.passOwner) this.passInterrupted = true;
+    return this.passInterrupted;
   }
 
   /** Checked before every write: an unkeep or a change of account during the pass wins over what it fetched. */

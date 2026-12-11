@@ -518,6 +518,34 @@ describe('OfflineSync', () => {
     expect(extractions()).toEqual([]);
   });
 
+  it('stays interrupted once interrupted, though the cause heals at once', async () => {
+    const rows = [article(1), article(2)];
+    const connectivity = TestBed.inject(ConnectivityService) as unknown as {
+      mode: () => OfflineMode;
+    };
+    let healOnRead = false;
+    connectivity.mode = () => {
+      const current = mode();
+      if (healOnRead && current === 'off') mode.set('automatic');
+      return current;
+    };
+    sync.requestPass();
+    await answerUntil(
+      rows,
+      (url) => url === '/api/entries/1',
+      () => {
+        mode.set('off');
+        healOnRead = true;
+      },
+    );
+    await serve(rows);
+
+    expect(mode()).toBe('automatic');
+    expect(requested).not.toContain('GET /api/entries/2');
+    expect(extractions()).toEqual([]);
+    expect(sync.lastSyncAt()).toBeNull();
+  });
+
   it('reloads the library at the start of every pass', async () => {
     const claims = jest.spyOn(library, 'claimFor');
     const reloads = jest.spyOn(library, 'reload');
