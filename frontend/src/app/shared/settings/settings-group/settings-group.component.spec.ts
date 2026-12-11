@@ -36,12 +36,22 @@ class ActionsHostComponent {}
 @Component({
   imports: [SettingsGroupComponent],
   template: `
-    <app-settings-group>
+    <app-settings-group headless>
       <div data-projected>row</div>
     </app-settings-group>
   `,
 })
 class HeadlessHostComponent {}
+
+@Component({
+  imports: [SettingsGroupComponent],
+  template: `
+    <app-settings-group icon="smart_toy" [title]="''">
+      <div data-projected>row</div>
+    </app-settings-group>
+  `,
+})
+class UntranslatedTitleHostComponent {}
 
 describe('SettingsGroupComponent', () => {
   async function render() {
@@ -103,7 +113,18 @@ describe('SettingsGroupComponent', () => {
     expect(element.querySelector('.panel [data-projected]')?.textContent).toBe('row');
   });
 
-  it('omits the header of a group without a title, so its panel continues the group above', async () => {
+  it('keeps the header of a titled group whose title has not been translated yet', async () => {
+    await TestBed.configureTestingModule({
+      imports: [UntranslatedTitleHostComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(UntranslatedTitleHostComponent);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.g-head')).not.toBeNull();
+  });
+
+  it('omits the header of a headless group, so its panel continues the group above', async () => {
     await TestBed.configureTestingModule({ imports: [HeadlessHostComponent] }).compileComponents();
     const fixture = TestBed.createComponent(HeadlessHostComponent);
     fixture.detectChanges();
