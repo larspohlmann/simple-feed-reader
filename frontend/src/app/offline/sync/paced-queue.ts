@@ -1,3 +1,5 @@
+import { sleep } from './rate-limited';
+
 export const READER_PER_WINDOW = 300;
 export const IMAGES_PER_WINDOW = 1500;
 export const PACE_WINDOW_MS = 300_000;
@@ -26,7 +28,7 @@ export class PacedQueue {
       this.starts.push(now);
       return;
     }
-    await new Promise((resolve) => setTimeout(resolve, this.starts[0] + this.windowMs - now));
+    await sleep(this.starts[0] + this.windowMs - now);
     return this.takeSlot();
   }
 }

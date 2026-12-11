@@ -9,6 +9,9 @@ export interface RateLimitWait {
   waitUntil(time: number | null): void;
 }
 
+export const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
 export function parseRetryAfterMs(error: unknown): number | null {
   if (!(error instanceof HttpErrorResponse) || error.status !== HttpStatusCode.TooManyRequests) {
     return null;
@@ -17,11 +20,9 @@ export function parseRetryAfterMs(error: unknown): number | null {
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_AFTER_MS;
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
 async function waitOut(end: number, wait: RateLimitWait): Promise<void> {
-  wait.waitUntil(end);
   while (Date.now() < end && !wait.isInterrupted()) {
+    wait.waitUntil(end);
     await sleep(Math.min(SLICE_MS, end - Date.now()));
   }
   wait.waitUntil(null);

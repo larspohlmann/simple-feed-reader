@@ -74,6 +74,21 @@ describe('sendWhileRateLimited', () => {
     expect(waitUntil).toHaveBeenLastCalledWith(null);
   });
 
+  it('reports the wait once per second so a countdown can follow it', async () => {
+    const send = jest.fn().mockRejectedValueOnce(tooManyRequests('3')).mockResolvedValueOnce('ok');
+
+    const result = sendWhileRateLimited(send, wait);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+
+    await jest.advanceTimersByTimeAsync(1_000);
+    expect(waitUntil).toHaveBeenCalledTimes(2);
+
+    await jest.advanceTimersByTimeAsync(2_000);
+    await expect(result).resolves.toBe('ok');
+    expect(waitUntil.mock.calls).toEqual([[NOW + 3_000], [NOW + 3_000], [NOW + 3_000], [null]]);
+  });
+
   it('keeps waiting through repeated 429s', async () => {
     const send = jest
       .fn()
