@@ -26,7 +26,7 @@ const DEBUG_HEADERS = {
   'Server-Timing': 'app;dur=6',
 };
 
-const LINE = /^\s*cache · built .+ · last written .+ · 6 ms server · \d+ ms total\s*$/;
+const LINE = /^\s*cache · built .+ · last written .+ · 6 ms server · [\d,]+ ms total\s*$/;
 
 const ENTRIES = Array.from({ length: 30 }, (_, index) =>
   entryWire({ id: 9101 + index, title: `Source line fixture ${index + 1}`, subscriptionId: 1 }),
