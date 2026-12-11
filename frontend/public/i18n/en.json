@@ -210,6 +210,17 @@
       "testMailRateLimited": "Too many test emails in a short time. Wait a few minutes, then try again.",
       "testMailFailed": "The test email could not be sent. The mail server may be misconfigured or unreachable — check the server log."
     },
+    "offline": {
+      "title": "Offline reading",
+      "intro": "Kept articles are saved on this device so you can read them without a connection.",
+      "images": "Download images",
+      "imagesHint": "Turn on while on a cheap connection. Turning it off keeps the images already saved. Saved on this device.",
+      "status": "{{items}} articles · {{withImages}} with images · {{used}} of {{cap}}",
+      "downloading": "Downloading…",
+      "delete": "Delete offline copies",
+      "deleteTitle": "Delete offline copies?",
+      "deleteMessage": "This removes the saved text and images from this device. Text is saved again on the next sync."
+    },
     "mutedTerms": {
       "title": "Muted terms",
       "caption": "Posts that mention one of these words, come from one of these accounts, or carry exactly one of these titles or categories are hidden from every list. Favorites, kept, liked, shared and labelled posts always stay.",

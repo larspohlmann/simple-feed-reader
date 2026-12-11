@@ -210,6 +210,17 @@
       "testMailRateLimited": "Trop d'e-mails de test en peu de temps. Patientez quelques minutes, puis réessayez.",
       "testMailFailed": "L'e-mail de test n'a pas pu être envoyé. Le serveur de messagerie est peut-être mal configuré ou injoignable — consultez le journal du serveur."
     },
+    "offline": {
+      "title": "Lecture hors ligne",
+      "intro": "Les articles conservés sont enregistrés sur cet appareil pour que vous puissiez les lire sans connexion.",
+      "images": "Télécharger les images",
+      "imagesHint": "Activez cette option lorsque vous disposez d’une connexion bon marché. La désactiver conserve les images déjà enregistrées. Enregistré sur cet appareil.",
+      "status": "{{items}} articles · {{withImages}} avec images · {{used}} sur {{cap}}",
+      "downloading": "Téléchargement…",
+      "delete": "Supprimer les copies hors ligne",
+      "deleteTitle": "Supprimer les copies hors ligne ?",
+      "deleteMessage": "Cela supprime le texte et les images enregistrés de cet appareil. Le texte est de nouveau enregistré à la prochaine synchronisation."
+    },
     "mutedTerms": {
       "title": "Termes masqués",
       "caption": "Les publications qui contiennent l'un de ces mots, qui viennent de l'un de ces comptes ou qui portent exactement l'un de ces titres ou l'une de ces catégories sont masquées dans toutes les listes. Les favoris et les publications mises de côté, aimées, partagées ou avec un label restent toujours visibles.",

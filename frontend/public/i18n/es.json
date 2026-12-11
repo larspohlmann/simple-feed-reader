@@ -210,6 +210,17 @@
       "testMailRateLimited": "Demasiados correos de prueba en poco tiempo. Espera unos minutos y vuelve a intentarlo.",
       "testMailFailed": "No se pudo enviar el correo de prueba. Puede que el servidor de correo esté mal configurado o no sea accesible; revisa el registro del servidor."
     },
+    "offline": {
+      "title": "Lectura sin conexión",
+      "intro": "Los artículos guardados se almacenan en este dispositivo para que puedas leerlos sin conexión.",
+      "images": "Descargar imágenes",
+      "imagesHint": "Actívalo mientras tengas una conexión barata. Si lo desactivas, se conservan las imágenes ya guardadas. Se guarda en este dispositivo.",
+      "status": "{{items}} artículos · {{withImages}} con imágenes · {{used}} de {{cap}}",
+      "downloading": "Descargando…",
+      "delete": "Eliminar copias sin conexión",
+      "deleteTitle": "¿Eliminar las copias sin conexión?",
+      "deleteMessage": "Esto elimina el texto y las imágenes guardados de este dispositivo. El texto se vuelve a guardar en la próxima sincronización."
+    },
     "mutedTerms": {
       "title": "Términos silenciados",
       "caption": "Las publicaciones que contienen una de estas palabras, que vienen de una de estas cuentas o que llevan exactamente uno de estos títulos o una de estas categorías se ocultan en todas las listas. Los favoritos y las publicaciones conservadas, con me gusta, compartidas o con etiqueta siempre se mantienen.",

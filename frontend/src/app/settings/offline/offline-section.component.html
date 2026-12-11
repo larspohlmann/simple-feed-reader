@@ -1,0 +1,33 @@
+<app-settings-stack>
+  <app-settings-group
+    icon="cloud_off"
+    [title]="'settings.offline.title' | transloco"
+    [caption]="'settings.offline.intro' | transloco"
+  >
+    <app-settings-row
+      [title]="'settings.offline.images' | transloco"
+      [description]="'settings.offline.imagesHint' | transloco"
+      labelFor="offline-images-toggle"
+    >
+      <app-toggle
+        inputId="offline-images-toggle"
+        [checked]="imagesSetting.enabled()"
+        [label]="'settings.offline.images' | transloco"
+        (toggled)="setImagesEnabled($event)"
+      />
+    </app-settings-row>
+
+    <div class="info">
+      <p class="status">{{ 'settings.offline.status' | transloco: statusParams() }}</p>
+      @if (sync.running()) {
+        <p class="downloading">{{ 'settings.offline.downloading' | transloco }}</p>
+      }
+    </div>
+
+    <div class="delete">
+      <app-button variant="danger-outline" (click)="confirmThenDelete()">
+        {{ 'settings.offline.delete' | transloco }}
+      </app-button>
+    </div>
+  </app-settings-group>
+</app-settings-stack>
