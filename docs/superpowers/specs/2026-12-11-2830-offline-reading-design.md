@@ -115,7 +115,7 @@ Lars picked A on 2026-12-11.
 
 - One `ConnectivityService` with a signal `offline`.
 - **A short dropout does not count** (Lars). A request that fails at the network level
-  (status 0) or times out only starts a check: light probes (`GET /api/version`) every few
+  (status 0) or times out only starts a check: light probes (`GET /api/health`, the one public endpoint: `/api/version` needs a token, and a 401 there would sign the user out) every few
   seconds. The app switches to **offline** only when the failures last **1 minute** without a
   single success (Lars, 2026-12-11). Any success before that cancels the check, and
   the UI never changes.
@@ -235,8 +235,9 @@ Offline reading
   filter and sort with labels.
 - Playwright: offline start stays on its route (Kept shows stored items, another view the
   empty state), pill visible, sidebar greyed, an article opens
-  from the store with a stored image (route the proxy, `context.setOffline(true)`); the
-  service worker only in a production-build smoke.
+  from the store with a stored image (route the proxy, `context.setOffline(true)`). The
+  Playwright suite runs on the dev server, where the service worker is off, so the app shell
+  offline is verified once against a local production build (plan Task 9).
 
 ## Left to the builder
 
