@@ -16,6 +16,7 @@ use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\ReaderEndpointFixtures;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\Response;
 
 final class EntryReaderControllerTest extends ApiTestCase
 {
@@ -50,6 +51,18 @@ final class EntryReaderControllerTest extends ApiTestCase
         $entityManager->flush();
 
         return $entry;
+    }
+
+    private function installOkFake(): void
+    {
+        $this->installFake()->willReturn(ExtractionResultModel::ok(
+            url: 'https://example.com/article',
+            title: 'The Title',
+            byline: 'A. Writer',
+            siteName: 'Example',
+            contentHtml: '<p>Body</p>',
+            excerpt: 'An excerpt.',
+        ));
     }
 
     public function testOwnedEntryOkReturnsExtractedArticle(): void
@@ -378,6 +391,65 @@ final class EntryReaderControllerTest extends ApiTestCase
         $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', server: $headers);
 
         self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testTheOfflineSyncSpendsItsOwnBudget(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        [$headers, $user] = $this->bearerAndUser('reader-offline-own@example.com');
+        $this->installOkFake();
+        $entry = $this->seedEntry($user, 'https://example.com/article');
+        $this->spendReaderBudget($user);
+
+        $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', ['for' => 'offline'], server: $headers);
+        self::assertResponseIsSuccessful();
+
+        $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', server: $headers);
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+    }
+
+    public function testTheOfflineBudgetLeavesTheReadersOwnAlone(): void
+    {
+        $client = self::createClient();
+        $client->disableReboot();
+        [$headers, $user] = $this->bearerAndUser('reader-offline-apart@example.com');
+        $this->installOkFake();
+        $entry = $this->seedEntry($user, 'https://example.com/article');
+        $this->spendOfflineReaderBudget($user);
+
+        $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', ['for' => 'offline'], server: $headers);
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertResponseHasHeader('Retry-After');
+
+        $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', server: $headers);
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testAnUnknownPurposeIsABadRequest(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('reader-purpose@example.com');
+        $this->installFake();
+        $entry = $this->seedEntry($user, 'https://example.com/article');
+
+        $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', ['for' => 'prefetch'], server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+    }
+
+    public function testOwnershipIsCheckedBeforeTheOfflineBudget(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('reader-idor-offline@example.com');
+        $stranger = $this->factory()->create('reader-owner-offline@example.com');
+        $this->installFake();
+        $entry = $this->seedEntry($stranger, 'https://example.com/article');
+        $this->spendOfflineReaderBudget($user);
+
+        $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', ['for' => 'offline'], server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
     public function testAnonymousIsRejected(): void

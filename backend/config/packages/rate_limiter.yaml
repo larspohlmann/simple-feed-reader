@@ -41,6 +41,13 @@ framework:
             interval: '5 minutes'
             cache_pool: cache.rate_limiter
 
+        # The offline sync's own per-user budget, so a sync never spends the reader's (#2841).
+        offline_reader:
+            policy: 'sliding_window'
+            limit: 300
+            interval: '5 minutes'
+            cache_pool: cache.rate_limiter
+
         # Per user, apart from the reader's budget: a list load polls up to 20 times, and 120 allows a few switches.
         entry_completion:
             policy: 'sliding_window'
@@ -54,6 +61,13 @@ framework:
         image_proxy:
             policy: 'sliding_window'
             limit: 300
+            interval: '5 minutes'
+            cache_pool: cache.rate_limiter
+
+        # The offline sync's own per-user budget, so a sync never spends the image proxy's (#2841).
+        offline_image_proxy:
+            policy: 'sliding_window'
+            limit: 1500
             interval: '5 minutes'
             cache_pool: cache.rate_limiter
 

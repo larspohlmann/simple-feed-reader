@@ -22,13 +22,26 @@ final readonly class ImageProxyController
         private RateLimitGuard $rateLimitGuard,
         #[Target]
         private RateLimiterFactoryInterface $imageProxyLimiter,
+        #[Target]
+        private RateLimiterFactoryInterface $offlineImageProxyLimiter,
     ) {
     }
 
     #[Route('/api/image-proxy', name: 'api_image_proxy', methods: ['GET'])]
-    public function image(#[MapQueryParameter] string $url, #[CurrentUser] User $user): Response
-    {
-        $this->rateLimitGuard->enforceForUser($this->imageProxyLimiter, $user);
+    public function image(
+        #[MapQueryParameter] string $url,
+        #[CurrentUser] User $user,
+        #[MapQueryParameter(
+            filter: \FILTER_VALIDATE_REGEXP,
+            options: ['regexp' => '/^offline$/'],
+            validationFailedStatusCode: Response::HTTP_BAD_REQUEST,
+        )]
+        ?string $for = null,
+    ): Response {
+        $this->rateLimitGuard->enforceForUser(
+            $for === null ? $this->imageProxyLimiter : $this->offlineImageProxyLimiter,
+            $user,
+        );
 
         return ProxiedImageResponse::from($this->imageProxy->fetch($url));
     }
