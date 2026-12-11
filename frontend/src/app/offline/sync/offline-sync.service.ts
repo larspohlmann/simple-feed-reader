@@ -1,8 +1,6 @@
 import { Injectable, Injector, Signal, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AccountIdentity } from '../../core/auth/account-identity';
-import { ReaderOutputVersion } from '../../core/http/reader-output-version';
-import { isPost } from '../../reader/entry/entry-text';
 import { EntryDto, EntryListRowDto, EntryStateDto } from '../../reader/models';
 import { ReaderApi } from '../../reader/reader-api';
 import { EntryRowCache, KeptChange } from '../../reader/state/entry-row-cache';
@@ -10,14 +8,13 @@ import { withAdoptedState, withHeldState } from '../../reader/state/entry-state'
 import { MAX_STATE_IDS } from '../../reader/state/entry-states-loader';
 import { articlesOf } from '../../reader/state/list-item';
 import { ListPage } from '../../reader/state/list-page';
+import { ArticleDownload } from '../articles/article-download.service';
 import { ConnectivityService } from '../connectivity.service';
 import { ImageDownload } from '../images/image-download.service';
 import { OfflineImagesSetting } from '../images/offline-images-setting.service';
 import { OfflineLibrary } from '../library/offline-library.service';
-import { OfflineArticle, OfflineItem, isCurrentArticle } from '../library/offline-records';
+import { OfflineItem } from '../library/offline-records';
 import { LastSync } from './last-sync';
-import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from './paced-queue';
-import { RateLimitWait, sendWhileRateLimited } from './rate-limited';
 import { SyncProgress } from './sync-progress.service';
 
 const SYNC_LOCK = 'sfr-offline-sync';
@@ -33,14 +30,13 @@ export class OfflineSync {
   private readonly library = inject(OfflineLibrary);
   private readonly connectivity = inject(ConnectivityService);
   private readonly identity = inject(AccountIdentity);
-  private readonly readerVersion = inject(ReaderOutputVersion);
   private readonly rows = inject(EntryRowCache);
   private readonly injector = inject(Injector);
+  private readonly articleDownload = inject(ArticleDownload);
   private readonly imageDownload = inject(ImageDownload);
   private readonly imagesSetting = inject(OfflineImagesSetting);
   private readonly lastSync = inject(LastSync);
   private readonly progress = inject(SyncProgress);
-  private readonly readerQueue = new PacedQueue(READER_PER_WINDOW, PACE_WINDOW_MS);
   private readonly runningState = signal(false);
   readonly running: Signal<boolean> = this.runningState.asReadonly();
   readonly lastSyncAt: Signal<number | null> = this.lastSync.at;
@@ -53,11 +49,6 @@ export class OfflineSync {
   private passOwner: number | null = null;
   private pass = new AbortController();
   private unkeptDuringPass = new Set<number>();
-  private readonly unextractableUnder = new Map<number, string | null>();
-  private readonly rateLimitWait: RateLimitWait = {
-    isInterrupted: () => this.isInterrupted(),
-    waitUntil: (time) => this.progress.waitUntil(time),
-  };
 
   start(): void {
     if (this.started) return;
@@ -179,10 +170,10 @@ export class OfflineSync {
     await this.library.reload();
     this.askForPersistentStorage();
     const { entries, items } = await this.syncMembership();
-    const texts = await this.planTexts(entries);
-    const articles = await this.planArticles(entries);
-    await this.syncBodies(texts, articles.length);
-    await this.syncArticles(articles);
+    await this.articleDownload.run(entries, {
+      isInterrupted: () => this.isInterrupted(),
+      isStillWanted: (entryId) => this.isStillWanted(entryId),
+    });
     await this.syncImages(items);
     if (!this.isInterrupted()) this.lastSync.record(Date.now());
   }
@@ -248,78 +239,6 @@ export class OfflineSync {
     return states;
   }
 
-  private async planTexts(entries: readonly EntryDto[]): Promise<EntryDto[]> {
-    const plan: EntryDto[] = [];
-    for (const entry of entries) {
-      if (this.isStillWanted(entry.id) && !(await this.library.findBody(entry.id))) {
-        plan.push(entry);
-      }
-    }
-    return plan;
-  }
-
-  private async planArticles(entries: readonly EntryDto[]): Promise<EntryDto[]> {
-    const plan: EntryDto[] = [];
-    for (const entry of entries) {
-      if (await this.isArticleMissing(entry)) plan.push(entry);
-    }
-    return plan;
-  }
-
-  private async isArticleMissing(entry: EntryDto): Promise<boolean> {
-    if (!this.isStillWanted(entry.id) || !entry.url || isPost(entry)) return false;
-    if (this.isKnownUnextractable(entry.id)) return false;
-    return !this.isCurrent(await this.library.findArticle(entry.id));
-  }
-
-  private async syncBodies(plan: readonly EntryDto[], articlesAhead: number): Promise<void> {
-    if (plan.length === 0) return;
-    this.progress.startPhase('texts', plan.length, { articles: articlesAhead });
-    for (const entry of plan) {
-      if (this.isInterrupted()) return;
-      await this.storeBody(entry.id).catch(() => undefined);
-      this.progress.stepDone();
-    }
-  }
-
-  private async storeBody(entryId: number): Promise<void> {
-    if (!this.isStillWanted(entryId)) return;
-    const { contentHtml, chapters, transcript } = (await firstValueFrom(this.api.entry(entryId)))
-      .entry;
-    if (!this.isStillWanted(entryId)) return;
-    await this.library.putBody({ entryId, detail: { contentHtml, chapters, transcript } });
-  }
-
-  private async syncArticles(plan: readonly EntryDto[]): Promise<void> {
-    if (plan.length === 0) return;
-    this.progress.startPhase('articles', plan.length, {});
-    for (const entry of plan) {
-      if (this.isInterrupted()) return;
-      await this.storeArticle(entry.id).catch(() => undefined);
-      this.progress.stepDone();
-    }
-  }
-
-  private async storeArticle(entryId: number): Promise<void> {
-    if (!this.isStillWanted(entryId)) return;
-    await this.readerQueue.next();
-    if (this.isInterrupted() || !this.isStillWanted(entryId)) return;
-    const content = await sendWhileRateLimited(
-      () => firstValueFrom(this.api.offlineReaderContent(entryId)),
-      this.rateLimitWait,
-    );
-    if (content.status !== 'ok') {
-      this.unextractableUnder.set(entryId, this.readerVersion.current());
-      return;
-    }
-    if (!this.isStillWanted(entryId)) return;
-    await this.library.putArticle({
-      entryId,
-      content,
-      readerVersion: this.readerVersion.current(),
-    });
-  }
-
   private async syncImages(items: OfflineItem[]): Promise<void> {
     if (!this.imagesSetting.enabled() || this.isInterrupted()) return;
     const wanted = items.filter((item) => this.isStillWanted(item.entryId));
@@ -327,15 +246,6 @@ export class OfflineSync {
       isInterrupted: () => this.isInterrupted(),
       isStillWanted: (entryId) => this.isStillWanted(entryId),
     });
-  }
-
-  /** Until the reader version changes or the app reloads, a failed extraction would only fail again. */
-  private isKnownUnextractable(entryId: number): boolean {
-    return this.unextractableUnder.get(entryId) === this.readerVersion.current();
-  }
-
-  private isCurrent(article: OfflineArticle | null): boolean {
-    return article !== null && isCurrentArticle(article, this.readerVersion.current());
   }
 
   /** Out of reach, out of Automatic or another account aborts the pass for the rest of its run. */
