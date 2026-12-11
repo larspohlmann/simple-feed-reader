@@ -4,6 +4,7 @@ import { ImageLightbox } from '../../../shared/lightbox/image-lightbox.service';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { ArticleBodyPictures } from './article-body-pictures';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const PICTURE = '<img class="reader-fill" src="https://x.test/a.jpg">';
 
@@ -46,6 +47,7 @@ describe('ArticleBodyPictures', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        provideConnectivityForTest(),
         ArticleLightbox,
         { provide: ImageLightbox, useValue: { open: jest.fn() } },
         { provide: ImageProxyService, useValue: { isRecovered: () => false } },

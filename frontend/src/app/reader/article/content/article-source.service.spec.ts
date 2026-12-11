@@ -8,6 +8,7 @@ import { EntryBodyService, EntryBodyState } from './entry-body.service';
 import { ReaderContentService } from './reader-content.service';
 import { ReaderModeService } from './reader-mode.service';
 import { fakeStoredImages } from '../../../../testing/stored-images-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 describe('ArticleSource chapters', () => {
   const chapters: ChapterDto[] = [{ startSeconds: 30, title: 'Intro' }];
@@ -15,6 +16,7 @@ describe('ArticleSource chapters', () => {
   function sourceWith(body: EntryBodyState): ArticleSource {
     TestBed.configureTestingModule({
       providers: [
+        provideConnectivityForTest(),
         ArticleSource,
         { provide: ReaderContentService, useValue: { load: () => NEVER } },
         {
@@ -42,6 +44,7 @@ describe('ArticleSource chapters', () => {
   it('shows the plain-text summary as text while the body loads, never as markup', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideConnectivityForTest(),
         ArticleSource,
         { provide: ReaderContentService, useValue: { load: () => NEVER } },
         {
@@ -67,6 +70,7 @@ describe('ArticleSource chapters', () => {
       stored = fakeStoredImages(storedAtStart);
       TestBed.configureTestingModule({
         providers: [
+          provideConnectivityForTest(),
           ArticleSource,
           stored.provider,
           { provide: ReaderContentService, useValue: { load: () => NEVER } },
@@ -162,6 +166,7 @@ describe('ArticleSource showing an entry', () => {
     const load = jest.fn(() => NEVER);
     TestBed.configureTestingModule({
       providers: [
+        provideConnectivityForTest(),
         ArticleSource,
         { provide: ReaderContentService, useValue: { load } },
         { provide: ReaderModeService, useValue: { mode: () => 'reader', reset: jest.fn() } },

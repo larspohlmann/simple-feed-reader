@@ -2,10 +2,12 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineImage } from '../library/offline-records';
+import { ConnectivityService } from '../connectivity.service';
 import { StoredImages } from './stored-images.service';
 
 const STORED = 'https://img.test/stored.jpg';
 const OTHER = 'https://img.test/other.jpg';
+const COPY = 'https://img.test/copy.jpg';
 
 function anImage(url: string): OfflineImage {
   return {
@@ -17,6 +19,8 @@ function anImage(url: string): OfflineImage {
 
 describe('StoredImages', () => {
   let imageUrls: ReturnType<typeof signal<ReadonlySet<string>>>;
+  let compressedImageUrls: ReturnType<typeof signal<ReadonlySet<string>>>;
+  let offline: ReturnType<typeof signal<boolean>>;
   let findImage: jest.Mock<Promise<OfflineImage | null>, [string]>;
   let created: Blob[];
   let revoked: string[];
@@ -26,6 +30,8 @@ describe('StoredImages', () => {
 
   beforeEach(() => {
     imageUrls = signal<ReadonlySet<string>>(new Set([STORED, OTHER]));
+    compressedImageUrls = signal<ReadonlySet<string>>(new Set());
+    offline = signal(false);
     findImage = jest.fn((url: string) => Promise.resolve(anImage(url)));
     ensureOpen = jest.fn(() => Promise.resolve());
     created = [];
@@ -39,7 +45,11 @@ describe('StoredImages', () => {
     });
     TestBed.configureTestingModule({
       providers: [
-        { provide: OfflineLibrary, useValue: { imageUrls, findImage, ready, ensureOpen } },
+        {
+          provide: OfflineLibrary,
+          useValue: { imageUrls, compressedImageUrls, findImage, ready, ensureOpen },
+        },
+        { provide: ConnectivityService, useValue: { offline } },
       ],
     });
     storedImages = TestBed.inject(StoredImages);
@@ -119,5 +129,36 @@ describe('StoredImages', () => {
 
     await expect(storedImages.findObjectUrl(STORED)).resolves.toBe(newer);
     expect(created).toHaveLength(1);
+  });
+
+  describe('with a compressed copy stored', () => {
+    beforeEach(() => {
+      imageUrls.set(new Set([STORED, COPY]));
+      compressedImageUrls.set(new Set([COPY]));
+    });
+
+    it('offers a compressed image only while offline', async () => {
+      expect(storedImages.isStored(COPY)).toBe(false);
+      await expect(storedImages.findObjectUrl(COPY)).resolves.toBeNull();
+
+      offline.set(true);
+
+      expect(storedImages.isStored(COPY)).toBe(true);
+      await expect(storedImages.findObjectUrl(COPY)).resolves.toBe('blob:app/1');
+    });
+
+    it('offers an original online and offline', () => {
+      expect(storedImages.isStored(STORED)).toBe(true);
+      offline.set(true);
+      expect(storedImages.isStored(STORED)).toBe(true);
+    });
+
+    it('switches an open view to the copy when the app goes offline', () => {
+      expect(storedImages.urls()).toEqual(new Set([STORED]));
+
+      offline.set(true);
+
+      expect(storedImages.urls()).toEqual(new Set([STORED, COPY]));
+    });
   });
 });

@@ -31,6 +31,15 @@ export class OfflineLibrary {
     () => new Set(this.imageSummaries().keys()),
     { equal: hasSameMembers },
   );
+  readonly compressedImageUrls: Signal<ReadonlySet<string>> = computed(
+    () =>
+      new Set(
+        [...this.imageSummaries().values()]
+          .filter((summary) => summary.compressed)
+          .map((summary) => summary.url),
+      ),
+    { equal: hasSameMembers },
+  );
   /** True once the first load published what the device holds, or found no database to load. */
   readonly ready: Signal<boolean> = this.database.ready;
 
@@ -116,11 +125,15 @@ export class OfflineLibrary {
     return this.database.read<OfflineImage>('images', url);
   }
 
-  async putImage(image: OfflineImage, entryIds: readonly number[]): Promise<void> {
+  async putImage(
+    { compressed, ...image }: OfflineImage & { compressed?: true },
+    entryIds: readonly number[],
+  ): Promise<void> {
     const summary: OfflineImageSummary = {
       url: image.url,
       size: image.bytes.byteLength,
       entryIds: [...entryIds],
+      ...(compressed && { compressed }),
     };
     const stored = await this.database.transact({
       stores: ['images', 'imageSummaries'],

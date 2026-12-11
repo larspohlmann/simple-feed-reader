@@ -400,6 +400,29 @@ describe('OfflineLibrary', () => {
     expect(upgraded.stats().imageBytes).toBe(0);
   });
 
+  it("marks a compressed image's summary", async () => {
+    await library.putImage({ ...image('https://a.test/copy.png'), compressed: true }, [1]);
+    await library.putImage(image('https://a.test/original.png'), [1]);
+
+    expect(library.compressedImageUrls()).toEqual(new Set(['https://a.test/copy.png']));
+    expect((await library.findImageSummary('https://a.test/copy.png'))?.compressed).toBe(true);
+    expect(await library.findImageSummary('https://a.test/original.png')).not.toHaveProperty(
+      'compressed',
+    );
+    expect(await library.findImage('https://a.test/copy.png')).not.toHaveProperty('compressed');
+  });
+
+  it("keeps a compressed image's mark across a reload", async () => {
+    await library.putItem(item(1));
+    await library.putImage({ ...image('https://a.test/copy.png'), compressed: true }, [1]);
+    TestBed.resetTestingModule();
+    const reopened = TestBed.inject(OfflineLibrary);
+
+    await reopened.reload();
+
+    expect(reopened.compressedImageUrls()).toEqual(new Set(['https://a.test/copy.png']));
+  });
+
   it('keeps its image url set while the urls stay the same', async () => {
     await library.putImage(image('https://a.test/1.png'), [1]);
     const urls = library.imageUrls();

@@ -29,6 +29,7 @@ export interface OfflineImageSummary {
   url: string;
   size: number;
   entryIds: number[];
+  compressed?: true;
 }
 
 export interface OfflineStats {

@@ -6,6 +6,7 @@ import { ImageProxyService } from '../../shared/proxied-image/image-proxy.servic
 import { aLinkCard, aQuotedPost } from '../../../testing/entry-testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { aMastodonAccount, provideSocialAccounts } from '../../../testing/social-accounts-testing';
+import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
 
 const failingProxy = { recover: () => Promise.resolve('failed' as const) };
 
@@ -22,6 +23,7 @@ function mount(
   TestBed.configureTestingModule({
     imports: [QuotedPostComponent, provideTranslocoTesting()],
     providers: [
+      provideConnectivityForTest(),
       { provide: ImageProxyService, useValue: failingProxy },
       provideSocialAccounts([aMastodonAccount()]),
     ],

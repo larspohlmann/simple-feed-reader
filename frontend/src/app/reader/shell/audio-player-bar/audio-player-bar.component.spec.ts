@@ -8,6 +8,7 @@ import type { ChapterDto } from '../../models';
 import { AudioSurface } from './audio-surface.service';
 import { bigPlayerAudioSignals } from '../../../../testing/big-player-audio-signals';
 import { scrubberInput } from '../../../../testing/scrubber-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 function stub() {
   return {
@@ -30,7 +31,7 @@ function render() {
   service = stub();
   TestBed.configureTestingModule({
     imports: [AudioPlayerBarComponent, provideTranslocoTesting()],
-    providers: [{ provide: AudioPlayerService, useValue: service }],
+    providers: [provideConnectivityForTest(), { provide: AudioPlayerService, useValue: service }],
   });
   const fixture = TestBed.createComponent(AudioPlayerBarComponent);
   fixture.detectChanges();

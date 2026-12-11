@@ -62,4 +62,19 @@ describe('OfflineSettings', () => {
     expect(settings.offlineAfterMs()).toBe(15_000);
     expect(localStorage.getItem('sfr.user.1.offlineMode')).toBe('on');
   });
+
+  it('compresses by default', () => {
+    const settings = TestBed.inject(OfflineSettings);
+    expect(settings.compressImages()).toBe(true);
+  });
+
+  it('stores off and on', () => {
+    const settings = TestBed.inject(OfflineSettings);
+    settings.setCompressImages(false);
+    expect(settings.compressImages()).toBe(false);
+    expect(localStorage.getItem('sfr.user.1.offlineImageCompression')).toBe('off');
+    settings.setCompressImages(true);
+    expect(settings.compressImages()).toBe(true);
+    expect(localStorage.getItem('sfr.user.1.offlineImageCompression')).not.toBe('off');
+  });
 });

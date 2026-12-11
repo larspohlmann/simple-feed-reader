@@ -1,11 +1,16 @@
-import { Injectable, Signal, effect, inject } from '@angular/core';
+import { Injectable, Signal, computed, effect, inject } from '@angular/core';
+import { ConnectivityService } from '../connectivity.service';
 import { OfflineLibrary } from '../library/offline-library.service';
 
 @Injectable({ providedIn: 'root' })
 export class StoredImages {
   private readonly library = inject(OfflineLibrary);
+  private readonly connectivity = inject(ConnectivityService);
   private readonly objectUrls = new Map<string, Promise<string | null>>();
-  readonly urls: Signal<ReadonlySet<string>> = this.library.imageUrls;
+  /** Compressed copies stand in only offline; online the original loads from the network. */
+  readonly urls: Signal<ReadonlySet<string>> = computed(() =>
+    this.connectivity.offline() ? this.library.imageUrls() : this.withoutCompressed(),
+  );
   readonly ready: Signal<boolean> = this.library.ready;
 
   constructor() {
@@ -37,6 +42,12 @@ export class StoredImages {
   private async createObjectUrl(url: string): Promise<string | null> {
     const bytes = await this.findBytes(url);
     return bytes === null ? null : URL.createObjectURL(bytes);
+  }
+
+  private withoutCompressed(): ReadonlySet<string> {
+    const compressed = this.library.compressedImageUrls();
+    if (compressed.size === 0) return this.library.imageUrls();
+    return new Set([...this.library.imageUrls()].filter((url) => !compressed.has(url)));
   }
 
   private revokeLeft(stored: ReadonlySet<string>): void {

@@ -9,6 +9,7 @@ import { EntryActionHandler } from '../../../entry/entry-actions/entry-action-ha
 import { aLinkCard, anEntry, aStory, aStoryArticle } from '../../../../../testing/entry-testing';
 import { provideAccountIdentity } from '../../../../../testing/account-identity-testing';
 import { LinkReaderNavigation } from '../../../shell/link-reader-navigation.service';
+import { provideConnectivityForTest } from '../../../../../testing/connectivity-testing';
 
 const open = jest.fn();
 const navigation = { layer: jest.fn(), openAlone: jest.fn() };
@@ -27,6 +28,7 @@ function mount(
   TestBed.configureTestingModule({
     imports: [StorySourcesComponent, provideTranslocoTesting()],
     providers: [
+      provideConnectivityForTest(),
       provideSocialAccounts(),
       provideAccountIdentity(),
       { provide: EntryActionHandler, useValue: { open } },

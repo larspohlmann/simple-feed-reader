@@ -15,6 +15,7 @@ import { OfflineItem } from '../library/offline-records';
 import { OfflineSettings } from '../offline-settings.service';
 import { DownloadPass } from '../sync/download-pass';
 import { SyncProgress, SyncProgressView } from '../sync/sync-progress.service';
+import { ImageBytes, ImageCompressor } from './image-compressor.service';
 import { ImageDownload } from './image-download.service';
 import { OfflineImagesSetting } from './offline-images-setting.service';
 
@@ -48,6 +49,8 @@ describe('ImageDownload', () => {
   let unwanted: Set<number>;
   let pass: DownloadPass;
   let capBytes: WritableSignal<number>;
+  let compressImages: WritableSignal<boolean>;
+  let compress: jest.Mock<Promise<ImageBytes | null>, [ImageBytes]>;
   let progress: SyncProgress;
   let tooManyAnswered: Set<string>;
 
@@ -58,6 +61,8 @@ describe('ImageDownload', () => {
     interrupted = false;
     unwanted = new Set();
     capBytes = signal(CAP);
+    compressImages = signal(true);
+    compress = jest.fn<Promise<ImageBytes | null>, [ImageBytes]>(() => Promise.resolve(null));
     pass = {
       isInterrupted: () => interrupted,
       isStillWanted: (entryId) => !unwanted.has(entryId),
@@ -70,7 +75,8 @@ describe('ImageDownload', () => {
         provideHttpClientTesting(),
         provideAccountIdentity(),
         { provide: API_BASE_URL, useValue: '' },
-        { provide: OfflineSettings, useValue: { imageCapBytes: capBytes } },
+        { provide: OfflineSettings, useValue: { imageCapBytes: capBytes, compressImages } },
+        { provide: ImageCompressor, useValue: { compress } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -563,5 +569,108 @@ describe('ImageDownload', () => {
     await run(items);
     expect(fetched).toEqual([url('a'), url('b'), url('a')]);
     expect(library.imageUrls()).toEqual(new Set([url('a'), url('b')]));
+  });
+
+  describe('compressing', () => {
+    function smaller(size: number): (image: ImageBytes) => Promise<ImageBytes> {
+      return () => Promise.resolve({ bytes: new ArrayBuffer(size), type: 'image/jpeg' });
+    }
+
+    it('stores the compressed copy with the option on', async () => {
+      const items = [item(1, 1, url('a'))];
+      await store(items);
+      compress.mockImplementation(smaller(1));
+
+      await run(items, { sizes: { [url('a')]: 4 } });
+
+      expect(compress).toHaveBeenCalledWith({ bytes: expect.any(ArrayBuffer), type: 'image/webp' });
+      const stored = await library.findImage(url('a'));
+      expect(stored?.bytes.byteLength).toBe(1);
+      expect(stored?.type).toBe('image/jpeg');
+      expect(await library.findImageSummary(url('a'))).toEqual({
+        url: url('a'),
+        size: 1,
+        entryIds: [1],
+        compressed: true,
+      });
+    });
+
+    it('stores the original with the option off', async () => {
+      const items = [item(1, 1, url('a'))];
+      await store(items);
+      compressImages.set(false);
+      compress.mockImplementation(smaller(1));
+
+      await run(items, { sizes: { [url('a')]: 4 } });
+
+      expect(compress).not.toHaveBeenCalled();
+      expect((await library.findImage(url('a')))?.bytes.byteLength).toBe(4);
+      expect(await library.findImageSummary(url('a'))).not.toHaveProperty('compressed');
+    });
+
+    it('stores the original when the compressor keeps it', async () => {
+      const items = [item(1, 1, url('a'))];
+      await store(items);
+
+      await run(items, { sizes: { [url('a')]: 4 } });
+
+      expect(compress).toHaveBeenCalledTimes(1);
+      expect((await library.findImage(url('a')))?.type).toBe('image/webp');
+      expect(await library.findImageSummary(url('a'))).toEqual({
+        url: url('a'),
+        size: 4,
+        entryIds: [1],
+      });
+    });
+
+    it('stores the original when the compressor fails', async () => {
+      const items = [item(1, 1, url('a'))];
+      await store(items);
+      compress.mockRejectedValue(new Error('encode failed'));
+
+      await run(items, { sizes: { [url('a')]: 4 } });
+
+      expect((await library.findImage(url('a')))?.bytes.byteLength).toBe(4);
+      expect(await library.findImageSummary(url('a'))).not.toHaveProperty('compressed');
+    });
+
+    it('counts the compressed size against the cap', async () => {
+      const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
+      await store(items);
+      compress.mockImplementation(smaller(4));
+
+      await run(items, { sizes: { [url('a')]: 8, [url('b')]: 8 } });
+
+      expect(library.imageUrls()).toEqual(new Set([url('a'), url('b')]));
+      expect(library.stats().imageBytes).toBe(8);
+    });
+
+    it('stores nothing when the pass is interrupted while compressing', async () => {
+      const items = [item(1, 1, url('a'))];
+      await store(items);
+      compress.mockImplementation((image) => {
+        interrupted = true;
+        return smaller(1)(image);
+      });
+
+      await run(items, { sizes: { [url('a')]: 4 } });
+
+      expect(library.imageUrls()).toEqual(new Set());
+    });
+
+    it('stores originals once the option turns off mid-pass', async () => {
+      const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
+      await store(items);
+      compress.mockImplementation((image) => {
+        compressImages.set(false);
+        return smaller(1)(image);
+      });
+
+      await run(items, { sizes: { [url('a')]: 4, [url('b')]: 4 } });
+
+      expect(compress).toHaveBeenCalledTimes(1);
+      expect(library.compressedImageUrls()).toEqual(new Set([url('a')]));
+      expect((await library.findImage(url('b')))?.bytes.byteLength).toBe(4);
+    });
   });
 });

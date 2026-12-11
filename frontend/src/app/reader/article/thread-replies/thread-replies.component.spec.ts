@@ -8,6 +8,7 @@ import { neverRecoveringImageProxy } from '../../../../testing/image-proxy-testi
 import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
 import { EntryDto } from '../../models';
 import { ThreadRepliesComponent } from './thread-replies.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const navigation = { layer: jest.fn() };
 
@@ -17,6 +18,7 @@ function mount(testEntry: EntryDto): HTMLElement {
   TestBed.configureTestingModule({
     imports: [ThreadRepliesComponent, provideTranslocoTesting()],
     providers: [
+      provideConnectivityForTest(),
       provideSocialAccounts(),
       { provide: LinkReaderNavigation, useValue: navigation },
       { provide: ImageProxyService, useValue: neverRecoveringImageProxy() },

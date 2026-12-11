@@ -10,17 +10,13 @@ import { IMAGES_PER_WINDOW, PACE_WINDOW_MS, PacedQueue } from '../sync/paced-que
 import { sendWhileRateLimited } from '../sync/rate-limited';
 import { SyncProgress } from '../sync/sync-progress.service';
 import { collectEntryImageUrls } from './entry-image-urls';
+import { ImageBytes, ImageCompressor } from './image-compressor.service';
 import { OfflineImagesSetting } from './offline-images-setting.service';
 import { entrySortTime } from '../entry-sort-time';
 
 interface PlannedItem {
   item: OfflineItem;
   urls: string[];
-}
-
-interface FetchedImage {
-  bytes: ArrayBuffer;
-  type: string;
 }
 
 class DownloadRun {
@@ -78,6 +74,7 @@ export class ImageDownload {
   private readonly setting = inject(OfflineImagesSetting);
   private readonly settings = inject(OfflineSettings);
   private readonly progress = inject(SyncProgress);
+  private readonly compressor = inject(ImageCompressor);
   private readonly imageQueue = new PacedQueue(IMAGES_PER_WINDOW, PACE_WINDOW_MS);
 
   async run(items: OfflineItem[], pass: DownloadPass): Promise<void> {
@@ -139,14 +136,22 @@ export class ImageDownload {
     const fetched = await this.fetchImage(url, run.pass).catch(() => null);
     this.progress.stepDone();
     if (fetched === null || !this.mayStore(run, entryId)) return;
-    const size = fetched.bytes.byteLength;
+    const kept = await this.compressIfWanted(fetched);
+    if (!this.mayStore(run, entryId)) return;
+    const size = kept.bytes.byteLength;
     if (size > run.capNow() || !run.claimRoom(size)) return;
-    await this.library.putImage({ url, ...fetched }, [entryId]);
+    await this.library.putImage({ url, ...kept }, [entryId]);
     run.count(url, size);
     this.progress.limitRemaining(run.imagesThatFit());
   }
 
-  private async fetchImage(url: string, pass: DownloadPass): Promise<FetchedImage> {
+  private async compressIfWanted(image: ImageBytes): Promise<ImageBytes & { compressed?: true }> {
+    if (!this.settings.compressImages()) return image;
+    const copy = await this.compressor.compress(image).catch(() => null);
+    return copy === null ? image : { ...copy, compressed: true };
+  }
+
+  private async fetchImage(url: string, pass: DownloadPass): Promise<ImageBytes> {
     const response = await sendWhileRateLimited(
       () =>
         firstValueFrom(
