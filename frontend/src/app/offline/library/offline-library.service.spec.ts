@@ -145,4 +145,50 @@ describe('OfflineLibrary', () => {
     tokens.clear();
     expect(await library.findItem(1)).not.toBeNull();
   });
+
+  it('holds a write back until the first open has loaded the indexes', async () => {
+    await library.putItem(item(1));
+    TestBed.resetTestingModule();
+    const fresh = TestBed.inject(OfflineLibrary);
+    const internals = fresh as unknown as { load: (database: IDBDatabase) => Promise<void> };
+    const load = internals.load.bind(fresh);
+    let releaseLoad = (): void => undefined;
+    const loadGate = new Promise<void>((resolve) => (releaseLoad = resolve));
+    internals.load = async (database) => {
+      await loadGate;
+      await load(database);
+    };
+    const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+
+    const opening = fresh.findOwner();
+    await pause();
+    let written = false;
+    const writing = fresh.putImage(image('https://a.test/1.png', [1], 9)).then(() => {
+      written = true;
+    });
+    await pause();
+    expect(written).toBe(false);
+
+    releaseLoad();
+    await Promise.all([opening, writing]);
+    expect(fresh.stats()).toEqual({ items: 1, itemsWithImages: 1, imageBytes: 9 });
+    expect(fresh.imageUrls()).toEqual(new Set(['https://a.test/1.png']));
+  });
+
+  it('resets stats and image urls when claimFor wipes for another user', async () => {
+    await library.claimFor(7);
+    await library.putItem(item(1));
+    await library.putImage(image('https://a.test/1.png', [1], 5));
+    await library.claimFor(8);
+    expect(library.stats()).toEqual({ items: 0, itemsWithImages: 0, imageBytes: 0 });
+    expect(library.imageUrls().size).toBe(0);
+  });
+
+  it('drops itemsWithImages when an item loses its only image', async () => {
+    await library.putItem(item(1));
+    await library.putImage(image('https://a.test/1.png', [1], 5));
+    expect(library.stats().itemsWithImages).toBe(1);
+    await library.removeImage('https://a.test/1.png');
+    expect(library.stats()).toEqual({ items: 1, itemsWithImages: 0, imageBytes: 0 });
+  });
 });

@@ -251,7 +251,6 @@ export class OfflineLibrary {
           database.close();
           this.db = null;
         };
-        this.db = Promise.resolve(database);
         void this.load(database).then(() => resolve(database));
       };
       request.onerror = () => resolve(null);
