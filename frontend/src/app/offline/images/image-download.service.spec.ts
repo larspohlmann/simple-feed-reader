@@ -61,6 +61,7 @@ describe('ImageDownload', () => {
     pass = {
       isInterrupted: () => interrupted,
       isStillWanted: (entryId) => !unwanted.has(entryId),
+      waitUntil: (time) => progress.waitUntil(time),
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({

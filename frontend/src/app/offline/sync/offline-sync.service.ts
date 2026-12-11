@@ -44,6 +44,7 @@ export class OfflineSync {
   private readonly downloadPass: DownloadPass = {
     isInterrupted: () => this.isInterrupted(),
     isStillWanted: (entryId) => this.isStillWanted(entryId),
+    waitUntil: (time) => this.progress.waitUntil(time),
   };
 
   private started = false;

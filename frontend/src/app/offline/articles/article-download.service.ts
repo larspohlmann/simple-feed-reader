@@ -10,8 +10,19 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineArticle, isCurrentArticle } from '../library/offline-records';
 import { DownloadPass } from '../sync/download-pass';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from '../sync/paced-queue';
-import { RateLimitWait, sendWhileRateLimited } from '../sync/rate-limited';
-import { SyncProgress, UpcomingSteps } from '../sync/sync-progress.service';
+import { sendWhileRateLimited } from '../sync/rate-limited';
+import { SyncPhase, SyncProgress, UpcomingSteps } from '../sync/sync-progress.service';
+
+interface DownloadPlan {
+  texts: EntryDto[];
+  articles: EntryDto[];
+}
+
+interface PlannedPhase {
+  phase: SyncPhase;
+  plan: readonly EntryDto[];
+  upcoming: UpcomingSteps;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ArticleDownload {
@@ -25,48 +36,49 @@ export class ArticleDownload {
   private readonly unextractableUnder = new Map<number, string | null>();
 
   async run(entries: readonly EntryDto[], pass: DownloadPass, imagesAhead: number): Promise<void> {
-    const texts = await this.planTexts(entries, pass);
-    const articles = await this.planArticles(entries, pass);
-    await this.downloadBodies(texts, { articles: articles.length, images: imagesAhead }, pass);
-    await this.downloadArticles(articles, imagesAhead, pass);
+    const { texts, articles } = await this.plan(entries, pass);
+    const textsPhase: PlannedPhase = {
+      phase: 'texts',
+      plan: texts,
+      upcoming: { articles: articles.length, images: imagesAhead },
+    };
+    const articlesPhase: PlannedPhase = {
+      phase: 'articles',
+      plan: articles,
+      upcoming: { images: imagesAhead },
+    };
+    await this.runPhase(textsPhase, pass, (entryId) => this.storeBody(entryId, pass));
+    await this.runPhase(articlesPhase, pass, (entryId) => this.storeArticle(entryId, pass));
   }
 
-  private async planTexts(entries: readonly EntryDto[], pass: DownloadPass): Promise<EntryDto[]> {
-    const plan: EntryDto[] = [];
-    for (const entry of entries) {
-      if (pass.isStillWanted(entry.id) && !(await this.library.findBody(entry.id))) {
-        plan.push(entry);
-      }
-    }
-    return plan;
+  private async plan(entries: readonly EntryDto[], pass: DownloadPass): Promise<DownloadPlan> {
+    const wanted = entries.filter((entry) => pass.isStillWanted(entry.id));
+    const stored = await Promise.all(
+      wanted.map((entry) =>
+        Promise.all([this.library.findBody(entry.id), this.library.findArticle(entry.id)]),
+      ),
+    );
+    return {
+      texts: wanted.filter((_, index) => !stored[index][0]),
+      articles: wanted.filter((entry, index) => this.isArticleMissing(entry, stored[index][1])),
+    };
   }
 
-  private async planArticles(
-    entries: readonly EntryDto[],
-    pass: DownloadPass,
-  ): Promise<EntryDto[]> {
-    const plan: EntryDto[] = [];
-    for (const entry of entries) {
-      if (pass.isStillWanted(entry.id) && (await this.isArticleMissing(entry))) plan.push(entry);
-    }
-    return plan;
-  }
-
-  private async isArticleMissing(entry: EntryDto): Promise<boolean> {
+  private isArticleMissing(entry: EntryDto, article: OfflineArticle | null): boolean {
     if (!entry.url || isPost(entry) || this.isKnownUnextractable(entry.id)) return false;
-    return !this.isCurrent(await this.library.findArticle(entry.id));
+    return !this.isCurrent(article);
   }
 
-  private async downloadBodies(
-    plan: readonly EntryDto[],
-    upcoming: UpcomingSteps,
+  private async runPhase(
+    { phase, plan, upcoming }: PlannedPhase,
     pass: DownloadPass,
+    store: (entryId: number) => Promise<void>,
   ): Promise<void> {
     if (plan.length === 0 || pass.isInterrupted()) return;
-    this.progress.startPhase('texts', plan.length, upcoming);
+    this.progress.startPhase(phase, plan.length, upcoming);
     for (const entry of plan) {
       if (pass.isInterrupted()) return;
-      await this.storeBody(entry.id, pass).catch(() => undefined);
+      await store(entry.id).catch(() => undefined);
       this.progress.stepDone();
     }
   }
@@ -79,33 +91,11 @@ export class ArticleDownload {
     await this.library.putBody({ entryId, detail: { contentHtml, chapters, transcript } });
   }
 
-  private async downloadArticles(
-    plan: readonly EntryDto[],
-    imagesAhead: number,
-    pass: DownloadPass,
-  ): Promise<void> {
-    if (plan.length === 0 || pass.isInterrupted()) return;
-    this.progress.startPhase('articles', plan.length, { images: imagesAhead });
-    const wait: RateLimitWait = {
-      isInterrupted: () => pass.isInterrupted(),
-      waitUntil: (time) => this.progress.waitUntil(time),
-    };
-    for (const entry of plan) {
-      if (pass.isInterrupted()) return;
-      await this.storeArticle(entry.id, pass, wait).catch(() => undefined);
-      this.progress.stepDone();
-    }
-  }
-
-  private async storeArticle(
-    entryId: number,
-    pass: DownloadPass,
-    wait: RateLimitWait,
-  ): Promise<void> {
+  private async storeArticle(entryId: number, pass: DownloadPass): Promise<void> {
     if (!pass.isStillWanted(entryId)) return;
     await this.readerQueue.next();
     if (pass.isInterrupted() || !pass.isStillWanted(entryId)) return;
-    const content = await sendWhileRateLimited(() => this.fetchOfflineReaderContent(entryId), wait);
+    const content = await sendWhileRateLimited(() => this.fetchOfflineReaderContent(entryId), pass);
     if (content.status !== 'ok') {
       this.unextractableUnder.set(entryId, this.readerVersion.current());
       return;
