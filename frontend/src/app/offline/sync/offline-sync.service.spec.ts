@@ -13,8 +13,10 @@ import { AccountIdentity } from '../../core/auth/account-identity';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { EntryRowCache, KeptChange } from '../../reader/state/entry-row-cache';
 import { ConnectivityService } from '../connectivity.service';
+import { ImageDownload } from '../images/image-download.service';
 import { OfflineImagesSetting } from '../images/offline-images-setting.service';
 import { OfflineLibrary } from '../library/offline-library.service';
+import { OfflineMode } from '../offline-settings.service';
 import { OfflineSync } from './offline-sync.service';
 import { PACE_WINDOW_MS, READER_PER_WINDOW } from './paced-queue';
 
@@ -33,6 +35,7 @@ interface ServerOptions {
 }
 
 const PAGE_LENGTH = 2;
+const MEGABYTE = 1024 * 1024;
 
 function article(id: number): KeptRow {
   return { id, url: `https://site.test/${id}`, titleDerived: false };
@@ -49,12 +52,15 @@ describe('OfflineSync', () => {
   let library: OfflineLibrary;
   let sync: OfflineSync;
   let unreachable: WritableSignal<boolean>;
+  let mode: WritableSignal<OfflineMode>;
   let userId: WritableSignal<number | null>;
   let keptChanges: Subject<KeptChange>;
   let requested: string[];
 
   beforeEach(() => {
+    localStorage.clear();
     unreachable = signal(false);
+    mode = signal<OfflineMode>('automatic');
     userId = signal<number | null>(1);
     keptChanges = new Subject<KeptChange>();
     requested = [];
@@ -64,7 +70,7 @@ describe('OfflineSync', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '' },
-        { provide: ConnectivityService, useValue: { unreachable } },
+        { provide: ConnectivityService, useValue: { unreachable, mode } },
         { provide: AccountIdentity, useValue: { userId } },
         { provide: EntryRowCache, useValue: { keptChanges } },
       ],
@@ -433,6 +439,101 @@ describe('OfflineSync', () => {
 
       expect(await library.findItem(1)).not.toBeNull();
     });
+    it('shrinks under the sync lock after a reload', async () => {
+      const calls: string[] = [];
+      jest.spyOn(library, 'reload').mockImplementation(async () => void calls.push('reload'));
+      const evict = jest
+        .spyOn(TestBed.inject(ImageDownload), 'evictOverCap')
+        .mockImplementation(async () => void calls.push('evict'));
+      let release: () => Promise<unknown> = () => Promise.resolve();
+      request.mockImplementation((_name: string, callback: LockGrantedCallback<unknown>) => {
+        const held = new Promise((resolve) => {
+          release = () =>
+            Promise.resolve(callback({ name: 'sfr-offline-sync' } as Lock)).then(resolve);
+        });
+        return held;
+      });
+
+      const shrinking = sync.shrinkImagesTo(100 * MEGABYTE);
+      await macrotask();
+
+      expect(request).toHaveBeenCalledWith('sfr-offline-sync', expect.any(Function));
+      expect(calls).toEqual([]);
+      await release();
+      await shrinking;
+      expect(calls).toEqual(['reload', 'evict']);
+      expect(evict).toHaveBeenCalledWith(100 * MEGABYTE, expect.anything());
+      expect(evict.mock.calls[0][1].isInterrupted()).toBe(false);
+    });
+  });
+
+  it('runs no pass in on or off', async () => {
+    for (const forced of ['on', 'off'] as const) {
+      mode.set(forced);
+      sync.requestPass();
+      await settle();
+    }
+
+    expect(requested).toEqual([]);
+  });
+
+  it('requests a pass when the mode returns to automatic', async () => {
+    mode.set('off');
+    sync.start();
+    await settle();
+    expect(requested).toEqual([]);
+
+    mode.set('automatic');
+    TestBed.tick();
+    await serve([article(1)]);
+
+    expect(await library.findItem(1)).not.toBeNull();
+  });
+
+  it('stops a running pass when the mode leaves automatic', async () => {
+    const rows = [article(1), article(2), article(3)];
+    const bodyLookups = jest.spyOn(library, 'findBody');
+    sync.requestPass();
+    await answerUntil(
+      rows,
+      (url) => url === '/api/entries/1',
+      () => mode.set('off'),
+    );
+    await serve(rows);
+
+    expect(bodyLookups.mock.calls).toEqual([[1]]);
+    expect(extractions()).toEqual([]);
+  });
+
+  it('reloads the library at the start of every pass', async () => {
+    const claims = jest.spyOn(library, 'claimFor');
+    const reloads = jest.spyOn(library, 'reload');
+
+    await runPass([]);
+    await runPass([]);
+
+    expect(reloads).toHaveBeenCalledTimes(2);
+    expect(claims.mock.invocationCallOrder[1]).toBeLessThan(reloads.mock.invocationCallOrder[1]);
+  });
+
+  it('records the last sync only for a finished pass', async () => {
+    const rows = [article(1), article(2)];
+    sync.requestPass();
+    await answerUntil(
+      rows,
+      (url) => url === '/api/entries/1',
+      () => mode.set('off'),
+    );
+    await serve(rows);
+    mode.set('automatic');
+    await runPass(rows, { failingPage: 0 });
+    expect(sync.lastSyncAt()).toBeNull();
+
+    const before = Date.now();
+    await runPass(rows);
+
+    expect(sync.lastSyncAt()).toBeGreaterThanOrEqual(before);
+    expect(sync.lastSyncAt()).toBeLessThanOrEqual(Date.now());
   });
 
   it('runs a pass on start, and again on a keep and on reconnecting', async () => {

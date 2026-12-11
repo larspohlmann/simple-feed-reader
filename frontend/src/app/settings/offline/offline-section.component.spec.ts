@@ -5,6 +5,7 @@ import { ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { OfflineStats } from '../../offline/library/offline-records';
+import { OfflineSettings } from '../../offline/offline-settings.service';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { SETTINGS_SECTIONS } from '../settings-sections';
@@ -34,6 +35,7 @@ describe('OfflineSectionComponent', () => {
         { provide: OfflineImagesSetting, useValue: { enabled, setEnabled } },
         { provide: OfflineLibrary, useValue: { stats, wipe } },
         { provide: OfflineSync, useValue: { requestPass } },
+        { provide: OfflineSettings, useValue: { imageCapBytes: signal(300 * MEGABYTE) } },
         { provide: ImageDownload, useValue: { pendingImages } },
         { provide: ConfirmService, useValue: { confirmThen } },
       ],

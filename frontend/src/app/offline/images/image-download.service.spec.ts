@@ -5,13 +5,15 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../core/api';
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 import { anEntry } from '../../../testing/entry-testing';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineItem } from '../library/offline-records';
-import { IMAGE_CAP, ImageDownload, ImagePass } from './image-download.service';
+import { OfflineSettings } from '../offline-settings.service';
+import { ImageDownload, ImagePass } from './image-download.service';
 import { OfflineImagesSetting } from './offline-images-setting.service';
 
 const realSetTimeout = globalThis.setTimeout;
@@ -42,12 +44,14 @@ describe('ImageDownload', () => {
   let interrupted: boolean;
   let unwanted: Set<number>;
   let pass: ImagePass;
+  let capBytes: WritableSignal<number>;
 
   beforeEach(() => {
     localStorage.clear();
     fetched = [];
     interrupted = false;
     unwanted = new Set();
+    capBytes = signal(CAP);
     pass = {
       isInterrupted: () => interrupted,
       isStillWanted: (entryId) => !unwanted.has(entryId),
@@ -59,7 +63,7 @@ describe('ImageDownload', () => {
         provideHttpClientTesting(),
         provideAccountIdentity(),
         { provide: API_BASE_URL, useValue: '' },
-        { provide: IMAGE_CAP, useValue: CAP },
+        { provide: OfflineSettings, useValue: { imageCapBytes: capBytes } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -241,6 +245,21 @@ describe('ImageDownload', () => {
     expect(library.stats().imageBytes).toBe(8);
     expect(await library.findItem(1)).not.toBeNull();
     expect(await library.findBody(1)).not.toBeNull();
+  });
+
+  it('uses the cap set when the run starts', async () => {
+    const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
+    await store(items);
+
+    await run(items, {
+      sizes: { [url('a')]: 6, [url('b')]: 6 },
+      onFetch: (source) => {
+        if (source === url('a')) capBytes.set(1);
+      },
+    });
+
+    expect(fetched).toEqual([url('a'), url('b')]);
+    expect(library.imageUrls()).toEqual(new Set([url('a')]));
   });
 
   async function storeImage(source: string, size: number, entryIds: number[]): Promise<void> {

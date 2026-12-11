@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { pluralKey } from '../../core/i18n/plural-key';
-import { IMAGE_CAP_BYTES, ImageDownload } from '../../offline/images/image-download.service';
+import { ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
+import { OfflineSettings } from '../../offline/offline-settings.service';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
@@ -35,6 +36,7 @@ export class OfflineSectionComponent {
   readonly library = inject(OfflineLibrary);
   readonly imageDownload = inject(ImageDownload);
   private readonly sync = inject(OfflineSync);
+  private readonly settings = inject(OfflineSettings);
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(TranslocoService);
 
@@ -44,7 +46,7 @@ export class OfflineSectionComponent {
       items: stats.items,
       withImages: stats.itemsWithImages,
       used: this.formatMegabytes(stats.imageBytes),
-      cap: this.formatMegabytes(IMAGE_CAP_BYTES),
+      cap: this.formatMegabytes(this.settings.imageCapBytes()),
     };
   });
 
