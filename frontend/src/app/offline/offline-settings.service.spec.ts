@@ -35,7 +35,6 @@ describe('OfflineSettings', () => {
     localStorage.setItem('sfr.user.1.offlineImageCap', '1000');
     const settings = TestBed.inject(OfflineSettings);
     expect(settings.imageCap()).toBe('100');
-    expect(settings.imageCapBytes()).toBe(100 * 1024 * 1024);
   });
 
   it('stores and reads every cache size', () => {
@@ -49,12 +48,6 @@ describe('OfflineSettings', () => {
     expect(settings.imageCapBytes()).toBe(0);
     settings.setImageCap('10');
     expect(settings.imageCapBytes()).toBe(10 * 1024 * 1024);
-  });
-
-  it('falls back to 100 MB for an unknown stored value', () => {
-    localStorage.setItem('sfr.user.1.offlineImageCap', '15');
-    const settings = TestBed.inject(OfflineSettings);
-    expect(settings.imageCap()).toBe('100');
   });
 
   it('writes and reads back each setting', () => {

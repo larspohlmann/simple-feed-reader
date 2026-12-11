@@ -104,12 +104,15 @@ final class ImageProxyControllerTest extends ApiTestCase
     {
         $client = self::createClient();
         $client->disableReboot();
-        $headers = $this->bearerFor($this->factory()->create('image-proxy-offline-own@example.com'));
+        $user = $this->factory()->create('image-proxy-offline-own@example.com');
+        $headers = $this->bearerFor($user);
         $this->install(new ProxiedImageModel('png-bytes', 'image/png'));
+        $imageProxyLimiter = self::getContainer()->get('limiter.image_proxy');
+        self::assertInstanceOf(RateLimiterFactoryInterface::class, $imageProxyLimiter);
+        $imageProxyLimiter->create('user-' . $user->requireId())->consume(300);
 
-        for ($attempt = 0; $attempt < 300; $attempt++) {
-            $client->request('GET', '/api/image-proxy', ['url' => self::IMAGE], [], $headers);
-        }
+        $client->request('GET', '/api/image-proxy', ['url' => self::IMAGE], [], $headers);
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
 
         $client->request('GET', '/api/image-proxy', ['url' => self::IMAGE, 'for' => 'offline'], [], $headers);
         self::assertResponseIsSuccessful();

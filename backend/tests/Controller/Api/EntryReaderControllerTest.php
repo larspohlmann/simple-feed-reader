@@ -14,6 +14,7 @@ use App\Entity\User;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\FakeArticleExtractor;
 use App\Tests\Support\ReaderEndpointFixtures;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -53,22 +54,8 @@ final class EntryReaderControllerTest extends ApiTestCase
         return $entry;
     }
 
-    private function installOkFake(): void
+    private function installOkFake(): FakeArticleExtractor
     {
-        $this->installFake()->willReturn(ExtractionResultModel::ok(
-            url: 'https://example.com/article',
-            title: 'The Title',
-            byline: 'A. Writer',
-            siteName: 'Example',
-            contentHtml: '<p>Body</p>',
-            excerpt: 'An excerpt.',
-        ));
-    }
-
-    public function testOwnedEntryOkReturnsExtractedArticle(): void
-    {
-        $client = self::createClient();
-        [$headers, $user] = $this->bearerAndUser('reader-ok@example.com');
         $fake = $this->installFake();
         $fake->willReturn(ExtractionResultModel::ok(
             url: 'https://example.com/article',
@@ -78,6 +65,15 @@ final class EntryReaderControllerTest extends ApiTestCase
             contentHtml: '<p>Body</p>',
             excerpt: 'An excerpt.',
         ));
+
+        return $fake;
+    }
+
+    public function testOwnedEntryOkReturnsExtractedArticle(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('reader-ok@example.com');
+        $fake = $this->installOkFake();
         $entry = $this->seedEntry($user, 'https://example.com/article');
 
         $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', server: $headers);
