@@ -1,7 +1,6 @@
 import { Injectable, Signal, effect, inject } from '@angular/core';
 import { OfflineLibrary } from '../library/offline-library.service';
 
-/** Images the offline library holds, shown from the device instead of the network. */
 @Injectable({ providedIn: 'root' })
 export class StoredImages {
   private readonly library = inject(OfflineLibrary);
@@ -20,12 +19,14 @@ export class StoredImages {
 
   findObjectUrl(url: string): Promise<string | null> {
     if (!this.isStored(url)) return Promise.resolve(null);
-    let objectUrl = this.objectUrls.get(url);
-    if (objectUrl === undefined) {
-      objectUrl = this.createObjectUrl(url);
-      this.objectUrls.set(url, objectUrl);
-    }
-    return objectUrl;
+    const known = this.objectUrls.get(url);
+    if (known !== undefined) return known;
+    const created = this.createObjectUrl(url).then((objectUrl) => {
+      if (objectUrl === null && this.objectUrls.get(url) === created) this.objectUrls.delete(url);
+      return objectUrl;
+    });
+    this.objectUrls.set(url, created);
+    return created;
   }
 
   async findBytes(url: string): Promise<Blob | null> {
@@ -35,9 +36,7 @@ export class StoredImages {
 
   private async createObjectUrl(url: string): Promise<string | null> {
     const bytes = await this.findBytes(url);
-    if (bytes !== null) return URL.createObjectURL(bytes);
-    this.objectUrls.delete(url);
-    return null;
+    return bytes === null ? null : URL.createObjectURL(bytes);
   }
 
   private revokeLeft(stored: ReadonlySet<string>): void {

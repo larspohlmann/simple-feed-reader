@@ -105,4 +105,23 @@ describe('StoredImages', () => {
 
     await expect(storedImages.findObjectUrl(STORED)).resolves.toBe('blob:app/2');
   });
+
+  it('keeps a newer object URL when an older lookup for the same url finds nothing', async () => {
+    let answerFirstLookup: (image: OfflineImage | null) => void = () => undefined;
+    findImage.mockImplementationOnce(
+      () => new Promise((resolve) => (answerFirstLookup = resolve)),
+    );
+    const firstLookup = storedImages.findObjectUrl(STORED);
+    imageUrls.set(new Set());
+    TestBed.tick();
+    imageUrls.set(new Set([STORED]));
+    TestBed.tick();
+    const newer = await storedImages.findObjectUrl(STORED);
+
+    answerFirstLookup(null);
+    await firstLookup;
+
+    await expect(storedImages.findObjectUrl(STORED)).resolves.toBe(newer);
+    expect(created).toHaveLength(1);
+  });
 });
