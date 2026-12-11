@@ -69,10 +69,12 @@ describe('storedImageSource', () => {
 });
 
 describe('deferStoredImages', () => {
-  const isStored = (url: string) => url === STORED;
+  const stored = new Set([STORED]);
+
+  afterEach(() => jest.restoreAllMocks());
 
   it('moves a stored image’s src aside so the browser requests nothing', () => {
-    const html = deferStoredImages(`<p><img alt="a" src="${STORED}"></p>`, isStored);
+    const html = deferStoredImages(`<p><img alt="a" src="${STORED}"></p>`, stored);
 
     const image = new DOMParser().parseFromString(html, 'text/html').querySelector('img')!;
     expect(image.hasAttribute('src')).toBe(false);
@@ -84,7 +86,7 @@ describe('deferStoredImages', () => {
     const html = `<p><img src="${REMOTE}"><img src="${STORED}"></p>`;
 
     const images = new DOMParser()
-      .parseFromString(deferStoredImages(html, isStored), 'text/html')
+      .parseFromString(deferStoredImages(html, stored), 'text/html')
       .querySelectorAll('img');
     expect(images[0].getAttribute('src')).toBe(REMOTE);
     expect(images[0].hasAttribute('data-stored-src')).toBe(false);
@@ -94,6 +96,32 @@ describe('deferStoredImages', () => {
   it('returns the html untouched when it shows no stored image', () => {
     const html = `<p>Text <img src="${REMOTE}" ></p>`;
 
-    expect(deferStoredImages(html, isStored)).toBe(html);
+    expect(deferStoredImages(html, stored)).toBe(html);
+  });
+
+  it('parses nothing while the device holds no image', () => {
+    const parse = jest.spyOn(DOMParser.prototype, 'parseFromString');
+    const html = `<p><img src="${STORED}"></p>`;
+
+    expect(deferStoredImages(html, new Set())).toBe(html);
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it('parses nothing when no stored url appears in the html', () => {
+    const parse = jest.spyOn(DOMParser.prototype, 'parseFromString');
+
+    deferStoredImages(`<p><img src="${REMOTE}"></p>`, stored);
+
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it('finds a stored url whose ampersand the html escapes', () => {
+    const url = 'https://img.test/a.jpg?w=640&h=480';
+    const html = deferStoredImages(
+      '<img src="https://img.test/a.jpg?w=640&amp;h=480">',
+      new Set([url]),
+    );
+
+    expect(html).toContain('data-stored-src');
   });
 });

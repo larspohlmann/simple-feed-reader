@@ -32,10 +32,11 @@ export function storedImageSource(source: Signal<string | null>): Signal<string 
   });
 }
 
-export function deferStoredImages(html: string, isStored: (url: string) => boolean): string {
+export function deferStoredImages(html: string, storedUrls: ReadonlySet<string>): string {
+  if (!mentionsAny(html, storedUrls)) return html;
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   const deferred = Array.from(parsed.querySelectorAll('img[src]')).filter((image) =>
-    isStored(image.getAttribute('src') ?? ''),
+    storedUrls.has(image.getAttribute('src') ?? ''),
   );
   if (deferred.length === 0) return html;
   for (const image of deferred) {
@@ -43,4 +44,11 @@ export function deferStoredImages(html: string, isStored: (url: string) => boole
     image.removeAttribute('src');
   }
   return parsed.body.innerHTML;
+}
+
+function mentionsAny(html: string, urls: ReadonlySet<string>): boolean {
+  for (const url of urls) {
+    if (html.includes(url) || html.includes(url.replaceAll('&', '&amp;'))) return true;
+  }
+  return false;
 }

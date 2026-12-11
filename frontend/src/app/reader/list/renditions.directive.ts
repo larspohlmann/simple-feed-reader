@@ -19,13 +19,19 @@ export class RenditionsDirective {
   readonly renditionSizes = input.required<string>();
 
   private readonly storedImages = inject(StoredImages);
-  protected readonly shownSrc = storedImageSource(this.src);
+  /** Sync stores a rendition rather than the plain `src` when one is wide enough, so either may be on the device. */
+  private readonly storedUrl = computed(() =>
+    [this.src(), ...(this.appRenditions() ?? []).map(({ url }) => url)].find((url) =>
+      this.storedImages.isStored(url),
+    ),
+  );
+  protected readonly shownSrc = storedImageSource(computed(() => this.storedUrl() ?? this.src()));
   private readonly droppedToSrc = linkedSignal({
     source: this.appRenditions,
     computation: () => false,
   });
   protected readonly srcset = computed(() =>
-    this.droppedToSrc() || this.storedImages.isStored(this.src())
+    this.droppedToSrc() || this.storedUrl() !== undefined
       ? null
       : renditionSrcset(this.appRenditions()),
   );

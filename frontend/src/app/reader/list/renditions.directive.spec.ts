@@ -8,6 +8,7 @@ import { recordSourceChanges } from '../../../testing/source-changes-testing';
 
 const REMOTE = 'https://i/a.jpg';
 const STORED = 'https://i/stored.jpg';
+const STORED_RENDITION = 'https://i/a-640.jpg';
 
 @Component({
   imports: [RenditionsDirective],
@@ -33,7 +34,10 @@ describe('RenditionsDirective', () => {
   let stored: ReturnType<typeof fakeStoredImages>;
 
   beforeEach(() => {
-    stored = fakeStoredImages({ [STORED]: 'blob:app/stored' });
+    stored = fakeStoredImages({
+      [STORED]: 'blob:app/stored',
+      [STORED_RENDITION]: 'blob:app/rendition',
+    });
     TestBed.configureTestingModule({ imports: [HostComponent], providers: [stored.provider] });
   });
 
@@ -138,5 +142,24 @@ describe('RenditionsDirective', () => {
     expect(img.hasAttribute('srcset')).toBe(false);
     expect(img.hasAttribute('sizes')).toBe(false);
     expect(sources()).toEqual(['blob:app/stored']);
+  });
+
+  it('shows a stored rendition from the device when the plain src is not stored', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.renditions.set([
+      { url: 'https://i/a-424.jpg', width: 424 },
+      { url: STORED_RENDITION, width: 640 },
+    ]);
+    const img = fixture.nativeElement.querySelector('img') as HTMLImageElement;
+    const sources = recordSourceChanges(fixture.nativeElement);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(img.getAttribute('src')).toBe('blob:app/rendition');
+    expect(img.hasAttribute('srcset')).toBe(false);
+    expect(img.hasAttribute('sizes')).toBe(false);
+    expect(sources()).toEqual(['blob:app/rendition']);
   });
 });

@@ -1,4 +1,4 @@
-import { Injectable, effect, inject } from '@angular/core';
+import { Injectable, Signal, effect, inject } from '@angular/core';
 import { OfflineLibrary } from '../library/offline-library.service';
 
 /** Images the offline library holds, shown from the device instead of the network. */
@@ -6,6 +6,7 @@ import { OfflineLibrary } from '../library/offline-library.service';
 export class StoredImages {
   private readonly library = inject(OfflineLibrary);
   private readonly objectUrls = new Map<string, Promise<string | null>>();
+  readonly urls: Signal<ReadonlySet<string>> = this.library.imageUrls;
 
   constructor() {
     effect(() => this.revokeLeft(this.library.imageUrls()));

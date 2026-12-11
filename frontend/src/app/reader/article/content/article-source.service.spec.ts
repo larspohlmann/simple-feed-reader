@@ -7,6 +7,7 @@ import { ArticleSource } from './article-source.service';
 import { EntryBodyService, EntryBodyState } from './entry-body.service';
 import { ReaderContentService } from './reader-content.service';
 import { ReaderModeService } from './reader-mode.service';
+import { fakeStoredImages } from '../../../../testing/stored-images-testing';
 
 describe('ArticleSource chapters', () => {
   const chapters: ChapterDto[] = [{ startSeconds: 30, title: 'Intro' }];
@@ -54,6 +55,53 @@ describe('ArticleSource chapters', () => {
     source.show(anEntry({ id: 1, summary: '<img src=x onerror=alert(1)> & more' }));
 
     expect(source.displayHtml()).toBe('&lt;img src=x onerror=alert(1)&gt; &amp; more');
+  });
+
+  describe('stored images', () => {
+    const STORED = 'https://img.test/stored.jpg';
+    const LATER = 'https://img.test/later.jpg';
+    const BODY = `<p><img src="${STORED}"><img src="${LATER}"></p>`;
+    let stored: ReturnType<typeof fakeStoredImages>;
+
+    function showBody(): ArticleSource {
+      stored = fakeStoredImages({ [STORED]: 'blob:app/stored' });
+      TestBed.configureTestingModule({
+        providers: [
+          ArticleSource,
+          stored.provider,
+          { provide: ReaderContentService, useValue: { load: () => NEVER } },
+          {
+            provide: ReaderModeService,
+            useValue: { mode: () => 'original', reset: jest.fn(), setOriginalOnly: jest.fn() },
+          },
+          {
+            provide: EntryBodyService,
+            useValue: {
+              body: () => signal({ status: 'ok', html: BODY, chapters: [], transcript: null }),
+            },
+          },
+        ],
+      });
+      const source = TestBed.inject(ArticleSource);
+      source.show(anEntry({ id: 1 }));
+      return source;
+    }
+
+    it('defers a stored body image to its device copy', () => {
+      const html = showBody().displayHtml();
+
+      expect(html).toContain(`data-stored-src="${STORED}"`);
+      expect(html).toContain(`src="${LATER}"`);
+    });
+
+    it('keeps the shown html when sync stores another of its images', () => {
+      const source = showBody();
+      const shown = source.displayHtml();
+
+      stored.fake.stored.set({ [STORED]: 'blob:app/stored', [LATER]: 'blob:app/later' });
+
+      expect(source.displayHtml()).toBe(shown);
+    });
   });
 
   describe('transcript', () => {

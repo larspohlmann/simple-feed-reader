@@ -102,8 +102,9 @@ export class ArticleSource {
     return body?.status === 'ok' && body.transcript !== null && textOf(body.html) === '';
   });
 
+  /** Stored urls are read untracked: an image stored while the article is open must not re-render its body. */
   readonly displayHtml = computed(() =>
-    deferStoredImages(this.shownHtml(), (url) => this.storedImages.isStored(url)),
+    deferStoredImages(this.shownHtml(), untracked(this.storedImages.urls)),
   );
 
   private readonly shownHtml = computed(() => {
