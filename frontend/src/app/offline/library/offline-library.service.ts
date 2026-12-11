@@ -7,40 +7,22 @@ import {
   OfflineItem,
   OfflineStats,
 } from './offline-records';
-import { openDatabase, settled, whenTransactionEnds } from '../../core/indexed-db';
+import { whenTransactionEnds } from '../../core/indexed-db';
+import { OfflineDatabase, StoreName } from './offline-database';
 import { dropOwner, readIndexesDroppingOrphans } from './stored-indexes';
-
-type StoreName = 'meta' | 'items' | 'bodies' | 'articles' | 'images' | 'imageSummaries';
 
 interface OwnerRecord {
   key: 'owner';
   userId: number;
 }
 
-interface RequestPlan<T> {
-  name: StoreName;
-  mode: IDBTransactionMode;
-  action: (store: IDBObjectStore) => IDBRequest;
-  fallback: T;
-}
-
-interface TransactionPlan<T> {
-  stores: StoreName | StoreName[];
-  work: (tx: IDBTransaction) => void;
-  outcome: () => T;
-  fallback: T;
-}
-
 const OWNER_KEY = 'owner';
 
 @Injectable({ providedIn: 'root' })
 export class OfflineLibrary {
-  private static readonly DB = 'sfr-offline';
-  private static readonly VERSION = 2;
-
+  private readonly database = new OfflineDatabase((database) => this.load(database));
   private readonly itemIds = signal<ReadonlySet<number>>(new Set());
   private readonly imageSummaries = signal<ReadonlyMap<string, OfflineImageSummary>>(new Map());
-  private readonly readyState = signal(false);
   readonly stats: Signal<OfflineStats> = computed(() =>
     countStats(this.itemIds(), this.imageSummaries()),
   );
@@ -50,9 +32,8 @@ export class OfflineLibrary {
     { equal: hasSameMembers },
   );
   /** True once the first load published what the device holds, or found no database to load. */
-  readonly ready: Signal<boolean> = this.readyState.asReadonly();
+  readonly ready: Signal<boolean> = this.database.ready;
 
-  private db: Promise<IDBDatabase | null> | null = null;
   private claiming: { userId: number; done: Promise<void> } | null = null;
 
   async ensureOpen(): Promise<void> {
@@ -60,7 +41,7 @@ export class OfflineLibrary {
   }
 
   async findOwner(): Promise<number | null> {
-    const record = await this.read<OwnerRecord>('meta', OWNER_KEY);
+    const record = await this.database.read<OwnerRecord>('meta', OWNER_KEY);
     return record?.userId ?? null;
   }
 
@@ -84,9 +65,7 @@ export class OfflineLibrary {
   }
 
   async listItems(): Promise<OfflineItem[]> {
-    const database = await this.open();
-    if (!database) return [];
-    return this.request<OfflineItem[]>(database, {
+    return this.database.request<OfflineItem[]>({
       name: 'items',
       mode: 'readonly',
       action: (store) => store.getAll(),
@@ -100,7 +79,7 @@ export class OfflineLibrary {
   }
 
   findItem(entryId: number): Promise<OfflineItem | null> {
-    return this.read<OfflineItem>('items', entryId);
+    return this.database.read<OfflineItem>('items', entryId);
   }
 
   putItem(item: OfflineItem): Promise<void> {
@@ -109,7 +88,7 @@ export class OfflineLibrary {
 
   async putItems(items: readonly OfflineItem[]): Promise<void> {
     if (items.length === 0) return;
-    await this.write('items', ...items);
+    await this.database.write('items', ...items);
     this.itemIds.update((ids) => {
       const stored = new Set(ids);
       for (const item of items) stored.add(item.entryId);
@@ -118,23 +97,23 @@ export class OfflineLibrary {
   }
 
   findBody(entryId: number): Promise<OfflineBody | null> {
-    return this.read<OfflineBody>('bodies', entryId);
+    return this.database.read<OfflineBody>('bodies', entryId);
   }
 
   putBody(body: OfflineBody): Promise<void> {
-    return this.write('bodies', body);
+    return this.database.write('bodies', body);
   }
 
   findArticle(entryId: number): Promise<OfflineArticle | null> {
-    return this.read<OfflineArticle>('articles', entryId);
+    return this.database.read<OfflineArticle>('articles', entryId);
   }
 
   putArticle(article: OfflineArticle): Promise<void> {
-    return this.write('articles', article);
+    return this.database.write('articles', article);
   }
 
   findImage(url: string): Promise<OfflineImage | null> {
-    return this.read<OfflineImage>('images', url);
+    return this.database.read<OfflineImage>('images', url);
   }
 
   async putImage(image: OfflineImage, entryIds: readonly number[]): Promise<void> {
@@ -143,7 +122,7 @@ export class OfflineLibrary {
       size: image.bytes.byteLength,
       entryIds: [...entryIds],
     };
-    const stored = await this.transact({
+    const stored = await this.database.transact({
       stores: ['images', 'imageSummaries'],
       work: (tx) => {
         tx.objectStore('images').put(image);
@@ -157,7 +136,7 @@ export class OfflineLibrary {
 
   async addImageOwner(url: string, entryId: number): Promise<void> {
     let written: OfflineImageSummary | null = null;
-    const owned = await this.transact({
+    const owned = await this.database.transact({
       stores: 'imageSummaries',
       work: (tx) => {
         const summaries = tx.objectStore('imageSummaries');
@@ -232,7 +211,7 @@ export class OfflineLibrary {
 
   async removeImages(urls: readonly string[]): Promise<void> {
     if (urls.length === 0) return;
-    const removed = await this.transact({
+    const removed = await this.database.transact({
       stores: ['images', 'imageSummaries'],
       work: (tx) => {
         const images = tx.objectStore('images');
@@ -263,45 +242,7 @@ export class OfflineLibrary {
     const owner = await this.findOwner();
     if (owner === userId) return;
     await this.wipe();
-    await this.write('meta', { key: OWNER_KEY, userId } satisfies OwnerRecord);
-  }
-
-  private async read<T>(name: StoreName, key: IDBValidKey): Promise<T | null> {
-    const database = await this.open();
-    if (!database) return null;
-    const record = await this.request<T | undefined>(database, {
-      name,
-      mode: 'readonly',
-      action: (store) => store.get(key),
-      fallback: undefined,
-    });
-    return record ?? null;
-  }
-
-  private async write(name: StoreName, ...records: unknown[]): Promise<void> {
-    const database = await this.open();
-    if (!database) return;
-    try {
-      const tx = database.transaction(name, 'readwrite');
-      const store = tx.objectStore(name);
-      for (const record of records) store.put(record);
-      await whenTransactionEnds(tx);
-    } catch {
-      return;
-    }
-  }
-
-  private async transact<T>(plan: TransactionPlan<T>): Promise<T> {
-    const { stores, work, outcome, fallback } = plan;
-    const database = await this.open();
-    if (!database) return fallback;
-    try {
-      const tx = database.transaction(stores, 'readwrite');
-      work(tx);
-      return await settled(tx, outcome, fallback);
-    } catch {
-      return fallback;
-    }
+    await this.database.write('meta', { key: OWNER_KEY, userId } satisfies OwnerRecord);
   }
 
   private changeSummaries(mutate: (summaries: Map<string, OfflineImageSummary>) => void): void {
@@ -312,47 +253,8 @@ export class OfflineLibrary {
     });
   }
 
-  private request<T>(database: IDBDatabase, plan: RequestPlan<T>): Promise<T> {
-    const { name, mode, action, fallback } = plan;
-    try {
-      const tx = database.transaction(name, mode);
-      const request = action(tx.objectStore(name));
-      return settled(tx, () => request.result as T, fallback);
-    } catch {
-      return Promise.resolve(fallback);
-    }
-  }
-
   private open(): Promise<IDBDatabase | null> {
-    if (this.db) return this.db;
-    this.db = openDatabase({
-      name: OfflineLibrary.DB,
-      version: OfflineLibrary.VERSION,
-      upgrade: (database, oldVersion) => {
-        if (oldVersion < 1) {
-          database.createObjectStore('meta', { keyPath: 'key' });
-          database.createObjectStore('items', { keyPath: 'entryId' });
-          database.createObjectStore('bodies', { keyPath: 'entryId' });
-          database.createObjectStore('articles', { keyPath: 'entryId' });
-        }
-        if (oldVersion < 2) {
-          if (database.objectStoreNames.contains('images')) database.deleteObjectStore('images');
-          database.createObjectStore('images', { keyPath: 'url' });
-          database.createObjectStore('imageSummaries', { keyPath: 'url' });
-        }
-      },
-      opened: (database) => {
-        database.onclose = () => {
-          this.db = null;
-        };
-        return this.load(database).catch(() => undefined);
-      },
-      released: () => {
-        this.db = null;
-      },
-    });
-    void this.db.then(() => this.readyState.set(true));
-    return this.db;
+    return this.database.open();
   }
 
   private async load(database: IDBDatabase): Promise<void> {

@@ -176,9 +176,9 @@ describe('OfflineLibrary', () => {
     const original = IDBObjectStore.prototype.delete;
     jest.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (
       this: IDBObjectStore,
-      ...args: Parameters<IDBObjectStore['delete']>
+      ...arguments_: Parameters<IDBObjectStore['delete']>
     ) {
-      const request = original.apply(this, args);
+      const request = original.apply(this, arguments_);
       if (this.name === 'imageSummaries') this.transaction.abort();
       return request;
     });
@@ -320,7 +320,9 @@ describe('OfflineLibrary', () => {
 
   it('reopens after the browser closes its connection', async () => {
     await library.ensureOpen();
-    const connection = await (library as unknown as { db: Promise<IDBDatabase> }).db;
+    const connection = await (
+      library as unknown as { database: { open(): Promise<IDBDatabase | null> } }
+    ).database.open();
     forceCloseDatabase(connection as never);
 
     await library.putItem(item(1));
