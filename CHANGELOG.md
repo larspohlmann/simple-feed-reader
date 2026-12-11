@@ -10,11 +10,31 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.11.9] - 2026-12-11
+
 ### Highlights
 
 This release brings the list cache to every install.
 
 **List cache everywhere.** The cache that makes lists open faster now works without Redis too. Admins pick Redis, the filesystem or Off in the instance settings.
+
+## What's Changed
+* chore(#2809): framework check before hand-rolling, with a spec gate by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2810
+* List cache on symfony/cache with a filesystem store for Strato by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2817
+* List cache: every write declares its effect by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2818
+* Saved-search entries stay out of For you and Your stream candidates (#2819) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2820
+* fix(#2823): the retention over-cap tally walks idx_entry_feed_root by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2824
+* fix(#2821): the perf suite refreshes InnoDB statistics on every run by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2822
+* fix(#2816): the dev mysql writes no binary logs by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2825
+* refactor(#2811): worker tasks are #[AsPeriodicTask] classes by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2826
+* refactor(#2814): problem mappers as a lookup table by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2827
+* refactor(#2812): backup lines through the serializer by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2828
+* refactor(#2813): console commands with #[Option] and #[Argument] by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2829
+* fix(#2815): e2e rot — story header in its split column, CI stack races by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2831
+* docs(#2832): highlights for v1.11.9 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2833
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.8...v1.11.9
 
 ## [v1.11.8] - 2026-12-08
 
