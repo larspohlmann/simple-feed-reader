@@ -1,0 +1,356 @@
+import * as v8 from 'node:v8';
+
+// jsdom's global scope lacks structuredClone, which fake-indexeddb needs to store records.
+globalThis.structuredClone ??= <T>(value: T): T => v8.deserialize(v8.serialize(value)) as T;
+
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { WritableSignal, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { API_BASE_URL } from '../../core/api';
+import { AccountIdentity } from '../../core/auth/account-identity';
+import { ReaderOutputVersion } from '../../core/http/reader-output-version';
+import { EntryRowCache, KeptChange } from '../../reader/state/entry-row-cache';
+import { ConnectivityService } from '../connectivity.service';
+import { OfflineLibrary } from '../library/offline-library.service';
+import { OfflineSync } from './offline-sync.service';
+
+interface KeptRow {
+  id: number;
+  url: string | null;
+  titleDerived: boolean;
+}
+
+interface ServerOptions {
+  failingExtractions?: readonly number[];
+  failingPage?: number;
+}
+
+const PAGE_LENGTH = 2;
+
+function article(id: number): KeptRow {
+  return { id, url: `https://site.test/${id}`, titleDerived: false };
+}
+
+function labelOf(id: number): { id: number; name: string; color: null; icon: null } {
+  return { id: id * 100, name: `label ${id}`, color: null, icon: null };
+}
+
+describe('OfflineSync', () => {
+  let http: HttpTestingController;
+  let library: OfflineLibrary;
+  let sync: OfflineSync;
+  let unreachable: WritableSignal<boolean>;
+  let userId: WritableSignal<number | null>;
+  let keptChanges: Subject<KeptChange>;
+  let requested: string[];
+
+  beforeEach(() => {
+    (globalThis as unknown as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
+    unreachable = signal(false);
+    userId = signal<number | null>(1);
+    keptChanges = new Subject<KeptChange>();
+    requested = [];
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '' },
+        { provide: ConnectivityService, useValue: { unreachable } },
+        { provide: AccountIdentity, useValue: { userId } },
+        { provide: EntryRowCache, useValue: { keptChanges } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    library = TestBed.inject(OfflineLibrary);
+    sync = TestBed.inject(OfflineSync);
+  });
+
+  afterEach(() => http.verify());
+
+  function macrotask(): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  async function nextRequest(): Promise<TestRequest> {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const [request] = http.match(() => true);
+      if (request) {
+        requested.push(`${request.request.method} ${request.request.urlWithParams}`);
+        return request;
+      }
+      await macrotask();
+    }
+    throw new Error('no request went out');
+  }
+
+  async function settle(): Promise<void> {
+    for (let attempt = 0; attempt < 200 && sync.running(); attempt++) await macrotask();
+    expect(sync.running()).toBe(false);
+  }
+
+  function answer(request: TestRequest, rows: readonly KeptRow[], options: ServerOptions): void {
+    const { method, url } = request.request;
+    if (method === 'GET' && url === '/api/entries') return answerPage(request, rows, options);
+    if (method === 'POST' && url === '/api/entries/state') return answerStates(request);
+    const reader = /^\/api\/entries\/(\d+)\/reader$/.exec(url);
+    if (reader) return answerExtraction(request, Number(reader[1]), options);
+    const detail = /^\/api\/entries\/(\d+)$/.exec(url);
+    if (detail) return answerDetail(request, Number(detail[1]));
+    throw new Error(`unexpected request ${method} ${url}`);
+  }
+
+  function answerPage(
+    request: TestRequest,
+    rows: readonly KeptRow[],
+    options: ServerOptions,
+  ): void {
+    const page = Number(request.request.params.get('cursor') ?? '0');
+    if (page === options.failingPage) {
+      request.flush('', { status: 502, statusText: 'Bad Gateway' });
+      return;
+    }
+    const start = page * PAGE_LENGTH;
+    const more = start + PAGE_LENGTH < rows.length;
+    request.flush({
+      entries: rows.slice(start, start + PAGE_LENGTH),
+      nextCursor: more ? String(page + 1) : null,
+    });
+  }
+
+  function answerStates(request: TestRequest): void {
+    const { ids } = request.request.body as { ids: number[] };
+    request.flush({
+      states: ids.map((id) => ({ id, isKept: true, isFavorite: false, labels: [labelOf(id)] })),
+    });
+  }
+
+  function answerExtraction(request: TestRequest, id: number, options: ServerOptions): void {
+    if (options.failingExtractions?.includes(id)) {
+      request.flush({ status: 'failed', url: null, reason: 'fetch', detail: null });
+      return;
+    }
+    request.flush({ status: 'ok', url: `https://site.test/${id}`, contentHtml: `<p>a${id}</p>` });
+  }
+
+  function answerDetail(request: TestRequest, id: number): void {
+    request.flush({
+      entry: { id, contentHtml: `<p>b${id}</p>`, chapters: [], transcript: null },
+      completed: {},
+    });
+  }
+
+  async function serve(rows: readonly KeptRow[], options: ServerOptions = {}): Promise<void> {
+    for (let attempt = 0; attempt < 500 && sync.running(); attempt++) {
+      for (const request of http.match(() => true)) {
+        requested.push(`${request.request.method} ${request.request.urlWithParams}`);
+        answer(request, rows, options);
+      }
+      await macrotask();
+    }
+    await settle();
+  }
+
+  async function runPass(rows: readonly KeptRow[], options: ServerOptions = {}): Promise<void> {
+    sync.requestPass();
+    await serve(rows, options);
+  }
+
+  function extractions(): string[] {
+    return requested.filter((line) => line.endsWith('/reader'));
+  }
+
+  it('pages until the cursor ends and stores each item with the state its labels come from', async () => {
+    await runPass([article(1), article(2), article(3)]);
+
+    expect(requested.filter((line) => line.startsWith('GET /api/entries?'))).toEqual([
+      'GET /api/entries?limit=100&view=kept',
+      'GET /api/entries?limit=100&cursor=1&view=kept',
+    ]);
+    const stored = await library.findItem(3);
+    expect(stored?.entry).toEqual(
+      expect.objectContaining({ id: 3, isKept: true, stateLoaded: true, labels: [labelOf(3)] }),
+    );
+    expect(stored?.enteredAt).toEqual(expect.any(Number));
+  });
+
+  it('keeps the time an item first entered the library', async () => {
+    await library.claimFor(1);
+    await library.putItem({ entryId: 1, entry: article(1) as never, enteredAt: 5 });
+
+    await runPass([article(1)]);
+
+    expect((await library.findItem(1))?.enteredAt).toBe(5);
+  });
+
+  it('removes a stored entry that is no longer kept', async () => {
+    await library.claimFor(1);
+    await library.putItem({ entryId: 9, entry: article(9) as never, enteredAt: 5 });
+
+    await runPass([article(1)]);
+
+    expect(await library.findItem(9)).toBeNull();
+    expect(await library.findItem(1)).not.toBeNull();
+  });
+
+  it('removes nothing when the list fails part-way', async () => {
+    await library.claimFor(1);
+    await library.putItem({ entryId: 9, entry: article(9) as never, enteredAt: 5 });
+
+    await runPass([article(1), article(2), article(3)], { failingPage: 1 });
+
+    expect(await library.findItem(9)).not.toBeNull();
+  });
+
+  it('fetches a body for each item that has none', async () => {
+    await library.claimFor(1);
+    await library.putBody({
+      entryId: 2,
+      detail: { contentHtml: 'kept', chapters: [], transcript: null },
+    });
+
+    await runPass([article(1), article(2)]);
+
+    expect(await library.findBody(1)).toEqual({
+      entryId: 1,
+      detail: { contentHtml: '<p>b1</p>', chapters: [], transcript: null },
+    });
+    expect(requested).not.toContain('GET /api/entries/2');
+  });
+
+  it('extracts articles, but not for a post or an entry without a URL', async () => {
+    const post = { id: 2, url: 'https://social.test/2', titleDerived: true };
+    const linkless = { id: 3, url: null, titleDerived: false };
+
+    await runPass([article(1), post, linkless]);
+
+    expect(extractions()).toEqual(['GET /api/entries/1/reader']);
+    expect((await library.findArticle(1))?.content).toEqual(
+      expect.objectContaining({ status: 'ok', contentHtml: '<p>a1</p>' }),
+    );
+  });
+
+  it('re-extracts an article made under another reader version, and not while the version is unknown', async () => {
+    const version = TestBed.inject(ReaderOutputVersion);
+    await runPass([article(1)]);
+    expect(extractions()).toHaveLength(1);
+
+    await runPass([article(1)]);
+    expect(extractions()).toHaveLength(1);
+
+    version.current.set('v2');
+    await runPass([article(1)]);
+    expect(extractions()).toHaveLength(2);
+    expect((await library.findArticle(1))?.readerVersion).toBe('v2');
+
+    await runPass([article(1)]);
+    expect(extractions()).toHaveLength(2);
+
+    version.current.set(null);
+    await runPass([article(1)]);
+    expect(extractions()).toHaveLength(2);
+  });
+
+  it('stores nothing for a failed extraction and tries again next pass', async () => {
+    await runPass([article(1)], { failingExtractions: [1] });
+    expect(await library.findArticle(1)).toBeNull();
+
+    await runPass([article(1)]);
+    expect(await library.findArticle(1)).not.toBeNull();
+    expect(extractions()).toHaveLength(2);
+  });
+
+  it('sends no request at all while unreachable', async () => {
+    unreachable.set(true);
+
+    sync.start();
+    sync.requestPass();
+    await settle();
+
+    expect(requested).toEqual([]);
+  });
+
+  it('an unkeep during a pass is not undone by it', async () => {
+    sync.start();
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const request = await nextRequest();
+      const isBodyOfSeven = request.request.url === '/api/entries/7';
+      if (isBodyOfSeven) keptChanges.next({ entryId: 7, isKept: false });
+      answer(request, [article(7)], {});
+      if (isBodyOfSeven) break;
+    }
+    await serve([article(7)]);
+
+    expect(await library.findItem(7)).toBeNull();
+    expect(await library.findBody(7)).toBeNull();
+    expect(await library.findArticle(7)).toBeNull();
+  });
+
+  it('wipes the library when its owner differs before the pass writes', async () => {
+    await library.claimFor(1);
+    await library.putBody({
+      entryId: 9,
+      detail: { contentHtml: 'theirs', chapters: [], transcript: null },
+    });
+    userId.set(2);
+
+    sync.requestPass();
+    const list = await nextRequest();
+
+    expect(await library.findOwner()).toBe(2);
+    expect(await library.findBody(9)).toBeNull();
+    answer(list, [], {});
+    await serve([]);
+  });
+
+  it('runs a pass on start, and again on a keep and on reconnecting', async () => {
+    sync.start();
+    await serve([article(1)]);
+    expect(await library.findItem(1)).not.toBeNull();
+
+    keptChanges.next({ entryId: 2, isKept: true });
+    await serve([article(1), article(2)]);
+    expect(await library.findItem(2)).not.toBeNull();
+
+    unreachable.set(true);
+    TestBed.tick();
+    unreachable.set(false);
+    TestBed.tick();
+    await serve([article(1), article(2), article(3)]);
+    expect(await library.findItem(3)).not.toBeNull();
+  });
+
+  it('removes an unkept entry at once', async () => {
+    await library.claimFor(1);
+    await library.putItem({ entryId: 4, entry: article(4) as never, enteredAt: 5 });
+    unreachable.set(true);
+    sync.start();
+
+    keptChanges.next({ entryId: 4, isKept: false });
+    await macrotask();
+    await macrotask();
+
+    expect(await library.findItem(4)).toBeNull();
+  });
+
+  it('runs one pass at a time and one more for a request made during it', async () => {
+    sync.requestPass();
+    const firstList = await nextRequest();
+    sync.requestPass();
+    sync.requestPass();
+    expect(http.match(() => true)).toEqual([]);
+    answer(firstList, [], {});
+
+    await serve([]);
+
+    expect(requested.filter((line) => line.startsWith('GET /api/entries?'))).toHaveLength(2);
+  });
+});

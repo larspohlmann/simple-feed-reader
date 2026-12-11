@@ -6,7 +6,7 @@ import { EntryDto } from '../models';
 import { EntryRowCache } from './entry-row-cache';
 
 /** The most ids `POST /api/entries/state` takes: a page of 100 with its duplicates and folded shares. */
-const MAX_IDS = 300;
+export const MAX_STATE_IDS = 300;
 
 /** Asks for the per-user state of the rows a list just showed (#2779), once per row; a row whose ask fails twice
  *  shows what it has. */
@@ -35,8 +35,8 @@ export class EntryStatesLoader {
       const entry = this.rows.entry(id);
       return entry !== null && wanted(entry) && !this.asking.has(id);
     });
-    for (let start = 0; start < unasked.length; start += MAX_IDS) {
-      this.ask(unasked.slice(start, start + MAX_IDS));
+    for (let start = 0; start < unasked.length; start += MAX_STATE_IDS) {
+      this.ask(unasked.slice(start, start + MAX_STATE_IDS));
     }
   }
 

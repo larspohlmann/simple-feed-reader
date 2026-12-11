@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, WritableSignal, inject, signal } from '@angular/core';
-import { EMPTY, Observable, finalize, tap } from 'rxjs';
+import { EMPTY, Observable, Subject, finalize, tap } from 'rxjs';
 import { subscribeUntilSettled } from '../../core/rx/settled';
 import { Problem, parseProblem } from '../../core/problem';
 import { onIdentityChange } from '../../core/auth/session-identity';
@@ -48,6 +48,12 @@ interface LikeAct<T> {
   readonly adopt: (row: EntryDto, answer: T) => EntryDto;
 }
 
+/** A keep or unkeep the server saved. */
+export interface KeptChange {
+  entryId: number;
+  isKept: boolean;
+}
+
 /** Lays a `GET /api/entries/{id}` answer's state over its row. */
 export type DetailStateAdopter = (entry: EntryDto) => void;
 
@@ -66,6 +72,8 @@ export class EntryRowCache {
   private readonly inFlight = new InFlightPatches();
   private readonly labelsInFlight = new InFlightLabelChanges();
   private readonly localChanges = new LocalStateChanges();
+  private readonly keptChangeEvents = new Subject<KeptChange>();
+  readonly keptChanges: Observable<KeptChange> = this.keptChangeEvents.asObservable();
 
   constructor() {
     onIdentityChange(() => {
@@ -141,6 +149,9 @@ export class EntryRowCache {
     const request$ = this.readerApi.updateState(entryId, patch);
     this.optimistic(target, localStatePatch(patch), request$).subscribe({
       next: ({ state }) => {
+        if (patch.isKept !== undefined) {
+          this.keptChangeEvents.next({ entryId, isKept: state.isKept });
+        }
         outcome.onSaved?.();
         if (state.isDeleted) outcome.onDeleted?.();
       },

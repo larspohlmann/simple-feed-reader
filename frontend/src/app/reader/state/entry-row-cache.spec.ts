@@ -414,6 +414,29 @@ describe('EntryRowCache', () => {
     expect(onDeleted).not.toHaveBeenCalled();
   });
 
+  it('saveState tells of a saved keep or unkeep with the kept flag the server answered', () => {
+    readerApi.updateState.mockReturnValue(of({ state: { isKept: false, isDeleted: false } }));
+    holdEntries(buildCopy(1, null, { isKept: true }));
+    const changes: unknown[] = [];
+    cache.keptChanges.subscribe((change) => changes.push(change));
+
+    cache.saveState(1, { isKept: false }, { onFailed: jest.fn() });
+
+    expect(changes).toEqual([{ entryId: 1, isKept: false }]);
+  });
+
+  it('saveState tells of no kept change for another flag or a failed save', () => {
+    holdEntries(buildCopy(1, null));
+    const changes: unknown[] = [];
+    cache.keptChanges.subscribe((change) => changes.push(change));
+
+    cache.saveState(1, { isFavorite: true }, { onFailed: jest.fn() });
+    readerApi.updateState.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    cache.saveState(1, { isKept: true }, { onFailed: jest.fn() });
+
+    expect(changes).toEqual([]);
+  });
+
   it('markHiddenLocally restyles every copy', () => {
     holdEntries(buildCopy(1, 7), buildCopy(2, 7), buildCopy(3, 8));
 

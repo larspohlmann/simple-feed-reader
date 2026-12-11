@@ -1,0 +1,198 @@
+import { Injectable, Injector, Signal, effect, inject, signal, untracked } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { AccountIdentity } from '../../core/auth/account-identity';
+import { ReaderOutputVersion } from '../../core/http/reader-output-version';
+import { isPost } from '../../reader/entry/entry-text';
+import { EntryDto, EntryListRowDto, EntryStateDto } from '../../reader/models';
+import { ReaderApi } from '../../reader/reader-api';
+import { EntryRowCache, KeptChange } from '../../reader/state/entry-row-cache';
+import { withAdoptedState, withHeldState } from '../../reader/state/entry-state';
+import { MAX_STATE_IDS } from '../../reader/state/entry-states-loader';
+import { articlesOf } from '../../reader/state/list-item';
+import { ListPage } from '../../reader/state/list-page';
+import { ConnectivityService } from '../connectivity.service';
+import { OfflineLibrary } from '../library/offline-library.service';
+import { OfflineArticle } from '../library/offline-records';
+import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from './paced-queue';
+
+/** Keeps the offline library in step with Kept, one pass at a time: membership, feed bodies, then articles. */
+@Injectable({ providedIn: 'root' })
+export class OfflineSync {
+  private readonly api = inject(ReaderApi);
+  private readonly library = inject(OfflineLibrary);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly identity = inject(AccountIdentity);
+  private readonly readerVersion = inject(ReaderOutputVersion);
+  private readonly rows = inject(EntryRowCache);
+  private readonly injector = inject(Injector);
+  private readonly readerQueue = new PacedQueue(READER_PER_WINDOW, PACE_WINDOW_MS);
+  private readonly runningState = signal(false);
+  readonly running: Signal<boolean> = this.runningState.asReadonly();
+
+  private started = false;
+  private passRequested = false;
+  private persistenceAsked = false;
+  private passOwner: number | null = null;
+  private unkeptDuringPass = new Set<number>();
+
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    this.rows.keptChanges.subscribe((change) => this.adoptKeptChange(change));
+    this.requestPassOnReconnect();
+    this.requestPass();
+  }
+
+  requestPass(): void {
+    if (this.running()) {
+      this.passRequested = true;
+      return;
+    }
+    void this.runPasses();
+  }
+
+  private adoptKeptChange({ entryId, isKept }: KeptChange): void {
+    if (isKept) {
+      this.unkeptDuringPass.delete(entryId);
+      this.requestPass();
+      return;
+    }
+    this.unkeptDuringPass.add(entryId);
+    void this.library.removeEntry(entryId);
+  }
+
+  private requestPassOnReconnect(): void {
+    let wasReady = this.isReady();
+    effect(
+      () => {
+        const ready = this.isReady();
+        if (ready && !wasReady) untracked(() => this.requestPass());
+        wasReady = ready;
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private isReady(): boolean {
+    return !this.connectivity.unreachable() && this.identity.userId() !== null;
+  }
+
+  private async runPasses(): Promise<void> {
+    this.runningState.set(true);
+    try {
+      do {
+        this.passRequested = false;
+        await this.runPass().catch(() => undefined);
+      } while (this.passRequested);
+    } finally {
+      this.runningState.set(false);
+    }
+  }
+
+  private async runPass(): Promise<void> {
+    const userId = this.identity.userId();
+    if (userId === null || this.connectivity.unreachable()) return;
+    this.passOwner = userId;
+    this.unkeptDuringPass = new Set();
+    await this.library.claimFor(userId);
+    this.askForPersistentStorage();
+    const entries = await this.syncMembership();
+    await this.syncBodies(entries);
+    await this.syncArticles(entries);
+  }
+
+  private askForPersistentStorage(): void {
+    if (this.persistenceAsked) return;
+    this.persistenceAsked = true;
+    void navigator.storage?.persist?.().catch(() => false);
+  }
+
+  /** Only a list walked to its end may remove: a page that fails throws before anything goes. */
+  private async syncMembership(): Promise<EntryDto[]> {
+    const rows = await this.fetchKeptRows();
+    const states = await this.fetchStates(rows.map((row) => row.id));
+    const stored = new Map((await this.library.listItems()).map((item) => [item.entryId, item]));
+    const entries = rows.map((row) =>
+      withAdoptedState(withHeldState(row, undefined), states.get(row.id), () => false),
+    );
+    for (const entry of entries) {
+      if (!this.isStillWanted(entry.id)) continue;
+      const enteredAt = stored.get(entry.id)?.enteredAt ?? Date.now();
+      await this.library.putItem({ entryId: entry.id, entry, enteredAt });
+    }
+    const keptIds = new Set(entries.map((entry) => entry.id));
+    for (const entryId of stored.keys()) {
+      if (!keptIds.has(entryId)) await this.library.removeEntry(entryId);
+    }
+    return entries;
+  }
+
+  private async fetchKeptRows(): Promise<EntryListRowDto[]> {
+    const rows = new Map<number, EntryListRowDto>();
+    let cursor: string | null = null;
+    do {
+      const page: ListPage = await firstValueFrom(this.api.entries({ view: 'kept' }, cursor));
+      for (const row of page.items.flatMap(articlesOf)) rows.set(row.id, row);
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    return [...rows.values()];
+  }
+
+  private async fetchStates(ids: readonly number[]): Promise<Map<number, EntryStateDto>> {
+    const states = new Map<number, EntryStateDto>();
+    for (let start = 0; start < ids.length; start += MAX_STATE_IDS) {
+      const chunk = ids.slice(start, start + MAX_STATE_IDS);
+      for (const state of await firstValueFrom(this.api.entryStates(chunk))) {
+        states.set(state.id, state);
+      }
+    }
+    return states;
+  }
+
+  private async syncBodies(entries: readonly EntryDto[]): Promise<void> {
+    for (const entry of entries) {
+      if (this.connectivity.unreachable()) return;
+      await this.storeBody(entry.id).catch(() => undefined);
+    }
+  }
+
+  private async storeBody(entryId: number): Promise<void> {
+    if (!this.isStillWanted(entryId) || (await this.library.findBody(entryId))) return;
+    const { contentHtml, chapters, transcript } = (await firstValueFrom(this.api.entry(entryId)))
+      .entry;
+    if (!this.isStillWanted(entryId)) return;
+    await this.library.putBody({ entryId, detail: { contentHtml, chapters, transcript } });
+  }
+
+  private async syncArticles(entries: readonly EntryDto[]): Promise<void> {
+    for (const entry of entries) {
+      if (this.connectivity.unreachable()) return;
+      if (!entry.url || isPost(entry)) continue;
+      await this.storeArticle(entry.id).catch(() => undefined);
+    }
+  }
+
+  private async storeArticle(entryId: number): Promise<void> {
+    if (!this.isStillWanted(entryId)) return;
+    if (this.isCurrent(await this.library.findArticle(entryId))) return;
+    await this.readerQueue.next();
+    const content = await firstValueFrom(this.api.readerContent(entryId));
+    if (content.status !== 'ok' || !this.isStillWanted(entryId)) return;
+    await this.library.putArticle({
+      entryId,
+      content,
+      readerVersion: this.readerVersion.current(),
+    });
+  }
+
+  private isCurrent(article: OfflineArticle | null): boolean {
+    if (article === null) return false;
+    const current = this.readerVersion.current();
+    return current === null || article.readerVersion === current;
+  }
+
+  /** Checked before every write: an unkeep or a change of account during the pass wins over what it fetched. */
+  private isStillWanted(entryId: number): boolean {
+    return this.identity.userId() === this.passOwner && !this.unkeptDuringPass.has(entryId);
+  }
+}

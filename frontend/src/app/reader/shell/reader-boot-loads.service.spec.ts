@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { VersionService } from '../../core/version.service';
+import { OfflineSync } from '../../offline/sync/offline-sync.service';
 import { LabelsStore } from '../labels/labels.store';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { NetworkSurfaceSwitches } from '../state/network-surface-switches.service';
@@ -18,6 +19,7 @@ describe('ReaderBootLoads', () => {
       tags: { load: jest.fn() },
       recommendations: { resume: jest.fn() },
       versions: { load: jest.fn() },
+      offlineSync: { start: jest.fn() },
     };
     TestBed.configureTestingModule({
       providers: [
@@ -29,6 +31,7 @@ describe('ReaderBootLoads', () => {
         { provide: TagsStore, useValue: loads.tags },
         { provide: RecommendationsService, useValue: loads.recommendations },
         { provide: VersionService, useValue: loads.versions },
+        { provide: OfflineSync, useValue: loads.offlineSync },
       ],
     });
 
@@ -41,5 +44,6 @@ describe('ReaderBootLoads', () => {
     expect(loads.tags.load).toHaveBeenCalledTimes(1);
     expect(loads.recommendations.resume).toHaveBeenCalledTimes(1);
     expect(loads.versions.load).toHaveBeenCalledTimes(1);
+    expect(loads.offlineSync.start).toHaveBeenCalledTimes(1);
   });
 });
