@@ -7,6 +7,7 @@ import {
   OfflineItem,
   OfflineStats,
 } from './offline-records';
+import { openDatabase, settled, whenTransactionEnds } from '../../core/indexed-db';
 import { dropOwner, readIndexesDroppingOrphans } from './stored-indexes';
 
 type StoreName = 'meta' | 'items' | 'bodies' | 'articles' | 'images';
@@ -143,26 +144,22 @@ export class OfflineLibrary {
     const ownedUrls = [...this.imageSummaries()]
       .filter(([, summary]) => summary.entryIds.includes(entryId))
       .map(([url]) => url);
-    await new Promise<void>((resolve) => {
-      const tx = database.transaction(['items', 'bodies', 'articles', 'images'], 'readwrite');
-      tx.objectStore('items').delete(entryId);
-      tx.objectStore('bodies').delete(entryId);
-      tx.objectStore('articles').delete(entryId);
-      const images = tx.objectStore('images');
-      for (const url of ownedUrls) {
-        const read = images.get(url);
-        read.onsuccess = () => {
-          const image = read.result as OfflineImage | undefined;
-          if (!image) return;
-          const owned = dropOwner(image, entryId);
-          if (owned === null) images.delete(url);
-          else images.put(owned);
-        };
-      }
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    });
+    const tx = database.transaction(['items', 'bodies', 'articles', 'images'], 'readwrite');
+    tx.objectStore('items').delete(entryId);
+    tx.objectStore('bodies').delete(entryId);
+    tx.objectStore('articles').delete(entryId);
+    const images = tx.objectStore('images');
+    for (const url of ownedUrls) {
+      const read = images.get(url);
+      read.onsuccess = () => {
+        const image = read.result as OfflineImage | undefined;
+        if (!image) return;
+        const owned = dropOwner(image, entryId);
+        if (owned === null) images.delete(url);
+        else images.put(owned);
+      };
+    }
+    await whenTransactionEnds(tx);
     this.itemIds.update((ids) => {
       const remaining = new Set(ids);
       remaining.delete(entryId);
@@ -192,14 +189,10 @@ export class OfflineLibrary {
   async wipe(): Promise<void> {
     const database = await this.open();
     if (!database) return;
-    await new Promise<void>((resolve) => {
-      const names: StoreName[] = ['meta', 'items', 'bodies', 'articles', 'images'];
-      const tx = database.transaction(names, 'readwrite');
-      for (const name of names) tx.objectStore(name).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    });
+    const names: StoreName[] = ['meta', 'items', 'bodies', 'articles', 'images'];
+    const tx = database.transaction(names, 'readwrite');
+    for (const name of names) tx.objectStore(name).clear();
+    await whenTransactionEnds(tx);
     this.itemIds.set(new Set());
     this.imageSummaries.set(new Map());
   }
@@ -247,47 +240,36 @@ export class OfflineLibrary {
 
   private request<T>(database: IDBDatabase, plan: RequestPlan<T>): Promise<T> {
     const { name, mode, action, fallback } = plan;
-    return new Promise((resolve) => {
-      try {
-        const tx = database.transaction(name, mode);
-        const request = action(tx.objectStore(name));
-        tx.oncomplete = () => resolve(request.result as T);
-        tx.onerror = () => resolve(fallback);
-        tx.onabort = () => resolve(fallback);
-      } catch {
-        resolve(fallback);
-      }
-    });
+    try {
+      const tx = database.transaction(name, mode);
+      const request = action(tx.objectStore(name));
+      return settled(tx, () => request.result as T, fallback);
+    } catch {
+      return Promise.resolve(fallback);
+    }
   }
 
   private open(): Promise<IDBDatabase | null> {
     if (this.db) return this.db;
-    this.db = new Promise((resolve) => {
-      if (typeof indexedDB === 'undefined') return resolve(null);
-      const request = indexedDB.open(OfflineLibrary.DB, OfflineLibrary.VERSION);
-      request.onupgradeneeded = () => {
-        const database = request.result;
+    this.db = openDatabase({
+      name: OfflineLibrary.DB,
+      version: OfflineLibrary.VERSION,
+      upgrade: (database) => {
         database.createObjectStore('meta', { keyPath: 'key' });
         database.createObjectStore('items', { keyPath: 'entryId' });
         database.createObjectStore('bodies', { keyPath: 'entryId' });
         database.createObjectStore('articles', { keyPath: 'entryId' });
         database.createObjectStore('images', { keyPath: 'url' });
-      };
-      request.onblocked = () => resolve(null);
-      request.onsuccess = () => {
-        const database = request.result;
-        database.onversionchange = () => {
-          database.close();
-          this.db = null;
-        };
+      },
+      opened: (database) => {
         database.onclose = () => {
           this.db = null;
         };
-        void this.load(database)
-          .catch(() => undefined)
-          .then(() => resolve(database));
-      };
-      request.onerror = () => resolve(null);
+        return this.load(database).catch(() => undefined);
+      },
+      released: () => {
+        this.db = null;
+      },
     });
     void this.db.then(() => this.readyState.set(true));
     return this.db;

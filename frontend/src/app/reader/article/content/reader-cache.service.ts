@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ReaderOutputVersion } from '../../../core/http/reader-output-version';
+import { openDatabase } from '../../../core/indexed-db';
 import { ReaderArticle } from '../../models';
 import { SignedUrl } from '../../query/link-param';
 
@@ -109,33 +110,24 @@ export class ReaderCacheService {
 
   private open(): Promise<IDBDatabase | null> {
     if (this.db) return this.db;
-    this.db = new Promise((resolve) => {
-      if (typeof indexedDB === 'undefined') return resolve(null);
-      const request = indexedDB.open(ReaderCacheService.DB, ReaderCacheService.VERSION);
-      request.onupgradeneeded = () => {
-        const database = request.result;
+    this.db = openDatabase({
+      name: ReaderCacheService.DB,
+      version: ReaderCacheService.VERSION,
+      upgrade: (database) => {
         // Bumping VERSION drops the old store — the schema-version cache-bust.
         if (database.objectStoreNames.contains(ReaderCacheService.STORE)) {
           database.deleteObjectStore(ReaderCacheService.STORE);
         }
         const store = database.createObjectStore(ReaderCacheService.STORE, { keyPath: 'key' });
         store.createIndex('cachedAt', 'cachedAt');
-      };
-      // A tab from before the bump holds the old schema and never closes: read
-      // without the cache rather than hang every article on it (#814). If it
-      // closes later, onsuccess still fires and restores the cache below.
-      request.onblocked = () => resolve(null);
-      request.onsuccess = () => {
-        const database = request.result;
-        // A newer tab wants to upgrade: let go, or that tab hangs on us (#814).
-        database.onversionchange = () => {
-          database.close();
-          this.db = null;
-        };
+      },
+      // An open the old-schema tab blocked restores the cache once that tab closes (#814).
+      opened: (database) => {
         this.db = Promise.resolve(database);
-        resolve(database);
-      };
-      request.onerror = () => resolve(null);
+      },
+      released: () => {
+        this.db = null;
+      },
     });
     return this.db;
   }
