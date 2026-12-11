@@ -16,6 +16,7 @@ import {
 import { ComposerApi } from './composer-api';
 import { PostNetwork, PostNetworks } from '../post-networks.service';
 import { ComposerDialogComponent } from './composer-dialog.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const REPLY = 'https://hachyderm.io/users/ann/statuses/200';
 const QUOTED: PostComposerSubjectDto = {
@@ -75,6 +76,7 @@ describe('ComposerDialogComponent', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        provideConnectivityForTest(),
         { provide: DialogRef, useValue: { close, backdropClick, keydownEvents } },
         { provide: DIALOG_DATA, useValue: replyTarget },
         { provide: ComposerApi, useValue: api },

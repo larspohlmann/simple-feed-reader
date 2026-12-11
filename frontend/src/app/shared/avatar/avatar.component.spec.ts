@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AvatarComponent, AvatarSize } from './avatar.component';
 import { ImageProxyService } from '../proxied-image/image-proxy.service';
+import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
 
 const failingProxy = { recover: jest.fn(() => Promise.resolve('failed' as const)) };
 
@@ -16,7 +17,10 @@ function mount(inputs: AvatarInputs = {}) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [AvatarComponent],
-    providers: [{ provide: ImageProxyService, useValue: failingProxy }],
+    providers: [
+      provideConnectivityForTest(),
+      { provide: ImageProxyService, useValue: failingProxy },
+    ],
   });
   const fixture = TestBed.createComponent(AvatarComponent);
   fixture.componentRef.setInput('name', inputs.name ?? 'Ann Poster');

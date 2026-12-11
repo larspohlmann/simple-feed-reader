@@ -16,6 +16,7 @@ export type ImageCapChoice = (typeof IMAGE_CAP_CHOICES)[number];
 const MODE_NAME = 'offlineMode';
 const IMAGE_CAP_NAME = 'offlineImageCap';
 const OFFLINE_AFTER_NAME = 'offlineAfter';
+const COMPRESSION_NAME = 'offlineImageCompression';
 export const BYTES_PER_MEGABYTE = 1024 * 1024;
 
 function pickChoice<Choice extends string>(
@@ -44,6 +45,9 @@ export class OfflineSettings {
     pickChoice(this.storage.read(OFFLINE_AFTER_NAME), OFFLINE_AFTER_CHOICES, DEFAULT_OFFLINE_AFTER),
   );
   readonly offlineAfterMs: Signal<number> = computed(() => toOfflineAfterMs(this.offlineAfter()));
+  readonly compressImages: Signal<boolean> = computed(
+    () => this.storage.read(COMPRESSION_NAME) !== 'off',
+  );
 
   setMode(mode: OfflineMode): void {
     this.storage.write(MODE_NAME, mode);
@@ -55,5 +59,9 @@ export class OfflineSettings {
 
   setOfflineAfter(choice: OfflineAfterChoice): void {
     this.storage.write(OFFLINE_AFTER_NAME, choice);
+  }
+
+  setCompressImages(on: boolean): void {
+    this.storage.write(COMPRESSION_NAME, on ? 'on' : 'off');
   }
 }

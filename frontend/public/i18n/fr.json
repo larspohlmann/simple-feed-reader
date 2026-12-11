@@ -215,6 +215,8 @@
       "intro": "Lisez vos articles conservés sans connexion.",
       "images": "Télécharger les images",
       "imagesHint": "Activez cette option lorsque vous disposez d'une connexion bon marché. La désactiver conserve les images déjà enregistrées. Enregistré sur cet appareil.",
+      "compress": "Compresser les images",
+      "compressHint": "Enregistre des copies légères, de moindre qualité, pour la lecture hors ligne. En ligne, vous voyez les originaux. Les images déjà enregistrées restent telles quelles.",
       "deviceTitle": "Sur cet appareil",
       "articlesOne": "article",
       "articlesOther": "articles",

@@ -5,6 +5,7 @@ import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { LinkReaderNavigation } from '../shell/link-reader-navigation.service';
 import { LinkCardComponent, LinkCardLayout, LinkCardSiteLine } from './link-card.component';
 import { LinkCardReaderOpening } from './open-in-reader.component';
+import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
 
 const card = aLinkCard({
   description: 'What it is about.',
@@ -12,7 +13,9 @@ const card = aLinkCard({
 });
 
 function mount(layout: LinkCardLayout, siteLine: LinkCardSiteLine | null = null): HTMLElement {
-  TestBed.configureTestingModule({ providers: [provideSocialAccounts()] });
+  TestBed.configureTestingModule({
+    providers: [provideConnectivityForTest(), provideSocialAccounts()],
+  });
   const fixture = TestBed.createComponent(LinkCardComponent);
   fixture.componentRef.setInput('card', card);
   fixture.componentRef.setInput('layout', layout);
@@ -64,7 +67,7 @@ describe('LinkCardComponent', () => {
       navigation.openAlone.mockReset();
       TestBed.configureTestingModule({
         imports: [LinkCardComponent, provideTranslocoTesting()],
-        providers: [provideSocialAccounts(), ...providers],
+        providers: [provideConnectivityForTest(), provideSocialAccounts(), ...providers],
       });
       const fixture = TestBed.createComponent(LinkCardComponent);
       fixture.componentRef.setInput('card', card);

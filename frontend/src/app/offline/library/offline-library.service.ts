@@ -2,6 +2,7 @@ import { Injectable, Signal, computed, signal } from '@angular/core';
 import {
   OfflineArticle,
   OfflineBody,
+  ImageToStore,
   OfflineImage,
   OfflineImageSummary,
   OfflineItem,
@@ -10,6 +11,7 @@ import {
 import { whenTransactionEnds } from '../../core/indexed-db';
 import { OfflineDatabase, StoreName } from './offline-database';
 import { dropOwner, readIndexesDroppingOrphans } from './stored-indexes';
+import { hasSameMembers } from './same-members';
 
 interface OwnerRecord {
   key: 'owner';
@@ -29,6 +31,15 @@ export class OfflineLibrary {
   /** A new set re-runs every stored-image lookup on screen, so it goes out only when a url came or went. */
   readonly imageUrls: Signal<ReadonlySet<string>> = computed(
     () => new Set(this.imageSummaries().keys()),
+    { equal: hasSameMembers },
+  );
+  readonly compressedImageUrls: Signal<ReadonlySet<string>> = computed(
+    () =>
+      new Set(
+        [...this.imageSummaries().values()]
+          .filter((summary) => summary.compressed)
+          .map((summary) => summary.url),
+      ),
     { equal: hasSameMembers },
   );
   /** True once the first load published what the device holds, or found no database to load. */
@@ -116,11 +127,15 @@ export class OfflineLibrary {
     return this.database.read<OfflineImage>('images', url);
   }
 
-  async putImage(image: OfflineImage, entryIds: readonly number[]): Promise<void> {
+  async putImage(
+    { compressed, ...image }: ImageToStore,
+    entryIds: readonly number[],
+  ): Promise<void> {
     const summary: OfflineImageSummary = {
       url: image.url,
       size: image.bytes.byteLength,
       entryIds: [...entryIds],
+      ...(compressed && { compressed }),
     };
     const stored = await this.database.transact({
       stores: ['images', 'imageSummaries'],
@@ -277,8 +292,4 @@ function countStats(
   let itemsWithImages = 0;
   for (const entryId of itemIds) if (counted.has(entryId)) itemsWithImages++;
   return { items: itemIds.size, itemsWithImages, imageBytes };
-}
-
-function hasSameMembers(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
-  return left.size === right.size && [...left].every((url) => right.has(url));
 }

@@ -9,6 +9,7 @@ import { fakeNearViewportMedia } from '../../../../testing/near-viewport-media-t
 import { fakeHls, firstPlay, resetFakeHls, startPlaying } from '../../../../testing/hls-testing';
 import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 jest.mock('hls.js', () => jest.requireActual('../../../../testing/hls-testing').fakeHlsModule);
 
@@ -53,7 +54,10 @@ class HostComponent {
 }
 
 async function mount(media: EntryMediumDto[]) {
-  TestBed.configureTestingModule({ imports: [HostComponent, provideTranslocoTesting()] });
+  TestBed.configureTestingModule({
+    imports: [HostComponent, provideTranslocoTesting()],
+    providers: [provideConnectivityForTest()],
+  });
   const fixture = TestBed.createComponent(HostComponent);
   fixture.componentInstance.media = media;
   const parentClicks = jest.fn();
@@ -188,6 +192,7 @@ describe('PostMediaComponent in the list', () => {
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
       providers: [
+        provideConnectivityForTest(),
         { provide: ListAutoplayCoordinator, useValue: coordinator },
         { provide: UnlockedVideoElements, useValue: unlockedVideos },
       ],
@@ -268,7 +273,7 @@ const { clientOf } = nearViewport;
 async function mountNearViewport(media: EntryMediumDto[]) {
   TestBed.configureTestingModule({
     imports: [HostComponent, provideTranslocoTesting()],
-    providers: [nearViewport.provider],
+    providers: [provideConnectivityForTest(), nearViewport.provider],
   });
   const fixture = TestBed.createComponent(HostComponent);
   fixture.componentInstance.media = media;
@@ -418,7 +423,10 @@ describe('PostMediaComponent in the article view', () => {
   async function mountInArticle(media: EntryMediumDto[]) {
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
-      providers: [{ provide: PostMediaLightbox, useValue: { openPostMedia } }],
+      providers: [
+        provideConnectivityForTest(),
+        { provide: PostMediaLightbox, useValue: { openPostMedia } },
+      ],
     });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.media = media;

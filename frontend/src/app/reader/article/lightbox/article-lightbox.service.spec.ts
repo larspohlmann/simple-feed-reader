@@ -48,12 +48,14 @@ describe('ArticleLightbox', () => {
   let injector: EnvironmentInjector;
   let lightbox: ArticleLightbox;
   let loadFailure: Error | null;
+  let stored: ReturnType<typeof fakeStoredImages>;
 
   beforeEach(() => {
     galleries = [];
     loadFailure = null;
     sessions = [];
     recovered = new Map();
+    stored = fakeStoredImages({ [STORED]: 'blob:app/stored' });
     TestBed.configureTestingModule({
       providers: [
         {
@@ -78,7 +80,7 @@ describe('ArticleLightbox', () => {
               Promise.resolve(recovered.get(image) ?? null),
           },
         },
-        fakeStoredImages({ [STORED]: 'blob:app/stored' }).provider,
+        stored.provider,
       ],
     });
     injector = createEnvironmentInjector(
@@ -180,6 +182,34 @@ describe('ArticleLightbox', () => {
     expect(typeof src).toBe('function');
     const bytes = await (typeof src === 'function' ? src() : null);
     await expect(bytes?.text()).resolves.toBe(`bytes of ${STORED}`);
+  });
+
+  it('keeps opening a shown compressed copy from its bytes once the app is back online', async () => {
+    stored.fake.isStored = () => false;
+    const host = loadedBody(
+      `<img class="reader-fill" src="blob:app/stored" data-stored-src="${STORED}">`,
+    );
+    lightbox.showBody(host);
+
+    lightbox.openArticleAt(host.querySelector('img')!);
+    await settle();
+
+    const { src } = galleries[0].slides[0];
+    const bytes = await (typeof src === 'function' ? src() : null);
+    await expect(bytes?.text()).resolves.toBe(`bytes of ${STORED}`);
+  });
+
+  it('opens an online original from the network while an object URL exists for it', async () => {
+    stored.fake.isStored = () => false;
+    const host = loadedBody(
+      `<img class="reader-fill" src="${STORED}" data-stored-src="${STORED}">`,
+    );
+    lightbox.showBody(host);
+
+    lightbox.openArticleAt(host.querySelector('img')!);
+    await settle();
+
+    expect(galleries[0].slides[0].src).toBe(STORED);
   });
 
   it('opens a stored lead from its stored bytes, without its remote renditions', async () => {

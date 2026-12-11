@@ -215,6 +215,8 @@
       "intro": "Lee tus artículos guardados sin conexión.",
       "images": "Descargar imágenes",
       "imagesHint": "Actívalo mientras tengas una conexión barata. Si lo desactivas, se conservan las imágenes ya guardadas. Se guarda en este dispositivo.",
+      "compress": "Comprimir imágenes",
+      "compressHint": "Guarda copias pequeñas y de menor calidad para leer sin conexión. Con conexión ves los originales. Las imágenes ya guardadas se quedan como están.",
       "deviceTitle": "En este dispositivo",
       "articlesOne": "artículo",
       "articlesOther": "artículos",

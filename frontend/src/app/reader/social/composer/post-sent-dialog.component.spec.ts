@@ -4,6 +4,7 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { LinkComposerSubjectDto, PostComposerSubjectDto } from './composer-dto';
 import { SentPost } from './composed-post';
 import { PostSentDialogComponent } from './post-sent-dialog.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 describe('PostSentDialogComponent', () => {
   const close = jest.fn();
@@ -40,6 +41,7 @@ describe('PostSentDialogComponent', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        provideConnectivityForTest(),
         { provide: DialogRef, useValue: { close } },
         { provide: DIALOG_DATA, useValue: Array.isArray(posted) ? posted : [posted] },
       ],

@@ -8,6 +8,7 @@ import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox'
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
 import { ImageLightbox } from '../../../shared/lightbox/image-lightbox.service';
 import { noAutoplayRegion, provideArticlePage } from './provide-article-page';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 @Injectable()
 class FakePageSource extends StubArticlePageSource {
@@ -20,6 +21,7 @@ describe('provideArticlePage', () => {
   it('hands the page the view’s own source instance', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideConnectivityForTest(),
         FakePageSource,
         provideArticlePage({ source: FakePageSource, autoplayRegion: noAutoplayRegion }),
       ],
@@ -32,6 +34,7 @@ describe('provideArticlePage', () => {
     const region = () => undefined;
     TestBed.configureTestingModule({
       providers: [
+        provideConnectivityForTest(),
         FakePageSource,
         provideArticlePage({ source: FakePageSource, autoplayRegion: () => region }),
       ],
@@ -43,6 +46,7 @@ describe('provideArticlePage', () => {
   it('opens post media through the view’s own article lightbox', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideConnectivityForTest(),
         FakePageSource,
         { provide: ImageProxyService, useValue: {} },
         { provide: ImageLightbox, useValue: {} },

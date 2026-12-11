@@ -9,6 +9,7 @@ import {
   stubIntersectionObserver,
 } from '../../../../testing/intersection-observer-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const pickerGif: EntryMediumDto = {
   url: 'https://static.test/clap.gif?hh=280&ww=498',
@@ -52,7 +53,10 @@ afterEach(() => {
 });
 
 async function mount(medium: EntryMediumDto) {
-  TestBed.configureTestingModule({ imports: [HostComponent, provideTranslocoTesting()] });
+  TestBed.configureTestingModule({
+    imports: [HostComponent, provideTranslocoTesting()],
+    providers: [provideConnectivityForTest()],
+  });
   const fixture = TestBed.createComponent(HostComponent);
   fixture.componentInstance.medium = medium;
   const parentClicks = jest.fn();
@@ -162,7 +166,10 @@ describe('GifComponent', () => {
   });
 
   it('downloads nothing before it is near the viewport', async () => {
-    TestBed.configureTestingModule({ imports: [HostComponent, provideTranslocoTesting()] });
+    TestBed.configureTestingModule({
+      imports: [HostComponent, provideTranslocoTesting()],
+      providers: [provideConnectivityForTest()],
+    });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.medium = gifv;
     fixture.detectChanges();
@@ -210,7 +217,7 @@ describe('GifComponent in a list', () => {
   async function mountInList() {
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
-      providers: [nearViewport.provider],
+      providers: [provideConnectivityForTest(), nearViewport.provider],
     });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.medium = gifv;

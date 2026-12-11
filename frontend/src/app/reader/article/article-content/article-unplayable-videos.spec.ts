@@ -7,6 +7,7 @@ import { provideSocialAccounts } from '../../../../testing/social-accounts-testi
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ArticleIslands } from './article-islands';
 import { ArticleUnplayableVideos } from './article-unplayable-videos';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const PAGE = 'https://news.test/story';
 
@@ -17,7 +18,7 @@ describe('ArticleUnplayableVideos', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
-      providers: [provideAccountIdentity(), provideSocialAccounts()],
+      providers: [provideConnectivityForTest(), provideAccountIdentity(), provideSocialAccounts()],
     });
     islands = injectIslands();
     videos = new ArticleUnplayableVideos(islands, TestBed.inject(TranslocoService));
