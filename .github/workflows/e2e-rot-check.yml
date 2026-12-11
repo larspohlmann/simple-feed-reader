@@ -136,8 +136,12 @@ jobs:
       # real data, which is unwanted while a suite reads the same database.
       # The suites seed their own fixtures and do not depend on a running
       # sweep, so omitting the worker loses no coverage.
+      #
+      # Redis is in the list because the php service's REDIS_URL names it: with
+      # the host missing, every list request waited out a 5 s DNS lookup before
+      # the list cache fell back to the database (#2815).
       - name: Boot the stack
-        run: docker compose up -d --wait mysql mailpit php nginx frontend
+        run: docker compose up -d --wait mysql mailpit redis php nginx frontend
 
       - name: Migrate the database
         run: |
