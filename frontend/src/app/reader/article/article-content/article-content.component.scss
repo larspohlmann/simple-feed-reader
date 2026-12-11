@@ -406,6 +406,31 @@ $prose: ':where(:not(.reader-island *))';
   display: none;
 }
 
+/* Offline (#2830) a player cannot load: its box says so instead of the browser's error page.
+   A video sits in a cinema box, whose 16:9 top the label covers, leaving the player bar below. */
+:host(.offline) ::ng-deep :is(.reader-embed, .reader-cinema:has(> video)) {
+  position: relative;
+}
+
+:host(.offline) ::ng-deep :is(.reader-embed, .reader-cinema:has(> video))::after {
+  content: var(--needs-connection);
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  padding: var(--space-4);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+:host(.offline) ::ng-deep .reader-embed::after {
+  height: 100%;
+  aspect-ratio: auto;
+}
+
 @container reader-pane (width > #{bp.$container-reader-cinema}) {
   /* Cinema mode (#1479): the widened box fills the pane but stays short enough for
      the whole 16:9 frame and its toggle to fit the visible pane; never narrower than the column. */

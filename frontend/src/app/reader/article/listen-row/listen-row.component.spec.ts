@@ -34,4 +34,16 @@ describe('ListenRowComponent', () => {
     offline.set(true);
     expect(buttons().map((button) => button.disabled)).toEqual([true, true]);
   });
+
+  it('says play needs a connection in place of Listen while offline', () => {
+    offline.set(true);
+    const [play] = buttons();
+    expect(play.querySelector('.listen-label')?.textContent?.trim()).toBe('Needs a connection');
+  });
+
+  it('says Listen online', () => {
+    offline.set(false);
+    const [play] = buttons();
+    expect(play.querySelector('.listen-label')?.textContent?.trim()).toBe('Listen');
+  });
 });

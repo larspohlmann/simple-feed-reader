@@ -1466,6 +1466,7 @@
     }
   },
   "reader": {
+    "needsConnection": "Braucht eine Verbindung",
     "dropToSubscribe": "Zum Abonnieren ablegen",
     "toggleSidebar": "Seitenleiste umschalten",
     "hideSidebar": "Seitenleiste ausblenden",

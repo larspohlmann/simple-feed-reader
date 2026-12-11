@@ -1466,6 +1466,7 @@
     }
   },
   "reader": {
+    "needsConnection": "Nécessite une connexion",
     "dropToSubscribe": "Déposer pour s'abonner",
     "toggleSidebar": "Afficher/masquer la barre latérale",
     "hideSidebar": "Masquer la barre latérale",

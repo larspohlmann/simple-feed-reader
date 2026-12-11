@@ -79,6 +79,17 @@ describe('PlayerBarComponent', () => {
     expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
   });
 
+  it('says Listen needs a connection while offline', () => {
+    const { fixture, element } = render({ listen: offer() });
+    offline.set(true);
+    fixture.detectChanges();
+
+    const listenButton = element.querySelector<HTMLButtonElement>('.reader-listen__button')!;
+    expect(listenButton.querySelector(':scope > span')?.textContent?.trim()).toBe(
+      'Needs a connection',
+    );
+  });
+
   it('runs the offer when the queue toggle is clicked', () => {
     const listen = offer();
     const { element } = render({ listen });

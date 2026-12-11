@@ -56,11 +56,14 @@ class BodyAudioHostComponent {
 }
 
 describe('ArticleContentComponent', () => {
+  const offline = signal(false);
+
   beforeEach(() => {
+    offline.set(false);
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
-        ...provideConnectivityForTest(),
+        ...provideConnectivityForTest(offline),
         provideAccountIdentity(),
         provideSocialAccounts([aMastodonAccount('https://home.example')]),
         { provide: ListAutoplayService, useValue: { enabled: signal(false) } },
@@ -68,6 +71,19 @@ describe('ArticleContentComponent', () => {
         { provide: ImageProxyService, useValue: failingImageProxy() },
       ],
     });
+  });
+
+  it('marks its players as needing a connection while offline, and only then', () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const content = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.content')!;
+    expect(content.classList).not.toContain('offline');
+
+    offline.set(true);
+    fixture.detectChanges();
+
+    expect(content.classList).toContain('offline');
+    expect(content.style.getPropertyValue('--needs-connection')).toBe('"Needs a connection"');
   });
 
   it('renders the html, decorates it, then reports the decorated element', async () => {

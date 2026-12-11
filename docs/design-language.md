@@ -1711,7 +1711,9 @@ The dimming is the `busy.dimmed` mixin in `src/app/theme/_busy.scss`.
 mobile tag row, are `inert`. The header's `<app-offline-pill>` ("Offline") takes the
 settings "Experimental" badge's muted look (`--text-secondary`, `--fs-xs`,
 `--radius-pill`, a `--border` ring) in a `role="status"` host: after the name on a wide
-bar, after the search button on a narrow one.
+bar, after the search button on a narrow one. A player in an article reads "Needs a connection"
+(`reader.needsConnection`): in place of the Listen label, and over an embed or a video's 16:9
+box as a `--surface-1` panel with `--text-secondary`, `--fs-sm` text.
 
 ---
 

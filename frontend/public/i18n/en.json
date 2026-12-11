@@ -1466,6 +1466,7 @@
     }
   },
   "reader": {
+    "needsConnection": "Needs a connection",
     "dropToSubscribe": "Drop to subscribe",
     "toggleSidebar": "Toggle sidebar",
     "hideSidebar": "Hide sidebar",
