@@ -10,18 +10,21 @@
       }
     },
     {
+      "name": "boot",
+      "installMode": "prefetch",
+      "resources": {
+        "files": ["/i18n/**", "/media/material-symbols-outlined-*.woff2"]
+      },
+      "cacheQueryOptions": {
+        "ignoreSearch": true
+      }
+    },
+    {
       "name": "assets",
       "installMode": "lazy",
       "updateMode": "prefetch",
       "resources": {
-        "files": [
-          "/fonts/**",
-          "/media/**",
-          "/i18n/**",
-          "/icon-*.png",
-          "/apple-touch-icon.png",
-          "/share-targets/**"
-        ]
+        "files": ["/fonts/**", "/icon-*.png", "/apple-touch-icon.png", "/share-targets/**"]
       }
     }
   ],
