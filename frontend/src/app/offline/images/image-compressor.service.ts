@@ -15,6 +15,8 @@ const WEBP = 'image/webp';
 const JPEG = 'image/jpeg';
 const WEBP_ANIMATION_FLAG = 0x02;
 const WEBP_HEAD_BYTES = 64;
+const PNG = 'image/png';
+const PNG_HEAD_BYTES = 4096;
 
 type Surface = OffscreenCanvas | HTMLCanvasElement;
 type Context = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
@@ -92,7 +94,20 @@ export class ImageCompressor {
 }
 
 function isKeptAsIs(image: ImageBytes): boolean {
-  return KEPT_AS_IS.has(image.type) || (image.type === WEBP && isAnimatedWebp(image.bytes));
+  return (
+    KEPT_AS_IS.has(image.type) ||
+    (image.type === WEBP && isAnimatedWebp(image.bytes)) ||
+    (image.type === PNG && isAnimatedPng(image.bytes))
+  );
+}
+
+function isAnimatedPng(bytes: ArrayBuffer): boolean {
+  const head = new Uint8Array(bytes, 0, Math.min(PNG_HEAD_BYTES, bytes.byteLength));
+  const text = String.fromCodePoint(...head);
+  const animationControl = text.indexOf('acTL');
+  return (
+    animationControl !== -1 && (!text.includes('IDAT') || animationControl < text.indexOf('IDAT'))
+  );
 }
 
 function isAnimatedWebp(bytes: ArrayBuffer): boolean {

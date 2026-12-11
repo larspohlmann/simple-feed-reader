@@ -28,6 +28,11 @@ const fromText = (text: string): ImageBytes => ({
   type: 'image/webp',
 });
 const vp8xHeader = (flags: string): string => `RIFF\0\0\0\0WEBPVP8X\n\0\0\0${flags}`;
+const pngOf = (chunks: string[]): ImageBytes => ({
+  bytes: new TextEncoder().encode(`\x89PNG\r\n\x1a\n${chunks.join('\0\0\0\0')}`.padEnd(200, '\0'))
+    .buffer,
+  type: 'image/png',
+});
 const blobOf = (type: string, size: number): Blob => {
   const blob = new Blob([new ArrayBuffer(size)], { type });
   blob.arrayBuffer = () => Promise.resolve(new ArrayBuffer(size));
@@ -126,6 +131,19 @@ describe('ImageCompressor', () => {
 
     expect(await compressor.compress(image)).toBeNull();
     expect(fake.calls).toEqual([]);
+  });
+
+  it('keeps a PNG with an acTL chunk before its first IDAT as it is', async () => {
+    const fake = installFakes({ width: 10, height: 10 }, () => blobOf('image/webp', 1));
+
+    expect(await compressor.compress(pngOf(['IHDR', 'acTL', 'IDAT']))).toBeNull();
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('compresses a still PNG, whatever follows its first IDAT', async () => {
+    installFakes({ width: 10, height: 10 }, () => blobOf('image/webp', 1));
+
+    expect(await compressor.compress(pngOf(['IHDR', 'IDAT', 'acTL']))).not.toBeNull();
   });
 
   it('compresses a still WebP', async () => {
