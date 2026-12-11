@@ -94,9 +94,7 @@ export class ConnectivityService {
     if (this.modeState() !== 'automatic') {
       return;
     }
-    this.clearTimers();
-    this.failing.set(true);
-    this.offlineState.set(true);
+    this.forceOffline();
     if (this.probeAnswer === null) {
       this.scheduleProbe();
     }
