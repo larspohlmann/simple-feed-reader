@@ -1,9 +1,11 @@
 import { HttpBackend, HttpEventType, HttpRequest } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, inject, signal } from '@angular/core';
-import { filter, timeout } from 'rxjs';
+import { Observable, catchError, filter, firstValueFrom, map, of, timeout } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
+import { DEFAULT_OFFLINE_AFTER, toOfflineAfterMs } from './offline-after';
+import { OfflineMode } from './offline-settings.service';
 
-export const OFFLINE_AFTER_MS = 60_000;
+export const OFFLINE_AFTER_MS = toOfflineAfterMs(DEFAULT_OFFLINE_AFTER);
 export const PROBE_EVERY_MS = 5_000;
 export const PROBE_WHILE_OFFLINE_MS = 10_000;
 export const PROBE_TIMEOUT_MS = 5_000;
@@ -15,12 +17,15 @@ export class ConnectivityService {
   private readonly probeUrl = `${inject(API_BASE_URL)}/api/health`;
   private readonly failing = signal(false);
   private readonly offlineState = signal(false);
+  private readonly modeState = signal<OfflineMode>('automatic');
+  private offlineAfterMs = OFFLINE_AFTER_MS;
   private offlineTimer: ReturnType<typeof setTimeout> | null = null;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
-  private probeInFlight = false;
+  private probeAnswer: ((reachable: boolean) => void) | null = null;
 
   readonly offline: Signal<boolean> = this.offlineState.asReadonly();
   readonly unreachable: Signal<boolean> = this.failing.asReadonly();
+  readonly mode: Signal<OfflineMode> = this.modeState.asReadonly();
 
   constructor() {
     const onOffline = (): void => this.noteFailure();
@@ -38,26 +43,73 @@ export class ConnectivityService {
     });
   }
 
-  noteFailure(): void {
-    if (this.failing()) {
+  applySettings(mode: OfflineMode, offlineAfterMs: number): void {
+    this.offlineAfterMs = offlineAfterMs;
+    if (mode === this.modeState()) {
       return;
     }
-    this.failing.set(true);
-    this.offlineTimer = setTimeout(() => this.offlineState.set(true), OFFLINE_AFTER_MS);
-    this.scheduleProbe();
+    this.modeState.set(mode);
+    switch (mode) {
+      case 'on':
+        this.forceOffline();
+        return;
+      case 'off':
+        this.leaveOfflineForGood();
+        return;
+      case 'automatic':
+        this.goOnline();
+        this.recheck();
+    }
   }
 
-  noteSuccess(): void {
+  checkNow(): Promise<boolean> {
+    return firstValueFrom(this.fetchReachable(), { defaultValue: false });
+  }
+
+  goOnline(): void {
     this.clearTimers();
     this.failing.set(false);
     this.offlineState.set(false);
   }
 
+  noteFailure(): void {
+    if (this.failing() || this.modeState() === 'on') {
+      return;
+    }
+    this.failing.set(true);
+    if (this.modeState() === 'automatic') {
+      this.offlineTimer = setTimeout(() => this.offlineState.set(true), this.offlineAfterMs);
+    }
+    this.scheduleProbe();
+  }
+
+  noteSuccess(): void {
+    if (this.modeState() === 'on') {
+      return;
+    }
+    this.goOnline();
+  }
+
   goOffline(): void {
+    if (this.modeState() !== 'automatic') {
+      return;
+    }
+    this.forceOffline();
+    if (this.probeAnswer === null) {
+      this.scheduleProbe();
+    }
+  }
+
+  private forceOffline(): void {
     this.clearTimers();
     this.failing.set(true);
     this.offlineState.set(true);
-    if (!this.probeInFlight) {
+  }
+
+  private leaveOfflineForGood(): void {
+    this.clearOfflineTimer();
+    this.offlineState.set(false);
+    if (this.failing() && this.probeAnswer === null) {
       this.scheduleProbe();
     }
   }
@@ -86,25 +138,45 @@ export class ConnectivityService {
   }
 
   private probeNow(): void {
-    if (this.probeInFlight) {
+    this.startProbe((reachable) => this.finishProbe(reachable));
+  }
+
+  private recheck(): void {
+    const settle = (reachable: boolean): void =>
+      reachable ? this.noteSuccess() : this.noteFailure();
+    if (this.probeAnswer !== null) {
+      this.probeAnswer = settle;
+      return;
+    }
+    this.startProbe(settle);
+  }
+
+  private startProbe(answer: (reachable: boolean) => void): void {
+    if (this.probeAnswer !== null || this.modeState() === 'on') {
       return;
     }
     this.clearProbeTimer();
-    this.probeInFlight = true;
-    this.backend
-      .handle(new HttpRequest('GET', this.probeUrl))
-      .pipe(
-        filter((event) => event.type === HttpEventType.Response),
-        timeout(PROBE_TIMEOUT_MS),
-      )
-      .subscribe({
-        next: () => this.finishProbe(true),
-        error: (error: { status?: number }) => this.finishProbe((error.status ?? 0) > 0),
-      });
+    this.probeAnswer = answer;
+    this.fetchReachable().subscribe((reachable) => {
+      const settle = this.probeAnswer;
+      this.probeAnswer = null;
+      settle?.(reachable);
+    });
+  }
+
+  private fetchReachable(): Observable<boolean> {
+    return this.backend.handle(new HttpRequest('GET', this.probeUrl)).pipe(
+      filter((event) => event.type === HttpEventType.Response),
+      timeout(PROBE_TIMEOUT_MS),
+      map(() => true),
+      catchError((error: { status?: number }) => of((error.status ?? 0) > 0)),
+    );
   }
 
   private finishProbe(reachable: boolean): void {
-    this.probeInFlight = false;
+    if (this.modeState() === 'on') {
+      return;
+    }
     if (reachable) {
       this.noteSuccess();
       return;

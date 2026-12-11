@@ -1,0 +1,54 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 65ch;
+  padding: var(--panel-inset-y) var(--panel-inset-x);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+p,
+dl,
+ul {
+  margin: 0;
+}
+
+.modes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+dt {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+dt:not(:first-child) {
+  margin-top: var(--space-2);
+}
+
+dd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 0 var(--space-4);
+}
+
+ul {
+  padding-left: var(--space-4);
+}
+
+.subheading {
+  margin: var(--space-2) 0 calc(-1 * var(--space-2));
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.home-screen {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}

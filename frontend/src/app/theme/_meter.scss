@@ -1,0 +1,15 @@
+// A thin bar filling toward a limit; the text beside it carries the value.
+@mixin track {
+  display: block;
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-0);
+}
+
+@mixin fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}

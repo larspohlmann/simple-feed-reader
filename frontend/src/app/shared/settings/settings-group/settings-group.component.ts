@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@angular/core';
 import { IconComponent } from '../../icon/icon.component';
 
 /**
@@ -12,7 +12,8 @@ import { IconComponent } from '../../icon/icon.component';
  * this component lives in `shared/` and must not hardcode a feature's
  * translation keys. `icon` is a Material Symbol name rendered through
  * `<app-icon>`. `caption` is optional: the caption element is omitted when it
- * is empty.
+ * is empty. A `headless` group omits the whole header (a panel that
+ * continues the titled group above it).
  *
  * A `[groupActions]` slot in the header takes one trailing element -- a "New"
  * button, a filter group. Angular's content projection only matches a *direct*
@@ -34,4 +35,5 @@ export class SettingsGroupComponent {
   readonly icon = input<string>('');
   readonly title = input<string>('');
   readonly caption = input<string>('');
+  readonly headless = input(false, { transform: booleanAttribute });
 }

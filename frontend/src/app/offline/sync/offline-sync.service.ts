@@ -15,6 +15,7 @@ import { ImageDownload } from '../images/image-download.service';
 import { OfflineImagesSetting } from '../images/offline-images-setting.service';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineArticle, OfflineItem, isCurrentArticle } from '../library/offline-records';
+import { LastSync } from './last-sync';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from './paced-queue';
 
 const SYNC_LOCK = 'sfr-offline-sync';
@@ -35,15 +36,19 @@ export class OfflineSync {
   private readonly injector = inject(Injector);
   private readonly imageDownload = inject(ImageDownload);
   private readonly imagesSetting = inject(OfflineImagesSetting);
+  private readonly lastSync = inject(LastSync);
   private readonly readerQueue = new PacedQueue(READER_PER_WINDOW, PACE_WINDOW_MS);
   private readonly runningState = signal(false);
   readonly running: Signal<boolean> = this.runningState.asReadonly();
+  readonly lastSyncAt: Signal<number | null> = this.lastSync.at;
 
   private started = false;
   private passRequested = false;
+  private shrinking = false;
   private persistenceAsked = false;
   private reloadQueued = false;
   private passOwner: number | null = null;
+  private pass = new AbortController();
   private unkeptDuringPass = new Set<number>();
   private readonly unextractableUnder = new Map<number, string | null>();
 
@@ -52,12 +57,25 @@ export class OfflineSync {
     this.started = true;
     this.rows.keptChanges.subscribe((change) => this.adoptKeptChange(change));
     this.claimOnAccountChange();
-    this.requestPassOnReconnect();
+    this.requestPassWhenReady();
     this.requestPass();
   }
 
+  async shrinkImagesTo(capBytes: number): Promise<void> {
+    await this.underSyncLock(async () => {
+      this.shrinking = true;
+      try {
+        await this.library.reload();
+        await this.imageDownload.shrinkTo(capBytes);
+      } finally {
+        this.shrinking = false;
+      }
+    });
+    if (this.passRequested) this.requestPass();
+  }
+
   requestPass(): void {
-    if (this.running()) {
+    if (this.running() || this.shrinking) {
       this.passRequested = true;
       return;
     }
@@ -84,7 +102,7 @@ export class OfflineSync {
     );
   }
 
-  private requestPassOnReconnect(): void {
+  private requestPassWhenReady(): void {
     let wasReady = this.isReady();
     effect(
       () => {
@@ -97,7 +115,11 @@ export class OfflineSync {
   }
 
   private isReady(): boolean {
-    return !this.connectivity.unreachable() && this.identity.userId() !== null;
+    return (
+      this.connectivity.mode() === 'automatic' &&
+      !this.connectivity.unreachable() &&
+      this.identity.userId() !== null
+    );
   }
 
   private async runPasses(): Promise<void> {
@@ -114,17 +136,21 @@ export class OfflineSync {
     const locks = navigator.locks as LockManager | undefined;
     if (!locks) return work();
     await locks.request(SYNC_LOCK, { ifAvailable: true }, (lock) =>
-      lock ? work() : this.reloadAfterOtherTab(locks),
+      lock ? work() : this.reloadAfterOtherTab(),
     );
   }
 
+  private async underSyncLock(work: () => Promise<void>): Promise<void> {
+    const locks = navigator.locks as LockManager | undefined;
+    if (!locks) return work();
+    await locks.request(SYNC_LOCK, work);
+  }
+
   /** The other tab's pass writes the shared store, but only this tab's own writes reach its indexes. */
-  private reloadAfterOtherTab(locks: LockManager): void {
+  private reloadAfterOtherTab(): void {
     if (this.reloadQueued) return;
     this.reloadQueued = true;
-    void locks
-      .request(SYNC_LOCK, () => this.library.reload())
-      .finally(() => (this.reloadQueued = false));
+    void this.underSyncLock(() => this.library.reload()).finally(() => (this.reloadQueued = false));
   }
 
   private async runRequestedPasses(): Promise<void> {
@@ -136,15 +162,18 @@ export class OfflineSync {
 
   private async runPass(): Promise<void> {
     const userId = this.identity.userId();
-    if (userId === null || this.connectivity.unreachable()) return;
+    if (userId === null || !this.isReady()) return;
     this.passOwner = userId;
     this.unkeptDuringPass = new Set();
+    this.pass = new AbortController();
     await this.library.claimFor(userId);
+    await this.library.reload();
     this.askForPersistentStorage();
     const { entries, items } = await this.syncMembership();
     await this.syncBodies(entries);
     await this.syncArticles(entries);
     await this.syncImages(items);
+    if (!this.isInterrupted()) this.lastSync.record(Date.now());
   }
 
   private askForPersistentStorage(): void {
@@ -188,6 +217,7 @@ export class OfflineSync {
     const rows = new Map<number, EntryListRowDto>();
     let cursor: string | null = null;
     do {
+      this.passSignal().throwIfAborted();
       const page: ListPage = await firstValueFrom(this.api.entries({ view: 'kept' }, cursor));
       for (const row of page.items.flatMap(articlesOf)) rows.set(row.id, row);
       cursor = page.nextCursor;
@@ -198,6 +228,7 @@ export class OfflineSync {
   private async fetchStates(ids: readonly number[]): Promise<Map<number, EntryStateDto>> {
     const states = new Map<number, EntryStateDto>();
     for (let start = 0; start < ids.length; start += MAX_STATE_IDS) {
+      this.passSignal().throwIfAborted();
       const chunk = ids.slice(start, start + MAX_STATE_IDS);
       for (const state of await firstValueFrom(this.api.entryStates(chunk))) {
         states.set(state.id, state);
@@ -266,9 +297,14 @@ export class OfflineSync {
     return article !== null && isCurrentArticle(article, this.readerVersion.current());
   }
 
-  /** The server went out of reach or another account signed in: the rest of the pass is wasted work. */
+  /** Out of reach, out of Automatic or another account aborts the pass for the rest of its run. */
+  private passSignal(): AbortSignal {
+    if (!this.isReady() || this.identity.userId() !== this.passOwner) this.pass.abort();
+    return this.pass.signal;
+  }
+
   private isInterrupted(): boolean {
-    return this.connectivity.unreachable() || this.identity.userId() !== this.passOwner;
+    return this.passSignal().aborted;
   }
 
   /** Checked before every write: an unkeep or a change of account during the pass wins over what it fetched. */

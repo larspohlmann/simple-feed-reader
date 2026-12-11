@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { injectOffline } from '../connectivity.service';
+import { OfflineCheckDialogComponent } from './offline-check-dialog.component';
 
 /** The host stays a live region while empty, so the switch is announced. */
 @Component({
@@ -12,5 +14,10 @@ import { injectOffline } from '../connectivity.service';
   host: { role: 'status' },
 })
 export class OfflinePillComponent {
+  private readonly dialog = inject(Dialog);
   protected readonly offline = injectOffline();
+
+  protected openCheck(): void {
+    this.dialog.open(OfflineCheckDialogComponent, { panelClass: 'app-dialog' });
+  }
 }

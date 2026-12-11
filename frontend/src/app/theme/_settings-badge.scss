@@ -1,0 +1,13 @@
+@use 'glass-rim';
+
+// The muted chip beside a settings title, such as "Experimental".
+@mixin chip {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  @include glass-rim.ring(var(--border), control);
+}

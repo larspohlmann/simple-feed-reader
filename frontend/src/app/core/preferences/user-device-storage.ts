@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { AccountIdentity } from '../auth/account-identity';
 
 export function userDeviceKey(userId: number, name: string): string {
@@ -21,6 +21,14 @@ export class UserDeviceStorage {
   private readonly identity = inject(AccountIdentity);
   private readonly revision = signal(0);
 
+  constructor() {
+    const followOtherTabs = (event: StorageEvent): void => {
+      if (this.isOwnChange(event.key)) this.revision.update((count) => count + 1);
+    };
+    window.addEventListener('storage', followOtherTabs);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', followOtherTabs));
+  }
+
   read(name: string): string | null {
     this.revision();
     return readDeviceValue(this.keyFor(name));
@@ -41,6 +49,12 @@ export class UserDeviceStorage {
       if (key?.startsWith(prefix)) localStorage.removeItem(key);
     }
     this.revision.update((count) => count + 1);
+  }
+
+  private isOwnChange(key: string | null): boolean {
+    if (key === null) return true;
+    const prefix = this.keyFor('');
+    return prefix !== null && key.startsWith(prefix);
   }
 
   private keyFor(name: string): string | null {

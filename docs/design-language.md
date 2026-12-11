@@ -1396,6 +1396,11 @@ disclosures.
 | `icon` | `string` | `''` — a Material Symbol name, rendered via `<app-icon>` |
 | `title` | `string` | `''` |
 | `caption` | `string` | `''` — omits the caption line when empty |
+| `headless` | `boolean` | `false` — omits the whole header |
+
+A `headless` group omits the whole header: the panel then continues the titled group above it
+(Settings › Offline puts its explanation in a headless group below its titled controls group).
+A titled group always renders its header, even while its translated title is still empty.
 
 ```html
 <app-settings-group

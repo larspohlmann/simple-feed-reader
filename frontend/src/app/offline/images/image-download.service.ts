@@ -1,20 +1,14 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, InjectionToken, Signal, inject, signal } from '@angular/core';
+import { Injectable, Signal, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { OfflineLibrary } from '../library/offline-library.service';
+import { OfflineSettings } from '../offline-settings.service';
 import { OfflineImageSummary, OfflineItem } from '../library/offline-records';
 import { IMAGES_PER_WINDOW, PACE_WINDOW_MS, PacedQueue } from '../sync/paced-queue';
 import { collectEntryImageUrls } from './entry-image-urls';
 import { OfflineImagesSetting } from './offline-images-setting.service';
 import { entrySortTime } from '../entry-sort-time';
-
-export const IMAGE_CAP_BYTES = 300 * 1024 * 1024;
-
-export const IMAGE_CAP = new InjectionToken<number>('IMAGE_CAP', {
-  providedIn: 'root',
-  factory: () => IMAGE_CAP_BYTES,
-});
 
 export interface ImagePass {
   isInterrupted(): boolean;
@@ -38,7 +32,7 @@ class DownloadRun {
 
   constructor(
     readonly pass: ImagePass,
-    private readonly cap: number,
+    readonly cap: number,
   ) {}
 
   isExhausted(): boolean {
@@ -64,7 +58,7 @@ export class ImageDownload {
   private readonly base = inject(API_BASE_URL);
   private readonly library = inject(OfflineLibrary);
   private readonly setting = inject(OfflineImagesSetting);
-  private readonly cap = inject(IMAGE_CAP);
+  private readonly settings = inject(OfflineSettings);
   private readonly imageQueue = new PacedQueue(IMAGES_PER_WINDOW, PACE_WINDOW_MS);
   private readonly pendingState = signal(0);
   /** Images this run has still to fetch; zero outside a run. */
@@ -75,12 +69,13 @@ export class ImageDownload {
     const ordered = [...items].sort(newestFirst);
     const planned = await this.planItems(ordered);
     this.pendingState.set(await this.countMissing(planned));
+    const run = new DownloadRun(pass, this.settings.imageCapBytes());
     try {
-      await this.downloadPlanned(planned, new DownloadRun(pass, this.cap));
+      await this.downloadPlanned(planned, run);
     } finally {
       this.pendingState.set(0);
     }
-    await this.evictOverCap(this.cap, pass);
+    await this.evictOverCap(run.cap, pass);
   }
 
   private async planItems(ordered: readonly OfflineItem[]): Promise<PlannedItem[]> {
@@ -125,7 +120,7 @@ export class ImageDownload {
     this.pendingState.update((pending) => Math.max(0, pending - 1));
     if (fetched === null || !this.mayStore(run, entryId)) return;
     const size = fetched.bytes.byteLength;
-    if (size > this.cap || !run.claimRoom(size)) return;
+    if (size > run.cap || !run.claimRoom(size)) return;
     await this.library.putImage({ url, ...fetched }, [entryId]);
     run.count(url, size);
   }
@@ -146,11 +141,22 @@ export class ImageDownload {
   }
 
   async evictOverCap(cap: number, pass: Pick<ImagePass, 'isInterrupted'>): Promise<void> {
-    if (!this.mayGoOn(pass) || this.library.stats().imageBytes <= cap) return;
-    const items = [...(await this.library.listItems())].sort(newestFirst);
-    const summaries = await this.library.listImageSummaries();
-    const dropped = oldestGroupsOverCap(items, summaries, cap);
-    if (dropped.length === 0 || !this.mayGoOn(pass)) return;
+    await this.evictDownTo(cap, () => this.mayGoOn(pass));
+  }
+
+  /** Stored images still count against a lowered cap while downloading is switched off. */
+  async shrinkTo(cap: number): Promise<void> {
+    await this.evictDownTo(cap, () => true);
+  }
+
+  private async evictDownTo(cap: number, mayGoOn: () => boolean): Promise<void> {
+    if (!mayGoOn() || this.library.stats().imageBytes <= cap) return;
+    const [items, summaries] = await Promise.all([
+      this.library.listItems(),
+      this.library.listImageSummaries(),
+    ]);
+    const dropped = oldestGroupsOverCap([...items].sort(newestFirst), summaries, cap);
+    if (dropped.length === 0 || !mayGoOn()) return;
     await this.library.removeImages(dropped);
   }
 

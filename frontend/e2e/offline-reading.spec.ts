@@ -203,3 +203,54 @@ test('starts offline on Kept with the stored items', async ({ page }) => {
   await expect(pill(page)).toBeHidden();
   await expect(page).toHaveURL(/\/\?view=kept$/);
 });
+
+test('switching to on in settings, then back, shows the kept list offline', async ({ page }) => {
+  await stubReader(page);
+  await page.goto('/?view=kept');
+  await expect(page.getByText(LABELLED.title).first()).toBeVisible();
+  await expect.poll(() => countStored(page), { timeout: 15_000 }).toEqual({ items: 2, images: 1 });
+
+  await page.goto('/settings/offline');
+  const offlineMode = page.getByRole('group', { name: 'Offline mode', exact: true });
+  await offlineMode.getByRole('button', { name: 'On', exact: true }).click();
+  const healthRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/health') healthRequests.push(request.url());
+  });
+  await page.locator('a.back').click();
+
+  for (const entry of KEPT) await expect(page.getByText(entry.title).first()).toBeVisible();
+  await expect(pill(page)).toBeVisible();
+  await page.clock.fastForward('02:00');
+  await page.evaluate(() => undefined);
+  expect(healthRequests).toEqual([]);
+});
+
+test('the pill leaves on mode when the server answers', async ({ page }) => {
+  await stubReader(page);
+  await presetLocalStorage(page, { 'sfr.user.1.offlineMode': 'on' });
+  await page.goto('/?view=kept');
+  await expect(pill(page)).toBeVisible();
+
+  await pill(page).click();
+  await page.getByRole('button', { name: 'Go online', exact: true }).click();
+
+  await expect(pill(page)).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('sfr.user.1.offlineMode'))).toBe(
+    'automatic',
+  );
+});
+
+test('a shorter threshold switches sooner', async ({ page }) => {
+  const connection = await stubReader(page);
+  await presetLocalStorage(page, { 'sfr.user.1.offlineAfter': '15' });
+  await page.goto('/?view=all');
+  for (const entry of ALL) await expect(page.getByText(entry.title).first()).toBeVisible();
+
+  await connection.disconnect();
+  await page.clock.fastForward('00:10');
+  await expect(pill(page)).toBeHidden();
+  await page.clock.fastForward('00:06');
+
+  await expect(pill(page)).toBeVisible();
+});

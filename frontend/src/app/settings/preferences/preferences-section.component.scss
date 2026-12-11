@@ -1,4 +1,4 @@
-@use '../../theme/glass-rim';
+@use '../../theme/settings-badge';
 
 // Layout glue only: `app-settings-row` draws the line/title/description now.
 // The save-error banners are panel-level blocks taking their inset from the
@@ -7,12 +7,5 @@
 // The badge is the one piece of chrome the primitives do not own; it rides the
 // row's `[rowTitleTip]` slot.
 .badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  white-space: nowrap;
-
-  @include glass-rim.ring(var(--border), control);
+  @include settings-badge.chip;
 }

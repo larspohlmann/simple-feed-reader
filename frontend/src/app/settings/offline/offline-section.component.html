@@ -4,6 +4,34 @@
     [title]="'settings.offline.title' | transloco"
     [caption]="'settings.offline.intro' | transloco"
   >
+    <span groupTitleTip class="badge" data-testid="offline-experimental">{{
+      'settings.experimental' | transloco
+    }}</span>
+    <app-settings-row [title]="'settings.offline.modeLabel' | transloco" [stackable]="true">
+      <app-segmented-choice
+        class="mode-choice"
+        [options]="modes"
+        [selected]="settings.mode()"
+        ariaLabelKey="settings.offline.modeLabel"
+        labelPrefix="settings.offline.mode."
+        (pick)="settings.setMode($event)"
+      />
+    </app-settings-row>
+    @if (switchingUnused()) {
+      <p class="unused" [id]="unusedNoteId">{{ 'settings.offline.unusedInMode' | transloco }}</p>
+    }
+
+    @if (insecure) {
+      <app-warning-box class="insecure">
+        <span>
+          {{ 'settings.offline.insecureWarning' | transloco }}
+          <a [href]="tailscaleGuide" target="_blank" rel="noopener noreferrer">{{
+            'settings.offline.tailscaleLink' | transloco
+          }}</a>
+        </span>
+      </app-warning-box>
+    }
+
     <app-settings-row
       [title]="'settings.offline.images' | transloco"
       [description]="'settings.offline.imagesHint' | transloco"
@@ -12,24 +40,105 @@
       <app-toggle
         inputId="offline-images-toggle"
         [checked]="imagesSetting.enabled()"
+        [disabled]="storingUnused()"
+        [describedBy]="storingUnusedNote()"
         [label]="'settings.offline.images' | transloco"
         (toggled)="setImagesEnabled($event)"
       />
     </app-settings-row>
 
-    <div class="info">
-      <p class="status">{{ statusKey() | transloco: statusParams() }}</p>
+    <app-settings-row
+      [title]="'settings.offline.imageCap' | transloco"
+      [description]="'settings.offline.imageCapHint' | transloco"
+      [stackable]="true"
+    >
+      <app-segmented-choice
+        class="cap-choice"
+        [options]="imageCaps"
+        [selected]="settings.imageCap()"
+        [disabledOptions]="disabledImageCaps()"
+        [describedBy]="storingUnusedNote()"
+        ariaLabelKey="settings.offline.imageCap"
+        labelPrefix="settings.offline.imageCapOption."
+        (pick)="pickImageCap($event)"
+      />
+    </app-settings-row>
+
+    <app-settings-row
+      [title]="'settings.offline.offlineAfter' | transloco"
+      [description]="'settings.offline.offlineAfterHint' | transloco"
+      [stackable]="true"
+    >
+      <app-segmented-choice
+        class="after-choice"
+        [options]="offlineAfters"
+        [selected]="settings.offlineAfter()"
+        [disabledOptions]="disabledOfflineAfters()"
+        [describedBy]="switchingUnusedNote()"
+        ariaLabelKey="settings.offline.offlineAfter"
+        labelPrefix="settings.offline.offlineAfterOption."
+        (pick)="settings.setOfflineAfter($event)"
+      />
+    </app-settings-row>
+
+    <section class="device">
+      <app-settings-row
+        [title]="'settings.offline.deviceTitle' | transloco"
+        [description]="
+          lastSync()
+            ? ('settings.offline.lastSync' | transloco: { when: lastSync() })
+            : ('settings.offline.neverSynced' | transloco)
+        "
+      >
+        <app-button
+          class="sync-now"
+          [disabled]="syncBlocked()"
+          [ariaDescribedBy]="switchingUnusedNote()"
+          (click)="sync.requestPass()"
+        >
+          {{ 'settings.offline.syncNow' | transloco }}
+        </app-button>
+      </app-settings-row>
+
+      <div class="tiles">
+        <div class="tile">
+          <div class="tile-value">{{ library.stats().items }}</div>
+          <div class="tile-label">{{ articlesKey() | transloco }}</div>
+        </div>
+        <div class="tile">
+          <div class="tile-value">{{ library.stats().itemsWithImages }}</div>
+          <div class="tile-label">{{ withImagesKey() | transloco }}</div>
+        </div>
+        <div class="tile space-tile">
+          <div class="tile-value">
+            {{ usedSize() }}
+            <small>{{ 'settings.offline.imageSpaceOf' | transloco: { cap: capSize() } }}</small>
+          </div>
+          <span class="meter" aria-hidden="true"
+            ><span class="meter-fill" [style.width.%]="imageShare()"></span
+          ></span>
+          <div class="tile-label sr-only">{{ 'settings.offline.imageSpace' | transloco }}</div>
+        </div>
+      </div>
+
       @if (imageDownload.pendingImages() > 0) {
-        <p class="downloading">
+        <p class="hint downloading">
           {{ downloadingKey() | transloco: { count: imageDownload.pendingImages() } }}
         </p>
       }
-    </div>
+      @if (quota(); as quota) {
+        <p class="hint quota">{{ 'settings.offline.quota' | transloco: { quota } }}</p>
+      }
+    </section>
 
     <div class="delete">
       <app-button variant="danger-outline" (click)="confirmThenDelete()">
         {{ 'settings.offline.delete' | transloco }}
       </app-button>
     </div>
+  </app-settings-group>
+
+  <app-settings-group headless>
+    <app-offline-explanation />
   </app-settings-group>
 </app-settings-stack>

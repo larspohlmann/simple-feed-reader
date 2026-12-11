@@ -1,5 +1,6 @@
 import { Component, Injectable, signal } from '@angular/core';
 import { ConnectivityService } from '../../../offline/connectivity.service';
+import { OfflineMode } from '../../../offline/offline-settings.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { installMockResizeObserver } from '../../../../testing/resize-observer-testing';
@@ -68,15 +69,17 @@ describe('ArticlePageComponent', () => {
   let source: StubPageSource;
 
   const offline = signal(false);
+  const mode = signal<OfflineMode>('automatic');
 
   beforeEach(() => {
     offline.set(false);
+    mode.set('automatic');
     localStorage.clear();
     installMockResizeObserver();
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
       providers: [
-        ...provideConnectivityForTest(offline),
+        ...provideConnectivityForTest(offline, mode),
         provideAccountIdentity(),
         NO_EMBED_DETAILS,
         ...provideArticlePageStubs(),
@@ -266,6 +269,13 @@ describe('ArticlePageComponent', () => {
       rerender();
 
       expect(element.querySelector<HTMLButtonElement>('button.note-link')!.disabled).toBe(true);
+    });
+
+    it('hides the switch in off mode', () => {
+      mode.set('off');
+      const element = mount((stub) => stub.failure.set(lostFailure));
+
+      expect(switchButton(element)).toBeNull();
     });
 
     it('drops the switch once offline', () => {

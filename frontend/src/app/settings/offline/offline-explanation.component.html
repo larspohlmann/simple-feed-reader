@@ -1,0 +1,30 @@
+<p>{{ 'settings.offline.explainIntro' | transloco }}</p>
+
+<dl class="modes">
+  <dt>{{ 'settings.offline.mode.automatic' | transloco }}</dt>
+  <dd>
+    <p>{{ 'settings.offline.explainAutomatic' | transloco }}</p>
+    <ul>
+      <li>{{ 'settings.offline.explainShorter' | transloco }}</li>
+      <li>{{ 'settings.offline.explainLonger' | transloco }}</li>
+    </ul>
+    <p>{{ 'settings.offline.explainSkipWait' | transloco }}</p>
+  </dd>
+  <dt>{{ 'settings.offline.mode.on' | transloco }}</dt>
+  <dd>{{ 'settings.offline.explainOn' | transloco }}</dd>
+  <dt>{{ 'settings.offline.mode.off' | transloco }}</dt>
+  <dd>{{ 'settings.offline.explainOff' | transloco }}</dd>
+</dl>
+
+<h3 class="subheading">{{ 'settings.offline.secureHeading' | transloco }}</h3>
+<p>
+  {{ 'settings.offline.explainSecure' | transloco }}
+  {{ 'settings.offline.explainTailscale' | transloco }}
+  <a [href]="tailscaleGuide" target="_blank" rel="noopener noreferrer">{{
+    'settings.offline.tailscaleLink' | transloco
+  }}</a>
+</p>
+
+@if (showsHomeScreenHint) {
+  <p class="home-screen">{{ 'settings.offline.explainHomeScreen' | transloco }}</p>
+}

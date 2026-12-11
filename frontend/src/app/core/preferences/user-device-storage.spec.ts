@@ -50,6 +50,22 @@ describe('UserDeviceStorage', () => {
     expect(views()).toBe('["all"]');
   });
 
+  it('follows a write from another tab', () => {
+    const views = computed(() => storage.read('oldest-first-views'));
+    expect(views()).toBeNull();
+    localStorage.setItem('sfr.user.7.oldest-first-views', '["all"]');
+    window.dispatchEvent(new StorageEvent('storage'));
+    expect(views()).toBe('["all"]');
+  });
+
+  it("ignores another tab's write to another account's value", () => {
+    const views = computed(() => storage.read('oldest-first-views'));
+    expect(views()).toBeNull();
+    localStorage.setItem('sfr.user.7.oldest-first-views', '["all"]');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'sfr.user.70.oldest-first-views' }));
+    expect(views()).toBeNull();
+  });
+
   it("forgets every value of the signed-in user and nobody else's", () => {
     storage.write('unread-only', '1');
     storage.write('oldest-first-views', '["all"]');

@@ -1,15 +1,9 @@
-@use '../../theme/glass-rim';
+@use '../../theme/settings-badge';
 
 .badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  color: var(--text-secondary);
-  font-size: var(--fs-xs);
   line-height: var(--lh-normal);
-  text-transform: uppercase;
-  white-space: nowrap;
 
-  @include glass-rim.ring(var(--border), control);
+  @include settings-badge.chip;
 }
 
 .add-form {
