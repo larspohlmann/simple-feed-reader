@@ -135,7 +135,11 @@ test.describe('A full-screen article owns the page on a phone', () => {
 
     expect(await pageScrollY(page)).toBe(0);
     await expect(page.locator('section.list')).toHaveClass(/page-pinned/);
+    await expect(page.locator('section.list')).toHaveCSS('display', 'none');
+    await touchDrag(page, `${LAYER} .reader`, { x: 20, y: 400 }, { x: 260, y: 410 });
+    await expect(page.locator('section.list')).not.toHaveCSS('display', 'none');
     expect((await row.boundingBox())!.y).toBeCloseTo(rowY, 0);
+    await liftTouch(page, `${LAYER} .reader`);
   });
 
   test('paints the list beneath only until the article covers it (#2459)', async ({ page }) => {
