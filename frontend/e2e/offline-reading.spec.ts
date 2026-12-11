@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Locator, Page } from '@playwright/test';
 import type { EntryDto } from '../src/app/reader/models';
 import { presetLocalStorage } from './support/auth';
 import { ONE_PIXEL_PNG, stubFixtureImages } from './support/images';
@@ -27,6 +27,14 @@ const BODIES = new Map<number, string>([
 
 const pill = (page: Page) => page.locator('app-offline-pill .pill');
 const offlineEmptyState = (page: Page) => page.getByText("This list isn't available offline.");
+
+/** Ten seconds short of the minute offline mode waits for, then past it. */
+async function waitOutTheMinute(page: Page, hiddenUntilThen: Locator[] = []): Promise<void> {
+  await page.clock.fastForward('00:50');
+  for (const locator of [pill(page), ...hiddenUntilThen]) await expect(locator).toBeHidden();
+  await page.clock.fastForward('00:11');
+  await expect(pill(page)).toBeVisible();
+}
 
 /**
  * The connection the spec controls. `setOffline` alone is no dropout: routed requests are still fulfilled
@@ -126,9 +134,8 @@ test('reads a kept article offline', async ({ page }) => {
   await expect.poll(() => countStored(page), { timeout: 15_000 }).toEqual({ items: 2, images: 1 });
 
   await connection.disconnect();
-  await page.clock.fastForward('01:01');
+  await waitOutTheMinute(page);
 
-  await expect(pill(page)).toBeVisible();
   const favorites = page.locator('app-sidebar-collection[collection="favorites"]').first();
   await expect(favorites).toHaveAttribute('inert', '');
   await favorites.getByRole('link').click({ force: true });
@@ -146,9 +153,9 @@ test('keeps the list on screen when the connection drops', async ({ page }) => {
   for (const entry of ALL) await expect(page.getByText(entry.title).first()).toBeVisible();
 
   await connection.disconnect();
-  await page.clock.fastForward('01:01');
+  await waitOutTheMinute(page);
 
-  await expect(pill(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/\?view=all$/);
   for (const entry of ALL) await expect(page.getByText(entry.title).first()).toBeVisible();
   await expect(offlineEmptyState(page)).toBeHidden();
 });
@@ -160,11 +167,9 @@ test('starts offline on another view without moving', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: 'Switch to offline mode', exact: true }),
   ).toBeVisible();
-  await expect(offlineEmptyState(page)).toBeHidden();
 
-  await page.clock.fastForward('01:01');
+  await waitOutTheMinute(page, [offlineEmptyState(page)]);
 
-  await expect(pill(page)).toBeVisible();
   await expect(offlineEmptyState(page)).toBeVisible();
   await expect(page).toHaveURL(/\/\?view=all$/);
 });
@@ -176,8 +181,11 @@ test('offers offline mode when a request fails', async ({ page }) => {
     (route) => route.abort('internetdisconnected'),
   );
   await page.goto('/?view=all');
+  const switchToOffline = page.getByRole('button', { name: 'Switch to offline mode', exact: true });
+  await expect(switchToOffline).toBeVisible();
+  await expect(pill(page)).toBeHidden();
 
-  await page.getByRole('button', { name: 'Switch to offline mode', exact: true }).click();
+  await switchToOffline.click();
 
   await expect(pill(page)).toBeVisible({ timeout: 1_000 });
 });
