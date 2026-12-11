@@ -82,25 +82,23 @@
     </app-settings-row>
 
     <section class="device">
-      <div class="device-head">
-        <app-settings-row
-          [title]="'settings.offline.deviceTitle' | transloco"
-          [description]="
-            lastSync()
-              ? ('settings.offline.lastSync' | transloco: { when: lastSync() })
-              : ('settings.offline.neverSynced' | transloco)
-          "
+      <app-settings-row
+        [title]="'settings.offline.deviceTitle' | transloco"
+        [description]="
+          lastSync()
+            ? ('settings.offline.lastSync' | transloco: { when: lastSync() })
+            : ('settings.offline.neverSynced' | transloco)
+        "
+      >
+        <app-button
+          class="sync-now"
+          [disabled]="syncBlocked()"
+          [ariaDescribedBy]="switchingUnused() ? 'offline-unused' : null"
+          (click)="sync.requestPass()"
         >
-          <app-button
-            class="sync-now"
-            [disabled]="syncBlocked()"
-            [ariaDescribedBy]="switchingUnused() ? 'offline-unused' : null"
-            (click)="sync.requestPass()"
-          >
-            {{ 'settings.offline.syncNow' | transloco }}
-          </app-button>
-        </app-settings-row>
-      </div>
+          {{ 'settings.offline.syncNow' | transloco }}
+        </app-button>
+      </app-settings-row>
 
       <div class="tiles">
         <div class="tile">
