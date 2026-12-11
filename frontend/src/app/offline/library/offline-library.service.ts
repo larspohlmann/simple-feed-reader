@@ -2,6 +2,7 @@ import { Injectable, Signal, computed, signal } from '@angular/core';
 import {
   OfflineArticle,
   OfflineBody,
+  ImageToStore,
   OfflineImage,
   OfflineImageSummary,
   OfflineItem,
@@ -127,7 +128,7 @@ export class OfflineLibrary {
   }
 
   async putImage(
-    { compressed, ...image }: OfflineImage & { compressed?: true },
+    { compressed, ...image }: ImageToStore,
     entryIds: readonly number[],
   ): Promise<void> {
     const summary: OfflineImageSummary = {

@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineSettings } from '../offline-settings.service';
-import { OfflineImageSummary, OfflineItem } from '../library/offline-records';
+import { ImageToStore, OfflineImageSummary, OfflineItem } from '../library/offline-records';
 import { DownloadPass } from '../sync/download-pass';
 import { IMAGES_PER_WINDOW, PACE_WINDOW_MS, PacedQueue } from '../sync/paced-queue';
 import { sendWhileRateLimited } from '../sync/rate-limited';
@@ -136,19 +136,19 @@ export class ImageDownload {
     const fetched = await this.fetchImage(url, run.pass).catch(() => null);
     this.progress.stepDone();
     if (fetched === null || !this.mayStore(run, entryId)) return;
-    const kept = await this.compressIfWanted(fetched);
+    const kept = await this.compressIfWanted(url, fetched);
     if (!this.mayStore(run, entryId)) return;
     const size = kept.bytes.byteLength;
     if (size > run.capNow() || !run.claimRoom(size)) return;
-    await this.library.putImage({ url, ...kept }, [entryId]);
+    await this.library.putImage(kept, [entryId]);
     run.count(url, size);
     this.progress.limitRemaining(run.imagesThatFit());
   }
 
-  private async compressIfWanted(image: ImageBytes): Promise<ImageBytes & { compressed?: true }> {
-    if (!this.settings.compressImages()) return image;
+  private async compressIfWanted(url: string, image: ImageBytes): Promise<ImageToStore> {
+    if (!this.settings.compressImages()) return { url, ...image };
     const copy = await this.compressor.compress(image).catch(() => null);
-    return copy === null ? image : { ...copy, compressed: true };
+    return copy === null ? { url, ...image } : { url, ...copy, compressed: true };
   }
 
   private async fetchImage(url: string, pass: DownloadPass): Promise<ImageBytes> {

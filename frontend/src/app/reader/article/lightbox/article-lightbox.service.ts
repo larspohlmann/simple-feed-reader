@@ -128,8 +128,7 @@ export class ArticleLightbox extends PostMediaLightbox {
 
   /** A compressed copy shown offline stays on screen after reconnecting, while no longer offered. */
   private showsStoredBytes(image: HTMLImageElement, storedUrl: string): boolean {
-    if (this.storedImages.isStored(storedUrl)) return true;
-    return image.src.startsWith('blob:') && this.storedImages.holds(storedUrl);
+    return this.storedImages.isStored(storedUrl) || this.storedImages.isShown(storedUrl);
   }
 
   private closeOpen(): void {

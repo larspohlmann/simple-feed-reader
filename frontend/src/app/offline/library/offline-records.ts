@@ -25,6 +25,8 @@ export interface OfflineImage {
   type: string;
 }
 
+export type ImageToStore = OfflineImage & { compressed?: true };
+
 export interface OfflineImageSummary {
   url: string;
   size: number;

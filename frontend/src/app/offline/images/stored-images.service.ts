@@ -24,9 +24,9 @@ export class StoredImages {
     return this.urls().has(url);
   }
 
-  /** Whether the device holds the image, whether or not it is offered right now. */
-  holds(url: string): boolean {
-    return this.library.imageUrls().has(url);
+  /** Whether an object URL is handed out for the image, offered right now or not. */
+  isShown(url: string): boolean {
+    return this.objectUrls.has(url);
   }
 
   findObjectUrl(url: string): Promise<string | null> {

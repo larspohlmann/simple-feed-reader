@@ -186,6 +186,7 @@ describe('ArticleLightbox', () => {
 
   it('keeps opening a shown compressed copy from its bytes once the app is back online', async () => {
     stored.fake.isStored = () => false;
+    stored.fake.isShown = () => true;
     const host = loadedBody(
       `<img class="reader-fill" src="blob:app/stored" data-stored-src="${STORED}">`,
     );
@@ -201,6 +202,7 @@ describe('ArticleLightbox', () => {
 
   it('opens a re-rendered online original from the network, not the held copy', async () => {
     stored.fake.isStored = () => false;
+    stored.fake.isShown = () => false;
     const host = loadedBody(
       `<img class="reader-fill" src="${STORED}" data-stored-src="${STORED}">`,
     );
