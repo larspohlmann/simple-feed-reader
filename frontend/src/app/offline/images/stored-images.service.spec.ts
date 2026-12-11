@@ -175,14 +175,14 @@ describe('StoredImages', () => {
       await expect(storedImages.findObjectUrl(COPY)).resolves.toBe(objectUrl);
     });
 
-    it('reports a copy as shown once its object URL is handed out, online or not', async () => {
-      expect(storedImages.isShown(COPY)).toBe(false);
+    it('names the object URL handed out for a copy, online or not', async () => {
+      expect(storedImages.shownObjectUrl(COPY)).toBeNull();
       offline.set(true);
-      await storedImages.findObjectUrl(COPY);
-      expect(storedImages.isShown(COPY)).toBe(true);
+      const objectUrl = await storedImages.findObjectUrl(COPY);
+      expect(storedImages.shownObjectUrl(COPY)).toBe(objectUrl);
       offline.set(false);
-      expect(storedImages.isShown(COPY)).toBe(true);
-      expect(storedImages.isShown('https://img.test/elsewhere.jpg')).toBe(false);
+      expect(storedImages.shownObjectUrl(COPY)).toBe(objectUrl);
+      expect(storedImages.shownObjectUrl('https://img.test/elsewhere.jpg')).toBeNull();
     });
 
     it('switches an open view to the copy when the app goes offline', () => {

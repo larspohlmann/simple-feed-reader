@@ -8,6 +8,7 @@ export class StoredImages {
   private readonly library = inject(OfflineLibrary);
   private readonly connectivity = inject(ConnectivityService);
   private readonly objectUrls = new Map<string, Promise<string | null>>();
+  private readonly handedOut = new Map<string, string>();
   /** Compressed copies stand in only offline; online the original loads from the network. */
   readonly urls: Signal<ReadonlySet<string>> = computed(
     () => (this.connectivity.offline() ? this.library.imageUrls() : this.withoutCompressed()),
@@ -24,9 +25,9 @@ export class StoredImages {
     return this.urls().has(url);
   }
 
-  /** Whether an object URL is handed out for the image, offered right now or not. */
-  isShown(url: string): boolean {
-    return this.objectUrls.has(url);
+  /** The object URL handed out for the image, offered right now or not. */
+  shownObjectUrl(url: string): string | null {
+    return this.handedOut.get(url) ?? null;
   }
 
   findObjectUrl(url: string): Promise<string | null> {
@@ -34,7 +35,9 @@ export class StoredImages {
     const known = this.objectUrls.get(url);
     if (known !== undefined) return known;
     const created = this.createObjectUrl(url).then((objectUrl) => {
-      if (objectUrl === null && this.objectUrls.get(url) === created) this.objectUrls.delete(url);
+      if (this.objectUrls.get(url) !== created) return objectUrl;
+      if (objectUrl === null) this.objectUrls.delete(url);
+      else this.handedOut.set(url, objectUrl);
       return objectUrl;
     });
     this.objectUrls.set(url, created);
@@ -61,6 +64,7 @@ export class StoredImages {
     for (const [url, objectUrl] of this.objectUrls) {
       if (stored.has(url)) continue;
       this.objectUrls.delete(url);
+      this.handedOut.delete(url);
       void objectUrl.then((left) => left !== null && URL.revokeObjectURL(left));
     }
   }
