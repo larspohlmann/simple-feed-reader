@@ -514,6 +514,17 @@ describe('EntriesStore', () => {
       expect(store.entries().map((listed) => listed.id)).toEqual([1]);
     });
 
+    it('leaves the library alone when an online Kept load succeeds', async () => {
+      store.load({ view: 'kept' });
+      ctrl
+        .expectOne((request) => request.url === ENTRIES_URL)
+        .flush({ entries: [entry(1)], nextCursor: null });
+      await settle();
+
+      expect(buildKeptPage).not.toHaveBeenCalled();
+      expect(store.entries().map((listed) => listed.id)).toEqual([1]);
+    });
+
     it('keeps the rows already shown when another view fails with status 0', () => {
       store.load({ view: 'all' });
       ctrl

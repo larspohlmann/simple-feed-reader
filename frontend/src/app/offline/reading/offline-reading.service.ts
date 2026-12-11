@@ -4,6 +4,7 @@ import { LabelFilter } from '../../reader/labels/labels.models';
 import { EntryDto, EntryQuery, ReaderArticle } from '../../reader/models';
 import { ListPage } from '../../reader/state/list-page';
 import { OfflineLibrary } from '../library/offline-library.service';
+import { entrySortTime } from '../entry-sort-time';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 
 /** The Kept list, its articles and their feed bodies as the offline library holds them. */
@@ -58,9 +59,5 @@ function hasLabel(entry: EntryDto, label: LabelFilter | undefined): boolean {
 }
 
 function compareByEffectiveDate(left: EntryDto, right: EntryDto): number {
-  return effectiveTime(left) - effectiveTime(right) || left.id - right.id;
-}
-
-function effectiveTime(entry: EntryDto): number {
-  return Date.parse(entry.publishedAt ?? entry.createdAt);
+  return entrySortTime(left) - entrySortTime(right) || left.id - right.id;
 }

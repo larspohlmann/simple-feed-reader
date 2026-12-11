@@ -13,6 +13,7 @@ import { OfflineReading } from '../../../offline/reading/offline-reading.service
  */
 @Injectable({ providedIn: 'root' })
 export class ReaderContentService {
+  /** A store stuck behind a blocked schema upgrade must not hold the article back (#814). */
   private static readonly CACHE_WAIT_MS = 2_000;
   /** The client-side backstop for a stalled connection; the backend caps a fetch at ~20 s. */
   private static readonly LOAD_TIMEOUT_MS = 30_000;
@@ -22,15 +23,12 @@ export class ReaderContentService {
   private readonly offlineReading = inject(OfflineReading);
 
   load(target: ReaderTarget): Observable<ReaderContent> {
-    return this.waitFor(this.findKept(target)).pipe(
-      switchMap((stored) =>
-        stored ? of(stored) : this.waitFor(this.cache.get(readerCacheKey(target))),
-      ),
+    return from(this.findLocal(target)).pipe(
+      timeout({ first: ReaderContentService.CACHE_WAIT_MS, with: () => of(null) }),
       switchMap((found) => (found ? of<ReaderContent>(found) : this.fetchAndCache(target))),
     );
   }
 
-  /** Past the library: drop the target's cached copy, then fetch and re-cache a fresh one, stored ones included. */
   reload(target: ReaderTarget): Observable<ReaderContent> {
     return from(this.cache.delete(readerCacheKey(target))).pipe(
       switchMap(() => this.fetchAndCache(target)),
@@ -42,15 +40,12 @@ export class ReaderContentService {
     );
   }
 
-  /** A store stuck behind a blocked schema upgrade answers null instead of holding the article back (#814). */
-  private waitFor(lookup: Promise<ReaderArticle | null>): Observable<ReaderArticle | null> {
-    return from(lookup).pipe(
-      timeout({ first: ReaderContentService.CACHE_WAIT_MS, with: () => of(null) }),
-    );
-  }
-
-  private async findKept(target: ReaderTarget): Promise<ReaderArticle | null> {
-    return typeof target === 'number' ? this.offlineReading.findArticle(target) : null;
+  /** The stored Kept copy, else the cached one; both are asked at once, under one wait bound (#814). */
+  private async findLocal(target: ReaderTarget): Promise<ReaderArticle | null> {
+    const cached = this.cache.get(readerCacheKey(target));
+    const stored =
+      typeof target === 'number' ? await this.offlineReading.findArticle(target) : null;
+    return stored ?? (await cached);
   }
 
   private fetchAndCache(target: ReaderTarget): Observable<ReaderContent> {

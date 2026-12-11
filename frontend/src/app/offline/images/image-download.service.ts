@@ -7,6 +7,7 @@ import { OfflineItem } from '../library/offline-records';
 import { IMAGES_PER_WINDOW, PACE_WINDOW_MS, PacedQueue } from '../sync/paced-queue';
 import { collectEntryImageUrls } from './entry-image-urls';
 import { OfflineImagesSetting } from './offline-images-setting.service';
+import { entrySortTime } from '../entry-sort-time';
 
 export const IMAGE_CAP_BYTES = 300 * 1024 * 1024;
 
@@ -147,9 +148,5 @@ export class ImageDownload {
 }
 
 function newestFirst(left: OfflineItem, right: OfflineItem): number {
-  return right.enteredAt - left.enteredAt || entryTime(right) - entryTime(left);
-}
-
-function entryTime(item: OfflineItem): number {
-  return Date.parse(item.entry.publishedAt ?? item.entry.createdAt);
+  return right.enteredAt - left.enteredAt || entrySortTime(right.entry) - entrySortTime(left.entry);
 }

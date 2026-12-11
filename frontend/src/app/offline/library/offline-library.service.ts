@@ -63,7 +63,6 @@ export class OfflineLibrary {
     });
   }
 
-  /** From the ids loaded at open, so an entry the library does not hold costs no read. */
   async isStored(entryId: number): Promise<boolean> {
     await this.open();
     return this.itemIds.has(entryId);

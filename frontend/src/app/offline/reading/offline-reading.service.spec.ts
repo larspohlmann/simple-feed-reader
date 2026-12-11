@@ -63,6 +63,18 @@ describe('OfflineReading', () => {
       expect(page?.nextCursor).toBeNull();
     });
 
+    it('sorts a future-dated entry by its fetch time, as the server does', async () => {
+      const futureDated = anEntry({
+        id: 4,
+        publishedAt: '2030-01-01T00:00:00Z',
+        createdAt: '2026-02-15T00:00:00Z',
+        labels: [],
+      });
+      library.listItems.mockResolvedValue([older, newer, undated, futureDated].map(item));
+      const page = await reading.buildKeptPage({ view: 'kept' });
+      expect(idsOf(page)).toEqual([2, 4, 3, 1]);
+    });
+
     it('lists oldest first when the query asks for it', async () => {
       const page = await reading.buildKeptPage({ view: 'kept', order: 'oldest' });
       expect(idsOf(page)).toEqual([1, 3, 2]);

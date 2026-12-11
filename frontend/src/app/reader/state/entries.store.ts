@@ -131,7 +131,6 @@ export class EntriesStore {
     });
   }
 
-  /** Kept comes from the offline library while offline, and when a request finds no connection before that. */
   private firstPage(query: EntryQuery): Observable<FirstPage> {
     const requested = this.api.entries(query).pipe(map((page) => ({ page, stored: false })));
     if (query.view !== 'kept') return requested;

@@ -56,6 +56,18 @@ describe('ReaderContentService', () => {
       expect(apiGet).not.toHaveBeenCalled();
     });
 
+    it('waits no more than 2 s for the library and the cache together (#814)', async () => {
+      jest.useFakeTimers();
+      findArticle.mockReturnValue(new Promise(() => undefined));
+      cacheGet.mockReturnValue(new Promise(() => undefined));
+      apiGet.mockReturnValue(of(ARTICLE));
+      const loaded = firstValueFrom(TestBed.inject(ReaderContentService).load(1));
+      await jest.advanceTimersByTimeAsync(2_000);
+      expect(apiGet).toHaveBeenCalledWith(1);
+      await expect(loaded).resolves.toEqual(ARTICLE);
+      jest.useRealTimers();
+    });
+
     it('prefers the stored article to the cache, online too', async () => {
       cacheGet.mockResolvedValue(ARTICLE);
       findArticle.mockResolvedValue(STORED);
