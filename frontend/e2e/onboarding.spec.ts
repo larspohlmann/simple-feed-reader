@@ -1,4 +1,5 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
+import type { RefreshReport } from '../src/app/reader/models';
 import { ADMIN_EMAIL, ADMIN_PASSWORD } from './support/auth';
 
 // The onboarding journey, end to end against the live Docker stack: a brand-new
@@ -32,6 +33,20 @@ const PASSWORD = 'onboarding-e2e-password-123';
  *  assertions still auto-retry, so a wider ceiling only costs time on a real
  *  failure. */
 const NAV_TIMEOUT = 15_000;
+
+/** A fresh catalog's first sweep fetches every picked feed from the internet, heavy work on a shared CI
+ *  stack while other specs run (#2815). This spec asserts no feed content, so the sweep is stubbed. */
+const SWEEP_DONE: RefreshReport = {
+  status: 'completed',
+  progress: { done: 0, total: 0 },
+  fetched: 0,
+  notModified: 0,
+  failed: 0,
+  throttled: 0,
+  skippedForBudget: 0,
+  remaining: 0,
+  pruned: 0,
+};
 
 interface MailpitMessage {
   ID: string;
@@ -198,6 +213,7 @@ async function dismissPasskeyOffer(page: Page): Promise<void> {
 }
 
 test('a new user is sent to the picker and lands in a reader with their tags', async ({ page }) => {
+  await page.route('**/api/refresh**', (route) => route.fulfill({ json: SWEEP_DONE }));
   await registerAndVerify(page);
 
   await expect(page).toHaveURL(/\/discover$/, { timeout: NAV_TIMEOUT });
