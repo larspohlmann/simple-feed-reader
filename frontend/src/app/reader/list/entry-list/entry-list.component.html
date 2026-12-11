@@ -131,7 +131,7 @@
           <button
             class="load-more"
             type="button"
-            [disabled]="loadingMore()"
+            [disabled]="loadingMore() || !canPage()"
             (click)="loadMore.emit()"
           >
             {{ loadingMore() ? ('common.loading' | transloco) : ('reader.loadMore' | transloco) }}
@@ -204,7 +204,7 @@
           <button
             class="load-more"
             type="button"
-            [disabled]="loadingMore()"
+            [disabled]="loadingMore() || !canPage()"
             (click)="loadMore.emit()"
           >
             {{ loadingMore() ? ('common.loading' | transloco) : ('reader.loadMore' | transloco) }}

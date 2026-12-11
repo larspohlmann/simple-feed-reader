@@ -5,6 +5,8 @@ import { ReaderCacheService } from './reader-cache.service';
 import { ReaderApi } from '../../reader-api';
 import { A_READER_TOKEN } from '../../../../testing/entry-testing';
 import { aReaderArticle, aReaderFailure } from '../../../../testing/reader-content-testing';
+import { ReaderOutputVersion } from '../../../core/http/reader-output-version';
+import { OfflineReading } from '../../../offline/reading/offline-reading.service';
 
 const ARTICLE = aReaderArticle({ url: 'https://x/1' });
 
@@ -14,6 +16,8 @@ describe('ReaderContentService', () => {
   let cacheGet: jest.Mock;
   let cachePut: jest.Mock;
   let cacheDelete: jest.Mock;
+  let findArticle: jest.Mock;
+  let updateArticle: jest.Mock;
 
   beforeEach(() => {
     apiGet = jest.fn();
@@ -21,6 +25,8 @@ describe('ReaderContentService', () => {
     cacheGet = jest.fn();
     cachePut = jest.fn().mockResolvedValue(undefined);
     cacheDelete = jest.fn().mockResolvedValue(undefined);
+    findArticle = jest.fn().mockResolvedValue(null);
+    updateArticle = jest.fn().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
         ReaderContentService,
@@ -32,7 +38,79 @@ describe('ReaderContentService', () => {
           provide: ReaderCacheService,
           useValue: { get: cacheGet, put: cachePut, delete: cacheDelete },
         },
+        { provide: OfflineReading, useValue: { findArticle, updateArticle } },
       ],
+    });
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  describe('the offline library (#2830)', () => {
+    const STORED = aReaderArticle({ url: 'https://x/stored' });
+
+    it('serves a stored article while the reader version is unknown', async () => {
+      expect(TestBed.inject(ReaderOutputVersion).current()).toBeNull();
+      cacheGet.mockResolvedValue(null);
+      findArticle.mockResolvedValue(STORED);
+      const result = await firstValueFrom(TestBed.inject(ReaderContentService).load(1));
+      expect(result).toEqual(STORED);
+      expect(findArticle).toHaveBeenCalledWith(1);
+      expect(apiGet).not.toHaveBeenCalled();
+    });
+
+    it('waits no more than 2 s for the library and the cache together (#814)', async () => {
+      jest.useFakeTimers();
+      findArticle.mockReturnValue(new Promise(() => undefined));
+      cacheGet.mockReturnValue(new Promise(() => undefined));
+      apiGet.mockReturnValue(of(ARTICLE));
+      const loaded = firstValueFrom(TestBed.inject(ReaderContentService).load(1));
+      await jest.advanceTimersByTimeAsync(2_000);
+      expect(apiGet).toHaveBeenCalledWith(1);
+      await expect(loaded).resolves.toEqual(ARTICLE);
+    });
+
+    it('prefers the stored article to the cache, online too', async () => {
+      cacheGet.mockResolvedValue(ARTICLE);
+      findArticle.mockResolvedValue(STORED);
+      const result = await firstValueFrom(TestBed.inject(ReaderContentService).load(1));
+      expect(result).toEqual(STORED);
+    });
+
+    it('falls back to the cache, then the network, for an article it does not hold', async () => {
+      cacheGet.mockResolvedValue(null);
+      apiGet.mockReturnValue(of(ARTICLE));
+      const result = await firstValueFrom(TestBed.inject(ReaderContentService).load(1));
+      expect(result).toEqual(ARTICLE);
+      expect(cacheGet).toHaveBeenCalledWith(1);
+    });
+
+    it('reloads past the library and stores the fresh article for the next open', async () => {
+      findArticle.mockResolvedValue(STORED);
+      apiGet.mockReturnValue(of(ARTICLE));
+      const result = await firstValueFrom(TestBed.inject(ReaderContentService).reload(1));
+      expect(result).toEqual(ARTICLE);
+      expect(findArticle).not.toHaveBeenCalled();
+      expect(updateArticle).toHaveBeenCalledWith(1, ARTICLE);
+    });
+
+    it('stores no failed reload, nor a signed url', async () => {
+      apiGet.mockReturnValue(of(aReaderFailure()));
+      signedApiGet.mockReturnValue(of(ARTICLE));
+      const service = TestBed.inject(ReaderContentService);
+      await firstValueFrom(service.reload(1));
+      await firstValueFrom(service.reload({ url: 'https://x/story', token: A_READER_TOKEN }));
+      expect(updateArticle).not.toHaveBeenCalled();
+    });
+
+    it('never looks up a signed url in the library', async () => {
+      cacheGet.mockResolvedValue(ARTICLE);
+      await firstValueFrom(
+        TestBed.inject(ReaderContentService).load({
+          url: 'https://x/story',
+          token: A_READER_TOKEN,
+        }),
+      );
+      expect(findArticle).not.toHaveBeenCalled();
     });
   });
 
@@ -53,7 +131,6 @@ describe('ReaderContentService', () => {
     // Well under the 30 s load timeout.
     await jest.advanceTimersByTimeAsync(5_000);
     await expect(loaded).resolves.toEqual(ARTICLE);
-    jest.useRealTimers();
   });
 
   it('gives up on a fetch that never answers', async () => {
@@ -64,7 +141,6 @@ describe('ReaderContentService', () => {
     const rejection = expect(loaded).rejects.toBeInstanceOf(TimeoutError);
     await jest.advanceTimersByTimeAsync(30_000);
     await rejection;
-    jest.useRealTimers();
   });
 
   it('fetches and caches on a miss', async () => {

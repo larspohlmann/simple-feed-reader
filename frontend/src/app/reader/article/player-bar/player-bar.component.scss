@@ -1,3 +1,4 @@
+@use '../../../theme/busy';
 @use '../../../theme/breakpoints' as bp;
 @use '../../../theme/glass-rim';
 
@@ -54,4 +55,8 @@
   .reader-cinema__toggle {
     display: var(--cinema-toggle-display, inline-flex);
   }
+}
+
+.reader-listen__button:disabled {
+  @include busy.unavailable;
 }

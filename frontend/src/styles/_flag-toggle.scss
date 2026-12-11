@@ -15,7 +15,8 @@ button.flag-toggle.on {
   color: var(--accent);
 }
 
-button.flag-toggle.busy {
+button.flag-toggle.busy,
+button.flag-toggle:disabled {
   cursor: default;
 
   @include busy.dimmed;

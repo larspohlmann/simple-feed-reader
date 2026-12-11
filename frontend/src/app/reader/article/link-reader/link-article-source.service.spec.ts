@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import { A_READER_TOKEN, aLinkCard } from '../../../../testing/entry-testing';
 import { aReaderArticle } from '../../../../testing/reader-content-testing';
@@ -60,5 +61,13 @@ describe('LinkArticleSource', () => {
 
     expect(source.body()).toBeNull();
     expect(source.title()).toBe('');
+  });
+
+  it('says when the link could not load for a lost connection (#2830)', () => {
+    linkTarget.set(LINK);
+    TestBed.tick();
+    replies.error(new HttpErrorResponse({ status: 0, url: LINK.url }));
+
+    expect(source.failure()?.lostConnection).toBe(true);
   });
 });

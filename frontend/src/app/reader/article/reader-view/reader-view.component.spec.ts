@@ -55,6 +55,7 @@ import {
   aMastodonAccount,
   provideSocialAccounts,
 } from '../../../../testing/social-accounts-testing';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 
 const entryActions = {
   favorite: jest.fn(),
@@ -1952,6 +1953,21 @@ describe('ReaderViewComponent', () => {
     (element.querySelector('.mode') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(element.querySelector('.content')!.innerHTML).toContain('READER');
+  });
+
+  it('toggles between reader and original offline too (#2830)', () => {
+    TestBed.overrideProvider(ConnectivityService, {
+      useValue: { offline: signal(true), goOffline: jest.fn() },
+    });
+    loadMock.mockReturnValue(of<ReaderContent>(aReaderArticle()));
+    const fixture = mount(entry());
+    const element = fixture.nativeElement as HTMLElement;
+    const toggle = element.querySelector<HTMLButtonElement>('.mode')!;
+
+    expect(toggle.disabled).toBe(false);
+    toggle.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.content')!.innerHTML).toContain('Body');
   });
 
   it('shows a loading indicator while extraction is pending', () => {

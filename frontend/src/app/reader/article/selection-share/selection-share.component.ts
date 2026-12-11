@@ -22,6 +22,7 @@ import { LayoutService } from '../../layout.service';
 import { ArticleSelection } from './article-selection.service';
 import { SelectedQuote } from './selected-quote';
 import { SelectionActionsComponent } from './selection-actions.component';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 const UNDER_THE_LAST_LINE: ConnectedPosition[] = [
   { originX: 'end', originY: 'bottom', overlayX: 'center', overlayY: 'top', offsetY: 8 },
@@ -45,6 +46,7 @@ const UNDER_THE_LAST_LINE: ConnectedPosition[] = [
   },
 })
 export class SelectionShareComponent {
+  protected readonly offline = injectOffline();
   readonly url = input.required<string | null>();
   readonly title = input('');
 

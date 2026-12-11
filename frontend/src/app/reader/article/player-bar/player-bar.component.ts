@@ -12,17 +12,20 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { AudioPlayerService } from '../../audio-player.service';
 import { EmbedListen } from './embed-listen';
+import { NeedsServerDirective } from '../../../offline/needs-server.directive';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 const WIDENED = 'reader-cinema--on';
 
 @Component({
   selector: 'app-player-bar',
-  imports: [TranslocoPipe, IconComponent],
+  imports: [TranslocoPipe, IconComponent, NeedsServerDirective],
   templateUrl: './player-bar.component.html',
   styleUrl: './player-bar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlayerBarComponent {
+  protected readonly offline = injectOffline();
   readonly cinemaBox = input<HTMLElement | null>(null);
   readonly listen = input<EmbedListen | null>(null);
 

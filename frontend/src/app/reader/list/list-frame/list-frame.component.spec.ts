@@ -3,7 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { Problem } from '../../../core/problem';
 import { installMockResizeObserver, resizeTo } from '../../../../testing/resize-observer-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 import { ListFrameComponent } from './list-frame.component';
+
+const connectivity = { offline: signal(false), goOffline: jest.fn() };
 
 @Component({
   imports: [ListFrameComponent],
@@ -29,7 +32,12 @@ class FrameHost {
 
 function mount() {
   installMockResizeObserver();
-  TestBed.configureTestingModule({ imports: [provideTranslocoTesting()] });
+  connectivity.offline.set(false);
+  connectivity.goOffline.mockReset();
+  TestBed.configureTestingModule({
+    imports: [provideTranslocoTesting()],
+    providers: [{ provide: ConnectivityService, useValue: connectivity }],
+  });
   const fixture = TestBed.createComponent(FrameHost);
   fixture.detectChanges();
   const element = fixture.nativeElement as HTMLElement;
@@ -87,6 +95,51 @@ describe('ListFrameComponent', () => {
     element.querySelector<HTMLButtonElement>('app-error-banner .dismiss')!.click();
 
     expect([host.retries, host.dismissals]).toEqual([1, 1]);
+  });
+
+  describe('switching to offline mode by hand (#2830)', () => {
+    const switchButton = (element: HTMLElement): HTMLButtonElement | null =>
+      element.querySelector<HTMLButtonElement>('app-error-banner .secondary');
+
+    it('offers the switch for a status-0 problem and goes offline on it', () => {
+      const { fixture, element, host } = mount();
+      host.problem.set(problemWith(0));
+      fixture.detectChanges();
+
+      expect(switchButton(element)?.textContent?.trim()).toBe('Switch to offline mode');
+      switchButton(element)!.click();
+      expect(connectivity.goOffline).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers no switch for a server problem', () => {
+      const { fixture, element, host } = mount();
+      host.problem.set(problemWith(502));
+      fixture.detectChanges();
+
+      expect(switchButton(element)).toBeNull();
+    });
+
+    it('greys out Retry once offline', () => {
+      const { fixture, element, host } = mount();
+      host.problem.set(problemWith(0));
+      fixture.detectChanges();
+      const retry = element.querySelector<HTMLButtonElement>('app-error-banner .action')!;
+      expect(retry.disabled).toBe(false);
+
+      connectivity.offline.set(true);
+      fixture.detectChanges();
+      expect(retry.disabled).toBe(true);
+    });
+
+    it('drops the switch once offline', () => {
+      const { fixture, element, host } = mount();
+      host.problem.set(problemWith(0));
+      fixture.detectChanges();
+      connectivity.offline.set(true);
+      fixture.detectChanges();
+
+      expect(switchButton(element)).toBeNull();
+    });
   });
 
   it('marks the header collapsed', () => {

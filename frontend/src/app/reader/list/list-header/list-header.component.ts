@@ -35,6 +35,7 @@ import { relativeTime, relativeTimeUntil } from '../../format';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { FeedLanguage, feedLanguageNameKey } from '../../feed-language';
 import { STORY_ICON } from '../../trending/story';
+import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 
 /** Each list's heading icon; null means the heading leads with its own glyph, favicon or logo. */
 const LIST_ICON: Record<SelectionKind, string | null> = {
@@ -87,6 +88,7 @@ export interface TitleCount {
     TagGlyphComponent,
     LabelGlyphComponent,
     NetworkLogoComponent,
+    NeedsServerDirective,
   ],
   templateUrl: './list-header.component.html',
   styleUrl: './list-header.component.scss',

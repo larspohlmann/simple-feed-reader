@@ -210,6 +210,19 @@
       "testMailRateLimited": "Zu viele Test-E-Mails in kurzer Zeit. Warte ein paar Minuten und versuche es erneut.",
       "testMailFailed": "Die Test-E-Mail konnte nicht gesendet werden. Der Mailserver ist möglicherweise falsch konfiguriert oder nicht erreichbar – prüfe das Server-Log."
     },
+    "offline": {
+      "title": "Offline lesen",
+      "intro": "Gemerkte Artikel werden auf diesem Gerät gespeichert, damit du sie ohne Verbindung lesen kannst.",
+      "images": "Bilder herunterladen",
+      "imagesHint": "Schalte das ein, solange du eine günstige Verbindung hast. Wenn du es ausschaltest, bleiben die bereits gespeicherten Bilder erhalten. Wird auf diesem Gerät gespeichert.",
+      "statusOne": "{{items}} Artikel · {{withImages}} mit Bildern · {{used}} von {{cap}}",
+      "statusOther": "{{items}} Artikel · {{withImages}} mit Bildern · {{used}} von {{cap}}",
+      "downloadingOne": "{{count}} Bild wird heruntergeladen…",
+      "downloadingOther": "{{count}} Bilder werden heruntergeladen…",
+      "delete": "Offline-Kopien löschen",
+      "deleteTitle": "Offline-Kopien löschen?",
+      "deleteMessage": "Dadurch werden der gespeicherte Text und die Bilder von diesem Gerät entfernt. Der Text wird bei der nächsten Synchronisierung erneut gespeichert."
+    },
     "mutedTerms": {
       "title": "Stummgeschaltete Begriffe",
       "caption": "Beiträge, die eines dieser Wörter enthalten, von einem dieser Accounts stammen oder genau einen dieser Titel oder eine dieser Kategorien tragen, werden in allen Listen ausgeblendet. Favoriten sowie gemerkte, gelikte, geteilte und mit Label versehene Beiträge bleiben immer sichtbar.",
@@ -1453,6 +1466,7 @@
     }
   },
   "reader": {
+    "needsConnection": "Braucht eine Verbindung",
     "dropToSubscribe": "Zum Abonnieren ablegen",
     "toggleSidebar": "Seitenleiste umschalten",
     "hideSidebar": "Seitenleiste ausblenden",
@@ -1910,6 +1924,9 @@
     "showError": "Fehler anzeigen",
     "dismiss": "Schließen",
     "errorOffline": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+    "offline": "Offline",
+    "offlineListUnavailable": "Diese Liste ist offline nicht verfügbar.",
+    "switchToOffline": "In den Offline-Modus wechseln",
     "errorServer": "Beim Laden ist etwas schiefgelaufen. Der Server hat {{status}} zurückgegeben.",
     "paywalled": "Das ist die kostenlose Vorschau eines Artikels hinter einer Bezahlschranke. Der Rest steht auf der Seite des Anbieters.",
     "paywalledLink": "Beim Anbieter weiterlesen",

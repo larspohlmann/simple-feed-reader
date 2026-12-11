@@ -21,6 +21,7 @@ import { ArticleSelection } from '../selection-share/article-selection.service';
 import { SelectedQuote } from '../selection-share/selected-quote';
 import { ShareButtonAppearance, ShareButtonComponent } from './share-button.component';
 import { SHARE_RECORDER } from './share-recorder';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 async function withUnhandledErrors(handler: () => void, body: () => Promise<void>): Promise<void> {
   const previous = config.onUnhandledError;
@@ -63,6 +64,7 @@ describe('ShareButtonComponent', () => {
     TestBed.configureTestingModule({
       imports: [ShareButtonComponent, provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         { provide: ToastService, useValue: toast },
         { provide: ActionSheet, useValue: sheet },
         { provide: LayoutService, useValue: { isCoarse: signal(coarse) } },

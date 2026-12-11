@@ -11,6 +11,7 @@ import { EntriesStore } from '../../state/entries.store';
 import { EntryRowCache } from '../../state/entry-row-cache';
 import { StoryOverlay } from '../story-overlay.service';
 import { StoryListContext } from './story-list-context';
+import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 
 describe('StoryListContext (#2329)', () => {
   const STORY_URL = 'https://api.test/api/entries/trending-stories/42';
@@ -43,6 +44,7 @@ describe('StoryListContext (#2329)', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideAccountIdentity(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: StoryOverlay, useValue: { selection: open, leaveStoryThatIsGone } },
       ],

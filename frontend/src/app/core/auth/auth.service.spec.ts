@@ -1,3 +1,4 @@
+import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -21,10 +22,13 @@ import { SharingService } from '../preferences/sharing.service';
 import { SHARING_WRITER } from '../preferences/sharing-writer';
 import { AiAvailabilityService } from '../ai-availability.service';
 import { CatalogStore } from '../../reader/feeds/catalog/catalog.store';
+import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { ReaderLocationService } from './reader-location.service';
 import { SHARING_EVERYTHING } from '../preferences/sharing';
 
 describe('AuthService', () => {
+  useFreshIndexedDatabase();
+
   let service: AuthService;
   let ctrl: HttpTestingController;
   let tokens: TokenStore;
@@ -193,6 +197,18 @@ describe('AuthService', () => {
     service.loadMe().subscribe();
     ctrl.expectOne('https://api.test/api/me').flush(meFixture({ passkeyOfferAnswered: true }));
     expect(service.accountResolved()).toBe(true);
+  });
+
+  it('logout empties the offline library, while clearing the token alone keeps it', async () => {
+    const library = TestBed.inject(OfflineLibrary);
+    await library.putItem({ entryId: 1, entry: { id: 1 } as never, enteredAt: 1 });
+
+    tokens.clear();
+    expect(await library.findItem(1)).not.toBeNull();
+
+    service.logout();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(await library.findItem(1)).toBeNull();
   });
 
   it('logout forgets a failed account load', () => {

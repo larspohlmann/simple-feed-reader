@@ -9,6 +9,8 @@ import { ReaderModeService } from './reader-mode.service';
 import { isPost } from '../../entry/entry-text';
 import { articlePostMedia } from '../post-media/article-post-media';
 import { textOf } from '../../../shared/text-of';
+import { StoredImages } from '../../../offline/images/stored-images.service';
+import { deferStoredImages } from '../../../offline/images/stored-image-source';
 
 const NO_ARTICLE_REASONS: ReadonlySet<ReaderFailure['reason']> = new Set([
   'unextractable',
@@ -24,6 +26,7 @@ export class ArticleSource {
   private readonly reader = inject(ReaderContentService);
   private readonly bodyService = inject(EntryBodyService);
   private readonly readerMode = inject(ReaderModeService);
+  private readonly storedImages = inject(StoredImages);
   private readonly shownEntry = signal<EntryDto | null>(null);
   readonly entry = computed(() => this.shownEntry() ?? notShownYet());
 
@@ -32,6 +35,7 @@ export class ArticleSource {
   readonly loading = this.load.loading;
   readonly failed = this.load.failed;
   readonly errorDetail = this.load.errorDetail;
+  readonly lostConnection = this.load.lostConnection;
   private readonly article = this.load.article;
   readonly pageHoldsNoArticle = computed(() => {
     const failure = this.load.failure();
@@ -99,7 +103,13 @@ export class ArticleSource {
     return body?.status === 'ok' && body.transcript !== null && textOf(body.html) === '';
   });
 
+  /** Recomputes once when the library's first load lands; later stores stay untracked, so an open body never re-renders. */
   readonly displayHtml = computed(() => {
+    this.storedImages.ready();
+    return deferStoredImages(this.shownHtml(), untracked(this.storedImages.urls));
+  });
+
+  private readonly shownHtml = computed(() => {
     const article = this.article();
     if (this.readerMode.mode() === 'reader' && article) return article.contentHtml;
     // The summary renders at once; the body (once the store fetches it)

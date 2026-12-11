@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { WritableSignal, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { anEntry, anEntryState } from '../../../testing/entry-testing';
@@ -8,6 +9,7 @@ import { ReaderApi } from '../reader-api';
 import { SocialPostApi } from '../social-post-api';
 import { EntryRowCache } from './entry-row-cache';
 import { EntryStatesLoader } from './entry-states-loader';
+import { ConnectivityService } from '../../offline/connectivity.service';
 
 describe('EntryStatesLoader', () => {
   let answers: Subject<EntryStateDto[]>[];
@@ -15,6 +17,7 @@ describe('EntryStatesLoader', () => {
   let rows: EntryRowCache;
   let loader: EntryStatesLoader;
   let tokens: TokenStore;
+  let offline: WritableSignal<boolean>;
 
   const holdRows = (...ids: number[]) => {
     const held = rows.cached(ids.map((id) => anEntry({ id })));
@@ -26,6 +29,7 @@ describe('EntryStatesLoader', () => {
   beforeEach(() => {
     localStorage.clear();
     answers = [];
+    offline = signal(false);
     readerApi = {
       entryStates: jest.fn(() => {
         const answer = new Subject<EntryStateDto[]>();
@@ -38,6 +42,7 @@ describe('EntryStatesLoader', () => {
       providers: [
         { provide: ReaderApi, useValue: readerApi },
         { provide: SocialPostApi, useValue: {} },
+        { provide: ConnectivityService, useValue: { offline } },
       ],
     });
     tokens = TestBed.inject(TokenStore);
@@ -45,6 +50,17 @@ describe('EntryStatesLoader', () => {
     rows = TestBed.inject(EntryRowCache);
     loader = TestBed.inject(EntryStatesLoader);
     TestBed.tick();
+  });
+
+  it('sends nothing while offline, so no failed answer wipes what the rows show (#2830)', () => {
+    holdRows(1, 2);
+    offline.set(true);
+
+    loader.load([1]);
+    loader.refresh([2]);
+
+    expect(readerApi.entryStates).not.toHaveBeenCalled();
+    expect(rows.entry(1)?.stateLoaded).toBe(false);
   });
 
   it('requests each unloaded id once, in chunks of 300', () => {

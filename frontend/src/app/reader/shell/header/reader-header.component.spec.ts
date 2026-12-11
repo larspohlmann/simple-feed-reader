@@ -11,6 +11,7 @@ import { signal } from '@angular/core';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { LayoutService } from '../../layout.service';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 
 describe('ReaderHeaderComponent', () => {
   const auth = { user: signal({ email: 'a@b.c' }), logout: jest.fn(), isAdmin: () => false };
@@ -81,6 +82,58 @@ describe('ReaderHeaderComponent', () => {
     expect(chips[0].getAttribute('href')).toContain('tag=1');
     expect(chips[0].textContent).toContain('News');
     expect(chips[1].classList).toContain('active');
+  });
+
+  describe('offline (#2830)', () => {
+    const offline = signal(false);
+
+    function createOffline() {
+      offline.set(true);
+      TestBed.overrideProvider(ConnectivityService, { useValue: { offline } });
+      return create();
+    }
+
+    it('shows no pill online', () => {
+      TestBed.overrideProvider(ConnectivityService, { useValue: { offline: signal(false) } });
+      const element = create().nativeElement as HTMLElement;
+      expect(element.querySelector('app-offline-pill .pill')).toBeNull();
+    });
+
+    it('puts the pill after the search button on a narrow layout', () => {
+      const element = createOffline().nativeElement as HTMLElement;
+      const pill = element.querySelector('.left > app-offline-pill')!;
+      expect(pill.textContent?.trim()).toBe('Offline');
+      expect(pill.previousElementSibling?.classList).toContain('search-btn');
+    });
+
+    it('puts the pill after the name on a wide layout', () => {
+      layout.isNarrow.set(false);
+      layout.isWide.set(true);
+      const element = createOffline().nativeElement as HTMLElement;
+      const pill = element.querySelector('.left > app-offline-pill')!;
+      expect(pill.textContent?.trim()).toBe('Offline');
+      expect(pill.previousElementSibling?.classList).toContain('brand');
+    });
+
+    it('greys out the phone search button offline', () => {
+      const element = createOffline().nativeElement as HTMLElement;
+      expect(element.querySelector<HTMLButtonElement>('.search-btn')!.disabled).toBe(true);
+    });
+
+    it('makes the tag row inert offline', () => {
+      const fixture = createOffline();
+      fixture.componentRef.setInput('tags', [
+        { id: 1, name: 'News', color: null, icon: null, position: 0 },
+      ]);
+      fixture.detectChanges();
+      const row = (fixture.nativeElement as HTMLElement).querySelector('.tagrow')!;
+      expect(row.hasAttribute('inert')).toBe(true);
+      expect(row.classList).toContain('offline');
+
+      offline.set(false);
+      fixture.detectChanges();
+      expect(row.hasAttribute('inert')).toBe(false);
+    });
   });
 
   describe('the account button and menu (#2240)', () => {

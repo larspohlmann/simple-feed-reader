@@ -12,6 +12,7 @@ import { EntryDto } from '../../models';
 import { ArticlePostActions } from '../post-actions/article-post-actions.service';
 import { SocialCountsComponent } from './social-counts.component';
 import { SocialCountsService, SocialCountsState } from './social-counts.service';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const COUNTS: SocialCountsDto = { likes: 41, reposts: 5, replies: 7, quotes: 2 };
 
@@ -38,6 +39,7 @@ describe('SocialCountsComponent', () => {
     TestBed.configureTestingModule({
       imports: [SocialCountsComponent, provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         { provide: SocialCountsService, useValue: service },
         { provide: EntryActionHandler, useValue: actions },
         { provide: LanguageService, useValue: language },

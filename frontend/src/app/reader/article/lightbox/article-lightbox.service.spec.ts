@@ -8,6 +8,9 @@ import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox'
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
 import { EntryMediumDto } from '../../entry-medium';
 import { ArticleLightbox } from './article-lightbox.service';
+import { fakeStoredImages } from '../../../../testing/stored-images-testing';
+
+const STORED = 'https://x.test/stored.jpg';
 
 const BODY =
   '<img class="reader-fill" src="https://x.test/a.jpg">' +
@@ -75,6 +78,7 @@ describe('ArticleLightbox', () => {
               Promise.resolve(recovered.get(image) ?? null),
           },
         },
+        fakeStoredImages({ [STORED]: 'blob:app/stored' }).provider,
       ],
     });
     injector = createEnvironmentInjector(
@@ -159,6 +163,36 @@ describe('ArticleLightbox', () => {
     const { src } = galleries[0].slides[0];
     expect(typeof src).toBe('function');
     await expect(typeof src === 'function' ? src() : null).resolves.toBe(bytes);
+  });
+
+  it('opens a stored body picture from its stored bytes, without its remote versions', async () => {
+    const host = loadedBody(
+      `<img class="reader-fill" src="blob:app/stored" data-stored-src="${STORED}"` +
+        ' data-srcset="https://x.test/stored-1600.jpg 1600w">',
+    );
+    lightbox.showBody(host);
+
+    lightbox.openArticleAt(host.querySelector('img')!);
+    await settle();
+
+    const { src, srcset } = galleries[0].slides[0];
+    expect(srcset).toBeNull();
+    expect(typeof src).toBe('function');
+    const bytes = await (typeof src === 'function' ? src() : null);
+    await expect(bytes?.text()).resolves.toBe(`bytes of ${STORED}`);
+  });
+
+  it('opens a stored lead from its stored bytes, without its remote renditions', async () => {
+    const lead = leadImage('blob:app/stored');
+    lead.setAttribute('data-stored-src', STORED);
+    lightbox.showLead(lead, [{ url: 'https://x.test/lead-800.jpg', width: 800 }]);
+
+    lightbox.openArticleAt(lead);
+    await settle();
+
+    const { src, srcset } = galleries[0].slides[0];
+    expect(srcset).toBeNull();
+    expect(typeof src).toBe('function');
   });
 
   it('opens nothing for a body picture before a body is shown', async () => {

@@ -11,6 +11,7 @@ import { LayoutService } from '../../layout.service';
 import { buildVersion } from '../../../../environments/version';
 import { trialDaysRemaining } from '../../format';
 import { REPOSITORY_URL, releasePageUrl } from '../../../core/repository';
+import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 
 /**
  * The sidebar drawer's foot: Organise switch (coarse pointers only), text-size
@@ -27,6 +28,7 @@ import { REPOSITORY_URL, releasePageUrl } from '../../../core/repository';
     BrightnessControlComponent,
     ViewControlsComponent,
     TranslocoPipe,
+    NeedsServerDirective,
   ],
   templateUrl: './sidebar-foot.component.html',
   styleUrl: './sidebar-foot.component.scss',

@@ -69,6 +69,7 @@ import { persistedToggle } from '../../../core/preferences/persisted-toggle';
 import { sameIds } from '../../../core/same-ids';
 import { TagsStore } from '../../state/tags.store';
 import { toggled } from '../../../core/toggled-set';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 /** What a sidebar drop source or target represents: a tag, or the untagged bucket. */
 export type DropData = { kind: 'tag'; tag: TagDto } | { kind: 'untagged' };
@@ -195,6 +196,8 @@ export class SidebarComponent {
   readonly isFeedDrag = (drag: CdkDrag): boolean => isSubscriptionDrag(drag.data);
 
   readonly refreshSvc = inject(RefreshService);
+  protected readonly offline = injectOffline();
+  protected readonly offlineInert = computed(() => (this.offline() ? '' : null));
   readonly screen = inject(LayoutService);
   readonly visibility = inject(SidebarVisibilityService);
   private readonly tagsStore = inject(TagsStore);
@@ -304,9 +307,7 @@ export class SidebarComponent {
   /** Stable drop-target for the untagged bucket. */
   readonly untaggedDrop: DropData = { kind: 'untagged' };
   /** Typed drop-target for a tag (a template literal wouldn't narrow to DropData). */
-  tagDrop(tag: TagDto): DropData {
-    return { kind: 'tag', tag };
-  }
+  readonly tagDrop = (tag: TagDto): DropData => ({ kind: 'tag', tag });
 
   onFeedDragStart(): void {
     this.dragging.set(true);

@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ReaderApi } from '../reader-api';
 import { EntryBodyService } from '../article/content/entry-body.service';
 import { EntriesStore } from '../state/entries.store';
-import { EntryRowCache } from '../state/entry-row-cache';
+import { DetailStateAdopter, EntryRowCache } from '../state/entry-row-cache';
 import { ListPreferences } from '../list/list-preferences.service';
 import { selectionFromRoute } from '../query/reader-matcher';
 import { sameSelection, trendingWindowOf } from '../query/query';
@@ -15,6 +15,7 @@ import { LinkReaderNavigation } from './link-reader-navigation.service';
 import { TrendingWindowService } from '../trending/trending-window.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { ListCover } from './list-cover';
+import { OfflineReading } from '../../offline/reading/offline-reading.service';
 
 @Injectable()
 export class ReaderRouteState {
@@ -34,6 +35,7 @@ export class ReaderRouteState {
   private readonly viewContext = inject(AccountViewContext);
   private readonly trendingWindow = inject(TrendingWindowService);
   private readonly preferences = inject(PreferencesService);
+  private readonly offlineReading = inject(OfflineReading);
 
   private readonly queryParameters = toSignal(this.route.queryParamMap, {
     initialValue: convertToParamMap({}),
@@ -128,7 +130,22 @@ export class ReaderRouteState {
         entries.holdUnlisted(response.entry, adoptState);
         this.bodyService.seed(response.entry.id, response.entry);
       },
+      error: () => void this.holdStoredEntry(id, entries, adoptState),
     });
+  }
+
+  private async holdStoredEntry(
+    id: number,
+    entries: EntriesStore,
+    adoptState: DetailStateAdopter,
+  ): Promise<void> {
+    const [entry, body] = await Promise.all([
+      this.offlineReading.findEntry(id),
+      this.offlineReading.findBody(id),
+    ]);
+    if (entry === null || this.entryId() !== id) return;
+    entries.holdUnlisted(entry, adoptState);
+    if (body !== null) this.bodyService.seed(id, body);
   }
 }
 

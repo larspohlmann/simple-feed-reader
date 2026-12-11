@@ -6,6 +6,7 @@ import { Lang } from '../../core/i18n/language';
 import { LanguageService } from '../../core/i18n/language.service';
 import { VotePillComponent } from './vote-pill.component';
 import { VoteValue } from './vote';
+import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
 
 describe('VotePillComponent', () => {
   let fixture: ComponentFixture<VotePillComponent>;
@@ -13,7 +14,10 @@ describe('VotePillComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [VotePillComponent, provideTranslocoTesting()],
-      providers: [{ provide: LanguageService, useValue: { lang: signal<Lang>('en') } }],
+      providers: [
+        ...provideConnectivityForTest(),
+        { provide: LanguageService, useValue: { lang: signal<Lang>('en') } },
+      ],
     });
     fixture = TestBed.createComponent(VotePillComponent);
   });

@@ -9,6 +9,7 @@
     class="delete danger"
     [attr.aria-label]="'reader.deleteReply.action' | transloco"
     [title]="'reader.deleteReply.action' | transloco"
+    appNeedsServer
     (click)="deleteRequested.emit()"
   >
     <app-icon name="delete" size="sm" />

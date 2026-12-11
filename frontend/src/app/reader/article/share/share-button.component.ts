@@ -48,6 +48,7 @@ import { ShareItem, ShareMenuMode, TargetItem, shareMenuItems } from './share-me
 import { ShareTargetLogoComponent } from './share-target-logo/share-target-logo.component';
 import { SHARE_RECORDER } from './share-recorder';
 import { SHARE_GLYPH, shareLogoUrl, shareUrl } from './share-targets';
+import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 
 /** Where the trigger sits: in the article toolbar, as a disc in the article's corner, or among a selection's actions. */
 export type ShareButtonAppearance = 'toolbar' | 'corner' | 'compact';
@@ -79,6 +80,7 @@ const SHEET_SNIPPET_LENGTH = 60;
     CdkConnectedOverlay,
     CdkOverlayOrigin,
     CdkTrapFocus,
+    NeedsServerDirective,
   ],
   templateUrl: './share-button.component.html',
   styleUrl: './share-button.component.scss',

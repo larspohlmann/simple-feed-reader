@@ -30,6 +30,7 @@ import {
   ArticleSelection,
   SELECTION_SETTLE_MS,
 } from '../selection-share/article-selection.service';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const FIRST_LINK: SignedUrl = { url: 'https://news.test/story', token: A_READER_TOKEN };
 const SECOND_LINK: SignedUrl = { url: 'https://news.test/second', token: A_READER_TOKEN };
@@ -65,6 +66,7 @@ describe('LinkReaderComponent', () => {
     TestBed.configureTestingModule({
       imports: [LinkReaderComponent, provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         provideAccountIdentity(),
         LinkArticleSource,
         { provide: ReaderRouteState, useValue: routeState },

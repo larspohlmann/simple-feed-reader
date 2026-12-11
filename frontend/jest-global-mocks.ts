@@ -1,4 +1,6 @@
 // jest-global-mocks.ts
+import * as v8 from 'node:v8';
+
 // jsdom lacks matchMedia (ThemeService) and, in some Node versions, an
 // exposed crypto.subtle (ALTCHA solver). Provide both for tests.
 // A `@jest-environment node` spec (zip.js needs TransformStream, which jsdom
@@ -72,3 +74,6 @@ console.warn = (...args: unknown[]): void => {
   }
   warnAboutRealProblems(...args);
 };
+
+// jsdom's global scope lacks structuredClone, which fake-indexeddb needs to store records.
+globalThis.structuredClone ??= <T>(value: T): T => v8.deserialize(v8.serialize(value)) as T;

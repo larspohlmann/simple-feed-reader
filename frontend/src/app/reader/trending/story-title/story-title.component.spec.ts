@@ -8,6 +8,7 @@ import { SelectionKind } from '../../query/query';
 import { TrendingStoryDto } from '../trending.models';
 import { STORY_ICON } from '../story';
 import { StoryTitleComponent } from './story-title.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 @Component({ template: '' })
 class StoryListStubComponent {}
@@ -24,6 +25,7 @@ function mountStory(
   TestBed.configureTestingModule({
     imports: [StoryTitleComponent, provideTranslocoTesting()],
     providers: [
+      ...provideConnectivityForTest(),
       provideRouter([{ path: 'trending/stories/:story', component: StoryListStubComponent }]),
       ...provideStoryActions(kind),
     ],
@@ -178,7 +180,11 @@ describe("the list layout's one-line synopsis (#2721)", () => {
     fakeSynopsisLines(lines);
     TestBed.configureTestingModule({
       imports: [StoryTitleComponent, provideTranslocoTesting()],
-      providers: [provideRouter([]), ...provideStoryActions('trending')],
+      providers: [
+        ...provideConnectivityForTest(),
+        provideRouter([]),
+        ...provideStoryActions('trending'),
+      ],
     });
     const fixture = TestBed.createComponent(StoryTitleComponent);
     fixture.componentRef.setInput('story', story);

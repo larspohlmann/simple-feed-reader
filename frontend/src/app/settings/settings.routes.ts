@@ -83,6 +83,14 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
+        path: 'offline',
+        title: sectionLabelKey('offline'),
+        loadComponent: () =>
+          import('./offline/offline-section.component').then(
+            (module) => module.OfflineSectionComponent,
+          ),
+      },
+      {
         path: 'email',
         title: sectionLabelKey('email'),
         loadComponent: () =>

@@ -1,6 +1,7 @@
 <nav
   class="sidebar"
   [class.organising]="organising()"
+  [class.offline]="offline()"
   [attr.aria-label]="'reader.feeds' | transloco"
   cdkDropListGroup
 >
@@ -16,6 +17,7 @@
     <div class="search-card">
       <app-search-field
         class="inset"
+        [attr.inert]="offlineInert()"
         [term]="searchTerm()"
         [populateTerm]="selection().kind !== 'saved-search'"
         [loading]="searchLoading()"
@@ -41,6 +43,7 @@
       <div class="card collections-card">
         <app-sidebar-collection
           collection="favorites"
+          [attr.inert]="offlineInert()"
           [selection]="selection()"
           [organising]="true"
           [dragLocked]="dragLocked()"
@@ -73,6 +76,7 @@
       <div class="card views-group">
         <app-sidebar-views
           section="all-items"
+          [attr.inert]="offlineInert()"
           [selection]="selection()"
           [totalUnread]="totalUnread()"
           [sharedCount]="sharedCount()"
@@ -81,6 +85,7 @@
         />
         <app-sidebar-collection
           collection="favorites"
+          [attr.inert]="offlineInert()"
           [selection]="selection()"
           [dragLocked]="dragLocked()"
           [dragDelay]="dragDelay()"
@@ -92,7 +97,7 @@
           [dragDelay]="dragDelay()"
         />
       </div>
-      <div class="card views-group">
+      <div class="card views-group" [attr.inert]="offlineInert()">
         <app-sidebar-saved-searches
           [savedSearches]="savedSearches()"
           [activeSavedSearchId]="activeSavedSearchId()"
@@ -121,7 +126,7 @@
     }
 
     @if (tagTree().length) {
-      <div class="card">
+      <div class="card" [attr.inert]="offlineInert()">
         <div
           class="section-head tags-head"
           [class.current]="!organising() && activeGroup() === 'tags'"
@@ -151,7 +156,7 @@
       </div>
     }
 
-    <div class="feeds-card" [class.card]="feedsSectionShown()">
+    <div class="feeds-card" [class.card]="feedsSectionShown()" [attr.inert]="offlineInert()">
       @if (feedsSectionShown()) {
         <div
           class="section-head feeds-head"
@@ -199,6 +204,7 @@
 
     @for (section of socialSections(); track section.network) {
       <app-sidebar-social-section
+        [attr.inert]="offlineInert()"
         [section]="section"
         [selection]="selection()"
         [organising]="organising()"
@@ -387,6 +393,7 @@
       type="button"
       [attr.aria-label]="'reader.refresh' | transloco"
       [attr.title]="'reader.refresh' | transloco"
+      [attr.inert]="offlineInert()"
       [disabled]="refreshSvc.running()"
       (click)="refresh.emit()"
     >
@@ -397,6 +404,7 @@
       type="button"
       [attr.aria-label]="'reader.addFeed' | transloco"
       [attr.title]="'reader.addFeed' | transloco"
+      [attr.inert]="offlineInert()"
       (click)="addFeed.emit()"
     >
       <app-icon name="add" size="md" />

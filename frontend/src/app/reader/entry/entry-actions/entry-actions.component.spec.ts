@@ -14,6 +14,7 @@ import { provideAccountIdentity } from '../../../../testing/account-identity-tes
 import { anEntry } from '../../../../testing/entry-testing';
 import { OpensEntryDirective } from '../../list/opens-entry.directive';
 import { LabelMenu } from '../../labels/label-menu.service';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 /** Stand-in for the card, wired like the real ones: proves an action never reaches it. */
 @Component({
@@ -141,6 +142,7 @@ describe('EntryActionsComponent', () => {
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         { provide: AudioPlayerService, useValue: player.asService() },
         { provide: LabelMenu, useValue: labelMenu },
         provideAccountIdentity(),

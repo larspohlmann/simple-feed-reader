@@ -2,6 +2,7 @@
 @use '../../../theme/glass-rim';
 @use '../../../theme/count-badge';
 @use '../../../theme/icon-lead';
+@use '../../../theme/busy';
 
 /* Opaque backing shared by the transparent header row and tag row, spanning
    their seam: each is its own compositing layer, and their bounds can round
@@ -47,6 +48,10 @@ header {
   .tagrow::-webkit-scrollbar {
     display: none;
   }
+}
+
+.tagrow.offline {
+  opacity: busy.$dimmed-opacity;
 }
 
 .chip {
@@ -354,4 +359,8 @@ app-progress-hairline {
   // On mobile this edge is the bottom of the tag-chip row; without this the
   // 2px strip would swallow taps that land on a chip's bottom edge.
   pointer-events: none;
+}
+
+.search-btn:disabled {
+  @include busy.unavailable;
 }

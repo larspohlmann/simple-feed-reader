@@ -1,22 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, WritableSignal, inject, signal } from '@angular/core';
-import { EMPTY, Observable, finalize, tap } from 'rxjs';
-import { subscribeUntilSettled } from '../../core/rx/settled';
+import { Observable, Subject, finalize, tap } from 'rxjs';
 import { Problem, parseProblem } from '../../core/problem';
 import { onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
-import { SocialPostApi, VoteAnswer } from '../social-post-api';
-import { VoteValue } from '../vote-pill/vote';
 import { EntryDto, EntryListRowDto, EntryStateDto, EntryStatePatch } from '../models';
 import { LabelPill, toLabelPill } from '../labels/labels.models';
 import { CompletedEntryDto, withCompleted } from './completed-entry';
 import { InFlightPatches, RowPatch, valuesBefore } from './in-flight-patches';
-import {
-  buildLikePatch,
-  buildSharedPatch,
-  buildVotePatch,
-  localStatePatch,
-} from './optimistic-patches';
+import { buildSharedPatch, localStatePatch } from './optimistic-patches';
 import {
   InFlightLabelChanges,
   LabelChange,
@@ -41,17 +33,13 @@ export interface StateActOutcome extends ActOutcome {
   readonly onDeleted?: () => void;
 }
 
-/** A like or a vote: what shows at once, its request, and what its answer lays over the entry and its copies. */
-interface LikeAct<T> {
-  readonly patch: RowPatch;
-  readonly request: () => Observable<T>;
-  readonly adopt: (row: EntryDto, answer: T) => EntryDto;
+export interface KeptChange {
+  entryId: number;
+  isKept: boolean;
 }
 
 /** Lays a `GET /api/entries/{id}` answer's state over its row. */
 export type DetailStateAdopter = (entry: EntryDto) => void;
-
-const LIKE_FIELDS: (keyof RowPatch)[] = ['social', 'isLiked', 'myVote'];
 
 const NONE: ReadonlySet<number> = new Set();
 
@@ -60,12 +48,13 @@ const NONE: ReadonlySet<number> = new Set();
 @Injectable({ providedIn: 'root' })
 export class EntryRowCache {
   private readonly readerApi = inject(ReaderApi);
-  private readonly socialPosts = inject(SocialPostApi);
   private readonly records = new Map<number, WritableSignal<EntryDto>>();
   private readonly holds = new Map<object, ReadonlySet<number>>();
   private readonly inFlight = new InFlightPatches();
   private readonly labelsInFlight = new InFlightLabelChanges();
   private readonly localChanges = new LocalStateChanges();
+  private readonly keptChangeEvents = new Subject<KeptChange>();
+  readonly keptChanges: Observable<KeptChange> = this.keptChangeEvents.asObservable();
 
   constructor() {
     onIdentityChange(() => {
@@ -139,27 +128,16 @@ export class EntryRowCache {
     if (!target) return;
     outcome.onStarted?.();
     const request$ = this.readerApi.updateState(entryId, patch);
-    this.optimistic(target, localStatePatch(patch), request$).subscribe({
+    this.patchOptimistically(target, localStatePatch(patch), request$).subscribe({
       next: ({ state }) => {
+        if (patch.isKept !== undefined) {
+          this.keptChangeEvents.next({ entryId, isKept: state.isKept });
+        }
         outcome.onSaved?.();
         if (state.isDeleted) outcome.onDeleted?.();
       },
       error: (error: HttpErrorResponse) => outcome.onFailed(parseProblem(error)),
     });
-  }
-
-  setLiked(entry: EntryDto, isLiked: boolean, outcome: ActOutcome): Observable<void> {
-    return this.runLikeAct(
-      entry,
-      {
-        patch: buildLikePatch(entry, isLiked),
-        request: () =>
-          isLiked ? this.socialPosts.like(entry.id) : this.socialPosts.unlike(entry.id),
-        adopt: (row, answer) =>
-          answer.likeCount === null ? row : { ...row, likeCount: answer.likeCount },
-      },
-      outcome,
-    );
   }
 
   /** The label shows on the entry at once, its copies keep their own; a failure takes back this label alone. */
@@ -180,54 +158,17 @@ export class EntryRowCache {
     return this.changeLabel({ entryId, label, attached: false }, request$);
   }
 
-  /** The vote shows at once; its score waits for the answer. */
-  setVote(entry: EntryDto, to: VoteValue, outcome: ActOutcome): Observable<void> {
-    if (entry.myVote === null || entry.score === null) return EMPTY;
-    return this.runLikeAct(
-      entry,
-      {
-        patch: buildVotePatch(to),
-        request: () => this.socialPosts.vote(entry.id, to),
-        adopt: (row, answer) => ({
-          ...row,
-          myVote: answer.myVote,
-          score: answer.score,
-          discussionHomeUrl: row.discussionHomeUrl ?? answer.discussionHomeUrl ?? null,
-        }),
-      },
-      outcome,
-    );
+  isOnTheWire(entryId: number, ...fields: (keyof RowPatch)[]): boolean {
+    return this.inFlight.onTheWire(entryId, ...fields);
   }
 
-  /** The like the network reports, laid over entries still showing `from`; a click made since wins. */
-  adoptLike(entryId: number, change: { from: boolean; to: boolean }): void {
-    if (change.from === change.to) return;
-    this.adoptReported(entryId, 'social', (entry) =>
-      entry.social?.isLiked === change.from
-        ? { ...entry, social: { ...entry.social, isLiked: change.to } }
-        : entry,
-    );
+  /** The entry and each copy of its canonical item that a list holds. */
+  collectIdsWithCopies(entryId: number): number[] {
+    return collectIdsWithCopies(this.records, [entryId]);
   }
 
-  adoptPostHomeUrl(entryId: number, homeUrl: string): void {
-    this.patch(collectIdsWithCopies(this.records, [entryId]), (entry) =>
-      entry.social && entry.social.homeUrl !== homeUrl
-        ? { ...entry, social: { ...entry.social, homeUrl } }
-        : entry,
-    );
-  }
-
-  /** Asks the network for a Lemmy post's score and the account's vote on it, and adopts both; a failure is silent. */
-  refreshVote(entry: EntryDto): void {
-    const from = entry.myVote;
-    if (from === null) return;
-    this.socialPosts.fetchVote(entry.id).subscribe({
-      next: (answer) => {
-        this.adoptVote(entry.id, from, answer);
-        this.adoptHomeUrl(entry, answer.discussionHomeUrl);
-      },
-      error: () => undefined,
-    });
+  patchCopies(entry: EntryDto, patch: (row: EntryDto) => EntryDto): void {
+    this.patch(collectCopyIds(this.records, entry), patch);
   }
 
   mergeCompleted(rows: CompletedEntryDto[]): void {
@@ -271,54 +212,18 @@ export class EntryRowCache {
     return created;
   }
 
-  /** Dropped while any like or vote of the entry is on the wire, so the two never race over its liked state. */
-  private runLikeAct<T>(entry: EntryDto, act: LikeAct<T>, outcome: ActOutcome): Observable<void> {
-    if (this.inFlight.onTheWire(entry.id, ...LIKE_FIELDS)) return EMPTY;
-    outcome.onStarted?.();
-    return subscribeUntilSettled(this.optimistic(entry, act.patch, act.request()), {
-      next: (answer) => {
-        this.patch(collectCopyIds(this.records, entry), (row) => act.adopt(row, answer));
-        outcome.onSaved?.();
-      },
-      error: (error: HttpErrorResponse) => outcome.onFailed(parseProblem(error)),
-    });
-  }
-
   private dropUnlessHeld(id: number): void {
     for (const ids of this.holds.values()) if (ids.has(id)) return;
     this.records.delete(id);
   }
 
-  /** The vote and score the network reports, laid over entries still showing `from`; a click made since wins. */
-  private adoptVote(entryId: number, from: VoteValue, reported: VoteAnswer): void {
-    this.adoptReported(entryId, 'myVote', (entry) => {
-      const shown = entry.myVote === reported.myVote && entry.score === reported.score;
-      return entry.myVote !== from || shown
-        ? entry
-        : { ...entry, myVote: reported.myVote, score: reported.score };
-    });
-  }
-
-  private adoptHomeUrl(entry: EntryDto, homeUrl: string | null | undefined): void {
-    if (homeUrl == null) return;
-    this.patch(collectCopyIds(this.records, entry), (row) =>
-      row.discussionHomeUrl === null ? { ...row, discussionHomeUrl: homeUrl } : row,
-    );
-  }
-
-  private adoptReported(
-    entryId: number,
-    field: keyof RowPatch,
-    adopt: (entry: EntryDto) => EntryDto,
-  ): void {
-    for (const id of collectIdsWithCopies(this.records, [entryId])) {
-      if (!this.inFlight.onTheWire(id, field)) this.patch([id], adopt);
-    }
-  }
-
   /** Lays `patch` over `target` until `request$` settles, and puts the old values back if it fails. What the
    *  copies of one canonical item share goes onto each of them too (#2404). */
-  private optimistic<T>(target: EntryDto, patch: RowPatch, request$: Observable<T>): Observable<T> {
+  patchOptimistically<T>(
+    target: EntryDto,
+    patch: RowPatch,
+    request$: Observable<T>,
+  ): Observable<T> {
     const changes = [target, ...findCopies(this.records, target)].map((entry) => ({
       entry,
       patch: entry === target ? patch : buildSharedPatch(entry, patch),
@@ -361,7 +266,7 @@ export class EntryRowCache {
 
   /** Every write but a list row's and a state answer's: a change to the per-user state is counted as made here.
    *  An entry keeps its identity when `patch` hands it back, so nothing derived from it recomputes. */
-  private patch(ids: Iterable<number>, patch: (entry: EntryDto) => EntryDto): void {
+  patch(ids: Iterable<number>, patch: (entry: EntryDto) => EntryDto): void {
     for (const id of new Set(ids)) {
       const record = this.records.get(id);
       if (record) this.localChanges.write(id, record, patch);

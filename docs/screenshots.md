@@ -282,6 +282,12 @@ An optional email groups new entries that match your saved searches.
   <img src="screenshots/mobile-digest-dark.webp" alt="Email digest on a phone, dark theme" width="24%">
 </p>
 
+## Offline reading
+
+The Kept list is saved on the device. With no connection the app still opens, shows an Offline badge, and greys out what needs the internet.
+
+![The Kept list on a phone with no connection, showing the Offline badge](screenshots/mobile-offline-light.webp)
+
 ## Administration
 
 ### Users

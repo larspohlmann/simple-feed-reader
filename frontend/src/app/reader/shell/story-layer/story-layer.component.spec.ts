@@ -33,6 +33,7 @@ import { StoryOverlay } from '../story-overlay.service';
 import { StoryLayerComponent } from './story-layer.component';
 import { StoryListContext } from './story-list-context';
 import { ArticleGestures } from '../../article/article-layer/article-gestures.service';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const LISTS = new InjectionToken<EntryListStubComponent[]>('LISTS', {
   providedIn: 'root',
@@ -132,6 +133,7 @@ describe('StoryLayerComponent (#2329)', () => {
     TestBed.configureTestingModule({
       imports: [StoryLayerComponent, provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         ListCover,
         { provide: StoryOverlay, useValue: { close, open: overlayOpen, returnsToList } },
         { provide: TrendingHideAction, useValue: { run: hideRun } },

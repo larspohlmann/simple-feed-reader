@@ -1,8 +1,15 @@
 <div class="banner" role="alert">
   <span class="text">{{ message() }}</span>
   <span class="controls">
+    @if (secondaryActionLabel(); as label) {
+      <button class="secondary" type="button" (click)="secondaryAction.emit()">
+        {{ label }}
+      </button>
+    }
     @if (actionLabel(); as label) {
-      <button class="action" type="button" (click)="action.emit()">{{ label }}</button>
+      <button class="action" type="button" [disabled]="actionDisabled()" (click)="action.emit()">
+        {{ label }}
+      </button>
     }
     @if (dismissLabel(); as label) {
       <button class="dismiss" type="button" [attr.aria-label]="label" (click)="dismiss.emit()">

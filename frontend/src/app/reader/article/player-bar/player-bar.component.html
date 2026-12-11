@@ -3,16 +3,20 @@
     type="button"
     class="reader-listen__button"
     [title]="'reader.audioPlayer.listenEmbed' | transloco"
+    appNeedsServer
     (click)="offer.listen()"
   >
     <app-icon name="play_circle" size="xs" />
-    <span>{{ 'reader.audioPlayer.listen' | transloco }}</span>
+    <span>{{
+      (offline() ? 'reader.needsConnection' : 'reader.audioPlayer.listen') | transloco
+    }}</span>
   </button>
   <button
     type="button"
     class="reader-listen__button"
     [class.reader-listen__button--queued]="queued()"
     [attr.aria-pressed]="queued()"
+    appNeedsServer
     (click)="offer.toggleQueued()"
   >
     <app-icon [name]="queued() ? 'playlist_add_check' : 'playlist_add'" size="xs" />

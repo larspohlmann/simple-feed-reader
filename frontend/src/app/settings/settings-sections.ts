@@ -16,6 +16,7 @@ export interface SettingsSection {
  *  untouched (#180's extensibility criterion). */
 export const SETTINGS_SECTIONS = [
   { path: 'preferences', icon: 'tune', labelKey: 'settings.preferences', group: 'general' },
+  { path: 'offline', icon: 'cloud_off', labelKey: 'settings.offline.title', group: 'general' },
   {
     path: 'organise',
     icon: 'rss_feed',

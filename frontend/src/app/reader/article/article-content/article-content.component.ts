@@ -1,10 +1,12 @@
-import { Component, ElementRef, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import { translateSignal } from '@jsverse/transloco';
 import { ArticleBody } from './article-body.service';
 import { AudioTrack } from '../../audio-player.service';
 import { EmbedTrackOrigin } from '../../audio/embed-track';
 import { SocialNetworkName } from '../../../core/social-network';
 import { ChapterDto } from '../../models';
 import { ServerHtmlDirective } from '../../../shared/server-html/server-html.directive';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 /** The article body: its typography and every decoration `ArticleBody` gives it. */
 @Component({
@@ -13,7 +15,11 @@ import { ServerHtmlDirective } from '../../../shared/server-html/server-html.dir
   styleUrls: ['./article-content.component.scss'],
   providers: [ArticleBody],
   hostDirectives: [{ directive: ServerHtmlDirective, inputs: ['appServerHtml: html'] }],
-  host: { class: 'content' },
+  host: {
+    class: 'content',
+    '[class.offline]': 'offline()',
+    '[style.--needs-connection]': 'needsConnection()',
+  },
 })
 export class ArticleContentComponent {
   readonly html = input.required<string>();
@@ -26,6 +32,9 @@ export class ArticleContentComponent {
   readonly decorated = output<HTMLElement>();
 
   readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly offline = injectOffline();
+  private readonly needsConnectionLabel = translateSignal('reader.needsConnection');
+  protected readonly needsConnection = computed(() => JSON.stringify(this.needsConnectionLabel()));
 
   constructor() {
     inject(ArticleBody).connect({

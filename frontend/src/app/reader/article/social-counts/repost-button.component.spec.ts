@@ -5,6 +5,7 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ActionSheet } from '../../../shared/action-sheet/action-sheet.service';
 import { LayoutService } from '../../layout.service';
 import { RepostButtonComponent } from './repost-button.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 describe('RepostButtonComponent', () => {
   let fixture: ComponentFixture<RepostButtonComponent>;
@@ -19,6 +20,7 @@ describe('RepostButtonComponent', () => {
     TestBed.configureTestingModule({
       imports: [RepostButtonComponent, provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         { provide: LayoutService, useValue: { isCoarse } },
         { provide: ActionSheet, useValue: sheet },
       ],

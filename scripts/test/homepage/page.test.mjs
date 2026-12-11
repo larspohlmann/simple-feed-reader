@@ -134,6 +134,7 @@ test('the sections follow the order of the page plan', () => {
     'features',
     'social',
     'mobile',
+    'offline',
     'organise',
     'yours',
     'digest',

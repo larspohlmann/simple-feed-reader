@@ -4,9 +4,10 @@ import { onIdentityChange } from '../../core/auth/session-identity';
 import { ReaderApi } from '../reader-api';
 import { EntryDto } from '../models';
 import { EntryRowCache } from './entry-row-cache';
+import { injectOffline } from '../../offline/connectivity.service';
 
 /** The most ids `POST /api/entries/state` takes: a page of 100 with its duplicates and folded shares. */
-const MAX_IDS = 300;
+export const MAX_STATE_IDS = 300;
 
 /** Asks for the per-user state of the rows a list just showed (#2779), once per row; a row whose ask fails twice
  *  shows what it has. */
@@ -14,6 +15,7 @@ const MAX_IDS = 300;
 export class EntryStatesLoader {
   private readonly api = inject(ReaderApi);
   private readonly rows = inject(EntryRowCache);
+  private readonly offline = injectOffline();
   private asking = new Set<number>();
 
   constructor() {
@@ -30,13 +32,15 @@ export class EntryStatesLoader {
     this.askAbout(ids, () => true);
   }
 
+  /** Offline a failed ask would lay neutral state over the rows, wiping the Kept and labels they show. */
   private askAbout(ids: readonly number[], wanted: (entry: EntryDto) => boolean): void {
+    if (this.offline()) return;
     const unasked = [...new Set(ids)].filter((id) => {
       const entry = this.rows.entry(id);
       return entry !== null && wanted(entry) && !this.asking.has(id);
     });
-    for (let start = 0; start < unasked.length; start += MAX_IDS) {
-      this.ask(unasked.slice(start, start + MAX_IDS));
+    for (let start = 0; start < unasked.length; start += MAX_STATE_IDS) {
+      this.ask(unasked.slice(start, start + MAX_STATE_IDS));
     }
   }
 

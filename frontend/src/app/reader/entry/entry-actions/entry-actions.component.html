@@ -10,6 +10,7 @@
     [attr.aria-label]="
       (entryAudio.playing() ? 'reader.audioPlayer.pause' : 'reader.audioPlayer.play') | transloco
     "
+    [disabled]="offline() && !entryAudio.playing()"
     (click)="$event.stopPropagation(); entryAudio.togglePlaying()"
     (keydown.enter)="$event.stopPropagation()"
     (keydown.space)="$event.stopPropagation()"

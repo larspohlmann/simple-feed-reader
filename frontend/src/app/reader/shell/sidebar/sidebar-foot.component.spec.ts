@@ -12,6 +12,7 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { buildVersion } from '../../../../environments/version';
 import { releasePageUrl } from '../../../core/repository';
 import { SHARING_EVERYTHING } from '../../../core/preferences/sharing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 const account = (trialEndsAt: string | null): CurrentUser => ({
   id: 1,
@@ -55,6 +56,7 @@ function mount(
     coarse: boolean;
     organising: boolean;
     admin: boolean;
+    offline: boolean;
   }> = {},
 ) {
   TestBed.configureTestingModule({
@@ -64,6 +66,7 @@ function mount(
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: API_BASE_URL, useValue: 'https://api.test' },
+      ...provideConnectivityForTest(signal(over.offline ?? false)),
       {
         provide: AuthService,
         useValue: {
@@ -219,5 +222,16 @@ describe('SidebarFootComponent', () => {
     );
     expect(feedback?.getAttribute('target')).toBe('_blank');
     expect(feedback?.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('disables the Organise switch offline, as organising writes to the server (#2830)', () => {
+    const organise = (offline: boolean): HTMLButtonElement =>
+      (mount({ coarse: true, offline }).nativeElement as HTMLElement).querySelector(
+        'button.organise',
+      )!;
+
+    expect(organise(true).disabled).toBe(true);
+    TestBed.resetTestingModule();
+    expect(organise(false).disabled).toBe(false);
   });
 });

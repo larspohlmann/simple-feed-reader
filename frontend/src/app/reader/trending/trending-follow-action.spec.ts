@@ -10,6 +10,7 @@ import { ListContext } from '../state/list-context';
 import { TestListContext } from '../../../testing/list-context-testing';
 import { TrendingFollowAction } from './trending-follow-action';
 import { TrendingStoryDto } from './trending.models';
+import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 
 describe('TrendingFollowAction (#2128)', () => {
   let ctrl: HttpTestingController;
@@ -31,6 +32,7 @@ describe('TrendingFollowAction (#2128)', () => {
         TrendingFollowAction,
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideAccountIdentity(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: ListContext, useFactory: () => new TestListContext(inject(EntriesStore)) },
       ],

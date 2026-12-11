@@ -1,0 +1,329 @@
+import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { API_BASE_URL } from '../../core/api';
+import { provideAccountIdentity } from '../../../testing/account-identity-testing';
+import { anEntry } from '../../../testing/entry-testing';
+import { OfflineLibrary } from '../library/offline-library.service';
+import { OfflineItem } from '../library/offline-records';
+import { IMAGE_CAP, ImageDownload, ImagePass } from './image-download.service';
+import { OfflineImagesSetting } from './offline-images-setting.service';
+
+const realSetTimeout = globalThis.setTimeout;
+const CAP = 10;
+
+interface Server {
+  sizes?: Record<string, number>;
+  failing?: readonly string[];
+  onFetch?: (url: string) => void;
+}
+
+function item(entryId: number, enteredAt: number, imageUrl: string | null): OfflineItem {
+  return { entryId, entry: anEntry({ id: entryId, imageUrl }), enteredAt };
+}
+
+function url(name: string): string {
+  return `https://img.test/${name}.jpg`;
+}
+
+describe('ImageDownload', () => {
+  useFreshIndexedDatabase();
+
+  let http: HttpTestingController;
+  let library: OfflineLibrary;
+  let setting: OfflineImagesSetting;
+  let download: ImageDownload;
+  let fetched: string[];
+  let interrupted: boolean;
+  let unwanted: Set<number>;
+  let pass: ImagePass;
+
+  beforeEach(() => {
+    localStorage.clear();
+    fetched = [];
+    interrupted = false;
+    unwanted = new Set();
+    pass = {
+      isInterrupted: () => interrupted,
+      isStillWanted: (entryId) => !unwanted.has(entryId),
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideAccountIdentity(),
+        { provide: API_BASE_URL, useValue: '' },
+        { provide: IMAGE_CAP, useValue: CAP },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    library = TestBed.inject(OfflineLibrary);
+    setting = TestBed.inject(OfflineImagesSetting);
+    download = TestBed.inject(ImageDownload);
+    setting.setEnabled(true);
+  });
+
+  afterEach(() => http.verify());
+
+  function macrotask(): Promise<void> {
+    return new Promise((resolve) => realSetTimeout(resolve, 0));
+  }
+
+  async function store(items: readonly OfflineItem[]): Promise<void> {
+    for (const stored of items) await library.putItem(stored);
+  }
+
+  function respond(request: TestRequest, server: Server): void {
+    const source = request.request.params.get('url') ?? '';
+    expect(request.request.url).toBe('/api/image-proxy');
+    fetched.push(source);
+    server.onFetch?.(source);
+    if (server.failing?.includes(source)) {
+      request.flush(new ArrayBuffer(0), { status: 502, statusText: 'Bad Gateway' });
+      return;
+    }
+    request.flush(new ArrayBuffer(server.sizes?.[source] ?? 2), {
+      headers: { 'Content-Type': 'image/webp' },
+    });
+  }
+
+  async function run(items: readonly OfflineItem[], server: Server = {}): Promise<void> {
+    let done = false;
+    void download.run([...items], pass).then(() => (done = true));
+    for (let attempt = 0; attempt < 500 && !done; attempt++) {
+      for (const request of http.match(() => true)) respond(request, server);
+      await macrotask();
+    }
+    expect(done).toBe(true);
+  }
+
+  it('does nothing while switched off, not even evicting over the cap', async () => {
+    const items = [item(1, 1, url('new'))];
+    await store(items);
+    await library.putImage({
+      url: url('old'),
+      bytes: new ArrayBuffer(CAP + 1),
+      type: 'image/png',
+      size: CAP + 1,
+      entryIds: [1],
+    });
+    setting.setEnabled(false);
+
+    await run(items);
+
+    expect(fetched).toEqual([]);
+    expect(await library.findImageSummary(url('old'))).not.toBeNull();
+  });
+
+  it('counts down the images still to fetch, and none outside a run', async () => {
+    const items = [item(1, 1, url('a')), item(2, 2, url('b')), item(3, 3, url('c'))];
+    await store(items);
+    await library.putImage({
+      url: url('b'),
+      bytes: new ArrayBuffer(1),
+      type: 'image/png',
+      size: 1,
+      entryIds: [2],
+    });
+    const pendingAtFetch: number[] = [];
+    expect(download.pendingImages()).toBe(0);
+
+    await run(items, { onFetch: () => pendingAtFetch.push(download.pendingImages()) });
+
+    expect(pendingAtFetch).toEqual([2, 1]);
+    expect(download.pendingImages()).toBe(0);
+  });
+
+  it('counts a failed fetch as done', async () => {
+    const items = [item(1, 1, url('a')), item(2, 2, url('b'))];
+    await store(items);
+    const pendingAtFetch: number[] = [];
+
+    await run(items, {
+      failing: [url('b')],
+      onFetch: () => pendingAtFetch.push(download.pendingImages()),
+    });
+
+    expect(pendingAtFetch).toEqual([2, 1]);
+    expect(download.pendingImages()).toBe(0);
+  });
+
+  it('downloads the newest entered first, then the newest entry, through the image proxy', async () => {
+    const older = item(1, 1, url('a'));
+    const earlier = {
+      ...item(2, 2, url('b')),
+      entry: anEntry({ id: 2, imageUrl: url('b'), publishedAt: '2026-01-01T00:00:00Z' }),
+    };
+    const later = {
+      ...item(3, 2, url('c')),
+      entry: anEntry({ id: 3, imageUrl: url('c'), publishedAt: '2026-02-01T00:00:00Z' }),
+    };
+    await store([older, earlier, later]);
+
+    await run([older, earlier, later], { sizes: { [url('c')]: 3 } });
+
+    expect(fetched).toEqual([url('c'), url('b'), url('a')]);
+    const stored = await library.findImage(url('c'));
+    expect(stored).toEqual(expect.objectContaining({ type: 'image/webp', size: 3, entryIds: [3] }));
+    expect(stored?.bytes.byteLength).toBe(3);
+  });
+
+  it('adds an entry to an image already stored, without fetching it again', async () => {
+    await library.putImage({
+      url: url('shared'),
+      bytes: new ArrayBuffer(2),
+      type: 'image/png',
+      size: 2,
+      entryIds: [5],
+    });
+    const items = [item(6, 2, url('shared')), item(7, 1, url('shared'))];
+    await store(items);
+
+    await run(items);
+
+    expect(fetched).toEqual([]);
+    expect((await library.findImageSummary(url('shared')))?.entryIds).toEqual([5, 6, 7]);
+  });
+
+  it('stops when the switch turns off mid-run and keeps what it stored', async () => {
+    const items = [item(1, 3, url('a')), item(2, 2, url('b')), item(3, 1, url('c'))];
+    await store(items);
+
+    await run(items, { onFetch: (source) => source === url('b') && setting.setEnabled(false) });
+
+    expect(fetched).toEqual([url('a'), url('b')]);
+    expect(await library.findImageSummary(url('a'))).not.toBeNull();
+    expect(await library.findImageSummary(url('b'))).toBeNull();
+  });
+
+  it('stops when the pass is interrupted, and skips an entry no longer wanted', async () => {
+    const items = [item(1, 3, url('a')), item(2, 2, url('b')), item(3, 1, url('c'))];
+    await store(items);
+    unwanted.add(1);
+
+    await run(items, { onFetch: () => (interrupted = true) });
+
+    expect(fetched).toEqual([url('b')]);
+    expect(await library.findImageSummary(url('b'))).toBeNull();
+  });
+
+  it('skips an image larger than the cap and stops at the first that would pass it', async () => {
+    const items = [
+      item(1, 4, url('huge')),
+      item(2, 3, url('a')),
+      item(3, 2, url('b')),
+      item(4, 1, url('c')),
+    ];
+    await store(items);
+
+    await run(items, { sizes: { [url('huge')]: CAP + 1, [url('a')]: 6, [url('b')]: 6 } });
+
+    expect(fetched).toEqual([url('huge'), url('a'), url('b')]);
+    expect([...library.imageUrls()]).toEqual([url('a')]);
+  });
+
+  it('over the cap, drops the oldest items’ images but never their text or a shared image', async () => {
+    const oldest = item(1, 1, url('old'));
+    const newest = item(2, 2, url('new'));
+    await store([oldest, newest]);
+    const detail = { contentHtml: `<img src="${url('shared')}">`, chapters: [], transcript: null };
+    await library.putBody({ entryId: 1, detail });
+    await library.putBody({ entryId: 2, detail });
+    await library.putImage({
+      url: url('old'),
+      bytes: new ArrayBuffer(6),
+      type: 'image/png',
+      size: 6,
+      entryIds: [1],
+    });
+    await library.putImage({
+      url: url('shared'),
+      bytes: new ArrayBuffer(2),
+      type: 'image/png',
+      size: 2,
+      entryIds: [1, 2],
+    });
+
+    await run([oldest, newest], { sizes: { [url('new')]: 6 } });
+
+    expect(fetched).toEqual([url('new')]);
+    expect(library.imageUrls()).toEqual(new Set([url('new'), url('shared')]));
+    expect(library.stats().imageBytes).toBe(8);
+    expect(await library.findItem(1)).not.toBeNull();
+    expect(await library.findBody(1)).not.toBeNull();
+  });
+
+  async function storeImage(source: string, size: number, entryIds: number[]): Promise<void> {
+    await library.putImage({
+      url: source,
+      bytes: new ArrayBuffer(size),
+      type: 'image/png',
+      size,
+      entryIds,
+    });
+  }
+
+  it('still evicts over the cap after an image stopped the downloads', async () => {
+    const newest = item(1, 3, url('a'));
+    const older = item(2, 2, url('b'));
+    const oldest = item(3, 1, url('c'));
+    await store([newest, older, oldest]);
+    await storeImage(url('b'), 8, [2]);
+
+    await run([newest, older, oldest], { sizes: { [url('a')]: 3, [url('c')]: 1 } });
+
+    expect(fetched).toEqual([url('a'), url('c')]);
+    expect(library.imageUrls()).toEqual(new Set([url('a')]));
+    expect(library.stats().imageBytes).toBeLessThanOrEqual(CAP);
+  });
+
+  describe('stops evicting before the next removal', () => {
+    const items = [item(1, 3, url('first')), item(2, 2, url('second')), item(3, 1, url('third'))];
+
+    beforeEach(async () => {
+      await store(items);
+      await storeImage(url('first'), 6, [1]);
+      await storeImage(url('second'), 6, [2]);
+      await storeImage(url('third'), 6, [3]);
+    });
+
+    async function evictWhile(meanwhile: () => void): Promise<void> {
+      const removeImage = library.removeImage.bind(library);
+      jest.spyOn(library, 'removeImage').mockImplementation(async (source) => {
+        await removeImage(source);
+        meanwhile();
+      });
+      await run(items);
+    }
+
+    it('when the switch turns off', async () => {
+      await evictWhile(() => setting.setEnabled(false));
+
+      expect(library.imageUrls()).toEqual(new Set([url('first'), url('second')]));
+    });
+
+    it('when another account signs in', async () => {
+      await evictWhile(() => (interrupted = true));
+
+      expect(library.imageUrls()).toEqual(new Set([url('first'), url('second')]));
+    });
+  });
+
+  it('skips a failed fetch and tries it again next run', async () => {
+    const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
+    await store(items);
+
+    await run(items, { failing: [url('a')] });
+    expect(library.imageUrls()).toEqual(new Set([url('b')]));
+
+    await run(items);
+    expect(fetched).toEqual([url('a'), url('b'), url('a')]);
+    expect(library.imageUrls()).toEqual(new Set([url('a'), url('b')]));
+  });
+});

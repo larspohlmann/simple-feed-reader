@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { VIDEO_MEDIA } from '../../../../testing/embed-media-testing';
 import { StubAudioPlayer } from '../../../../testing/stub-audio-player';
@@ -5,12 +6,18 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { AudioPlayerService, AudioTrack } from '../../audio-player.service';
 import { EmbedListen } from './embed-listen';
 import { PlayerBarComponent } from './player-bar.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
+
+const offline = signal(false);
 
 function render(inputs: { cinemaBox?: HTMLElement | null; listen?: EmbedListen | null }) {
   const player = new StubAudioPlayer();
   TestBed.configureTestingModule({
     imports: [PlayerBarComponent, provideTranslocoTesting()],
-    providers: [{ provide: AudioPlayerService, useValue: player.asService() }],
+    providers: [
+      ...provideConnectivityForTest(offline),
+      { provide: AudioPlayerService, useValue: player.asService() },
+    ],
   });
   const fixture = TestBed.createComponent(PlayerBarComponent);
   fixture.componentRef.setInput('cinemaBox', inputs.cinemaBox ?? null);
@@ -34,6 +41,8 @@ function offer(): EmbedListen {
 const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, '') ?? '';
 
 describe('PlayerBarComponent', () => {
+  beforeEach(() => offline.set(false));
+
   it('is the player bar, offering Listen and the queue toggle before the cinema toggle', () => {
     const { element } = render({ cinemaBox: document.createElement('div'), listen: offer() });
 
@@ -59,6 +68,26 @@ describe('PlayerBarComponent', () => {
     element.querySelectorAll<HTMLButtonElement>('.reader-listen__button')[0].click();
 
     expect(listen.listen).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables Listen and the queue toggle offline (#2830)', () => {
+    const { fixture, element } = render({ listen: offer() });
+    offline.set(true);
+    fixture.detectChanges();
+
+    const buttons = [...element.querySelectorAll<HTMLButtonElement>('.reader-listen__button')];
+    expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
+  });
+
+  it('says Listen needs a connection while offline', () => {
+    const { fixture, element } = render({ listen: offer() });
+    offline.set(true);
+    fixture.detectChanges();
+
+    const listenButton = element.querySelector<HTMLButtonElement>('.reader-listen__button')!;
+    expect(listenButton.querySelector(':scope > span')?.textContent?.trim()).toBe(
+      'Needs a connection',
+    );
   });
 
   it('runs the offer when the queue toggle is clicked', () => {

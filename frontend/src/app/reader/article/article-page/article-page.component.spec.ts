@@ -1,4 +1,5 @@
-import { Component, Injectable } from '@angular/core';
+import { Component, Injectable, signal } from '@angular/core';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { installMockResizeObserver } from '../../../../testing/resize-observer-testing';
@@ -18,6 +19,7 @@ import { ArticlePageComponent } from './article-page.component';
 import { scrollerOf, stubCssEscape } from '../../../../testing/scroll-testing';
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { noAutoplayRegion, provideArticlePage } from './provide-article-page';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 @Injectable()
 class StubPageSource extends StubArticlePageSource {
@@ -65,12 +67,20 @@ describe('ArticlePageComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let source: StubPageSource;
 
+  const offline = signal(false);
+
   beforeEach(() => {
+    offline.set(false);
     localStorage.clear();
     installMockResizeObserver();
     TestBed.configureTestingModule({
       imports: [HostComponent, provideTranslocoTesting()],
-      providers: [provideAccountIdentity(), NO_EMBED_DETAILS, ...provideArticlePageStubs()],
+      providers: [
+        ...provideConnectivityForTest(offline),
+        provideAccountIdentity(),
+        NO_EMBED_DETAILS,
+        ...provideArticlePageStubs(),
+      ],
     });
   });
 
@@ -214,6 +224,7 @@ describe('ArticlePageComponent', () => {
         messageKey: 'reader.linkFailed',
         quiet: false,
         detail: 'HTTP 503',
+        lostConnection: false,
       }),
     );
 
@@ -224,12 +235,55 @@ describe('ArticlePageComponent', () => {
     expect(element.querySelector('a.open-original')).toBeNull();
   });
 
+  describe('switching to offline mode by hand (#2830)', () => {
+    const lostFailure = {
+      messageKey: 'reader.fallback.transport',
+      quiet: false,
+      detail: null,
+      lostConnection: true,
+    };
+    const switchButton = (element: HTMLElement): HTMLButtonElement | null =>
+      element.querySelector<HTMLButtonElement>('button.switch-offline');
+
+    it('offers the switch beside Retry when the article could not load for a lost connection', () => {
+      const connectivity = TestBed.inject(ConnectivityService);
+      const element = mount((stub) => stub.failure.set(lostFailure));
+
+      expect(switchButton(element)?.textContent?.trim()).toBe('Switch to offline mode');
+      switchButton(element)!.click();
+      expect(connectivity.goOffline).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers no switch for any other failure', () => {
+      const element = mount((stub) => stub.failure.set({ ...lostFailure, lostConnection: false }));
+
+      expect(switchButton(element)).toBeNull();
+    });
+
+    it('greys out Retry once offline', () => {
+      const element = mount((stub) => stub.failure.set(lostFailure));
+      offline.set(true);
+      rerender();
+
+      expect(element.querySelector<HTMLButtonElement>('button.note-link')!.disabled).toBe(true);
+    });
+
+    it('drops the switch once offline', () => {
+      const element = mount((stub) => stub.failure.set(lostFailure));
+      offline.set(true);
+      rerender();
+
+      expect(switchButton(element)).toBeNull();
+    });
+  });
+
   it('shows a quiet failure as a plain note', () => {
     const element = mount((stub) =>
       stub.failure.set({
         messageKey: 'reader.fallback.empty',
         quiet: true,
         detail: 'x',
+        lostConnection: false,
       }),
     );
 
@@ -244,6 +298,7 @@ describe('ArticlePageComponent', () => {
         messageKey: 'reader.linkFailed',
         quiet: false,
         detail: null,
+        lostConnection: false,
       });
       stub.body.set(null);
       stub.lead.set({ url: 'https://news.test/lead.jpg', width: null, height: null });

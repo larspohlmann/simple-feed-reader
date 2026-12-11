@@ -1,8 +1,8 @@
 <a appOwnInstanceHref [href]="card().url" target="_blank" rel="noopener noreferrer">
-  @if (card().imageUrl && !imageFailed()) {
+  @if (!imageFailed() && card().imageUrl; as imageUrl) {
     <img
       appProxiedImage
-      [src]="card().imageUrl"
+      [src]="imageUrl"
       alt=""
       loading="lazy"
       decoding="async"

@@ -16,6 +16,7 @@ import { ThemeNameService } from '../preferences/theme-name.service';
 import { PreferencesService } from '../preferences/preferences.service';
 import { SharingSettings } from '../preferences/sharing';
 import { SharingService } from '../preferences/sharing.service';
+import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { ReaderLocationService } from './reader-location.service';
 import { TokenStore } from './token.store';
 
@@ -74,6 +75,7 @@ export class AuthService {
   private readonly digest = inject(DigestService);
   private readonly ai = inject(AiAvailabilityService);
   private readonly readerLocation = inject(ReaderLocationService);
+  private readonly offlineLibrary = inject(OfflineLibrary);
 
   readonly user = signal<CurrentUser | null>(null);
   readonly accountLoadFailed = signal(false);
@@ -146,6 +148,7 @@ export class AuthService {
     this.digest.reset();
     this.ai.reset();
     this.readerLocation.clearSignInReturnUrl();
+    void this.offlineLibrary.wipe();
     void this.router.navigate(['/login']);
   }
 

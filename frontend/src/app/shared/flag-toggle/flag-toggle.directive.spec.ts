@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FlagToggleDirective } from './flag-toggle.directive';
+import { provideConnectivityForTest } from '../../../testing/connectivity-testing';
 
 @Component({
   imports: [FlagToggleDirective],
@@ -15,6 +16,7 @@ class Host {
 
 describe('FlagToggleDirective', () => {
   function mount() {
+    TestBed.configureTestingModule({ providers: provideConnectivityForTest() });
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     const button: HTMLButtonElement = fixture.nativeElement.querySelector('button');

@@ -1,13 +1,17 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ListHeaderComponent } from './list-header.component';
 import { Selection } from '../../query/query';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
+
+const offline = signal(false);
 
 function mount(selection: Selection, title: string): HTMLElement {
   TestBed.configureTestingModule({
     imports: [ListHeaderComponent, provideTranslocoTesting()],
-    providers: [provideRouter([])],
+    providers: [provideRouter([]), ...provideConnectivityForTest(offline)],
   });
   const fixture = TestBed.createComponent(ListHeaderComponent);
   fixture.componentRef.setInput('selection', selection);
@@ -17,6 +21,15 @@ function mount(selection: Selection, title: string): HTMLElement {
 }
 
 describe('ListHeaderComponent', () => {
+  beforeEach(() => offline.set(false));
+
+  it('greys out refresh offline (#2830)', () => {
+    offline.set(true);
+    const element = mount({ kind: 'all', unread: true }, 'All items');
+
+    expect(element.querySelector<HTMLButtonElement>('.refresh')?.disabled).toBe(true);
+  });
+
   it('leads with the network logo and offers only refresh', () => {
     const element = mount({ kind: 'notifications', network: 'bluesky' }, 'Notifications');
 
@@ -32,7 +45,10 @@ describe('ListHeaderComponent', () => {
     afterEach(() => TestBed.resetTestingModule());
 
     it("leads with the label's glyph instead of the collection icon", () => {
-      TestBed.configureTestingModule({ imports: [ListHeaderComponent, provideTranslocoTesting()] });
+      TestBed.configureTestingModule({
+        imports: [ListHeaderComponent, provideTranslocoTesting()],
+        providers: provideConnectivityForTest(),
+      });
       const fixture = TestBed.createComponent(ListHeaderComponent);
       fixture.componentRef.setInput('selection', { kind: 'kept', label: 3 });
       fixture.componentRef.setInput('title', 'Work');

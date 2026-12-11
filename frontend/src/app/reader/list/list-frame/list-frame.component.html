@@ -18,8 +18,15 @@
           ? ('reader.errorOffline' | transloco)
           : ('reader.errorServer' | transloco: { status: problem.status })
       "
+      [secondaryActionLabel]="
+        problem.status === 0 && !connectivity.offline()
+          ? ('reader.switchToOffline' | transloco)
+          : null
+      "
       [actionLabel]="'reader.retry' | transloco"
+      [actionDisabled]="connectivity.offline()"
       [dismissLabel]="'reader.dismiss' | transloco"
+      (secondaryAction)="connectivity.goOffline()"
       (action)="retry.emit()"
       (dismiss)="dismiss.emit()"
     />

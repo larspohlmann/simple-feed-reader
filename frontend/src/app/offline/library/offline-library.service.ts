@@ -1,0 +1,313 @@
+import { Injectable, Signal, computed, signal } from '@angular/core';
+import {
+  OfflineArticle,
+  OfflineBody,
+  OfflineImage,
+  OfflineImageSummary,
+  OfflineItem,
+  OfflineStats,
+} from './offline-records';
+import { openDatabase, settled, whenTransactionEnds } from '../../core/indexed-db';
+import { dropOwner, readIndexesDroppingOrphans } from './stored-indexes';
+
+type StoreName = 'meta' | 'items' | 'bodies' | 'articles' | 'images';
+
+interface OwnerRecord {
+  key: 'owner';
+  userId: number;
+}
+
+interface RequestPlan<T> {
+  name: StoreName;
+  mode: IDBTransactionMode;
+  action: (store: IDBObjectStore) => IDBRequest;
+  fallback: T;
+}
+
+const OWNER_KEY = 'owner';
+
+@Injectable({ providedIn: 'root' })
+export class OfflineLibrary {
+  private static readonly DB = 'sfr-offline';
+  private static readonly VERSION = 1;
+
+  private readonly itemIds = signal<ReadonlySet<number>>(new Set());
+  private readonly imageSummaries = signal<ReadonlyMap<string, OfflineImageSummary>>(new Map());
+  private readonly readyState = signal(false);
+  readonly stats: Signal<OfflineStats> = computed(() =>
+    countStats(this.itemIds(), this.imageSummaries()),
+  );
+  /** A new set re-runs every stored-image lookup on screen, so it goes out only when a url came or went. */
+  readonly imageUrls: Signal<ReadonlySet<string>> = computed(
+    () => new Set(this.imageSummaries().keys()),
+    { equal: hasSameMembers },
+  );
+  /** True once the first load published what the device holds, or found no database to load. */
+  readonly ready: Signal<boolean> = this.readyState.asReadonly();
+
+  private db: Promise<IDBDatabase | null> | null = null;
+  private claiming: { userId: number; done: Promise<void> } | null = null;
+
+  async ensureOpen(): Promise<void> {
+    await this.open();
+  }
+
+  async findOwner(): Promise<number | null> {
+    const record = await this.read<OwnerRecord>('meta', OWNER_KEY);
+    return record?.userId ?? null;
+  }
+
+  /** Concurrent claims for one account share one, so a second wipe never lands after the first claim wrote. */
+  claimFor(userId: number): Promise<void> {
+    if (this.claiming?.userId === userId) return this.claiming.done;
+    const previous = this.claiming?.done ?? Promise.resolve();
+    const done: Promise<void> = previous
+      .then(() => this.claimNow(userId))
+      .finally(() => {
+        if (this.claiming?.done === done) this.claiming = null;
+      });
+    this.claiming = { userId, done };
+    return done;
+  }
+
+  /** Picks up what another tab stored since this one loaded. */
+  async reload(): Promise<void> {
+    const database = await this.open();
+    if (database) await this.load(database);
+  }
+
+  async listItems(): Promise<OfflineItem[]> {
+    const database = await this.open();
+    if (!database) return [];
+    return this.request<OfflineItem[]>(database, {
+      name: 'items',
+      mode: 'readonly',
+      action: (store) => store.getAll(),
+      fallback: [],
+    });
+  }
+
+  async isStored(entryId: number): Promise<boolean> {
+    await this.open();
+    return this.itemIds().has(entryId);
+  }
+
+  findItem(entryId: number): Promise<OfflineItem | null> {
+    return this.read<OfflineItem>('items', entryId);
+  }
+
+  putItem(item: OfflineItem): Promise<void> {
+    return this.putItems([item]);
+  }
+
+  async putItems(items: readonly OfflineItem[]): Promise<void> {
+    if (items.length === 0) return;
+    await this.write('items', ...items);
+    this.itemIds.update((ids) => {
+      const stored = new Set(ids);
+      for (const item of items) stored.add(item.entryId);
+      return stored;
+    });
+  }
+
+  findBody(entryId: number): Promise<OfflineBody | null> {
+    return this.read<OfflineBody>('bodies', entryId);
+  }
+
+  putBody(body: OfflineBody): Promise<void> {
+    return this.write('bodies', body);
+  }
+
+  findArticle(entryId: number): Promise<OfflineArticle | null> {
+    return this.read<OfflineArticle>('articles', entryId);
+  }
+
+  putArticle(article: OfflineArticle): Promise<void> {
+    return this.write('articles', article);
+  }
+
+  findImage(url: string): Promise<OfflineImage | null> {
+    return this.read<OfflineImage>('images', url);
+  }
+
+  async putImage(image: OfflineImage): Promise<void> {
+    await this.write('images', image);
+    this.imageSummaries.update((summaries) =>
+      new Map(summaries).set(image.url, { size: image.size, entryIds: image.entryIds }),
+    );
+  }
+
+  async findImageSummary(url: string): Promise<OfflineImageSummary | null> {
+    await this.open();
+    return this.imageSummaries().get(url) ?? null;
+  }
+
+  async listImageSummaries(): Promise<Map<string, OfflineImageSummary>> {
+    await this.open();
+    return new Map(this.imageSummaries());
+  }
+
+  async removeEntry(entryId: number): Promise<void> {
+    const database = await this.open();
+    if (!database) return;
+    const ownedUrls = [...this.imageSummaries()]
+      .filter(([, summary]) => summary.entryIds.includes(entryId))
+      .map(([url]) => url);
+    const tx = database.transaction(['items', 'bodies', 'articles', 'images'], 'readwrite');
+    tx.objectStore('items').delete(entryId);
+    tx.objectStore('bodies').delete(entryId);
+    tx.objectStore('articles').delete(entryId);
+    const images = tx.objectStore('images');
+    for (const url of ownedUrls) {
+      const read = images.get(url);
+      read.onsuccess = () => {
+        const image = read.result as OfflineImage | undefined;
+        if (!image) return;
+        const owned = dropOwner(image, entryId);
+        if (owned === null) images.delete(url);
+        else images.put(owned);
+      };
+    }
+    await whenTransactionEnds(tx);
+    this.itemIds.update((ids) => {
+      const remaining = new Set(ids);
+      remaining.delete(entryId);
+      return remaining;
+    });
+    this.imageSummaries.update((summaries) => {
+      const remaining = new Map(summaries);
+      for (const [url, summary] of summaries) {
+        if (!summary.entryIds.includes(entryId)) continue;
+        const owned = dropOwner(summary, entryId);
+        if (owned === null) remaining.delete(url);
+        else remaining.set(url, owned);
+      }
+      return remaining;
+    });
+  }
+
+  async removeImage(url: string): Promise<void> {
+    await this.remove('images', url);
+    this.imageSummaries.update((summaries) => {
+      const remaining = new Map(summaries);
+      remaining.delete(url);
+      return remaining;
+    });
+  }
+
+  async wipe(): Promise<void> {
+    const database = await this.open();
+    if (!database) return;
+    const names: StoreName[] = ['meta', 'items', 'bodies', 'articles', 'images'];
+    const tx = database.transaction(names, 'readwrite');
+    for (const name of names) tx.objectStore(name).clear();
+    await whenTransactionEnds(tx);
+    this.itemIds.set(new Set());
+    this.imageSummaries.set(new Map());
+  }
+
+  private async claimNow(userId: number): Promise<void> {
+    const owner = await this.findOwner();
+    if (owner === userId) return;
+    await this.wipe();
+    await this.write('meta', { key: OWNER_KEY, userId } satisfies OwnerRecord);
+  }
+
+  private async read<T>(name: StoreName, key: IDBValidKey): Promise<T | null> {
+    const database = await this.open();
+    if (!database) return null;
+    const record = await this.request<T | undefined>(database, {
+      name,
+      mode: 'readonly',
+      action: (store) => store.get(key),
+      fallback: undefined,
+    });
+    return record ?? null;
+  }
+
+  private async write(name: StoreName, ...records: unknown[]): Promise<void> {
+    const database = await this.open();
+    if (!database) return;
+    try {
+      const tx = database.transaction(name, 'readwrite');
+      const store = tx.objectStore(name);
+      for (const record of records) store.put(record);
+      await whenTransactionEnds(tx);
+    } catch {
+      return;
+    }
+  }
+
+  private async remove(name: StoreName, key: IDBValidKey): Promise<void> {
+    const database = await this.open();
+    if (!database) return;
+    await this.request(database, {
+      name,
+      mode: 'readwrite',
+      action: (store) => store.delete(key),
+      fallback: undefined,
+    });
+  }
+
+  private request<T>(database: IDBDatabase, plan: RequestPlan<T>): Promise<T> {
+    const { name, mode, action, fallback } = plan;
+    try {
+      const tx = database.transaction(name, mode);
+      const request = action(tx.objectStore(name));
+      return settled(tx, () => request.result as T, fallback);
+    } catch {
+      return Promise.resolve(fallback);
+    }
+  }
+
+  private open(): Promise<IDBDatabase | null> {
+    if (this.db) return this.db;
+    this.db = openDatabase({
+      name: OfflineLibrary.DB,
+      version: OfflineLibrary.VERSION,
+      upgrade: (database) => {
+        database.createObjectStore('meta', { keyPath: 'key' });
+        database.createObjectStore('items', { keyPath: 'entryId' });
+        database.createObjectStore('bodies', { keyPath: 'entryId' });
+        database.createObjectStore('articles', { keyPath: 'entryId' });
+        database.createObjectStore('images', { keyPath: 'url' });
+      },
+      opened: (database) => {
+        database.onclose = () => {
+          this.db = null;
+        };
+        return this.load(database).catch(() => undefined);
+      },
+      released: () => {
+        this.db = null;
+      },
+    });
+    void this.db.then(() => this.readyState.set(true));
+    return this.db;
+  }
+
+  private async load(database: IDBDatabase): Promise<void> {
+    const indexes = await readIndexesDroppingOrphans(database);
+    this.itemIds.set(indexes.itemIds);
+    this.imageSummaries.set(indexes.imageSummaries);
+  }
+}
+
+function countStats(
+  itemIds: ReadonlySet<number>,
+  imageSummaries: ReadonlyMap<string, OfflineImageSummary>,
+): OfflineStats {
+  const counted = new Set<number>();
+  let imageBytes = 0;
+  for (const summary of imageSummaries.values()) {
+    imageBytes += summary.size;
+    for (const entryId of summary.entryIds) counted.add(entryId);
+  }
+  let itemsWithImages = 0;
+  for (const entryId of itemIds) if (counted.has(entryId)) itemsWithImages++;
+  return { items: itemIds.size, itemsWithImages, imageBytes };
+}
+
+function hasSameMembers(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  return left.size === right.size && [...left].every((url) => right.has(url));
+}

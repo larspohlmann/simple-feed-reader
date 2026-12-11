@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { NavigationEnd, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { API_BASE_URL } from '../api';
+import { ConnectivityService } from '../../offline/connectivity.service';
 import { ClientErrorReporter } from '../errors/client-error-reporter';
 import { httpMethodOf } from '../errors/client-error-http-method';
 import { TokenStore } from './token.store';
@@ -191,6 +192,18 @@ describe('authInterceptor', () => {
 
     expect(reportSpy).toHaveBeenCalledTimes(1);
     expect(reportSpy.mock.calls[0][0].status).toBe(0);
+  });
+
+  it('does not report a status-0 failure during a known outage', () => {
+    TestBed.inject(ConnectivityService).noteFailure();
+    http
+      .get('https://api.test/api/entries')
+      .subscribe({ next: () => undefined, error: () => undefined });
+    ctrl
+      .expectOne('https://api.test/api/entries')
+      .error(new ProgressEvent('error'), { status: 0, statusText: '' });
+
+    expect(reportSpy).not.toHaveBeenCalled();
   });
 
   it('does not report a 401', () => {

@@ -1,0 +1,166 @@
+import { WritableSignal, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { SwUpdate, UnrecoverableStateEvent, VersionEvent } from '@angular/service-worker';
+import { Subject } from 'rxjs';
+import { PAGE_RELOAD } from '../core/page-reload';
+import { AppUpdates } from './app-updates.service';
+import { ConnectivityService } from './connectivity.service';
+
+describe('AppUpdates', () => {
+  let versionUpdates: Subject<VersionEvent>;
+  let unrecoverable: Subject<UnrecoverableStateEvent>;
+  let activateUpdate: jest.Mock<Promise<boolean>, []>;
+  let reloadPage: jest.Mock<void, []>;
+  let router: Router;
+  let unreachable: WritableSignal<boolean>;
+
+  const versionReady: VersionEvent = {
+    type: 'VERSION_READY',
+    currentVersion: { hash: 'old' },
+    latestVersion: { hash: 'new' },
+  };
+
+  function setVisibility(state: DocumentVisibilityState): void {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  function startWith(isEnabled: boolean): void {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        {
+          provide: SwUpdate,
+          useValue: { isEnabled, versionUpdates, unrecoverable, activateUpdate },
+        },
+        { provide: PAGE_RELOAD, useValue: reloadPage },
+        { provide: ConnectivityService, useValue: { unreachable } },
+      ],
+    });
+    router = TestBed.inject(Router);
+    TestBed.inject(AppUpdates).start();
+  }
+
+  beforeEach(() => {
+    versionUpdates = new Subject<VersionEvent>();
+    unrecoverable = new Subject<UnrecoverableStateEvent>();
+    activateUpdate = jest.fn(() => Promise.resolve(true));
+    reloadPage = jest.fn();
+    unreachable = signal(false);
+    setVisibility('visible');
+  });
+
+  it('waits while the server is unreachable, then reloads at the next quiet moment', async () => {
+    startWith(true);
+    await router.navigateByUrl('/?view=kept');
+    versionUpdates.next(versionReady);
+    unreachable.set(true);
+    setVisibility('hidden');
+    setVisibility('visible');
+    await router.navigateByUrl('/?view=all');
+    await Promise.resolve();
+
+    expect(activateUpdate).not.toHaveBeenCalled();
+    expect(reloadPage).not.toHaveBeenCalled();
+
+    unreachable.set(false);
+    setVisibility('hidden');
+    setVisibility('visible');
+    await Promise.resolve();
+
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('a version ready while an article is open does not reload', async () => {
+    startWith(true);
+    await router.navigateByUrl('/?view=kept&entry=12');
+    versionUpdates.next(versionReady);
+    await router.navigateByUrl('/?view=kept&entry=13');
+    await Promise.resolve();
+
+    expect(activateUpdate).not.toHaveBeenCalled();
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it('activates and reloads on the next navigation without an article', async () => {
+    startWith(true);
+    await router.navigateByUrl('/?view=kept&entry=12');
+    versionUpdates.next(versionReady);
+    await router.navigateByUrl('/?view=kept');
+    await Promise.resolve();
+
+    expect(activateUpdate).toHaveBeenCalledTimes(1);
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('the tab returning from hidden while an article is open does not reload', async () => {
+    startWith(true);
+    await router.navigateByUrl('/?view=kept&entry=12');
+    versionUpdates.next(versionReady);
+    setVisibility('hidden');
+    setVisibility('visible');
+    await Promise.resolve();
+
+    expect(activateUpdate).not.toHaveBeenCalled();
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it('activates and reloads when the tab returns from hidden on a list', async () => {
+    startWith(true);
+    await router.navigateByUrl('/?view=kept');
+    versionUpdates.next(versionReady);
+    setVisibility('hidden');
+    expect(activateUpdate).not.toHaveBeenCalled();
+    setVisibility('visible');
+    await Promise.resolve();
+
+    expect(activateUpdate).toHaveBeenCalledTimes(1);
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed activation waits for the next quiet moment instead of reloading', async () => {
+    startWith(true);
+    activateUpdate.mockRejectedValueOnce(new Error('activation failed'));
+    await router.navigateByUrl('/?view=kept&entry=12');
+    versionUpdates.next(versionReady);
+    await router.navigateByUrl('/?view=kept');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(activateUpdate).toHaveBeenCalledTimes(1);
+    expect(reloadPage).not.toHaveBeenCalled();
+
+    await router.navigateByUrl('/?view=unread');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(activateUpdate).toHaveBeenCalledTimes(2);
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('a navigation before any version is ready reloads nothing', async () => {
+    startWith(true);
+    await router.navigateByUrl('/?view=kept');
+    versionUpdates.next({ type: 'VERSION_DETECTED', version: { hash: 'new' } });
+    await router.navigateByUrl('/?view=unread');
+    await Promise.resolve();
+
+    expect(activateUpdate).not.toHaveBeenCalled();
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it('reloads at once when the worker is unrecoverable', () => {
+    startWith(true);
+    unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'cache gone' });
+
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('subscribes to nothing when the service worker is disabled', () => {
+    startWith(false);
+
+    expect(versionUpdates.observed).toBe(false);
+    expect(unrecoverable.observed).toBe(false);
+  });
+});

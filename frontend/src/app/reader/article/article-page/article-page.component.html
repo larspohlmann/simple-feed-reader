@@ -33,6 +33,7 @@
         class="mobile-icon-only"
         type="button"
         [attr.aria-label]="'reader.refreshArticle' | transloco"
+        appNeedsServer
         (click)="source.reload()"
       >
         <app-icon name="refresh" size="sm" />
@@ -151,9 +152,15 @@
   </article>
   <ng-template #failureLine let-failure>
     {{ failure.messageKey | transloco }}
-    <button type="button" class="note-link" (click)="source.reload()">
+    <button type="button" class="note-link" appNeedsServer (click)="source.reload()">
       {{ 'reader.retry' | transloco }}
     </button>
+    @if (failure.lostConnection && !offline()) {
+      ·
+      <button type="button" class="note-link switch-offline" (click)="connectivity.goOffline()">
+        {{ 'reader.switchToOffline' | transloco }}
+      </button>
+    }
   </ng-template>
   @if (sharing.available()) {
     <app-selection-share articleDock [url]="source.url()" [title]="source.shareTitle()" />

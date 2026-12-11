@@ -31,6 +31,8 @@ import { provideAccountIdentity } from '../../../../testing/account-identity-tes
 import { aMastodonAccount } from '../../../../testing/social-accounts-testing';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { SocialAccountRefDto } from '../../social-feed';
+import { fakeStoredImages } from '../../../../testing/stored-images-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 jest.mock('hls.js', () => jest.requireActual('../../../../testing/hls-testing').fakeHlsModule);
 
@@ -138,6 +140,7 @@ describe('ArticleBody', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        ...provideConnectivityForTest(),
         provideAccountIdentity(),
         {
           provide: SubscriptionsStore,
@@ -145,6 +148,7 @@ describe('ArticleBody', () => {
         },
         { provide: ImageProxyService, useValue: imageProxy },
         { provide: EmbedDetailsApi, useValue: { detailsOf: embedDetails } },
+        fakeStoredImages({ 'https://x.test/stored.jpg': 'blob:app/stored' }).provider,
       ],
     });
     autoplay = { nowPlaying: jest.fn(), stopped: jest.fn() };
@@ -204,6 +208,18 @@ describe('ArticleBody', () => {
     await Promise.resolve();
 
     expect(content.querySelector('img')!.classList).toContain('lightbox-picture');
+  });
+
+  it('shows a stored body picture from the device before marking it for the lightbox', async () => {
+    connectBody('<img data-stored-src="https://x.test/stored.jpg">');
+    const image = content.querySelector('img')!;
+    Object.defineProperty(image, 'complete', { value: false });
+
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(image.getAttribute('src')).toBe('blob:app/stored');
+    expect(image.classList).toContain('lightbox-picture');
+    expect(decorated).toHaveBeenCalledWith(content);
   });
 
   it('closes the open lightbox when the body re-renders', async () => {

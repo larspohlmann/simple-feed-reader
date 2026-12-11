@@ -8,10 +8,17 @@ import { pluralKey } from '../../core/i18n/plural-key';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { PendingDotsComponent } from '../../shared/pending-dots/pending-dots.component';
 import { VoteValue, nextVote } from './vote';
+import { NeedsServerDirective } from '../../offline/needs-server.directive';
 
 @Component({
   selector: 'app-vote-pill',
-  imports: [IconComponent, NgTemplateOutlet, PendingDotsComponent, TranslocoPipe],
+  imports: [
+    IconComponent,
+    NgTemplateOutlet,
+    PendingDotsComponent,
+    TranslocoPipe,
+    NeedsServerDirective,
+  ],
   templateUrl: './vote-pill.component.html',
   styleUrl: './vote-pill.component.scss',
   host: { '[class.bare]': "variant() === 'bare'" },

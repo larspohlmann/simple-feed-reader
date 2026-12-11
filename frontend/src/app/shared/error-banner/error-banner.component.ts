@@ -25,6 +25,12 @@ export class ErrorBannerComponent {
 
   readonly action = output<void>();
 
+  readonly actionDisabled = input(false);
+
+  readonly secondaryActionLabel = input<string | null>(null);
+
+  readonly secondaryAction = output<void>();
+
   /** The dismiss control's accessible label; `null` renders no dismiss control,
    *  mirroring how `actionLabel` gates the action button. */
   readonly dismissLabel = input<string | null>(null);

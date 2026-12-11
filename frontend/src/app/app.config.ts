@@ -9,12 +9,15 @@ import {
 } from '@angular/core';
 import { TitleStrategy, provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideServiceWorker } from '@angular/service-worker';
 import { TranslocoService, provideTransloco } from '@jsverse/transloco';
 import { LocationStrategy } from '@angular/common';
 import { routes } from './app.routes';
 import { CollapsedBarLocationStrategy } from './core/collapsed-bar-location-strategy';
 import { provideHeldPageDialogs } from './shared/page-hold/page-hold-scroll-strategy';
 import { API_BASE_URL } from './core/api';
+import { connectivityInterceptor } from './offline/connectivity.interceptor';
+import { AppUpdates } from './offline/app-updates.service';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { readerOutputVersionInterceptor } from './core/http/reader-output-version';
 import { transientGatewayRetryInterceptor } from './core/http/retry-transient-gateway-errors';
@@ -61,6 +64,7 @@ export const appConfig: ApplicationConfig = {
     provideHeldPageDialogs(),
     provideHttpClient(
       withInterceptors([
+        connectivityInterceptor,
         authInterceptor,
         readerOutputVersionInterceptor,
         transientGatewayRetryInterceptor,
@@ -103,5 +107,10 @@ export const appConfig: ApplicationConfig = {
     // Must run in an injection context, and only once the router exists.
     provideAppInitializer(() => startNavigationWatchdog()),
     provideAppInitializer(() => startTruncatedTextTitles()),
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
+    provideAppInitializer(() => inject(AppUpdates).start()),
   ],
 };

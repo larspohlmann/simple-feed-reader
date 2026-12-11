@@ -8,6 +8,7 @@ import { SocialNetworkName } from '../../../core/social-network';
 import { SubscriptionRows } from '../../state/subscription-rows';
 import { EntryActionHandler } from '../entry-actions/entry-action-handler';
 import { EntryLikeComponent } from './entry-like.component';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 
 describe('EntryLikeComponent', () => {
   const actions = { like: jest.fn() };
@@ -22,7 +23,10 @@ describe('EntryLikeComponent', () => {
     actions.like.mockReturnValue(answer);
     TestBed.configureTestingModule({
       imports: [EntryLikeComponent, provideTranslocoTesting()],
-      providers: [{ provide: EntryActionHandler, useValue: actions }],
+      providers: [
+        ...provideConnectivityForTest(),
+        { provide: EntryActionHandler, useValue: actions },
+      ],
     });
     const fixture = TestBed.createComponent(EntryLikeComponent);
     fixture.componentRef.setInput('entry', anEntry(overrides));
@@ -188,7 +192,10 @@ describe('EntryLikeComponent', () => {
       actions.like.mockReturnValue(EMPTY);
       TestBed.configureTestingModule({
         imports: [EntryLikeComponent, provideTranslocoTesting()],
-        providers: [{ provide: EntryActionHandler, useValue: actions }],
+        providers: [
+          ...provideConnectivityForTest(),
+          { provide: EntryActionHandler, useValue: actions },
+        ],
       });
       TestBed.inject(SubscriptionRows).stored.set([
         aSubscription({

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, NgZone, Provider, TemplateRef, ViewChild, inject, signal } from '@angular/core';
+import { ConnectivityService } from '../../../offline/connectivity.service';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -62,6 +63,7 @@ import {
 const memory = { save: jest.fn(), read: jest.fn().mockReturnValue(0) };
 // A stub for the two signals `catalogEmpty` reads, so the real CatalogAvailability (and AuthService) stay out of this unit test.
 const catalog = { knownEmpty: signal(false) };
+const connectivity = { offline: signal(false) };
 const subscriptionsStore = { resolved: signal(true), subscriptions: signal<SubscriptionDto[]>([]) };
 
 function subscribedTo(count: number): void {
@@ -97,6 +99,7 @@ function mount(
 ) {
   memory.save.mockClear();
   memory.read.mockClear().mockReturnValue(0);
+  connectivity.offline.set(false);
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [EntryListComponent, provideTranslocoTesting()],
@@ -106,6 +109,7 @@ function mount(
       ...provideEntryActionsContext(),
       { provide: ListScrollMemory, useValue: memory },
       { provide: CatalogAvailability, useValue: catalog },
+      { provide: ConnectivityService, useValue: connectivity },
       { provide: SubscriptionsStore, useValue: subscriptionsStore },
       { provide: PREFERENCES_WRITER, useValue: { write: () => of(true) } },
       { provide: ScrollHosts, useClass: ElementBackedScrollHosts },
@@ -462,6 +466,7 @@ describe('EntryListComponent', () => {
           { provide: TrendingApi, useValue: {} },
           { provide: SocialPostApi, useValue: {} },
           { provide: FollowedStoriesStore, useValue: { markOpened: jest.fn() } },
+          { provide: ConnectivityService, useValue: { offline: signal(false) } },
           { provide: ListContext, useFactory: () => new TestListContext(inject(EntriesStore)) },
           FollowedStoryVisit,
         ]);
@@ -1322,6 +1327,58 @@ describe('EntryListComponent', () => {
     expect([more, mar]).toEqual([1, 1]);
   });
 
+  describe('offline (#2830)', () => {
+    const OFFLINE_COPY = "This list isn't available offline.";
+
+    it('greys out Load more while offline and brings it back online', () => {
+      const fixture = mount({ hasMore: true });
+      const element = fixture.nativeElement as HTMLElement;
+      connectivity.offline.set(true);
+      fixture.detectChanges();
+      expect(element.querySelector<HTMLButtonElement>('.load-more')?.disabled).toBe(true);
+
+      connectivity.offline.set(false);
+      fixture.detectChanges();
+      expect(element.querySelector<HTMLButtonElement>('.load-more')?.disabled).toBe(false);
+    });
+
+    it('does not page when the sentinel comes into view offline', () => {
+      installMockIntersectionObserver();
+      try {
+        const fixture = mount({ hasMore: true });
+        const loads = jest.fn();
+        fixture.componentInstance.loadMore.subscribe(loads);
+        const foot = (fixture.nativeElement as HTMLElement).querySelector('.foot')!;
+        connectivity.offline.set(true);
+        fixture.detectChanges();
+        MockIntersectionObserver.report(foot, 1);
+        expect(loads).not.toHaveBeenCalled();
+
+        connectivity.offline.set(false);
+        MockIntersectionObserver.report(foot, 1);
+        expect(loads).toHaveBeenCalledTimes(1);
+      } finally {
+        restoreIntersectionObserver();
+      }
+    });
+
+    it('keeps loaded rows when the app goes offline', () => {
+      const fixture = mount({ items: [entry(1), entry(2)] });
+      connectivity.offline.set(true);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelectorAll('.row-slot')).toHaveLength(2);
+      expect(element.textContent).not.toContain(OFFLINE_COPY);
+    });
+
+    it('says the list is not available offline when no rows are loaded', () => {
+      const fixture = mount({ items: [] });
+      connectivity.offline.set(true);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(OFFLINE_COPY);
+    });
+  });
+
   it('keeps the sentinel foot inside the scroll container', () => {
     const element = mount({ hasMore: true }).nativeElement as HTMLElement;
     // The observer root is .rows, so the sentinel must be a descendant of it.
@@ -1626,6 +1683,15 @@ describe('EntryListComponent', () => {
 
     it('ignores the gesture in the cross-feed saved views', () => {
       const fixture = mount({ selection: { kind: 'favorites' } });
+      let hits = 0;
+      fixture.componentInstance.refresh.subscribe(() => hits++);
+      pullBy(fixture, 140);
+      expect(hits).toBe(0);
+    });
+
+    it('ignores the gesture offline (#2830)', () => {
+      const fixture = mount();
+      connectivity.offline.set(true);
       let hits = 0;
       fixture.componentInstance.refresh.subscribe(() => hits++);
       pullBy(fixture, 140);

@@ -1,3 +1,4 @@
+@use '../../../theme/busy';
 @use '../../../theme/glass-rim';
 @use '../../../theme/icon-lead';
 @use 'sidebar-row' as row;
@@ -157,4 +158,8 @@
 
 :host-context(.sidebar-airy) {
   @include row.airy-section-rule;
+}
+
+.organise:disabled {
+  @include busy.unavailable;
 }

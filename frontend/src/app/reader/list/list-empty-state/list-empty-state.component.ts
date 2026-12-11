@@ -12,6 +12,7 @@ import {
   trendingWindowOf,
   visibleSearchTerm,
 } from '../../query/query';
+import { injectOffline } from '../../../offline/connectivity.service';
 
 const FEW_SUBSCRIPTIONS = 5;
 
@@ -31,6 +32,12 @@ export class ListEmptyStateComponent {
 
   private readonly catalog = inject(CatalogAvailability);
   private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly offline = injectOffline();
+
+  /** Kept is stored on the device; every other list needs the server (#2830). */
+  protected readonly unavailableOffline = computed(
+    () => this.offline() && this.selection().kind !== 'kept',
+  );
 
   /** The search term for the message — the trailing space is the server's
    *  whole-word-match signal, not part of what the user typed, so it must not

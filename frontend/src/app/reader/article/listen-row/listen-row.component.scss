@@ -1,3 +1,4 @@
+@use '../../../theme/busy';
 @use '../../../theme/glass-rim';
 @use '../../../theme/icon-lead';
 
@@ -51,4 +52,8 @@
   color: var(--text-secondary);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.listen:disabled {
+  @include busy.unavailable;
 }
