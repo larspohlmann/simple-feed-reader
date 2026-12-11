@@ -22,6 +22,11 @@ interface RequestPlan<T> {
   fallback: T;
 }
 
+interface StoredIndexes {
+  itemIds: Set<number>;
+  imageSummaries: Map<string, OfflineImageSummary>;
+}
+
 const OWNER_KEY = 'owner';
 const NO_STATS: OfflineStats = { items: 0, itemsWithImages: 0, imageBytes: 0 };
 
@@ -39,6 +44,7 @@ export class OfflineLibrary {
   readonly ready: Signal<boolean> = this.readyState.asReadonly();
 
   private db: Promise<IDBDatabase | null> | null = null;
+  private claiming: { userId: number; done: Promise<void> } | null = null;
   private itemIds = new Set<number>();
   private imageSummaries = new Map<string, OfflineImageSummary>();
 
@@ -51,11 +57,24 @@ export class OfflineLibrary {
     return record?.userId ?? null;
   }
 
-  async claimFor(userId: number): Promise<void> {
-    const owner = await this.findOwner();
-    if (owner === userId) return;
-    await this.wipe();
-    await this.write('meta', { key: OWNER_KEY, userId } satisfies OwnerRecord);
+  /** Concurrent claims for one account share one, so a second wipe never lands after the first claim wrote. */
+  claimFor(userId: number): Promise<void> {
+    if (this.claiming?.userId !== userId) {
+      const after = this.claiming?.done ?? Promise.resolve();
+      const done = after.then(() => this.claimNow(userId));
+      const claim = { userId, done };
+      this.claiming = claim;
+      void done.finally(() => {
+        if (this.claiming === claim) this.claiming = null;
+      });
+    }
+    return this.claiming.done;
+  }
+
+  /** Picks up what another tab stored since this one loaded. */
+  async reload(): Promise<void> {
+    const database = await this.open();
+    if (database) await this.load(database);
   }
 
   async listItems(): Promise<OfflineItem[]> {
@@ -189,6 +208,13 @@ export class OfflineLibrary {
     this.publish();
   }
 
+  private async claimNow(userId: number): Promise<void> {
+    const owner = await this.findOwner();
+    if (owner === userId) return;
+    await this.wipe();
+    await this.write('meta', { key: OWNER_KEY, userId } satisfies OwnerRecord);
+  }
+
   private publish(): void {
     const counted = new Set<number>();
     let imageBytes = 0;
@@ -295,35 +321,36 @@ export class OfflineLibrary {
   }
 
   private async load(database: IDBDatabase): Promise<void> {
-    this.itemIds = new Set(
-      await this.request<number[]>(database, {
-        name: 'items',
-        mode: 'readonly',
-        action: (store) => store.getAllKeys() as IDBRequest<number[]>,
-        fallback: [],
-      }),
-    );
-    this.imageSummaries = await this.readImageSummaries(database);
+    const indexes = await this.readIndexesDroppingOrphans(database);
+    this.itemIds = indexes.itemIds;
+    this.imageSummaries = indexes.imageSummaries;
     this.publish();
   }
 
-  private readImageSummaries(database: IDBDatabase): Promise<Map<string, OfflineImageSummary>> {
+  /** One transaction, so no other tab can store an item between reading the items and dropping its images. */
+  private readIndexesDroppingOrphans(database: IDBDatabase): Promise<StoredIndexes> {
     return new Promise((resolve) => {
-      const summaries = new Map<string, OfflineImageSummary>();
+      const indexes: StoredIndexes = { itemIds: new Set(), imageSummaries: new Map() };
       try {
-        const tx = database.transaction('images', 'readonly');
+        const tx = database.transaction(['items', 'images'], 'readwrite');
+        const keys = tx.objectStore('items').getAllKeys() as IDBRequest<number[]>;
+        keys.onsuccess = () => (indexes.itemIds = new Set(keys.result));
         tx.objectStore('images').openCursor().onsuccess = (event) => {
           const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
           if (!cursor) return;
           const image = cursor.value as OfflineImage;
-          summaries.set(image.url, { size: image.size, entryIds: image.entryIds });
+          if (image.entryIds.some((entryId) => indexes.itemIds.has(entryId))) {
+            indexes.imageSummaries.set(image.url, { size: image.size, entryIds: image.entryIds });
+          } else {
+            cursor.delete();
+          }
           cursor.continue();
         };
-        tx.oncomplete = () => resolve(summaries);
-        tx.onerror = () => resolve(summaries);
-        tx.onabort = () => resolve(summaries);
+        tx.oncomplete = () => resolve(indexes);
+        tx.onerror = () => resolve(indexes);
+        tx.onabort = () => resolve(indexes);
       } catch {
-        resolve(summaries);
+        resolve(indexes);
       }
     });
   }

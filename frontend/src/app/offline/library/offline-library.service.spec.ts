@@ -26,6 +26,7 @@ describe('OfflineLibrary', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('is ready once its first load lands, with the stored image urls already published', async () => {
+    await library.putItem(item(1));
     await library.putImage(image('https://img.test/a.png', [1]));
     TestBed.resetTestingModule();
     const reopened = TestBed.inject(OfflineLibrary);
@@ -244,7 +245,9 @@ describe('OfflineLibrary', () => {
       this: IDBDatabase,
       ...transactionArguments
     ) {
-      if (transactionArguments[0] === 'images') throw new DOMException('lost', 'UnknownError');
+      if ([transactionArguments[0]].flat().includes('images')) {
+        throw new DOMException('lost', 'UnknownError');
+      }
       return transaction.apply(this, transactionArguments);
     });
 
@@ -291,5 +294,51 @@ describe('OfflineLibrary', () => {
 
     expect(library.imageUrls()).toBe(urls);
     expect(library.stats().items).toBe(2);
+  });
+
+  describe('shared with another tab', () => {
+    let otherTab: OfflineLibrary;
+
+    beforeEach(() => {
+      otherTab = new OfflineLibrary();
+    });
+
+    it('learns what the other tab stored once it reloads', async () => {
+      await library.ensureOpen();
+      await otherTab.putItem(item(1));
+      await otherTab.putImage(image('https://a.test/1.png', [1]));
+      expect(await library.isStored(1)).toBe(false);
+
+      await library.reload();
+
+      expect(await library.isStored(1)).toBe(true);
+      expect(library.imageUrls()).toEqual(new Set(['https://a.test/1.png']));
+    });
+
+    it('drops on load an image whose owners are all gone, and keeps one an item still owns', async () => {
+      await otherTab.putItem(item(1));
+      await otherTab.putImage(image('https://a.test/orphan.png', [5], 7));
+      await otherTab.putImage(image('https://a.test/shared.png', [1, 5], 3));
+      await otherTab.putImage(image('https://a.test/own.png', [1], 2));
+
+      await library.ensureOpen();
+
+      expect(await library.findImage('https://a.test/orphan.png')).toBeNull();
+      expect(await library.listImageUrls()).toEqual([
+        'https://a.test/own.png',
+        'https://a.test/shared.png',
+      ]);
+      expect(library.stats()).toEqual({ items: 1, itemsWithImages: 1, imageBytes: 5 });
+    });
+  });
+
+  it('runs concurrent claims for one account as one claim', async () => {
+    await library.claimFor(7);
+    const wipe = jest.spyOn(library, 'wipe');
+
+    await Promise.all([library.claimFor(8), library.claimFor(8)]);
+
+    expect(wipe).toHaveBeenCalledTimes(1);
+    expect(await library.findOwner()).toBe(8);
   });
 });
