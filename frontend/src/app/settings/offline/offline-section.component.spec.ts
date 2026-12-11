@@ -152,7 +152,7 @@ describe('OfflineSectionComponent', () => {
   it('enables every control in automatic', () => {
     const element = mount().nativeElement as HTMLElement;
     expect(imagesToggle(element).disabled).toBe(false);
-    expect(option(element, 'cap-choice', '100 MB').disabled).toBe(false);
+    expect(option(element, 'cap-choice', '100').disabled).toBe(false);
     expect(option(element, 'after-choice', '15 s').disabled).toBe(false);
     expect(syncNow(element).disabled).toBe(false);
     expect(element.querySelector('#offline-unused')).toBeNull();
@@ -163,8 +163,8 @@ describe('OfflineSectionComponent', () => {
     const element = mount().nativeElement as HTMLElement;
     expect(imagesToggle(element).disabled).toBe(true);
     expect(imagesToggle(element).getAttribute('aria-describedby')).toBe('offline-unused');
-    expect(option(element, 'cap-choice', '100 MB').disabled).toBe(true);
-    expect(option(element, 'cap-choice', '300 MB').disabled).toBe(true);
+    expect(option(element, 'cap-choice', '100').disabled).toBe(true);
+    expect(option(element, 'cap-choice', '300').disabled).toBe(true);
     expect(option(element, 'after-choice', '5 min').disabled).toBe(true);
     expect(syncNow(element).disabled).toBe(true);
     expect(
@@ -181,7 +181,7 @@ describe('OfflineSectionComponent', () => {
     mode.set('on');
     const element = mount().nativeElement as HTMLElement;
     expect(imagesToggle(element).disabled).toBe(false);
-    expect(option(element, 'cap-choice', '100 MB').disabled).toBe(false);
+    expect(option(element, 'cap-choice', '100').disabled).toBe(false);
     expect(option(element, 'after-choice', '15 s').disabled).toBe(true);
     expect(
       element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
@@ -212,7 +212,7 @@ describe('OfflineSectionComponent', () => {
 
   it('shrinks images when a smaller cap is picked', () => {
     const element = mount().nativeElement as HTMLElement;
-    option(element, 'cap-choice', '50 MB').click();
+    option(element, 'cap-choice', '50').click();
     expect(offlineSettings.setImageCap).toHaveBeenCalledWith('50');
     expect(shrinkImagesTo).toHaveBeenCalledWith(50 * MEGABYTE);
   });
@@ -222,7 +222,7 @@ describe('OfflineSectionComponent', () => {
     const labels = Array.from(element.querySelectorAll('.cap-choice button')).map((button) =>
       button.textContent?.trim(),
     );
-    expect(labels).toEqual(['None', '10 MB', '25 MB', '50 MB', '100 MB', '300 MB']);
+    expect(labels).toEqual(['None', '10', '25', '50', '100', '300']);
   });
 
   it('shows an empty meter with None', () => {
@@ -242,7 +242,7 @@ describe('OfflineSectionComponent', () => {
 
   it('does not shrink images when a larger cap is picked', () => {
     const element = mount().nativeElement as HTMLElement;
-    option(element, 'cap-choice', '300 MB').click();
+    option(element, 'cap-choice', '300').click();
     expect(offlineSettings.setImageCap).toHaveBeenCalledWith('300');
     expect(shrinkImagesTo).not.toHaveBeenCalled();
   });

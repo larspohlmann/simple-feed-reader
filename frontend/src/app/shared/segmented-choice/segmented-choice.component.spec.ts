@@ -13,6 +13,7 @@ import { provideTranslocoTesting } from '../../../testing/transloco-testing';
     [describedBy]="describedBy()"
     [counts]="counts()"
     [links]="links()"
+    [compact]="compact()"
     ariaLabelKey="lang.label"
     labelPrefix="lang."
     (pick)="picked = $event"
@@ -24,6 +25,7 @@ class HostComponent {
   readonly describedBy = signal<string | null>(null);
   readonly counts = signal<Partial<Record<'en' | 'de', number>>>({});
   readonly links = signal<Readonly<Record<'en' | 'de', Params>> | null>(null);
+  readonly compact = signal(false);
   picked: string | null = null;
 }
 
@@ -41,6 +43,16 @@ describe('SegmentedChoiceComponent', () => {
   function buttons(fixture: ReturnType<typeof create>): HTMLButtonElement[] {
     return Array.from(fixture.nativeElement.querySelectorAll('button'));
   }
+
+  it('applies the compact class only when asked', () => {
+    const fixture = create();
+    const group = fixture.nativeElement.querySelector('.seg');
+    expect(group.classList.contains('compact')).toBe(false);
+
+    fixture.componentInstance.compact.set(true);
+    fixture.detectChanges();
+    expect(group.classList.contains('compact')).toBe(true);
+  });
 
   it('renders one translated button per option', () => {
     expect(buttons(create()).map((button) => button.textContent?.trim())).toEqual([

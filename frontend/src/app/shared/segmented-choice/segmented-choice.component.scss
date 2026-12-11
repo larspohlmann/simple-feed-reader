@@ -21,6 +21,11 @@
   position: relative;
 }
 
+.seg.compact .option {
+  padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
+}
+
 // The end buttons round themselves: an overflow clip on .seg would clip the rim's ring too.
 .seg .option:first-child {
   border-start-start-radius: inherit;

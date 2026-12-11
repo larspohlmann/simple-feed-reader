@@ -260,15 +260,15 @@
       "tailscaleLink": "Activer HTTPS dans Tailscale",
       "explainHomeScreen": "Sur iPhone et iPad, ajoutez l'app à l'écran d'accueil : sinon Safari risque de supprimer les articles enregistrés au bout de quelques semaines.",
       "insecureWarning": "Cette connexion n'est pas sécurisée : la lecture hors ligne ne fonctionnera pas sur cet appareil.",
-      "imageCap": "Taille du cache d'images",
+      "imageCap": "Taille du cache d'images (Mo)",
       "imageCapHint": "La réduire supprime aussitôt les images des articles les plus anciens. Le texte n'est jamais supprimé.",
       "imageCapOption": {
         "0": "Aucune",
-        "10": "10 Mo",
-        "25": "25 Mo",
-        "50": "50 Mo",
-        "100": "100 Mo",
-        "300": "300 Mo"
+        "10": "10",
+        "25": "25",
+        "50": "50",
+        "100": "100",
+        "300": "300"
       },
       "offlineAfter": "Hors ligne après",
       "offlineAfterHint": "Uniquement en Automatique : combien de temps le serveur peut rester sans répondre avant que l'app passe en mode hors ligne.",

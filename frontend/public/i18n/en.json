@@ -260,15 +260,15 @@
       "tailscaleLink": "Enabling HTTPS in Tailscale",
       "explainHomeScreen": "On iPhone and iPad, add the app to your home screen: otherwise Safari may delete the saved articles after a few weeks.",
       "insecureWarning": "This connection isn't secure, so offline reading won't work on this device.",
-      "imageCap": "Image cache size",
+      "imageCap": "Image cache size (MB)",
       "imageCapHint": "Lowering it removes the oldest articles' images at once. Text is never removed.",
       "imageCapOption": {
         "0": "None",
-        "10": "10 MB",
-        "25": "25 MB",
-        "50": "50 MB",
-        "100": "100 MB",
-        "300": "300 MB"
+        "10": "10",
+        "25": "25",
+        "50": "50",
+        "100": "100",
+        "300": "300"
       },
       "offlineAfter": "Offline after",
       "offlineAfterHint": "Only for Automatic: how long the server may not answer before the app switches to offline mode.",
