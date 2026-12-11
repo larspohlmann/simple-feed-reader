@@ -4,6 +4,7 @@ import {
   COMPRESSED_QUALITY,
   ImageBytes,
   ImageCompressor,
+  NoCanvasContextError,
 } from './image-compressor.service';
 
 type BlobPlan = (type: string, quality: number) => Blob;
@@ -13,6 +14,8 @@ interface Fake {
   encodes: { type: string; quality: number }[];
   canvas: { width: number; height: number };
   bitmapClosed: boolean;
+  decodeOptions: unknown[];
+  noContext: boolean;
 }
 
 const global = globalThis as Record<string, unknown>;
@@ -20,6 +23,11 @@ const original = (bytes: number, type = 'image/png'): ImageBytes => ({
   bytes: new ArrayBuffer(bytes),
   type,
 });
+const fromText = (text: string): ImageBytes => ({
+  bytes: new TextEncoder().encode(text.padEnd(100, '\0')).buffer,
+  type: 'image/webp',
+});
+const vp8xHeader = (flags: string): string => `RIFF\0\0\0\0WEBPVP8X\n\0\0\0${flags}`;
 const blobOf = (type: string, size: number): Blob => {
   const blob = new Blob([new ArrayBuffer(size)], { type });
   blob.arrayBuffer = () => Promise.resolve(new ArrayBuffer(size));
@@ -36,9 +44,12 @@ function installFakes(
     encodes: [],
     canvas: { width: 0, height: 0 },
     bitmapClosed: false,
+    decodeOptions: [],
+    noContext: false,
   };
-  global['createImageBitmap'] = jest.fn(() => {
+  global['createImageBitmap'] = jest.fn((_blob: Blob, options: unknown) => {
     fake.calls.push('decode');
+    fake.decodeOptions.push(options);
     return decodes
       ? Promise.resolve({
           ...size,
@@ -60,7 +71,7 @@ function installFakes(
       fake.canvas = { width, height };
     }
     getContext(): unknown {
-      return context;
+      return fake.noContext ? null : context;
     }
     convertToBlob(options: { type: string; quality: number }): Promise<Blob> {
       fake.encodes.push(options);
@@ -83,7 +94,7 @@ describe('ImageCompressor', () => {
     jest.restoreAllMocks();
   });
 
-  it.each(['image/gif', 'image/svg+xml'])('keeps a %s as it is', async (type) => {
+  it.each(['image/gif', 'image/svg+xml', 'image/apng'])('keeps a %s as it is', async (type) => {
     const fake = installFakes({ width: 10, height: 10 }, () => blobOf('image/webp', 1));
 
     expect(await compressor.compress(original(100, type))).toBeNull();
@@ -107,12 +118,79 @@ describe('ImageCompressor', () => {
     expect(fake.canvas).toEqual({ width: 400, height: 300 });
   });
 
-  it('paints white under the image', async () => {
+  it.each([
+    ['an animation flag', fromText(vp8xHeader('\u0002'))],
+    ['an ANIM chunk', fromText(`${vp8xHeader('\0')}\0\0\0\0\0\0ANIM`)],
+  ])('keeps an animated WebP with %s as it is', async (_marker, image) => {
+    const fake = installFakes({ width: 10, height: 10 }, () => blobOf('image/webp', 1));
+
+    expect(await compressor.compress(image)).toBeNull();
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('compresses a still WebP', async () => {
+    installFakes({ width: 10, height: 10 }, () => blobOf('image/webp', 1));
+
+    expect(await compressor.compress(fromText(vp8xHeader('\u0010')))).not.toBeNull();
+  });
+
+  it('decodes the image upright, as its EXIF orientation says', async () => {
     const fake = installFakes({ width: 40, height: 30 }, () => blobOf('image/webp', 1));
 
     await compressor.compress(original(100));
 
+    expect(fake.decodeOptions).toEqual([{ imageOrientation: 'from-image' }]);
+  });
+
+  it('keeps the transparency of a WebP copy', async () => {
+    const fake = installFakes({ width: 40, height: 30 }, () => blobOf('image/webp', 1));
+
+    await compressor.compress(original(100));
+
+    expect(fake.calls).toEqual(['decode', 'drawImage']);
+    expect(fake.bitmapClosed).toBe(true);
+  });
+
+  it('repaints on white when WebP falls back to JPEG', async () => {
+    const fake = installFakes({ width: 40, height: 30 }, (type) =>
+      blobOf(type === 'image/webp' ? 'image/png' : type, 10),
+    );
+
+    await compressor.compress(original(100));
+
+    expect(fake.calls).toEqual(['decode', 'drawImage', 'fillStyle:#fff', 'fillRect', 'drawImage']);
+  });
+
+  it('encodes JPEG straight away once the browser answered WebP with PNG', async () => {
+    const fake = installFakes({ width: 40, height: 30 }, (type) =>
+      blobOf(type === 'image/webp' ? 'image/png' : type, 10),
+    );
+    await compressor.compress(original(100));
+    fake.calls = [];
+    fake.encodes = [];
+
+    const result = await compressor.compress(original(100));
+
+    expect(fake.encodes).toEqual([{ type: 'image/jpeg', quality: 0.5 }]);
     expect(fake.calls).toEqual(['decode', 'fillStyle:#fff', 'fillRect', 'drawImage']);
+    expect(result?.type).toBe('image/jpeg');
+  });
+
+  it('encodes WebP alone once the browser answered WebP with WebP', async () => {
+    const fake = installFakes({ width: 40, height: 30 }, (type) => blobOf(type, 10));
+    await compressor.compress(original(100));
+    fake.encodes = [];
+
+    await compressor.compress(original(100));
+
+    expect(fake.encodes).toEqual([{ type: 'image/webp', quality: 0.5 }]);
+  });
+
+  it('fails with a typed error when the canvas gives no 2D context', async () => {
+    const fake = installFakes({ width: 40, height: 30 }, (type) => blobOf(type, 10));
+    fake.noContext = true;
+
+    await expect(compressor.compress(original(100))).rejects.toBeInstanceOf(NoCanvasContextError);
     expect(fake.bitmapClosed).toBe(true);
   });
 
@@ -167,6 +245,7 @@ describe('ImageCompressor', () => {
         drawImage: () => fake.calls.push('drawImage'),
       }),
       toBlob: (done: (blob: Blob | null) => void, type: string, quality: number) => {
+        fake.canvas = { width: element.width, height: element.height };
         fake.encodes.push({ type, quality });
         done(blobOf(type, 10));
       },
@@ -175,7 +254,8 @@ describe('ImageCompressor', () => {
 
     const result = await compressor.compress(original(100));
 
-    expect(element.width).toBe(40);
+    expect(fake.canvas).toEqual({ width: 40, height: 30 });
+    expect(element).toMatchObject({ width: 0, height: 0 });
     expect(fake.encodes).toEqual([{ type: 'image/webp', quality: 0.5 }]);
     expect(result?.type).toBe('image/webp');
   });
