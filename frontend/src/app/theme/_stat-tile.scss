@@ -1,0 +1,22 @@
+@use 'glass-rim';
+
+// A figure on a raised tile: a big value over a small label (Statistics, Settings › Offline).
+@mixin tile {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+
+  @include glass-rim.filled(var(--surface-2));
+}
+
+@mixin value {
+  font-size: var(--fs-xl);
+  font-weight: 650;
+  line-height: var(--lh-tight);
+  color: var(--text-primary);
+}
+
+@mixin label {
+  margin-top: var(--space-0);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}

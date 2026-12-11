@@ -1,17 +1,68 @@
+@use '../../theme/breakpoints' as bp;
+@use '../../theme/meter';
 @use '../../theme/settings-badge';
+@use '../../theme/stat-tile';
 
-.info {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  align-items: flex-start;
-  padding: var(--panel-inset-y) var(--panel-inset-x);
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
+.device {
+  padding-bottom: var(--panel-inset-y);
 }
 
-.info p {
-  margin: 0;
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+  padding: 0 var(--panel-inset-x);
+}
+
+.tile {
+  @include stat-tile.tile;
+
+  min-width: 0;
+}
+
+.space-tile {
+  grid-column: 1 / -1;
+}
+
+@media (width > bp.$bp-sm) {
+  .tiles {
+    grid-template-columns: 1fr 1fr 2fr;
+  }
+
+  .space-tile {
+    grid-column: auto;
+  }
+}
+
+.tile-value {
+  @include stat-tile.value;
+}
+
+.tile-value small {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+.tile-label {
+  @include stat-tile.label;
+}
+
+.meter {
+  @include meter.track;
+
+  margin-top: var(--space-2);
+}
+
+.meter-fill {
+  @include meter.fill;
+}
+
+.hint {
+  margin: var(--space-2) 0 0;
+  padding: 0 var(--panel-inset-x);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
 }
 
 .delete {

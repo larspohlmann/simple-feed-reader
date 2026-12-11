@@ -193,7 +193,7 @@ describe('OfflineSectionComponent', () => {
   it('shows the 1 GB cap in gigabytes', () => {
     imageCap.set('1000');
     const element = mount().nativeElement as HTMLElement;
-    expect(element.querySelector('.status')?.textContent).toContain('of 1 GB');
+    expect(tiles(element)[2].value).toContain('of 1 GB');
   });
 
   it('sets the threshold', () => {
@@ -244,13 +244,13 @@ describe('OfflineSectionComponent', () => {
     const link = warning?.querySelector('a');
     expect(link?.getAttribute('href')).toBe('https://tailscale.com/kb/1153/enabling-https');
     expect(link?.getAttribute('target')).toBe('_blank');
-    expect(link?.getAttribute('rel')).toBe('noopener');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
   it('shows the last sync time', () => {
     const fixture = mount();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.last-sync')?.textContent?.trim()).toBe('Not synced yet');
+    expect(element.querySelector('.device .row-desc')?.textContent?.trim()).toBe('Not synced yet');
 
     const time = new Date(2026, 11, 11, 9, 5).getTime();
     lastSyncAt.set(time);
@@ -259,7 +259,9 @@ describe('OfflineSectionComponent', () => {
       dateStyle: 'long',
       timeStyle: 'short',
     }).format(time);
-    expect(element.querySelector('.last-sync')?.textContent?.trim()).toBe(`Last sync: ${expected}`);
+    expect(element.querySelector('.device .row-desc')?.textContent?.trim()).toBe(
+      `Last sync: ${expected}`,
+    );
   });
 
   describe('quota', () => {
@@ -283,7 +285,7 @@ describe('OfflineSectionComponent', () => {
     it('shows the quota when the browser reports one', async () => {
       reportQuota({ quota: 2048 * MEGABYTE, usage: 0 });
       const element = await settle(mount());
-      expect(element.querySelector('.quota')?.textContent?.trim()).toBe(
+      expect(element.querySelector('.device .tiles ~ .hint.quota')?.textContent?.trim()).toBe(
         'The browser allows this site up to 2 GB.',
       );
     });
@@ -319,25 +321,71 @@ describe('OfflineSectionComponent', () => {
     });
   });
 
-  it('shows the stored counts and the used image space against the cap', () => {
+  function tiles(element: HTMLElement): { value: string; label: string }[] {
+    return Array.from(element.querySelectorAll('.device .tile')).map((tile) => ({
+      value: (tile.querySelector('.tile-value')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      label: tile.querySelector('.tile-label')?.textContent?.trim() ?? '',
+    }));
+  }
+
+  function meterFill(element: HTMLElement): HTMLElement {
+    return element.querySelector<HTMLElement>('.device .meter-fill')!;
+  }
+
+  it('heads the device block like a settings row, with Sync now as its control', () => {
     const element = mount().nativeElement as HTMLElement;
-    expect(element.querySelector('.status')?.textContent?.trim()).toBe(
-      '12 articles · 5 with images · 3.3 MB of 300 MB',
-    );
+    const row = element.querySelector('.device app-settings-row')!;
+    expect(row.querySelector('.row-title')?.textContent?.trim()).toBe('On this device');
+    expect(row.querySelector('.row-control .sync-now')).not.toBeNull();
+    const rows = Array.from(element.querySelectorAll('app-settings-row'));
+    const device = element.querySelector('.device')!;
+    const afterRow = rows.find((candidate) => candidate.querySelector('.after-choice'))!;
+    expect(
+      afterRow.compareDocumentPosition(device) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      device.compareDocumentPosition(element.querySelector('.delete')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it('uses the singular for one article', () => {
-    stats.set({ items: 1, itemsWithImages: 0, imageBytes: 0 });
+  it('shows the stored counts and the used image space against the cap as tiles', () => {
     const element = mount().nativeElement as HTMLElement;
-    expect(element.querySelector('.status')?.textContent?.trim()).toBe(
-      '1 article · 0 with images · 0.0 MB of 300 MB',
-    );
+    expect(tiles(element)).toEqual([
+      { value: '12', label: 'articles' },
+      { value: '5', label: 'with images' },
+      { value: '3.3 MB of 300 MB', label: 'Image space' },
+    ]);
+  });
+
+  it('uses the singular labels for one', () => {
+    stats.set({ items: 1, itemsWithImages: 1, imageBytes: 0 });
+    const element = mount().nativeElement as HTMLElement;
+    expect(tiles(element).map((tile) => tile.label)).toEqual([
+      'article',
+      'with image',
+      'Image space',
+    ]);
+    expect(tiles(element)[2].value).toBe('0.0 MB of 300 MB');
   });
 
   it('rounds used space to whole megabytes from ten up', () => {
     stats.set({ items: 1, itemsWithImages: 1, imageBytes: 41.6 * MEGABYTE });
     const element = mount().nativeElement as HTMLElement;
-    expect(element.querySelector('.status')?.textContent).toContain('42 MB of 300 MB');
+    expect(tiles(element)[2].value).toBe('42 MB of 300 MB');
+  });
+
+  it('fills the image meter toward the cap, hidden from assistive technology', () => {
+    stats.set({ items: 1, itemsWithImages: 1, imageBytes: 75 * MEGABYTE });
+    const element = mount().nativeElement as HTMLElement;
+    expect(meterFill(element).style.width).toBe('25%');
+    expect(element.querySelector('.device .meter')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('clamps the image meter at a full bar', () => {
+    stats.set({ items: 1, itemsWithImages: 1, imageBytes: 450 * MEGABYTE });
+    const element = mount().nativeElement as HTMLElement;
+    expect(meterFill(element).style.width).toBe('100%');
   });
 
   it('shows how many images are still downloading, only while there are any', () => {
@@ -347,7 +395,7 @@ describe('OfflineSectionComponent', () => {
 
     pendingImages.set(23);
     fixture.detectChanges();
-    expect(element.querySelector('.downloading')?.textContent?.trim()).toBe(
+    expect(element.querySelector('.device .tiles ~ .hint.downloading')?.textContent?.trim()).toBe(
       'Downloading 23 images…',
     );
 

@@ -1,5 +1,6 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/glass-rim';
+@use '../../theme/meter';
 @use 'pill';
 
 :host {
@@ -117,18 +118,11 @@ dd {
 }
 
 .meter {
-  display: block;
-  height: var(--space-1);
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--surface-0);
+  @include meter.track;
 }
 
 .meter-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
+  @include meter.fill;
 }
 
 .stale {

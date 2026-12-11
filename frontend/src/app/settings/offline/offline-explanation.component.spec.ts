@@ -98,7 +98,7 @@ describe('OfflineExplanationComponent', () => {
     expect(link?.textContent?.trim()).toBe('Enabling HTTPS in Tailscale');
     expect(link?.getAttribute('href')).toBe('https://tailscale.com/kb/1153/enabling-https');
     expect(link?.getAttribute('target')).toBe('_blank');
-    expect(link?.getAttribute('rel')).toBe('noopener');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
   it('shows the home-screen hint only on iOS outside the home screen', () => {

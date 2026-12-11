@@ -29,7 +29,7 @@
       <app-warning-box class="insecure">
         <span>
           {{ 'settings.offline.insecureWarning' | transloco }}
-          <a [href]="tailscaleGuide" target="_blank" rel="noopener">{{
+          <a [href]="tailscaleGuide" target="_blank" rel="noopener noreferrer">{{
             'settings.offline.tailscaleLink' | transloco
           }}</a>
         </span>
@@ -83,32 +83,57 @@
       />
     </app-settings-row>
 
-    <div class="info">
-      <p class="status">{{ statusKey() | transloco: statusParams() }}</p>
-      <p class="last-sync">
-        @if (lastSync(); as when) {
-          {{ 'settings.offline.lastSync' | transloco: { when } }}
-        } @else {
-          {{ 'settings.offline.neverSynced' | transloco }}
-        }
-      </p>
-      @if (quota(); as quota) {
-        <p class="quota">{{ 'settings.offline.quota' | transloco: { quota } }}</p>
-      }
+    <section class="device">
+      <div class="device-head">
+        <app-settings-row
+          [title]="'settings.offline.deviceTitle' | transloco"
+          [description]="
+            lastSync()
+              ? ('settings.offline.lastSync' | transloco: { when: lastSync() })
+              : ('settings.offline.neverSynced' | transloco)
+          "
+        >
+          <app-button
+            class="sync-now"
+            [disabled]="syncBlocked()"
+            [ariaDescribedBy]="switchingUnused() ? 'offline-unused' : null"
+            (click)="sync.requestPass()"
+          >
+            {{ 'settings.offline.syncNow' | transloco }}
+          </app-button>
+        </app-settings-row>
+      </div>
+
+      <div class="tiles">
+        <div class="tile">
+          <div class="tile-value">{{ library.stats().items }}</div>
+          <div class="tile-label">{{ articlesKey() | transloco }}</div>
+        </div>
+        <div class="tile">
+          <div class="tile-value">{{ library.stats().itemsWithImages }}</div>
+          <div class="tile-label">{{ withImagesKey() | transloco }}</div>
+        </div>
+        <div class="tile space-tile">
+          <div class="tile-value">
+            {{ usedSize() }}
+            <small>{{ 'settings.offline.imageSpaceOf' | transloco: { cap: capSize() } }}</small>
+          </div>
+          <span class="meter" aria-hidden="true"
+            ><span class="meter-fill" [style.width.%]="imageShare()"></span
+          ></span>
+          <div class="tile-label sr-only">{{ 'settings.offline.imageSpace' | transloco }}</div>
+        </div>
+      </div>
+
       @if (imageDownload.pendingImages() > 0) {
-        <p class="downloading">
+        <p class="hint downloading">
           {{ downloadingKey() | transloco: { count: imageDownload.pendingImages() } }}
         </p>
       }
-      <app-button
-        class="sync-now"
-        [disabled]="syncBlocked()"
-        [ariaDescribedBy]="switchingUnused() ? 'offline-unused' : null"
-        (click)="sync.requestPass()"
-      >
-        {{ 'settings.offline.syncNow' | transloco }}
-      </app-button>
-    </div>
+      @if (quota(); as quota) {
+        <p class="hint quota">{{ 'settings.offline.quota' | transloco: { quota } }}</p>
+      }
+    </section>
 
     <div class="delete">
       <app-button variant="danger-outline" (click)="confirmThenDelete()">

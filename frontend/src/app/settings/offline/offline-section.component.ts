@@ -31,6 +31,7 @@ import {
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 const MEGABYTES_PER_GIGABYTE = 1000;
 const WHOLE_NUMBER_FROM = 10;
+const FULL_SHARE = 100;
 
 @Component({
   selector: 'app-offline-section',
@@ -84,18 +85,21 @@ export class OfflineSectionComponent {
     return bytes === null ? null : this.formatSize(bytes);
   });
 
-  readonly statusParams = computed(() => {
-    const stats = this.library.stats();
-    return {
-      items: stats.items,
-      withImages: stats.itemsWithImages,
-      used: this.formatSize(stats.imageBytes),
-      cap: this.formatSize(this.settings.imageCapBytes()),
-    };
-  });
+  readonly articlesKey = computed(() =>
+    pluralKey('settings.offline.articles', this.library.stats().items),
+  );
 
-  readonly statusKey = computed(() =>
-    pluralKey('settings.offline.status', this.library.stats().items),
+  readonly withImagesKey = computed(() =>
+    pluralKey('settings.offline.withImages', this.library.stats().itemsWithImages),
+  );
+
+  readonly usedSize = computed(() => this.formatSize(this.library.stats().imageBytes));
+  readonly capSize = computed(() => this.formatSize(this.settings.imageCapBytes()));
+  readonly imageShare = computed(() =>
+    Math.min(
+      FULL_SHARE,
+      (this.library.stats().imageBytes / this.settings.imageCapBytes()) * FULL_SHARE,
+    ),
   );
 
   readonly downloadingKey = computed(() =>
