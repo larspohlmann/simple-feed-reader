@@ -134,22 +134,25 @@ export class OfflineLibrary {
   async removeEntry(entryId: number): Promise<void> {
     const database = await this.open();
     if (!database) return;
+    const ownedUrls = [...this.imageSummaries]
+      .filter(([, summary]) => summary.entryIds.includes(entryId))
+      .map(([url]) => url);
     await new Promise<void>((resolve) => {
       const tx = database.transaction(['items', 'bodies', 'articles', 'images'], 'readwrite');
       tx.objectStore('items').delete(entryId);
       tx.objectStore('bodies').delete(entryId);
       tx.objectStore('articles').delete(entryId);
-      tx.objectStore('images').openCursor().onsuccess = (event) => {
-        const cursor = (event.target as IDBRequest<IDBCursorWithValue | null>).result;
-        if (!cursor) return;
-        const image = cursor.value as OfflineImage;
-        if (image.entryIds.includes(entryId)) {
+      const images = tx.objectStore('images');
+      for (const url of ownedUrls) {
+        const read = images.get(url);
+        read.onsuccess = () => {
+          const image = read.result as OfflineImage | undefined;
+          if (!image) return;
           const remaining = image.entryIds.filter((id) => id !== entryId);
-          if (remaining.length === 0) cursor.delete();
-          else cursor.update({ ...image, entryIds: remaining });
-        }
-        cursor.continue();
-      };
+          if (remaining.length === 0) images.delete(url);
+          else images.put({ ...image, entryIds: remaining });
+        };
+      }
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
       tx.onabort = () => resolve();
@@ -196,7 +199,15 @@ export class OfflineLibrary {
     let itemsWithImages = 0;
     for (const entryId of this.itemIds) if (counted.has(entryId)) itemsWithImages++;
     this.statsState.set({ items: this.itemIds.size, itemsWithImages, imageBytes });
-    this.imageUrlsState.set(new Set(this.imageSummaries.keys()));
+    if (!this.isPublishedUrlSet(this.imageSummaries)) {
+      this.imageUrlsState.set(new Set(this.imageSummaries.keys()));
+    }
+  }
+
+  /** A new set re-runs every stored-image lookup on screen, so it goes out only when a url came or went. */
+  private isPublishedUrlSet(summaries: ReadonlyMap<string, OfflineImageSummary>): boolean {
+    const published = this.imageUrlsState();
+    return published.size === summaries.size && [...summaries.keys()].every((url) => published.has(url));
   }
 
   private async read<T>(name: StoreName, key: IDBValidKey): Promise<T | null> {

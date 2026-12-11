@@ -261,4 +261,34 @@ describe('OfflineLibrary', () => {
     TestBed.resetTestingModule();
     expect(await TestBed.inject(OfflineLibrary).findItem(1)).toEqual(item(1));
   });
+
+  it('removes an entry without reading the images of other entries', async () => {
+    await library.putImage(image('https://a.test/1.png', [1, 2]));
+    await library.putImage(image('https://a.test/2.png', [2]));
+    await library.putImage(image('https://a.test/3.png', [3]));
+    const cursors = jest.spyOn(IDBObjectStore.prototype, 'openCursor');
+    const reads = jest.spyOn(IDBObjectStore.prototype, 'get');
+
+    await library.removeEntry(2);
+
+    expect(cursors).not.toHaveBeenCalled();
+    expect(reads.mock.calls.map(([key]) => key).sort()).toEqual([
+      'https://a.test/1.png',
+      'https://a.test/2.png',
+    ]);
+    expect((await library.findImage('https://a.test/1.png'))?.entryIds).toEqual([1]);
+    expect(await library.findImage('https://a.test/2.png')).toBeNull();
+    expect((await library.findImage('https://a.test/3.png'))?.entryIds).toEqual([3]);
+  });
+
+  it('keeps its image url set while the urls stay the same', async () => {
+    await library.putImage(image('https://a.test/1.png', [1]));
+    const urls = library.imageUrls();
+
+    await library.putItem(item(1));
+    await library.putItem(item(2));
+
+    expect(library.imageUrls()).toBe(urls);
+    expect(library.stats().items).toBe(2);
+  });
 });
