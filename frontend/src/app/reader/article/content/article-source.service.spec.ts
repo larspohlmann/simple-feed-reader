@@ -63,8 +63,8 @@ describe('ArticleSource chapters', () => {
     const BODY = `<p><img src="${STORED}"><img src="${LATER}"></p>`;
     let stored: ReturnType<typeof fakeStoredImages>;
 
-    function showBody(): ArticleSource {
-      stored = fakeStoredImages({ [STORED]: 'blob:app/stored' });
+    function showBody(storedAtStart: Record<string, string> = { [STORED]: 'blob:app/stored' }) {
+      stored = fakeStoredImages(storedAtStart);
       TestBed.configureTestingModule({
         providers: [
           ArticleSource,
@@ -92,6 +92,20 @@ describe('ArticleSource chapters', () => {
 
       expect(html).toContain(`data-stored-src="${STORED}"`);
       expect(html).toContain(`src="${LATER}"`);
+    });
+
+    it('defers the stored images once the library’s first load lands on a cold start', () => {
+      const source = showBody({});
+      stored.fake.ready.set(false);
+      expect(source.displayHtml()).toContain(`src="${STORED}"`);
+
+      stored.fake.stored.set({ [STORED]: 'blob:app/stored' });
+      stored.fake.ready.set(true);
+      const loaded = source.displayHtml();
+      expect(loaded).toContain(`data-stored-src="${STORED}"`);
+
+      stored.fake.stored.set({ [STORED]: 'blob:app/stored', [LATER]: 'blob:app/later' });
+      expect(source.displayHtml()).toBe(loaded);
     });
 
     it('keeps the shown html when sync stores another of its images', () => {

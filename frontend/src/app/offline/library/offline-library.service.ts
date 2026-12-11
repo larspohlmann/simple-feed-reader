@@ -33,12 +33,19 @@ export class OfflineLibrary {
 
   private readonly statsState = signal<OfflineStats>(NO_STATS);
   private readonly imageUrlsState = signal<ReadonlySet<string>>(new Set());
+  private readonly readyState = signal(false);
   readonly stats: Signal<OfflineStats> = this.statsState.asReadonly();
   readonly imageUrls: Signal<ReadonlySet<string>> = this.imageUrlsState.asReadonly();
+  /** True once the first load published what the device holds, or found no database to load. */
+  readonly ready: Signal<boolean> = this.readyState.asReadonly();
 
   private db: Promise<IDBDatabase | null> | null = null;
   private itemIds = new Set<number>();
   private imageSummaries = new Map<string, OfflineImageSummary>();
+
+  async ensureOpen(): Promise<void> {
+    await this.open();
+  }
 
   async findOwner(): Promise<number | null> {
     const record = await this.read<OwnerRecord>('meta', OWNER_KEY);
@@ -266,6 +273,7 @@ export class OfflineLibrary {
       };
       request.onerror = () => resolve(null);
     });
+    void this.db.then(() => this.readyState.set(true));
     return this.db;
   }
 

@@ -102,10 +102,11 @@ export class ArticleSource {
     return body?.status === 'ok' && body.transcript !== null && textOf(body.html) === '';
   });
 
-  /** Stored urls are read untracked: an image stored while the article is open must not re-render its body. */
-  readonly displayHtml = computed(() =>
-    deferStoredImages(this.shownHtml(), untracked(this.storedImages.urls)),
-  );
+  /** Recomputes once when the library's first load lands; later stores stay untracked, so an open body never re-renders. */
+  readonly displayHtml = computed(() => {
+    this.storedImages.ready();
+    return deferStoredImages(this.shownHtml(), untracked(this.storedImages.urls));
+  });
 
   private readonly shownHtml = computed(() => {
     const article = this.article();

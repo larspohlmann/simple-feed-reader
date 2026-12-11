@@ -7,9 +7,11 @@ export class StoredImages {
   private readonly library = inject(OfflineLibrary);
   private readonly objectUrls = new Map<string, Promise<string | null>>();
   readonly urls: Signal<ReadonlySet<string>> = this.library.imageUrls;
+  readonly ready: Signal<boolean> = this.library.ready;
 
   constructor() {
     effect(() => this.revokeLeft(this.library.imageUrls()));
+    void this.library.ensureOpen();
   }
 
   isStored(url: string): boolean {

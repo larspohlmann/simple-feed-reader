@@ -23,10 +23,13 @@ describe('StoredImages', () => {
   let created: Blob[];
   let revoked: string[];
   let storedImages: StoredImages;
+  const ready = signal(false);
+  let ensureOpen: jest.Mock<Promise<void>, []>;
 
   beforeEach(() => {
     imageUrls = signal<ReadonlySet<string>>(new Set([STORED, OTHER]));
     findImage = jest.fn((url: string) => Promise.resolve(anImage(url)));
+    ensureOpen = jest.fn(() => Promise.resolve());
     created = [];
     revoked = [];
     Object.assign(URL, {
@@ -37,9 +40,16 @@ describe('StoredImages', () => {
       revokeObjectURL: jest.fn((objectUrl: string) => revoked.push(objectUrl)),
     });
     TestBed.configureTestingModule({
-      providers: [{ provide: OfflineLibrary, useValue: { imageUrls, findImage } }],
+      providers: [
+        { provide: OfflineLibrary, useValue: { imageUrls, findImage, ready, ensureOpen } },
+      ],
     });
     storedImages = TestBed.inject(StoredImages);
+  });
+
+  it('opens the library at once, so its stored urls load on a cold start', () => {
+    expect(ensureOpen).toHaveBeenCalledTimes(1);
+    expect(storedImages.ready).toBe(ready);
   });
 
   it('knows a stored url at once and an unstored one as not stored', () => {

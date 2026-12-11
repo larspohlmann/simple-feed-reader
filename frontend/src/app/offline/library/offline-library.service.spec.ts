@@ -27,6 +27,26 @@ describe('OfflineLibrary', () => {
     library = TestBed.inject(OfflineLibrary);
   });
 
+  it('is ready once its first load lands, with the stored image urls already published', async () => {
+    await library.putImage(image('https://img.test/a.png', [1]));
+    TestBed.resetTestingModule();
+    const reopened = TestBed.inject(OfflineLibrary);
+    expect(reopened.ready()).toBe(false);
+
+    await reopened.ensureOpen();
+
+    expect(reopened.ready()).toBe(true);
+    expect(reopened.imageUrls()).toEqual(new Set(['https://img.test/a.png']));
+  });
+
+  it('is ready without IndexedDB, so nothing waits on it forever', async () => {
+    delete (globalThis as { indexedDB?: unknown }).indexedDB;
+
+    await library.ensureOpen();
+
+    expect(library.ready()).toBe(true);
+  });
+
   it('round-trips an item and lists it', async () => {
     await library.putItem(item(1));
     await library.putItem(item(2));
