@@ -75,7 +75,8 @@ function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): 
   styleUrl: './article-page.component.scss',
 })
 export class ArticlePageComponent {
-  protected readonly offline = inject(ConnectivityService).offline;
+  protected readonly connectivity = inject(ConnectivityService);
+  protected readonly offline = this.connectivity.offline;
   readonly fullscreen = input(false);
   readonly backLabel = input.required<string>();
   readonly trailing = input<readonly TrailingPart[]>([]);

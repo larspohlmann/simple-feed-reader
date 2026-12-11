@@ -48,6 +48,18 @@ describe('ReaderLoad', () => {
     expect(settled).toHaveBeenCalledWith('failed');
   });
 
+  it('names a status-0 transport error a lost connection', () => {
+    load.run(throwError(() => new HttpErrorResponse({ status: 0, url: 'https://x' })));
+    expect(load.lostConnection()).toBe(true);
+  });
+
+  it('names neither a server error nor a failure payload a lost connection', () => {
+    load.run(throwError(() => new HttpErrorResponse({ status: 502, url: 'https://x' })));
+    expect(load.lostConnection()).toBe(false);
+    load.run(of(FAILURE));
+    expect(load.lostConnection()).toBe(false);
+  });
+
   it('drops the previous load when a new one starts', () => {
     const first = new Subject<ReaderContent>();
     load.run(first);

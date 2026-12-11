@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, computed, inject, signal } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { ReaderArticle, ReaderContent, ReaderFailure } from '../../models';
@@ -25,6 +26,15 @@ export class ReaderLoad {
   readonly failure = computed(() => {
     const state = this.state();
     return state.status === 'failed' ? state.failure : null;
+  });
+  /** The request never reached the server: the device lost its connection. */
+  readonly lostConnection = computed(() => {
+    const state = this.state();
+    return (
+      state.status === 'failed' &&
+      state.error instanceof HttpErrorResponse &&
+      state.error.status === 0
+    );
   });
   /** The payload either outcome delivered; null while loading and after a transport error. */
   readonly payload = computed<ReaderContent | null>(() => this.article() ?? this.failure());

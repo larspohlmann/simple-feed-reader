@@ -21,6 +21,7 @@ export interface ArticlePageFailure {
   readonly messageKey: string;
   readonly quiet: boolean;
   readonly detail: string | null;
+  readonly lostConnection: boolean;
 }
 
 export interface ArticlePageFavicon {

@@ -91,6 +91,7 @@ export class EntryArticlePage implements ArticlePageSource {
       messageKey: `reader.fallback.${reason ?? 'transport'}`,
       quiet: reason === 'empty',
       detail: this.article.errorDetail(),
+      lostConnection: this.article.lostConnection(),
     };
   });
 

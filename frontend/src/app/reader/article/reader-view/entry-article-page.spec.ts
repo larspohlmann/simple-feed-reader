@@ -42,4 +42,46 @@ describe('EntryArticlePage', () => {
 
     expect(page().leadVersions()).toEqual([]);
   });
+
+  describe('a failure (#2830)', () => {
+    const lostConnection = signal(false);
+
+    function failingPage(): EntryArticlePage {
+      TestBed.configureTestingModule({
+        providers: [
+          EntryArticlePage,
+          {
+            provide: ArticleSource,
+            useValue: {
+              entry,
+              hero,
+              chapters: signal([]),
+              failed: signal(true),
+              failureReason: signal(null),
+              pageHoldsNoArticle: signal(false),
+              errorDetail: signal('Http failure response for https://x: 0 Unknown Error'),
+              lostConnection,
+            },
+          },
+          { provide: ReaderModeService, useValue: { mode: signal('original') } },
+          { provide: OwnInstanceLinks, useValue: {} },
+          { provide: AudioPlayerService, useValue: {} },
+          { provide: ListenLauncher, useValue: {} },
+        ],
+      });
+      return TestBed.inject(EntryArticlePage);
+    }
+
+    it('says when the article could not load for a lost connection', () => {
+      entry.set(anEntry());
+      lostConnection.set(true);
+      expect(failingPage().failure()?.lostConnection).toBe(true);
+    });
+
+    it('does not for any other transport failure', () => {
+      entry.set(anEntry());
+      lostConnection.set(false);
+      expect(failingPage().failure()?.lostConnection).toBe(false);
+    });
+  });
 });

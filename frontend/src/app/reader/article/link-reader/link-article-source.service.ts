@@ -57,7 +57,12 @@ export class LinkArticleSource implements ArticlePageSource {
   readonly canRefresh = computed(() => this.article() !== null || this.load.failed());
   readonly failure = computed<ArticlePageFailure | null>(() =>
     this.load.failed()
-      ? { messageKey: 'reader.linkFailed', quiet: false, detail: this.load.errorDetail() }
+      ? {
+          messageKey: 'reader.linkFailed',
+          quiet: false,
+          detail: this.load.errorDetail(),
+          lostConnection: this.load.lostConnection(),
+        }
       : null,
   );
   readonly socialPost = signal(false).asReadonly();

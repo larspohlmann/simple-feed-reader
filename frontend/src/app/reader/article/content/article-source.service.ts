@@ -35,6 +35,7 @@ export class ArticleSource {
   readonly loading = this.load.loading;
   readonly failed = this.load.failed;
   readonly errorDetail = this.load.errorDetail;
+  readonly lostConnection = this.load.lostConnection;
   private readonly article = this.load.article;
   readonly pageHoldsNoArticle = computed(() => {
     const failure = this.load.failure();
