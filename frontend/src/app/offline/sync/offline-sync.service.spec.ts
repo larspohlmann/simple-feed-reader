@@ -45,6 +45,14 @@ function labelOf(id: number): { id: number; name: string; color: null; icon: nul
   return { id: id * 100, name: `label ${id}`, color: null, icon: null };
 }
 
+function installLocks(request: (...args: never[]) => unknown): void {
+  Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+}
+
+function removeLocks(): void {
+  delete (navigator as { locks?: unknown }).locks;
+}
+
 describe('OfflineSync', () => {
   useFreshIndexedDatabase();
 
@@ -412,12 +420,10 @@ describe('OfflineSync', () => {
 
     beforeEach(() => {
       request.mockReset();
-      Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+      installLocks(request);
     });
 
-    afterEach(() => {
-      delete (navigator as { locks?: unknown }).locks;
-    });
+    afterEach(removeLocks);
 
     it('skips the pass while another tab holds the sync lock', async () => {
       request.mockImplementation(
@@ -517,7 +523,7 @@ describe('OfflineSync', () => {
           () => pending--,
         );
       };
-      Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+      installLocks(request);
       releaseShrink = null;
       jest
         .spyOn(TestBed.inject(ImageDownload), 'shrinkTo')
@@ -526,9 +532,7 @@ describe('OfflineSync', () => {
       for (let attempt = 0; attempt < 200 && releaseShrink === null; attempt++) await macrotask();
     });
 
-    afterEach(() => {
-      delete (navigator as { locks?: unknown }).locks;
-    });
+    afterEach(removeLocks);
 
     async function finishShrink(): Promise<void> {
       releaseShrink?.();
