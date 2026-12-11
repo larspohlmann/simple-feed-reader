@@ -345,13 +345,6 @@ jobs:
         shell: bash
         run: scripts/assert-playwright-ran.sh "${RUNNER_TEMP}/playwright-report.json" 2>&1 | tee "${RUNNER_TEMP}/playwright-guard.log"
 
-      # The HTML report and the raw logs are what makes a red run actionable a
-      # week later. Kept only on failure; a green run has nothing to look at.
-      #
-      # frontend/test-results/ is not the HTML reporter's directory -- it is
-      # where Playwright writes its per-test failure attachments (notably
-      # error-context.md, an accessibility-tree snapshot of the page at the
-      # moment of failure) regardless of which reporter is active. This run's
       # A red Playwright run needs the backend's side too: in #2815 four specs
       # failed on requests that crawled for minutes, and nothing showed why.
       # Into files, not the job log, so the upload below keeps them.
@@ -361,6 +354,13 @@ jobs:
           docker compose exec -T php sh -c 'cat var/log/dev-*.log' > "${RUNNER_TEMP}/backend-dev.log" 2>&1 || true
           docker compose logs --no-color --timestamps php nginx > "${RUNNER_TEMP}/backend-containers.log" 2>&1 || true
 
+      # The HTML report and the raw logs are what makes a red run actionable a
+      # week later. Kept only on failure; a green run has nothing to look at.
+      #
+      # frontend/test-results/ is not the HTML reporter's directory -- it is
+      # where Playwright writes its per-test failure attachments (notably
+      # error-context.md, an accessibility-tree snapshot of the page at the
+      # moment of failure) regardless of which reporter is active. This run's
       # --reporter=list,json never produces frontend/playwright-report/, so
       # without this line a red run had nothing but the pass/fail text to go
       # on -- no evidence of what the page actually looked like.
