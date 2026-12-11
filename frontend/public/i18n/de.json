@@ -215,6 +215,8 @@
       "intro": "Lies deine gemerkten Artikel ohne Verbindung.",
       "images": "Bilder herunterladen",
       "imagesHint": "Schalte das ein, solange du eine günstige Verbindung hast. Wenn du es ausschaltest, bleiben die bereits gespeicherten Bilder erhalten. Wird auf diesem Gerät gespeichert.",
+      "compress": "Bilder komprimieren",
+      "compressHint": "Speichert kleine Kopien in geringerer Qualität für das Offline-Lesen. Online siehst du die Originale. Bereits gespeicherte Bilder bleiben, wie sie sind.",
       "deviceTitle": "Auf diesem Gerät",
       "articlesOne": "Artikel",
       "articlesOther": "Artikel",

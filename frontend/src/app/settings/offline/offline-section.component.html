@@ -48,6 +48,21 @@
     </app-settings-row>
 
     <app-settings-row
+      [title]="'settings.offline.compress' | transloco"
+      [description]="'settings.offline.compressHint' | transloco"
+      labelFor="offline-compress-toggle"
+    >
+      <app-toggle
+        inputId="offline-compress-toggle"
+        [checked]="settings.compressImages()"
+        [disabled]="storingUnused()"
+        [describedBy]="storingUnusedNote()"
+        [label]="'settings.offline.compress' | transloco"
+        (toggled)="settings.setCompressImages($event)"
+      />
+    </app-settings-row>
+
+    <app-settings-row
       [title]="'settings.offline.imageCap' | transloco"
       [description]="'settings.offline.imageCapHint' | transloco"
       [stackable]="true"

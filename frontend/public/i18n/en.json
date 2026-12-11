@@ -215,6 +215,8 @@
       "intro": "Read your Kept articles without a connection.",
       "images": "Download images",
       "imagesHint": "Turn on while on a cheap connection. Turning it off keeps the images already saved. Saved on this device.",
+      "compress": "Compress images",
+      "compressHint": "Saves small, lower-quality copies for offline reading. Online you see the originals. Images already saved stay as they are.",
       "deviceTitle": "On this device",
       "articlesOne": "article",
       "articlesOther": "articles",

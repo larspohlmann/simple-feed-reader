@@ -38,7 +38,10 @@ describe('OfflineSectionComponent', () => {
   const mode = signal<OfflineMode>('automatic');
   const imageCap = signal<ImageCapChoice>('100');
   const offlineAfter = signal<OfflineAfterChoice>('60');
+  const compressImages = signal(true);
   const offlineSettings = {
+    compressImages,
+    setCompressImages: jest.fn((next: boolean) => compressImages.set(next)),
     mode,
     imageCap,
     imageCapBytes: computed(() => Number(imageCap()) * MEGABYTE),
@@ -557,6 +560,41 @@ describe('OfflineSectionComponent', () => {
     element.querySelector<HTMLInputElement>('#offline-images-toggle')!.click();
     expect(setEnabled).toHaveBeenCalledWith(false);
     expect(requestPass).not.toHaveBeenCalled();
+  });
+
+  describe('compress images', () => {
+    function compressToggle(element: HTMLElement): HTMLInputElement {
+      return element.querySelector<HTMLInputElement>('#offline-compress-toggle')!;
+    }
+
+    beforeEach(() => compressImages.set(true));
+
+    it('shows the compress toggle on by default', () => {
+      const element = mount().nativeElement as HTMLElement;
+      expect(compressToggle(element).checked).toBe(true);
+      expect(element.textContent).toContain('Compress images');
+    });
+
+    it('switches compression off and on', () => {
+      const element = mount().nativeElement as HTMLElement;
+      compressToggle(element).click();
+      expect(offlineSettings.setCompressImages).toHaveBeenLastCalledWith(false);
+      compressToggle(element).click();
+      expect(offlineSettings.setCompressImages).toHaveBeenLastCalledWith(true);
+    });
+
+    it('greys the toggle out in Off mode', () => {
+      mode.set('off');
+      const element = mount().nativeElement as HTMLElement;
+      expect(compressToggle(element).disabled).toBe(true);
+      expect(compressToggle(element).getAttribute('aria-describedby')).toBe('offline-unused');
+    });
+
+    it('sits right after the images row', () => {
+      const element = mount().nativeElement as HTMLElement;
+      const images = imagesToggle(element).closest('app-settings-row')!;
+      expect(images.nextElementSibling).toBe(compressToggle(element).closest('app-settings-row'));
+    });
   });
 
   it('asks before deleting and then wipes and requests a pass', async () => {
