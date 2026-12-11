@@ -37,3 +37,7 @@ export interface OfflineStats {
   itemsWithImages: number;
   imageBytes: number;
 }
+
+export function isCurrentArticle(article: OfflineArticle, readerVersion: string | null): boolean {
+  return readerVersion === null || article.readerVersion === readerVersion;
+}

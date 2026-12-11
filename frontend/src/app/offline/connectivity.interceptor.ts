@@ -7,7 +7,7 @@ import { ConnectivityService, STALL_AFTER_MS } from './connectivity.service';
 export const connectivityInterceptor: HttpInterceptorFn = (request, next) => {
   const connectivity = inject(ConnectivityService);
   const base = inject(API_BASE_URL);
-  const isApi = request.url.startsWith(base ? base : '/') || request.url.startsWith('/api');
+  const isApi = request.url.startsWith(base || '/') || request.url.startsWith('/api');
   if (!isApi) {
     return next(request);
   }

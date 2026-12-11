@@ -63,20 +63,24 @@ export class ConnectivityService {
   }
 
   private clearTimers(): void {
-    if (this.offlineTimer !== null) {
-      clearTimeout(this.offlineTimer);
-      this.offlineTimer = null;
-    }
-    if (this.probeTimer !== null) {
-      clearTimeout(this.probeTimer);
-      this.probeTimer = null;
-    }
+    this.clearOfflineTimer();
+    this.clearProbeTimer();
+  }
+
+  private clearOfflineTimer(): void {
+    if (this.offlineTimer === null) return;
+    clearTimeout(this.offlineTimer);
+    this.offlineTimer = null;
+  }
+
+  private clearProbeTimer(): void {
+    if (this.probeTimer === null) return;
+    clearTimeout(this.probeTimer);
+    this.probeTimer = null;
   }
 
   private scheduleProbe(): void {
-    if (this.probeTimer !== null) {
-      clearTimeout(this.probeTimer);
-    }
+    this.clearProbeTimer();
     const delay = this.offlineState() ? PROBE_WHILE_OFFLINE_MS : PROBE_EVERY_MS;
     this.probeTimer = setTimeout(() => this.probeNow(), delay);
   }
@@ -85,10 +89,7 @@ export class ConnectivityService {
     if (this.probeInFlight) {
       return;
     }
-    if (this.probeTimer !== null) {
-      clearTimeout(this.probeTimer);
-      this.probeTimer = null;
-    }
+    this.clearProbeTimer();
     this.probeInFlight = true;
     this.backend
       .handle(new HttpRequest('GET', this.probeUrl))

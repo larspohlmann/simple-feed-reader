@@ -9,12 +9,12 @@ export class StoredImages {
   readonly ready: Signal<boolean> = this.library.ready;
 
   constructor() {
-    effect(() => this.revokeLeft(this.library.imageUrls()));
+    effect(() => this.revokeLeft(this.urls()));
     void this.library.ensureOpen();
   }
 
   isStored(url: string): boolean {
-    return this.library.imageUrls().has(url);
+    return this.urls().has(url);
   }
 
   findObjectUrl(url: string): Promise<string | null> {

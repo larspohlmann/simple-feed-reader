@@ -33,7 +33,6 @@ export interface StateActOutcome extends ActOutcome {
   readonly onDeleted?: () => void;
 }
 
-/** A keep or unkeep the server saved. */
 export interface KeptChange {
   entryId: number;
   isKept: boolean;
@@ -159,7 +158,6 @@ export class EntryRowCache {
     return this.changeLabel({ entryId, label, attached: false }, request$);
   }
 
-  /** Whether a change to any of `fields` of the entry is still on the wire. */
   isOnTheWire(entryId: number, ...fields: (keyof RowPatch)[]): boolean {
     return this.inFlight.onTheWire(entryId, ...fields);
   }
@@ -169,7 +167,6 @@ export class EntryRowCache {
     return collectIdsWithCopies(this.records, [entryId]);
   }
 
-  /** `patch` over `entry` and its copies. */
   patchCopies(entry: EntryDto, patch: (row: EntryDto) => EntryDto): void {
     this.patch(collectCopyIds(this.records, entry), patch);
   }

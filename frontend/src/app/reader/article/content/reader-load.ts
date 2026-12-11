@@ -27,7 +27,6 @@ export class ReaderLoad {
     const state = this.state();
     return state.status === 'failed' ? state.failure : null;
   });
-  /** The request never reached the server: the device lost its connection. */
   readonly lostConnection = computed(() => {
     const state = this.state();
     return (

@@ -8,7 +8,7 @@ import { entrySortTime } from '../entry-sort-time';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { AccountIdentity } from '../../core/auth/account-identity';
 import { ConnectivityService } from '../connectivity.service';
-import { OfflineArticle } from '../library/offline-records';
+import { OfflineArticle, isCurrentArticle } from '../library/offline-records';
 
 @Injectable({ providedIn: 'root' })
 export class OfflineReading {
@@ -30,20 +30,25 @@ export class OfflineReading {
     return { items: entries, nextCursor: null };
   }
 
-  async findArticle(entryId: number): Promise<ReaderArticle | null> {
-    if (!(await this.isReadable(entryId))) return null;
-    const stored = await this.library.findArticle(entryId);
-    return stored && this.isServable(stored) ? stored.content : null;
+  findArticle(entryId: number): Promise<ReaderArticle | null> {
+    return this.whenReadable(entryId, async () => {
+      const stored = await this.library.findArticle(entryId);
+      return stored && this.isServable(stored) ? stored.content : null;
+    });
   }
 
-  async findBody(entryId: number): Promise<BodyOfDetail | null> {
-    if (!(await this.isReadable(entryId))) return null;
-    return (await this.library.findBody(entryId))?.detail ?? null;
+  findBody(entryId: number): Promise<BodyOfDetail | null> {
+    return this.whenReadable(
+      entryId,
+      async () => (await this.library.findBody(entryId))?.detail ?? null,
+    );
   }
 
-  async findEntry(entryId: number): Promise<EntryDto | null> {
-    if (!(await this.isReadable(entryId))) return null;
-    return (await this.library.findItem(entryId))?.entry ?? null;
+  findEntry(entryId: number): Promise<EntryDto | null> {
+    return this.whenReadable(
+      entryId,
+      async () => (await this.library.findItem(entryId))?.entry ?? null,
+    );
   }
 
   /** A reload replaces the stored copy, so the next open shows what the reload showed. */
@@ -54,6 +59,10 @@ export class OfflineReading {
       content,
       readerVersion: this.readerVersion.current(),
     });
+  }
+
+  private async whenReadable<T>(entryId: number, read: () => Promise<T | null>): Promise<T | null> {
+    return (await this.isReadable(entryId)) ? read() : null;
   }
 
   private async isReadable(entryId: number): Promise<boolean> {
@@ -68,8 +77,9 @@ export class OfflineReading {
 
   /** A stale copy still beats nothing while the server cannot re-extract it. */
   private isServable(stored: OfflineArticle): boolean {
-    const current = this.readerVersion.current();
-    return this.connectivity.unreachable() || current === null || stored.readerVersion === current;
+    return (
+      this.connectivity.unreachable() || isCurrentArticle(stored, this.readerVersion.current())
+    );
   }
 }
 

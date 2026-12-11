@@ -14,7 +14,7 @@ import { ConnectivityService } from '../connectivity.service';
 import { ImageDownload } from '../images/image-download.service';
 import { OfflineImagesSetting } from '../images/offline-images-setting.service';
 import { OfflineLibrary } from '../library/offline-library.service';
-import { OfflineArticle } from '../library/offline-records';
+import { OfflineArticle, isCurrentArticle } from '../library/offline-records';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from './paced-queue';
 
 const SYNC_LOCK = 'sfr-offline-sync';
@@ -245,16 +245,11 @@ export class OfflineSync {
 
   /** Until the reader version changes or the app reloads, a failed extraction would only fail again. */
   private isKnownUnextractable(entryId: number): boolean {
-    return (
-      this.unextractableUnder.has(entryId) &&
-      this.unextractableUnder.get(entryId) === this.readerVersion.current()
-    );
+    return this.unextractableUnder.get(entryId) === this.readerVersion.current();
   }
 
   private isCurrent(article: OfflineArticle | null): boolean {
-    if (article === null) return false;
-    const current = this.readerVersion.current();
-    return current === null || article.readerVersion === current;
+    return article !== null && isCurrentArticle(article, this.readerVersion.current());
   }
 
   /** The server went out of reach or another account signed in: the rest of the pass is wasted work. */

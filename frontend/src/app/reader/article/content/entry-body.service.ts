@@ -108,7 +108,6 @@ export class EntryBodyService {
     else this.fetch(id, state);
   }
 
-  /** The body stored for offline reading, else `otherwise`. */
   private serveStored(
     id: number,
     state: WritableSignal<EntryBodyState>,
