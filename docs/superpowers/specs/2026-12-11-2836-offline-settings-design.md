@@ -15,7 +15,11 @@ a sync action, and a text that says how it works and what it needs.
   - **Automatic:** today's behaviour, unchanged.
   - **On:** the app goes offline at once and stays there: no automatic health probes, no sync, the
     Offline pill and the greyed-out UI stay until you leave offline mode through the pill (below) or
-    change the setting.
+    change the setting. Switching to On from the settings page leaves you there; the settings bar's
+    back link is a plain router link (not `appNeedsServer`) and the reader route's `authGuard` does
+    not wait for the server, so it takes you to the reader's offline view as it does today when the
+    connection drops while in Settings. A Playwright smoke pins this path: set On in Settings ›
+    Offline, go back, the Kept list shows from stored copies with the pill up.
   - **Off:** the app never switches to offline. A dropped connection shows the normal error states;
     the "Switch to offline mode" links (list frame, article page) are hidden; no sync runs. Stored
     copies are kept and "Delete offline copies" stays.
