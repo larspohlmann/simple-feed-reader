@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { AccountIdentity } from '../auth/account-identity';
 
 export function userDeviceKey(userId: number, name: string): string {
@@ -20,6 +20,12 @@ export function writeDeviceValue(key: string, value: string | null): void {
 export class UserDeviceStorage {
   private readonly identity = inject(AccountIdentity);
   private readonly revision = signal(0);
+
+  constructor() {
+    const followOtherTabs = (): void => this.revision.update((count) => count + 1);
+    window.addEventListener('storage', followOtherTabs);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', followOtherTabs));
+  }
 
   read(name: string): string | null {
     this.revision();

@@ -1,0 +1,46 @@
+import { WritableSignal, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { OfflineSettings } from './offline-settings.service';
+import { provideAccountIdentity } from '../../testing/account-identity-testing';
+
+describe('OfflineSettings', () => {
+  let userId: WritableSignal<number | null>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    userId = signal<number | null>(1);
+    TestBed.configureTestingModule({ providers: [provideAccountIdentity(userId)] });
+  });
+
+  it('defaults to automatic, 300 MB, one minute', () => {
+    const settings = TestBed.inject(OfflineSettings);
+    expect(settings.mode()).toBe('automatic');
+    expect(settings.imageCap()).toBe('300');
+    expect(settings.imageCapBytes()).toBe(300 * 1024 * 1024);
+    expect(settings.offlineAfter()).toBe('60');
+    expect(settings.offlineAfterMs()).toBe(60_000);
+  });
+
+  it('reads defaults for unknown values', () => {
+    localStorage.setItem('sfr.user.1.offlineImageCap', 'lots');
+    localStorage.setItem('sfr.user.1.offlineMode', 'sometimes');
+    localStorage.setItem('sfr.user.1.offlineAfter', 'soon');
+    const settings = TestBed.inject(OfflineSettings);
+    expect(settings.mode()).toBe('automatic');
+    expect(settings.imageCap()).toBe('300');
+    expect(settings.offlineAfter()).toBe('60');
+  });
+
+  it('writes and reads back each setting', () => {
+    const settings = TestBed.inject(OfflineSettings);
+    settings.setMode('on');
+    settings.setImageCap('1000');
+    settings.setOfflineAfter('15');
+    expect(settings.mode()).toBe('on');
+    expect(settings.imageCap()).toBe('1000');
+    expect(settings.imageCapBytes()).toBe(1000 * 1024 * 1024);
+    expect(settings.offlineAfter()).toBe('15');
+    expect(settings.offlineAfterMs()).toBe(15_000);
+    expect(localStorage.getItem('sfr.user.1.offlineMode')).toBe('on');
+  });
+});
