@@ -37,6 +37,7 @@ export class OfflineSync {
   private started = false;
   private passRequested = false;
   private persistenceAsked = false;
+  private reloadQueued = false;
   private passOwner: number | null = null;
   private unkeptDuringPass = new Set<number>();
   private readonly unextractableUnder = new Map<number, string | null>();
@@ -107,7 +108,18 @@ export class OfflineSync {
   private async whileNoOtherTabSyncs(work: () => Promise<void>): Promise<void> {
     const locks = navigator.locks as LockManager | undefined;
     if (!locks) return work();
-    await locks.request(SYNC_LOCK, { ifAvailable: true }, (lock) => (lock ? work() : undefined));
+    await locks.request(SYNC_LOCK, { ifAvailable: true }, (lock) =>
+      lock ? work() : this.reloadAfterOtherTab(locks),
+    );
+  }
+
+  /** The other tab's pass writes the shared store, but only this tab's own writes reach its indexes. */
+  private reloadAfterOtherTab(locks: LockManager): void {
+    if (this.reloadQueued) return;
+    this.reloadQueued = true;
+    void locks
+      .request(SYNC_LOCK, () => this.library.reload())
+      .finally(() => (this.reloadQueued = false));
   }
 
   private async runRequestedPasses(): Promise<void> {

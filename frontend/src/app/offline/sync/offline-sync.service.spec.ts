@@ -383,8 +383,8 @@ describe('OfflineSync', () => {
 
     it('skips the pass while another tab holds the sync lock', async () => {
       request.mockImplementation(
-        (_name: string, _options: LockOptions, callback: LockGrantedCallback<unknown>) =>
-          Promise.resolve(callback(null)),
+        (_name: string, options: LockOptions, callback?: LockGrantedCallback<unknown>) =>
+          callback ? Promise.resolve(callback(null)) : new Promise(() => undefined),
       );
 
       sync.requestPass();
@@ -396,6 +396,31 @@ describe('OfflineSync', () => {
         expect.any(Function),
       );
       expect(requested).toEqual([]);
+    });
+
+    it('after skipping, reloads the library once the other tab lets the lock go, queuing one reload at a time', async () => {
+      const reload = jest.spyOn(library, 'reload').mockResolvedValue();
+      const waiting: LockGrantedCallback<unknown>[] = [];
+      request.mockImplementation(
+        (
+          _name: string,
+          ...rest: [LockOptions, LockGrantedCallback<unknown>] | [LockGrantedCallback<unknown>]
+        ) => {
+          if (rest.length === 2) return Promise.resolve(rest[1](null));
+          waiting.push(rest[0]);
+          return new Promise(() => undefined);
+        },
+      );
+
+      sync.requestPass();
+      await settle();
+      sync.requestPass();
+      await settle();
+
+      expect(waiting).toHaveLength(1);
+      expect(reload).not.toHaveBeenCalled();
+      await waiting[0]({ name: 'sfr-offline-sync', mode: 'exclusive' } as Lock);
+      expect(reload).toHaveBeenCalledTimes(1);
     });
 
     it('runs the pass while it holds the sync lock', async () => {
