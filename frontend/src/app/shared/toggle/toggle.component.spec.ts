@@ -45,4 +45,13 @@ describe('ToggleComponent', () => {
 
     expect(input().id).toBe('scrape-fallback-toggle');
   });
+
+  it('points assistive technology at the text that says why it is disabled', () => {
+    expect(input().hasAttribute('aria-describedby')).toBe(false);
+
+    fixture.componentRef.setInput('describedBy', 'images-unused');
+    fixture.detectChanges();
+
+    expect(input().getAttribute('aria-describedby')).toBe('images-unused');
+  });
 });

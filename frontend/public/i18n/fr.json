@@ -212,7 +212,7 @@
     },
     "offline": {
       "title": "Lecture hors ligne",
-      "intro": "Les articles conservés sont enregistrés sur cet appareil pour que vous puissiez les lire sans connexion.",
+      "intro": "Lisez vos articles conservés sans connexion.",
       "images": "Télécharger les images",
       "imagesHint": "Activez cette option lorsque vous disposez d'une connexion bon marché. La désactiver conserve les images déjà enregistrées. Enregistré sur cet appareil.",
       "statusOne": "{{items}} article · {{withImages}} avec images · {{used}} sur {{cap}}",
@@ -221,7 +221,41 @@
       "downloadingOther": "Téléchargement de {{count}} images…",
       "delete": "Supprimer les copies hors ligne",
       "deleteTitle": "Supprimer les copies hors ligne ?",
-      "deleteMessage": "Cela supprime le texte et les images enregistrés de cet appareil. Le texte est de nouveau enregistré à la prochaine synchronisation."
+      "deleteMessage": "Cela supprime le texte et les images enregistrés de cet appareil. Le texte est de nouveau enregistré à la prochaine synchronisation.",
+      "modeLabel": "Mode hors ligne",
+      "mode": {
+        "automatic": "Automatique",
+        "on": "Activé",
+        "off": "Désactivé"
+      },
+      "explainIntro": "Vos articles conservés sont enregistrés sur cet appareil pour que vous puissiez les lire sans connexion. Les images le sont aussi lorsque « Télécharger les images » est activé.",
+      "explainAutomatic": "Automatique : quand le serveur ne répond plus pendant la durée réglée sous « Hors ligne après », l'app passe en mode hors ligne et affiche vos articles enregistrés. Elle continue de vérifier le serveur toutes les quelques secondes et revient d'elle-même dès qu'il répond. Une durée plus courte bascule plus vite quand la connexion est coupée, mais peut aussi se déclencher lors d'une brève coupure ; une durée plus longue absorbe les coupures, mais vous fait attendre. « Passer en mode hors ligne » évite l'attente.",
+      "explainOn": "Activé : l'app reste en mode hors ligne et ne synchronise pas, jusqu'à ce que vous touchiez le libellé Hors ligne pour vous reconnecter ou choisissiez un autre mode.",
+      "explainOff": "Désactivé : l'app ne passe jamais en mode hors ligne et n'enregistre rien de nouveau. Ce qui est déjà enregistré reste jusqu'à ce que vous le supprimiez.",
+      "explainSecure": "La lecture hors ligne nécessite une connexion sécurisée (HTTPS). En simple http — comme dans beaucoup d'installations Tailscale — cet appareil ne peut pas ouvrir l'app sans connexion.",
+      "explainTailscale": "Tailscale peut fournir le HTTPS à votre tailnet :",
+      "tailscaleLink": "Activer HTTPS dans Tailscale",
+      "explainHomeScreen": "Sur iPhone et iPad, ajoutez l'app à l'écran d'accueil : sinon Safari risque de supprimer les articles enregistrés au bout de quelques semaines.",
+      "insecureWarning": "Cette connexion n'est pas sécurisée : la lecture hors ligne ne fonctionnera pas sur cet appareil.",
+      "imageCap": "Taille du cache d'images",
+      "imageCapHint": "La réduire supprime aussitôt les images des articles les plus anciens. Le texte n'est jamais supprimé.",
+      "imageCapOption": {
+        "100": "100 Mo",
+        "300": "300 Mo",
+        "1000": "1 Go"
+      },
+      "offlineAfter": "Hors ligne après",
+      "offlineAfterHint": "Uniquement en Automatique : combien de temps le serveur peut rester sans répondre avant que l'app passe en mode hors ligne.",
+      "offlineAfterOption": {
+        "15": "15 s",
+        "60": "1 min",
+        "300": "5 min"
+      },
+      "disabledInMode": "Non utilisé dans ce mode.",
+      "lastSync": "Dernière synchronisation : {{when}}",
+      "neverSynced": "Pas encore synchronisé",
+      "quota": "Le navigateur autorise ce site à utiliser jusqu'à {{quota}}.",
+      "syncNow": "Synchroniser"
     },
     "mutedTerms": {
       "title": "Termes masqués",

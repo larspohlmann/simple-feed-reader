@@ -1,0 +1,14 @@
+<p>{{ 'settings.offline.explainIntro' | transloco }}</p>
+<p>{{ 'settings.offline.explainAutomatic' | transloco }}</p>
+<p>{{ 'settings.offline.explainOn' | transloco }}</p>
+<p>{{ 'settings.offline.explainOff' | transloco }}</p>
+<p>
+  {{ 'settings.offline.explainSecure' | transloco }}
+  {{ 'settings.offline.explainTailscale' | transloco }}
+  <a [href]="tailscaleGuide" target="_blank" rel="noopener">{{
+    'settings.offline.tailscaleLink' | transloco
+  }}</a>
+</p>
+@if (showsHomeScreenHint) {
+  <p class="home-screen">{{ 'settings.offline.explainHomeScreen' | transloco }}</p>
+}

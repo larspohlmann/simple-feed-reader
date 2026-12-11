@@ -212,7 +212,7 @@
     },
     "offline": {
       "title": "Offline reading",
-      "intro": "Kept articles are saved on this device so you can read them without a connection.",
+      "intro": "Read your Kept articles without a connection.",
       "images": "Download images",
       "imagesHint": "Turn on while on a cheap connection. Turning it off keeps the images already saved. Saved on this device.",
       "statusOne": "{{items}} article · {{withImages}} with images · {{used}} of {{cap}}",
@@ -221,7 +221,41 @@
       "downloadingOther": "Downloading {{count}} images…",
       "delete": "Delete offline copies",
       "deleteTitle": "Delete offline copies?",
-      "deleteMessage": "This removes the saved text and images from this device. Text is saved again on the next sync."
+      "deleteMessage": "This removes the saved text and images from this device. Text is saved again on the next sync.",
+      "modeLabel": "Offline mode",
+      "mode": {
+        "automatic": "Automatic",
+        "on": "On",
+        "off": "Off"
+      },
+      "explainIntro": "Your Kept articles are saved on this device so you can read them without a connection. Images are saved too when Download images is on.",
+      "explainAutomatic": "Automatic: when the server stops answering for the time set under Offline after, the app switches to offline mode and shows your saved articles. It keeps checking the server every few seconds and switches back on its own once it answers. A shorter time switches sooner on a dead connection but may also kick in during a brief dropout; a longer one rides out dropouts but keeps you waiting. Switch to offline mode skips the wait.",
+      "explainOn": "On: the app stays in offline mode and does not sync until you tap the Offline label to go online or pick another mode.",
+      "explainOff": "Off: the app never switches to offline mode and saves nothing new. What is already saved stays until you delete it.",
+      "explainSecure": "Offline reading needs a secure connection (HTTPS). Over plain http — as with many Tailscale setups — this device can't open the app without a connection.",
+      "explainTailscale": "Tailscale can give your tailnet HTTPS:",
+      "tailscaleLink": "Enabling HTTPS in Tailscale",
+      "explainHomeScreen": "On iPhone and iPad, add the app to your home screen: otherwise Safari may delete the saved articles after a few weeks.",
+      "insecureWarning": "This connection isn't secure, so offline reading won't work on this device.",
+      "imageCap": "Image cache size",
+      "imageCapHint": "Lowering it removes the oldest articles' images at once. Text is never removed.",
+      "imageCapOption": {
+        "100": "100 MB",
+        "300": "300 MB",
+        "1000": "1 GB"
+      },
+      "offlineAfter": "Offline after",
+      "offlineAfterHint": "Only for Automatic: how long the server may not answer before the app switches to offline mode.",
+      "offlineAfterOption": {
+        "15": "15 s",
+        "60": "1 min",
+        "300": "5 min"
+      },
+      "disabledInMode": "Not used in this mode.",
+      "lastSync": "Last sync: {{when}}",
+      "neverSynced": "Not synced yet",
+      "quota": "The browser allows this site up to {{quota}}.",
+      "syncNow": "Sync now"
     },
     "mutedTerms": {
       "title": "Muted terms",

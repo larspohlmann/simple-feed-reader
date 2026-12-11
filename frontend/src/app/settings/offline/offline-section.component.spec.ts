@@ -1,11 +1,17 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { OfflineStats } from '../../offline/library/offline-records';
-import { OfflineSettings } from '../../offline/offline-settings.service';
+import {
+  ImageCapChoice,
+  OfflineAfterChoice,
+  OfflineMode,
+  OfflineSettings,
+} from '../../offline/offline-settings.service';
+import { ConnectivityService } from '../../offline/connectivity.service';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { SETTINGS_SECTIONS } from '../settings-sections';
@@ -24,6 +30,22 @@ describe('OfflineSectionComponent', () => {
   const setEnabled = jest.fn();
   const wipe = jest.fn(() => Promise.resolve());
   const requestPass = jest.fn();
+  const shrinkImagesTo = jest.fn(() => Promise.resolve());
+  const running = signal(false);
+  const lastSyncAt = signal<number | null>(null);
+  const unreachable = signal(false);
+  const mode = signal<OfflineMode>('automatic');
+  const imageCap = signal<ImageCapChoice>('300');
+  const offlineAfter = signal<OfflineAfterChoice>('60');
+  const offlineSettings = {
+    mode,
+    imageCap,
+    imageCapBytes: computed(() => Number(imageCap()) * MEGABYTE),
+    offlineAfter,
+    setMode: jest.fn((next: OfflineMode) => mode.set(next)),
+    setImageCap: jest.fn((next: ImageCapChoice) => imageCap.set(next)),
+    setOfflineAfter: jest.fn((next: OfflineAfterChoice) => offlineAfter.set(next)),
+  };
   let confirmThen: jest.Mock;
 
   function mount() {
@@ -34,8 +56,12 @@ describe('OfflineSectionComponent', () => {
       providers: [
         { provide: OfflineImagesSetting, useValue: { enabled, setEnabled } },
         { provide: OfflineLibrary, useValue: { stats, wipe } },
-        { provide: OfflineSync, useValue: { requestPass } },
-        { provide: OfflineSettings, useValue: { imageCapBytes: signal(300 * MEGABYTE) } },
+        {
+          provide: OfflineSync,
+          useValue: { requestPass, shrinkImagesTo, running, lastSyncAt },
+        },
+        { provide: OfflineSettings, useValue: offlineSettings },
+        { provide: ConnectivityService, useValue: { unreachable } },
         { provide: ImageDownload, useValue: { pendingImages } },
         { provide: ConfirmService, useValue: { confirmThen } },
       ],
@@ -50,6 +76,200 @@ describe('OfflineSectionComponent', () => {
     stats.set({ items: 12, itemsWithImages: 5, imageBytes: 3.26 * MEGABYTE });
     enabled.set(false);
     pendingImages.set(0);
+    running.set(false);
+    lastSyncAt.set(null);
+    unreachable.set(false);
+    mode.set('automatic');
+    imageCap.set('300');
+    offlineAfter.set('60');
+    setSecureContext(true);
+  });
+
+  function setSecureContext(secure: boolean): void {
+    Object.defineProperty(window, 'isSecureContext', { value: secure, configurable: true });
+  }
+
+  function option(element: HTMLElement, group: string, label: string): HTMLButtonElement {
+    const buttons = element.querySelectorAll<HTMLButtonElement>(`.${group} button`);
+    const match = Array.from(buttons).find((button) => button.textContent?.trim() === label);
+    if (!match) throw new Error(`No option ${label} in ${group}`);
+    return match;
+  }
+
+  function syncNow(element: HTMLElement): HTMLButtonElement {
+    return element.querySelector<HTMLButtonElement>('.sync-now button')!;
+  }
+
+  function imagesToggle(element: HTMLElement): HTMLInputElement {
+    return element.querySelector<HTMLInputElement>('#offline-images-toggle')!;
+  }
+
+  it('marks the section experimental', () => {
+    const element = mount().nativeElement as HTMLElement;
+    const badge = element.querySelector('.g-title-line [data-testid="offline-experimental"]');
+    expect(badge?.textContent?.trim()).toBe('Experimental');
+  });
+
+  it('switches the mode', () => {
+    const fixture = mount();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(option(element, 'mode-choice', 'Automatic').getAttribute('aria-pressed')).toBe('true');
+
+    option(element, 'mode-choice', 'On').click();
+    fixture.detectChanges();
+
+    expect(offlineSettings.setMode).toHaveBeenCalledWith('on');
+    expect(option(element, 'mode-choice', 'On').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('enables every control in automatic', () => {
+    const element = mount().nativeElement as HTMLElement;
+    expect(imagesToggle(element).disabled).toBe(false);
+    expect(option(element, 'cap-choice', '100 MB').disabled).toBe(false);
+    expect(option(element, 'after-choice', '15 s').disabled).toBe(false);
+    expect(syncNow(element).disabled).toBe(false);
+    expect(element.querySelector('[id^="offline-"][id$="-unused"]')).toBeNull();
+  });
+
+  it('disables images, cache size and threshold in off', () => {
+    mode.set('off');
+    const element = mount().nativeElement as HTMLElement;
+    expect(imagesToggle(element).disabled).toBe(true);
+    expect(imagesToggle(element).getAttribute('aria-describedby')).toBe('offline-images-unused');
+    expect(option(element, 'cap-choice', '100 MB').disabled).toBe(true);
+    expect(option(element, 'cap-choice', '1 GB').disabled).toBe(true);
+    expect(option(element, 'after-choice', '5 min').disabled).toBe(true);
+    expect(syncNow(element).disabled).toBe(true);
+    expect(element.querySelector('#offline-cap-unused')?.textContent?.trim()).toBe(
+      'Not used in this mode.',
+    );
+    expect(
+      element.querySelector('.cap-choice [role="group"]')?.getAttribute('aria-describedby'),
+    ).toBe('offline-cap-unused');
+    expect(element.querySelector<HTMLButtonElement>('.delete button')!.disabled).toBe(false);
+  });
+
+  it('disables only the threshold and sync now in on', () => {
+    mode.set('on');
+    const element = mount().nativeElement as HTMLElement;
+    expect(imagesToggle(element).disabled).toBe(false);
+    expect(option(element, 'cap-choice', '100 MB').disabled).toBe(false);
+    expect(option(element, 'after-choice', '15 s').disabled).toBe(true);
+    expect(
+      element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
+    ).toBe('offline-after-unused');
+    expect(syncNow(element).disabled).toBe(true);
+    expect(syncNow(element).getAttribute('aria-describedby')).toBe('offline-sync-unused');
+  });
+
+  it('sets the threshold', () => {
+    const element = mount().nativeElement as HTMLElement;
+    option(element, 'after-choice', '15 s').click();
+    expect(offlineSettings.setOfflineAfter).toHaveBeenCalledWith('15');
+  });
+
+  it('shrinks images when a smaller cap is picked', () => {
+    const element = mount().nativeElement as HTMLElement;
+    option(element, 'cap-choice', '100 MB').click();
+    expect(offlineSettings.setImageCap).toHaveBeenCalledWith('100');
+    expect(shrinkImagesTo).toHaveBeenCalledWith(100 * MEGABYTE);
+  });
+
+  it('does not shrink images when a larger cap is picked', () => {
+    const element = mount().nativeElement as HTMLElement;
+    option(element, 'cap-choice', '1 GB').click();
+    expect(offlineSettings.setImageCap).toHaveBeenCalledWith('1000');
+    expect(shrinkImagesTo).not.toHaveBeenCalled();
+  });
+
+  it('sync now requests a pass and is disabled while one runs', () => {
+    const fixture = mount();
+    const element = fixture.nativeElement as HTMLElement;
+    syncNow(element).click();
+    expect(requestPass).toHaveBeenCalledTimes(1);
+
+    running.set(true);
+    fixture.detectChanges();
+    expect(syncNow(element).disabled).toBe(true);
+  });
+
+  it('disables sync now while the server is unreachable', () => {
+    unreachable.set(true);
+    const element = mount().nativeElement as HTMLElement;
+    expect(syncNow(element).disabled).toBe(true);
+  });
+
+  it('shows the insecure warning only without a secure context', () => {
+    expect((mount().nativeElement as HTMLElement).querySelector('app-warning-box')).toBeNull();
+
+    setSecureContext(false);
+    const warning = (mount().nativeElement as HTMLElement).querySelector('app-warning-box');
+    expect(warning?.textContent).toContain(
+      "This connection isn't secure, so offline reading won't work on this device.",
+    );
+    const link = warning?.querySelector('a');
+    expect(link?.getAttribute('href')).toBe('https://tailscale.com/kb/1153/enabling-https');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener');
+  });
+
+  it('shows the last sync time', () => {
+    const fixture = mount();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.last-sync')?.textContent?.trim()).toBe('Not synced yet');
+
+    const time = new Date(2026, 11, 11, 9, 5).getTime();
+    lastSyncAt.set(time);
+    fixture.detectChanges();
+    const expected = new Intl.DateTimeFormat('en', {
+      dateStyle: 'long',
+      timeStyle: 'short',
+    }).format(time);
+    expect(element.querySelector('.last-sync')?.textContent?.trim()).toBe(`Last sync: ${expected}`);
+  });
+
+  describe('quota', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'storage');
+    });
+
+    function reportQuota(estimate: StorageEstimate): void {
+      Object.defineProperty(navigator, 'storage', {
+        value: { estimate: () => Promise.resolve(estimate) },
+        configurable: true,
+      });
+    }
+
+    async function settle(fixture: ReturnType<typeof mount>): Promise<HTMLElement> {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('shows the quota when the browser reports one', async () => {
+      reportQuota({ quota: 2048 * MEGABYTE, usage: 0 });
+      const element = await settle(mount());
+      expect(element.querySelector('.quota')?.textContent?.trim()).toBe(
+        'The browser allows this site up to 2.0 GB.',
+      );
+    });
+
+    it('shows a quota under a gigabyte in megabytes', async () => {
+      reportQuota({ quota: 500 * MEGABYTE });
+      const element = await settle(mount());
+      expect(element.querySelector('.quota')?.textContent?.trim()).toBe(
+        'The browser allows this site up to 500 MB.',
+      );
+    });
+
+    it('shows no quota line without one', async () => {
+      reportQuota({ usage: 10 });
+      expect((await settle(mount())).querySelector('.quota')).toBeNull();
+    });
+
+    it('shows no quota line without the storage API', async () => {
+      expect((await settle(mount())).querySelector('.quota')).toBeNull();
+    });
   });
 
   it('shows the stored counts and the used image space against the cap', () => {

@@ -5,6 +5,7 @@
     [disabled]="disabled()"
     [attr.id]="inputId() || null"
     [attr.aria-label]="label()"
+    [attr.aria-describedby]="describedBy()"
     (change)="onChange($event)"
   />
   <span class="track" aria-hidden="true"><span class="thumb"></span></span>

@@ -212,7 +212,7 @@
     },
     "offline": {
       "title": "Offline lesen",
-      "intro": "Gemerkte Artikel werden auf diesem Gerät gespeichert, damit du sie ohne Verbindung lesen kannst.",
+      "intro": "Lies deine gemerkten Artikel ohne Verbindung.",
       "images": "Bilder herunterladen",
       "imagesHint": "Schalte das ein, solange du eine günstige Verbindung hast. Wenn du es ausschaltest, bleiben die bereits gespeicherten Bilder erhalten. Wird auf diesem Gerät gespeichert.",
       "statusOne": "{{items}} Artikel · {{withImages}} mit Bildern · {{used}} von {{cap}}",
@@ -221,7 +221,41 @@
       "downloadingOther": "{{count}} Bilder werden heruntergeladen…",
       "delete": "Offline-Kopien löschen",
       "deleteTitle": "Offline-Kopien löschen?",
-      "deleteMessage": "Dadurch werden der gespeicherte Text und die Bilder von diesem Gerät entfernt. Der Text wird bei der nächsten Synchronisierung erneut gespeichert."
+      "deleteMessage": "Dadurch werden der gespeicherte Text und die Bilder von diesem Gerät entfernt. Der Text wird bei der nächsten Synchronisierung erneut gespeichert.",
+      "modeLabel": "Offline-Modus",
+      "mode": {
+        "automatic": "Automatisch",
+        "on": "An",
+        "off": "Aus"
+      },
+      "explainIntro": "Deine gemerkten Artikel werden auf diesem Gerät gespeichert, damit du sie ohne Verbindung lesen kannst. Bilder werden mitgespeichert, wenn „Bilder herunterladen“ an ist.",
+      "explainAutomatic": "Automatisch: Antwortet der Server so lange nicht, wie unter „Offline nach“ eingestellt, wechselt die App in den Offline-Modus und zeigt deine gespeicherten Artikel. Sie prüft den Server weiter alle paar Sekunden und wechselt von selbst zurück, sobald er antwortet. Eine kürzere Zeit wechselt bei toter Verbindung schneller, springt aber auch bei einem kurzen Aussetzer an; eine längere übersteht Aussetzer, lässt dich aber warten. „In den Offline-Modus wechseln“ überspringt das Warten.",
+      "explainOn": "An: Die App bleibt im Offline-Modus und synchronisiert nicht, bis du auf das Offline-Label tippst, um online zu gehen, oder einen anderen Modus wählst.",
+      "explainOff": "Aus: Die App wechselt nie in den Offline-Modus und speichert nichts Neues. Was schon gespeichert ist, bleibt, bis du es löschst.",
+      "explainSecure": "Offline lesen braucht eine sichere Verbindung (HTTPS). Über einfaches http – wie bei vielen Tailscale-Setups – kann dieses Gerät die App ohne Verbindung nicht öffnen.",
+      "explainTailscale": "Tailscale kann deinem Tailnet HTTPS geben:",
+      "tailscaleLink": "HTTPS in Tailscale aktivieren",
+      "explainHomeScreen": "Füge die App auf iPhone und iPad zum Home-Bildschirm hinzu: Sonst löscht Safari die gespeicherten Artikel womöglich nach ein paar Wochen.",
+      "insecureWarning": "Diese Verbindung ist nicht sicher, deshalb funktioniert Offline lesen auf diesem Gerät nicht.",
+      "imageCap": "Bild-Cache-Größe",
+      "imageCapHint": "Verkleinern entfernt sofort die Bilder der ältesten Artikel. Text wird nie entfernt.",
+      "imageCapOption": {
+        "100": "100 MB",
+        "300": "300 MB",
+        "1000": "1 GB"
+      },
+      "offlineAfter": "Offline nach",
+      "offlineAfterHint": "Nur für Automatisch: wie lange der Server nicht antworten darf, bis die App in den Offline-Modus wechselt.",
+      "offlineAfterOption": {
+        "15": "15 s",
+        "60": "1 min",
+        "300": "5 min"
+      },
+      "disabledInMode": "In diesem Modus nicht verwendet.",
+      "lastSync": "Letzter Sync: {{when}}",
+      "neverSynced": "Noch nicht synchronisiert",
+      "quota": "Der Browser erlaubt dieser Seite bis zu {{quota}}.",
+      "syncNow": "Jetzt synchronisieren"
     },
     "mutedTerms": {
       "title": "Stummgeschaltete Begriffe",
