@@ -1,5 +1,5 @@
 import { HttpBackend, HttpEventType, HttpRequest } from '@angular/common/http';
-import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Signal, inject, signal } from '@angular/core';
 import { filter, timeout } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
 
@@ -19,7 +19,7 @@ export class ConnectivityService {
   private probeInFlight = false;
 
   readonly offline: Signal<boolean> = this.offlineState.asReadonly();
-  readonly unreachable: Signal<boolean> = computed(() => this.failing());
+  readonly unreachable: Signal<boolean> = this.failing.asReadonly();
 
   constructor() {
     const onOffline = (): void => this.noteFailure();
@@ -64,6 +64,9 @@ export class ConnectivityService {
   }
 
   private scheduleProbe(): void {
+    if (this.probeTimer !== null) {
+      clearTimeout(this.probeTimer);
+    }
     const delay = this.offlineState() ? PROBE_WHILE_OFFLINE_MS : PROBE_EVERY_MS;
     this.probeTimer = setTimeout(() => this.probeNow(), delay);
   }

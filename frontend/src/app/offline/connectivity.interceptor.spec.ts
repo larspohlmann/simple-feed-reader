@@ -46,4 +46,11 @@ describe('connectivityInterceptor', () => {
     expect(noteSuccess).toHaveBeenCalledTimes(1);
     expect(noteFailure).not.toHaveBeenCalled();
   });
+
+  it('ignores a status-0 failure of a third-party request', () => {
+    client.get('https://example.org/x').subscribe({ error: () => undefined });
+    http.expectOne('https://example.org/x').error(new ProgressEvent('error'));
+    expect(noteFailure).not.toHaveBeenCalled();
+    expect(noteSuccess).not.toHaveBeenCalled();
+  });
 });

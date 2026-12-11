@@ -2,7 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../core/api';
-import { ConnectivityService, OFFLINE_AFTER_MS, PROBE_EVERY_MS } from './connectivity.service';
+import {
+  ConnectivityService,
+  OFFLINE_AFTER_MS,
+  PROBE_EVERY_MS,
+  PROBE_TIMEOUT_MS,
+} from './connectivity.service';
 
 describe('ConnectivityService', () => {
   let service: ConnectivityService;
@@ -46,6 +51,8 @@ describe('ConnectivityService', () => {
     service.noteSuccess();
     expect(service.offline()).toBe(false);
     expect(service.unreachable()).toBe(false);
+    jest.advanceTimersByTime(OFFLINE_AFTER_MS);
+    expect(service.offline()).toBe(false);
   });
 
   it('goes offline after a minute without a success', () => {
@@ -88,13 +95,35 @@ describe('ConnectivityService', () => {
     probe.flush({});
   });
 
-  it('counts a probe that never answers as a failure', () => {
+  it('cancels a probe that never answers and issues the next one at the interval', () => {
     service.noteFailure();
     jest.advanceTimersByTime(PROBE_EVERY_MS);
-    http.expectOne('/api/health');
-    jest.advanceTimersByTime(PROBE_EVERY_MS);
-    jest.advanceTimersByTime(PROBE_EVERY_MS);
+    const first = http.expectOne('/api/health');
+    jest.advanceTimersByTime(PROBE_TIMEOUT_MS);
+    expect(first.cancelled).toBe(true);
     expect(service.unreachable()).toBe(true);
-    http.expectOne('/api/health');
+    jest.advanceTimersByTime(PROBE_EVERY_MS);
+    const second = http.expectOne('/api/health');
+    expect(second).not.toBe(first);
+    expect(second.cancelled).toBe(false);
+  });
+
+  it('goes offline when probes only ever time out', () => {
+    service.noteFailure();
+    for (let elapsed = 0; elapsed < OFFLINE_AFTER_MS; elapsed += 1000) {
+      jest.advanceTimersByTime(1000);
+    }
+    expect(service.offline()).toBe(true);
+  });
+
+  it('keeps one probe outstanding per interval after a success then a failure', () => {
+    service.noteFailure();
+    jest.advanceTimersByTime(PROBE_EVERY_MS);
+    const stale = http.expectOne('/api/health');
+    service.noteSuccess();
+    service.noteFailure();
+    stale.error(new ProgressEvent('error'));
+    jest.advanceTimersByTime(PROBE_EVERY_MS);
+    expect(http.match('/api/health')).toHaveLength(1);
   });
 });
