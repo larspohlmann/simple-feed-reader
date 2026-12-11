@@ -107,20 +107,22 @@ export class OfflineSync {
     void navigator.storage?.persist?.().catch(() => false);
   }
 
-  /** Only a list walked to its end may remove: a page that fails throws before anything goes. */
+  /** Only a list walked to its end may remove; a listed row the states leave out is skipped, never removed. */
   private async syncMembership(): Promise<EntryDto[]> {
     const rows = await this.fetchKeptRows();
     const states = await this.fetchStates(rows.map((row) => row.id));
     const stored = new Map((await this.library.listItems()).map((item) => [item.entryId, item]));
-    const entries = rows.map((row) =>
-      withAdoptedState(withHeldState(row, undefined), states.get(row.id), () => false),
-    );
+    const entries = rows
+      .filter((row) => states.has(row.id))
+      .map((row) =>
+        withAdoptedState(withHeldState(row, undefined), states.get(row.id), () => false),
+      );
     for (const entry of entries) {
       if (!this.isStillWanted(entry.id)) continue;
       const enteredAt = stored.get(entry.id)?.enteredAt ?? Date.now();
       await this.library.putItem({ entryId: entry.id, entry, enteredAt });
     }
-    const keptIds = new Set(entries.map((entry) => entry.id));
+    const keptIds = new Set(rows.map((row) => row.id));
     for (const entryId of stored.keys()) {
       if (!keptIds.has(entryId)) await this.library.removeEntry(entryId);
     }
@@ -151,7 +153,7 @@ export class OfflineSync {
 
   private async syncBodies(entries: readonly EntryDto[]): Promise<void> {
     for (const entry of entries) {
-      if (this.connectivity.unreachable()) return;
+      if (this.isInterrupted()) return;
       await this.storeBody(entry.id).catch(() => undefined);
     }
   }
@@ -166,7 +168,7 @@ export class OfflineSync {
 
   private async syncArticles(entries: readonly EntryDto[]): Promise<void> {
     for (const entry of entries) {
-      if (this.connectivity.unreachable()) return;
+      if (this.isInterrupted()) return;
       if (!entry.url || isPost(entry)) continue;
       await this.storeArticle(entry.id).catch(() => undefined);
     }
@@ -176,6 +178,7 @@ export class OfflineSync {
     if (!this.isStillWanted(entryId)) return;
     if (this.isCurrent(await this.library.findArticle(entryId))) return;
     await this.readerQueue.next();
+    if (this.isInterrupted() || !this.isStillWanted(entryId)) return;
     const content = await firstValueFrom(this.api.readerContent(entryId));
     if (content.status !== 'ok' || !this.isStillWanted(entryId)) return;
     await this.library.putArticle({
@@ -189,6 +192,11 @@ export class OfflineSync {
     if (article === null) return false;
     const current = this.readerVersion.current();
     return current === null || article.readerVersion === current;
+  }
+
+  /** The server went out of reach or another account signed in: the rest of the pass is wasted work. */
+  private isInterrupted(): boolean {
+    return this.connectivity.unreachable() || this.identity.userId() !== this.passOwner;
   }
 
   /** Checked before every write: an unkeep or a change of account during the pass wins over what it fetched. */

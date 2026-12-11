@@ -21,6 +21,9 @@ import { EntryRowCache, KeptChange } from '../../reader/state/entry-row-cache';
 import { ConnectivityService } from '../connectivity.service';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineSync } from './offline-sync.service';
+import { PACE_WINDOW_MS, READER_PER_WINDOW } from './paced-queue';
+
+const realSetTimeout = globalThis.setTimeout;
 
 interface KeptRow {
   id: number;
@@ -31,6 +34,7 @@ interface KeptRow {
 interface ServerOptions {
   failingExtractions?: readonly number[];
   failingPage?: number;
+  statelessIds?: readonly number[];
 }
 
 const PAGE_LENGTH = 2;
@@ -77,7 +81,7 @@ describe('OfflineSync', () => {
   afterEach(() => http.verify());
 
   function macrotask(): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, 0));
+    return new Promise((resolve) => realSetTimeout(resolve, 0));
   }
 
   async function nextRequest(): Promise<TestRequest> {
@@ -100,7 +104,7 @@ describe('OfflineSync', () => {
   function answer(request: TestRequest, rows: readonly KeptRow[], options: ServerOptions): void {
     const { method, url } = request.request;
     if (method === 'GET' && url === '/api/entries') return answerPage(request, rows, options);
-    if (method === 'POST' && url === '/api/entries/state') return answerStates(request);
+    if (method === 'POST' && url === '/api/entries/state') return answerStates(request, options);
     const reader = /^\/api\/entries\/(\d+)\/reader$/.exec(url);
     if (reader) return answerExtraction(request, Number(reader[1]), options);
     const detail = /^\/api\/entries\/(\d+)$/.exec(url);
@@ -126,10 +130,11 @@ describe('OfflineSync', () => {
     });
   }
 
-  function answerStates(request: TestRequest): void {
+  function answerStates(request: TestRequest, options: ServerOptions): void {
     const { ids } = request.request.body as { ids: number[] };
+    const stated = ids.filter((id) => !options.statelessIds?.includes(id));
     request.flush({
-      states: ids.map((id) => ({ id, isKept: true, isFavorite: false, labels: [labelOf(id)] })),
+      states: stated.map((id) => ({ id, isKept: true, isFavorite: false, labels: [labelOf(id)] })),
     });
   }
 
@@ -162,6 +167,22 @@ describe('OfflineSync', () => {
   async function runPass(rows: readonly KeptRow[], options: ServerOptions = {}): Promise<void> {
     sync.requestPass();
     await serve(rows, options);
+  }
+
+  /** Answers the pass's requests until one whose url matches `isTarget`, which is answered after `meanwhile`. */
+  async function answerUntil(
+    rows: readonly KeptRow[],
+    isTarget: (url: string) => boolean,
+    meanwhile: () => void,
+  ): Promise<void> {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const request = await nextRequest();
+      const hit = isTarget(request.request.url);
+      if (hit) meanwhile();
+      answer(request, rows, {});
+      if (hit) return;
+    }
+    throw new Error('the awaited request never went out');
   }
 
   function extractions(): string[] {
@@ -352,5 +373,94 @@ describe('OfflineSync', () => {
     await serve([]);
 
     expect(requested.filter((line) => line.startsWith('GET /api/entries?'))).toHaveLength(2);
+  });
+
+  it('skips a listed row the state answer leaves out, and keeps its stored copy', async () => {
+    await library.claimFor(1);
+    const storedCopy = { entryId: 2, entry: article(2) as never, enteredAt: 5 };
+    await library.putItem(storedCopy);
+
+    await runPass([article(1), article(2), article(3)], { statelessIds: [2, 3] });
+
+    expect(await library.findItem(2)).toEqual(storedCopy);
+    expect(await library.findItem(3)).toBeNull();
+    expect(requested).not.toContain('GET /api/entries/3');
+    expect(requested).not.toContain('GET /api/entries/3/reader');
+  });
+
+  it('stops the body step when the account changes during it', async () => {
+    const rows = [article(1), article(2), article(3)];
+    const bodyLookups = jest.spyOn(library, 'findBody');
+    sync.requestPass();
+    await answerUntil(
+      rows,
+      (url) => url === '/api/entries/1',
+      () => userId.set(2),
+    );
+    await serve(rows);
+
+    expect(bodyLookups.mock.calls).toEqual([[1]]);
+    expect(requested).not.toContain('GET /api/entries/2');
+    expect(extractions()).toEqual([]);
+  });
+
+  it('stops the article step when the account changes during it', async () => {
+    const rows = [article(1), article(2), article(3)];
+    const articleLookups = jest.spyOn(library, 'findArticle');
+    sync.requestPass();
+    await answerUntil(
+      rows,
+      (url) => url === '/api/entries/1/reader',
+      () => userId.set(2),
+    );
+    await serve(rows);
+
+    expect(articleLookups.mock.calls).toEqual([[1]]);
+    expect(extractions()).toEqual(['GET /api/entries/1/reader']);
+  });
+
+  describe('an extraction waiting for the pace window', () => {
+    const rows = Array.from({ length: READER_PER_WINDOW + 1 }, (_, index) => article(index + 1));
+    const waitingId = READER_PER_WINDOW + 1;
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
+    });
+
+    afterEach(() => jest.useRealTimers());
+
+    async function fillTheWindow(): Promise<void> {
+      sync.start();
+      for (let attempt = 0; attempt < 500 && extractions().length < READER_PER_WINDOW; attempt++) {
+        for (const request of http.match(() => true)) {
+          requested.push(`${request.request.method} ${request.request.urlWithParams}`);
+          answer(request, rows, {});
+        }
+        await macrotask();
+      }
+      for (let attempt = 0; attempt < 20; attempt++) await macrotask();
+      expect(extractions()).toHaveLength(READER_PER_WINDOW);
+      expect(http.match(() => true)).toEqual([]);
+    }
+
+    it('is not sent once its entry was unkept meanwhile', async () => {
+      await fillTheWindow();
+
+      keptChanges.next({ entryId: waitingId, isKept: false });
+      await jest.advanceTimersByTimeAsync(PACE_WINDOW_MS);
+      await serve(rows);
+
+      expect(requested).not.toContain(`GET /api/entries/${waitingId}/reader`);
+    });
+
+    it('is not sent once the server turned unreachable meanwhile', async () => {
+      await fillTheWindow();
+
+      unreachable.set(true);
+      await jest.advanceTimersByTimeAsync(PACE_WINDOW_MS);
+      await serve(rows);
+
+      expect(requested).not.toContain(`GET /api/entries/${waitingId}/reader`);
+    });
   });
 });
