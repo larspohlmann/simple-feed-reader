@@ -1,7 +1,5 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
-import { API_BASE_URL } from '../core/api';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { setUpConnectivityService } from '../../testing/connectivity-service-testing';
 import {
   ConnectivityService,
   OFFLINE_AFTER_MS,
@@ -13,31 +11,10 @@ import {
 describe('ConnectivityService', () => {
   let service: ConnectivityService;
   let http: HttpTestingController;
-
-  const failOpenProbes = (): void => {
-    for (const request of http.match('/api/health')) {
-      request.error(new ProgressEvent('error'));
-    }
-  };
-
-  const advance = (milliseconds: number): void => {
-    for (let elapsed = 0; elapsed < milliseconds; elapsed += 1000) {
-      jest.advanceTimersByTime(1000);
-      failOpenProbes();
-    }
-  };
+  let advance: (milliseconds: number) => void;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: API_BASE_URL, useValue: '' },
-      ],
-    });
-    service = TestBed.inject(ConnectivityService);
-    http = TestBed.inject(HttpTestingController);
+    ({ service, http, advance } = setUpConnectivityService());
   });
 
   afterEach(() => {
@@ -150,5 +127,16 @@ describe('ConnectivityService', () => {
     service.goOffline();
     jest.advanceTimersByTime(PROBE_WHILE_OFFLINE_MS);
     expect(http.match('/api/health')).toHaveLength(1);
+  });
+
+  it('a failed probe sent before a success is ignored', () => {
+    service.noteFailure();
+    jest.advanceTimersByTime(PROBE_EVERY_MS);
+    const stale = http.expectOne('/api/health');
+    service.noteSuccess();
+    stale.error(new ProgressEvent('error'));
+    expect(service.unreachable()).toBe(false);
+    jest.advanceTimersByTime(PROBE_WHILE_OFFLINE_MS);
+    expect(http.match('/api/health')).toHaveLength(0);
   });
 });

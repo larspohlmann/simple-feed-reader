@@ -1,7 +1,5 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
-import { API_BASE_URL } from '../core/api';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { setUpConnectivityService } from '../../testing/connectivity-service-testing';
 import {
   ConnectivityService,
   OFFLINE_AFTER_MS,
@@ -12,31 +10,10 @@ import {
 describe('ConnectivityService modes', () => {
   let service: ConnectivityService;
   let http: HttpTestingController;
-
-  const failOpenProbes = (): void => {
-    for (const request of http.match('/api/health')) {
-      request.error(new ProgressEvent('error'));
-    }
-  };
-
-  const advance = (milliseconds: number): void => {
-    for (let elapsed = 0; elapsed < milliseconds; elapsed += 1000) {
-      jest.advanceTimersByTime(1000);
-      failOpenProbes();
-    }
-  };
+  let advance: (milliseconds: number) => void;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: API_BASE_URL, useValue: '' },
-      ],
-    });
-    service = TestBed.inject(ConnectivityService);
-    http = TestBed.inject(HttpTestingController);
+    ({ service, http, advance } = setUpConnectivityService());
   });
 
   afterEach(() => {
@@ -88,12 +65,32 @@ describe('ConnectivityService modes', () => {
     expect(service.unreachable()).toBe(false);
   });
 
-  it('off after on keeps probing until the server answers', () => {
+  it('off after on checks the server at once', () => {
     service.applySettings('on', OFFLINE_AFTER_MS);
     service.applySettings('off', OFFLINE_AFTER_MS);
+    http.expectOne('/api/health').error(new ProgressEvent('error'));
+    expect(service.offline()).toBe(false);
     expect(service.unreachable()).toBe(true);
     jest.advanceTimersByTime(PROBE_EVERY_MS);
     http.expectOne('/api/health').flush({ status: 'ok' });
+    expect(service.unreachable()).toBe(false);
+  });
+
+  it('off keeps probing at the regular interval past the threshold', () => {
+    service.applySettings('off', OFFLINE_AFTER_MS);
+    http.expectOne('/api/health').error(new ProgressEvent('error'));
+    advance(OFFLINE_AFTER_MS);
+    jest.advanceTimersByTime(PROBE_EVERY_MS);
+    expect(http.match('/api/health')).toHaveLength(1);
+  });
+
+  it('switching to off with a probe in flight sends no second request', () => {
+    service.noteFailure();
+    jest.advanceTimersByTime(PROBE_EVERY_MS);
+    const inFlight = http.expectOne('/api/health');
+    service.applySettings('off', OFFLINE_AFTER_MS);
+    expect(http.match('/api/health')).toHaveLength(0);
+    inFlight.flush({ status: 'ok' });
     expect(service.unreachable()).toBe(false);
   });
 
@@ -176,7 +173,7 @@ describe('ConnectivityService modes', () => {
 
   it('a probe in flight when switching back to automatic counts as the recheck', () => {
     service.applySettings('off', OFFLINE_AFTER_MS);
-    service.noteFailure();
+    http.expectOne('/api/health').error(new ProgressEvent('error'));
     jest.advanceTimersByTime(PROBE_EVERY_MS);
     const inFlight = http.expectOne('/api/health');
     service.applySettings('automatic', OFFLINE_AFTER_MS);
@@ -189,12 +186,13 @@ describe('ConnectivityService modes', () => {
     expect(service.offline()).toBe(true);
   });
 
-  it('a late failed probe in on leaves no timer behind', () => {
+  it('a late failed probe in on issues no probe afterwards', () => {
     service.noteFailure();
     jest.advanceTimersByTime(PROBE_EVERY_MS);
     const pending = http.expectOne('/api/health');
     service.applySettings('on', OFFLINE_AFTER_MS);
     pending.error(new ProgressEvent('error'));
-    expect(jest.getTimerCount()).toBe(0);
+    jest.advanceTimersByTime(OFFLINE_AFTER_MS * 2);
+    expect(http.match('/api/health')).toHaveLength(0);
   });
 });
