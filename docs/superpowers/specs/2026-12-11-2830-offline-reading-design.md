@@ -116,15 +116,15 @@ Lars picked A on 2026-12-11.
 - One `ConnectivityService` with a signal `offline`.
 - **A short dropout does not count** (Lars). A request that fails at the network level
   (status 0) or times out only starts a check: light probes (`GET /api/version`) every few
-  seconds. The app switches to **offline** only when the failures last **15 s** without a
-  single success *(my call on the number)*. Any success before that cancels the check, and
+  seconds. The app switches to **offline** only when the failures last **1 minute** without a
+  single success (Lars, 2026-12-11). Any success before that cancels the check, and
   the UI never changes.
-- During those 15 s nothing is greyed out; a request that fails behaves as it does today.
+- During that minute nothing is greyed out; a request that fails behaves as it does today.
   Reading is unaffected anyway, because stored Kept articles and images are read from the
   store first (§5), online or not.
 - Back **online** at once on the first successful request or probe (probes every 10 s
   while offline), or on the browser's `online` event followed by a successful probe.
-- `navigator.onLine === false` starts the same 15 s check; it does not switch at once
+- `navigator.onLine === false` starts the same one-minute check; it does not switch at once
   either (`true` proves nothing: U-Bahn). At app start with no network, the first failed
   boot requests start the check like any other.
 - A functional HTTP interceptor feeds it; nothing else reads `navigator.onLine`.
@@ -227,7 +227,7 @@ Offline reading
 
 ### 8. Tests
 
-- Unit (Jest): connectivity transitions, a dropout under 15 s changing nothing; store owner wipe; sync diff (add, remove, reader
+- Unit (Jest): connectivity transitions, a dropout under a minute changing nothing; store owner wipe; sync diff (add, remove, reader
   version bump); image cap eviction order and dedup; switch-off keeps images; offline list
   filter and sort with labels.
 - Playwright: offline start stays on its route (Kept shows stored items, another view the
