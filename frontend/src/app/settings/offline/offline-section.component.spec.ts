@@ -35,7 +35,7 @@ describe('OfflineSectionComponent', () => {
   const lastSyncAt = signal<number | null>(null);
   const unreachable = signal(false);
   const mode = signal<OfflineMode>('automatic');
-  const imageCap = signal<ImageCapChoice>('300');
+  const imageCap = signal<ImageCapChoice>('100');
   const offlineAfter = signal<OfflineAfterChoice>('60');
   const offlineSettings = {
     mode,
@@ -80,7 +80,7 @@ describe('OfflineSectionComponent', () => {
     lastSyncAt.set(null);
     unreachable.set(false);
     mode.set('automatic');
-    imageCap.set('300');
+    imageCap.set('100');
     offlineAfter.set('60');
     setSecureContext(true);
   });
@@ -150,7 +150,7 @@ describe('OfflineSectionComponent', () => {
     expect(imagesToggle(element).disabled).toBe(true);
     expect(imagesToggle(element).getAttribute('aria-describedby')).toBe('offline-unused');
     expect(option(element, 'cap-choice', '100 MB').disabled).toBe(true);
-    expect(option(element, 'cap-choice', '1 GB').disabled).toBe(true);
+    expect(option(element, 'cap-choice', '300 MB').disabled).toBe(true);
     expect(option(element, 'after-choice', '5 min').disabled).toBe(true);
     expect(syncNow(element).disabled).toBe(true);
     expect(
@@ -190,12 +190,6 @@ describe('OfflineSectionComponent', () => {
     expect(mentions).toBe(1);
   });
 
-  it('shows the 1 GB cap in gigabytes', () => {
-    imageCap.set('1000');
-    const element = mount().nativeElement as HTMLElement;
-    expect(tiles(element)[2].value).toContain('of 1 GB');
-  });
-
   it('sets the threshold', () => {
     const element = mount().nativeElement as HTMLElement;
     option(element, 'after-choice', '15 s').click();
@@ -204,15 +198,15 @@ describe('OfflineSectionComponent', () => {
 
   it('shrinks images when a smaller cap is picked', () => {
     const element = mount().nativeElement as HTMLElement;
-    option(element, 'cap-choice', '100 MB').click();
-    expect(offlineSettings.setImageCap).toHaveBeenCalledWith('100');
-    expect(shrinkImagesTo).toHaveBeenCalledWith(100 * MEGABYTE);
+    option(element, 'cap-choice', '50 MB').click();
+    expect(offlineSettings.setImageCap).toHaveBeenCalledWith('50');
+    expect(shrinkImagesTo).toHaveBeenCalledWith(50 * MEGABYTE);
   });
 
   it('does not shrink images when a larger cap is picked', () => {
     const element = mount().nativeElement as HTMLElement;
-    option(element, 'cap-choice', '1 GB').click();
-    expect(offlineSettings.setImageCap).toHaveBeenCalledWith('1000');
+    option(element, 'cap-choice', '300 MB').click();
+    expect(offlineSettings.setImageCap).toHaveBeenCalledWith('300');
     expect(shrinkImagesTo).not.toHaveBeenCalled();
   });
 
@@ -354,7 +348,7 @@ describe('OfflineSectionComponent', () => {
     expect(tiles(element)).toEqual([
       { value: '12', label: 'articles' },
       { value: '5', label: 'with images' },
-      { value: '3.3 MB of 300 MB', label: 'Image space' },
+      { value: '3.3 MB of 100 MB', label: 'Image space' },
     ]);
   });
 
@@ -366,19 +360,19 @@ describe('OfflineSectionComponent', () => {
       'with image',
       'Image space',
     ]);
-    expect(tiles(element)[2].value).toBe('0 MB of 300 MB');
+    expect(tiles(element)[2].value).toBe('0 MB of 100 MB');
   });
 
   it('rounds used space to whole megabytes from ten up', () => {
     stats.set({ items: 1, itemsWithImages: 1, imageBytes: 41.6 * MEGABYTE });
     const element = mount().nativeElement as HTMLElement;
-    expect(tiles(element)[2].value).toBe('42 MB of 300 MB');
+    expect(tiles(element)[2].value).toBe('42 MB of 100 MB');
   });
 
   it('fills the image meter toward the cap, hidden from assistive technology', () => {
     stats.set({ items: 1, itemsWithImages: 1, imageBytes: 75 * MEGABYTE });
     const element = mount().nativeElement as HTMLElement;
-    expect(meterFill(element).style.width).toBe('25%');
+    expect(meterFill(element).style.width).toBe('75%');
     expect(element.querySelector('.device .meter')?.getAttribute('aria-hidden')).toBe('true');
   });
 

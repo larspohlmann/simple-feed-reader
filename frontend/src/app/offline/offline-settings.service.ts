@@ -4,7 +4,7 @@ import { UserDeviceStorage } from '../core/preferences/user-device-storage';
 export type OfflineMode = 'automatic' | 'on' | 'off';
 export const OFFLINE_MODES: readonly OfflineMode[] = ['automatic', 'on', 'off'];
 
-export const IMAGE_CAP_CHOICES = ['100', '300', '1000'] as const;
+export const IMAGE_CAP_CHOICES = ['50', '100', '300'] as const;
 export type ImageCapChoice = (typeof IMAGE_CAP_CHOICES)[number];
 
 export const OFFLINE_AFTER_CHOICES = ['15', '60', '300'] as const;
@@ -33,7 +33,7 @@ export class OfflineSettings {
     pickChoice(this.storage.read(MODE_NAME), OFFLINE_MODES, 'automatic'),
   );
   readonly imageCap: Signal<ImageCapChoice> = computed(() =>
-    pickChoice(this.storage.read(IMAGE_CAP_NAME), IMAGE_CAP_CHOICES, '300'),
+    pickChoice(this.storage.read(IMAGE_CAP_NAME), IMAGE_CAP_CHOICES, '100'),
   );
   readonly imageCapBytes: Signal<number> = computed(
     () => Number(this.imageCap()) * BYTES_PER_MEGABYTE,

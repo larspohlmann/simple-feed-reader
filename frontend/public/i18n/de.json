@@ -249,9 +249,9 @@
       "imageCap": "Bild-Cache-Größe",
       "imageCapHint": "Verkleinern entfernt sofort die Bilder der ältesten Artikel. Text wird nie entfernt.",
       "imageCapOption": {
+        "50": "50 MB",
         "100": "100 MB",
-        "300": "300 MB",
-        "1000": "1 GB"
+        "300": "300 MB"
       },
       "offlineAfter": "Offline nach",
       "offlineAfterHint": "Nur für Automatisch: wie lange der Server nicht antworten darf, bis die App in den Offline-Modus wechselt.",

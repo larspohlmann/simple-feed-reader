@@ -12,11 +12,11 @@ describe('OfflineSettings', () => {
     TestBed.configureTestingModule({ providers: [provideAccountIdentity(userId)] });
   });
 
-  it('defaults to automatic, 300 MB, one minute', () => {
+  it('defaults to automatic, 100 MB, one minute', () => {
     const settings = TestBed.inject(OfflineSettings);
     expect(settings.mode()).toBe('automatic');
-    expect(settings.imageCap()).toBe('300');
-    expect(settings.imageCapBytes()).toBe(300 * 1024 * 1024);
+    expect(settings.imageCap()).toBe('100');
+    expect(settings.imageCapBytes()).toBe(100 * 1024 * 1024);
     expect(settings.offlineAfter()).toBe('60');
     expect(settings.offlineAfterMs()).toBe(60_000);
   });
@@ -27,18 +27,25 @@ describe('OfflineSettings', () => {
     localStorage.setItem('sfr.user.1.offlineAfter', 'soon');
     const settings = TestBed.inject(OfflineSettings);
     expect(settings.mode()).toBe('automatic');
-    expect(settings.imageCap()).toBe('300');
+    expect(settings.imageCap()).toBe('100');
     expect(settings.offlineAfter()).toBe('60');
+  });
+
+  it('reads a stored 1000, a choice that no longer exists, as 100 MB', () => {
+    localStorage.setItem('sfr.user.1.offlineImageCap', '1000');
+    const settings = TestBed.inject(OfflineSettings);
+    expect(settings.imageCap()).toBe('100');
+    expect(settings.imageCapBytes()).toBe(100 * 1024 * 1024);
   });
 
   it('writes and reads back each setting', () => {
     const settings = TestBed.inject(OfflineSettings);
     settings.setMode('on');
-    settings.setImageCap('1000');
+    settings.setImageCap('50');
     settings.setOfflineAfter('15');
     expect(settings.mode()).toBe('on');
-    expect(settings.imageCap()).toBe('1000');
-    expect(settings.imageCapBytes()).toBe(1000 * 1024 * 1024);
+    expect(settings.imageCap()).toBe('50');
+    expect(settings.imageCapBytes()).toBe(50 * 1024 * 1024);
     expect(settings.offlineAfter()).toBe('15');
     expect(settings.offlineAfterMs()).toBe(15_000);
     expect(localStorage.getItem('sfr.user.1.offlineMode')).toBe('on');

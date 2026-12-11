@@ -249,9 +249,9 @@
       "imageCap": "Taille du cache d'images",
       "imageCapHint": "La réduire supprime aussitôt les images des articles les plus anciens. Le texte n'est jamais supprimé.",
       "imageCapOption": {
+        "50": "50 Mo",
         "100": "100 Mo",
-        "300": "300 Mo",
-        "1000": "1 Go"
+        "300": "300 Mo"
       },
       "offlineAfter": "Hors ligne après",
       "offlineAfterHint": "Uniquement en Automatique : combien de temps le serveur peut rester sans répondre avant que l'app passe en mode hors ligne.",

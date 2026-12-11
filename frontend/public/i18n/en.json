@@ -249,9 +249,9 @@
       "imageCap": "Image cache size",
       "imageCapHint": "Lowering it removes the oldest articles' images at once. Text is never removed.",
       "imageCapOption": {
+        "50": "50 MB",
         "100": "100 MB",
-        "300": "300 MB",
-        "1000": "1 GB"
+        "300": "300 MB"
       },
       "offlineAfter": "Offline after",
       "offlineAfterHint": "Only for Automatic: how long the server may not answer before the app switches to offline mode.",
