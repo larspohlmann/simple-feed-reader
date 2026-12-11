@@ -96,9 +96,18 @@ export class OfflineLibrary {
     return this.read<OfflineItem>('items', entryId);
   }
 
-  async putItem(item: OfflineItem): Promise<void> {
-    await this.write('items', item);
-    this.itemIds.update((ids) => new Set(ids).add(item.entryId));
+  putItem(item: OfflineItem): Promise<void> {
+    return this.putItems([item]);
+  }
+
+  async putItems(items: readonly OfflineItem[]): Promise<void> {
+    if (items.length === 0) return;
+    await this.write('items', ...items);
+    this.itemIds.update((ids) => {
+      const stored = new Set(ids);
+      for (const item of items) stored.add(item.entryId);
+      return stored;
+    });
   }
 
   findBody(entryId: number): Promise<OfflineBody | null> {
@@ -216,15 +225,17 @@ export class OfflineLibrary {
     return record ?? null;
   }
 
-  private async write(name: StoreName, record: unknown): Promise<void> {
+  private async write(name: StoreName, ...records: unknown[]): Promise<void> {
     const database = await this.open();
     if (!database) return;
-    await this.request(database, {
-      name,
-      mode: 'readwrite',
-      action: (store) => store.put(record),
-      fallback: undefined,
-    });
+    try {
+      const tx = database.transaction(name, 'readwrite');
+      const store = tx.objectStore(name);
+      for (const record of records) store.put(record);
+      await whenTransactionEnds(tx);
+    } catch {
+      return;
+    }
   }
 
   private async remove(name: StoreName, key: IDBValidKey): Promise<void> {

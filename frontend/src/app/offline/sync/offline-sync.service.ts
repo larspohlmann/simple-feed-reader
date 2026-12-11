@@ -14,10 +14,15 @@ import { ConnectivityService } from '../connectivity.service';
 import { ImageDownload } from '../images/image-download.service';
 import { OfflineImagesSetting } from '../images/offline-images-setting.service';
 import { OfflineLibrary } from '../library/offline-library.service';
-import { OfflineArticle, isCurrentArticle } from '../library/offline-records';
+import { OfflineArticle, OfflineItem, isCurrentArticle } from '../library/offline-records';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from './paced-queue';
 
 const SYNC_LOCK = 'sfr-offline-sync';
+
+interface Membership {
+  entries: EntryDto[];
+  items: OfflineItem[];
+}
 
 @Injectable({ providedIn: 'root' })
 export class OfflineSync {
@@ -136,10 +141,10 @@ export class OfflineSync {
     this.unkeptDuringPass = new Set();
     await this.library.claimFor(userId);
     this.askForPersistentStorage();
-    const entries = await this.syncMembership();
+    const { entries, items } = await this.syncMembership();
     await this.syncBodies(entries);
     await this.syncArticles(entries);
-    await this.syncImages();
+    await this.syncImages(items);
   }
 
   private askForPersistentStorage(): void {
@@ -149,7 +154,7 @@ export class OfflineSync {
   }
 
   /** Only a list walked to its end may remove; a listed row the states leave out is skipped, never removed. */
-  private async syncMembership(): Promise<EntryDto[]> {
+  private async syncMembership(): Promise<Membership> {
     const rows = await this.fetchKeptRows();
     const states = await this.fetchStates(rows.map((row) => row.id));
     const stored = new Map((await this.library.listItems()).map((item) => [item.entryId, item]));
@@ -159,16 +164,24 @@ export class OfflineSync {
         withAdoptedState(withHeldState(row, undefined), states.get(row.id), () => false),
       );
     const passStart = Date.now();
-    for (const entry of entries) {
-      if (!this.isStillWanted(entry.id)) continue;
-      const enteredAt = stored.get(entry.id)?.enteredAt ?? passStart;
-      await this.library.putItem({ entryId: entry.id, entry, enteredAt });
-    }
+    const changed = entries
+      .filter((entry) => this.isStillWanted(entry.id))
+      .map((entry) => ({
+        entryId: entry.id,
+        entry,
+        enteredAt: stored.get(entry.id)?.enteredAt ?? passStart,
+      }))
+      .filter((item) => !isUnchanged(item, stored.get(item.entryId)));
+    await this.library.putItems(changed);
+    const items = new Map(stored);
+    for (const item of changed) items.set(item.entryId, item);
     const keptIds = new Set(rows.map((row) => row.id));
     for (const entryId of stored.keys()) {
-      if (!keptIds.has(entryId)) await this.library.removeEntry(entryId);
+      if (keptIds.has(entryId)) continue;
+      await this.library.removeEntry(entryId);
+      items.delete(entryId);
     }
-    return entries;
+    return { entries, items: [...items.values()].sort(byEntryId) };
   }
 
   private async fetchKeptRows(): Promise<EntryListRowDto[]> {
@@ -235,9 +248,10 @@ export class OfflineSync {
     });
   }
 
-  private async syncImages(): Promise<void> {
+  private async syncImages(items: OfflineItem[]): Promise<void> {
     if (!this.imagesSetting.enabled() || this.isInterrupted()) return;
-    await this.imageDownload.run(await this.library.listItems(), {
+    const wanted = items.filter((item) => this.isStillWanted(item.entryId));
+    await this.imageDownload.run(wanted, {
       isInterrupted: () => this.isInterrupted(),
       isStillWanted: (entryId) => this.isStillWanted(entryId),
     });
@@ -261,4 +275,12 @@ export class OfflineSync {
   private isStillWanted(entryId: number): boolean {
     return this.identity.userId() === this.passOwner && !this.unkeptDuringPass.has(entryId);
   }
+}
+
+function isUnchanged(item: OfflineItem, stored: OfflineItem | undefined): boolean {
+  return stored !== undefined && JSON.stringify(stored.entry) === JSON.stringify(item.entry);
+}
+
+function byEntryId(left: OfflineItem, right: OfflineItem): number {
+  return left.entryId - right.entryId;
 }
