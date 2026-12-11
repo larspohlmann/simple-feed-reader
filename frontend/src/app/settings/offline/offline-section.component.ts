@@ -5,10 +5,10 @@ import { ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { ConnectivityService } from '../../offline/connectivity.service';
+import { OFFLINE_AFTER_CHOICES } from '../../offline/offline-after';
 import {
   IMAGE_CAP_CHOICES,
   ImageCapChoice,
-  OFFLINE_AFTER_CHOICES,
   OFFLINE_MODES,
   OfflineSettings,
 } from '../../offline/offline-settings.service';

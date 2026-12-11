@@ -2,9 +2,10 @@ import { HttpBackend, HttpEventType, HttpRequest } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, inject, signal } from '@angular/core';
 import { Observable, catchError, filter, firstValueFrom, map, of, timeout } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
+import { DEFAULT_OFFLINE_AFTER, toOfflineAfterMs } from './offline-after';
 import { OfflineMode } from './offline-settings.service';
 
-export const OFFLINE_AFTER_MS = 60_000;
+export const OFFLINE_AFTER_MS = toOfflineAfterMs(DEFAULT_OFFLINE_AFTER);
 export const PROBE_EVERY_MS = 5_000;
 export const PROBE_WHILE_OFFLINE_MS = 10_000;
 export const PROBE_TIMEOUT_MS = 5_000;

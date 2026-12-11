@@ -5,9 +5,9 @@ import { ImageDownload } from '../../offline/images/image-download.service';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
 import { OfflineStats } from '../../offline/library/offline-records';
+import { OfflineAfterChoice } from '../../offline/offline-after';
 import {
   ImageCapChoice,
-  OfflineAfterChoice,
   OfflineMode,
   OfflineSettings,
 } from '../../offline/offline-settings.service';
