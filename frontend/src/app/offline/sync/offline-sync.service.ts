@@ -48,7 +48,7 @@ export class OfflineSync {
   private persistenceAsked = false;
   private reloadQueued = false;
   private passOwner: number | null = null;
-  private passInterrupted = false;
+  private pass = new AbortController();
   private unkeptDuringPass = new Set<number>();
   private readonly unextractableUnder = new Map<number, string | null>();
 
@@ -165,7 +165,7 @@ export class OfflineSync {
     if (userId === null || !this.isReady()) return;
     this.passOwner = userId;
     this.unkeptDuringPass = new Set();
-    this.passInterrupted = false;
+    this.pass = new AbortController();
     await this.library.claimFor(userId);
     await this.library.reload();
     this.askForPersistentStorage();
@@ -217,7 +217,7 @@ export class OfflineSync {
     const rows = new Map<number, EntryListRowDto>();
     let cursor: string | null = null;
     do {
-      this.abortIfInterrupted();
+      this.passSignal().throwIfAborted();
       const page: ListPage = await firstValueFrom(this.api.entries({ view: 'kept' }, cursor));
       for (const row of page.items.flatMap(articlesOf)) rows.set(row.id, row);
       cursor = page.nextCursor;
@@ -228,7 +228,7 @@ export class OfflineSync {
   private async fetchStates(ids: readonly number[]): Promise<Map<number, EntryStateDto>> {
     const states = new Map<number, EntryStateDto>();
     for (let start = 0; start < ids.length; start += MAX_STATE_IDS) {
-      this.abortIfInterrupted();
+      this.passSignal().throwIfAborted();
       const chunk = ids.slice(start, start + MAX_STATE_IDS);
       for (const state of await firstValueFrom(this.api.entryStates(chunk))) {
         states.set(state.id, state);
@@ -297,14 +297,14 @@ export class OfflineSync {
     return article !== null && isCurrentArticle(article, this.readerVersion.current());
   }
 
-  /** Out of reach, out of Automatic or another account: once true, true for the rest of the pass. */
-  private isInterrupted(): boolean {
-    if (!this.isReady() || this.identity.userId() !== this.passOwner) this.passInterrupted = true;
-    return this.passInterrupted;
+  /** Out of reach, out of Automatic or another account aborts the pass for the rest of its run. */
+  private passSignal(): AbortSignal {
+    if (!this.isReady() || this.identity.userId() !== this.passOwner) this.pass.abort();
+    return this.pass.signal;
   }
 
-  private abortIfInterrupted(): void {
-    if (this.isInterrupted()) throw new PassInterrupted();
+  private isInterrupted(): boolean {
+    return this.passSignal().aborted;
   }
 
   /** Checked before every write: an unkeep or a change of account during the pass wins over what it fetched. */
@@ -312,8 +312,6 @@ export class OfflineSync {
     return this.identity.userId() === this.passOwner && !this.unkeptDuringPass.has(entryId);
   }
 }
-
-class PassInterrupted extends Error {}
 
 function isUnchanged(item: OfflineItem, stored: OfflineItem | undefined): boolean {
   return stored !== undefined && JSON.stringify(stored.entry) === JSON.stringify(item.entry);
