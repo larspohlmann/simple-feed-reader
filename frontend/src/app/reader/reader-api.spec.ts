@@ -684,6 +684,15 @@ describe('ReaderApi', () => {
     expect(received?.status).toBe('failed');
   });
 
+  it('GETs reader content on the offline budget', () => {
+    api.offlineReaderContent(42).subscribe();
+
+    const testRequest = ctrl.expectOne((request) => request.url.endsWith('/api/entries/42/reader'));
+    expect(testRequest.request.method).toBe('GET');
+    expect(testRequest.request.params.get('for')).toBe('offline');
+    testRequest.flush({ status: 'ok', url: null, contentHtml: '' });
+  });
+
   it('GETs reader content for a signed url', () => {
     let received: ReaderContent | undefined;
     api

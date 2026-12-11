@@ -1,5 +1,5 @@
 import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpStatusCode, provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -12,6 +12,7 @@ import { API_BASE_URL } from '../../core/api';
 import { AccountIdentity } from '../../core/auth/account-identity';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { EntryRowCache, KeptChange } from '../../reader/state/entry-row-cache';
+import { connectivityInterceptor } from '../connectivity.interceptor';
 import { ConnectivityService } from '../connectivity.service';
 import { ImageDownload } from '../images/image-download.service';
 import { OfflineImagesSetting } from '../images/offline-images-setting.service';
@@ -19,6 +20,7 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineMode } from '../offline-settings.service';
 import { OfflineSync } from './offline-sync.service';
 import { PACE_WINDOW_MS, READER_PER_WINDOW } from './paced-queue';
+import { SyncProgress, SyncProgressView } from './sync-progress.service';
 
 const realSetTimeout = globalThis.setTimeout;
 
@@ -26,6 +28,11 @@ interface KeptRow {
   id: number;
   url: string | null;
   titleDerived: boolean;
+}
+
+interface SeenRequest {
+  line: string;
+  view: SyncProgressView | null;
 }
 
 interface ServerOptions {
@@ -64,6 +71,8 @@ describe('OfflineSync', () => {
   let userId: WritableSignal<number | null>;
   let keptChanges: Subject<KeptChange>;
   let requested: string[];
+  let seen: SeenRequest[];
+  let progress: SyncProgress;
 
   beforeEach(() => {
     localStorage.clear();
@@ -72,6 +81,7 @@ describe('OfflineSync', () => {
     userId = signal<number | null>(1);
     keptChanges = new Subject<KeptChange>();
     requested = [];
+    seen = [];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -86,6 +96,7 @@ describe('OfflineSync', () => {
     http = TestBed.inject(HttpTestingController);
     library = TestBed.inject(OfflineLibrary);
     sync = TestBed.inject(OfflineSync);
+    progress = TestBed.inject(SyncProgress);
   });
 
   afterEach(() => http.verify());
@@ -94,11 +105,17 @@ describe('OfflineSync', () => {
     return new Promise((resolve) => realSetTimeout(resolve, 0));
   }
 
+  function record(request: TestRequest): void {
+    const line = `${request.request.method} ${request.request.urlWithParams}`;
+    requested.push(line);
+    seen.push({ line, view: progress.view() });
+  }
+
   async function nextRequest(): Promise<TestRequest> {
     for (let attempt = 0; attempt < 200; attempt++) {
       const [request] = http.match(() => true);
       if (request) {
-        requested.push(`${request.request.method} ${request.request.urlWithParams}`);
+        record(request);
         return request;
       }
       await macrotask();
@@ -169,7 +186,7 @@ describe('OfflineSync', () => {
   async function serve(rows: readonly KeptRow[], options: ServerOptions = {}): Promise<void> {
     for (let attempt = 0; attempt < 500 && sync.running(); attempt++) {
       for (const request of http.match(() => true)) {
-        requested.push(`${request.request.method} ${request.request.urlWithParams}`);
+        record(request);
         answer(request, rows, options);
       }
       await macrotask();
@@ -199,7 +216,7 @@ describe('OfflineSync', () => {
   }
 
   function extractions(): string[] {
-    return requested.filter((line) => line.endsWith('/reader'));
+    return requested.filter((line) => line.includes('/reader'));
   }
 
   it('pages until the cursor ends and stores each item with the state its labels come from', async () => {
@@ -298,7 +315,7 @@ describe('OfflineSync', () => {
 
     await runPass([article(1), post, linkless]);
 
-    expect(extractions()).toEqual(['GET /api/entries/1/reader']);
+    expect(extractions()).toEqual(['GET /api/entries/1/reader?for=offline']);
     expect((await library.findArticle(1))?.content).toEqual(
       expect.objectContaining({ status: 'ok', contentHtml: '<p>a1</p>' }),
     );
@@ -602,7 +619,6 @@ describe('OfflineSync', () => {
 
   it('stops a running pass when the mode leaves automatic', async () => {
     const rows = [article(1), article(2), article(3)];
-    const bodyLookups = jest.spyOn(library, 'findBody');
     sync.requestPass();
     await answerUntil(
       rows,
@@ -611,7 +627,8 @@ describe('OfflineSync', () => {
     );
     await serve(rows);
 
-    expect(bodyLookups.mock.calls).toEqual([[1]]);
+    expect(requested).not.toContain('GET /api/entries/2');
+    expect(requested).not.toContain('GET /api/entries/3');
     expect(extractions()).toEqual([]);
   });
 
@@ -727,12 +744,11 @@ describe('OfflineSync', () => {
     expect(await library.findItem(2)).toEqual(storedCopy);
     expect(await library.findItem(3)).toBeNull();
     expect(requested).not.toContain('GET /api/entries/3');
-    expect(requested).not.toContain('GET /api/entries/3/reader');
+    expect(requested).not.toContain('GET /api/entries/3/reader?for=offline');
   });
 
   it('stops the body step when the account changes during it', async () => {
     const rows = [article(1), article(2), article(3)];
-    const bodyLookups = jest.spyOn(library, 'findBody');
     sync.requestPass();
     await answerUntil(
       rows,
@@ -741,14 +757,13 @@ describe('OfflineSync', () => {
     );
     await serve(rows);
 
-    expect(bodyLookups.mock.calls).toEqual([[1]]);
     expect(requested).not.toContain('GET /api/entries/2');
+    expect(requested).not.toContain('GET /api/entries/3');
     expect(extractions()).toEqual([]);
   });
 
   it('stops the article step when the account changes during it', async () => {
     const rows = [article(1), article(2), article(3)];
-    const articleLookups = jest.spyOn(library, 'findArticle');
     sync.requestPass();
     await answerUntil(
       rows,
@@ -757,8 +772,7 @@ describe('OfflineSync', () => {
     );
     await serve(rows);
 
-    expect(articleLookups.mock.calls).toEqual([[1]]);
-    expect(extractions()).toEqual(['GET /api/entries/1/reader']);
+    expect(extractions()).toEqual(['GET /api/entries/1/reader?for=offline']);
   });
 
   it('gives the items new to one pass one entry time, so the entry date orders them', async () => {
@@ -770,6 +784,170 @@ describe('OfflineSync', () => {
 
     const times = (await library.listItems()).map((stored) => stored.enteredAt);
     expect(new Set(times).size).toBe(1);
+  });
+
+  describe('progress', () => {
+    function viewsAt(isTarget: (line: string) => boolean): (SyncProgressView | null)[] {
+      return seen.filter(({ line }) => isTarget(line)).map(({ view }) => view);
+    }
+
+    async function storeBodies(ids: readonly number[]): Promise<void> {
+      await library.claimFor(1);
+      for (const entryId of ids) {
+        await library.putBody({
+          entryId,
+          detail: { contentHtml: 'kept', chapters: [], transcript: null },
+        });
+      }
+    }
+
+    it('asks the reader for the offline budget', async () => {
+      await runPass([article(1), article(2)]);
+
+      expect(extractions()).toEqual([
+        'GET /api/entries/1/reader?for=offline',
+        'GET /api/entries/2/reader?for=offline',
+      ]);
+    });
+
+    it('shows the texts phase while bodies load', async () => {
+      await runPass([article(1), article(2), article(3)]);
+
+      const [first, second] = viewsAt((line) => /^GET \/api\/entries\/\d+$/.test(line));
+      expect(first).toEqual(expect.objectContaining({ phase: 'texts', done: 0, total: 3 }));
+      expect(second).toEqual(expect.objectContaining({ phase: 'texts', done: 1, total: 3 }));
+    });
+
+    it('counts in the articles phase only entries that ask the reader', async () => {
+      const post = { id: 3, url: 'https://social.test/3', titleDerived: true };
+      const linkless = { id: 4, url: null, titleDerived: false };
+
+      await runPass([article(1), article(2), post, linkless]);
+
+      expect(viewsAt((line) => line.includes('/reader'))[0]).toEqual(
+        expect.objectContaining({ phase: 'articles', done: 0, total: 2 }),
+      );
+    });
+
+    it('skips a phase with nothing to do', async () => {
+      await storeBodies([1, 2]);
+
+      await runPass([article(1), article(2)]);
+
+      const shown = seen.map(({ view }) => view).filter((view) => view !== null);
+      expect(shown[0]).toEqual(expect.objectContaining({ phase: 'articles' }));
+    });
+
+    it('shows no progress after the pass', async () => {
+      await runPass([article(1)]);
+
+      expect(progress.view()).toBeNull();
+    });
+
+    it('clears the progress when the mode leaves automatic mid-phase', async () => {
+      const rows = [article(1), article(2)];
+      let viewAtInterruption: SyncProgressView | null = null;
+      sync.requestPass();
+      await answerUntil(
+        rows,
+        (url) => url === '/api/entries/1',
+        () => {
+          viewAtInterruption = progress.view();
+          mode.set('off');
+        },
+      );
+      await serve(rows);
+
+      expect(viewAtInterruption).toEqual(expect.objectContaining({ phase: 'texts' }));
+      expect(progress.view()).toBeNull();
+      expect(sync.running()).toBe(false);
+    });
+
+    it('starts a queued pass at the texts phase with fresh counts', async () => {
+      const firstRows = [article(1), article(2)];
+      sync.requestPass();
+      await answerUntil(
+        firstRows,
+        (url) => url === '/api/entries/1/reader',
+        () => sync.requestPass(),
+      );
+      await serve([...firstRows, article(3)]);
+
+      const secondList = seen
+        .map(({ line }) => line)
+        .lastIndexOf('GET /api/entries?limit=100&view=kept');
+      const secondPass = seen.slice(secondList);
+      expect(secondPass[0].view).toBeNull();
+      expect(secondPass.find(({ view }) => view !== null)?.view).toEqual(
+        expect.objectContaining({ phase: 'texts', done: 0, total: 1 }),
+      );
+    });
+
+    describe('under a rate limit', () => {
+      beforeEach(() => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
+      });
+
+      afterEach(() => jest.useRealTimers());
+
+      async function answerTooManyRequests(rows: readonly KeptRow[]): Promise<void> {
+        sync.requestPass();
+        for (let attempt = 0; attempt < 50; attempt++) {
+          const request = await nextRequest();
+          if (request.request.url.endsWith('/reader')) {
+            request.flush('', {
+              status: HttpStatusCode.TooManyRequests,
+              statusText: 'Too Many Requests',
+              headers: { 'Retry-After': '2' },
+            });
+            for (let tick = 0; tick < 20; tick++) await macrotask();
+            return;
+          }
+          answer(request, rows, {});
+        }
+        throw new Error('no extraction went out');
+      }
+
+      it('waits out a 429 on an extraction, then stores the article', async () => {
+        await answerTooManyRequests([article(1)]);
+
+        expect(progress.view()?.waitingUntil).toEqual(expect.any(Number));
+        expect(http.match(() => true)).toEqual([]);
+        await jest.advanceTimersByTimeAsync(2000);
+        await serve([article(1)]);
+
+        expect(extractions()).toHaveLength(2);
+        expect(await library.findArticle(1)).not.toBeNull();
+      });
+
+      describe('with the real connectivity', () => {
+        beforeEach(() => {
+          TestBed.resetTestingModule();
+          TestBed.configureTestingModule({
+            providers: [
+              provideHttpClient(withInterceptors([connectivityInterceptor])),
+              provideHttpClientTesting(),
+              { provide: API_BASE_URL, useValue: '' },
+              { provide: AccountIdentity, useValue: { userId } },
+              { provide: EntryRowCache, useValue: { keptChanges } },
+            ],
+          });
+          http = TestBed.inject(HttpTestingController);
+          library = TestBed.inject(OfflineLibrary);
+          sync = TestBed.inject(OfflineSync);
+          progress = TestBed.inject(SyncProgress);
+        });
+
+        it('a 429 does not make the server unreachable', async () => {
+          await answerTooManyRequests([article(1)]);
+
+          expect(TestBed.inject(ConnectivityService).unreachable()).toBe(false);
+          await jest.advanceTimersByTimeAsync(2000);
+          await serve([article(1)]);
+          expect(extractions()).toHaveLength(2);
+        });
+      });
+    });
   });
 
   describe('images', () => {
@@ -814,9 +992,14 @@ describe('OfflineSync', () => {
 
     async function fillTheWindow(): Promise<void> {
       sync.start();
-      for (let attempt = 0; attempt < 500 && extractions().length < READER_PER_WINDOW; attempt++) {
+      const attempts = 20 * READER_PER_WINDOW;
+      for (
+        let attempt = 0;
+        attempt < attempts && extractions().length < READER_PER_WINDOW;
+        attempt++
+      ) {
         for (const request of http.match(() => true)) {
-          requested.push(`${request.request.method} ${request.request.urlWithParams}`);
+          record(request);
           answer(request, rows, {});
         }
         await macrotask();
@@ -833,7 +1016,7 @@ describe('OfflineSync', () => {
       await jest.advanceTimersByTimeAsync(PACE_WINDOW_MS);
       await serve(rows);
 
-      expect(requested).not.toContain(`GET /api/entries/${waitingId}/reader`);
+      expect(requested).not.toContain(`GET /api/entries/${waitingId}/reader?for=offline`);
     });
 
     it('is not sent once the server turned unreachable meanwhile', async () => {
@@ -843,7 +1026,7 @@ describe('OfflineSync', () => {
       await jest.advanceTimersByTimeAsync(PACE_WINDOW_MS);
       await serve(rows);
 
-      expect(requested).not.toContain(`GET /api/entries/${waitingId}/reader`);
+      expect(requested).not.toContain(`GET /api/entries/${waitingId}/reader?for=offline`);
     });
   });
 });

@@ -190,6 +190,12 @@ export class ReaderApi {
     return this.http.get<ReaderContent>(`${this.base}/api/entries/${entryId}/reader`);
   }
 
+  offlineReaderContent(entryId: number): Observable<ReaderContent> {
+    return this.http.get<ReaderContent>(`${this.base}/api/entries/${entryId}/reader`, {
+      params: { for: 'offline' },
+    });
+  }
+
   signedReaderContent(target: SignedUrl): Observable<ReaderContent> {
     return this.http.get<ReaderContent>(`${this.base}/api/reader`, {
       params: { url: target.url, token: target.token },

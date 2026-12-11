@@ -1,5 +1,5 @@
-export const READER_PER_WINDOW = 30;
-export const IMAGES_PER_WINDOW = 150;
+export const READER_PER_WINDOW = 300;
+export const IMAGES_PER_WINDOW = 1500;
 export const PACE_WINDOW_MS = 300_000;
 
 /** Lets at most `maxPerWindow` callers through in any sliding `windowMs`, in the order they asked. */

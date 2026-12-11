@@ -17,6 +17,8 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineArticle, OfflineItem, isCurrentArticle } from '../library/offline-records';
 import { LastSync } from './last-sync';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from './paced-queue';
+import { RateLimitWait, sendWhileRateLimited } from './rate-limited';
+import { SyncProgress } from './sync-progress.service';
 
 const SYNC_LOCK = 'sfr-offline-sync';
 
@@ -37,6 +39,7 @@ export class OfflineSync {
   private readonly imageDownload = inject(ImageDownload);
   private readonly imagesSetting = inject(OfflineImagesSetting);
   private readonly lastSync = inject(LastSync);
+  private readonly progress = inject(SyncProgress);
   private readonly readerQueue = new PacedQueue(READER_PER_WINDOW, PACE_WINDOW_MS);
   private readonly runningState = signal(false);
   readonly running: Signal<boolean> = this.runningState.asReadonly();
@@ -51,6 +54,10 @@ export class OfflineSync {
   private pass = new AbortController();
   private unkeptDuringPass = new Set<number>();
   private readonly unextractableUnder = new Map<number, string | null>();
+  private readonly rateLimitWait: RateLimitWait = {
+    isInterrupted: () => this.isInterrupted(),
+    waitUntil: (time) => this.progress.waitUntil(time),
+  };
 
   start(): void {
     if (this.started) return;
@@ -127,6 +134,7 @@ export class OfflineSync {
     try {
       await this.whileNoOtherTabSyncs(() => this.runRequestedPasses());
     } finally {
+      this.progress.clear();
       this.runningState.set(false);
     }
   }
@@ -157,6 +165,7 @@ export class OfflineSync {
     do {
       this.passRequested = false;
       await this.runPass().catch(() => undefined);
+      this.progress.clear();
     } while (this.passRequested);
   }
 
@@ -170,8 +179,10 @@ export class OfflineSync {
     await this.library.reload();
     this.askForPersistentStorage();
     const { entries, items } = await this.syncMembership();
-    await this.syncBodies(entries);
-    await this.syncArticles(entries);
+    const texts = await this.planTexts(entries);
+    const articles = await this.planArticles(entries);
+    await this.syncBodies(texts, articles.length);
+    await this.syncArticles(articles);
     await this.syncImages(items);
     if (!this.isInterrupted()) this.lastSync.record(Date.now());
   }
@@ -237,36 +248,66 @@ export class OfflineSync {
     return states;
   }
 
-  private async syncBodies(entries: readonly EntryDto[]): Promise<void> {
+  private async planTexts(entries: readonly EntryDto[]): Promise<EntryDto[]> {
+    const plan: EntryDto[] = [];
     for (const entry of entries) {
+      if (this.isStillWanted(entry.id) && !(await this.library.findBody(entry.id))) {
+        plan.push(entry);
+      }
+    }
+    return plan;
+  }
+
+  private async planArticles(entries: readonly EntryDto[]): Promise<EntryDto[]> {
+    const plan: EntryDto[] = [];
+    for (const entry of entries) {
+      if (await this.isArticleMissing(entry)) plan.push(entry);
+    }
+    return plan;
+  }
+
+  private async isArticleMissing(entry: EntryDto): Promise<boolean> {
+    if (!this.isStillWanted(entry.id) || !entry.url || isPost(entry)) return false;
+    if (this.isKnownUnextractable(entry.id)) return false;
+    return !this.isCurrent(await this.library.findArticle(entry.id));
+  }
+
+  private async syncBodies(plan: readonly EntryDto[], articlesAhead: number): Promise<void> {
+    if (plan.length === 0) return;
+    this.progress.startPhase('texts', plan.length, { articles: articlesAhead });
+    for (const entry of plan) {
       if (this.isInterrupted()) return;
       await this.storeBody(entry.id).catch(() => undefined);
+      this.progress.stepDone();
     }
   }
 
   private async storeBody(entryId: number): Promise<void> {
-    if (!this.isStillWanted(entryId) || (await this.library.findBody(entryId))) return;
+    if (!this.isStillWanted(entryId)) return;
     const { contentHtml, chapters, transcript } = (await firstValueFrom(this.api.entry(entryId)))
       .entry;
     if (!this.isStillWanted(entryId)) return;
     await this.library.putBody({ entryId, detail: { contentHtml, chapters, transcript } });
   }
 
-  private async syncArticles(entries: readonly EntryDto[]): Promise<void> {
-    for (const entry of entries) {
+  private async syncArticles(plan: readonly EntryDto[]): Promise<void> {
+    if (plan.length === 0) return;
+    this.progress.startPhase('articles', plan.length, {});
+    for (const entry of plan) {
       if (this.isInterrupted()) return;
-      if (!entry.url || isPost(entry)) continue;
       await this.storeArticle(entry.id).catch(() => undefined);
+      this.progress.stepDone();
     }
   }
 
   private async storeArticle(entryId: number): Promise<void> {
     if (!this.isStillWanted(entryId)) return;
-    if (this.isCurrent(await this.library.findArticle(entryId))) return;
-    if (this.isKnownUnextractable(entryId)) return;
     await this.readerQueue.next();
     if (this.isInterrupted() || !this.isStillWanted(entryId)) return;
-    const content = await firstValueFrom(this.api.readerContent(entryId));
+    const content = await sendWhileRateLimited(
+      () => firstValueFrom(this.api.offlineReaderContent(entryId)),
+      this.rateLimitWait,
+    );
     if (content.status !== 'ok') {
       this.unextractableUnder.set(entryId, this.readerVersion.current());
       return;
