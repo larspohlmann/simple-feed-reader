@@ -498,6 +498,67 @@ describe('OfflineSync', () => {
     });
   });
 
+  describe('a pass asked for while this tab shrinks the images', () => {
+    let releaseShrink: (() => void) | null;
+    let shrinking: Promise<void>;
+
+    beforeEach(async () => {
+      let pending = 0;
+      const request = (
+        _name: string,
+        ...rest: [LockOptions, LockGrantedCallback<unknown>] | [LockGrantedCallback<unknown>]
+      ): Promise<unknown> => {
+        const callback = rest.length === 2 ? rest[1] : rest[0];
+        if (rest.length === 2 && rest[0].ifAvailable && pending > 0) {
+          return Promise.resolve(callback(null));
+        }
+        pending++;
+        return Promise.resolve(callback({ name: 'sfr-offline-sync' } as Lock)).finally(
+          () => pending--,
+        );
+      };
+      Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+      releaseShrink = null;
+      jest
+        .spyOn(TestBed.inject(ImageDownload), 'shrinkTo')
+        .mockImplementation(() => new Promise((resolve) => (releaseShrink = resolve)));
+      shrinking = sync.shrinkImagesTo(MEGABYTE);
+      for (let attempt = 0; attempt < 200 && releaseShrink === null; attempt++) await macrotask();
+    });
+
+    afterEach(() => {
+      delete (navigator as { locks?: unknown }).locks;
+    });
+
+    async function finishShrink(): Promise<void> {
+      releaseShrink?.();
+      await shrinking;
+      await serve([article(1)]);
+    }
+
+    it('runs once the shrink lets the lock go', async () => {
+      sync.requestPass();
+      await settle();
+
+      await finishShrink();
+
+      expect(await library.findItem(1)).not.toBeNull();
+    });
+
+    it('runs once the shrink lets the lock go when the mode returns to automatic', async () => {
+      mode.set('off');
+      sync.start();
+      await settle();
+      mode.set('automatic');
+      TestBed.tick();
+      await settle();
+
+      await finishShrink();
+
+      expect(await library.findItem(1)).not.toBeNull();
+    });
+  });
+
   it('shrinks even when downloading images is off', async () => {
     await library.claimFor(1);
     await library.putItem({ entryId: 1, entry: article(1) as never, enteredAt: 1 });

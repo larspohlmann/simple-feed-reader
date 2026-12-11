@@ -44,6 +44,7 @@ export class OfflineSync {
 
   private started = false;
   private passRequested = false;
+  private shrinking = false;
   private persistenceAsked = false;
   private reloadQueued = false;
   private passOwner: number | null = null;
@@ -62,13 +63,19 @@ export class OfflineSync {
 
   async shrinkImagesTo(capBytes: number): Promise<void> {
     await this.underSyncLock(async () => {
-      await this.library.reload();
-      await this.imageDownload.shrinkTo(capBytes);
+      this.shrinking = true;
+      try {
+        await this.library.reload();
+        await this.imageDownload.shrinkTo(capBytes);
+      } finally {
+        this.shrinking = false;
+      }
     });
+    if (this.passRequested) this.requestPass();
   }
 
   requestPass(): void {
-    if (this.running()) {
+    if (this.running() || this.shrinking) {
       this.passRequested = true;
       return;
     }
