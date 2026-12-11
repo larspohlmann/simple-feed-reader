@@ -22,6 +22,13 @@ describe('openDatabase', () => {
     expect(opened).toHaveBeenCalledWith(database);
   });
 
+  it('tells the upgrade which version it starts from', async () => {
+    const upgrade = jest.fn();
+    (await openDatabase(schema({ upgrade })))?.close();
+    (await openDatabase(schema({ version: 2, upgrade })))?.close();
+    expect(upgrade.mock.calls.map(([, oldVersion]) => oldVersion)).toEqual([0, 1]);
+  });
+
   it('holds the open back until the opened hook settles', async () => {
     let finishLoad = (): void => undefined;
     const loaded = new Promise<void>((resolve) => (finishLoad = resolve));

@@ -3,7 +3,7 @@ import { Injectable, InjectionToken, Signal, inject, signal } from '@angular/cor
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { OfflineLibrary } from '../library/offline-library.service';
-import { OfflineItem } from '../library/offline-records';
+import { OfflineImageSummary, OfflineItem } from '../library/offline-records';
 import { IMAGES_PER_WINDOW, PACE_WINDOW_MS, PacedQueue } from '../sync/paced-queue';
 import { collectEntryImageUrls } from './entry-image-urls';
 import { OfflineImagesSetting } from './offline-images-setting.service';
@@ -80,7 +80,7 @@ export class ImageDownload {
     } finally {
       this.pendingState.set(0);
     }
-    await this.evictOverCap(ordered, pass);
+    await this.evictOverCap(this.cap, pass);
   }
 
   private async planItems(ordered: readonly OfflineItem[]): Promise<PlannedItem[]> {
@@ -116,7 +116,7 @@ export class ImageDownload {
     const stored = await this.library.findImageSummary(url);
     if (stored) {
       run.count(url, stored.size);
-      if (!stored.entryIds.includes(entryId)) await this.addOwner(url, entryId);
+      if (!stored.entryIds.includes(entryId)) await this.library.addImageOwner(url, entryId);
       return;
     }
     await this.imageQueue.next();
@@ -126,14 +126,8 @@ export class ImageDownload {
     if (fetched === null || !this.mayStore(run, entryId)) return;
     const size = fetched.bytes.byteLength;
     if (size > this.cap || !run.claimRoom(size)) return;
-    await this.library.putImage({ url, ...fetched, size, entryIds: [entryId] });
+    await this.library.putImage({ url, ...fetched }, [entryId]);
     run.count(url, size);
-  }
-
-  private async addOwner(url: string, entryId: number): Promise<void> {
-    const image = await this.library.findImage(url);
-    if (image === null) return;
-    await this.library.putImage({ ...image, entryIds: [...image.entryIds, entryId] });
   }
 
   private async fetchImage(url: string): Promise<FetchedImage> {
@@ -151,22 +145,16 @@ export class ImageDownload {
     };
   }
 
-  private async evictOverCap(ordered: readonly OfflineItem[], pass: ImagePass): Promise<void> {
+  async evictOverCap(cap: number, pass: Pick<ImagePass, 'isInterrupted'>): Promise<void> {
+    if (!this.mayGoOn(pass) || this.library.stats().imageBytes <= cap) return;
+    const items = [...(await this.library.listItems())].sort(newestFirst);
     const summaries = await this.library.listImageSummaries();
-    const evicted = new Set<number>();
-    for (let index = ordered.length - 1; index >= 0; index--) {
-      if (this.library.stats().imageBytes <= this.cap) return;
-      evicted.add(ordered[index].entryId);
-      for (const [url, summary] of summaries) {
-        if (!summary.entryIds.every((entryId) => evicted.has(entryId))) continue;
-        if (!this.mayGoOn(pass)) return;
-        await this.library.removeImage(url);
-        summaries.delete(url);
-      }
-    }
+    const dropped = oldestGroupsOverCap(items, summaries, cap);
+    if (dropped.length === 0 || !this.mayGoOn(pass)) return;
+    await this.library.removeImages(dropped);
   }
 
-  private mayGoOn(pass: ImagePass): boolean {
+  private mayGoOn(pass: Pick<ImagePass, 'isInterrupted'>): boolean {
     return this.setting.enabled() && !pass.isInterrupted();
   }
 
@@ -177,4 +165,44 @@ export class ImageDownload {
 
 function newestFirst(left: OfflineItem, right: OfflineItem): number {
   return right.enteredAt - left.enteredAt || entrySortTime(right.entry) - entrySortTime(left.entry);
+}
+
+function oldestGroupsOverCap(
+  items: readonly OfflineItem[],
+  summaries: ReadonlyMap<string, OfflineImageSummary>,
+  cap: number,
+): string[] {
+  const rankOf = new Map(items.map((item, rank) => [item.entryId, rank]));
+  const groups = new Map<number, OfflineImageSummary[]>();
+  let bytes = 0;
+  for (const summary of summaries.values()) {
+    bytes += summary.size;
+    const newestOwner = newestOwnerRank(summary, rankOf);
+    if (newestOwner === null) continue;
+    const group = groups.get(newestOwner) ?? [];
+    group.push(summary);
+    groups.set(newestOwner, group);
+  }
+  const dropped: string[] = [];
+  for (const rank of [...groups.keys()].sort((left, right) => right - left)) {
+    if (bytes <= cap) break;
+    for (const summary of groups.get(rank) ?? []) {
+      dropped.push(summary.url);
+      bytes -= summary.size;
+    }
+  }
+  return dropped;
+}
+
+function newestOwnerRank(
+  summary: OfflineImageSummary,
+  rankOf: ReadonlyMap<number, number>,
+): number | null {
+  let newest = Infinity;
+  for (const entryId of summary.entryIds) {
+    const rank = rankOf.get(entryId);
+    if (rank === undefined) return null;
+    newest = Math.min(newest, rank);
+  }
+  return newest;
 }

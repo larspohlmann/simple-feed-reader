@@ -7,33 +7,22 @@ import {
   OfflineItem,
   OfflineStats,
 } from './offline-records';
-import { openDatabase, settled, whenTransactionEnds } from '../../core/indexed-db';
+import { whenTransactionEnds } from '../../core/indexed-db';
+import { OfflineDatabase, StoreName } from './offline-database';
 import { dropOwner, readIndexesDroppingOrphans } from './stored-indexes';
-
-type StoreName = 'meta' | 'items' | 'bodies' | 'articles' | 'images';
 
 interface OwnerRecord {
   key: 'owner';
   userId: number;
 }
 
-interface RequestPlan<T> {
-  name: StoreName;
-  mode: IDBTransactionMode;
-  action: (store: IDBObjectStore) => IDBRequest;
-  fallback: T;
-}
-
 const OWNER_KEY = 'owner';
 
 @Injectable({ providedIn: 'root' })
 export class OfflineLibrary {
-  private static readonly DB = 'sfr-offline';
-  private static readonly VERSION = 1;
-
+  private readonly database = new OfflineDatabase((database) => this.load(database));
   private readonly itemIds = signal<ReadonlySet<number>>(new Set());
   private readonly imageSummaries = signal<ReadonlyMap<string, OfflineImageSummary>>(new Map());
-  private readonly readyState = signal(false);
   readonly stats: Signal<OfflineStats> = computed(() =>
     countStats(this.itemIds(), this.imageSummaries()),
   );
@@ -43,9 +32,8 @@ export class OfflineLibrary {
     { equal: hasSameMembers },
   );
   /** True once the first load published what the device holds, or found no database to load. */
-  readonly ready: Signal<boolean> = this.readyState.asReadonly();
+  readonly ready: Signal<boolean> = this.database.ready;
 
-  private db: Promise<IDBDatabase | null> | null = null;
   private claiming: { userId: number; done: Promise<void> } | null = null;
 
   async ensureOpen(): Promise<void> {
@@ -53,7 +41,7 @@ export class OfflineLibrary {
   }
 
   async findOwner(): Promise<number | null> {
-    const record = await this.read<OwnerRecord>('meta', OWNER_KEY);
+    const record = await this.database.read<OwnerRecord>('meta', OWNER_KEY);
     return record?.userId ?? null;
   }
 
@@ -77,9 +65,7 @@ export class OfflineLibrary {
   }
 
   async listItems(): Promise<OfflineItem[]> {
-    const database = await this.open();
-    if (!database) return [];
-    return this.request<OfflineItem[]>(database, {
+    return this.database.request<OfflineItem[]>({
       name: 'items',
       mode: 'readonly',
       action: (store) => store.getAll(),
@@ -93,7 +79,7 @@ export class OfflineLibrary {
   }
 
   findItem(entryId: number): Promise<OfflineItem | null> {
-    return this.read<OfflineItem>('items', entryId);
+    return this.database.read<OfflineItem>('items', entryId);
   }
 
   putItem(item: OfflineItem): Promise<void> {
@@ -102,7 +88,7 @@ export class OfflineLibrary {
 
   async putItems(items: readonly OfflineItem[]): Promise<void> {
     if (items.length === 0) return;
-    await this.write('items', ...items);
+    await this.database.write('items', ...items);
     this.itemIds.update((ids) => {
       const stored = new Set(ids);
       for (const item of items) stored.add(item.entryId);
@@ -111,30 +97,61 @@ export class OfflineLibrary {
   }
 
   findBody(entryId: number): Promise<OfflineBody | null> {
-    return this.read<OfflineBody>('bodies', entryId);
+    return this.database.read<OfflineBody>('bodies', entryId);
   }
 
   putBody(body: OfflineBody): Promise<void> {
-    return this.write('bodies', body);
+    return this.database.write('bodies', body);
   }
 
   findArticle(entryId: number): Promise<OfflineArticle | null> {
-    return this.read<OfflineArticle>('articles', entryId);
+    return this.database.read<OfflineArticle>('articles', entryId);
   }
 
   putArticle(article: OfflineArticle): Promise<void> {
-    return this.write('articles', article);
+    return this.database.write('articles', article);
   }
 
   findImage(url: string): Promise<OfflineImage | null> {
-    return this.read<OfflineImage>('images', url);
+    return this.database.read<OfflineImage>('images', url);
   }
 
-  async putImage(image: OfflineImage): Promise<void> {
-    await this.write('images', image);
-    this.imageSummaries.update((summaries) =>
-      new Map(summaries).set(image.url, { size: image.size, entryIds: image.entryIds }),
-    );
+  async putImage(image: OfflineImage, entryIds: readonly number[]): Promise<void> {
+    const summary: OfflineImageSummary = {
+      url: image.url,
+      size: image.bytes.byteLength,
+      entryIds: [...entryIds],
+    };
+    const stored = await this.database.transact({
+      stores: ['images', 'imageSummaries'],
+      work: (tx) => {
+        tx.objectStore('images').put(image);
+        tx.objectStore('imageSummaries').put(summary);
+      },
+      outcome: () => true,
+      fallback: false,
+    });
+    if (stored) this.changeSummaries((summaries) => summaries.set(summary.url, summary));
+  }
+
+  async addImageOwner(url: string, entryId: number): Promise<void> {
+    let written: OfflineImageSummary | null = null;
+    const owned = await this.database.transact({
+      stores: 'imageSummaries',
+      work: (tx) => {
+        const summaries = tx.objectStore('imageSummaries');
+        const read = summaries.get(url);
+        read.onsuccess = () => {
+          const summary = read.result as OfflineImageSummary | undefined;
+          if (!summary || summary.entryIds.includes(entryId)) return;
+          written = { ...summary, entryIds: [...summary.entryIds, entryId] };
+          summaries.put(written);
+        };
+      },
+      outcome: () => written,
+      fallback: null,
+    });
+    if (owned) this.changeSummaries((summaries) => summaries.set(url, owned));
   }
 
   async findImageSummary(url: string): Promise<OfflineImageSummary | null> {
@@ -153,19 +170,27 @@ export class OfflineLibrary {
     const ownedUrls = [...this.imageSummaries()]
       .filter(([, summary]) => summary.entryIds.includes(entryId))
       .map(([url]) => url);
-    const tx = database.transaction(['items', 'bodies', 'articles', 'images'], 'readwrite');
+    const tx = database.transaction(
+      ['items', 'bodies', 'articles', 'imageSummaries', 'images'],
+      'readwrite',
+    );
     tx.objectStore('items').delete(entryId);
     tx.objectStore('bodies').delete(entryId);
     tx.objectStore('articles').delete(entryId);
+    const summaries = tx.objectStore('imageSummaries');
     const images = tx.objectStore('images');
     for (const url of ownedUrls) {
-      const read = images.get(url);
+      const read = summaries.get(url);
       read.onsuccess = () => {
-        const image = read.result as OfflineImage | undefined;
-        if (!image) return;
-        const owned = dropOwner(image, entryId);
-        if (owned === null) images.delete(url);
-        else images.put(owned);
+        const summary = read.result as OfflineImageSummary | undefined;
+        if (!summary) return;
+        const owned = dropOwner(summary, entryId);
+        if (owned) {
+          summaries.put(owned);
+        } else {
+          summaries.delete(url);
+          images.delete(url);
+        }
       };
     }
     await whenTransactionEnds(tx);
@@ -174,31 +199,38 @@ export class OfflineLibrary {
       remaining.delete(entryId);
       return remaining;
     });
-    this.imageSummaries.update((summaries) => {
-      const remaining = new Map(summaries);
-      for (const [url, summary] of summaries) {
+    this.changeSummaries((remaining) => {
+      for (const [url, summary] of remaining) {
         if (!summary.entryIds.includes(entryId)) continue;
         const owned = dropOwner(summary, entryId);
         if (owned === null) remaining.delete(url);
         else remaining.set(url, owned);
       }
-      return remaining;
     });
   }
 
-  async removeImage(url: string): Promise<void> {
-    await this.remove('images', url);
-    this.imageSummaries.update((summaries) => {
-      const remaining = new Map(summaries);
-      remaining.delete(url);
-      return remaining;
+  async removeImages(urls: readonly string[]): Promise<void> {
+    if (urls.length === 0) return;
+    const removed = await this.database.transact({
+      stores: ['images', 'imageSummaries'],
+      work: (tx) => {
+        const images = tx.objectStore('images');
+        const summaries = tx.objectStore('imageSummaries');
+        for (const url of urls) {
+          images.delete(url);
+          summaries.delete(url);
+        }
+      },
+      outcome: () => true,
+      fallback: false,
     });
+    if (removed) this.changeSummaries((remaining) => urls.forEach((url) => remaining.delete(url)));
   }
 
   async wipe(): Promise<void> {
     const database = await this.open();
     if (!database) return;
-    const names: StoreName[] = ['meta', 'items', 'bodies', 'articles', 'images'];
+    const names: StoreName[] = ['meta', 'items', 'bodies', 'articles', 'images', 'imageSummaries'];
     const tx = database.transaction(names, 'readwrite');
     for (const name of names) tx.objectStore(name).clear();
     await whenTransactionEnds(tx);
@@ -210,80 +242,19 @@ export class OfflineLibrary {
     const owner = await this.findOwner();
     if (owner === userId) return;
     await this.wipe();
-    await this.write('meta', { key: OWNER_KEY, userId } satisfies OwnerRecord);
+    await this.database.write('meta', { key: OWNER_KEY, userId } satisfies OwnerRecord);
   }
 
-  private async read<T>(name: StoreName, key: IDBValidKey): Promise<T | null> {
-    const database = await this.open();
-    if (!database) return null;
-    const record = await this.request<T | undefined>(database, {
-      name,
-      mode: 'readonly',
-      action: (store) => store.get(key),
-      fallback: undefined,
+  private changeSummaries(mutate: (summaries: Map<string, OfflineImageSummary>) => void): void {
+    this.imageSummaries.update((summaries) => {
+      const changed = new Map(summaries);
+      mutate(changed);
+      return changed;
     });
-    return record ?? null;
-  }
-
-  private async write(name: StoreName, ...records: unknown[]): Promise<void> {
-    const database = await this.open();
-    if (!database) return;
-    try {
-      const tx = database.transaction(name, 'readwrite');
-      const store = tx.objectStore(name);
-      for (const record of records) store.put(record);
-      await whenTransactionEnds(tx);
-    } catch {
-      return;
-    }
-  }
-
-  private async remove(name: StoreName, key: IDBValidKey): Promise<void> {
-    const database = await this.open();
-    if (!database) return;
-    await this.request(database, {
-      name,
-      mode: 'readwrite',
-      action: (store) => store.delete(key),
-      fallback: undefined,
-    });
-  }
-
-  private request<T>(database: IDBDatabase, plan: RequestPlan<T>): Promise<T> {
-    const { name, mode, action, fallback } = plan;
-    try {
-      const tx = database.transaction(name, mode);
-      const request = action(tx.objectStore(name));
-      return settled(tx, () => request.result as T, fallback);
-    } catch {
-      return Promise.resolve(fallback);
-    }
   }
 
   private open(): Promise<IDBDatabase | null> {
-    if (this.db) return this.db;
-    this.db = openDatabase({
-      name: OfflineLibrary.DB,
-      version: OfflineLibrary.VERSION,
-      upgrade: (database) => {
-        database.createObjectStore('meta', { keyPath: 'key' });
-        database.createObjectStore('items', { keyPath: 'entryId' });
-        database.createObjectStore('bodies', { keyPath: 'entryId' });
-        database.createObjectStore('articles', { keyPath: 'entryId' });
-        database.createObjectStore('images', { keyPath: 'url' });
-      },
-      opened: (database) => {
-        database.onclose = () => {
-          this.db = null;
-        };
-        return this.load(database).catch(() => undefined);
-      },
-      released: () => {
-        this.db = null;
-      },
-    });
-    void this.db.then(() => this.readyState.set(true));
-    return this.db;
+    return this.database.open();
   }
 
   private async load(database: IDBDatabase): Promise<void> {
