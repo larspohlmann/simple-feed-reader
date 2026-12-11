@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { pluralKey } from '../../core/i18n/plural-key';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
@@ -33,6 +40,7 @@ const MEGABYTES_PER_GIGABYTE = 1000;
 const WHOLE_NUMBER_FROM = 10;
 const FULL_SHARE = 100;
 const MILLISECONDS_PER_MINUTE = 60_000;
+const WAIT_TICK_MS = 15_000;
 
 interface ProgressTime {
   key: string;
@@ -124,6 +132,9 @@ export class OfflineSectionComponent {
     return Math.min(FULL_SHARE, (this.library.stats().imageBytes / capBytes) * FULL_SHARE);
   });
 
+  private readonly waitingUntil = computed(() => this.syncProgress.view()?.waitingUntil ?? null);
+  private readonly now = signal(Date.now());
+
   readonly progress = computed<ProgressTile | null>(() => {
     const view = this.syncProgress.view();
     if (!this.sync.running() || view === null) return null;
@@ -139,6 +150,7 @@ export class OfflineSectionComponent {
   constructor() {
     void this.library.ensureOpen();
     void this.readQuota();
+    this.tickWhileWaiting();
   }
 
   setImagesEnabled(enabled: boolean): void {
@@ -163,11 +175,20 @@ export class OfflineSectionComponent {
     this.confirm.confirmThen(data, () => void this.deleteCopies());
   }
 
+  private tickWhileWaiting(): void {
+    effect((onCleanup) => {
+      if (this.waitingUntil() === null) return;
+      this.now.set(Date.now());
+      const timer = setInterval(() => this.now.set(Date.now()), WAIT_TICK_MS);
+      onCleanup(() => clearInterval(timer));
+    });
+  }
+
   private buildProgressTime(
     remainingMs: number | null,
     waitingUntil: number | null,
   ): ProgressTime | null {
-    const waitMs = waitingUntil === null ? 0 : waitingUntil - Date.now();
+    const waitMs = waitingUntil === null ? 0 : waitingUntil - this.now();
     if (waitMs > 0) return this.minutesLeft('settings.offline.waiting', waitMs);
     if (remainingMs === null) return null;
     if (remainingMs < MILLISECONDS_PER_MINUTE) {

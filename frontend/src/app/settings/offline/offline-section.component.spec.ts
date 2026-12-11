@@ -327,6 +327,49 @@ describe('OfflineSectionComponent', () => {
       );
     });
 
+    describe('while waiting', () => {
+      beforeEach(() => jest.useFakeTimers());
+
+      afterEach(() => jest.useRealTimers());
+
+      it('counts the wait down', () => {
+        const fixture = mountRunning({ waitingUntil: Date.now() + 150_000 });
+        expect(label(fixture)).toBe(`Waiting, continues in 3 min \u00b7 ${FOREGROUND}`);
+
+        jest.advanceTimersByTime(60_000);
+        fixture.detectChanges();
+
+        expect(label(fixture)).toBe(`Waiting, continues in 2 min \u00b7 ${FOREGROUND}`);
+      });
+
+      it('runs no timer without a wait', () => {
+        const setInterval = jest.spyOn(globalThis, 'setInterval');
+
+        mountRunning({});
+
+        expect(setInterval).not.toHaveBeenCalled();
+      });
+
+      it('stops the timer once the wait ends', () => {
+        const clearInterval = jest.spyOn(globalThis, 'clearInterval');
+        const fixture = mountRunning({ waitingUntil: Date.now() + 150_000 });
+        expect(clearInterval).not.toHaveBeenCalled();
+
+        progressView.update((view) => (view === null ? null : { ...view, waitingUntil: null }));
+        fixture.detectChanges();
+
+        expect(clearInterval).toHaveBeenCalledTimes(1);
+      });
+
+      it('stops the timer when the section goes away', () => {
+        const clearInterval = jest.spyOn(globalThis, 'clearInterval');
+
+        mountRunning({ waitingUntil: Date.now() + 150_000 }).destroy();
+
+        expect(clearInterval).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('hides the tile without a running pass', () => {
       progressView.set({
         phase: 'texts',
