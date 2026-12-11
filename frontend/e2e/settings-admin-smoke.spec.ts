@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Locator, Page } from '@playwright/test';
 import { signInAsAdmin } from './support/auth';
 
 test('settings shell navigates sections; admin pages live inside it', async ({ page }) => {
@@ -89,9 +89,21 @@ async function createTag(page: Page, name: string, parent?: string): Promise<voi
   const dialog = page.getByRole('dialog', { name: 'New tag' });
   await dialog.locator('#tag-name').fill(name);
   if (parent) await dialog.locator('#tag-parent').selectOption({ label: parent });
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog).toBeHidden();
+  await saveTagDialog(page, dialog, 'POST');
   await expect(tagGroupByName(page, name)).toBeVisible();
+}
+
+/** Waits on the save itself, not a few seconds of dialog: a slow save the test gave up on landed after
+ *  the cleanup looked for its tag, and the tag outlived the run (#2815). */
+async function saveTagDialog(page: Page, dialog: Locator, method: 'POST' | 'PATCH'): Promise<void> {
+  const saved = page.waitForResponse(
+    (candidate) =>
+      candidate.request().method() === method &&
+      /^\/api\/tags(\/\d+)?$/.test(new URL(candidate.url()).pathname),
+  );
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(dialog).toBeHidden();
 }
 
 /** Renames one owned tag through the shared tag dialog — the one editor for a
@@ -100,8 +112,7 @@ async function renameTag(page: Page, from: string, to: string): Promise<void> {
   await tagHead(page, from).getByRole('button', { name: 'Edit tag' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit tag' });
   await dialog.locator('#tag-name').fill(to);
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog).toBeHidden();
+  await saveTagDialog(page, dialog, 'PATCH');
   await expect(tagGroupByName(page, to)).toBeVisible();
 }
 

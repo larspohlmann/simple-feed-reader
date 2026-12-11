@@ -136,8 +136,12 @@ jobs:
       # real data, which is unwanted while a suite reads the same database.
       # The suites seed their own fixtures and do not depend on a running
       # sweep, so omitting the worker loses no coverage.
+      #
+      # Redis is in the list because the php service's REDIS_URL names it: with
+      # the host missing, every list request waited out a 5 s DNS lookup before
+      # the list cache fell back to the database (#2815).
       - name: Boot the stack
-        run: docker compose up -d --wait mysql mailpit php nginx frontend
+        run: docker compose up -d --wait mysql mailpit redis php nginx frontend
 
       - name: Migrate the database
         run: |
@@ -344,6 +348,15 @@ jobs:
         continue-on-error: true
         shell: bash
         run: scripts/assert-playwright-ran.sh "${RUNNER_TEMP}/playwright-report.json" 2>&1 | tee "${RUNNER_TEMP}/playwright-guard.log"
+
+      # A red Playwright run needs the backend's side too: in #2815 four specs
+      # failed on requests that crawled for minutes, and nothing showed why.
+      # Into files, not the job log, so the upload below keeps them.
+      - name: Save backend logs for a red Playwright run
+        if: steps.playwright.outcome == 'failure' || steps.playwright_guard.outcome == 'failure'
+        run: |
+          docker compose exec -T php sh -c 'cat var/log/dev-*.log' > "${RUNNER_TEMP}/backend-dev.log" 2>&1 || true
+          docker compose logs --no-color --timestamps php nginx > "${RUNNER_TEMP}/backend-containers.log" 2>&1 || true
 
       # The HTML report and the raw logs are what makes a red run actionable a
       # week later. Kept only on failure; a green run has nothing to look at.

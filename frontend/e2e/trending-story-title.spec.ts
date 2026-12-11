@@ -387,6 +387,15 @@ async function leaveAnimation(
   return page.evaluate(() => window.storyAnimations);
 }
 
+/** How far the story's back button stands into its column once the list beneath leaves the render tree (#2815). */
+async function backInsetInColumn(page: Page): Promise<number> {
+  await expect(page.locator('section.list')).toHaveCSS('display', 'none');
+  await nextFrames(page);
+  const column = (await page.locator('.main.split > .story-overlay').boundingBox())!;
+  const back = (await layer(page).locator('.story-back').boundingBox())!;
+  return back.x - column.x;
+}
+
 /** Checks how the story slides in and, through its back button, out: `sliding` is what moves. */
 async function expectSlides(
   page: Page,
@@ -442,6 +451,12 @@ test.describe("a story's list slides inside the list column in the split layout"
 
       expect(clip.overflow).toBe('clip');
       expect(clip.gap).toBeGreaterThanOrEqual(-1);
+      const inset = await backInsetInColumn(page);
+      expect(inset).toBeGreaterThanOrEqual(0);
+      // Hiding the sidebar moves the column while the list it took over cannot be measured.
+      await page.getByRole('button', { name: 'Hide sidebar' }).first().click();
+      expect(await backInsetInColumn(page)).toBeCloseTo(inset, 0);
+      await layer(page).locator('.sidebar-show').click();
       await expectSlides(page, reducedMotion, '.story-overlay > app-story-layer');
     });
   }

@@ -271,12 +271,16 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly sidebarOutOfView = computed(() => this.screen.isNarrow() || this.sidebarCollapsed());
 
   private readonly listColumn = viewChild<ElementRef<HTMLElement>>('listColumn');
+  private readonly storyColumn = viewChild<ElementRef<HTMLElement>>('storyColumn');
   private readonly mainColumn = viewChild<ElementRef<HTMLElement>>('mainEl');
   private readonly audioBar = viewChild('audioBar', { read: ElementRef });
   private readonly _chromeGeometry = new PageChromeGeometry({
     host: this.hostRef.nativeElement,
     // Off split view the list column is main's box, which stays in flow while the list is pinned.
-    listColumn: () => (this.splitView() ? this.listColumn() : this.mainColumn())?.nativeElement,
+    // In split view an open story is the column: the list it covers leaves the render tree (#2815).
+    listColumn: () =>
+      (this.splitView() ? (this.storyColumn() ?? this.listColumn()) : this.mainColumn())
+        ?.nativeElement,
     main: () => this.mainColumn()?.nativeElement,
     audioBar: () => this.audioBar()?.nativeElement as HTMLElement | undefined,
   });

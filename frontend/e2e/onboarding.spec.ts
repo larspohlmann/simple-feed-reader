@@ -1,4 +1,5 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
+import type { RefreshReport } from '../src/app/reader/models';
 import { ADMIN_EMAIL, ADMIN_PASSWORD } from './support/auth';
 
 // The onboarding journey, end to end against the live Docker stack: a brand-new
@@ -33,6 +34,20 @@ const PASSWORD = 'onboarding-e2e-password-123';
  *  failure. */
 const NAV_TIMEOUT = 15_000;
 
+/** A fresh catalog's first sweep fetches every picked feed from the internet, heavy work on a shared CI
+ *  stack while other specs run (#2815). This spec asserts no feed content, so the sweep is stubbed. */
+const SWEEP_DONE: RefreshReport = {
+  status: 'completed',
+  progress: { done: 0, total: 0 },
+  fetched: 0,
+  notModified: 0,
+  failed: 0,
+  throttled: 0,
+  skippedForBudget: 0,
+  remaining: 0,
+  pruned: 0,
+};
+
 interface MailpitMessage {
   ID: string;
   To: { Address: string }[];
@@ -45,7 +60,9 @@ async function findMessageId(request: APIRequestContext, email: string): Promise
   );
   if (!response.ok()) return null;
   const body = (await response.json()) as { messages?: MailpitMessage[] };
-  const match = body.messages?.find((m) => m.To.some((t) => t.Address === email));
+  const match = body.messages?.find((message) =>
+    message.To.some((recipient) => recipient.Address === email),
+  );
   return match?.ID ?? null;
 }
 
@@ -96,7 +113,7 @@ async function approveAccount(request: APIRequestContext, email: string): Promis
   });
   if (!list.ok()) return 'admin-unavailable';
   const users = ((await list.json()) as { users: { id: number; email: string }[] }).users;
-  const pending = users.find((u) => u.email === email);
+  const pending = users.find((user) => user.email === email);
   if (!pending) return 'nothing-to-approve';
 
   const approve = await request.post(`/api/admin/users/${pending.id}/approve`, {
@@ -128,7 +145,7 @@ async function registerAndVerify(page: Page): Promise<void> {
   // and hardcoding "Check your email" made the spec fail on the former for a
   // reason that has nothing to do with onboarding.
   const registerResponse = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === '/api/auth/register',
+    (response) => new URL(response.url()).pathname === '/api/auth/register',
     { timeout: 30_000 },
   );
   await page.getByRole('button', { name: 'Create account' }).click();
@@ -152,7 +169,7 @@ async function registerAndVerify(page: Page): Promise<void> {
   if (status === 'pending_verification') {
     const mailpitUp = await request
       .get(`${MAILPIT_API}/messages?limit=1`)
-      .then((r) => r.ok())
+      .then((response) => response.ok())
       .catch(() => false);
     test.skip(!mailpitUp, `Mailpit unreachable at ${MAILPIT_API}`);
 
@@ -198,6 +215,7 @@ async function dismissPasskeyOffer(page: Page): Promise<void> {
 }
 
 test('a new user is sent to the picker and lands in a reader with their tags', async ({ page }) => {
+  await page.route('**/api/refresh**', (route) => route.fulfill({ json: SWEEP_DONE }));
   await registerAndVerify(page);
 
   await expect(page).toHaveURL(/\/discover$/, { timeout: NAV_TIMEOUT });

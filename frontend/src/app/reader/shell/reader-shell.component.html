@@ -236,7 +236,12 @@
        article (#2329). -->
   <ng-template #storyPane>
     @if (storyOverlay.open()) {
-      <div class="article-overlay story-overlay" appPageLayer animate.leave="article-leave">
+      <div
+        #storyColumn
+        class="article-overlay story-overlay"
+        appPageLayer
+        animate.leave="article-leave"
+      >
         <app-story-layer
           [layout]="layout.mode()"
           [fullscreen]="!screen.isWide()"

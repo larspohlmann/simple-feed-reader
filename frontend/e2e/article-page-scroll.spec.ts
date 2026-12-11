@@ -42,10 +42,10 @@ const TALL_BODY = Array.from({ length: 40 }, (_, index) =>
     : `<p>Paragraph ${index} of filler text, long enough that the article runs past a screen.</p>`,
 ).join('');
 
-const ENTRIES = Array.from({ length: 40 }, (_, i) =>
+const ENTRIES = Array.from({ length: 40 }, (_, index) =>
   entryWire({
-    id: i + 1,
-    title: `Entry number ${i + 1}`,
+    id: index + 1,
+    title: `Entry number ${index + 1}`,
     subscriptionId: 1,
     summary: 'A summary long enough to give the row some height. '.repeat(3),
     excerpt: 'A summary long enough to give the row some height. '.repeat(3),
@@ -135,7 +135,11 @@ test.describe('A full-screen article owns the page on a phone', () => {
 
     expect(await pageScrollY(page)).toBe(0);
     await expect(page.locator('section.list')).toHaveClass(/page-pinned/);
+    await expect(page.locator('section.list')).toHaveCSS('display', 'none');
+    await touchDrag(page, `${LAYER} .reader`, { x: 20, y: 400 }, { x: 260, y: 410 });
+    await expect(page.locator('section.list')).not.toHaveCSS('display', 'none');
     expect((await row.boundingBox())!.y).toBeCloseTo(rowY, 0);
+    await liftTouch(page, `${LAYER} .reader`);
   });
 
   test('paints the list beneath only until the article covers it (#2459)', async ({ page }) => {
@@ -153,13 +157,15 @@ test.describe('A full-screen article owns the page on a phone', () => {
   }) => {
     await openArticleFromList(page);
     const appBar = page.locator('app-reader-header');
-    const appBarHidden = await appBar.evaluate((el) => el.classList.contains('hidden'));
+    const appBarHidden = await appBar.evaluate((element) => element.classList.contains('hidden'));
 
     await scrollPageTo(page, ARTICLE_OFFSET);
 
     await expect(page.locator(`${LAYER} .bar`)).toHaveClass(/hidden/);
     expect((await page.locator(`${LAYER} .mini`).boundingBox())!.y).toBeCloseTo(0, 0);
-    expect(await appBar.evaluate((el) => el.classList.contains('hidden'))).toBe(appBarHidden);
+    expect(await appBar.evaluate((element) => element.classList.contains('hidden'))).toBe(
+      appBarHidden,
+    );
   });
 
   test('the back disc lands the list on its exact offset', async ({ page }) => {
@@ -357,7 +363,7 @@ test.describe('An action sheet over a full-screen article', () => {
     await expect(bar).not.toHaveClass(/hidden/);
     const rail = page.locator(`${LAYER} app-progress-rail`);
     const fill = (): Promise<number> =>
-      rail.evaluate((el) => parseFloat(el.style.getPropertyValue('--rail-fill')));
+      rail.evaluate((element) => parseFloat(element.style.getPropertyValue('--rail-fill')));
     const fillBefore = await fill();
     const height = await pageScrollHeight(page);
     expect(fillBefore, 'the rail is empty — the case proves nothing').toBeGreaterThan(0);
