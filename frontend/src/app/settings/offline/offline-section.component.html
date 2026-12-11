@@ -85,9 +85,11 @@
       <app-settings-row
         [title]="'settings.offline.deviceTitle' | transloco"
         [description]="
-          lastSync()
-            ? ('settings.offline.lastSync' | transloco: { when: lastSync() })
-            : ('settings.offline.neverSynced' | transloco)
+          sync.running()
+            ? ('settings.offline.syncing' | transloco)
+            : lastSync()
+              ? ('settings.offline.lastSync' | transloco: { when: lastSync() })
+              : ('settings.offline.neverSynced' | transloco)
         "
       >
         <app-button
@@ -101,6 +103,28 @@
       </app-settings-row>
 
       <div class="tiles">
+        @if (progress(); as progress) {
+          <div class="tile progress-tile">
+            <div class="tile-value">
+              {{
+                'settings.offline.progressOf'
+                  | transloco: { done: progress.done, total: progress.total }
+              }}
+              <small>{{ progress.unitKey | transloco }}</small>
+            </div>
+            <span class="meter" aria-hidden="true"
+              ><span class="meter-fill" [style.width.%]="progress.share"></span
+            ></span>
+            <div class="tile-label">
+              @if (progress.time; as time) {
+                {{ time.key | transloco: { count: time.minutes } }} &middot;
+                {{ 'settings.offline.foreground' | transloco }}
+              } @else {
+                {{ 'settings.offline.foreground' | transloco }}
+              }
+            </div>
+          </div>
+        }
         <div class="tile">
           <div class="tile-value">{{ library.stats().items }}</div>
           <div class="tile-label">{{ articlesKey() | transloco }}</div>

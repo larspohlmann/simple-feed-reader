@@ -12,6 +12,7 @@ import {
 } from '../../offline/offline-settings.service';
 import { ConnectivityService } from '../../offline/connectivity.service';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
+import { SyncProgress, SyncProgressView } from '../../offline/sync/sync-progress.service';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { SETTINGS_SECTIONS } from '../settings-sections';
 import { OfflineSectionComponent } from './offline-section.component';
@@ -32,6 +33,7 @@ describe('OfflineSectionComponent', () => {
   const shrinkImagesTo = jest.fn(() => Promise.resolve());
   const running = signal(false);
   const lastSyncAt = signal<number | null>(null);
+  const progressView = signal<SyncProgressView | null>(null);
   const unreachable = signal(false);
   const mode = signal<OfflineMode>('automatic');
   const imageCap = signal<ImageCapChoice>('100');
@@ -59,6 +61,7 @@ describe('OfflineSectionComponent', () => {
           provide: OfflineSync,
           useValue: { requestPass, shrinkImagesTo, running, lastSyncAt },
         },
+        { provide: SyncProgress, useValue: { view: progressView } },
         { provide: OfflineSettings, useValue: offlineSettings },
         { provide: ConnectivityService, useValue: { unreachable } },
         { provide: ConfirmService, useValue: { confirmThen } },
@@ -75,6 +78,7 @@ describe('OfflineSectionComponent', () => {
     enabled.set(false);
     running.set(false);
     lastSyncAt.set(null);
+    progressView.set(null);
     unreachable.set(false);
     mode.set('automatic');
     imageCap.set('100');
@@ -258,6 +262,105 @@ describe('OfflineSectionComponent', () => {
     unreachable.set(true);
     const element = mount().nativeElement as HTMLElement;
     expect(syncNow(element).disabled).toBe(true);
+  });
+
+  describe('progress tile', () => {
+    const FOREGROUND = 'keep the app open, syncing pauses in the background';
+
+    function mountRunning(view: Partial<SyncProgressView>) {
+      running.set(true);
+      progressView.set({
+        phase: 'articles',
+        done: 30,
+        total: 122,
+        remainingMs: 120_000,
+        waitingUntil: null,
+        ...view,
+      });
+      return mount();
+    }
+
+    function tile(fixture: { nativeElement: unknown }): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.progress-tile');
+    }
+
+    function label(fixture: { nativeElement: unknown }): string {
+      return tile(fixture)?.querySelector('.tile-label')?.textContent?.trim() ?? '';
+    }
+
+    it('shows the progress tile while a pass runs', () => {
+      const fixture = mountRunning({});
+      const text = tile(fixture)?.textContent ?? '';
+      expect(text).toContain('30 of 122');
+      expect(text).toContain('articles');
+      expect(label(fixture)).toBe(`About 2 min left \u00b7 ${FOREGROUND}`);
+      const fill = tile(fixture)?.querySelector<HTMLElement>('.meter-fill');
+      expect(parseFloat(fill?.style.width ?? '')).toBeCloseTo(24.59, 1);
+    });
+
+    it('is the first tile', () => {
+      const fixture = mountRunning({});
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.tiles')?.firstElementChild,
+      ).toBe(tile(fixture));
+    });
+
+    it('uses the singular unit for one', () => {
+      expect(tile(mountRunning({ phase: 'images', done: 0, total: 1 }))?.textContent).toContain(
+        '0 of 1 image',
+      );
+    });
+
+    it('leaves the time out before there is an estimate', () => {
+      expect(label(mountRunning({ remainingMs: null }))).toBe(FOREGROUND);
+    });
+
+    it('says under a minute', () => {
+      expect(label(mountRunning({ remainingMs: 45_000 }))).toBe(
+        `Under 1 min left \u00b7 ${FOREGROUND}`,
+      );
+    });
+
+    it('shows a wait', () => {
+      expect(label(mountRunning({ waitingUntil: Date.now() + 90_000 }))).toBe(
+        `Waiting, continues in 2 min \u00b7 ${FOREGROUND}`,
+      );
+    });
+
+    it('hides the tile without a running pass', () => {
+      progressView.set({
+        phase: 'texts',
+        done: 1,
+        total: 2,
+        remainingMs: null,
+        waitingUntil: null,
+      });
+      expect(tile(mount())).toBeNull();
+    });
+
+    it('hides the tile without a view', () => {
+      running.set(true);
+      expect(tile(mount())).toBeNull();
+    });
+
+    it('shows the last sync in the row while idle', () => {
+      const element = mount().nativeElement as HTMLElement;
+      expect(element.querySelector('.device .row-desc')?.textContent?.trim()).toBe(
+        'Not synced yet',
+      );
+    });
+
+    it('reads Syncing now\u2026 in the row while a pass runs', () => {
+      const element = mountRunning({}).nativeElement as HTMLElement;
+      expect(element.querySelector('.device .row-desc')?.textContent?.trim()).toBe(
+        'Syncing now\u2026',
+      );
+    });
+
+    it('no longer shows a downloading hint', () => {
+      const element = mountRunning({ phase: 'images' }).nativeElement as HTMLElement;
+      expect(element.querySelector('.downloading')).toBeNull();
+    });
   });
 
   it('shows the insecure warning only without a secure context', () => {

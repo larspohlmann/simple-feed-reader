@@ -24,6 +24,10 @@
   grid-column: 1 / -1;
 }
 
+.progress-tile {
+  grid-column: 1 / -1;
+}
+
 @media (width > bp.$bp-sm) {
   .tiles {
     grid-template-columns: 1fr 1fr 2fr;
@@ -31,6 +35,10 @@
 
   .space-tile {
     grid-column: auto;
+  }
+
+  .progress-tile {
+    grid-column: 1 / -1;
   }
 }
 

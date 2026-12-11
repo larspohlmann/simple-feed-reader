@@ -13,6 +13,7 @@ import {
   OfflineSettings,
 } from '../../offline/offline-settings.service';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
+import { SyncProgress } from '../../offline/sync/sync-progress.service';
 import { formatLongDateTime } from '../../reader/format';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
@@ -31,6 +32,20 @@ import {
 const MEGABYTES_PER_GIGABYTE = 1000;
 const WHOLE_NUMBER_FROM = 10;
 const FULL_SHARE = 100;
+const MILLISECONDS_PER_MINUTE = 60_000;
+
+interface ProgressTime {
+  key: string;
+  minutes: number;
+}
+
+export interface ProgressTile {
+  done: number;
+  total: number;
+  unitKey: string;
+  share: number;
+  time: ProgressTime | null;
+}
 
 @Component({
   selector: 'app-offline-section',
@@ -53,6 +68,7 @@ export class OfflineSectionComponent {
   readonly imagesSetting = inject(OfflineImagesSetting);
   readonly library = inject(OfflineLibrary);
   readonly sync = inject(OfflineSync);
+  private readonly syncProgress = inject(SyncProgress);
   readonly settings = inject(OfflineSettings);
   private readonly connectivity = inject(ConnectivityService);
   private readonly confirm = inject(ConfirmService);
@@ -108,6 +124,18 @@ export class OfflineSectionComponent {
     return Math.min(FULL_SHARE, (this.library.stats().imageBytes / capBytes) * FULL_SHARE);
   });
 
+  readonly progress = computed<ProgressTile | null>(() => {
+    const view = this.syncProgress.view();
+    if (!this.sync.running() || view === null) return null;
+    return {
+      done: view.done,
+      total: view.total,
+      unitKey: pluralKey(`settings.offline.progressUnit.${view.phase}`, view.total),
+      share: view.total === 0 ? 0 : Math.min(FULL_SHARE, (view.done / view.total) * FULL_SHARE),
+      time: this.buildProgressTime(view.remainingMs, view.waitingUntil),
+    };
+  });
+
   constructor() {
     void this.library.ensureOpen();
     void this.readQuota();
@@ -133,6 +161,24 @@ export class OfflineSectionComponent {
       danger: true,
     };
     this.confirm.confirmThen(data, () => void this.deleteCopies());
+  }
+
+  private buildProgressTime(
+    remainingMs: number | null,
+    waitingUntil: number | null,
+  ): ProgressTime | null {
+    const waitMs = waitingUntil === null ? 0 : waitingUntil - Date.now();
+    if (waitMs > 0) return this.minutesLeft('settings.offline.waiting', waitMs);
+    if (remainingMs === null) return null;
+    if (remainingMs < MILLISECONDS_PER_MINUTE) {
+      return { key: 'settings.offline.underAMinute', minutes: 0 };
+    }
+    return this.minutesLeft('settings.offline.minutesLeft', remainingMs);
+  }
+
+  private minutesLeft(base: string, milliseconds: number): ProgressTime {
+    const minutes = Math.ceil(milliseconds / MILLISECONDS_PER_MINUTE);
+    return { key: pluralKey(base, minutes), minutes };
   }
 
   private async deleteCopies(): Promise<void> {
