@@ -41,6 +41,7 @@ import { SHARING_EVERYTHING } from '../../../core/preferences/sharing';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
 import { ExclusionSurface, INCLUSION_FLAG } from '../../feed-exclusions';
 import { ConnectivityService } from '../../../offline/connectivity.service';
+import { provideEmptyOfflineLibraryForTest } from '../../../../testing/offline-library-testing';
 import { LabelsStore } from '../../labels/labels.store';
 
 const textPosts = { open: jest.fn() };
@@ -220,6 +221,7 @@ function mount(
       { provide: ActionSheet, useValue: { open: jest.fn(() => of(over.sheetChoice)) } },
       { provide: TextPostComposer, useValue: textPosts },
       { provide: ConnectivityService, useValue: { offline: signal(over.offline ?? false) } },
+      ...provideEmptyOfflineLibraryForTest(),
     ],
   });
   TestBed.inject(TagsStore).tags.set(flattenTagTree(over.tagTree ?? []).map((node) => node.tag));
