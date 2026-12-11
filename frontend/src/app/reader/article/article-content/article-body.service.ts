@@ -174,7 +174,6 @@ export class ArticleBody {
     this.pictures.release();
   }
 
-  /** Decoration judges each picture by its `src`, so a stored picture shows its device copy first. */
   private afterStoredImagesShow(host: HTMLElement, then: () => void): void {
     const deferred = Array.from(
       host.querySelectorAll<HTMLImageElement>(`img[${DEFERRED_SRC_ATTRIBUTE}]`),

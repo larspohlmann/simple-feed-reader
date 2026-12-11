@@ -1,7 +1,6 @@
 import { Signal, computed, inject, resource } from '@angular/core';
 import { StoredImages } from './stored-images.service';
 
-/** An image's stored remote url; in body HTML it stands in for `src`, so nothing is requested before the device copy shows. */
 export const DEFERRED_SRC_ATTRIBUTE = 'data-stored-src';
 
 interface ShownObjectUrl {
@@ -9,7 +8,6 @@ interface ShownObjectUrl {
   readonly objectUrl: string | null;
 }
 
-/** The url to show for an image: the device copy's object URL when stored, null while it resolves, else the url itself. */
 export function storedImageSource(source: Signal<string | null>): Signal<string | null> {
   const storedImages = inject(StoredImages);
   const storedUrl = computed(() => {

@@ -25,7 +25,6 @@ interface RequestPlan<T> {
 const OWNER_KEY = 'owner';
 const NO_STATS: OfflineStats = { items: 0, itemsWithImages: 0, imageBytes: 0 };
 
-/** Kept articles stored on this device for reading without a connection. */
 @Injectable({ providedIn: 'root' })
 export class OfflineLibrary {
   private static readonly DB = 'sfr-offline';

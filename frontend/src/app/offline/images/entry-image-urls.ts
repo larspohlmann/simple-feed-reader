@@ -4,7 +4,6 @@ import { OfflineArticle, OfflineBody, OfflineItem } from '../library/offline-rec
 
 const LEAD_MIN_WIDTH = 640;
 
-/** The http(s) image urls a stored Kept item shows, each once: lead image, media images, then body and article `<img src>`, then the article's original-feed hero. */
 export function collectEntryImageUrls(
   item: OfflineItem,
   body: OfflineBody | null,
