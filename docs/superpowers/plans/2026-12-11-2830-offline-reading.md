@@ -171,12 +171,12 @@ Template from the shared settings pieces (`app-settings-stack`, `app-settings-gr
 - Consumes: `OfflineLibrary`, `ConnectivityService`.
 - Produces: `OfflineReading` (root):
   - `buildKeptPage(query: EntryQuery): Promise<ListPage | null>` — `null` when the library has no items; else all items filtered by `query.label` (`'unlabeled'` → no labels; an id → has that label), sorted by `effectiveDate` (desc, asc when `query.order === 'oldest'`), `nextCursor: null`.
-  - `findArticle(entryId: number): Promise<ReaderArticle | null>` — ignores `readerVersion`.
+  - `findArticle(entryId: number): Promise<ReaderArticle | null>` — the stored copy while the server is unreachable, or when its `readerVersion` is the current one or the current one is unknown; online and stale → null (spec §5).
   - `findBody(entryId: number): Promise<BodyOfDetail | null>`; `findEntry(entryId: number): Promise<EntryDto | null>`.
 
 Rules:
 - `EntriesStore.load`: for `query.view === 'kept'`, when `connectivity.offline()` serve `buildKeptPage` without a request; on an `HttpErrorResponse` with `status === 0` serve it too instead of dropping the rows. Served rows go through `rows.adoptStates(states, ids, …)` with the stored state, and `states.refresh` is not called. For any other view an offline/status-0 failure keeps today's behaviour, except that rows already listed are kept (never `keep([])` on `status === 0`).
-- `ReaderContentService.load(id)`: the library first (online too), then today's cache, then the network. **`serves a stored article while the reader version is unknown`**.
+- `ReaderContentService.load(id)`: the library first when its copy is servable (offline always, online only when current), then today's cache, then the network. **`serves a stored article while the reader version is unknown`**.
 - `EntryBodyService`: the library first for stored ids.
 - `fetchUnlistedEntry`: on failure, `findEntry` + `findBody` → `holdUnlisted` + `seed`.
 

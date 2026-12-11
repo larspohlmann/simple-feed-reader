@@ -1,4 +1,6 @@
+import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 import { anEntry } from '../../../testing/entry-testing';
 import { aReaderArticle } from '../../../testing/reader-content-testing';
 import { EntryDto } from '../../reader/models';
@@ -6,6 +8,7 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineItem } from '../library/offline-records';
 import { OfflineReading } from './offline-reading.service';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
+import { ConnectivityService } from '../connectivity.service';
 
 const LABEL = { id: 7, name: 'Later', color: null, icon: null };
 
@@ -21,7 +24,10 @@ describe('OfflineReading', () => {
     findArticle: jest.Mock;
     isStored: jest.Mock;
     putArticle: jest.Mock;
+    findOwner: jest.Mock;
   };
+  let userId: WritableSignal<number | null>;
+  let unreachable: WritableSignal<boolean>;
   let reading: OfflineReading;
 
   beforeEach(() => {
@@ -32,8 +38,17 @@ describe('OfflineReading', () => {
       findArticle: jest.fn().mockResolvedValue(null),
       isStored: jest.fn(async (id: number) => id === 1),
       putArticle: jest.fn().mockResolvedValue(undefined),
+      findOwner: jest.fn().mockResolvedValue(1),
     };
-    TestBed.configureTestingModule({ providers: [{ provide: OfflineLibrary, useValue: library }] });
+    userId = signal<number | null>(1);
+    unreachable = signal(false);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: OfflineLibrary, useValue: library },
+        provideAccountIdentity(userId),
+        { provide: ConnectivityService, useValue: { unreachable } },
+      ],
+    });
     reading = TestBed.inject(OfflineReading);
   });
 
@@ -91,13 +106,77 @@ describe('OfflineReading', () => {
     });
   });
 
-  it('finds a stored article whatever reader version made it', async () => {
+  describe('findArticle', () => {
     const article = aReaderArticle({ url: 'https://x/1' });
-    library.findArticle.mockImplementation(async (id: number) =>
-      id === 1 ? { entryId: 1, content: article, readerVersion: 'old' } : null,
+
+    beforeEach(() =>
+      library.findArticle.mockImplementation(async (id: number) =>
+        id === 1 ? { entryId: 1, content: article, readerVersion: 'v1' } : null,
+      ),
     );
-    expect(await reading.findArticle(1)).toEqual(article);
-    expect(await reading.findArticle(2)).toBeNull();
+
+    it('serves a stored article while the reader version is unknown', async () => {
+      expect(await reading.findArticle(1)).toEqual(article);
+      expect(await reading.findArticle(2)).toBeNull();
+    });
+
+    it('serves a stored article made under the current reader version', async () => {
+      TestBed.inject(ReaderOutputVersion).current.set('v1');
+      expect(await reading.findArticle(1)).toEqual(article);
+    });
+
+    it('online with a newer reader version, fetches instead of serving the stored copy', async () => {
+      TestBed.inject(ReaderOutputVersion).current.set('v2');
+      expect(await reading.findArticle(1)).toBeNull();
+    });
+
+    it('serves a stored article from an older reader version while the server is unreachable', async () => {
+      TestBed.inject(ReaderOutputVersion).current.set('v2');
+      unreachable.set(true);
+      expect(await reading.findArticle(1)).toEqual(article);
+    });
+  });
+
+  describe('when another account owns the library', () => {
+    beforeEach(() => {
+      library.listItems.mockResolvedValue([item(anEntry({ id: 1 }))]);
+      library.findArticle.mockResolvedValue({
+        entryId: 1,
+        content: aReaderArticle(),
+        readerVersion: null,
+      });
+      library.findBody.mockResolvedValue({
+        entryId: 1,
+        detail: { contentHtml: '<p>x</p>', chapters: [], transcript: null },
+      });
+      library.findItem.mockResolvedValue(item(anEntry({ id: 1 })));
+      userId.set(2);
+    });
+
+    it('reads nothing of it', async () => {
+      expect(await reading.buildKeptPage({ view: 'kept' })).toBeNull();
+      expect(await reading.findArticle(1)).toBeNull();
+      expect(await reading.findBody(1)).toBeNull();
+      expect(await reading.findEntry(1)).toBeNull();
+    });
+
+    it('writes nothing to it', async () => {
+      await reading.updateArticle(1, aReaderArticle());
+      expect(library.putArticle).not.toHaveBeenCalled();
+    });
+
+    it('reads it while the account is not yet known', async () => {
+      userId.set(null);
+      expect(await reading.buildKeptPage({ view: 'kept' })).not.toBeNull();
+      expect(await reading.findEntry(1)).not.toBeNull();
+    });
+
+    it('reads nothing while no owner is recorded', async () => {
+      userId.set(1);
+      library.findOwner.mockResolvedValue(null);
+      expect(await reading.buildKeptPage({ view: 'kept' })).toBeNull();
+      expect(await reading.findBody(1)).toBeNull();
+    });
   });
 
   it('finds a stored body and entry', async () => {
