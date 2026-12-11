@@ -92,6 +92,12 @@ export class ImageDownload {
     await this.evictOverCap(this.capFor(run), pass);
   }
 
+  /** A lower bound before the pass stores this pass's texts and articles, whose images it cannot see yet. */
+  async countMissingNow(items: readonly OfflineItem[]): Promise<number> {
+    if (!this.setting.enabled() || this.settings.imageCapBytes() === 0) return 0;
+    return this.countMissing(await this.planItems(items));
+  }
+
   private async planItems(ordered: readonly OfflineItem[]): Promise<PlannedItem[]> {
     const planned: PlannedItem[] = [];
     for (const item of ordered) {

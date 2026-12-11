@@ -175,7 +175,8 @@ export class OfflineSync {
     await this.library.reload();
     this.askForPersistentStorage();
     const { entries, items } = await this.syncMembership();
-    await this.articleDownload.run(entries, this.downloadPass);
+    const imagesAhead = await this.imageDownload.countMissingNow(this.filterStillWanted(items));
+    await this.articleDownload.run(entries, this.downloadPass, imagesAhead);
     await this.syncImages(items);
     if (!this.isInterrupted()) this.lastSync.record(Date.now());
   }
@@ -243,8 +244,11 @@ export class OfflineSync {
 
   private async syncImages(items: OfflineItem[]): Promise<void> {
     if (!this.imagesSetting.enabled() || this.isInterrupted()) return;
-    const wanted = items.filter((item) => this.isStillWanted(item.entryId));
-    await this.imageDownload.run(wanted, this.downloadPass);
+    await this.imageDownload.run(this.filterStillWanted(items), this.downloadPass);
+  }
+
+  private filterStillWanted(items: readonly OfflineItem[]): OfflineItem[] {
+    return items.filter((item) => this.isStillWanted(item.entryId));
   }
 
   /** Out of reach, out of Automatic or another account aborts the pass for the rest of its run. */

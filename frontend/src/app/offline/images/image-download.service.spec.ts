@@ -200,6 +200,31 @@ describe('ImageDownload', () => {
     expect(progress.view()).toEqual(expect.objectContaining({ done: 1, total: 1 }));
   });
 
+  describe('countMissingNow', () => {
+    const items = [item(1, 1, url('a')), item(2, 2, url('b')), item(3, 3, url('c'))];
+
+    beforeEach(async () => {
+      await store(items);
+      await library.putImage({ url: url('b'), bytes: new ArrayBuffer(1), type: 'image/png' }, [2]);
+    });
+
+    it('counts the images not yet stored', async () => {
+      expect(await download.countMissingNow(items)).toBe(2);
+    });
+
+    it('is zero while switched off', async () => {
+      setting.setEnabled(false);
+
+      expect(await download.countMissingNow(items)).toBe(0);
+    });
+
+    it('is zero with the cache size None', async () => {
+      capBytes.set(0);
+
+      expect(await download.countMissingNow(items)).toBe(0);
+    });
+  });
+
   it('shows the images phase with the missing count', async () => {
     const items = [item(1, 1, url('a')), item(2, 2, url('b')), item(3, 3, url('c'))];
     await store(items);

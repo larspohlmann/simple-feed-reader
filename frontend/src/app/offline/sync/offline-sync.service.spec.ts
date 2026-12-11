@@ -983,6 +983,25 @@ describe('OfflineSync', () => {
       expect(library.imageUrls().size).toBe(0);
     });
 
+    it('count into the estimate of the texts and articles phases', async () => {
+      TestBed.inject(OfflineImagesSetting).setEnabled(true);
+      const startPhase = jest.spyOn(progress, 'startPhase');
+
+      await runPass([pictured(1), pictured(2)]);
+
+      expect(startPhase).toHaveBeenCalledWith('texts', 2, { articles: 2, images: 2 });
+      expect(startPhase).toHaveBeenCalledWith('articles', 2, { images: 2 });
+    });
+
+    it('count nothing into the estimate while the switch is off', async () => {
+      const startPhase = jest.spyOn(progress, 'startPhase');
+
+      await runPass([pictured(1)]);
+
+      expect(startPhase).toHaveBeenCalledWith('texts', 1, { articles: 1, images: 0 });
+      expect(startPhase).toHaveBeenCalledWith('articles', 1, { images: 0 });
+    });
+
     it('are downloaded as the last step while the switch is on', async () => {
       TestBed.inject(OfflineImagesSetting).setEnabled(true);
 

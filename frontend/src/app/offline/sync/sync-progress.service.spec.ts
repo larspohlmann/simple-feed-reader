@@ -61,6 +61,19 @@ describe('SyncProgress', () => {
     expect(progress.view()?.remainingMs).toBe(2 * 500 + 3 * 2000);
   });
 
+  it('adds the images still to come to the articles phase at their rate from an earlier pass', () => {
+    progress.startPhase('images', 2, {});
+    finishStep(300);
+    finishStep(300);
+    progress.clear();
+
+    progress.startPhase('articles', 3, { images: 4 });
+    finishStep(1000);
+    finishStep(1000);
+
+    expect(progress.view()?.remainingMs).toBe(1000 + 4 * 300);
+  });
+
   it('leaves out later phases never measured', () => {
     progress.startPhase('texts', 4, { images: 50 });
     finishStep(500);

@@ -2,6 +2,8 @@ import { Injectable, Signal, signal } from '@angular/core';
 
 export type SyncPhase = 'texts' | 'articles' | 'images';
 
+export type UpcomingSteps = Partial<Record<SyncPhase, number>>;
+
 export interface SyncProgressView {
   phase: SyncPhase;
   done: number;
@@ -18,7 +20,7 @@ interface PhaseRun {
   stepStartedAt: number;
   limit: number | null;
   waitingUntil: number | null;
-  upcoming: Partial<Record<SyncPhase, number>>;
+  upcoming: UpcomingSteps;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -29,7 +31,7 @@ export class SyncProgress {
 
   readonly view: Signal<SyncProgressView | null> = this.state.asReadonly();
 
-  startPhase(phase: SyncPhase, total: number, upcoming: Partial<Record<SyncPhase, number>>): void {
+  startPhase(phase: SyncPhase, total: number, upcoming: UpcomingSteps): void {
     this.run = {
       phase,
       total,
