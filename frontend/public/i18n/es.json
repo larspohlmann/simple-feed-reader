@@ -232,7 +232,7 @@
         "imagesOne": "imagen",
         "imagesOther": "imágenes"
       },
-      "minutesLeftOne": "Quedan unos {{count}} min",
+      "minutesLeftOne": "Queda {{count}} min aprox.",
       "minutesLeftOther": "Quedan unos {{count}} min",
       "underAMinute": "Queda menos de 1 min",
       "waitingOne": "En espera, sigue en {{count}} min",
