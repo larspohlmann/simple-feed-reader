@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { pluralKey } from '../../core/i18n/plural-key';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
@@ -40,11 +33,10 @@ const MEGABYTES_PER_GIGABYTE = 1000;
 const WHOLE_NUMBER_FROM = 10;
 const FULL_SHARE = 100;
 const MILLISECONDS_PER_MINUTE = 60_000;
-const WAIT_TICK_MS = 15_000;
 
 interface ProgressTime {
   key: string;
-  minutes: number;
+  params: Record<string, number>;
 }
 
 export interface ProgressTile {
@@ -126,14 +118,9 @@ export class OfflineSectionComponent {
 
   readonly usedSize = computed(() => this.formatSize(this.library.stats().imageBytes));
   readonly capSize = computed(() => this.formatSize(this.settings.imageCapBytes()));
-  readonly imageShare = computed(() => {
-    const capBytes = this.settings.imageCapBytes();
-    if (capBytes === 0) return 0;
-    return Math.min(FULL_SHARE, (this.library.stats().imageBytes / capBytes) * FULL_SHARE);
-  });
-
-  private readonly waitingUntil = computed(() => this.syncProgress.view()?.waitingUntil ?? null);
-  private readonly now = signal(Date.now());
+  readonly imageShare = computed(() =>
+    percentOf(this.library.stats().imageBytes, this.settings.imageCapBytes()),
+  );
 
   readonly progress = computed<ProgressTile | null>(() => {
     const view = this.syncProgress.view();
@@ -142,7 +129,7 @@ export class OfflineSectionComponent {
       done: view.done,
       total: view.total,
       unitKey: pluralKey(`settings.offline.progressUnit.${view.phase}`, view.total),
-      share: view.total === 0 ? 0 : Math.min(FULL_SHARE, (view.done / view.total) * FULL_SHARE),
+      share: percentOf(view.done, view.total),
       time: this.buildProgressTime(view.remainingMs, view.waitingUntil),
     };
   });
@@ -150,7 +137,6 @@ export class OfflineSectionComponent {
   constructor() {
     void this.library.ensureOpen();
     void this.readQuota();
-    this.tickWhileWaiting();
   }
 
   setImagesEnabled(enabled: boolean): void {
@@ -175,31 +161,22 @@ export class OfflineSectionComponent {
     this.confirm.confirmThen(data, () => void this.deleteCopies());
   }
 
-  private tickWhileWaiting(): void {
-    effect((onCleanup) => {
-      if (this.waitingUntil() === null) return;
-      this.now.set(Date.now());
-      const timer = setInterval(() => this.now.set(Date.now()), WAIT_TICK_MS);
-      onCleanup(() => clearInterval(timer));
-    });
-  }
-
   private buildProgressTime(
     remainingMs: number | null,
     waitingUntil: number | null,
   ): ProgressTime | null {
-    const waitMs = waitingUntil === null ? 0 : waitingUntil - this.now();
+    const waitMs = waitingUntil === null ? 0 : waitingUntil - Date.now();
     if (waitMs > 0) return this.minutesLeft('settings.offline.waiting', waitMs);
     if (remainingMs === null) return null;
     if (remainingMs < MILLISECONDS_PER_MINUTE) {
-      return { key: 'settings.offline.underAMinute', minutes: 0 };
+      return { key: 'settings.offline.underAMinute', params: {} };
     }
     return this.minutesLeft('settings.offline.minutesLeft', remainingMs);
   }
 
   private minutesLeft(base: string, milliseconds: number): ProgressTime {
     const minutes = Math.ceil(milliseconds / MILLISECONDS_PER_MINUTE);
-    return { key: pluralKey(base, minutes), minutes };
+    return { key: pluralKey(base, minutes), params: { count: minutes } };
   }
 
   private async deleteCopies(): Promise<void> {
@@ -225,4 +202,8 @@ export class OfflineSectionComponent {
       maximumFractionDigits: amount < WHOLE_NUMBER_FROM ? 1 : 0,
     }).format(amount);
   }
+}
+
+function percentOf(part: number, whole: number): number {
+  return whole === 0 ? 0 : Math.min(FULL_SHARE, (part / whole) * FULL_SHARE);
 }

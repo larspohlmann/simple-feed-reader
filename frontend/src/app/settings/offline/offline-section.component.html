@@ -118,11 +118,9 @@
             ></span>
             <div class="tile-label">
               @if (progress.time; as time) {
-                {{ time.key | transloco: { count: time.minutes } }} &middot;
-                {{ 'settings.offline.foreground' | transloco }}
-              } @else {
-                {{ 'settings.offline.foreground' | transloco }}
+                {{ time.key | transloco: time.params }} &middot;
               }
+              {{ 'settings.offline.foreground' | transloco }}
             </div>
           </div>
         }
