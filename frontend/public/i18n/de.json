@@ -1925,6 +1925,15 @@
     "dismiss": "Schließen",
     "errorOffline": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
     "offline": "Offline",
+    "offlineCheck": {
+      "title": "Offline-Modus",
+      "checking": "Verbindung wird geprüft …",
+      "reachable": "Der Server antwortet wieder.",
+      "unreachable": "Der Server ist weiterhin nicht erreichbar.",
+      "goOnline": "Online gehen",
+      "checkAgain": "Erneut prüfen",
+      "close": "Schließen"
+    },
     "offlineListUnavailable": "Diese Liste ist offline nicht verfügbar.",
     "switchToOffline": "In den Offline-Modus wechseln",
     "errorServer": "Beim Laden ist etwas schiefgelaufen. Der Server hat {{status}} zurückgegeben.",

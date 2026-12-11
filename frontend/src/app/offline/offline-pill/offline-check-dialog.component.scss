@@ -1,0 +1,10 @@
+:host {
+  display: contents;
+
+  --panel-w: 400px;
+}
+
+.msg {
+  margin: 0;
+  color: var(--text-secondary);
+}

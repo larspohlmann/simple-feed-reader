@@ -1925,6 +1925,15 @@
     "dismiss": "Fermer",
     "errorOffline": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
     "offline": "Hors ligne",
+    "offlineCheck": {
+      "title": "Mode hors ligne",
+      "checking": "Vérification de la connexion…",
+      "reachable": "Le serveur répond de nouveau.",
+      "unreachable": "Le serveur reste injoignable.",
+      "goOnline": "Passer en ligne",
+      "checkAgain": "Vérifier à nouveau",
+      "close": "Fermer"
+    },
     "offlineListUnavailable": "Cette liste n'est pas disponible hors ligne.",
     "switchToOffline": "Passer en mode hors ligne",
     "errorServer": "Une erreur s'est produite lors du chargement de cette liste. Le serveur a renvoyé {{status}}.",

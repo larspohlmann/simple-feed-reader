@@ -1,17 +1,24 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
 import { ConnectivityService } from '../connectivity.service';
+import { OfflineCheckDialogComponent } from './offline-check-dialog.component';
 import { OfflinePillComponent } from './offline-pill.component';
 
 describe('OfflinePillComponent', () => {
   const offline = signal(false);
+  const open = jest.fn();
 
   const mount = () => {
     offline.set(false);
+    open.mockReset();
     TestBed.configureTestingModule({
       imports: [OfflinePillComponent, provideTranslocoTesting()],
-      providers: [{ provide: ConnectivityService, useValue: { offline } }],
+      providers: [
+        { provide: ConnectivityService, useValue: { offline } },
+        { provide: Dialog, useValue: { open } },
+      ],
     });
     const fixture = TestBed.createComponent(OfflinePillComponent);
     fixture.detectChanges();
@@ -31,6 +38,18 @@ describe('OfflinePillComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.getAttribute('role')).toBe('status');
-    expect(host.querySelector('.pill')?.textContent?.trim()).toBe('Offline');
+    expect(host.querySelector('button.pill')?.textContent?.trim()).toBe('Offline');
+  });
+
+  it('opens the check dialog', () => {
+    const fixture = mount();
+    offline.set(true);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.pill')!.click();
+
+    expect(open).toHaveBeenCalledWith(
+      OfflineCheckDialogComponent,
+      expect.objectContaining({ panelClass: 'app-dialog' }),
+    );
   });
 });

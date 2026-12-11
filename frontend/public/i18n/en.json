@@ -1925,6 +1925,15 @@
     "dismiss": "Dismiss",
     "errorOffline": "Could not reach the server. Check your connection and try again.",
     "offline": "Offline",
+    "offlineCheck": {
+      "title": "Offline mode",
+      "checking": "Checking the connection…",
+      "reachable": "The server answers again.",
+      "unreachable": "The server still can't be reached.",
+      "goOnline": "Go online",
+      "checkAgain": "Check again",
+      "close": "Close"
+    },
     "offlineListUnavailable": "This list isn't available offline.",
     "switchToOffline": "Switch to offline mode",
     "errorServer": "Something went wrong loading this list. The server returned {{status}}.",

@@ -1,0 +1,26 @@
+<app-overlay-panel [heading]="'reader.offlineCheck.title' | transloco" cdkTrapFocus>
+  <p class="msg" role="status">
+    @switch (state()) {
+      @case ('checking') {
+        {{ 'reader.offlineCheck.checking' | transloco }}
+      }
+      @case ('reachable') {
+        {{ 'reader.offlineCheck.reachable' | transloco }}
+      }
+      @case ('unreachable') {
+        {{ 'reader.offlineCheck.unreachable' | transloco }}
+      }
+    }
+  </p>
+
+  <app-button footer (click)="close()">{{ 'reader.offlineCheck.close' | transloco }}</app-button>
+  @if (state() === 'reachable') {
+    <app-button footer variant="primary" [focusInitial]="true" (click)="goOnline()">
+      {{ 'reader.offlineCheck.goOnline' | transloco }}
+    </app-button>
+  } @else if (state() === 'unreachable') {
+    <app-button footer variant="primary" [focusInitial]="true" (click)="check()">
+      {{ 'reader.offlineCheck.checkAgain' | transloco }}
+    </app-button>
+  }
+</app-overlay-panel>

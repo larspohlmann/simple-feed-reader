@@ -1925,6 +1925,15 @@
     "dismiss": "Descartar",
     "errorOffline": "No se pudo acceder al servidor. Comprueba tu conexión y vuelve a intentarlo.",
     "offline": "Sin conexión",
+    "offlineCheck": {
+      "title": "Modo sin conexión",
+      "checking": "Comprobando la conexión…",
+      "reachable": "El servidor vuelve a responder.",
+      "unreachable": "Todavía no se puede acceder al servidor.",
+      "goOnline": "Conectarte",
+      "checkAgain": "Comprobar de nuevo",
+      "close": "Cerrar"
+    },
     "offlineListUnavailable": "Esta lista no está disponible sin conexión.",
     "switchToOffline": "Cambiar al modo sin conexión",
     "errorServer": "Algo salió mal al cargar esta lista. El servidor devolvió {{status}}.",

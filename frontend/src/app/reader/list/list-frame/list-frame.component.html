@@ -19,7 +19,7 @@
           : ('reader.errorServer' | transloco: { status: problem.status })
       "
       [secondaryActionLabel]="
-        problem.status === 0 && !connectivity.offline()
+        problem.status === 0 && !connectivity.offline() && connectivity.mode() === 'automatic'
           ? ('reader.switchToOffline' | transloco)
           : null
       "

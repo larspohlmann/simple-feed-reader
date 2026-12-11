@@ -4,9 +4,14 @@ import { Problem } from '../../../core/problem';
 import { installMockResizeObserver, resizeTo } from '../../../../testing/resize-observer-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ConnectivityService } from '../../../offline/connectivity.service';
+import { OfflineMode } from '../../../offline/offline-settings.service';
 import { ListFrameComponent } from './list-frame.component';
 
-const connectivity = { offline: signal(false), goOffline: jest.fn() };
+const connectivity = {
+  offline: signal(false),
+  mode: signal<OfflineMode>('automatic'),
+  goOffline: jest.fn(),
+};
 
 @Component({
   imports: [ListFrameComponent],
@@ -33,6 +38,7 @@ class FrameHost {
 function mount() {
   installMockResizeObserver();
   connectivity.offline.set(false);
+  connectivity.mode.set('automatic');
   connectivity.goOffline.mockReset();
   TestBed.configureTestingModule({
     imports: [provideTranslocoTesting()],
@@ -129,6 +135,15 @@ describe('ListFrameComponent', () => {
       connectivity.offline.set(true);
       fixture.detectChanges();
       expect(retry.disabled).toBe(true);
+    });
+
+    it('hides the switch in off mode', () => {
+      const { fixture, element, host } = mount();
+      connectivity.mode.set('off');
+      host.problem.set(problemWith(0));
+      fixture.detectChanges();
+
+      expect(switchButton(element)).toBeNull();
     });
 
     it('drops the switch once offline', () => {
