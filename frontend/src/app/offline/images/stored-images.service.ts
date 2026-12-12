@@ -9,9 +9,9 @@ export class StoredImages {
   private readonly connectivity = inject(ConnectivityService);
   private readonly objectUrls = new Map<string, Promise<string | null>>();
   private readonly handedOut = new Map<string, string>();
-  /** Compressed copies stand in only offline; online the original loads from the network. */
+  /** Compressed copies stand in whenever the server is unreachable. */
   readonly urls: Signal<ReadonlySet<string>> = computed(
-    () => (this.connectivity.offline() ? this.library.imageUrls() : this.withoutCompressed()),
+    () => (this.connectivity.unreachable() ? this.library.imageUrls() : this.withoutCompressed()),
     { equal: hasSameMembers },
   );
   readonly ready: Signal<boolean> = this.library.ready;

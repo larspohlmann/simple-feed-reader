@@ -21,6 +21,7 @@ describe('StoredImages', () => {
   let imageUrls: ReturnType<typeof signal<ReadonlySet<string>>>;
   let compressedImageUrls: ReturnType<typeof signal<ReadonlySet<string>>>;
   let offline: ReturnType<typeof signal<boolean>>;
+  let unreachable: ReturnType<typeof signal<boolean>>;
   let findImage: jest.Mock<Promise<OfflineImage | null>, [string]>;
   let created: Blob[];
   let revoked: string[];
@@ -32,6 +33,7 @@ describe('StoredImages', () => {
     imageUrls = signal<ReadonlySet<string>>(new Set([STORED, OTHER]));
     compressedImageUrls = signal<ReadonlySet<string>>(new Set());
     offline = signal(false);
+    unreachable = signal(false);
     findImage = jest.fn((url: string) => Promise.resolve(anImage(url)));
     ensureOpen = jest.fn(() => Promise.resolve());
     created = [];
@@ -49,7 +51,7 @@ describe('StoredImages', () => {
           provide: OfflineLibrary,
           useValue: { imageUrls, compressedImageUrls, findImage, ready, ensureOpen },
         },
-        { provide: ConnectivityService, useValue: { offline } },
+        { provide: ConnectivityService, useValue: { offline, unreachable } },
       ],
     });
     storedImages = TestBed.inject(StoredImages);
@@ -137,19 +139,36 @@ describe('StoredImages', () => {
       compressedImageUrls.set(new Set([COPY]));
     });
 
-    it('offers a compressed image only while offline', async () => {
+    it('offers a compressed image only while the server cannot be reached', async () => {
       expect(storedImages.isStored(COPY)).toBe(false);
       await expect(storedImages.findObjectUrl(COPY)).resolves.toBeNull();
 
-      offline.set(true);
+      unreachable.set(true);
 
       expect(storedImages.isStored(COPY)).toBe(true);
       await expect(storedImages.findObjectUrl(COPY)).resolves.toBe('blob:app/1');
     });
 
+    it('offers the copy in Off when the server cannot be reached', () => {
+      unreachable.set(true);
+
+      expect(storedImages.isStored(COPY)).toBe(true);
+    });
+
+    it('withholds the copy in Off while the server answers', () => {
+      expect(storedImages.isStored(COPY)).toBe(false);
+    });
+
+    it('offers the copy once Automatic has gone offline', () => {
+      offline.set(true);
+      unreachable.set(true);
+
+      expect(storedImages.isStored(COPY)).toBe(true);
+    });
+
     it('offers an original online and offline', () => {
       expect(storedImages.isStored(STORED)).toBe(true);
-      offline.set(true);
+      unreachable.set(true);
       expect(storedImages.isStored(STORED)).toBe(true);
     });
 
@@ -163,24 +182,24 @@ describe('StoredImages', () => {
     });
 
     it('keeps a compressed copy’s object URL when the app comes back online', async () => {
-      offline.set(true);
+      unreachable.set(true);
       const objectUrl = await storedImages.findObjectUrl(COPY);
 
-      offline.set(false);
+      unreachable.set(false);
       TestBed.tick();
       await Promise.resolve();
 
       expect(revoked).toEqual([]);
-      offline.set(true);
+      unreachable.set(true);
       await expect(storedImages.findObjectUrl(COPY)).resolves.toBe(objectUrl);
     });
 
     it('names the object URL handed out for a copy, online or not', async () => {
       expect(storedImages.shownObjectUrl(COPY)).toBeNull();
-      offline.set(true);
+      unreachable.set(true);
       const objectUrl = await storedImages.findObjectUrl(COPY);
       expect(storedImages.shownObjectUrl(COPY)).toBe(objectUrl);
-      offline.set(false);
+      unreachable.set(false);
       expect(storedImages.shownObjectUrl(COPY)).toBe(objectUrl);
       expect(storedImages.shownObjectUrl('https://img.test/elsewhere.jpg')).toBeNull();
     });
@@ -188,7 +207,7 @@ describe('StoredImages', () => {
     it('switches an open view to the copy when the app goes offline', () => {
       expect(storedImages.urls()).toEqual(new Set([STORED]));
 
-      offline.set(true);
+      unreachable.set(true);
 
       expect(storedImages.urls()).toEqual(new Set([STORED, COPY]));
     });

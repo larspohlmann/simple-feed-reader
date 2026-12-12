@@ -48,7 +48,7 @@ export class OfflineSync {
   };
 
   private started = false;
-  private passRequested = false;
+  private queuedPass: 'none' | 'automatic' | 'manual' = 'none';
   private shrinking = false;
   private persistenceAsked = false;
   private reloadQueued = false;
@@ -75,15 +75,33 @@ export class OfflineSync {
         this.shrinking = false;
       }
     });
-    if (this.passRequested) this.requestPass();
+    if (this.hasPassWaiting() && !this.running()) void this.runPasses();
   }
 
   requestPass(): void {
-    if (this.running() || this.shrinking) {
-      this.passRequested = true;
+    if (this.syncsOnItsOwn()) this.enqueue('automatic');
+  }
+
+  syncNow(): void {
+    if (this.isReady()) this.enqueue('manual');
+  }
+
+  private enqueue(kind: 'automatic' | 'manual'): void {
+    if (!this.isBusy()) {
+      void this.runPasses();
       return;
     }
-    void this.runPasses();
+    if (this.queuedPass !== 'manual') this.queuedPass = kind;
+  }
+
+  private isBusy(): boolean {
+    return this.running() || this.shrinking;
+  }
+
+  private hasPassWaiting(): boolean {
+    return (
+      this.queuedPass === 'manual' || (this.queuedPass === 'automatic' && this.syncsOnItsOwn())
+    );
   }
 
   private adoptKeptChange({ entryId, isKept }: KeptChange): void {
@@ -107,10 +125,10 @@ export class OfflineSync {
   }
 
   private requestPassWhenReady(): void {
-    let wasReady = this.isReady();
+    let wasReady = this.syncsOnItsOwn() && this.isReady();
     effect(
       () => {
-        const ready = this.isReady();
+        const ready = this.syncsOnItsOwn() && this.isReady();
         if (ready && !wasReady) untracked(() => this.requestPass());
         wasReady = ready;
       },
@@ -118,12 +136,12 @@ export class OfflineSync {
     );
   }
 
+  private syncsOnItsOwn(): boolean {
+    return this.connectivity.mode() === 'automatic';
+  }
+
   private isReady(): boolean {
-    return (
-      this.connectivity.mode() === 'automatic' &&
-      !this.connectivity.unreachable() &&
-      this.identity.userId() !== null
-    );
+    return !this.connectivity.unreachable() && this.identity.userId() !== null;
   }
 
   private async runPasses(): Promise<void> {
@@ -159,10 +177,10 @@ export class OfflineSync {
 
   private async runRequestedPasses(): Promise<void> {
     do {
-      this.passRequested = false;
+      this.queuedPass = 'none';
       await this.runPass().catch(() => undefined);
       this.progress.clear();
-    } while (this.passRequested);
+    } while (this.hasPassWaiting());
   }
 
   private async runPass(): Promise<void> {
@@ -251,7 +269,6 @@ export class OfflineSync {
     return items.filter((item) => this.isStillWanted(item.entryId));
   }
 
-  /** Out of reach, out of Automatic or another account aborts the pass for the rest of its run. */
   private passSignal(): AbortSignal {
     if (!this.isReady() || this.identity.userId() !== this.passOwner) this.pass.abort();
     return this.pass.signal;

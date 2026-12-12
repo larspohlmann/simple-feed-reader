@@ -12,9 +12,17 @@ describe('OfflineSettings', () => {
     TestBed.configureTestingModule({ providers: [provideAccountIdentity(userId)] });
   });
 
-  it('defaults to automatic, 100 MB, one minute', () => {
+  it('defaults to off', () => {
+    expect(TestBed.inject(OfflineSettings).mode()).toBe('off');
+  });
+
+  it('keeps a stored automatic', () => {
+    localStorage.setItem('sfr.user.1.offlineMode', 'automatic');
+    expect(TestBed.inject(OfflineSettings).mode()).toBe('automatic');
+  });
+
+  it('defaults to 100 MB and one minute', () => {
     const settings = TestBed.inject(OfflineSettings);
-    expect(settings.mode()).toBe('automatic');
     expect(settings.imageCap()).toBe('100');
     expect(settings.imageCapBytes()).toBe(100 * 1024 * 1024);
     expect(settings.offlineAfter()).toBe('60');
@@ -26,7 +34,7 @@ describe('OfflineSettings', () => {
     localStorage.setItem('sfr.user.1.offlineMode', 'sometimes');
     localStorage.setItem('sfr.user.1.offlineAfter', 'soon');
     const settings = TestBed.inject(OfflineSettings);
-    expect(settings.mode()).toBe('automatic');
+    expect(settings.mode()).toBe('off');
     expect(settings.imageCap()).toBe('100');
     expect(settings.offlineAfter()).toBe('60');
   });

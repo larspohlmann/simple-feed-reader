@@ -410,15 +410,15 @@ async function openFavoritesExport(page) {
   await settle(page, 800);
 }
 
-// The offline shot needs the Kept list stored on the device before the connection goes: the sync
-// stores it once the list has rendered, with images when this device's switch is on; a request still
-// in flight when the connection goes would succeed and switch the pill off again.
-async function switchOfflineImagesOn(page) {
+// The offline shot needs the Kept list stored on the device before the connection goes: in Automatic
+// the sync stores it once the list has rendered, with images when this device's switch is on; a
+// request still in flight when the connection goes would succeed and switch the pill off again.
+async function switchAutomaticOfflineWithImages(page) {
   const { id } = await apiGet(page, '/api/me');
-  await page.evaluate(
-    (userId) => localStorage.setItem(`sfr.user.${userId}.offlineImages`, 'on'),
-    id,
-  );
+  await page.evaluate((userId) => {
+    localStorage.setItem(`sfr.user.${userId}.offlineMode`, 'automatic');
+    localStorage.setItem(`sfr.user.${userId}.offlineImages`, 'on');
+  }, id);
   await page.reload();
   await articles(page).first().waitFor();
 }
@@ -460,7 +460,7 @@ async function waitForStoredLibrary(page) {
 // The dev build has no service worker, so setOffline would block the dev server too: every /api
 // request fails instead, and the browser's offline event follows once the page holds its fonts.
 async function goOffline(page) {
-  await switchOfflineImagesOn(page);
+  await switchAutomaticOfflineWithImages(page);
   await waitForStoredLibrary(page);
   await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
   await page.context().setOffline(true);

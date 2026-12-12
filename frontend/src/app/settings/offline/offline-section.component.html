@@ -111,8 +111,8 @@
         <app-button
           class="sync-now"
           [disabled]="syncBlocked()"
-          [ariaDescribedBy]="switchingUnusedNote()"
-          (click)="sync.requestPass()"
+          [ariaDescribedBy]="storingUnusedNote()"
+          (click)="sync.syncNow()"
         >
           {{ 'settings.offline.syncNow' | transloco }}
         </app-button>

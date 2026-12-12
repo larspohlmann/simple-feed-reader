@@ -26,7 +26,7 @@ screenshots; the [gallery](screenshots.md) has more.
 - Full-text search across your articles, including exact phrases in quotes.
   Save a search as a named view in the sidebar, each with its own unread
   count — open one, or open all as a combined list.
-- Offline reading of the Kept list: full text, and images on request, saved on the device; the app starts and reads with no connection.
+- Offline reading of the Kept list: full text, and images on request, saved on the device in Automatic mode or on Sync now; the app starts and reads with no connection.
 - Email digests: a daily or weekly summary of new articles from the saved
   searches you choose.
 - Reading-time estimates, a progress bar, and an optional reading focus that

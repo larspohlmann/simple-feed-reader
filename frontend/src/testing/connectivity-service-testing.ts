@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../app/core/api';
-import { ConnectivityService } from '../app/offline/connectivity.service';
+import { ConnectivityService, OFFLINE_AFTER_MS } from '../app/offline/connectivity.service';
 
 export interface ConnectivityHarness {
   service: ConnectivityService;
@@ -11,7 +11,7 @@ export interface ConnectivityHarness {
   advance(milliseconds: number): void;
 }
 
-/** The real `ConnectivityService` on fake timers; `advance` fails every open probe after each second. */
+/** The real `ConnectivityService` on fake timers, in Automatic and up; `advance` fails every open probe after each second. */
 export function setUpConnectivityService(): ConnectivityHarness {
   jest.useFakeTimers();
   TestBed.configureTestingModule({
@@ -23,6 +23,8 @@ export function setUpConnectivityService(): ConnectivityHarness {
   });
   const service = TestBed.inject(ConnectivityService);
   const http = TestBed.inject(HttpTestingController);
+  service.applySettings('automatic', OFFLINE_AFTER_MS);
+  http.expectOne('/api/health').flush({});
   const failOpenProbes = (): void => {
     for (const request of http.match('/api/health')) {
       request.error(new ProgressEvent('error'));

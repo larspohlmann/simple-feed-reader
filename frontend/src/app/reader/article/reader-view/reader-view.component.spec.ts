@@ -1957,7 +1957,7 @@ describe('ReaderViewComponent', () => {
 
   it('toggles between reader and original offline too (#2830)', () => {
     TestBed.overrideProvider(ConnectivityService, {
-      useValue: { offline: signal(true), goOffline: jest.fn() },
+      useValue: { offline: signal(true), unreachable: signal(true), goOffline: jest.fn() },
     });
     loadMock.mockReturnValue(of<ReaderContent>(aReaderArticle()));
     const fixture = mount(entry());

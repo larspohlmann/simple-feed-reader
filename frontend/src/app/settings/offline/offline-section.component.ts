@@ -80,7 +80,7 @@ export class OfflineSectionComponent {
   readonly tailscaleGuide = TAILSCALE_HTTPS_GUIDE;
   readonly insecure = !window.isSecureContext;
 
-  readonly storingUnused = computed(() => this.settings.mode() === 'off');
+  readonly storingUnused = computed(() => this.settings.mode() === 'on');
   readonly switchingUnused = computed(() => this.settings.mode() !== 'automatic');
   readonly unusedNoteId = 'offline-unused';
   readonly storingUnusedNote = computed(() => (this.storingUnused() ? this.unusedNoteId : null));
@@ -91,9 +91,7 @@ export class OfflineSectionComponent {
   readonly disabledOfflineAfters = computed(() =>
     this.switchingUnused() ? this.offlineAfters : [],
   );
-  readonly syncBlocked = computed(
-    () => this.switchingUnused() || this.sync.running() || this.connectivity.unreachable(),
-  );
+  readonly syncBlocked = computed(() => this.sync.running() || this.connectivity.unreachable());
 
   readonly lastSync = computed(() => {
     const time = this.sync.lastSyncAt();

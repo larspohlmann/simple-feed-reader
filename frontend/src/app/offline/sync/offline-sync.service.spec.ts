@@ -5,7 +5,7 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { WritableSignal, signal } from '@angular/core';
+import { WritableSignal, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
@@ -13,7 +13,7 @@ import { AccountIdentity } from '../../core/auth/account-identity';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { EntryRowCache, KeptChange } from '../../reader/state/entry-row-cache';
 import { connectivityInterceptor } from '../connectivity.interceptor';
-import { ConnectivityService } from '../connectivity.service';
+import { ConnectivityService, OFFLINE_AFTER_MS } from '../connectivity.service';
 import { ImageDownload } from '../images/image-download.service';
 import { OfflineImagesSetting } from '../images/offline-images-setting.service';
 import { OfflineLibrary } from '../library/offline-library.service';
@@ -88,7 +88,10 @@ describe('OfflineSync', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '' },
-        { provide: ConnectivityService, useValue: { unreachable, mode } },
+        {
+          provide: ConnectivityService,
+          useValue: { unreachable: computed(() => mode() === 'on' || unreachable()), mode },
+        },
         { provide: AccountIdentity, useValue: { userId } },
         { provide: EntryRowCache, useValue: { keptChanges } },
       ],
@@ -215,6 +218,10 @@ describe('OfflineSync', () => {
     throw new Error('the awaited request never went out');
   }
 
+  function keptListRequests(): string[] {
+    return requested.filter((line) => line.startsWith('GET /api/entries?'));
+  }
+
   function extractions(): string[] {
     return requested.filter((line) => line.includes('/reader'));
   }
@@ -261,7 +268,7 @@ describe('OfflineSync', () => {
     expect(await library.findItem(9)).not.toBeNull();
   });
 
-  it('walks no further and removes nothing once the mode leaves automatic during the kept list', async () => {
+  it('walks no further and removes nothing once the server becomes unreachable during the kept list', async () => {
     const rows = [article(1), article(2), article(3)];
     await library.claimFor(1);
     await library.putItem({ entryId: 9, entry: article(9) as never, enteredAt: 5 });
@@ -269,7 +276,7 @@ describe('OfflineSync', () => {
     await answerUntil(
       rows,
       (url) => url === '/api/entries',
-      () => mode.set('off'),
+      () => unreachable.set(true),
     );
     await serve(rows);
 
@@ -566,6 +573,26 @@ describe('OfflineSync', () => {
       expect(await library.findItem(1)).not.toBeNull();
     });
 
+    it('runs a pass asked for by hand in off once the shrink lets the lock go', async () => {
+      mode.set('off');
+      sync.syncNow();
+      await settle();
+
+      await finishShrink();
+
+      expect(await library.findItem(1)).not.toBeNull();
+    });
+
+    it('drops an automatic pass asked for during the shrink once the mode switches to off', async () => {
+      sync.requestPass();
+      mode.set('off');
+      await settle();
+
+      await finishShrink();
+
+      expect(requested).toEqual([]);
+    });
+
     it('runs once the shrink lets the lock go when the mode returns to automatic', async () => {
       mode.set('off');
       sync.start();
@@ -617,13 +644,13 @@ describe('OfflineSync', () => {
     expect(await library.findItem(1)).not.toBeNull();
   });
 
-  it('stops a running pass when the mode leaves automatic', async () => {
+  it('stops a running pass when the mode turns on', async () => {
     const rows = [article(1), article(2), article(3)];
     sync.requestPass();
     await answerUntil(
       rows,
       (url) => url === '/api/entries/1',
-      () => mode.set('off'),
+      () => mode.set('on'),
     );
     await serve(rows);
 
@@ -635,12 +662,12 @@ describe('OfflineSync', () => {
   it('stays interrupted once interrupted, though the cause heals at once', async () => {
     const rows = [article(1), article(2)];
     const connectivity = TestBed.inject(ConnectivityService) as unknown as {
-      mode: () => OfflineMode;
+      unreachable: () => boolean;
     };
     let healOnRead = false;
-    connectivity.mode = () => {
-      const current = mode();
-      if (healOnRead && current === 'off') mode.set('automatic');
+    connectivity.unreachable = () => {
+      const current = unreachable();
+      if (healOnRead && current) unreachable.set(false);
       return current;
     };
     sync.requestPass();
@@ -648,13 +675,13 @@ describe('OfflineSync', () => {
       rows,
       (url) => url === '/api/entries/1',
       () => {
-        mode.set('off');
+        unreachable.set(true);
         healOnRead = true;
       },
     );
     await serve(rows);
 
-    expect(mode()).toBe('automatic');
+    expect(unreachable()).toBe(false);
     expect(requested).not.toContain('GET /api/entries/2');
     expect(extractions()).toEqual([]);
     expect(sync.lastSyncAt()).toBeNull();
@@ -677,7 +704,7 @@ describe('OfflineSync', () => {
     await answerUntil(
       rows,
       (url) => url === '/api/entries/1',
-      () => mode.set('off'),
+      () => mode.set('on'),
     );
     await serve(rows);
     mode.set('automatic');
@@ -691,7 +718,7 @@ describe('OfflineSync', () => {
     expect(sync.lastSyncAt()).toBeLessThanOrEqual(Date.now());
   });
 
-  it('runs a pass on start, and again on a keep and on reconnecting', async () => {
+  it('still syncs on its own in automatic', async () => {
     sync.start();
     await serve([article(1)]);
     expect(await library.findItem(1)).not.toBeNull();
@@ -721,6 +748,123 @@ describe('OfflineSync', () => {
     expect(await library.findItem(4)).toBeNull();
   });
 
+  describe('by hand', () => {
+    it('syncs by hand in off', async () => {
+      mode.set('off');
+
+      sync.syncNow();
+      await serve([article(1)]);
+
+      expect(await library.findItem(1)).not.toBeNull();
+      expect(sync.lastSyncAt()).not.toBeNull();
+    });
+
+    it('syncs by hand in automatic', async () => {
+      sync.syncNow();
+      await serve([article(1)]);
+
+      expect(await library.findItem(1)).not.toBeNull();
+    });
+
+    it('does not sync by hand in on', async () => {
+      mode.set('on');
+
+      sync.syncNow();
+      expect(sync.running()).toBe(false);
+      await settle();
+
+      expect(requested).toEqual([]);
+    });
+
+    it('starts no pass on its own in off', async () => {
+      mode.set('off');
+
+      sync.start();
+      keptChanges.next({ entryId: 2, isKept: true });
+      unreachable.set(true);
+      TestBed.tick();
+      unreachable.set(false);
+      TestBed.tick();
+      sync.requestPass();
+      for (let attempt = 0; attempt < 20; attempt++) await macrotask();
+
+      expect(sync.running()).toBe(false);
+      expect(requested).toEqual([]);
+    });
+
+    it('stops a manual pass in off when the server becomes unreachable', async () => {
+      const rows = [article(1), article(2), article(3)];
+      mode.set('off');
+      sync.syncNow();
+      await answerUntil(
+        rows,
+        (url) => url === '/api/entries/1',
+        () => unreachable.set(true),
+      );
+      await serve(rows);
+
+      expect(requested).not.toContain('GET /api/entries/2');
+      expect(extractions()).toEqual([]);
+      expect(sync.lastSyncAt()).toBeNull();
+    });
+
+    it('keeps a running pass when automatic switches to off', async () => {
+      const rows = [article(1), article(2), article(3)];
+      sync.requestPass();
+      await answerUntil(
+        rows,
+        (url) => url === '/api/entries/1',
+        () => mode.set('off'),
+      );
+      await serve(rows);
+
+      expect(requested).toContain('GET /api/entries/3');
+      expect(extractions()).toHaveLength(3);
+      expect(sync.lastSyncAt()).not.toBeNull();
+    });
+
+    it('drops a queued automatic pass once the mode switches to off', async () => {
+      sync.start();
+      await answerUntil(
+        [article(1)],
+        (url) => url === '/api/entries',
+        () => {
+          keptChanges.next({ entryId: 2, isKept: true });
+          mode.set('off');
+        },
+      );
+      await serve([article(1)]);
+
+      expect(keptListRequests()).toHaveLength(1);
+    });
+
+    it('runs a pass asked for by hand in off while one is running', async () => {
+      mode.set('off');
+      sync.syncNow();
+      await answerUntil(
+        [article(1)],
+        (url) => url === '/api/entries',
+        () => sync.syncNow(),
+      );
+      await serve([article(1)]);
+
+      expect(keptListRequests()).toHaveLength(2);
+    });
+
+    it('removes an unkept copy in off', async () => {
+      await library.claimFor(1);
+      await library.putItem({ entryId: 4, entry: article(4) as never, enteredAt: 5 });
+      mode.set('off');
+      sync.start();
+
+      keptChanges.next({ entryId: 4, isKept: false });
+      await macrotask();
+      await macrotask();
+
+      expect(await library.findItem(4)).toBeNull();
+    });
+  });
+
   it('runs one pass at a time and one more for a request made during it', async () => {
     sync.requestPass();
     const firstList = await nextRequest();
@@ -731,7 +875,7 @@ describe('OfflineSync', () => {
 
     await serve([]);
 
-    expect(requested.filter((line) => line.startsWith('GET /api/entries?'))).toHaveLength(2);
+    expect(keptListRequests()).toHaveLength(2);
   });
 
   it('skips a listed row the state answer leaves out, and keeps its stored copy', async () => {
@@ -845,7 +989,7 @@ describe('OfflineSync', () => {
       await answerUntil(
         rows,
         (url) => url === '/api/entries/state',
-        () => mode.set('off'),
+        () => mode.set('on'),
       );
       await serve(rows);
 
@@ -858,7 +1002,7 @@ describe('OfflineSync', () => {
       expect(progress.view()).toBeNull();
     });
 
-    it('clears the progress when the mode leaves automatic mid-phase', async () => {
+    it('clears the progress when the mode turns on mid-phase', async () => {
       const rows = [article(1), article(2)];
       let viewAtInterruption: SyncProgressView | null = null;
       sync.requestPass();
@@ -867,7 +1011,7 @@ describe('OfflineSync', () => {
         (url) => url === '/api/entries/1',
         () => {
           viewAtInterruption = progress.view();
-          mode.set('off');
+          mode.set('on');
         },
       );
       await serve(rows);
@@ -950,6 +1094,8 @@ describe('OfflineSync', () => {
           library = TestBed.inject(OfflineLibrary);
           sync = TestBed.inject(OfflineSync);
           progress = TestBed.inject(SyncProgress);
+          TestBed.inject(ConnectivityService).applySettings('automatic', OFFLINE_AFTER_MS);
+          http.expectOne('/api/health').flush({});
         });
 
         it('a 429 does not make the server unreachable', async () => {

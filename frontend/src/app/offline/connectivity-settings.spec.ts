@@ -28,7 +28,7 @@ describe('startConnectivitySettings', () => {
     TestBed.runInInjectionContext(() => startConnectivitySettings());
     const connectivity = TestBed.inject(ConnectivityService);
     TestBed.flushEffects();
-    expect(connectivity.mode()).toBe('automatic');
+    expect(connectivity.mode()).toBe('off');
     expect(connectivity.offline()).toBe(false);
 
     userId.set(1);

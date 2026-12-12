@@ -1,4 +1,7 @@
-import { HttpTestingController } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { API_BASE_URL } from '../core/api';
 import { setUpConnectivityService } from '../../testing/connectivity-service-testing';
 import {
   ConnectivityService,
@@ -138,5 +141,20 @@ describe('ConnectivityService', () => {
     expect(service.unreachable()).toBe(false);
     jest.advanceTimersByTime(PROBE_WHILE_OFFLINE_MS);
     expect(http.match('/api/health')).toHaveLength(0);
+  });
+});
+
+describe('ConnectivityService before settings apply', () => {
+  it('starts in off before settings apply', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '' },
+      ],
+    });
+    const service = TestBed.inject(ConnectivityService);
+    expect(service.mode()).toBe('off');
+    expect(service.offline()).toBe(false);
   });
 });
