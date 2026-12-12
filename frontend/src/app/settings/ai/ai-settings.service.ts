@@ -6,6 +6,10 @@ import {
   RecommendationCapabilities,
 } from '../../core/ai-availability.service';
 import { API_BASE_URL } from '../../core/api';
+import {
+  SummariesSettingsState,
+  summaryAvailability,
+} from '../summaries/summaries-settings.service';
 import { AiFailureScope, ScopedAiFailure, aiFailure } from './ai-failure';
 
 /** An LLM writes a list with reasons; a scoring model rates each article. */
@@ -252,11 +256,13 @@ export class AiSettingsService {
       ),
     );
     this.applyAvailability();
+    this.refreshSummaryAvailability();
   }
 
   private drop(id: number): void {
     this.configs.set(this.configs().filter((each) => each.id !== id));
     this.applyAvailability();
+    this.refreshSummaryAvailability();
   }
 
   private applyAvailability(): void {
@@ -266,6 +272,13 @@ export class AiSettingsService {
       model: active?.model ?? null,
       capabilities: active?.capabilities ?? null,
     });
+  }
+
+  /** Which connection writes summaries depends on every connection, and the summaries section may not be mounted to say. */
+  private refreshSummaryAvailability(): void {
+    this.http
+      .get<SummariesSettingsState>(`${this.base}/api/me/ai/summaries`)
+      .subscribe((state) => this.availability.applySummaries(summaryAvailability(state)));
   }
 
   private run<T>(

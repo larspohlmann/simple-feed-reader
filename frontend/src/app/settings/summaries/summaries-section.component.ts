@@ -9,7 +9,7 @@ import { toastOnSaved } from '../../shared/toast/saved-toast';
 import { AiConfig } from '../ai/ai-settings.service';
 import { reloadOnConnectionChange } from '../connection-choice';
 import { ConnectionSelectComponent } from '../connection-select/connection-select.component';
-import { SummariesSettingsService } from './summaries-settings.service';
+import { SummariesSettingsService, summaryAvailability } from './summaries-settings.service';
 
 /** What the LLM does for article summaries: whether it writes them, and which connection does. */
 @Component({
@@ -39,10 +39,7 @@ export class SummariesSectionComponent {
     effect(() => {
       const state = this.svc.state();
       if (!state) return;
-      this.availability.applySummaries({
-        available: state.enabled && state.connection !== null,
-        model: state.connection?.model ?? null,
-      });
+      this.availability.applySummaries(summaryAvailability(state));
     });
   }
 

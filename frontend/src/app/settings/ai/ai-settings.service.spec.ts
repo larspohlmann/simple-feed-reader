@@ -61,6 +61,7 @@ describe('AiSettingsService', () => {
   });
 
   afterEach(() => {
+    ctrl.match(`${base}/api/me/ai/summaries`).forEach((request) => request.flush({}));
     ctrl.verify();
     jest.useRealTimers();
   });
@@ -364,7 +365,14 @@ describe('AiSettingsService', () => {
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/1`);
     expect(request.request.method).toBe('DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
+    ctrl.expectOne(`${base}/api/me/ai/summaries`).flush({
+      enabled: true,
+      connectionId: null,
+      connection: null,
+      candidates: [],
+    });
 
+    expect(availability.summaries()).toEqual({ available: false, model: null });
     expect(service.configs()).toEqual([]);
     expect(service.activeId()).toBeNull();
     expect(availability.ready()).toBe(false);

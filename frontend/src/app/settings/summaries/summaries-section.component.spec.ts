@@ -83,13 +83,26 @@ describe('SummariesSectionComponent', () => {
     );
     fixture.detectChanges();
 
-    expect(availability.summaries()).toEqual({ available: false, model: 'qwen3-14b' });
+    expect(availability.summaries()).toEqual({ available: false, model: null });
   });
 
   it('is unavailable while no connection can write', () => {
     mount(summariesState({ connection: null, candidates: [] }));
 
     expect(TestBed.inject(AiAvailabilityService).summaries().available).toBe(false);
+  });
+
+  it('reloads and republishes availability when the connections change', () => {
+    const fixture = mount(summariesState({ connection: null, candidates: [] }));
+    const availability = TestBed.inject(AiAvailabilityService);
+    expect(availability.summaries().available).toBe(false);
+
+    fixture.componentRef.setInput('connections', [{ id: 1 }]);
+    fixture.detectChanges();
+    http.expectOne(ENDPOINT).flush(summariesState());
+    fixture.detectChanges();
+
+    expect(availability.summaries()).toEqual({ available: true, model: 'qwen3-14b' });
   });
 
   it('hides the connection select while summaries are off', () => {
