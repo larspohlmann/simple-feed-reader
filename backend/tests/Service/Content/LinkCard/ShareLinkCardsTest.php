@@ -255,6 +255,29 @@ final class ShareLinkCardsTest extends DbTestCase
         self::assertSame(['Stored ' . $object], $this->cardTitles($post));
     }
 
+    public function testASelfLinkWhoseObjectLinksAnotherLinkOfThePostAddsNoSecondCard(): void
+    {
+        $object = 'https://lemmy.example/post/1';
+        $shareLinkCards = ShareLinkCardsWiring::reading(
+            $this->pages,
+            $this->entityManager,
+            $this->clock,
+            $this->logger,
+            $this->indexWriter,
+            federatedLinks: new StubFederatedLinkSource([$object => 'https://b.example/2']),
+        );
+        $post = $this->queuedSelfLinkPost(
+            $object,
+            '<p><a href="' . $object . '">' . $object . '</a>'
+            . ' <a href="https://b.example/2">https://b.example/2</a></p>',
+        );
+
+        $shareLinkCards->complete($this->claimable(), self::fiveFetches());
+
+        self::assertSame(['Card for https://b.example/2'], $this->cardTitles($post));
+        self::assertSame(['https://b.example/2'], $this->pages->readUrls());
+    }
+
     public function testAKnownPostLinkIsNotRead(): void
     {
         $this->knownLink('https://example.com/known');
