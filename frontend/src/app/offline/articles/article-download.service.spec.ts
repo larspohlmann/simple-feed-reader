@@ -169,6 +169,29 @@ describe('ArticleDownload', () => {
     expect((await library.findLinkArticle(STORY))?.entryIds).toEqual([9, 1]);
   });
 
+  it('does not claim for an entry unkept while the plan reads the store', async () => {
+    await library.putLinkArticle(storedLink(STORY, 'v1', [9]));
+    const findLinkArticle = library.findLinkArticle.bind(library);
+    jest.spyOn(library, 'findLinkArticle').mockImplementation(async (url) => {
+      const stored = await findLinkArticle(url);
+      wanted.delete(1);
+      return stored;
+    });
+
+    await run([linking(1, STORY), linking(2, STORY)]);
+
+    expect((await findLinkArticle(STORY))?.entryIds).toEqual([9, 2]);
+  });
+
+  it('claims a stale stored link article even when its refetch fails', async () => {
+    await library.putLinkArticle(storedLink(STORY, 'v0', [9]));
+
+    await run([linking(1, STORY)], { failing: [STORY] });
+
+    expect(linkFetches()).toHaveLength(1);
+    expect((await library.findLinkArticle(STORY))?.entryIds).toEqual([9, 1]);
+  });
+
   it('refetches a link article from an older reader version', async () => {
     await library.putLinkArticle(storedLink(STORY, 'v0', [1]));
 

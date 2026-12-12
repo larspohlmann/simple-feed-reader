@@ -76,28 +76,33 @@ export class ArticleDownload {
     return {
       texts: wanted.filter((_, index) => !stored[index][0]),
       articles: wanted.filter((entry, index) => this.isArticleMissing(entry, stored[index][1])),
-      links: await this.planLinks(wanted),
+      links: await this.planLinks(wanted, pass),
     };
   }
 
-  /** Claims a current stored article for every entry that links it, and lists the rest to fetch. */
-  private async planLinks(wanted: readonly EntryDto[]): Promise<LinkToFetch[]> {
+  private async planLinks(wanted: readonly EntryDto[], pass: DownloadPass): Promise<LinkToFetch[]> {
     const links = groupLinksByUrl(wanted);
     const stored = await Promise.all(
       links.map(({ card }) => this.library.findLinkArticle(card.url)),
     );
-    const claims = links.flatMap((link, index) => this.claimsFor(link, stored[index]));
-    await Promise.all(claims.map((claim) => claim()));
+    await Promise.all(links.map((link, index) => this.claim(link, stored[index], pass)));
     return links.filter(
       (link, index) => !this.isCurrent(stored[index]) && !this.isKnownUnextractableLink(link),
     );
   }
 
-  private claimsFor(link: LinkToFetch, stored: OfflineLinkArticle | null): Step[] {
-    if (stored === null || !this.isCurrent(stored)) return [];
-    return link.entryIds
-      .filter((entryId) => !stored.entryIds.includes(entryId))
-      .map((entryId) => () => this.library.addLinkArticleOwner(stored.url, entryId));
+  private async claim(
+    { entryIds }: LinkToFetch,
+    stored: OfflineLinkArticle | null,
+    pass: DownloadPass,
+  ): Promise<void> {
+    if (stored === null) return;
+    const claimants = entryIds.filter(
+      (entryId) => pass.isStillWanted(entryId) && !stored.entryIds.includes(entryId),
+    );
+    await Promise.all(
+      claimants.map((entryId) => this.library.addLinkArticleOwner(stored.url, entryId)),
+    );
   }
 
   private isArticleMissing(entry: EntryDto, article: OfflineArticle | null): boolean {
@@ -196,7 +201,6 @@ export class ArticleDownload {
   }
 }
 
-/** One fetch per url, owned by every entry that links it. */
 function groupLinksByUrl(entries: readonly EntryDto[]): LinkToFetch[] {
   const byUrl = new Map<string, LinkToFetch>();
   for (const entry of entries) {
