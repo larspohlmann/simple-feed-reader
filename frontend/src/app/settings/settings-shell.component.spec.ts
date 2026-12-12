@@ -7,6 +7,7 @@ import { AuthService } from '../core/auth/auth.service';
 import { ReaderLocationService } from '../core/auth/reader-location.service';
 import { VersionService } from '../core/version.service';
 import { LayoutService } from '../reader/layout.service';
+import { ConnectivityService } from '../offline/connectivity.service';
 import { SubscriptionsStore } from '../reader/state/subscriptions.store';
 import { MailHealthStore } from './admin/mail/mail-health.store';
 import { SettingsShellComponent } from './settings-shell.component';
@@ -16,6 +17,7 @@ class BlankComponent {}
 
 describe('SettingsShellComponent', () => {
   const isWide = signal(true);
+  const offline = signal(false);
 
   function mount() {
     TestBed.configureTestingModule({
@@ -25,6 +27,7 @@ describe('SettingsShellComponent', () => {
           { path: 'settings', children: [{ path: '**', component: BlankComponent }] },
         ]),
         { provide: LayoutService, useValue: { isWide } },
+        { provide: ConnectivityService, useValue: { offline } },
         {
           provide: AuthService,
           useValue: { user: () => null, isAdmin: () => false },
@@ -41,6 +44,7 @@ describe('SettingsShellComponent', () => {
   beforeEach(() => {
     sessionStorage.clear();
     isWide.set(true);
+    offline.set(false);
   });
 
   async function goTo(url: string) {
@@ -61,6 +65,41 @@ describe('SettingsShellComponent', () => {
     );
     await goTo('/settings/preferences');
     expect(fixture.componentInstance.backTarget()).toBe('/?tag=5&entry=12-saved-article');
+  });
+
+  describe('offline', () => {
+    beforeEach(() => offline.set(true));
+
+    it('leads to Kept instead of a list that needs the server', async () => {
+      const fixture = mount();
+      TestBed.inject(ReaderLocationService).rememberAttemptedReaderUrl('/?tag=5');
+      await goTo('/settings/preferences');
+      expect(fixture.componentInstance.backTarget()).toBe('/?view=kept');
+    });
+
+    it('leads to Kept when no reader location is saved', async () => {
+      const fixture = mount();
+      await goTo('/settings/preferences');
+      expect(fixture.componentInstance.backTarget()).toBe('/?view=kept');
+    });
+
+    it('keeps a saved place within Kept', async () => {
+      const fixture = mount();
+      TestBed.inject(ReaderLocationService).rememberAttemptedReaderUrl(
+        '/?view=kept&label=7&entry=12-saved-article',
+      );
+      await goTo('/settings/preferences');
+      expect(fixture.componentInstance.backTarget()).toBe(
+        '/?view=kept&label=7&entry=12-saved-article',
+      );
+    });
+
+    it('still steps back to the hub from a section on mobile', async () => {
+      isWide.set(false);
+      const fixture = mount();
+      await goTo('/settings/preferences');
+      expect(fixture.componentInstance.backTarget()).toBe('/settings');
+    });
   });
 
   it('falls back to the reader root when no reader location is saved', async () => {
@@ -108,6 +147,7 @@ describe('SettingsShellComponent reader return link', () => {
         ]),
         provideLocationMocks(),
         { provide: LayoutService, useValue: { isWide } },
+        { provide: ConnectivityService, useValue: { offline: signal(false) } },
         {
           provide: AuthService,
           useValue: { user: () => ({ id: 1 }), isAdmin: () => false },

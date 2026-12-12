@@ -215,6 +215,8 @@ test('switching to on in settings, then back, shows the kept list offline', asyn
   await page.goto('/?view=kept');
   await expect(page.getByText(LABELLED.title).first()).toBeVisible();
   await expect.poll(() => countStored(page), { timeout: 15_000 }).toEqual({ items: 2, images: 1 });
+  await page.goto('/?view=all');
+  await expect(page.getByText(ALL[0].title).first()).toBeVisible();
 
   await page.goto('/settings/offline');
   const offlineMode = page.getByRole('group', { name: 'Offline mode', exact: true });
@@ -225,6 +227,7 @@ test('switching to on in settings, then back, shows the kept list offline', asyn
   });
   await page.locator('a.back').click();
 
+  await expect(page).toHaveURL(/\/\?view=kept$/);
   for (const entry of KEPT) await expect(page.getByText(entry.title).first()).toBeVisible();
   await expect(pill(page)).toBeVisible();
   await page.clock.fastForward('02:00');
