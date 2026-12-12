@@ -99,10 +99,9 @@ final class StoryTitleTaskTest extends DbTestCase
         $calls = $this->chat()->calls();
         self::assertCount(1, $calls);
         self::assertSame('story_title', $calls[0]['responseSchemaName']);
-        self::assertSame(
-            ['title', 'synopsis'],
-            $calls[0]['responseSchema']['required'],
-        );
+        $responseSchema = $calls[0]['responseSchema'];
+        self::assertIsArray($responseSchema);
+        self::assertSame(['title', 'synopsis'], $responseSchema['required']);
         self::assertStringContainsString(rtrim(str_repeat('word ', 180)), $this->userMessageOf(0));
         self::assertSame(12, preg_match_all('/^\d+\. /m', $this->userMessageOf(0)));
         self::assertStringContainsString("\n\n12. ", $this->userMessageOf(0));

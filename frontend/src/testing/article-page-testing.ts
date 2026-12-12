@@ -4,6 +4,12 @@ import { ListAutoplayService } from '../app/core/preferences/list-autoplay.servi
 import { ArticlePostActions } from '../app/reader/article/post-actions/article-post-actions.service';
 import { ImageProxyService } from '../app/shared/proxied-image/image-proxy.service';
 import { failingImageProxy } from './image-proxy-testing';
+import { ArticleSummaryApi } from '../app/reader/article/summary/article-summary-api';
+import { EntryBodyService } from '../app/reader/article/content/entry-body.service';
+import {
+  NO_SUMMARY_AVAILABILITY,
+  SummaryAvailabilityService,
+} from '../app/core/summary-availability.service';
 
 /** The collaborators an article page's shell reaches for, stubbed inert. */
 export function provideArticlePageStubs(): Provider[] {
@@ -12,6 +18,12 @@ export function provideArticlePageStubs(): Provider[] {
     provideSocialAccounts(),
     { provide: ArticlePostActions, useValue: {} },
     { provide: ImageProxyService, useValue: failingImageProxy() },
+    { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },
+    { provide: EntryBodyService, useValue: {} },
+    {
+      provide: SummaryAvailabilityService,
+      useValue: { summaries: signal(NO_SUMMARY_AVAILABILITY).asReadonly(), apply: jest.fn() },
+    },
   ];
 }
 

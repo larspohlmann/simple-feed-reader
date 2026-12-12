@@ -17,6 +17,7 @@ import {
   ArticlePagePaywall,
   ArticlePageSource,
 } from '../article-page/article-page-source';
+import { SummaryTarget } from '../summary/summary.models';
 
 @Injectable()
 export class EntryArticlePage implements ArticlePageSource {
@@ -74,6 +75,13 @@ export class EntryArticlePage implements ArticlePageSource {
   );
   readonly canRefresh = computed(() => this.readerMode.mode() === 'reader');
   readonly socialPost = computed(() => this.entry().social != null);
+  readonly summaryTarget = computed<SummaryTarget>(() => ({
+    kind: 'entry',
+    entryId: this.entry().id,
+    source: this.article.shownSource(),
+  }));
+  readonly savedSummary = this.article.savedSummary;
+  readonly summaryText = this.article.summaryText;
 
   /** Summary plus player is the whole of an audio-first entry whose page holds no article (#1428). */
   private readonly fallbackShown = computed(

@@ -8,6 +8,7 @@ import {
   ArticlePageSource,
 } from '../app/reader/article/article-page/article-page-source';
 import { HeroImageDto, ImageRenditionDto } from '../app/reader/models';
+import { SavedSummary, SummaryTarget } from '../app/reader/article/summary/summary.models';
 
 interface StubArticlePageOverrides {
   readonly url?: string;
@@ -36,6 +37,9 @@ export class StubArticlePageSource implements ArticlePageSource {
   readonly canRefresh = signal(false);
   readonly failure = signal<ArticlePageFailure | null>(null);
   readonly socialPost = signal(false);
+  readonly summaryTarget = signal<SummaryTarget | null>(null);
+  readonly savedSummary = signal<SavedSummary | null>(null);
+  readonly summaryText = signal('');
   readonly dropLead = jest.fn();
   readonly reload = jest.fn();
 

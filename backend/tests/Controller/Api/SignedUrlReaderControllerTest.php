@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller\Api;
 
+use App\Entity\ArticleSummary;
 use App\Entity\LinkCardContent;
+use App\Entity\SharedLink;
+use App\Entity\SummaryTarget;
+use App\Entity\User;
 use App\Enum\FeedLanguage;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
@@ -71,10 +75,66 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         self::assertSame(
             [
                 'status', 'url', 'title', 'byline', 'siteName', 'contentHtml', 'excerpt', 'paywalled', 'originalHero',
-                'extractedAt',
+                'extractedAt', 'aiSummary',
             ],
             array_keys($this->payload($client)),
         );
+    }
+
+    public function testTheReaderCarriesTheReadersSavedLinkSummaryAndNoOnesElse(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('card-reader-summary@example.com');
+        $other = $this->factory()->create('card-reader-summary-other@example.com');
+        $link = SharedLinks::of($this->entityManager(), new LinkCardContent(self::URL, 'T', null, null, 'example.com'));
+        $this->saveLinkSummary($other, $link, 'Not yours.');
+        $this->saveLinkSummary($user, $link, 'Yours.');
+        $this->installFake()->willReturn(self::okResult());
+
+        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+
+        self::assertSame(
+            ['text' => 'Yours.', 'source' => null, 'model' => 'model-x', 'createdAt' => '2026-12-12T10:00:00+00:00'],
+            $this->payload($client)['aiSummary'],
+        );
+    }
+
+    public function testAnotherReadersLinkSummaryIsNotShown(): void
+    {
+        $client = self::createClient();
+        $headers = $this->bearerFor($this->factory()->create('card-reader-nosummary@example.com'));
+        $other = $this->factory()->create('card-reader-nosummary-other@example.com');
+        $link = SharedLinks::of($this->entityManager(), new LinkCardContent(self::URL, 'T', null, null, 'example.com'));
+        $this->saveLinkSummary($other, $link, 'Not yours.');
+        $this->installFake()->willReturn(self::okResult());
+
+        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+
+        self::assertNull($this->payload($client)['aiSummary']);
+    }
+
+    private static function okResult(): ExtractionResultModel
+    {
+        return ExtractionResultModel::ok(
+            url: self::URL,
+            title: 'Extracted',
+            byline: null,
+            siteName: 'Example',
+            contentHtml: '<p>Body</p>',
+            excerpt: null,
+        );
+    }
+
+    private function saveLinkSummary(User $user, SharedLink $link, string $text): void
+    {
+        $this->entityManager()->persist(ArticleSummary::forTarget(
+            $user,
+            SummaryTarget::forLink($link),
+            $text,
+            'model-x',
+            new \DateTimeImmutable('2026-12-12 10:00:00'),
+        ));
+        $this->entityManager()->flush();
     }
 
     public function testAnOkReadRefreshesTheSharedLinkOfItsUrl(): void

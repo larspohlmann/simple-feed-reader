@@ -14,6 +14,8 @@ import {
   ArticlePagePaywall,
   ArticlePageSource,
 } from '../article-page/article-page-source';
+import { SavedSummary, SummaryTarget } from '../summary/summary.models';
+import { plainTextOf } from '../summary/body-text';
 
 /** The page behind the link card the route opens; idle while none is open. */
 @Injectable()
@@ -66,6 +68,16 @@ export class LinkArticleSource implements ArticlePageSource {
       : null,
   );
   readonly socialPost = signal(false).asReadonly();
+  readonly summaryTarget = computed<SummaryTarget | null>(() => {
+    const target = this.routeState.linkTarget();
+    return target === null ? null : { kind: 'link', url: target.url, token: target.token };
+  });
+  readonly savedSummary = computed<SavedSummary | null>(() => {
+    const target = this.routeState.linkTarget();
+    const kept = target === null ? null : this.reader.findKeptSummary(target.url);
+    return kept ?? this.load.payload()?.aiSummary ?? null;
+  });
+  readonly summaryText = computed(() => plainTextOf(this.body()?.html ?? ''));
 
   constructor() {
     effect(() => {

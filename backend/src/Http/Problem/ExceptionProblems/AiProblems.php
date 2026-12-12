@@ -6,13 +6,18 @@ namespace App\Http\Problem\ExceptionProblems;
 
 use App\Http\Problem\ApiProblem;
 use App\Http\Problem\MessageProblem;
+use App\Http\Problem\ResolvedProblem;
 use App\Service\Curation\Ai\Exception\AiKeyUnreadableException;
 use App\Service\Curation\Ai\Exception\AiNotConfiguredException;
 use App\Service\Curation\Ai\Exception\ConfigurationNotFoundException;
 use App\Service\Curation\Ai\Exception\CredentialsRejectedException;
 use App\Service\Curation\Ai\Exception\ModelNotOfferedException;
 use App\Service\Curation\Ai\Exception\ModelRequiredForActivationException;
+use App\Service\Curation\Ai\Exception\ProviderRateLimitedException;
+use App\Service\Curation\Ai\Exception\ProviderRejectedRequestException;
+use App\Service\Curation\Ai\Exception\ProviderRunawayException;
 use App\Service\Curation\Ai\Exception\ProviderUnreachableException;
+use App\Service\Curation\Ai\Exception\RetryableProviderException;
 use App\Service\Curation\Ai\Exception\TooManyConfigurationsException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -55,6 +60,32 @@ final readonly class AiProblems implements ExceptionProblemsInterface
             CredentialsRejectedException::class => $providerRefusal,
             ModelNotOfferedException::class => $providerRefusal,
             ModelRequiredForActivationException::class => $providerRefusal,
+            ProviderRejectedRequestException::class => $providerRefusal,
+            ProviderRateLimitedException::class => static fn (
+                ProviderRateLimitedException $exception,
+            ): ResolvedProblem => self::buildBusy((int) ceil($exception->waitSeconds())),
+            RetryableProviderException::class => static fn (
+                RetryableProviderException $exception,
+            ): ResolvedProblem => self::buildBusy($exception->retryAfterSeconds()),
+            ProviderRunawayException::class => new MessageProblem(
+                'ai_provider_runaway',
+                'The model did not stop writing',
+                Response::HTTP_BAD_GATEWAY,
+            ),
         ];
+    }
+
+    /** The provider's own throttle, not ours: an expected 503, so a busy provider logs nothing. */
+    private static function buildBusy(?int $retryAfterSeconds): ResolvedProblem
+    {
+        return ResolvedProblem::expected(
+            new ApiProblem(
+                'ai_provider_busy',
+                'The AI provider is busy',
+                Response::HTTP_SERVICE_UNAVAILABLE,
+                'The AI provider asked to wait. Try again shortly.',
+            ),
+            null === $retryAfterSeconds ? [] : ['Retry-After' => (string) max(1, $retryAfterSeconds)],
+        );
     }
 }

@@ -81,9 +81,13 @@ final readonly class RecommendationAnswerBudget
         RecommendationResponseSchema $schema,
         OutputLimitModel $limit,
     ): int {
-        $bound = $this->answerBoundTokens($replyItemCount, $schema) + self::reasoningHeadroomTokens($limit->reasoning);
+        return $this->outputBoundTokensForAnswer($this->answerBoundTokens($replyItemCount, $schema), $limit);
+    }
 
-        return $limit->clamp($bound);
+    /** A plain-text answer of at most $answerTokens with the same reasoning headroom, kept under the model's cap. */
+    public function outputBoundTokensForAnswer(int $answerTokens, OutputLimitModel $limit): int
+    {
+        return $limit->clamp($answerTokens + self::reasoningHeadroomTokens($limit->reasoning));
     }
 
     private static function reasoningHeadroomTokens(Reasoning $reasoning): int

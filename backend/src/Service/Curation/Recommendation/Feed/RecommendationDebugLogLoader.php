@@ -10,6 +10,7 @@ use App\Repository\ProfileRunRepository;
 use App\Repository\RecommendationRunLogRepository;
 use App\Repository\RecommendationRunRepository;
 use App\Repository\StoryAiRunRepository;
+use App\Repository\SummaryRunRepository;
 use App\Service\Curation\Recommendation\Feed\Model\DebugLogRunModel;
 use App\Service\Curation\Recommendation\Feed\Model\DebugLogRunRequestModel;
 use App\Service\Curation\Recommendation\Feed\Model\RecommendationDebugLogModel;
@@ -27,6 +28,7 @@ final readonly class RecommendationDebugLogLoader
         private RecommendationRunRepository $runs,
         private ProfileRunRepository $profileRuns,
         private StoryAiRunRepository $storyAiRuns,
+        private SummaryRunRepository $summaryRuns,
     ) {
     }
 
@@ -63,6 +65,10 @@ final readonly class RecommendationDebugLogLoader
             ...array_map(
                 DebugLogRunModel::fromStoryAiRun(...),
                 $this->storyAiRuns->findNewestForUser($user, RunLogRetention::RUNS),
+            ),
+            ...array_map(
+                DebugLogRunModel::fromSummaryRun(...),
+                $this->summaryRuns->findNewestForUser($user, RunLogRetention::RUNS),
             ),
         ];
 

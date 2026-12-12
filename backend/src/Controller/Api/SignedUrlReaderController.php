@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Entity\User;
+use App\Http\ArticleSummaryJson;
 use App\Http\ReaderJson;
 use App\Service\Content\LinkCard\LinkArticleReader;
 use App\Service\Content\Reader\ReaderUrlSignature;
+use App\Service\Curation\Summary\SavedSummaries;
 use App\Service\Foundation\RateLimit\RateLimitGuard;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -25,6 +27,7 @@ final readonly class SignedUrlReaderController
         private ReaderUrlSignature $signature,
         private ClockInterface $clock,
         private LinkArticleReader $linkArticles,
+        private SavedSummaries $savedSummaries,
         private RateLimitGuard $rateLimitGuard,
         #[Target]
         private RateLimiterFactoryInterface $readerLimiter,
@@ -51,6 +54,9 @@ final readonly class SignedUrlReaderController
             $user,
         );
 
-        return new JsonResponse(ReaderJson::one($this->linkArticles->extract($url), null, $this->clock->now()));
+        return new JsonResponse([
+            ...ReaderJson::one($this->linkArticles->extract($url), null, $this->clock->now()),
+            'aiSummary' => ArticleSummaryJson::saved($this->savedSummaries->findForLinkUrl($user, $url)),
+        ]);
     }
 }

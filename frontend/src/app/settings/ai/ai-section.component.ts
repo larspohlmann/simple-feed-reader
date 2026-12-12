@@ -34,6 +34,7 @@ import { SettingsGroupComponent } from '../../shared/settings/settings-group/set
 import { SettingsStackComponent } from '../../shared/settings/stack/settings-stack.component';
 import { ProfileSectionComponent } from '../profile/profile-section.component';
 import { StoriesSectionComponent } from '../stories/stories-section.component';
+import { SummariesSectionComponent } from '../summaries/summaries-section.component';
 import { AiFailure, SERVER_TEXT_KINDS } from './ai-failure';
 import {
   AiConfig,
@@ -70,6 +71,7 @@ function offeredKinds(models: readonly AiModel[]): readonly ModelKind[] {
     InfoTipComponent,
     ProfileSectionComponent,
     StoriesSectionComponent,
+    SummariesSectionComponent,
     RecommendationDebugLogComponent,
     RecommendationRunHistoryComponent,
     RecommendationSettingsCardComponent,

@@ -475,7 +475,8 @@
       "runKind": {
         "for_you": "For you",
         "profile": "Profile",
-        "story": "Trending stories"
+        "story": "Trending stories",
+        "summary": "Summaries"
       },
       "recommendations": {
         "title": "Recommendations",
@@ -545,6 +546,7 @@
         "debugPanelTitle": "Debug log",
         "debugBatch": "Batch {{ n }}",
         "debugStoryTitle": "Story title",
+        "debugSummary": "Summary",
         "debugDedup": "Dedup",
         "debugDistill": "Distill",
         "debugAttempt": "attempt {{ n }}",
@@ -736,6 +738,17 @@
       "connectionActive": "The active connection",
       "connectionUnusable": "A connection that can no longer write text",
       "saved": "Story settings saved"
+    },
+    "summaries": {
+      "title": "Summaries",
+      "caption": "How your LLM helps with articles.",
+      "enabled": "Article summaries",
+      "enabledDesc": "Your LLM writes a short summary of an article when you ask for one. Each article is summarised once and the summary is kept.",
+      "connection": "Connection",
+      "connectionDesc": "The LLM connection that writes summaries.",
+      "connectionActive": "The active connection",
+      "connectionUnusable": "A connection that can no longer write text",
+      "saved": "Summary settings saved"
     },
     "statistics": {
       "title": "Statistics"
@@ -2171,6 +2184,31 @@
       "googleReaderName": "Google Reader JSON",
       "googleReaderDescription": "For feed readers such as FreshRSS. Keeps the article text and your labels. FreshRSS subscribes to each article's feed on import.",
       "submit": "Export"
+    },
+    "summary": {
+      "summarize": "Summarize this article",
+      "writing": "Writing summary…",
+      "title": "AI summary",
+      "regenerate": "Regenerate",
+      "copy": "Copy",
+      "copied": "Summary copied",
+      "expand": "Show summary",
+      "collapse": "Hide summary",
+      "failed": "The summary could not be written.",
+      "retry": "Retry",
+      "problem": {
+        "summaries_unavailable": "Summaries are switched off, or no connection can write them.",
+        "summary_connection_rejected": "The chosen connection can no longer write summaries. Pick another in the AI settings.",
+        "summary_in_progress": "This summary is already being written. Try again in a moment.",
+        "summary_source_too_short": "The article is too short to summarize.",
+        "summary_empty": "The model wrote no summary.",
+        "summary_link_not_found": "This link can no longer be summarized.",
+        "rate_limited": "Too many summaries in a short time. Try again in a minute.",
+        "ai_provider_busy": "The AI provider is busy. Try again shortly.",
+        "ai_provider_rejected": "The AI provider could not be reached or refused the request.",
+        "ai_provider_runaway": "The model did not stop writing.",
+        "ai_key_unreadable": "The connection’s API key can no longer be read. Enter it again in the AI settings."
+      }
     }
   },
   "social": {

@@ -9,11 +9,12 @@ use PHPUnit\Framework\TestCase;
 
 final class AiRunKindTest extends TestCase
 {
-    public function testTieRankOrdersForYouProfileStory(): void
+    public function testTieRankOrdersForYouProfileStorySummary(): void
     {
         self::assertSame(2, AiRunKind::ForYou->tieRank());
         self::assertSame(1, AiRunKind::Profile->tieRank());
         self::assertSame(0, AiRunKind::Story->tieRank());
+        self::assertSame(-1, AiRunKind::Summary->tieRank());
     }
 
     public function testValuesAreTheCursorSpellings(): void
@@ -21,5 +22,6 @@ final class AiRunKindTest extends TestCase
         self::assertSame('for_you', AiRunKind::ForYou->value);
         self::assertSame('profile', AiRunKind::Profile->value);
         self::assertSame('story', AiRunKind::Story->value);
+        self::assertSame('summary', AiRunKind::Summary->value);
     }
 }

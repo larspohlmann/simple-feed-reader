@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\ArticleSummary;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\KnownSocialCollection;
@@ -22,6 +23,8 @@ use App\Entity\SocialAccount;
 use App\Entity\StoryAiRun;
 use App\Entity\StorySettings;
 use App\Entity\Subscription;
+use App\Entity\SummaryRun;
+use App\Entity\SummarySettings;
 use App\Entity\Tag;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
@@ -56,8 +59,10 @@ final readonly class AccountWipeRepository
             ))->setParameter('user', $user)->execute();
         }
         $this->logs->deleteForUserOutside($user, RunLogOwner::StoryAiRun, []);
+        $this->logs->deleteForUserOutside($user, RunLogOwner::SummaryRun, []);
         $this->deleteByUser(RecommendationRun::class, $user);
         $this->deleteByUser(StoryAiRun::class, $user);
+        $this->deleteByUser(SummaryRun::class, $user);
         $this->deleteByUser(ProfileRun::class, $user);
         $this->deleteByUser(YourStreamEntry::class, $user);
         $this->deleteByUser(YourStreamWord::class, $user);
@@ -65,6 +70,7 @@ final readonly class AccountWipeRepository
         $this->deleteByUser(YourStreamState::class, $user);
         $this->deleteByUser(RecommendationSettings::class, $user);
         $this->deleteByUser(StorySettings::class, $user);
+        $this->deleteByUser(SummarySettings::class, $user);
     }
 
     public function deleteOwnedRows(User $user): void
@@ -86,6 +92,7 @@ final readonly class AccountWipeRepository
         $this->deleteByUser(SavedSearch::class, $user);
         $this->deleteByUser(SavedSearchNetworkInclusion::class, $user);
         $this->deleteByUser(NetworkExclusion::class, $user);
+        $this->deleteByUser(ArticleSummary::class, $user);
     }
 
     /** Leaves each account's sync stamp: only a kind not yet synced takes a baseline, which adds nothing back. */

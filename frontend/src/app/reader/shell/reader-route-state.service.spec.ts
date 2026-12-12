@@ -21,6 +21,12 @@ import { ReaderRouteState } from './reader-route-state.service';
 describe('ReaderRouteState', () => {
   const STORED = anEntry({ id: 514, isKept: true, title: 'Stored' });
   const DETAIL = { contentHtml: '<p>stored</p>', chapters: [], transcript: null };
+  const SAVED_SUMMARY = {
+    text: 'Saved.',
+    source: 'reader' as const,
+    model: 'Mistral Small',
+    createdAt: '2026-12-12T10:00:00Z',
+  };
   let detailAnswer: Subject<EntryDetailResponse>;
   let entries: {
     entries: ReturnType<typeof signal<EntryDto[]>>;
@@ -45,7 +51,9 @@ describe('ReaderRouteState', () => {
     };
     seed = jest.fn();
     findEntry = jest.fn(async (id: number) => (id === 514 ? STORED : null));
-    findBody = jest.fn(async (id: number) => (id === 514 ? DETAIL : null));
+    findBody = jest.fn(async (id: number) =>
+      id === 514 ? { detail: DETAIL, aiSummary: SAVED_SUMMARY } : null,
+    );
     TestBed.configureTestingModule({
       providers: [
         ReaderRouteState,
@@ -89,7 +97,7 @@ describe('ReaderRouteState', () => {
     await settle();
 
     expect(entries.holdUnlisted).toHaveBeenCalledWith(STORED, adoptState);
-    expect(seed).toHaveBeenCalledWith(514, DETAIL);
+    expect(seed).toHaveBeenCalledWith(514, DETAIL, SAVED_SUMMARY);
   });
 
   it('holds nothing when the library does not hold the entry either', async () => {

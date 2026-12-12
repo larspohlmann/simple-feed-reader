@@ -8,6 +8,7 @@ use App\Entity\CallOutcome;
 use App\Entity\ProfileRun;
 use App\Entity\RecommendationRunLog;
 use App\Entity\StoryAiRun;
+use App\Entity\SummaryRun;
 use App\Entity\User;
 use App\Enum\CallPhase;
 use App\Enum\CallVerdict;
@@ -509,6 +510,86 @@ final class RecommendationDebugLogControllerTest extends ApiTestCase
         $client->request('GET', self::ROUTE . '/' . $row->requireId(), server: $headers);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    public function testASummaryRunsLogListsUnderItsOwnKind(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('debug-log-summary@example.test');
+        $summaryRun = $this->summaryRunWithOneRow($user, new \DateTimeImmutable('2026-08-08T11:00:00Z'));
+        $this->storyRunWithOneRow($user, new \DateTimeImmutable('2026-08-08T10:00:00Z'));
+        $this->entityManager()->flush();
+
+        $client->request('GET', self::ROUTE . '?kind=summary&run=' . $summaryRun->getId(), server: $headers);
+
+        self::assertResponseIsSuccessful();
+        /** @var array{entries: list<array<string, mixed>>, run: array<string, mixed>, runs: list<array<string, mixed>>} $payload */
+        $payload = $this->payload($client);
+        self::assertSame('summary', $payload['run']['kind']);
+        self::assertSame($summaryRun->getId(), $payload['run']['id']);
+        self::assertSame(['summary'], array_column($payload['entries'], 'phase'));
+        self::assertSame(['summary', 'story'], array_column($payload['runs'], 'kind'));
+    }
+
+    public function testSummaryRunEntryIsServed(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('debug-log-summary-entry@example.test');
+        $row = $this->settledSummaryRow(
+            $this->persistSummaryRunAt($user, new \DateTimeImmutable('2026-08-08T09:00:00Z')),
+            new \DateTimeImmutable('2026-08-08T09:00:00Z'),
+        );
+
+        $client->request('GET', self::ROUTE . '/' . $row->requireId(), server: $headers);
+
+        self::assertResponseIsSuccessful();
+        $payload = $this->payload($client);
+        self::assertSame('summary', $payload['phase']);
+        self::assertSame('summary request', $payload['requestBody']);
+    }
+
+    public function testSummaryRunEntryOfAnotherUserIs404(): void
+    {
+        $client = self::createClient();
+        $headers = $this->bearerFor($this->factory()->create('debug-log-summary-entry-mine@example.test'));
+        $theirs = $this->factory()->create('debug-log-summary-entry-theirs@example.test');
+        $row = $this->settledSummaryRow(
+            $this->persistSummaryRunAt($theirs, new \DateTimeImmutable('2026-08-08T09:00:00Z')),
+            new \DateTimeImmutable('2026-08-08T09:00:00Z'),
+        );
+
+        $client->request('GET', self::ROUTE . '/' . $row->requireId(), server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    private function persistSummaryRunAt(User $user, \DateTimeImmutable $createdAt): SummaryRun
+    {
+        $summaryRun = new SummaryRun($user, null, null, $createdAt);
+        $this->entityManager()->persist($summaryRun);
+
+        return $summaryRun;
+    }
+
+    private function summaryRunWithOneRow(User $user, \DateTimeImmutable $createdAt): SummaryRun
+    {
+        $summaryRun = $this->persistSummaryRunAt($user, $createdAt);
+        $this->settledSummaryRow($summaryRun, $createdAt);
+
+        return $summaryRun;
+    }
+
+    private function settledSummaryRow(SummaryRun $summaryRun, \DateTimeImmutable $createdAt): RecommendationRunLog
+    {
+        $row = RecommendationRunLog::forSummaryRun($summaryRun, 'summary request', $createdAt);
+        $this->entityManager()->persist($row);
+        $this->fixtures()->settleLog(
+            $row,
+            'A summary',
+            new CallOutcome(CallVerdict::Usable, 64, $createdAt->modify('+2 seconds'), 'stop'),
+        );
+
+        return $row;
     }
 
     private function persistProfileRunAt(User $user, \DateTimeImmutable $createdAt): ProfileRun

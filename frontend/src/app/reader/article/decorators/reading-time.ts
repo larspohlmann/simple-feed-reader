@@ -1,3 +1,5 @@
+import { countWords } from '../../../shared/count-words';
+
 /** An ordinary adult reading pace; the estimate is coarse by nature. */
 const READING_WORDS_PER_MINUTE = 220;
 
@@ -8,12 +10,7 @@ const READING_WORDS_PER_MINUTE = 220;
  * would start image fetches, and an estimate does not need DOM fidelity.
  */
 export function estimateReadingMinutes(html: string): number | null {
-  const text = html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&[a-z#0-9]+;/gi, ' ')
-    .trim();
-  if (text === '') return null;
-  const words = text.split(/\s+/).length;
-  const minutes = Math.round(words / READING_WORDS_PER_MINUTE);
+  const text = html.replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ');
+  const minutes = Math.round(countWords(text) / READING_WORDS_PER_MINUTE);
   return minutes < 1 ? null : minutes;
 }

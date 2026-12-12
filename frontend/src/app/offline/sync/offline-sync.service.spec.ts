@@ -62,6 +62,15 @@ function removeLocks(): void {
   delete (navigator as { locks?: unknown }).locks;
 }
 
+function savedSummary(id: number) {
+  return {
+    text: `Summary ${id}.`,
+    source: 'reader' as const,
+    model: 'Mistral Small',
+    createdAt: '2026-12-12T10:00:00Z',
+  };
+}
+
 describe('OfflineSync', () => {
   useFreshIndexedDatabase();
 
@@ -196,6 +205,7 @@ describe('OfflineSync', () => {
     request.flush({
       entry: { id, contentHtml: `<p>b${id}</p>`, chapters: [], transcript: null },
       completed: {},
+      aiSummary: savedSummary(id),
     });
   }
 
@@ -335,6 +345,7 @@ describe('OfflineSync', () => {
     expect(await library.findBody(1)).toEqual({
       entryId: 1,
       detail: { contentHtml: '<p>b1</p>', chapters: [], transcript: null },
+      aiSummary: savedSummary(1),
     });
     expect(requested).not.toContain('GET /api/entries/2');
   });

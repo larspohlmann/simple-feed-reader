@@ -7,6 +7,7 @@ import { installMockResizeObserver } from '../../../../testing/resize-observer-t
 import { NO_EMBED_DETAILS } from '../../../../testing/embed-details-testing';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { provideArticlePageStubs } from '../../../../testing/article-page-testing';
+import { ReaderContentService } from '../content/reader-content.service';
 import {
   aMastodonAccount,
   provideSocialAccounts,
@@ -82,6 +83,7 @@ describe('ArticlePageComponent', () => {
         ...provideConnectivityForTest(offline, mode),
         provideAccountIdentity(),
         NO_EMBED_DETAILS,
+        { provide: ReaderContentService, useValue: {} },
         ...provideArticlePageStubs(),
       ],
     });
@@ -116,6 +118,12 @@ describe('ArticlePageComponent', () => {
 
     expect(element.querySelector('app-share-button')).toBeNull();
     expect(element.querySelector('app-selection-share')).toBeNull();
+  });
+
+  it('places the summary right after the view’s own head', () => {
+    const element = mount();
+
+    expect(element.querySelector('.head-probe + app-article-summary')).not.toBeNull();
   });
 
   it('heads the page with the source’s title, nameplate and meta line', () => {

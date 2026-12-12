@@ -6,6 +6,7 @@ import {
   RecommendationCapabilities,
 } from '../../core/ai-availability.service';
 import { API_BASE_URL } from '../../core/api';
+import { SummaryAvailabilityService } from '../../core/summary-availability.service';
 import { AiFailureScope, ScopedAiFailure, aiFailure } from './ai-failure';
 
 /** An LLM writes a list with reasons; a scoring model rates each article. */
@@ -85,6 +86,7 @@ export class AiSettingsService {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE_URL);
   private readonly availability = inject(AiAvailabilityService);
+  private readonly summaryAvailability = inject(SummaryAvailabilityService);
 
   readonly configs = signal<readonly AiConfig[]>([]);
   readonly activeId = computed<number | null>(
@@ -252,11 +254,13 @@ export class AiSettingsService {
       ),
     );
     this.applyAvailability();
+    this.summaryAvailability.refresh();
   }
 
   private drop(id: number): void {
     this.configs.set(this.configs().filter((each) => each.id !== id));
     this.applyAvailability();
+    this.summaryAvailability.refresh();
   }
 
   private applyAvailability(): void {

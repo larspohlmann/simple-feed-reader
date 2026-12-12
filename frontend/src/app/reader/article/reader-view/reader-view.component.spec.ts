@@ -1,4 +1,9 @@
 import { Component, Signal, WritableSignal, signal } from '@angular/core';
+import { ArticleSummaryApi } from '../summary/article-summary-api';
+import {
+  NO_SUMMARY_AVAILABILITY,
+  SummaryAvailabilityService,
+} from '../../../core/summary-availability.service';
 import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -81,7 +86,7 @@ class FakeEntryBodyService {
   }
 
   seed(id: number, html: string | null, chapters: ChapterDto[] = []): void {
-    this.stateFor(id).set({ status: 'ok', html, chapters, transcript: null });
+    this.stateFor(id).set({ status: 'ok', html, chapters, transcript: null, summary: null });
   }
 
   seedTranscript(id: number, html: string, transcript: TranscriptDto): void {
@@ -93,12 +98,18 @@ class FakeEntryBodyService {
     html: string,
     text: { chapters: ChapterDto[]; transcript: TranscriptDto },
   ): void {
-    this.stateFor(id).set({ status: 'ok', html, ...text });
+    this.stateFor(id).set({ status: 'ok', html, ...text, summary: null });
   }
 
   retry(id: number): void {
     this.retriedIds.push(id);
-    this.stateFor(id).set({ status: 'ok', html: 'RETRIED', chapters: [], transcript: null });
+    this.stateFor(id).set({
+      status: 'ok',
+      html: 'RETRIED',
+      chapters: [],
+      transcript: null,
+      summary: null,
+    });
   }
 
   /** What `body(id)` answers before anything else sets it — the stand-in for
@@ -123,6 +134,7 @@ class FakeEntryBodyService {
         html: this.defaults.get(id) ?? null,
         chapters: [],
         transcript: null,
+        summary: null,
       });
       this.states.set(id, state);
     }
@@ -216,6 +228,11 @@ describe('ReaderViewComponent', () => {
         { provide: LinkReaderNavigation, useValue: { layer: jest.fn() } },
         { provide: ReaderContentService, useValue: { load: loadMock, reload: reloadMock } },
         { provide: EntryBodyService, useValue: fakeBody },
+        { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },
+        {
+          provide: SummaryAvailabilityService,
+          useValue: { summaries: signal(NO_SUMMARY_AVAILABILITY).asReadonly(), apply: jest.fn() },
+        },
         { provide: ImageProxyService, useValue: imageProxy },
         NO_EMBED_DETAILS,
         { provide: PreviewProgress, useValue: { isLoading: () => true } },

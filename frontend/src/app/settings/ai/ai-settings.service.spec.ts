@@ -10,6 +10,10 @@ import {
   NO_RECOMMENDATION_CAPABILITIES,
   RecommendationCapabilities,
 } from '../../core/ai-availability.service';
+import {
+  NO_SUMMARY_AVAILABILITY,
+  SummaryAvailabilityService,
+} from '../../core/summary-availability.service';
 import { EVERY_RECOMMENDATION_CAPABILITY } from '../../../testing/recommendation-capabilities';
 import { API_BASE_URL } from '../../core/api';
 import { AiConfig, AiConfigList, AiModel, AiSettingsService } from './ai-settings.service';
@@ -45,6 +49,7 @@ describe('AiSettingsService', () => {
   let service: AiSettingsService;
   let ctrl: HttpTestingController;
   let availability: AiAvailabilityService;
+  let summaryAvailability: SummaryAvailabilityService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -58,9 +63,13 @@ describe('AiSettingsService', () => {
     service = TestBed.inject(AiSettingsService);
     ctrl = TestBed.inject(HttpTestingController);
     availability = TestBed.inject(AiAvailabilityService);
+    summaryAvailability = TestBed.inject(SummaryAvailabilityService);
   });
 
   afterEach(() => {
+    ctrl
+      .match(`${base}/api/me/ai/summaries`)
+      .forEach((request) => request.flush({ availability: NO_SUMMARY_AVAILABILITY }));
     ctrl.verify();
     jest.useRealTimers();
   });
@@ -364,11 +373,40 @@ describe('AiSettingsService', () => {
     const request = ctrl.expectOne(`${base}/api/me/ai/configs/1`);
     expect(request.request.method).toBe('DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
+    ctrl.expectOne(`${base}/api/me/ai/summaries`).flush({
+      enabled: true,
+      connectionId: null,
+      connection: null,
+      candidates: [],
+      availability: { available: false, model: null },
+    });
 
+    expect(summaryAvailability.summaries()).toEqual({ available: false, model: null });
     expect(service.configs()).toEqual([]);
     expect(service.activeId()).toBeNull();
     expect(availability.ready()).toBe(false);
     expect(availability.model()).toBeNull();
+  });
+
+  it('keeps the summary availability it had when refreshing it fails', () => {
+    jest.useFakeTimers();
+    summaryAvailability.apply({ available: true, model: 'gpt-4o' });
+    service.load();
+    ctrl.expectOne(`${base}/api/me/ai`).flush({
+      configs: [config({ id: 1, active: true, ready: true, model: 'gpt-4o' })],
+      activeId: 1,
+    });
+
+    service.remove(1);
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/1`)
+      .flush(null, { status: 204, statusText: 'No Content' });
+    ctrl
+      .expectOne(`${base}/api/me/ai/summaries`)
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(() => jest.runOnlyPendingTimers()).not.toThrow();
+    expect(summaryAvailability.summaries()).toEqual({ available: true, model: 'gpt-4o' });
   });
 
   it('drops a non-active configuration without disturbing availability', () => {

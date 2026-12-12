@@ -1,0 +1,166 @@
+@use '../../../theme/breakpoints' as bp;
+@use '../../../theme/glass-rim';
+
+:host {
+  display: block;
+}
+
+.strip,
+.card {
+  margin: 0 0 var(--space-5);
+  border-radius: var(--radius-lg);
+  font-size: var(--fs-base);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3) var(--space-5);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--accent);
+  text-align: start;
+  cursor: pointer;
+}
+
+.label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.card {
+  @include glass-rim.filled(var(--surface-1));
+
+  padding: var(--space-4) var(--space-5);
+  box-shadow: var(--panel-shadow);
+}
+
+.failure {
+  display: block;
+  margin: 0 0 var(--space-3);
+}
+
+.card .failure {
+  margin: 0;
+}
+
+.card.collapsed {
+  padding: var(--space-3) var(--space-5);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  text-align: start;
+}
+
+button.head {
+  cursor: pointer;
+}
+
+.collapsed .head {
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.spark {
+  color: var(--accent);
+}
+
+.chevron {
+  color: var(--text-muted);
+}
+
+.model {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.wide-only {
+  @media (width <= bp.$bp-sm) {
+    display: none;
+  }
+}
+
+.dot {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  margin: 0 var(--space-1);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0.25em var(--accent-soft);
+  animation: summary-dot-pulse 1.4s ease-in-out infinite;
+}
+
+.text {
+  margin: 0;
+  line-height: var(--lh-normal);
+  color: var(--text-primary);
+}
+
+.caret {
+  display: inline-block;
+  width: 0.12em;
+  height: 1.1em;
+  margin-inline-start: 0.05em;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  animation: summary-caret-blink 1s steps(1) infinite;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-3) 0 0;
+  font-size: var(--fs-sm);
+}
+
+.foot button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+@keyframes summary-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes summary-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot,
+  .caret {
+    animation: none;
+  }
+}

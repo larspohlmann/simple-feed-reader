@@ -80,6 +80,13 @@ describe('DebugLogEntryComponent', () => {
     expect(text).not.toContain('Dedup');
   });
 
+  it('names a summary call', () => {
+    const text = element(mount({ ...SETTLED, phase: 'summary', batchNumber: null })).textContent;
+
+    expect(text).toContain('Summary');
+    expect(text).not.toContain('Dedup');
+  });
+
   it('names a profile distill call', () => {
     const text = element(mount({ ...SETTLED, phase: 'distill', batchNumber: null })).textContent;
 

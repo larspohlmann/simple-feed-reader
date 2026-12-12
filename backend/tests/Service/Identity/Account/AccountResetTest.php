@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Identity\Account;
 
+use App\Entity\ArticleSummary;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -24,6 +25,9 @@ use App\Entity\StoryAiRun;
 use App\Entity\StorySettings;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionTag;
+use App\Entity\SummaryRun;
+use App\Entity\SummarySettings;
+use App\Entity\SummaryTarget;
 use App\Entity\Tag;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
@@ -44,6 +48,7 @@ use App\Enum\ProfileRunTrigger;
 use App\Enum\RecommendationBatchSize;
 use App\Enum\SocialFeedKind;
 use App\Enum\StoryAiTask;
+use App\Enum\SummarySource;
 use App\Enum\TrendingWindow;
 use App\Enum\YourStreamPrecision;
 use App\Service\Identity\Account\AccountReset;
@@ -257,6 +262,54 @@ final class AccountResetTest extends DbTestCase
         self::assertNotNull($this->entityManager->find(StorySettings::class, $bystanderId));
     }
 
+    public function testAResetForgetsTheSavedSummariesAndLeavesTheirArticles(): void
+    {
+        [$user] = $this->seedAccount('reset-saved-summaries@example.com');
+        $bystander = $this->user('reset-saved-summaries-bystander@example.com');
+        $entry = $this->entityManager->getRepository(Entry::class)
+            ->findOneBy(['guid.value' => 'g-reset-saved-summaries@example.com']);
+        self::assertInstanceOf(Entry::class, $entry);
+        $written = new \DateTimeImmutable('2026-12-12T10:00:00Z');
+        foreach ([$user, $bystander] as $reader) {
+            $this->entityManager->persist(
+                ArticleSummary::forTarget(
+                    $reader,
+                    SummaryTarget::forEntry($entry, SummarySource::Reader),
+                    'Text.',
+                    null,
+                    $written,
+                ),
+            );
+        }
+        $this->entityManager->flush();
+        $userId = $user->requireId();
+        $bystanderId = $bystander->requireId();
+
+        $this->reset()->reset($user);
+
+        $this->entityManager->clear();
+        $summaries = $this->entityManager->getRepository(ArticleSummary::class);
+        self::assertSame([], $summaries->findBy(['user' => $userId]));
+        self::assertCount(1, $summaries->findBy(['user' => $bystanderId]));
+    }
+
+    public function testAResetForgetsTheSummarySettings(): void
+    {
+        [$user] = $this->seedAccount('reset-summary-settings@example.com');
+        $bystander = $this->user('reset-summary-bystander@example.com');
+        $this->entityManager->persist(new SummarySettings($user));
+        $this->entityManager->persist(new SummarySettings($bystander));
+        $this->entityManager->flush();
+        $userId = $user->requireId();
+        $bystanderId = $bystander->requireId();
+
+        $this->reset()->reset($user);
+
+        $this->entityManager->clear();
+        self::assertNull($this->entityManager->find(SummarySettings::class, $userId));
+        self::assertNotNull($this->entityManager->find(SummarySettings::class, $bystanderId));
+    }
+
     public function testAResetForgetsStoryAiRunsAndTheirCalls(): void
     {
         [$user] = $this->seedAccount('reset-story-runs@example.com');
@@ -277,6 +330,48 @@ final class AccountResetTest extends DbTestCase
             $connection->fetchOne(
                 'SELECT COUNT(*) FROM recommendation_run_log WHERE story_ai_run_id = ?',
                 [$storyRunId],
+            ),
+        );
+    }
+
+    public function testAResetForgetsSummaryRunsAndTheirCalls(): void
+    {
+        [$user, , $entry] = $this->seedAccount('reset-summary-runs@example.com');
+        $bystander = $this->user('reset-summary-runs-bystander@example.com');
+        $summaryRun = new SummaryRun($user, $entry, null, new \DateTimeImmutable('2026-08-05T00:00:00Z'));
+        $bystandersRun = new SummaryRun($bystander, $entry, null, new \DateTimeImmutable('2026-08-05T00:00:00Z'));
+        $this->entityManager->persist($summaryRun);
+        $this->entityManager->persist($bystandersRun);
+        $this->entityManager->persist(
+            RecommendationRunLog::forSummaryRun($summaryRun, '{}', new \DateTimeImmutable('2026-08-05T00:00:00Z')),
+        );
+        $this->entityManager->persist(
+            RecommendationRunLog::forSummaryRun($bystandersRun, '{}', new \DateTimeImmutable('2026-08-05T00:00:00Z')),
+        );
+        $this->entityManager->flush();
+        $summaryRunId = $summaryRun->requireId();
+        $bystandersRunId = $bystandersRun->requireId();
+
+        $this->reset()->reset($user);
+
+        $connection = $this->entityManager->getConnection();
+        self::assertEquals(0, $connection->fetchOne('SELECT COUNT(*) FROM summary_run WHERE id = ?', [$summaryRunId]));
+        self::assertEquals(
+            0,
+            $connection->fetchOne(
+                'SELECT COUNT(*) FROM recommendation_run_log WHERE summary_run_id = ?',
+                [$summaryRunId],
+            ),
+        );
+        self::assertEquals(
+            1,
+            $connection->fetchOne('SELECT COUNT(*) FROM summary_run WHERE id = ?', [$bystandersRunId]),
+        );
+        self::assertEquals(
+            1,
+            $connection->fetchOne(
+                'SELECT COUNT(*) FROM recommendation_run_log WHERE summary_run_id = ?',
+                [$bystandersRunId],
             ),
         );
     }

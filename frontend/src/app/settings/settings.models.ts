@@ -16,7 +16,7 @@ export interface DebugLogEntry {
   /** The run this call belongs to. The log can hold more than one run (a
    *  resumed run keeps appending), so the panel groups rows by it. */
   runId: number;
-  phase: 'distill' | 'batch' | 'consolidate' | 'story_title';
+  phase: 'distill' | 'batch' | 'consolidate' | 'story_title' | 'summary';
   batchNumber: number | null;
   attempt: number;
   verdict: 'usable' | 'unusable' | 'transport-failed' | null;
@@ -38,7 +38,7 @@ export interface DebugLogEntry {
   adjustment: DebugLogAdjustment | null;
 }
 
-export type AiRunKind = 'for_you' | 'profile' | 'story';
+export type AiRunKind = 'for_you' | 'profile' | 'story' | 'summary';
 
 export type DebugLogRunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 
@@ -78,7 +78,7 @@ export interface DebugLogPayload {
 /** The full request/response pair for one logged provider call. */
 export interface DebugLogDetail {
   id: number;
-  phase: 'distill' | 'batch' | 'consolidate' | 'story_title';
+  phase: 'distill' | 'batch' | 'consolidate' | 'story_title' | 'summary';
   batchNumber: number | null;
   attempt: number;
   verdict: string | null;

@@ -8,6 +8,7 @@ use App\Entity\ProfileRun;
 use App\Entity\RecommendationRun;
 use App\Entity\RecommendationRunLog;
 use App\Entity\StoryAiRun;
+use App\Entity\SummaryRun;
 use App\Repository\CallingRun;
 use App\Repository\RecommendationCallRepository;
 use App\Service\Curation\Recommendation\Run\Factory\RecommendationRunLogFactory;
@@ -51,6 +52,14 @@ final readonly class RecommendationCallRecorder
         return $this->opened(
             $this->logFactory->createForStoryAiRun($storyAiRun, $renderedRequest),
             CallingRun::storyAiRun($storyAiRun->requireId()),
+        );
+    }
+
+    public function beginForSummaryRun(SummaryRun $summaryRun, string $renderedRequest): RecordedCall
+    {
+        return $this->opened(
+            $this->logFactory->createForSummaryRun($summaryRun, $renderedRequest),
+            CallingRun::summaryRun($summaryRun->requireId()),
         );
     }
 

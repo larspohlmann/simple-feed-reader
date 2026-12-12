@@ -475,7 +475,8 @@
       "runKind": {
         "for_you": "Para ti",
         "profile": "Perfil",
-        "story": "Noticias en Tendencias"
+        "story": "Noticias en Tendencias",
+        "summary": "Resúmenes"
       },
       "recommendations": {
         "title": "Recomendaciones",
@@ -545,6 +546,7 @@
         "debugPanelTitle": "Registro de depuración",
         "debugBatch": "Lote {{ n }}",
         "debugStoryTitle": "Título de la noticia",
+        "debugSummary": "Resumen",
         "debugDedup": "Deduplicación",
         "debugDistill": "Destilado",
         "debugAttempt": "intento {{ n }}",
@@ -736,6 +738,17 @@
       "connectionActive": "La conexión activa",
       "connectionUnusable": "Una conexión que ya no puede escribir texto",
       "saved": "Ajustes de las noticias guardados"
+    },
+    "summaries": {
+      "title": "Resúmenes",
+      "caption": "Cómo te ayuda tu LLM con los artículos.",
+      "enabled": "Resúmenes de artículos",
+      "enabledDesc": "Tu LLM escribe un breve resumen de un artículo cuando lo pides. Cada artículo se resume una sola vez y el resumen se conserva.",
+      "connection": "Conexión",
+      "connectionDesc": "La conexión LLM que escribe los resúmenes.",
+      "connectionActive": "La conexión activa",
+      "connectionUnusable": "Una conexión que ya no puede escribir texto",
+      "saved": "Ajustes de resúmenes guardados"
     },
     "statistics": {
       "title": "Estadísticas"
@@ -2171,6 +2184,31 @@
       "googleReaderName": "JSON de Google Reader",
       "googleReaderDescription": "Para lectores de feeds como FreshRSS. Conserva el texto de los artículos y tus rótulos. FreshRSS se suscribe al feed de cada artículo al importar.",
       "submit": "Exportar"
+    },
+    "summary": {
+      "summarize": "Resumir este artículo",
+      "writing": "Escribiendo el resumen…",
+      "title": "Resumen IA",
+      "regenerate": "Regenerar",
+      "copy": "Copiar",
+      "copied": "Resumen copiado",
+      "expand": "Mostrar el resumen",
+      "collapse": "Ocultar el resumen",
+      "failed": "No se pudo escribir el resumen.",
+      "retry": "Reintentar",
+      "problem": {
+        "summaries_unavailable": "Los resúmenes están desactivados, o ninguna conexión puede escribirlos.",
+        "summary_connection_rejected": "La conexión elegida ya no puede escribir resúmenes. Elige otra en los ajustes de IA.",
+        "summary_in_progress": "Este resumen ya se está escribiendo. Vuelve a intentarlo en un momento.",
+        "summary_source_too_short": "El artículo es demasiado corto para resumirlo.",
+        "summary_empty": "El modelo no escribió ningún resumen.",
+        "summary_link_not_found": "Este enlace ya no se puede resumir.",
+        "rate_limited": "Demasiados resúmenes en poco tiempo. Vuelve a intentarlo en un minuto.",
+        "ai_provider_busy": "El proveedor de IA está saturado. Vuelve a intentarlo en breve.",
+        "ai_provider_rejected": "No se pudo contactar con el proveedor de IA o rechazó la solicitud.",
+        "ai_provider_runaway": "El modelo no dejó de escribir.",
+        "ai_key_unreadable": "La clave de API de la conexión ya no se puede leer. Vuelve a introducirla en los ajustes de IA."
+      }
     }
   },
   "social": {

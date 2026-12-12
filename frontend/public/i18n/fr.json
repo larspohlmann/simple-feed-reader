@@ -475,7 +475,8 @@
       "runKind": {
         "for_you": "Pour vous",
         "profile": "Profil",
-        "story": "Sujets Tendances"
+        "story": "Sujets Tendances",
+        "summary": "Résumés"
       },
       "recommendations": {
         "title": "Recommandations",
@@ -545,6 +546,7 @@
         "debugPanelTitle": "Journal de débogage",
         "debugBatch": "Lot {{ n }}",
         "debugStoryTitle": "Titre du sujet",
+        "debugSummary": "Résumé",
         "debugDedup": "Dédoublonnage",
         "debugDistill": "Distillation",
         "debugAttempt": "tentative {{ n }}",
@@ -736,6 +738,17 @@
       "connectionActive": "La connexion active",
       "connectionUnusable": "Une connexion qui ne peut plus rédiger de texte",
       "saved": "Réglages des sujets enregistrés"
+    },
+    "summaries": {
+      "title": "Résumés",
+      "caption": "Comment votre LLM vous aide avec les articles.",
+      "enabled": "Résumés d’articles",
+      "enabledDesc": "Votre LLM rédige un court résumé d’un article lorsque vous le demandez. Chaque article n’est résumé qu’une fois et le résumé est conservé.",
+      "connection": "Connexion",
+      "connectionDesc": "La connexion LLM qui rédige les résumés.",
+      "connectionActive": "La connexion active",
+      "connectionUnusable": "Une connexion qui ne peut plus rédiger de texte",
+      "saved": "Paramètres des résumés enregistrés"
     },
     "statistics": {
       "title": "Statistiques"
@@ -2171,6 +2184,31 @@
       "googleReaderName": "JSON Google Reader",
       "googleReaderDescription": "Pour les lecteurs de flux comme FreshRSS. Conserve le texte des articles et vos libellés. FreshRSS s’abonne au flux de chaque article lors de l’import.",
       "submit": "Exporter"
+    },
+    "summary": {
+      "summarize": "Résumer cet article",
+      "writing": "Rédaction du résumé…",
+      "title": "Résumé IA",
+      "regenerate": "Régénérer",
+      "copy": "Copier",
+      "copied": "Résumé copié",
+      "expand": "Afficher le résumé",
+      "collapse": "Masquer le résumé",
+      "failed": "Le résumé n’a pas pu être rédigé.",
+      "retry": "Réessayer",
+      "problem": {
+        "summaries_unavailable": "Les résumés sont désactivés, ou aucune connexion ne peut les rédiger.",
+        "summary_connection_rejected": "La connexion choisie ne peut plus rédiger de résumés. Choisissez-en une autre dans les paramètres IA.",
+        "summary_in_progress": "Ce résumé est déjà en cours de rédaction. Réessayez dans un instant.",
+        "summary_source_too_short": "L’article est trop court pour être résumé.",
+        "summary_empty": "Le modèle n’a rédigé aucun résumé.",
+        "summary_link_not_found": "Ce lien ne peut plus être résumé.",
+        "rate_limited": "Trop de résumés en peu de temps. Réessayez dans une minute.",
+        "ai_provider_busy": "Le fournisseur d’IA est surchargé. Réessayez dans un instant.",
+        "ai_provider_rejected": "Le fournisseur d’IA est injoignable ou a refusé la requête.",
+        "ai_provider_runaway": "Le modèle ne s’est pas arrêté d’écrire.",
+        "ai_key_unreadable": "La clé API de la connexion ne peut plus être lue. Saisissez-la à nouveau dans les paramètres IA."
+      }
     }
   },
   "social": {

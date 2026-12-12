@@ -16,6 +16,13 @@ function item(entry: EntryDto): OfflineItem {
   return { entryId: entry.id, entry, enteredAt: entry.id };
 }
 
+const SAVED = {
+  text: 'Saved.',
+  source: 'reader' as const,
+  model: 'Mistral Small',
+  createdAt: '2026-12-12T10:00:00Z',
+};
+
 describe('OfflineReading', () => {
   let library: {
     listItems: jest.Mock;
@@ -24,6 +31,7 @@ describe('OfflineReading', () => {
     findArticle: jest.Mock;
     isStored: jest.Mock;
     putArticle: jest.Mock;
+    putBody: jest.Mock;
     findLinkArticle: jest.Mock;
     replaceLinkArticleContent: jest.Mock;
     findOwner: jest.Mock;
@@ -40,6 +48,7 @@ describe('OfflineReading', () => {
       findArticle: jest.fn().mockResolvedValue(null),
       isStored: jest.fn(async (id: number) => id === 1),
       putArticle: jest.fn().mockResolvedValue(undefined),
+      putBody: jest.fn().mockResolvedValue(undefined),
       findLinkArticle: jest.fn().mockResolvedValue(null),
       replaceLinkArticleContent: jest.fn().mockResolvedValue(undefined),
       findOwner: jest.fn().mockResolvedValue(1),
@@ -237,10 +246,47 @@ describe('OfflineReading', () => {
       id === 1 ? { entryId: 1, detail } : null,
     );
     library.findItem.mockImplementation(async (id: number) => (id === 1 ? item(entry) : null));
-    expect(await reading.findBody(1)).toEqual(detail);
+    expect(await reading.findBody(1)).toEqual({ detail, aiSummary: null });
     expect(await reading.findEntry(1)).toEqual(entry);
     expect(await reading.findBody(2)).toBeNull();
     expect(await reading.findEntry(2)).toBeNull();
+  });
+
+  it('reads the summary stored with a body back', async () => {
+    const detail = { contentHtml: '<p>x</p>', chapters: [], transcript: null };
+    library.findBody.mockResolvedValue({ entryId: 1, detail, aiSummary: SAVED });
+
+    expect(await reading.findBody(1)).toEqual({ detail, aiSummary: SAVED });
+  });
+
+  it('keeps a written summary with a stored body only', async () => {
+    const detail = { contentHtml: '<p>x</p>', chapters: [], transcript: null };
+    library.findBody.mockImplementation(async (id: number) =>
+      id === 1 ? { entryId: 1, detail } : null,
+    );
+
+    await reading.keepSummary(1, SAVED);
+    await reading.keepSummary(2, SAVED);
+
+    expect(library.putBody).toHaveBeenCalledTimes(1);
+    expect(library.putBody).toHaveBeenCalledWith({ entryId: 1, detail, aiSummary: SAVED });
+  });
+
+  it('keeps a written summary with a stored link article under its own reader version', async () => {
+    const article = aReaderArticle({ url: 'https://x/link' });
+    library.findLinkArticle.mockResolvedValue({
+      url: 'https://x/link',
+      content: article,
+      entryIds: [1],
+      readerVersion: 'v1',
+    });
+
+    await reading.keepLinkSummary('https://x/link', SAVED);
+
+    expect(library.replaceLinkArticleContent).toHaveBeenCalledWith('https://x/link', {
+      content: { ...article, aiSummary: SAVED },
+      readerVersion: 'v1',
+    });
   });
 
   it('reads nothing back for an entry it does not hold', async () => {

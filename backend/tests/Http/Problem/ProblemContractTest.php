@@ -24,6 +24,10 @@ use App\Service\Curation\Recommendation\Exception\NoActiveRecommendationRunExcep
 use App\Service\Curation\Recommendation\Exception\NoResumableRecommendationRunException;
 use App\Service\Curation\Recommendation\Exception\RecommendationRunActiveException;
 use App\Service\Curation\StoryAi\Exception\WritingConnectionRejectedException;
+use App\Service\Curation\Summary\Exception\EmptySummaryException;
+use App\Service\Curation\Summary\Exception\SummariesUnavailableException;
+use App\Service\Curation\Summary\Exception\SummaryInProgressException;
+use App\Service\Curation\Summary\Exception\SummarySourceTooShortException;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFollowedException;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Foundation\Crypto\Exception\SecretUnreadableException;
@@ -516,6 +520,42 @@ final class ProblemContractTest extends KernelTestCase
                 'title' => 'This connection cannot write story text',
                 'status' => Response::HTTP_UNPROCESSABLE_ENTITY,
                 'detail' => 'That model cannot follow the story prompt.',
+            ],
+        ];
+        yield 'summaries unavailable' => [
+            new SummariesUnavailableException('Summaries are switched off.'),
+            [
+                'type' => 'summaries_unavailable',
+                'title' => 'Summaries are unavailable',
+                'status' => Response::HTTP_CONFLICT,
+                'detail' => 'Summaries are switched off.',
+            ],
+        ];
+        yield 'summary in progress' => [
+            new SummaryInProgressException('This summary is already being written.'),
+            [
+                'type' => 'summary_in_progress',
+                'title' => 'This summary is already being written',
+                'status' => Response::HTTP_CONFLICT,
+                'detail' => 'This summary is already being written.',
+            ],
+        ];
+        yield 'summary source too short' => [
+            new SummarySourceTooShortException('Too short.'),
+            [
+                'type' => 'summary_source_too_short',
+                'title' => 'The article is too short to summarize',
+                'status' => Response::HTTP_UNPROCESSABLE_ENTITY,
+                'detail' => 'Too short.',
+            ],
+        ];
+        yield 'summary empty' => [
+            new EmptySummaryException('No summary.'),
+            [
+                'type' => 'summary_empty',
+                'title' => 'The model wrote no summary',
+                'status' => Response::HTTP_BAD_GATEWAY,
+                'detail' => 'No summary.',
             ],
         ];
         yield 'trending story not found' => [

@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { BodyOfDetail } from '../../reader/article/content/entry-body.service';
+import { StoredBody } from '../../reader/article/content/entry-body.service';
+import { SavedSummary } from '../../reader/article/summary/summary.models';
 import { LabelFilter } from '../../reader/labels/labels.models';
 import { EntryDto, EntryQuery, ReaderArticle } from '../../reader/models';
 import { ListPage } from '../../reader/state/list-page';
@@ -43,11 +44,13 @@ export class OfflineReading {
     return stored && this.isServable(stored) ? stored.content : null;
   }
 
-  findBody(entryId: number): Promise<BodyOfDetail | null> {
-    return this.whenReadable(
-      entryId,
-      async () => (await this.library.findBody(entryId))?.detail ?? null,
-    );
+  findBody(entryId: number): Promise<StoredBody | null> {
+    return this.whenReadable(entryId, async () => {
+      const stored = await this.library.findBody(entryId);
+      return stored === null
+        ? null
+        : { detail: stored.detail, aiSummary: stored.aiSummary ?? null };
+    });
   }
 
   findEntry(entryId: number): Promise<EntryDto | null> {
@@ -73,6 +76,23 @@ export class OfflineReading {
     await this.library.replaceLinkArticleContent(url, {
       content,
       readerVersion: this.readerVersion.current(),
+    });
+  }
+
+  /** Only a stored body keeps it; a summary never stores an entry. */
+  async keepSummary(entryId: number, summary: SavedSummary): Promise<void> {
+    if (!(await this.isReadable(entryId))) return;
+    const stored = await this.library.findBody(entryId);
+    if (stored !== null) await this.library.putBody({ ...stored, aiSummary: summary });
+  }
+
+  async keepLinkSummary(url: string, summary: SavedSummary): Promise<void> {
+    if (!(await this.isOwnedByAccount())) return;
+    const stored = await this.library.findLinkArticle(url);
+    if (stored === null) return;
+    await this.library.replaceLinkArticleContent(url, {
+      content: { ...stored.content, aiSummary: summary },
+      readerVersion: stored.readerVersion,
     });
   }
 

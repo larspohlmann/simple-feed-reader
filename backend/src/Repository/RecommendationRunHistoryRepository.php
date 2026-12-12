@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\ProfileRun;
 use App\Entity\RecommendationRun;
 use App\Entity\StoryAiRun;
+use App\Entity\SummaryRun;
 use App\Entity\User;
 use App\Enum\AiRunKind;
 use App\Enum\RunStatus;
@@ -134,7 +135,7 @@ final class RecommendationRunHistoryRepository extends ServiceEntityRepository
             'r.providerUsage.cachedTokens AS cachedTokens',
             'r.providerUsage.costNanoCredits AS costNanoCredits',
         );
-        if (AiRunKind::Story === $kind) {
+        if (AiRunKind::Story === $kind || AiRunKind::Summary === $kind) {
             return $query;
         }
 
@@ -160,6 +161,7 @@ final class RecommendationRunHistoryRepository extends ServiceEntityRepository
             AiRunKind::ForYou => RecommendationRun::class,
             AiRunKind::Profile => ProfileRun::class,
             AiRunKind::Story => StoryAiRun::class,
+            AiRunKind::Summary => SummaryRun::class,
         };
     }
 
@@ -185,7 +187,8 @@ final class RecommendationRunHistoryRepository extends ServiceEntityRepository
     }
 
     /**
-     * A story run has no status or completion, and DQL cannot select a typed null, so those keys are added here.
+     * A story or summary run has no status or completion, and DQL cannot select a typed null, so those keys are
+     * added here.
      *
      * @param list<array<string, mixed>> $rows
      *

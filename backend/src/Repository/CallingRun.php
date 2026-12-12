@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Repository;
 
 /**
- * The run a recorded call's liveness, usage and adjustments land on: a recommendation, profile or story AI run.
+ * The run a recorded call's liveness, usage and adjustments land on: a recommendation, profile, story AI or
+ * summary run.
  */
 final readonly class CallingRun
 {
@@ -26,5 +27,10 @@ final readonly class CallingRun
     public static function storyAiRun(int $id): self
     {
         return new self('story_ai_run', 'story_ai_run_id', $id);
+    }
+
+    public static function summaryRun(int $id): self
+    {
+        return new self('summary_run', 'summary_run_id', $id);
     }
 }
