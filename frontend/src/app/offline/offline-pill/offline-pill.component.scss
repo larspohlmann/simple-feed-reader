@@ -1,23 +1,21 @@
 @use '../../theme/glass-rim';
+@use '../../theme/icon-lead';
 
 :host {
   display: inline-flex;
 }
 
+/* The header chips' geometry (reader-header `.chip`), in the signal colour and without their fill. */
 .pill {
+  @include glass-rim.ring(var(--accent), control);
+  @include icon-lead.box(var(--space-1), '> app-icon', '> .label');
+
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  border: 0;
   background: none;
   cursor: pointer;
   font-family: inherit;
   border-radius: var(--radius-pill);
   color: var(--accent);
-  font-size: var(--fs-xs);
-  line-height: var(--lh-tight);
+  font-size: var(--fs-sm);
   white-space: nowrap;
-
-  @include glass-rim.ring(var(--accent), control);
 }
