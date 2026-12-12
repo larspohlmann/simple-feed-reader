@@ -39,8 +39,8 @@ describe('OfflineSettings', () => {
     expect(settings.offlineAfter()).toBe('60');
   });
 
-  it('reads a stored 1000, a choice that no longer exists, as 100 MB', () => {
-    localStorage.setItem('sfr.user.1.offlineImageCap', '1000');
+  it('reads a stored size that is no choice as 100 MB', () => {
+    localStorage.setItem('sfr.user.1.offlineImageCap', '2000');
     const settings = TestBed.inject(OfflineSettings);
     expect(settings.imageCap()).toBe('100');
   });

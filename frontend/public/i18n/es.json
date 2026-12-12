@@ -270,7 +270,8 @@
         "25": "25",
         "50": "50",
         "100": "100",
-        "300": "300"
+        "300": "300",
+        "1000": "1 GB"
       },
       "offlineAfter": "Sin conexión tras",
       "offlineAfterHint": "Solo en Automático: cuánto tiempo puede pasar el servidor sin responder antes de que la app cambie al modo sin conexión.",

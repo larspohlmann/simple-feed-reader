@@ -270,7 +270,8 @@
         "25": "25",
         "50": "50",
         "100": "100",
-        "300": "300"
+        "300": "300",
+        "1000": "1 GB"
       },
       "offlineAfter": "Offline nach",
       "offlineAfterHint": "Nur für Automatisch: wie lange der Server nicht antworten darf, bis die App in den Offline-Modus wechselt.",
