@@ -1,7 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AiAvailabilityService } from '../../core/ai-availability.service';
+import {
+  NO_SUMMARY_AVAILABILITY,
+  SummaryAvailabilityService,
+} from '../../core/summary-availability.service';
 import { API_BASE_URL } from '../../core/api';
 import { summariesState } from '../../../testing/summaries-settings';
 import { provideTranslocoTesting } from '../../../testing/transloco-testing';
@@ -73,28 +76,32 @@ describe('SummariesSectionComponent', () => {
 
   it('turning summaries off tells the app they are no longer available', () => {
     const fixture = mount(summariesState({ connectionId: 7 }));
-    const availability = TestBed.inject(AiAvailabilityService);
+    const availability = TestBed.inject(SummaryAvailabilityService);
     expect(availability.summaries()).toEqual({ available: true, model: 'qwen3-14b' });
 
     byTestId(fixture, 'summaries-enabled').querySelector('input')!.click();
     expectPut(
       { connectionId: 7, enabled: false },
-      summariesState({ connectionId: 7, enabled: false }),
+      summariesState({ connectionId: 7, enabled: false, availability: NO_SUMMARY_AVAILABILITY }),
     );
     fixture.detectChanges();
 
     expect(availability.summaries()).toEqual({ available: false, model: null });
   });
 
-  it('is unavailable while no connection can write', () => {
-    mount(summariesState({ connection: null, candidates: [] }));
+  it('takes the availability the server answers', () => {
+    mount(
+      summariesState({ connection: null, candidates: [], availability: NO_SUMMARY_AVAILABILITY }),
+    );
 
-    expect(TestBed.inject(AiAvailabilityService).summaries().available).toBe(false);
+    expect(TestBed.inject(SummaryAvailabilityService).summaries().available).toBe(false);
   });
 
   it('reloads and republishes availability when the connections change', () => {
-    const fixture = mount(summariesState({ connection: null, candidates: [] }));
-    const availability = TestBed.inject(AiAvailabilityService);
+    const fixture = mount(
+      summariesState({ connection: null, candidates: [], availability: NO_SUMMARY_AVAILABILITY }),
+    );
+    const availability = TestBed.inject(SummaryAvailabilityService);
     expect(availability.summaries().available).toBe(false);
 
     fixture.componentRef.setInput('connections', [{ id: 1 }]);

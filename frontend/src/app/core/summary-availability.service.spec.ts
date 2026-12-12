@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { AiAvailabilityService } from './ai-availability.service';
 import { API_BASE_URL } from './api';
-import { SummaryAvailabilityService, summaryAvailability } from './summary-availability.service';
+import { CurrentUser } from './auth/auth.service';
+import { TokenStore } from './auth/token.store';
+import { SummaryAvailabilityService } from './summary-availability.service';
 
 describe('SummaryAvailabilityService', () => {
   let ctrl: HttpTestingController;
-  let availability: AiAvailabilityService;
+  let availability: SummaryAvailabilityService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -18,24 +19,41 @@ describe('SummaryAvailabilityService', () => {
       ],
     });
     ctrl = TestBed.inject(HttpTestingController);
-    availability = TestBed.inject(AiAvailabilityService);
-    availability.applySummaries({ available: true, model: 'gpt-4o' });
+    availability = TestBed.inject(SummaryAvailabilityService);
   });
 
   afterEach(() => ctrl.verify());
 
-  it('takes what the summaries setting says now', () => {
-    TestBed.inject(SummaryAvailabilityService).refresh();
-    ctrl
-      .expectOne('https://api.test/api/me/ai/summaries')
-      .flush({ enabled: false, connectionId: null, connection: null, candidates: [] });
+  it('offers no summaries until the account says it can', () => {
+    expect(availability.summaries()).toEqual({ available: false, model: null });
+  });
+
+  it('adopts what the account says', () => {
+    availability.adopt({
+      ai: { summaries: { available: true, model: 'qwen3-14b' } },
+    } as CurrentUser);
+
+    expect(availability.summaries()).toEqual({ available: true, model: 'qwen3-14b' });
+  });
+
+  it('takes what the summaries setting answers now', () => {
+    availability.apply({ available: true, model: 'gpt-4o' });
+    availability.refresh();
+    ctrl.expectOne('https://api.test/api/me/ai/summaries').flush({
+      enabled: false,
+      connectionId: null,
+      connection: null,
+      candidates: [],
+      availability: { available: false, model: null },
+    });
 
     expect(availability.summaries()).toEqual({ available: false, model: null });
   });
 
   it('keeps what it had when the setting cannot be read', () => {
     jest.useFakeTimers();
-    TestBed.inject(SummaryAvailabilityService).refresh();
+    availability.apply({ available: true, model: 'gpt-4o' });
+    availability.refresh();
     ctrl
       .expectOne('https://api.test/api/me/ai/summaries')
       .flush(null, { status: 503, statusText: 'Service Unavailable' });
@@ -45,20 +63,15 @@ describe('SummaryAvailabilityService', () => {
     jest.useRealTimers();
   });
 
-  it('offers summaries only while they are on and a connection can write them', () => {
-    const connection = { model: 'Mistral Small' };
+  it('drops what it had with the signed-out account', () => {
+    const tokens = TestBed.inject(TokenStore);
+    tokens.set('user-a.jwt');
+    TestBed.tick();
+    availability.apply({ available: true, model: 'gpt-4o' });
 
-    expect(summaryAvailability({ enabled: true, connection })).toEqual({
-      available: true,
-      model: 'Mistral Small',
-    });
-    expect(summaryAvailability({ enabled: false, connection })).toEqual({
-      available: false,
-      model: null,
-    });
-    expect(summaryAvailability({ enabled: true, connection: null })).toEqual({
-      available: false,
-      model: null,
-    });
+    tokens.clear();
+    TestBed.tick();
+
+    expect(availability.summaries()).toEqual({ available: false, model: null });
   });
 });

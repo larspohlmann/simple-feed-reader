@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { AiAvailabilityService } from '../../core/ai-availability.service';
-import { summaryAvailability } from '../../core/summary-availability.service';
+import { SummaryAvailabilityService } from '../../core/summary-availability.service';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
@@ -31,7 +30,7 @@ import { SummariesSettingsService } from './summaries-settings.service';
 export class SummariesSectionComponent {
   readonly connections = input<readonly AiConfig[]>([]);
   readonly svc = inject(SummariesSettingsService);
-  private readonly availability = inject(AiAvailabilityService);
+  private readonly availability = inject(SummaryAvailabilityService);
 
   constructor() {
     this.svc.load();
@@ -40,7 +39,7 @@ export class SummariesSectionComponent {
     effect(() => {
       const state = this.svc.state();
       if (!state) return;
-      this.availability.applySummaries(summaryAvailability(state));
+      this.availability.apply(state.availability);
     });
   }
 

@@ -12,8 +12,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { AiAvailabilityService } from '../../../core/ai-availability.service';
 import { Problem } from '../../../core/problem';
+import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { injectOffline } from '../../../offline/connectivity.service';
 import { countWords } from '../../../shared/count-words';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
@@ -63,7 +63,7 @@ export class ArticleSummaryComponent {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly i18n = inject(TranslocoService);
   private readonly offline = injectOffline();
-  private readonly availability = inject(AiAvailabilityService).summaries;
+  private readonly availability = inject(SummaryAvailabilityService).summaries;
   protected readonly model = computed(() => this.availability().model);
 
   private readonly expanded = signal(false);

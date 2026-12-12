@@ -15,6 +15,7 @@ export function summariesState(over: Partial<SummariesSettingsState> = {}): Summ
       { id: 3, name: 'Home LLM', baseUrl: 'https://llm.example.test/v1', model: 'qwen3-14b' },
       { id: 7, name: null, baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o' },
     ],
+    availability: { available: true, model: 'qwen3-14b' },
     ...over,
   };
 }

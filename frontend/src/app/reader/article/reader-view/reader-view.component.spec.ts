@@ -1,6 +1,9 @@
 import { Component, Signal, WritableSignal, signal } from '@angular/core';
 import { ArticleSummaryApi } from '../summary/article-summary-api';
-import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
+import {
+  NO_SUMMARY_AVAILABILITY,
+  SummaryAvailabilityService,
+} from '../../../core/summary-availability.service';
 import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -226,7 +229,10 @@ describe('ReaderViewComponent', () => {
         { provide: ReaderContentService, useValue: { load: loadMock, reload: reloadMock } },
         { provide: EntryBodyService, useValue: fakeBody },
         { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },
-        { provide: SummaryAvailabilityService, useValue: { refresh: jest.fn() } },
+        {
+          provide: SummaryAvailabilityService,
+          useValue: { summaries: signal(NO_SUMMARY_AVAILABILITY).asReadonly(), apply: jest.fn() },
+        },
         { provide: ImageProxyService, useValue: imageProxy },
         NO_EMBED_DETAILS,
         { provide: PreviewProgress, useValue: { isLoading: () => true } },

@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, finalize, of, shareReplay, tap } from 'rxjs';
 import { AiAvailability, AiAvailabilityService } from '../ai-availability.service';
+import { SummaryAvailability, SummaryAvailabilityService } from '../summary-availability.service';
 import { API_BASE_URL } from '../api';
 import { DigestService } from '../preferences/digest.service';
 import { DigestConfig } from '../preferences/digest-writer';
@@ -52,7 +53,7 @@ export interface CurrentUser {
   locale: string;
   trialEndsAt: string | null;
   preferences: UserPreferences;
-  ai: AiAvailability;
+  ai: AiAvailability & { readonly summaries: SummaryAvailability };
   mail: { enabled: boolean };
   catalog: { hasEntries: boolean };
   emailVerified: boolean;
@@ -74,6 +75,7 @@ export class AuthService {
   private readonly sharing = inject(SharingService);
   private readonly digest = inject(DigestService);
   private readonly ai = inject(AiAvailabilityService);
+  private readonly summaryAvailability = inject(SummaryAvailabilityService);
   private readonly readerLocation = inject(ReaderLocationService);
   private readonly offlineLibrary = inject(OfflineLibrary);
 
@@ -114,6 +116,7 @@ export class AuthService {
     this.sharing.adopt(user);
     this.digest.adopt(user);
     this.ai.adopt(user);
+    this.summaryAvailability.adopt(user);
   }
 
   /** The signed-in user, fetched only when none is loaded; concurrent callers share one request. */
@@ -147,6 +150,7 @@ export class AuthService {
     this.sharing.reset();
     this.digest.reset();
     this.ai.reset();
+    this.summaryAvailability.reset();
     this.readerLocation.clearSignInReturnUrl();
     void this.offlineLibrary.wipe();
     void this.router.navigate(['/login']);

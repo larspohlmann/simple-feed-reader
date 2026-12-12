@@ -2,7 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import { TokenStore } from '../../../core/auth/token.store';
-import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
+import {
+  NO_SUMMARY_AVAILABILITY,
+  SummaryAvailabilityService,
+} from '../../../core/summary-availability.service';
 import { ArticleSummaryApi } from './article-summary-api';
 import { SummaryStreams, summaryStreamKey } from './summary-streams';
 import { SavedSummary, SummaryStreamEvent, SummaryTarget } from './summary.models';
@@ -21,7 +24,7 @@ describe('SummaryStreams', () => {
   let streams: SummaryStreams;
   let answers: Subject<SummaryStreamEvent>[];
   let generate: jest.Mock;
-  let refresh: jest.Mock;
+  let apply: jest.Mock;
   let tokens: TokenStore;
 
   beforeEach(() => {
@@ -31,11 +34,11 @@ describe('SummaryStreams', () => {
       answers.push(answer);
       return answer;
     });
-    refresh = jest.fn();
+    apply = jest.fn();
     TestBed.configureTestingModule({
       providers: [
         { provide: ArticleSummaryApi, useValue: { generate } },
-        { provide: SummaryAvailabilityService, useValue: { refresh } },
+        { provide: SummaryAvailabilityService, useValue: { apply } },
       ],
     });
     tokens = TestBed.inject(TokenStore);
@@ -112,16 +115,16 @@ describe('SummaryStreams', () => {
     answers[2].next({ type: 'delta', text: 'Half' });
     answers[2].complete();
     expect(streams.state('entry-7')).toEqual({ kind: 'failed', problem: null });
-    expect(refresh).not.toHaveBeenCalled();
+    expect(apply).not.toHaveBeenCalled();
   });
 
-  it('rereads whether summaries can be written when they no longer can', () => {
+  it('takes summaries as unavailable when the server says they can no longer be written', () => {
     streams.generate(ENTRY, 'The text.', jest.fn());
     answers[0].error(
       new HttpErrorResponse({ status: 409, error: { type: 'summaries_unavailable', status: 409 } }),
     );
 
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledWith(NO_SUMMARY_AVAILABILITY);
   });
 
   it('lets go of an ended stream but never of one still writing', () => {

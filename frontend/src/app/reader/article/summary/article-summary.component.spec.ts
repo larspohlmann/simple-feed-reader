@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Subject } from 'rxjs';
@@ -7,7 +8,7 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { StubArticlePageSource } from '../../../../testing/article-page-source-testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { AiAvailabilityService } from '../../../core/ai-availability.service';
+import { API_BASE_URL } from '../../../core/api';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
@@ -37,7 +38,6 @@ describe('ArticleSummaryComponent', () => {
   let generate: jest.Mock;
   let copy: jest.Mock;
   let toast: jest.Mock;
-  let refreshAvailability: jest.Mock;
   let announce: jest.Mock;
   const offline = signal(false);
 
@@ -51,7 +51,6 @@ describe('ArticleSummaryComponent', () => {
     });
     copy = jest.fn(() => true);
     toast = jest.fn();
-    refreshAvailability = jest.fn(() => summariesAvailable(false));
     announce = jest.fn().mockResolvedValue(undefined);
     source = new StubArticlePageSource();
     source.summaryText.set(wordsOf(250));
@@ -65,7 +64,9 @@ describe('ArticleSummaryComponent', () => {
         { provide: ArticleSummaryApi, useValue: { generate } },
         { provide: Clipboard, useValue: { copy } },
         { provide: ToastService, useValue: { show: toast } },
-        { provide: SummaryAvailabilityService, useValue: { refresh: refreshAvailability } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: LiveAnnouncer, useValue: { announce } },
       ],
     });
@@ -73,7 +74,7 @@ describe('ArticleSummaryComponent', () => {
   });
 
   function summariesAvailable(available: boolean): void {
-    TestBed.inject(AiAvailabilityService).applySummaries({
+    TestBed.inject(SummaryAvailabilityService).apply({
       available,
       model: available ? 'Mistral Small' : null,
     });
@@ -372,7 +373,7 @@ describe('ArticleSummaryComponent', () => {
     expect(missing).toEqual([]);
   });
 
-  it('rereads availability when summaries cannot be written any more, so Retry is offered no longer', () => {
+  it('takes summaries as unavailable when they cannot be written any more, so Retry is offered no longer', () => {
     const element = mount();
     strip(element)!.click();
     streams[0].error(
@@ -380,7 +381,6 @@ describe('ArticleSummaryComponent', () => {
     );
     render();
 
-    expect(refreshAvailability).toHaveBeenCalledTimes(1);
     expect(element.querySelector<HTMLButtonElement>('app-error-banner .action')!.disabled).toBe(
       true,
     );

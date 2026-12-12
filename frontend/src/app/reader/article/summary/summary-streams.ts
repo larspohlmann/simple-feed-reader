@@ -3,7 +3,10 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { onIdentityChange } from '../../../core/auth/session-identity';
 import { Problem, parseProblem } from '../../../core/problem';
-import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
+import {
+  NO_SUMMARY_AVAILABILITY,
+  SummaryAvailabilityService,
+} from '../../../core/summary-availability.service';
 import { ArticleSummaryApi } from './article-summary-api';
 import { SavedSummary, SummaryStreamEvent, SummaryTarget } from './summary.models';
 
@@ -80,7 +83,9 @@ export class SummaryStreams {
 
   private fail(key: string, problem: Problem | null): void {
     this.end(key, { kind: 'failed', problem });
-    if (problem?.type === 'summaries_unavailable') this.summaryAvailability.refresh();
+    if (problem?.type === 'summaries_unavailable') {
+      this.summaryAvailability.apply(NO_SUMMARY_AVAILABILITY);
+    }
   }
 
   private failUnfinished(key: string): void {
