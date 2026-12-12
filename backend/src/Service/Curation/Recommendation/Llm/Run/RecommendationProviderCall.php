@@ -38,13 +38,13 @@ final readonly class RecommendationProviderCall
         ProviderCallRouteModel $route,
         CompletionRequestModel $request,
         RecordedCall $recordedCall,
-        CompletionStreamObserverInterface $listener,
+        CompletionStreamObserverInterface $observer,
     ): string {
         try {
             return $this->completion->complete(
                 $this->connectionFactory->forSettings($route->connection),
                 $request,
-                new TeeCompletionStreamObserver(new RecordedCallObserver($recordedCall), $listener),
+                new TeeCompletionStreamObserver(new RecordedCallObserver($recordedCall), $observer),
                 $route->retryPlan,
             );
         } catch (\Throwable $exception) {
