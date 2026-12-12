@@ -142,6 +142,42 @@ describe('ConnectivityService', () => {
     jest.advanceTimersByTime(PROBE_WHILE_OFFLINE_MS);
     expect(http.match('/api/health')).toHaveLength(0);
   });
+
+  describe('confirming the server answers', () => {
+    it('asks nothing while the link is up', async () => {
+      await expect(service.confirmReachable()).resolves.toBe(true);
+      http.expectNone('/api/health');
+    });
+
+    it('asks the server after a dropped request and goes back up when it answers', async () => {
+      service.applySettings('off', OFFLINE_AFTER_MS);
+      http.expectOne('/api/health').flush({});
+      service.noteFailure();
+
+      const confirmed = service.confirmReachable();
+      http.expectOne('/api/health').flush({ status: 'ok' });
+
+      await expect(confirmed).resolves.toBe(true);
+      expect(service.unreachable()).toBe(false);
+    });
+
+    it('stays unreachable when the server does not answer', async () => {
+      service.noteFailure();
+
+      const confirmed = service.confirmReachable();
+      http.expectOne('/api/health').error(new ProgressEvent('error'));
+
+      await expect(confirmed).resolves.toBe(false);
+      expect(service.unreachable()).toBe(true);
+    });
+
+    it('asks nothing in on', async () => {
+      service.applySettings('on', OFFLINE_AFTER_MS);
+
+      await expect(service.confirmReachable()).resolves.toBe(false);
+      http.expectNone('/api/health');
+    });
+  });
 });
 
 describe('ConnectivityService before settings apply', () => {

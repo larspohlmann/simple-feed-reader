@@ -70,6 +70,14 @@ export class ConnectivityService {
     return firstValueFrom(this.fetchReachable(), { defaultValue: false });
   }
 
+  async confirmReachable(): Promise<boolean> {
+    if (!this.unreachable()) return true;
+    if (!this.mayProbe()) return false;
+    const reachable = await this.checkNow();
+    if (reachable) this.noteSuccess();
+    return reachable;
+  }
+
   goOnline(): void {
     this.noteSuccess();
   }

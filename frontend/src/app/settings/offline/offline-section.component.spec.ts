@@ -10,7 +10,6 @@ import {
   OfflineMode,
   OfflineSettings,
 } from '../../offline/offline-settings.service';
-import { ConnectivityService } from '../../offline/connectivity.service';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
 import { SyncProgress, SyncProgressView } from '../../offline/sync/sync-progress.service';
 import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
@@ -35,7 +34,6 @@ describe('OfflineSectionComponent', () => {
   const running = signal(false);
   const lastSyncAt = signal<number | null>(null);
   const progressView = signal<SyncProgressView | null>(null);
-  const unreachable = signal(false);
   const mode = signal<OfflineMode>('automatic');
   const imageCap = signal<ImageCapChoice>('100');
   const offlineAfter = signal<OfflineAfterChoice>('60');
@@ -67,10 +65,6 @@ describe('OfflineSectionComponent', () => {
         },
         { provide: SyncProgress, useValue: { view: progressView } },
         { provide: OfflineSettings, useValue: offlineSettings },
-        {
-          provide: ConnectivityService,
-          useValue: { unreachable: computed(() => mode() === 'on' || unreachable()) },
-        },
         { provide: ConfirmService, useValue: { confirmThen } },
       ],
     });
@@ -86,7 +80,6 @@ describe('OfflineSectionComponent', () => {
     running.set(false);
     lastSyncAt.set(null);
     progressView.set(null);
-    unreachable.set(false);
     mode.set('automatic');
     imageCap.set('100');
     offlineAfter.set('60');
@@ -277,12 +270,6 @@ describe('OfflineSectionComponent', () => {
 
     running.set(true);
     fixture.detectChanges();
-    expect(syncNow(element).disabled).toBe(true);
-  });
-
-  it('disables sync now while the server is unreachable', () => {
-    unreachable.set(true);
-    const element = mount().nativeElement as HTMLElement;
     expect(syncNow(element).disabled).toBe(true);
   });
 

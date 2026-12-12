@@ -82,8 +82,9 @@ export class OfflineSync {
     if (this.syncsOnItsOwn()) this.enqueue('automatic');
   }
 
-  syncNow(): void {
-    if (this.isReady()) this.enqueue('manual');
+  async syncNow(): Promise<void> {
+    if (this.identity.userId() === null) return;
+    if (await this.connectivity.confirmReachable()) this.enqueue('manual');
   }
 
   private enqueue(kind: 'automatic' | 'manual'): void {

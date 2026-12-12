@@ -3,7 +3,6 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { pluralKey } from '../../core/i18n/plural-key';
 import { OfflineImagesSetting } from '../../offline/images/offline-images-setting.service';
 import { OfflineLibrary } from '../../offline/library/offline-library.service';
-import { ConnectivityService } from '../../offline/connectivity.service';
 import { OFFLINE_AFTER_CHOICES } from '../../offline/offline-after';
 import {
   BYTES_PER_MEGABYTE,
@@ -70,7 +69,6 @@ export class OfflineSectionComponent {
   readonly sync = inject(OfflineSync);
   private readonly syncProgress = inject(SyncProgress);
   readonly settings = inject(OfflineSettings);
-  private readonly connectivity = inject(ConnectivityService);
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(TranslocoService);
 
@@ -91,7 +89,7 @@ export class OfflineSectionComponent {
   readonly disabledOfflineAfters = computed(() =>
     this.switchingUnused() ? this.offlineAfters : [],
   );
-  readonly syncBlocked = computed(() => this.sync.running() || this.connectivity.unreachable());
+  readonly syncBlocked = computed(() => this.sync.running() || this.storingUnused());
 
   readonly lastSync = computed(() => {
     const time = this.sync.lastSyncAt();
