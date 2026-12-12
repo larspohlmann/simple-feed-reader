@@ -6,6 +6,9 @@ import { Problem } from '../../../core/problem';
 import { ServerEvent, ServerEventReader } from './server-events';
 import { SavedSummary, SummaryStreamEvent, SummaryTarget } from './summary.models';
 
+/** Never shown: a problem the reader is told of is worded by its type. */
+const MALFORMED_STREAM: Problem = { type: 'malformed_stream', title: '', status: 0 };
+
 /** Generating an article summary: the answer streams in as server-sent events. */
 @Injectable({ providedIn: 'root' })
 export class ArticleSummaryApi {
@@ -47,16 +50,14 @@ export class ArticleSummaryApi {
     event: HttpEvent<string>,
     reader: ServerEventReader,
   ): (SummaryStreamEvent | null)[] {
-    if (event.type === HttpEventType.DownloadProgress) {
-      return reader
-        .read(event.partialText ?? '')
-        .map((serverEvent) => this.toStreamEvent(serverEvent));
-    }
-    if (event.type === HttpEventType.Response) {
-      return reader.read(event.body ?? '').map((serverEvent) => this.toStreamEvent(serverEvent));
-    }
+    const textSoFar =
+      event.type === HttpEventType.DownloadProgress
+        ? event.partialText
+        : event.type === HttpEventType.Response
+          ? event.body
+          : null;
 
-    return [];
+    return reader.read(textSoFar ?? '').map((serverEvent) => this.toStreamEvent(serverEvent));
   }
 
   private withParsedBody(error: unknown): unknown {
@@ -78,25 +79,18 @@ export class ArticleSummaryApi {
 
   private toStreamEvent(serverEvent: ServerEvent): SummaryStreamEvent | null {
     try {
-      return this.decodeStreamEvent(serverEvent);
+      switch (serverEvent.event) {
+        case 'delta':
+          return { type: 'delta', text: (JSON.parse(serverEvent.data) as { text: string }).text };
+        case 'done':
+          return { type: 'done', summary: JSON.parse(serverEvent.data) as SavedSummary };
+        case 'error':
+          return { type: 'error', problem: JSON.parse(serverEvent.data) as Problem };
+        default:
+          return null;
+      }
     } catch {
-      return {
-        type: 'error',
-        problem: { type: 'about:blank', title: 'Malformed summary stream', status: 0 },
-      };
-    }
-  }
-
-  private decodeStreamEvent(serverEvent: ServerEvent): SummaryStreamEvent | null {
-    switch (serverEvent.event) {
-      case 'delta':
-        return { type: 'delta', text: (JSON.parse(serverEvent.data) as { text: string }).text };
-      case 'done':
-        return { type: 'done', summary: JSON.parse(serverEvent.data) as SavedSummary };
-      case 'error':
-        return { type: 'error', problem: JSON.parse(serverEvent.data) as Problem };
-      default:
-        return null;
+      return { type: 'error', problem: MALFORMED_STREAM };
     }
   }
 }
