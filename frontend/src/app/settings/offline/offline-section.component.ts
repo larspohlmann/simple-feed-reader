@@ -78,18 +78,13 @@ export class OfflineSectionComponent {
   readonly tailscaleGuide = TAILSCALE_HTTPS_GUIDE;
   readonly insecure = !window.isSecureContext;
 
-  readonly storingUnused = computed(() => this.settings.mode() === 'on');
-  readonly switchingUnused = computed(() => this.settings.mode() !== 'automatic');
+  /** Only On greys settings out: Off keeps every one changeable, ready for Automatic (#2869). */
+  readonly unusedInMode = computed(() => this.settings.mode() === 'on');
   readonly unusedNoteId = 'offline-unused';
-  readonly storingUnusedNote = computed(() => (this.storingUnused() ? this.unusedNoteId : null));
-  readonly switchingUnusedNote = computed(() =>
-    this.switchingUnused() ? this.unusedNoteId : null,
-  );
-  readonly disabledImageCaps = computed(() => (this.storingUnused() ? this.imageCaps : []));
-  readonly disabledOfflineAfters = computed(() =>
-    this.switchingUnused() ? this.offlineAfters : [],
-  );
-  readonly syncBlocked = computed(() => this.sync.running() || this.storingUnused());
+  readonly unusedNote = computed(() => (this.unusedInMode() ? this.unusedNoteId : null));
+  readonly disabledImageCaps = computed(() => (this.unusedInMode() ? this.imageCaps : []));
+  readonly disabledOfflineAfters = computed(() => (this.unusedInMode() ? this.offlineAfters : []));
+  readonly syncBlocked = computed(() => this.sync.running() || this.unusedInMode());
 
   readonly lastSync = computed(() => {
     const time = this.sync.lastSyncAt();

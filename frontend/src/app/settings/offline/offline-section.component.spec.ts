@@ -158,20 +158,21 @@ describe('OfflineSectionComponent', () => {
     expect(element.querySelector('#offline-unused')).toBeNull();
   });
 
-  it('enables Sync now and the storing controls in off, and greys only offline-after out', () => {
+  it('enables every control in off, offline-after too', () => {
     mode.set('off');
     const element = mount().nativeElement as HTMLElement;
     expect(imagesToggle(element).disabled).toBe(false);
     expect(imagesToggle(element).hasAttribute('aria-describedby')).toBe(false);
     expect(option(element, 'cap-choice', '100').disabled).toBe(false);
     expect(option(element, 'cap-choice', '300').disabled).toBe(false);
-    expect(option(element, 'after-choice', '5 min').disabled).toBe(true);
+    expect(option(element, 'after-choice', '5 min').disabled).toBe(false);
     expect(
       element.querySelector('.cap-choice [role="group"]')?.getAttribute('aria-describedby'),
     ).toBeNull();
     expect(
       element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
-    ).toBe('offline-unused');
+    ).toBeNull();
+    expect(element.querySelector('#offline-unused')).toBeNull();
     expect(syncNow(element).disabled).toBe(false);
     expect(syncNow(element).hasAttribute('aria-describedby')).toBe(false);
     expect(element.querySelector<HTMLButtonElement>('.delete button')!.disabled).toBe(false);
@@ -210,13 +211,20 @@ describe('OfflineSectionComponent', () => {
   });
 
   it('says once, under the mode, why greyed-out settings are unused', () => {
-    mode.set('off');
+    mode.set('on');
     const element = mount().nativeElement as HTMLElement;
     const note = element.querySelector('#offline-unused');
     expect(note?.textContent?.trim()).toBe("Greyed-out settings aren't used in this mode.");
     expect(note?.previousElementSibling?.querySelector('.mode-choice')).not.toBeNull();
     const mentions = (element.textContent ?? '').split("aren't used in this mode").length - 1;
     expect(mentions).toBe(1);
+  });
+
+  it('sets the threshold in off', () => {
+    mode.set('off');
+    const element = mount().nativeElement as HTMLElement;
+    option(element, 'after-choice', '5 min').click();
+    expect(offlineSettings.setOfflineAfter).toHaveBeenCalledWith('300');
   });
 
   it('sets the threshold', () => {
