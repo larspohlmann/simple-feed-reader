@@ -20,6 +20,7 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineMode } from '../offline-settings.service';
 import { OfflineSync } from './offline-sync.service';
 import { PACE_WINDOW_MS, READER_PER_WINDOW } from './paced-queue';
+import { ARTICLE_WORKERS } from './run-concurrently';
 import { SyncProgress, SyncProgressView } from './sync-progress.service';
 
 const realSetTimeout = globalThis.setTimeout;
@@ -123,9 +124,15 @@ describe('OfflineSync', () => {
     seen.push({ line, view: progress.view() });
   }
 
+  /** The oldest request in flight, leaving the others in flight. */
+  function takeFirstRequest(): TestRequest | undefined {
+    let taken = false;
+    return http.match(() => !taken && (taken = true))[0];
+  }
+
   async function nextRequest(): Promise<TestRequest> {
     for (let attempt = 0; attempt < 200; attempt++) {
-      const [request] = http.match(() => true);
+      const request = takeFirstRequest();
       if (request) {
         record(request);
         return request;
@@ -197,9 +204,11 @@ describe('OfflineSync', () => {
     });
   }
 
+  /** Answers one request a tick, in the order they were sent, like a server that is never instant. */
   async function serve(rows: readonly KeptRow[], options: ServerOptions = {}): Promise<void> {
-    for (let attempt = 0; attempt < 500 && sync.running(); attempt++) {
-      for (const request of http.match(() => true)) {
+    for (let attempt = 0; attempt < 2000 && sync.running(); attempt++) {
+      const request = takeFirstRequest();
+      if (request) {
         record(request);
         answer(request, rows, options);
       }
@@ -235,6 +244,14 @@ describe('OfflineSync', () => {
 
   function extractions(): string[] {
     return requested.filter((line) => line.includes('/reader'));
+  }
+
+  function textRequests(): string[] {
+    return requested.filter((line) => /^GET \/api\/entries\/\d+$/.test(line));
+  }
+
+  function moreArticlesThanWorkers(): KeptRow[] {
+    return Array.from({ length: ARTICLE_WORKERS + 2 }, (_, index) => article(index + 1));
   }
 
   it('pages until the cursor ends and stores each item with the state its labels come from', async () => {
@@ -656,7 +673,7 @@ describe('OfflineSync', () => {
   });
 
   it('stops a running pass when the mode turns on', async () => {
-    const rows = [article(1), article(2), article(3)];
+    const rows = moreArticlesThanWorkers();
     sync.requestPass();
     await answerUntil(
       rows,
@@ -665,13 +682,12 @@ describe('OfflineSync', () => {
     );
     await serve(rows);
 
-    expect(requested).not.toContain('GET /api/entries/2');
-    expect(requested).not.toContain('GET /api/entries/3');
+    expect(textRequests()).toHaveLength(ARTICLE_WORKERS);
     expect(extractions()).toEqual([]);
   });
 
   it('stays interrupted once interrupted, though the cause heals at once', async () => {
-    const rows = [article(1), article(2)];
+    const rows = moreArticlesThanWorkers();
     const connectivity = TestBed.inject(ConnectivityService) as unknown as {
       unreachable: () => boolean;
     };
@@ -693,7 +709,7 @@ describe('OfflineSync', () => {
     await serve(rows);
 
     expect(unreachable()).toBe(false);
-    expect(requested).not.toContain('GET /api/entries/2');
+    expect(textRequests()).toHaveLength(ARTICLE_WORKERS);
     expect(extractions()).toEqual([]);
     expect(sync.lastSyncAt()).toBeNull();
   });
@@ -826,7 +842,7 @@ describe('OfflineSync', () => {
     });
 
     it('stops a manual pass in off when the server becomes unreachable', async () => {
-      const rows = [article(1), article(2), article(3)];
+      const rows = moreArticlesThanWorkers();
       mode.set('off');
       await sync.syncNow();
       await answerUntil(
@@ -836,7 +852,7 @@ describe('OfflineSync', () => {
       );
       await serve(rows);
 
-      expect(requested).not.toContain('GET /api/entries/2');
+      expect(textRequests()).toHaveLength(ARTICLE_WORKERS);
       expect(extractions()).toEqual([]);
       expect(sync.lastSyncAt()).toBeNull();
     });
@@ -925,7 +941,7 @@ describe('OfflineSync', () => {
   });
 
   it('stops the body step when the account changes during it', async () => {
-    const rows = [article(1), article(2), article(3)];
+    const rows = moreArticlesThanWorkers();
     sync.requestPass();
     await answerUntil(
       rows,
@@ -934,13 +950,12 @@ describe('OfflineSync', () => {
     );
     await serve(rows);
 
-    expect(requested).not.toContain('GET /api/entries/2');
-    expect(requested).not.toContain('GET /api/entries/3');
+    expect(textRequests()).toHaveLength(ARTICLE_WORKERS);
     expect(extractions()).toEqual([]);
   });
 
   it('stops the article step when the account changes during it', async () => {
-    const rows = [article(1), article(2), article(3)];
+    const rows = moreArticlesThanWorkers();
     sync.requestPass();
     await answerUntil(
       rows,
@@ -949,7 +964,7 @@ describe('OfflineSync', () => {
     );
     await serve(rows);
 
-    expect(extractions()).toEqual(['GET /api/entries/1/reader?for=offline']);
+    expect(extractions()).toHaveLength(ARTICLE_WORKERS);
   });
 
   it('gives the items new to one pass one entry time, so the entry date orders them', async () => {
@@ -990,9 +1005,11 @@ describe('OfflineSync', () => {
     it('shows the texts phase while bodies load', async () => {
       await runPass([article(1), article(2), article(3)]);
 
-      const [first, second] = viewsAt((line) => /^GET \/api\/entries\/\d+$/.test(line));
-      expect(first).toEqual(expect.objectContaining({ phase: 'texts', done: 0, total: 3 }));
-      expect(second).toEqual(expect.objectContaining({ phase: 'texts', done: 1, total: 3 }));
+      const views = viewsAt((line) => /^GET \/api\/entries\/\d+$/.test(line));
+      expect(views[0]).toEqual(expect.objectContaining({ phase: 'texts', done: 0, total: 3 }));
+      expect(views).toEqual(views.map(() => expect.objectContaining({ phase: 'texts', total: 3 })));
+      const done = views.map((view) => view?.done ?? -1);
+      expect(done).toEqual([...done].sort((left, right) => left - right));
     });
 
     it('counts in the articles phase only entries that ask the reader', async () => {

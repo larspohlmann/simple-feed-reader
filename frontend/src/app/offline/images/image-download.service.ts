@@ -9,6 +9,7 @@ import { DownloadPass } from '../sync/download-pass';
 import { FetchBackoff } from '../sync/fetch-backoff.service';
 import { IMAGES_PER_WINDOW, PACE_WINDOW_MS, PacedQueue } from '../sync/paced-queue';
 import { sendWhileRateLimited } from '../sync/rate-limited';
+import { IMAGE_WORKERS, runConcurrently } from '../sync/run-concurrently';
 import { SyncProgress } from '../sync/sync-progress.service';
 import { collectEntryImageUrls } from './entry-image-urls';
 import { ImageBytes, ImageCompressor } from './image-compressor.service';
@@ -20,12 +21,17 @@ interface PlannedItem {
   urls: string[];
 }
 
+interface PlannedImage {
+  url: string;
+  rank: number;
+  entryIds: number[];
+}
+
+/** Fills the cap newest first: an image fits when it fits beside every image ranked before it. */
 class DownloadRun {
-  private readonly counted = new Set<string>();
-  private readonly attempted = new Set<string>();
+  private readonly claimed = new Map<string, { rank: number; size: number }>();
   private readonly startCap: number;
-  private bytes = 0;
-  private exhausted = false;
+  private exhaustedFrom = Infinity;
 
   constructor(
     readonly pass: DownloadPass,
@@ -40,30 +46,37 @@ class DownloadRun {
   }
 
   imagesThatFit(): number {
-    const averageSize = this.bytes / this.counted.size;
-    return Math.floor((this.capNow() - this.bytes) / averageSize);
+    const bytes = this.bytesBefore(Infinity);
+    return Math.floor((this.capNow() - bytes) / (bytes / this.claimed.size));
   }
 
   isExhausted(): boolean {
-    return this.exhausted;
+    return this.exhaustedFrom !== Infinity;
   }
 
-  /** False once an image would pass the cap: older items' images are not worth fetching any more. */
-  claimRoom(size: number): boolean {
-    this.exhausted = this.bytes + size > this.capNow();
-    return !this.exhausted;
+  /** Once an image would pass the cap, older items' images are not worth fetching any more. */
+  hasRoomAt(rank: number): boolean {
+    return rank < this.exhaustedFrom;
   }
 
-  claimAttempt(url: string): boolean {
-    if (this.attempted.has(url)) return false;
-    this.attempted.add(url);
+  claimRoom(image: PlannedImage, size: number): boolean {
+    if (!this.hasRoomAt(image.rank)) return false;
+    if (this.bytesBefore(image.rank) + size > this.capNow()) {
+      this.exhaustedFrom = image.rank;
+      return false;
+    }
+    this.count(image, size);
     return true;
   }
 
-  count(url: string, size: number): void {
-    if (this.counted.has(url)) return;
-    this.counted.add(url);
-    this.bytes += size;
+  count({ url, rank }: PlannedImage, size: number): void {
+    if (!this.claimed.has(url)) this.claimed.set(url, { rank, size });
+  }
+
+  private bytesBefore(rank: number): number {
+    let bytes = 0;
+    for (const claim of this.claimed.values()) if (claim.rank < rank) bytes += claim.size;
+    return bytes;
   }
 }
 
@@ -119,42 +132,47 @@ export class ImageDownload {
   }
 
   private async downloadPlanned(planned: readonly PlannedItem[], run: DownloadRun): Promise<void> {
-    for (const { item, urls } of planned) {
-      if (run.isExhausted() || !this.mayGoOn(run.pass)) return;
-      if (!run.pass.isStillWanted(item.entryId)) continue;
-      for (const url of urls) {
-        if (!this.mayStore(run, item.entryId)) break;
-        await this.downloadImage(url, item.entryId, run);
-      }
-    }
+    const downloads = imagesInOrder(planned).map((image) => () => this.downloadImage(image, run));
+    await runConcurrently(
+      downloads,
+      IMAGE_WORKERS,
+      () => !run.isExhausted() && this.mayGoOn(run.pass),
+    );
   }
 
-  private async downloadImage(url: string, entryId: number, run: DownloadRun): Promise<void> {
-    const stored = await this.library.findImageSummary(url);
-    if (stored) {
-      run.count(url, stored.size);
-      if (!stored.entryIds.includes(entryId)) await this.library.addImageOwner(url, entryId);
-      return;
-    }
-    if (!this.isWorthFetching(url, run)) return;
+  private async downloadImage(image: PlannedImage, run: DownloadRun): Promise<void> {
+    if (!this.mayStore(run, image)) return;
+    const stored = await this.library.findImageSummary(image.url);
+    if (stored) return this.claimStored(stored, image, run);
+    if (this.backoff.isWaiting(backoffKey(image.url))) return;
     await this.imageQueue.next();
-    if (!this.mayStore(run, entryId)) return;
-    const fetched = await this.backoff.attempt(backoffKey(url), () =>
-      this.fetchImage(url, run.pass),
+    if (!this.mayStore(run, image)) return;
+    const fetched = await this.backoff.attempt(backoffKey(image.url), () =>
+      this.fetchImage(image.url, run.pass),
     );
     this.progress.stepDone();
-    if (fetched === null || !this.mayStore(run, entryId)) return;
-    const kept = await this.compressIfWanted(url, fetched);
-    if (!this.mayStore(run, entryId)) return;
+    if (fetched === null || !this.mayStore(run, image)) return;
+    const kept = await this.compressIfWanted(image.url, fetched);
+    if (!this.mayStore(run, image)) return;
     const size = kept.bytes.byteLength;
-    if (size > run.capNow() || !run.claimRoom(size)) return;
-    await this.library.putImage(kept, [entryId]);
-    run.count(url, size);
+    if (size > run.capNow() || !run.claimRoom(image, size)) return;
     this.progress.limitRemaining(run.imagesThatFit());
+    await this.library.putImage(kept, this.findOwners(image, run));
   }
 
-  private isWorthFetching(url: string, run: DownloadRun): boolean {
-    return !this.backoff.isWaiting(backoffKey(url)) && run.claimAttempt(url);
+  private async claimStored(
+    stored: OfflineImageSummary,
+    image: PlannedImage,
+    run: DownloadRun,
+  ): Promise<void> {
+    run.count(image, stored.size);
+    for (const entryId of this.findOwners(image, run)) {
+      if (!stored.entryIds.includes(entryId)) await this.library.addImageOwner(stored.url, entryId);
+    }
+  }
+
+  private findOwners({ entryIds }: PlannedImage, run: DownloadRun): number[] {
+    return entryIds.filter((entryId) => run.pass.isStillWanted(entryId));
   }
 
   private async compressIfWanted(url: string, image: ImageBytes): Promise<ImageToStore> {
@@ -210,14 +228,27 @@ export class ImageDownload {
     return this.setting.enabled() && !pass.isInterrupted();
   }
 
-  private mayStore(run: DownloadRun, entryId: number): boolean {
+  private mayStore(run: DownloadRun, image: PlannedImage): boolean {
     return (
-      !run.isExhausted() &&
+      run.hasRoomAt(image.rank) &&
       this.isStoring() &&
       !run.pass.isInterrupted() &&
-      run.pass.isStillWanted(entryId)
+      this.findOwners(image, run).length > 0
     );
   }
+}
+
+/** One download per address, in the order its newest owner comes, owned by every item that shows it. */
+function imagesInOrder(planned: readonly PlannedItem[]): PlannedImage[] {
+  const images = new Map<string, PlannedImage>();
+  for (const { item, urls } of planned) {
+    for (const url of urls) {
+      const image = images.get(url) ?? { url, rank: images.size, entryIds: [] };
+      if (!image.entryIds.includes(item.entryId)) image.entryIds.push(item.entryId);
+      images.set(url, image);
+    }
+  }
+  return [...images.values()];
 }
 
 function backoffKey(url: string): string {

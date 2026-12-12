@@ -13,6 +13,7 @@ import { DownloadPass } from '../sync/download-pass';
 import { FetchBackoff } from '../sync/fetch-backoff.service';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from '../sync/paced-queue';
 import { sendWhileRateLimited } from '../sync/rate-limited';
+import { ARTICLE_WORKERS, Task, runConcurrently } from '../sync/run-concurrently';
 import { SyncPhase, SyncProgress, UpcomingSteps } from '../sync/sync-progress.service';
 import { linkedCards } from './linked-cards';
 
@@ -27,11 +28,9 @@ interface DownloadPlan {
   links: LinkToFetch[];
 }
 
-type Step = () => Promise<void>;
-
 interface PlannedPhase {
   phase: SyncPhase;
-  steps: readonly Step[];
+  steps: readonly Task[];
   upcoming: UpcomingSteps;
 }
 
@@ -121,11 +120,8 @@ export class ArticleDownload {
   ): Promise<void> {
     if (steps.length === 0 || pass.isInterrupted()) return;
     this.progress.startPhase(phase, steps.length, upcoming);
-    for (const step of steps) {
-      if (pass.isInterrupted()) return;
-      await step().catch(() => undefined);
-      this.progress.stepDone();
-    }
+    const counted = steps.map((step) => () => step().finally(() => this.progress.stepDone()));
+    await runConcurrently(counted, ARTICLE_WORKERS, () => !pass.isInterrupted());
   }
 
   private async storeBody(entryId: number, pass: DownloadPass): Promise<void> {

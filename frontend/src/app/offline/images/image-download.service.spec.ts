@@ -20,6 +20,7 @@ import { ImageDownload } from './image-download.service';
 import { OfflineImagesSetting } from './offline-images-setting.service';
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS } from '../sync/fetch-backoff.service';
 import { shiftNow } from '../../../testing/clock-testing';
+import { IMAGE_WORKERS } from '../sync/run-concurrently';
 
 const realSetTimeout = globalThis.setTimeout;
 const CAP = 10;
@@ -133,15 +134,87 @@ describe('ImageDownload', () => {
     });
   }
 
+  /** Answers one request a tick, in the order they were sent, like a server that is never instant. */
   async function run(items: readonly OfflineItem[], server: Server = {}): Promise<void> {
     let done = false;
     void download.run([...items], pass).then(() => (done = true));
-    for (let attempt = 0; attempt < 500 && !done; attempt++) {
-      for (const request of http.match(() => true)) respond(request, server);
+    for (let attempt = 0; attempt < 2000 && !done; attempt++) {
+      let taken = false;
+      const [first] = http.match(() => !taken && (taken = true));
+      if (first) respond(first, server);
       await macrotask();
     }
     expect(done).toBe(true);
   }
+
+  /** Answers every request in flight at once; resolves to the most that were ever in flight together. */
+  async function runAnsweringAllAtOnce(
+    items: readonly OfflineItem[],
+    server: Server = {},
+  ): Promise<number> {
+    let done = false;
+    let mostInFlight = 0;
+    void download.run([...items], pass).then(() => (done = true));
+    for (let attempt = 0; attempt < 500 && !done; attempt++) {
+      const pending = http.match(() => true);
+      mostInFlight = Math.max(mostInFlight, pending.length);
+      for (const request of pending) respond(request, server);
+      await macrotask();
+    }
+    expect(done).toBe(true);
+    return mostInFlight;
+  }
+
+  function manyItems(count: number): OfflineItem[] {
+    return Array.from({ length: count }, (_, index) =>
+      item(index + 1, count - index, url(`image-${index + 1}`)),
+    );
+  }
+
+  it('fetches up to six images at once', async () => {
+    const items = manyItems(9);
+    await store(items);
+    capBytes.set(100);
+
+    expect(await runAnsweringAllAtOnce(items)).toBe(IMAGE_WORKERS);
+    expect(library.imageUrls().size).toBe(9);
+  });
+
+  it('never passes the cap with images fetched at once, keeping the newest', async () => {
+    const items = manyItems(6);
+    await store(items);
+    const sizes = Object.fromEntries(items.map(({ entry }) => [entry.imageUrl ?? '', 3]));
+    const storedAfterEachPut: number[] = [];
+    const putImage = library.putImage.bind(library);
+    jest.spyOn(library, 'putImage').mockImplementation(async (image, entryIds) => {
+      await putImage(image, entryIds);
+      storedAfterEachPut.push(library.stats().imageBytes);
+    });
+
+    await runAnsweringAllAtOnce(items, { sizes });
+
+    expect(Math.max(...storedAfterEachPut)).toBeLessThanOrEqual(CAP);
+    expect(library.imageUrls()).toEqual(new Set([url('image-1'), url('image-2'), url('image-3')]));
+  });
+
+  it('counts every fetch once on the progress, up to its total, with images fetched at once', async () => {
+    const items = manyItems(9);
+    await store(items);
+    capBytes.set(100);
+    const counts: number[] = [];
+    const stepDone = progress.stepDone.bind(progress);
+    jest.spyOn(progress, 'stepDone').mockImplementation(() => {
+      stepDone();
+      counts.push(progress.view()?.done ?? -1);
+    });
+
+    await runAnsweringAllAtOnce(items, { failing: [url('image-4')] });
+
+    expect(counts).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(progress.view()).toEqual(
+      expect.objectContaining({ phase: 'images', total: 9, done: 9 }),
+    );
+  });
 
   it('does nothing while switched off, not even evicting over the cap', async () => {
     const items = [item(1, 1, url('new'))];
@@ -257,6 +330,7 @@ describe('ImageDownload', () => {
       expect.objectContaining({ phase: 'images', total: 2, done: 0 }),
       expect.objectContaining({ phase: 'images', total: 2, done: 1 }),
     ]);
+    expect(progress.view()).toEqual(expect.objectContaining({ total: 2, done: 2 }));
   });
 
   it('counts a failed fetch as done', async () => {
@@ -284,13 +358,14 @@ describe('ImageDownload', () => {
     expect(limitRemaining).toHaveBeenNthCalledWith(2, 1);
   });
 
-  it('stops when the cache size turns None mid-run', async () => {
-    const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
+  it('starts no fetch and stores nothing once the cache size turns None mid-run', async () => {
+    const items = manyItems(9);
     await store(items);
 
     await run(items, { onFetch: () => capBytes.set(0) });
 
-    expect(fetched).toEqual([url('a')]);
+    expect(fetched).toHaveLength(IMAGE_WORKERS);
+    expect(library.imageUrls().size).toBe(0);
   });
 
   describe('under a rate limit', () => {
@@ -372,7 +447,7 @@ describe('ImageDownload', () => {
 
     await run(items, { onFetch: (source) => source === url('b') && setting.setEnabled(false) });
 
-    expect(fetched).toEqual([url('a'), url('b')]);
+    expect(fetched).toEqual([url('a'), url('b'), url('c')]);
     expect(await library.findImageSummary(url('a'))).not.toBeNull();
     expect(await library.findImageSummary(url('b'))).toBeNull();
   });
@@ -384,8 +459,8 @@ describe('ImageDownload', () => {
 
     await run(items, { onFetch: () => (interrupted = true) });
 
-    expect(fetched).toEqual([url('b')]);
-    expect(await library.findImageSummary(url('b'))).toBeNull();
+    expect(fetched).toEqual([url('b'), url('c')]);
+    expect(library.imageUrls().size).toBe(0);
   });
 
   it('skips an image larger than the cap and stops at the first that would pass it', async () => {
@@ -399,7 +474,7 @@ describe('ImageDownload', () => {
 
     await run(items, { sizes: { [url('huge')]: CAP + 1, [url('a')]: 6, [url('b')]: 6 } });
 
-    expect(fetched).toEqual([url('huge'), url('a'), url('b')]);
+    expect(fetched).toEqual([url('huge'), url('a'), url('b'), url('c')]);
     expect([...library.imageUrls()]).toEqual([url('a')]);
   });
 
