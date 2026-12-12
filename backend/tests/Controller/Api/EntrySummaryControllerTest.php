@@ -65,7 +65,7 @@ final class EntrySummaryControllerTest extends ApiTestCase
         self::assertSame('reader', $events[2]['data']['source']);
 
         $this->client->request('GET', '/api/entries/' . $this->entry->requireId(), server: $this->headers());
-        $summary = $this->payload($this->client)['summary'];
+        $summary = $this->payload($this->client)['aiSummary'];
         self::assertIsArray($summary);
         self::assertSame('One. Two.', $summary['text']);
     }

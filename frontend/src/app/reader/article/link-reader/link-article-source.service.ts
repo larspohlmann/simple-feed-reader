@@ -72,7 +72,9 @@ export class LinkArticleSource implements ArticlePageSource {
     const target = this.routeState.linkTarget();
     return target === null ? null : { kind: 'link', url: target.url, token: target.token };
   });
-  readonly savedSummary = computed<SavedSummary | null>(() => this.load.payload()?.summary ?? null);
+  readonly savedSummary = computed<SavedSummary | null>(
+    () => this.load.payload()?.aiSummary ?? null,
+  );
   readonly summaryText = computed(() => plainTextOf(this.body()?.html ?? ''));
 
   constructor() {

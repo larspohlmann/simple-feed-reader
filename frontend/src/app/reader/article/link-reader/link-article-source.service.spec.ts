@@ -65,7 +65,7 @@ describe('LinkArticleSource', () => {
     };
     linkTarget.set(LINK);
     TestBed.tick();
-    replies.next({ ...story, summary: saved });
+    replies.next({ ...story, aiSummary: saved });
 
     expect(source.summaryTarget()).toEqual({ kind: 'link', url: LINK.url, token: LINK.token });
     expect(source.savedSummary()).toEqual(saved);

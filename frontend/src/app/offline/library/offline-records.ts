@@ -13,7 +13,7 @@ export interface OfflineBody {
   entryId: number;
   detail: BodyOfDetail;
   /** Absent on a body stored before summaries were kept with it. */
-  summary?: SavedSummary | null;
+  aiSummary?: SavedSummary | null;
 }
 
 export interface ReaderVersioned {

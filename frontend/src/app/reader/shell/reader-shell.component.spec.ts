@@ -1549,7 +1549,7 @@ describe('ReaderShellComponent', () => {
         isHidden: true,
         isViewed: true,
       },
-      summary: null,
+      aiSummary: null,
     });
     fixture.detectChanges();
 

@@ -27,8 +27,8 @@ final class EntryDetailControllerTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         $body = $this->payload($client);
-        self::assertArrayHasKey('summary', $body);
-        self::assertNull($body['summary']);
+        self::assertArrayHasKey('aiSummary', $body);
+        self::assertNull($body['aiSummary']);
     }
 
     public function testASavedSummaryRidesWithTheEntry(): void
@@ -48,7 +48,7 @@ final class EntryDetailControllerTest extends ApiTestCase
                 'model' => 'model-x',
                 'createdAt' => '2026-12-12T10:00:00Z',
             ],
-            $this->payload($client)['summary'],
+            $this->payload($client)['aiSummary'],
         );
     }
 
@@ -66,7 +66,7 @@ final class EntryDetailControllerTest extends ApiTestCase
         $client->request('GET', '/api/entries/' . $entry->requireId(), server: $headers);
 
         self::assertResponseIsSuccessful();
-        $summary = $this->payload($client)['summary'];
+        $summary = $this->payload($client)['aiSummary'];
         self::assertIsArray($summary);
         self::assertSame('Saved text.', $summary['text']);
     }
@@ -81,7 +81,7 @@ final class EntryDetailControllerTest extends ApiTestCase
 
         $client->request('GET', '/api/entries/' . $entry->requireId(), server: $headers);
 
-        self::assertNull($this->payload($client)['summary']);
+        self::assertNull($this->payload($client)['aiSummary']);
     }
 
     private function seedEntry(User $user): Entry

@@ -52,7 +52,7 @@ describe('ReaderRouteState', () => {
     seed = jest.fn();
     findEntry = jest.fn(async (id: number) => (id === 514 ? STORED : null));
     findBody = jest.fn(async (id: number) =>
-      id === 514 ? { detail: DETAIL, summary: SAVED_SUMMARY } : null,
+      id === 514 ? { detail: DETAIL, aiSummary: SAVED_SUMMARY } : null,
     );
     TestBed.configureTestingModule({
       providers: [

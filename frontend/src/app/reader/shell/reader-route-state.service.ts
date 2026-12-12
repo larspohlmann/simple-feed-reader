@@ -128,7 +128,7 @@ export class ReaderRouteState {
       next: (response) => {
         if (this.entryId() !== id) return;
         entries.holdUnlisted(response.entry, adoptState);
-        this.bodyService.seed(response.entry.id, response.entry, response.summary);
+        this.bodyService.seed(response.entry.id, response.entry, response.aiSummary);
       },
       error: () => void this.holdStoredEntry(id, entries, adoptState),
     });
@@ -145,7 +145,7 @@ export class ReaderRouteState {
     ]);
     if (entry === null || this.entryId() !== id) return;
     entries.holdUnlisted(entry, adoptState);
-    if (body !== null) this.bodyService.seed(id, body.detail, body.summary);
+    if (body !== null) this.bodyService.seed(id, body.detail, body.aiSummary);
   }
 }
 

@@ -25,7 +25,7 @@ export interface ReaderArticle {
   originalHero: HeroImageDto | null;
   extractedAt: string;
   /** Only the link reader's `GET /api/reader` carries it. */
-  summary?: SavedSummary | null;
+  aiSummary?: SavedSummary | null;
 }
 
 type ExtractionFailureReason = 'no_url' | 'fetch' | 'unextractable' | 'empty' | 'mismatch';
@@ -40,7 +40,7 @@ export interface ReaderFailure {
   detail: string | null;
   originalHero: HeroImageDto | null;
   /** Only the link reader's `GET /api/reader` carries it. */
-  summary?: SavedSummary | null;
+  aiSummary?: SavedSummary | null;
 }
 
 export type ReaderContent = ReaderArticle | ReaderFailure;

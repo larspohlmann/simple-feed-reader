@@ -132,7 +132,7 @@ export function entryDetailJson(
       share,
       quote: entry.quote ?? null,
     },
-    summary: null,
+    aiSummary: null,
   };
 }
 

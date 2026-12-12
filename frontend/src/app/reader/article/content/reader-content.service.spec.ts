@@ -223,7 +223,7 @@ describe('ReaderContentService', () => {
       await TestBed.inject(ReaderContentService).keepSummary(LINK, SAVED);
 
       expect(cacheGet).toHaveBeenCalledWith('url:https://x/link');
-      expect(cachePut).toHaveBeenCalledWith('url:https://x/link', { ...ARTICLE, summary: SAVED });
+      expect(cachePut).toHaveBeenCalledWith('url:https://x/link', { ...ARTICLE, aiSummary: SAVED });
       expect(keepLinkSummary).toHaveBeenCalledWith('https://x/link', SAVED);
     });
 

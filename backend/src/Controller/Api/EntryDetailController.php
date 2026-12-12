@@ -42,7 +42,7 @@ final readonly class EntryDetailController
                 $this->transcripts->serve($row->entry),
             ),
             'completed' => $this->entryJson->completed($row),
-            'summary' => ArticleSummaryJson::saved($this->savedSummaries->findForEntry($user, $row->entry)),
+            'aiSummary' => ArticleSummaryJson::saved($this->savedSummaries->findForEntry($user, $row->entry)),
         ]);
     }
 }

@@ -50,7 +50,7 @@ async function stubSummariesAvailable(page: Page): Promise<void> {
 async function stubSavedSummary(page: Page, summary: SavedSummary): Promise<void> {
   await page.route('**/api/entries/1', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    await route.fulfill({ json: { ...entryDetailJson(ENTRY, BODY), summary } });
+    await route.fulfill({ json: { ...entryDetailJson(ENTRY, BODY), aiSummary: summary } });
   });
 }
 

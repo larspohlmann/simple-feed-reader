@@ -81,7 +81,7 @@ final class LinkSummaryControllerTest extends ApiTestCase
             '/api/reader?' . http_build_query(['url' => self::URL, 'token' => $this->readerTokenFor(self::URL)]),
             server: $this->bearerFor($this->user),
         );
-        $summary = $this->payload($this->client)['summary'];
+        $summary = $this->payload($this->client)['aiSummary'];
         self::assertIsArray($summary);
         self::assertSame('A link summary.', $summary['text']);
     }

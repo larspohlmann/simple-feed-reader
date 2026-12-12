@@ -205,7 +205,7 @@ describe('OfflineSync', () => {
     request.flush({
       entry: { id, contentHtml: `<p>b${id}</p>`, chapters: [], transcript: null },
       completed: {},
-      summary: savedSummary(id),
+      aiSummary: savedSummary(id),
     });
   }
 
@@ -345,7 +345,7 @@ describe('OfflineSync', () => {
     expect(await library.findBody(1)).toEqual({
       entryId: 1,
       detail: { contentHtml: '<p>b1</p>', chapters: [], transcript: null },
-      summary: savedSummary(1),
+      aiSummary: savedSummary(1),
     });
     expect(requested).not.toContain('GET /api/entries/2');
   });

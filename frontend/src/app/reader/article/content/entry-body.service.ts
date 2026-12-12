@@ -18,7 +18,7 @@ export type BodyOfDetail = Pick<EntryDetailDto, 'contentHtml' | 'chapters' | 'tr
 /** A body the offline library holds, with the summary saved beside it. */
 export interface StoredBody {
   detail: BodyOfDetail;
-  summary: SavedSummary | null;
+  aiSummary: SavedSummary | null;
 }
 
 export type EntryBodyState =
@@ -139,7 +139,7 @@ export class EntryBodyService {
     const lookup = from(this.offlineReading.findBody(id))
       .pipe(finalize(() => this.inFlight.delete(state)))
       .subscribe((stored) => {
-        if (stored) state.set(okBody(stored.detail, stored.summary));
+        if (stored) state.set(okBody(stored.detail, stored.aiSummary));
         else otherwise();
       });
     this.inFlight.set(state, lookup);
@@ -167,7 +167,7 @@ export class EntryBodyService {
       )
       .subscribe({
         next: (response) => {
-          state.set(okBody(response.entry, response.summary));
+          state.set(okBody(response.entry, response.aiSummary));
           this.rows.mergeCompleted([response.completed]);
           adoptState(response.entry);
         },

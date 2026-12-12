@@ -44,7 +44,7 @@ export class ReaderContentService {
   async keepSummary(target: SignedUrl, summary: SavedSummary): Promise<void> {
     const key = readerCacheKey(target);
     const cached = await this.cache.get(key);
-    if (cached) await this.cache.put(key, { ...cached, summary });
+    if (cached) await this.cache.put(key, { ...cached, aiSummary: summary });
     await this.offlineReading.keepLinkSummary(target.url, summary);
   }
 

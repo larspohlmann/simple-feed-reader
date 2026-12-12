@@ -24,7 +24,7 @@ export type CompletedEntryDto = Pick<
 export interface EntryDetailResponse {
   entry: EntryDetailDto;
   completed: CompletedEntryDto;
-  summary: SavedSummary | null;
+  aiSummary: SavedSummary | null;
 }
 
 /** `entry` with what completing it filled in (#1502), or `entry` itself when the round filled in

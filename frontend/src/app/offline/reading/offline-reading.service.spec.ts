@@ -246,7 +246,7 @@ describe('OfflineReading', () => {
       id === 1 ? { entryId: 1, detail } : null,
     );
     library.findItem.mockImplementation(async (id: number) => (id === 1 ? item(entry) : null));
-    expect(await reading.findBody(1)).toEqual({ detail, summary: null });
+    expect(await reading.findBody(1)).toEqual({ detail, aiSummary: null });
     expect(await reading.findEntry(1)).toEqual(entry);
     expect(await reading.findBody(2)).toBeNull();
     expect(await reading.findEntry(2)).toBeNull();
@@ -254,9 +254,9 @@ describe('OfflineReading', () => {
 
   it('reads the summary stored with a body back', async () => {
     const detail = { contentHtml: '<p>x</p>', chapters: [], transcript: null };
-    library.findBody.mockResolvedValue({ entryId: 1, detail, summary: SAVED });
+    library.findBody.mockResolvedValue({ entryId: 1, detail, aiSummary: SAVED });
 
-    expect(await reading.findBody(1)).toEqual({ detail, summary: SAVED });
+    expect(await reading.findBody(1)).toEqual({ detail, aiSummary: SAVED });
   });
 
   it('keeps a written summary with a stored body only', async () => {
@@ -269,7 +269,7 @@ describe('OfflineReading', () => {
     await reading.keepSummary(2, SAVED);
 
     expect(library.putBody).toHaveBeenCalledTimes(1);
-    expect(library.putBody).toHaveBeenCalledWith({ entryId: 1, detail, summary: SAVED });
+    expect(library.putBody).toHaveBeenCalledWith({ entryId: 1, detail, aiSummary: SAVED });
   });
 
   it('keeps a written summary with a stored link article under its own reader version', async () => {
@@ -284,7 +284,7 @@ describe('OfflineReading', () => {
     await reading.keepLinkSummary('https://x/link', SAVED);
 
     expect(library.replaceLinkArticleContent).toHaveBeenCalledWith('https://x/link', {
-      content: { ...article, summary: SAVED },
+      content: { ...article, aiSummary: SAVED },
       readerVersion: 'v1',
     });
   });

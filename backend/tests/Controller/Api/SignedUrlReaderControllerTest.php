@@ -75,7 +75,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         self::assertSame(
             [
                 'status', 'url', 'title', 'byline', 'siteName', 'contentHtml', 'excerpt', 'paywalled', 'originalHero',
-                'extractedAt', 'summary',
+                'extractedAt', 'aiSummary',
             ],
             array_keys($this->payload($client)),
         );
@@ -95,7 +95,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
 
         self::assertSame(
             ['text' => 'Yours.', 'source' => null, 'model' => 'model-x', 'createdAt' => '2026-12-12T10:00:00Z'],
-            $this->payload($client)['summary'],
+            $this->payload($client)['aiSummary'],
         );
     }
 
@@ -110,7 +110,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
 
         $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
 
-        self::assertNull($this->payload($client)['summary']);
+        self::assertNull($this->payload($client)['aiSummary']);
     }
 
     private static function okResult(): ExtractionResultModel

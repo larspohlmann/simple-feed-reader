@@ -70,7 +70,7 @@ describe('EntryBodyService', () => {
 
     beforeEach(() =>
       findBody.mockImplementation(async (id: number) =>
-        id === 1 ? { detail: DETAIL, summary: null } : null,
+        id === 1 ? { detail: DETAIL, aiSummary: null } : null,
       ),
     );
 
@@ -79,7 +79,7 @@ describe('EntryBodyService', () => {
       await settle();
       ctrl
         .expectOne('https://api.test/api/entries/1')
-        .flush({ entry: { transcript: null, contentHtml: '<p>fresh</p>' }, summary: null });
+        .flush({ entry: { transcript: null, contentHtml: '<p>fresh</p>' }, aiSummary: null });
 
       expect(state()).toEqual({
         status: 'ok',
@@ -101,7 +101,7 @@ describe('EntryBodyService', () => {
     });
 
     it('serves the summary stored with the body while offline', async () => {
-      findBody.mockResolvedValue({ detail: DETAIL, summary: SAVED });
+      findBody.mockResolvedValue({ detail: DETAIL, aiSummary: SAVED });
       offline.set(true);
       const state = store.body(1);
       await settle();
@@ -145,7 +145,7 @@ describe('EntryBodyService', () => {
     await settle();
     ctrl
       .expectOne('https://api.test/api/entries/1')
-      .flush({ entry: { transcript: null, contentHtml: '<p>a</p>' }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>a</p>' }, aiSummary: null });
 
     expect(state()).toEqual({
       status: 'ok',
@@ -166,7 +166,7 @@ describe('EntryBodyService', () => {
     await settle();
     ctrl
       .expectOne('https://api.test/api/entries/1')
-      .flush({ entry: { transcript: null, contentHtml: '<p>x</p>', chapters }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>x</p>', chapters }, aiSummary: null });
 
     expect(state()).toEqual({
       status: 'ok',
@@ -183,7 +183,7 @@ describe('EntryBodyService', () => {
     await settle();
     ctrl.expectOne('https://api.test/api/entries/1').flush({
       entry: { transcript: null, contentHtml: '<p>x</p>', chapters: null },
-      summary: null,
+      aiSummary: null,
     });
 
     expect(state()).toEqual({
@@ -200,7 +200,7 @@ describe('EntryBodyService', () => {
     await settle();
     ctrl
       .expectOne('https://api.test/api/entries/1')
-      .flush({ entry: { transcript: null, contentHtml: '<p>a</p>' }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>a</p>' }, aiSummary: null });
 
     const second = store.body(1);
     await settle();
@@ -222,7 +222,7 @@ describe('EntryBodyService', () => {
 
     ctrl
       .expectOne('https://api.test/api/entries/1')
-      .flush({ entry: { transcript: null, contentHtml: '<p>a</p>' }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>a</p>' }, aiSummary: null });
 
     expect(first()).toEqual(second());
   });
@@ -252,7 +252,7 @@ describe('EntryBodyService', () => {
     await settle();
     ctrl
       .expectOne('https://api.test/api/entries/1')
-      .flush({ entry: { contentHtml: '<p>x</p>', chapters: null, transcript }, summary: null });
+      .flush({ entry: { contentHtml: '<p>x</p>', chapters: null, transcript }, aiSummary: null });
 
     expect(state()).toEqual({
       status: 'ok',
@@ -268,7 +268,7 @@ describe('EntryBodyService', () => {
     await settle();
     ctrl
       .expectOne('https://api.test/api/entries/1')
-      .flush({ entry: { transcript: null, contentHtml: '<p>x</p>' }, summary: SAVED });
+      .flush({ entry: { transcript: null, contentHtml: '<p>x</p>' }, aiSummary: SAVED });
 
     expect(state()).toEqual(expect.objectContaining({ status: 'ok', summary: SAVED }));
   });
@@ -278,7 +278,7 @@ describe('EntryBodyService', () => {
     await settle();
     ctrl
       .expectOne('https://api.test/api/entries/1')
-      .flush({ entry: { transcript: null, contentHtml: '<p>x</p>' }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>x</p>' }, aiSummary: null });
 
     store.keepSummary(1, SAVED);
 
@@ -315,7 +315,7 @@ describe('EntryBodyService', () => {
     await settle();
     ctrl
       .expectOne('https://api.test/api/entries/1')
-      .flush({ entry: { transcript: null, contentHtml: '<p>b</p>' }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>b</p>' }, aiSummary: null });
 
     expect(state()).toEqual({
       status: 'ok',
@@ -332,7 +332,7 @@ describe('EntryBodyService', () => {
       await settle();
       ctrl
         .expectOne('https://api.test/api/entries/1')
-        .flush({ entry: { transcript: null, contentHtml: html }, summary: null });
+        .flush({ entry: { transcript: null, contentHtml: html }, aiSummary: null });
       return state;
     }
 
@@ -350,7 +350,7 @@ describe('EntryBodyService', () => {
       });
       ctrl
         .expectOne('https://api.test/api/entries/1')
-        .flush({ entry: { transcript: null, contentHtml: '<p>b</p>' }, summary: null });
+        .flush({ entry: { transcript: null, contentHtml: '<p>b</p>' }, aiSummary: null });
 
       expect(state()).toEqual({
         status: 'ok',
@@ -390,7 +390,7 @@ describe('EntryBodyService', () => {
       expect(first.cancelled).toBe(true);
       ctrl
         .expectOne('https://api.test/api/entries/1')
-        .flush({ entry: { transcript: null, contentHtml: '<p>new</p>' }, summary: null });
+        .flush({ entry: { transcript: null, contentHtml: '<p>new</p>' }, aiSummary: null });
 
       expect(state()).toEqual({
         status: 'ok',
@@ -409,7 +409,7 @@ describe('EntryBodyService', () => {
       await settle();
       ctrl
         .expectOne('https://api.test/api/entries/1')
-        .flush({ entry: { transcript: null, contentHtml: '<p>b</p>' }, summary: null });
+        .flush({ entry: { transcript: null, contentHtml: '<p>b</p>' }, aiSummary: null });
 
       expect(state()).toEqual({
         status: 'ok',
@@ -444,7 +444,7 @@ describe('EntryBodyService', () => {
       expect(adoptState).not.toHaveBeenCalled();
       const entry = anEntry({ id: 1, isKept: true, savedSearches: [] });
 
-      request.flush({ entry, completed: { id: 1 }, summary: null });
+      request.flush({ entry, completed: { id: 1 }, aiSummary: null });
 
       expect(adoptState).toHaveBeenCalledWith(entry);
     });
@@ -476,13 +476,13 @@ describe('EntryBodyService', () => {
     await settle();
     ctrl
       .expectOne('https://api.test/api/entries/51')
-      .flush({ entry: { transcript: null, contentHtml: '<p>51</p>' }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>51</p>' }, aiSummary: null });
 
     store.body(2);
     await settle();
     ctrl
       .expectOne('https://api.test/api/entries/2')
-      .flush({ entry: { transcript: null, contentHtml: '<p>2</p>' }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>2</p>' }, aiSummary: null });
   });
 
   it('lets an evicted body still on the wire land in the signal a view holds', async () => {
@@ -493,12 +493,12 @@ describe('EntryBodyService', () => {
 
     const [first, again] = ctrl.match('https://api.test/api/entries/1');
     expect(first.cancelled).toBe(false);
-    first.flush({ entry: { transcript: null, contentHtml: '<p>1</p>' }, summary: null });
-    again.flush({ entry: { transcript: null, contentHtml: '<p>1</p>' }, summary: null });
+    first.flush({ entry: { transcript: null, contentHtml: '<p>1</p>' }, aiSummary: null });
+    again.flush({ entry: { transcript: null, contentHtml: '<p>1</p>' }, aiSummary: null });
     ctrl
       .match((request) => request.url.startsWith('https://api.test/api/entries/'))
       .forEach((request) =>
-        request.flush({ entry: { transcript: null, contentHtml: '' }, summary: null }),
+        request.flush({ entry: { transcript: null, contentHtml: '' }, aiSummary: null }),
       );
 
     expect(evicted()).toEqual({
@@ -517,10 +517,10 @@ describe('EntryBodyService', () => {
 
     ctrl
       .expectOne('https://api.test/api/entries/2')
-      .flush({ entry: { transcript: null, contentHtml: '<p>B</p>' }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>B</p>' }, aiSummary: null });
     ctrl
       .expectOne('https://api.test/api/entries/1')
-      .flush({ entry: { transcript: null, contentHtml: '<p>A</p>' }, summary: null });
+      .flush({ entry: { transcript: null, contentHtml: '<p>A</p>' }, aiSummary: null });
 
     expect(second()).toEqual({
       status: 'ok',
@@ -564,7 +564,7 @@ describe('EntryBodyService', () => {
       await settle();
       ctrl
         .expectOne('https://api.test/api/entries/1')
-        .flush({ entry: { transcript: null, contentHtml: '<p>a</p>' }, summary: null });
+        .flush({ entry: { transcript: null, contentHtml: '<p>a</p>' }, aiSummary: null });
 
       tokens.clear();
       tokens.set('user-b.jwt');
@@ -575,7 +575,7 @@ describe('EntryBodyService', () => {
       await settle();
       ctrl
         .expectOne('https://api.test/api/entries/1')
-        .flush({ entry: { transcript: null, contentHtml: '<p>b</p>' }, summary: null });
+        .flush({ entry: { transcript: null, contentHtml: '<p>b</p>' }, aiSummary: null });
       expect(state()).toEqual({
         status: 'ok',
         html: '<p>b</p>',

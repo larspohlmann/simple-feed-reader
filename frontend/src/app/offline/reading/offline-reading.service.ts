@@ -47,7 +47,9 @@ export class OfflineReading {
   findBody(entryId: number): Promise<StoredBody | null> {
     return this.whenReadable(entryId, async () => {
       const stored = await this.library.findBody(entryId);
-      return stored === null ? null : { detail: stored.detail, summary: stored.summary ?? null };
+      return stored === null
+        ? null
+        : { detail: stored.detail, aiSummary: stored.aiSummary ?? null };
     });
   }
 
@@ -81,7 +83,7 @@ export class OfflineReading {
   async keepSummary(entryId: number, summary: SavedSummary): Promise<void> {
     if (!(await this.isReadable(entryId))) return;
     const stored = await this.library.findBody(entryId);
-    if (stored !== null) await this.library.putBody({ ...stored, summary });
+    if (stored !== null) await this.library.putBody({ ...stored, aiSummary: summary });
   }
 
   async keepLinkSummary(url: string, summary: SavedSummary): Promise<void> {
@@ -89,7 +91,7 @@ export class OfflineReading {
     const stored = await this.library.findLinkArticle(url);
     if (stored === null) return;
     await this.library.replaceLinkArticleContent(url, {
-      content: { ...stored.content, summary },
+      content: { ...stored.content, aiSummary: summary },
       readerVersion: stored.readerVersion,
     });
   }
