@@ -4,23 +4,33 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { isPost } from '../../reader/entry/entry-text';
+import { LinkCardDto } from '../../reader/link-card/link-card';
 import { EntryDto, ReaderContent } from '../../reader/models';
 import { ReaderApi } from '../../reader/reader-api';
 import { OfflineLibrary } from '../library/offline-library.service';
-import { OfflineArticle, isCurrentArticle } from '../library/offline-records';
+import { OfflineArticle, OfflineLinkArticle, isCurrentArticle } from '../library/offline-records';
 import { DownloadPass } from '../sync/download-pass';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from '../sync/paced-queue';
 import { sendWhileRateLimited } from '../sync/rate-limited';
 import { SyncPhase, SyncProgress, UpcomingSteps } from '../sync/sync-progress.service';
+import { linkedCards } from './linked-cards';
+
+interface LinkToFetch {
+  card: LinkCardDto;
+  entryIds: number[];
+}
 
 interface DownloadPlan {
   texts: EntryDto[];
   articles: EntryDto[];
+  links: LinkToFetch[];
 }
+
+type Step = () => Promise<void>;
 
 interface PlannedPhase {
   phase: SyncPhase;
-  plan: readonly EntryDto[];
+  steps: readonly Step[];
   upcoming: UpcomingSteps;
 }
 
@@ -34,21 +44,26 @@ export class ArticleDownload {
   private readonly progress = inject(SyncProgress);
   private readonly readerQueue = new PacedQueue(READER_PER_WINDOW, PACE_WINDOW_MS);
   private readonly unextractableUnder = new Map<number, string | null>();
+  private readonly unextractableLinksUnder = new Map<string, string | null>();
 
   async run(entries: readonly EntryDto[], pass: DownloadPass, imagesAhead: number): Promise<void> {
-    const { texts, articles } = await this.plan(entries, pass);
+    const { texts, articles, links } = await this.plan(entries, pass);
+    const articleSteps = [
+      ...articles.map((entry) => () => this.storeArticle(entry.id, pass)),
+      ...links.map((link) => () => this.storeLinkArticle(link, pass)),
+    ];
     const textsPhase: PlannedPhase = {
       phase: 'texts',
-      plan: texts,
-      upcoming: { articles: articles.length, images: imagesAhead },
+      steps: texts.map((entry) => () => this.storeBody(entry.id, pass)),
+      upcoming: { articles: articleSteps.length, images: imagesAhead },
     };
     const articlesPhase: PlannedPhase = {
       phase: 'articles',
-      plan: articles,
+      steps: articleSteps,
       upcoming: { images: imagesAhead },
     };
-    await this.runPhase(textsPhase, pass, (entryId) => this.storeBody(entryId, pass));
-    await this.runPhase(articlesPhase, pass, (entryId) => this.storeArticle(entryId, pass));
+    await this.runPhase(textsPhase, pass);
+    await this.runPhase(articlesPhase, pass);
   }
 
   private async plan(entries: readonly EntryDto[], pass: DownloadPass): Promise<DownloadPlan> {
@@ -61,7 +76,28 @@ export class ArticleDownload {
     return {
       texts: wanted.filter((_, index) => !stored[index][0]),
       articles: wanted.filter((entry, index) => this.isArticleMissing(entry, stored[index][1])),
+      links: await this.planLinks(wanted),
     };
+  }
+
+  /** Claims a current stored article for every entry that links it, and lists the rest to fetch. */
+  private async planLinks(wanted: readonly EntryDto[]): Promise<LinkToFetch[]> {
+    const links = groupLinksByUrl(wanted);
+    const stored = await Promise.all(
+      links.map(({ card }) => this.library.findLinkArticle(card.url)),
+    );
+    const claims = links.flatMap((link, index) => this.claimsFor(link, stored[index]));
+    await Promise.all(claims.map((claim) => claim()));
+    return links.filter(
+      (link, index) => !this.isCurrent(stored[index]) && !this.isKnownUnextractableLink(link),
+    );
+  }
+
+  private claimsFor(link: LinkToFetch, stored: OfflineLinkArticle | null): Step[] {
+    if (stored === null || !this.isCurrent(stored)) return [];
+    return link.entryIds
+      .filter((entryId) => !stored.entryIds.includes(entryId))
+      .map((entryId) => () => this.library.addLinkArticleOwner(stored.url, entryId));
   }
 
   private isArticleMissing(entry: EntryDto, article: OfflineArticle | null): boolean {
@@ -70,15 +106,14 @@ export class ArticleDownload {
   }
 
   private async runPhase(
-    { phase, plan, upcoming }: PlannedPhase,
+    { phase, steps, upcoming }: PlannedPhase,
     pass: DownloadPass,
-    store: (entryId: number) => Promise<void>,
   ): Promise<void> {
-    if (plan.length === 0 || pass.isInterrupted()) return;
-    this.progress.startPhase(phase, plan.length, upcoming);
-    for (const entry of plan) {
+    if (steps.length === 0 || pass.isInterrupted()) return;
+    this.progress.startPhase(phase, steps.length, upcoming);
+    for (const step of steps) {
       if (pass.isInterrupted()) return;
-      await store(entry.id).catch(() => undefined);
+      await step().catch(() => undefined);
       this.progress.stepDone();
     }
   }
@@ -108,6 +143,37 @@ export class ArticleDownload {
     });
   }
 
+  private async storeLinkArticle(
+    { card, entryIds }: LinkToFetch,
+    pass: DownloadPass,
+  ): Promise<void> {
+    const isWanted = () => entryIds.some((entryId) => pass.isStillWanted(entryId));
+    if (!isWanted()) return;
+    await this.readerQueue.next();
+    if (pass.isInterrupted() || !isWanted()) return;
+    const content = await sendWhileRateLimited(() => this.fetchOfflineLinkContent(card), pass);
+    if (content.status !== 'ok') {
+      this.unextractableLinksUnder.set(card.url, this.readerVersion.current());
+      return;
+    }
+    const owners = entryIds.filter((entryId) => pass.isStillWanted(entryId));
+    if (owners.length === 0) return;
+    await this.library.putLinkArticle({
+      url: card.url,
+      content,
+      readerVersion: this.readerVersion.current(),
+      entryIds: owners,
+    });
+  }
+
+  private fetchOfflineLinkContent(card: LinkCardDto): Promise<ReaderContent> {
+    return firstValueFrom(
+      this.http.get<ReaderContent>(`${this.base}/api/reader`, {
+        params: { url: card.url, token: card.readerToken, for: 'offline' },
+      }),
+    );
+  }
+
   private fetchOfflineReaderContent(entryId: number): Promise<ReaderContent> {
     return firstValueFrom(
       this.http.get<ReaderContent>(`${this.base}/api/entries/${entryId}/reader`, {
@@ -121,7 +187,24 @@ export class ArticleDownload {
     return this.unextractableUnder.get(entryId) === this.readerVersion.current();
   }
 
-  private isCurrent(article: OfflineArticle | null): boolean {
+  private isKnownUnextractableLink({ card }: LinkToFetch): boolean {
+    return this.unextractableLinksUnder.get(card.url) === this.readerVersion.current();
+  }
+
+  private isCurrent(article: OfflineArticle | OfflineLinkArticle | null): boolean {
     return article !== null && isCurrentArticle(article, this.readerVersion.current());
   }
+}
+
+/** One fetch per url, owned by every entry that links it. */
+function groupLinksByUrl(entries: readonly EntryDto[]): LinkToFetch[] {
+  const byUrl = new Map<string, LinkToFetch>();
+  for (const entry of entries) {
+    for (const card of linkedCards(entry)) {
+      const link = byUrl.get(card.url);
+      if (link) link.entryIds.push(entry.id);
+      else byUrl.set(card.url, { card, entryIds: [entry.id] });
+    }
+  }
+  return [...byUrl.values()];
 }

@@ -47,6 +47,9 @@ export interface OfflineStats {
   imageBytes: number;
 }
 
-export function isCurrentArticle(article: OfflineArticle, readerVersion: string | null): boolean {
+export function isCurrentArticle(
+  article: Pick<OfflineArticle, 'readerVersion'>,
+  readerVersion: string | null,
+): boolean {
   return readerVersion === null || article.readerVersion === readerVersion;
 }

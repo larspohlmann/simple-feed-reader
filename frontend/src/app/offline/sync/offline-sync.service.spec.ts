@@ -158,7 +158,9 @@ describe('OfflineSync', () => {
     const start = page * PAGE_LENGTH;
     const more = start + PAGE_LENGTH < rows.length;
     request.flush({
-      entries: rows.slice(start, start + PAGE_LENGTH),
+      entries: rows
+        .slice(start, start + PAGE_LENGTH)
+        .map((row) => ({ linkCards: [], thread: [], ...row })),
       nextCursor: more ? String(page + 1) : null,
     });
   }
