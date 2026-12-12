@@ -151,9 +151,11 @@ final class SummaryWriterTest extends DbTestCase
         );
         $texts = [];
 
-        $this->writer()->begin($this->request(self::words(200)))(static function (string $textSoFar) use (&$texts): void {
-            $texts[] = $textSoFar;
-        });
+        $this->writer()->begin($this->request(self::words(200)))(
+            static function (string $textSoFar) use (&$texts): void {
+                $texts[] = $textSoFar;
+            },
+        );
 
         self::assertSame(['One.', 'One. Two.'], $texts);
     }

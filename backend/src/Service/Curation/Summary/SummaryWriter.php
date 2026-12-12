@@ -106,8 +106,11 @@ final readonly class SummaryWriter
     }
 
     /** @param \Closure(string): void $onTextGrew */
-    private function complete(AiProviderSettings $connection, SummaryRequestModel $request, \Closure $onTextGrew): string
-    {
+    private function complete(
+        AiProviderSettings $connection,
+        SummaryRequestModel $request,
+        \Closure $onTextGrew,
+    ): string {
         $completionRequest = $this->requestFactory->create($connection, $request);
         $recordedCall = $this->callRecorder->beginForSummaryRun(
             $this->runs->open($request->user, $request->target, $connection),
