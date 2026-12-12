@@ -27,4 +27,17 @@ final readonly class SummaryTargetModel
     {
         return new self(null, $sharedLink, null);
     }
+
+    /** "entry-{id}" or "link-{id}": which article this is, among every summary target. */
+    public function key(): string
+    {
+        if (null !== $this->entry) {
+            return 'entry-' . $this->entry->requireId();
+        }
+        if (null !== $this->sharedLink) {
+            return 'link-' . $this->sharedLink->requireId();
+        }
+
+        throw new \LogicException('A summary target names an entry or a link.');
+    }
 }

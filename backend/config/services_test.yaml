@@ -25,6 +25,11 @@ services:
         autowire: true
         public: true
 
+    # Public: nothing in the app takes it until the summary endpoint does; drop this entry then.
+    App\Service\Curation\Summary\SummaryWriter:
+        autowire: true
+        public: true
+
     # Every test talks to StubChatClient, never to a real provider.
     App\Service\Curation\Recommendation\Llm\Completion\ChatCompletionClient\ChatCompletionClientInterface:
         alias: App\Tests\Support\StubChatClient

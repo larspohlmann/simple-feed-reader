@@ -9,7 +9,11 @@ use App\Entity\Entry;
 use App\Entity\User;
 use App\Repository\ArticleSummaryRepository;
 use App\Repository\SharedLinkRepository;
+use App\Service\Curation\Summary\Model\SummaryRequestModel;
+use App\Service\Curation\Summary\Model\SummaryTargetModel;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Url\UrlNormalizer;
+use Doctrine\ORM\EntityManagerInterface;
 
 /** Saved summaries are read whether or not summaries are enabled: switching them off only hides the button. */
 final readonly class SavedSummaries
@@ -18,6 +22,8 @@ final readonly class SavedSummaries
         private ArticleSummaryRepository $summaries,
         private SharedLinkRepository $sharedLinks,
         private UrlNormalizer $urlNormalizer,
+        private EntityManagerInterface $entityManager,
+        private NaiveUtcClock $clock,
     ) {
     }
 
@@ -32,5 +38,47 @@ final readonly class SavedSummaries
         $link = $urlHash === null ? null : ($this->sharedLinks->byUrlHashes([$urlHash])[$urlHash] ?? null);
 
         return $link === null ? null : $this->summaries->findForLink($user, $link);
+    }
+
+    /** Saves a freshly written summary, replacing the one the reader had for that article. */
+    public function save(SummaryRequestModel $request, string $text, ?string $model): ArticleSummary
+    {
+        $now = $this->clock->now();
+        $summary = $this->findForTarget($request->user, $request->target);
+        if (null === $summary) {
+            $summary = self::buildSummary($request, $text, $model, $now);
+            $this->entityManager->persist($summary);
+        } else {
+            $summary->rewrite($text, $request->target->source, $model, $now);
+        }
+        $this->entityManager->flush();
+
+        return $summary;
+    }
+
+    private function findForTarget(User $user, SummaryTargetModel $target): ?ArticleSummary
+    {
+        if (null !== $target->entry) {
+            return $this->summaries->findForEntry($user, $target->entry);
+        }
+
+        return null === $target->sharedLink ? null : $this->summaries->findForLink($user, $target->sharedLink);
+    }
+
+    private static function buildSummary(
+        SummaryRequestModel $request,
+        string $text,
+        ?string $model,
+        \DateTimeImmutable $now,
+    ): ArticleSummary {
+        $target = $request->target;
+        if (null !== $target->entry && null !== $target->source) {
+            return ArticleSummary::forEntry($request->user, $target->entry, $text, $target->source, $model, $now);
+        }
+        if (null !== $target->sharedLink) {
+            return ArticleSummary::forLink($request->user, $target->sharedLink, $text, $model, $now);
+        }
+
+        throw new \LogicException('A summary target names an entry with its source, or a link.');
     }
 }

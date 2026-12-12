@@ -19,7 +19,7 @@ use App\Service\Curation\Recommendation\Run\Model\CallProgressModel;
  */
 final class StubChatClient implements ChatCompletionClientInterface
 {
-    /** @var list<string|\RuntimeException|CallProgressModel> */
+    /** @var list<string|\RuntimeException|non-empty-list<CallProgressModel>> */
     private array $queue = [];
 
     private ?\Closure $duringNextCall = null;
@@ -47,12 +47,12 @@ final class StubChatClient implements ChatCompletionClientInterface
     }
 
     /**
-     * Reports $lastReport to the call's observer, as the real client does with every chunk, then answers with its
-     * text: how a test hands RecordedCall a finish reason.
+     * Reports each report to the call's observer in order, as the real client does with every chunk, then answers with
+     * the last one's text: how a test hands RecordedCall a finish reason or a listener a growing answer.
      */
-    public function queueStreamedReply(CallProgressModel $lastReport): void
+    public function queueStreamedReply(CallProgressModel $firstReport, CallProgressModel ...$laterReports): void
     {
-        $this->queue[] = $lastReport;
+        $this->queue[] = [$firstReport, ...array_values($laterReports)];
     }
 
     /** Runs inside the next complete(), before it answers: the provider call is where a tick can change underneath. */
@@ -83,7 +83,7 @@ final class StubChatClient implements ChatCompletionClientInterface
     ): string {
         $next = $this->answer($request);
 
-        if ($next instanceof CallProgressModel) {
+        if (\is_array($next)) {
             return $this->reportAndAnswer($observer, $next);
         }
 
@@ -110,7 +110,7 @@ final class StubChatClient implements ChatCompletionClientInterface
         foreach ($calls as $call) {
             $next = $this->answer($call->request);
             $outcomes[] = match (true) {
-                $next instanceof CallProgressModel
+                \is_array($next)
                     => CompletionOutcomeModel::answer($this->reportAndAnswer($call->observer, $next)),
                 $next instanceof ProviderReplyFailureExceptionInterface => CompletionOutcomeModel::unusableReply($next),
                 $next instanceof \RuntimeException => CompletionOutcomeModel::failure($next),
@@ -125,8 +125,10 @@ final class StubChatClient implements ChatCompletionClientInterface
      * Records the prompt, runs the one-shot hook, and returns the next queued
      * response — a string answer, a streamed reply or the failure to surface.
      * Shared by both read methods so they record and dequeue identically.
+     *
+     * @return string|\RuntimeException|non-empty-list<CallProgressModel>
      */
-    private function answer(CompletionRequestModel $request): string|\RuntimeException|CallProgressModel
+    private function answer(CompletionRequestModel $request): string|\RuntimeException|array
     {
         // maxAnswerTokens is recorded alongside the prompt so a test can prove
         // the answer bound was derived from the batch it belongs to, rather
@@ -155,12 +157,13 @@ final class StubChatClient implements ChatCompletionClientInterface
         return array_shift($this->queue);
     }
 
-    private function reportAndAnswer(
-        CompletionStreamObserverInterface $observer,
-        CallProgressModel $lastReport,
-    ): string {
-        $observer->streamProgressed($lastReport);
+    /** @param non-empty-list<CallProgressModel> $reports */
+    private function reportAndAnswer(CompletionStreamObserverInterface $observer, array $reports): string
+    {
+        foreach ($reports as $report) {
+            $observer->streamProgressed($report);
+        }
 
-        return $lastReport->answerSoFar;
+        return array_last($reports)->answerSoFar;
     }
 }
