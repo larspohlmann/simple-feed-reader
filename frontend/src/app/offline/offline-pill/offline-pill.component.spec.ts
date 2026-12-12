@@ -35,7 +35,16 @@ describe('OfflinePillComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.getAttribute('role')).toBe('status');
-    expect(host.querySelector('button.pill')?.textContent?.trim()).toBe('Offline');
+    expect(host.querySelector('button.pill .label')?.textContent?.trim()).toBe('Offline');
+  });
+
+  it('leads with the cloud-off icon, hidden from assistive technology', () => {
+    const fixture = mount();
+    offline.set(true);
+    fixture.detectChanges();
+    const icon = (fixture.nativeElement as HTMLElement).querySelector('button.pill app-icon');
+    expect(icon?.textContent?.trim()).toBe('cloud_off');
+    expect(icon?.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('opens the check dialog', () => {
