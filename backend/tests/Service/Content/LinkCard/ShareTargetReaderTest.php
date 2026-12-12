@@ -16,6 +16,7 @@ use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\StubFederatedLinkSource;
 use App\Tests\Support\StubPageCardReader;
 use App\Tests\Support\StubQuotedPostSource;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ShareTargetReaderTest extends TestCase
@@ -135,20 +136,21 @@ final class ShareTargetReaderTest extends TestCase
         self::assertSame([], $source->asked);
     }
 
-    public function testASelfLinkIsCardedByThePageItsObjectLinksTo(): void
+    #[DataProvider('linkedUrls')]
+    public function testASelfLinkIsCardedByThePageItsObjectLinksToWithoutItsTrackers(string $linkedUrl): void
     {
-        $cards = $this->reader(
-            new StubQuotedPostSource(),
-            new StubFederatedLinkSource([self::OBJECT => self::LINKED]),
-        )->findEntryCards(
-            self::entry('<p>Look</p>'),
-            [],
-            new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT]),
-        );
+        $cards = $this->linkedReader($linkedUrl)->findEntryCards(self::entry('<p>Look</p>'), [], self::selfLinkPlan());
 
         self::assertSame([self::LINKED], $this->pages->readUrls());
         self::assertCount(1, $cards->pageCards);
         self::assertSame(self::LINKED, $cards->pageCards[0]->card?->url);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function linkedUrls(): iterable
+    {
+        yield 'plain' => [self::LINKED];
+        yield 'tracked' => [self::LINKED . '?utm_source=lemmy'];
     }
 
     public function testASelfLinkWhoseObjectNamesNoLinkIsReadAsAPage(): void
@@ -156,7 +158,7 @@ final class ShareTargetReaderTest extends TestCase
         $this->reader(new StubQuotedPostSource())->findEntryCards(
             self::entry('<p>Look</p>'),
             [],
-            new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT]),
+            self::selfLinkPlan(),
         );
 
         self::assertSame([self::OBJECT], $this->pages->readUrls());
@@ -178,13 +180,10 @@ final class ShareTargetReaderTest extends TestCase
 
     public function testASelfLinkWhoseObjectLinksAnotherPlannedLinkGetsNoCardOfItsOwn(): void
     {
-        $cards = $this->reader(
-            new StubQuotedPostSource(),
-            new StubFederatedLinkSource([self::OBJECT => self::LINKED]),
-        )->findEntryCards(
+        $cards = $this->linkedReader(self::LINKED)->findEntryCards(
             self::entry('<p>Look</p>'),
             [],
-            new ShareFetchPlanModel([self::OBJECT, self::LINKED], [], [], [self::OBJECT]),
+            self::selfLinkPlan([self::OBJECT, self::LINKED]),
         );
 
         self::assertSame([self::LINKED], $this->pages->readUrls());
@@ -193,36 +192,19 @@ final class ShareTargetReaderTest extends TestCase
 
     public function testASelfLinkWhoseObjectLinksAPageTheEntryHasACardForIsNotRead(): void
     {
-        $cards = $this->reader(
-            new StubQuotedPostSource(),
-            new StubFederatedLinkSource([self::OBJECT => self::LINKED . '?utm_source=lemmy']),
-        )->findEntryCards(
+        $cards = $this->linkedReader(self::LINKED . '?utm_source=lemmy')->findEntryCards(
             self::entry('<p>Look</p>'),
             [new LinkCardContent(self::LINKED, 'Stored', null, null, 'github.com')],
-            new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT]),
+            self::selfLinkPlan(),
         );
 
         self::assertSame([], $this->pages->readUrls());
         self::assertSame([], $cards->pageCards);
     }
 
-    public function testATrackedLinkedPageIsReadWithoutItsTrackers(): void
-    {
-        $this->reader(
-            new StubQuotedPostSource(),
-            new StubFederatedLinkSource([self::OBJECT => self::LINKED . '?utm_source=lemmy']),
-        )->findEntryCards(
-            self::entry('<p>Look</p>'),
-            [],
-            new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT]),
-        );
-
-        self::assertSame([self::LINKED], $this->pages->readUrls());
-    }
-
     public function testASelfLinkWhoseObjectNamesNoLinkTakesItsFallbackWithoutARead(): void
     {
-        $plan = new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT])
+        $plan = self::selfLinkPlan()
             ->withFallbacks([self::OBJECT => self::sharedLink(self::OBJECT)]);
 
         $cards = $this->reader(new StubQuotedPostSource())->findEntryCards(self::entry('<p>Look</p>'), [], $plan);
@@ -243,7 +225,7 @@ final class ShareTargetReaderTest extends TestCase
         )->findEntryCards(
             self::entry('<p>Look</p>'),
             [],
-            new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT])
+            self::selfLinkPlan()
                 ->withFallbacks([self::OBJECT => self::sharedLink(self::OBJECT)]),
         );
 
@@ -258,11 +240,26 @@ final class ShareTargetReaderTest extends TestCase
         $this->reader(new StubQuotedPostSource(), $federatedLinks)->findEntryCards(
             self::entry('<p>Look</p>'),
             [],
-            new ShareFetchPlanModel([self::OBJECT], [self::OBJECT => self::OBJECT . '?ref=x'], [], [self::OBJECT]),
+            new ShareFetchPlanModel(
+                [self::OBJECT],
+                [self::OBJECT => self::OBJECT . '?ref=x'],
+                selfLinks: [self::OBJECT],
+            ),
         );
 
         self::assertSame([self::OBJECT], $federatedLinks->askedUrls());
         self::assertSame([self::LINKED], $this->pages->readUrls());
+    }
+
+    private function linkedReader(string $linkedUrl): ShareTargetReader
+    {
+        return $this->reader(new StubQuotedPostSource(), new StubFederatedLinkSource([self::OBJECT => $linkedUrl]));
+    }
+
+    /** @param list<string> $urls */
+    private static function selfLinkPlan(array $urls = [self::OBJECT]): ShareFetchPlanModel
+    {
+        return new ShareFetchPlanModel($urls, selfLinks: [self::OBJECT]);
     }
 
     private function reader(

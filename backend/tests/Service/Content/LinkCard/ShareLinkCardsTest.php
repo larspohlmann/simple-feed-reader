@@ -221,14 +221,7 @@ final class ShareLinkCardsTest extends DbTestCase
     {
         $object = 'https://lemmy.example/post/1';
         $linked = 'https://github.com/a/b';
-        $shareLinkCards = ShareLinkCardsWiring::reading(
-            $this->pages,
-            $this->entityManager,
-            $this->clock,
-            $this->logger,
-            $this->indexWriter,
-            federatedLinks: new StubFederatedLinkSource([$object => $linked]),
-        );
+        $shareLinkCards = $this->readingLinks([$object => $linked]);
         $post = $this->queuedSelfLinkPost($object, '<p><a href="' . $object . '">' . $object . '</a></p>');
 
         $shareLinkCards->complete($this->claimable(), self::fiveFetches());
@@ -258,14 +251,7 @@ final class ShareLinkCardsTest extends DbTestCase
     public function testASelfLinkWhoseObjectLinksAnotherLinkOfThePostAddsNoSecondCard(): void
     {
         $object = 'https://lemmy.example/post/1';
-        $shareLinkCards = ShareLinkCardsWiring::reading(
-            $this->pages,
-            $this->entityManager,
-            $this->clock,
-            $this->logger,
-            $this->indexWriter,
-            federatedLinks: new StubFederatedLinkSource([$object => 'https://b.example/2']),
-        );
+        $shareLinkCards = $this->readingLinks([$object => 'https://b.example/2']);
         $post = $this->queuedSelfLinkPost(
             $object,
             '<p><a href="' . $object . '">' . $object . '</a>'
@@ -598,6 +584,19 @@ final class ShareLinkCardsTest extends DbTestCase
         $this->entityManager->flush();
 
         return $entry;
+    }
+
+    /** @param array<string, string> $linkedUrlsByObject */
+    private function readingLinks(array $linkedUrlsByObject): ShareLinkCards
+    {
+        return ShareLinkCardsWiring::reading(
+            $this->pages,
+            $this->entityManager,
+            $this->clock,
+            $this->logger,
+            $this->indexWriter,
+            federatedLinks: new StubFederatedLinkSource($linkedUrlsByObject),
+        );
     }
 
     private function queuedSelfLinkPost(string $object, string $contentHtml): Entry

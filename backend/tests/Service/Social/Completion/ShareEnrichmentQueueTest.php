@@ -30,6 +30,7 @@ final class ShareEnrichmentQueueTest extends DbTestCase
 {
     use ReloadsEntities;
 
+    private const string SELF_LINK = 'https://lemmy.example/post/1';
     private const string AT_POST = 'at://did:plc:test/app.bsky.feed.post/3abc';
 
     private MockClock $clock;
@@ -262,66 +263,45 @@ final class ShareEnrichmentQueueTest extends DbTestCase
         self::assertEquals([$card], $this->storedCards($stored));
     }
 
-    public function testANetworkCardForTheSelfLinkIsNotTakenAndThePostWaitsForItsPage(): void
+    public function testANetworkCardForTheSelfLinkIsKeptAsItsStoredLinkNotAttachedAndThePostWaitsForItsPage(): void
     {
-        $guid = 'https://lemmy.example/post/1';
-        $post = $this->post($guid, '<p><a href="' . $guid . '">' . $guid . '</a></p>');
-        $card = new LinkCardContent($guid, 'Copied title', 'Copied text.', null, 'Lemmy');
+        $post = $this->selfLinkPost(self::SELF_LINK);
+        $card = new LinkCardContent(self::SELF_LINK . '?utm_source=mastodon', 'Network title', null, null, 'Lemmy');
 
-        $this->queue->queueWithKnownShares([$post], KnownSharesModel::fromMastodonShares(([$guid => $card]), []));
-        $this->entityManager->flush();
+        $this->queueKnownCard($post, $card);
 
         self::assertSame([], $this->storedCards($this->reload($post)));
-        self::assertSame([$guid => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
+        self::assertSame(0, $this->entityManager->getRepository(LinkCard::class)->count([]));
+        self::assertSame(
+            'Network title',
+            $this->entityManager->getConnection()->fetchOne(
+                'SELECT title FROM shared_link WHERE url = ?',
+                [self::SELF_LINK],
+            ),
+        );
+        self::assertSame([self::SELF_LINK => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
     }
 
     public function testANetworkCardGoesToTheOtherLinkWhileTheSelfLinkWaits(): void
     {
-        $guid = 'https://lemmy.example/post/1';
-        $post = $this->post(
-            $guid,
-            '<p><a href="' . $guid . '">' . $guid . '</a> <a href="https://b.example/2">https://b.example/2</a></p>',
-        );
+        $post = $this->selfLinkPost(self::SELF_LINK, 'https://b.example/2');
         $card = new LinkCardContent('https://b.example/2', 'B', null, null, 'B');
 
-        $this->queue->queueWithKnownShares([$post], KnownSharesModel::fromMastodonShares(([$guid => $card]), []));
-        $this->entityManager->flush();
+        $this->queueKnownCard($post, $card);
 
         self::assertEquals([$card], $this->storedCards($this->reload($post)));
-        self::assertSame([$guid => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
+        self::assertSame([self::SELF_LINK => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
     }
 
     public function testASelfLinkCardIsDroppedEvenWhenThePostHasOtherLinks(): void
     {
-        $guid = 'https://lemmy.example/post/1';
-        $post = $this->post(
-            $guid,
-            '<p><a href="' . $guid . '">' . $guid . '</a> <a href="https://b.example/2">https://b.example/2</a></p>',
-        );
-        $card = new LinkCardContent($guid . '?utm_source=mastodon', 'Copied', null, null, 'Lemmy');
+        $post = $this->selfLinkPost(self::SELF_LINK, 'https://b.example/2');
+        $card = new LinkCardContent(self::SELF_LINK . '?utm_source=mastodon', 'Copied', null, null, 'Lemmy');
 
-        $this->queue->queueWithKnownShares([$post], KnownSharesModel::fromMastodonShares(([$guid => $card]), []));
-        $this->entityManager->flush();
+        $this->queueKnownCard($post, $card);
 
         self::assertSame([], $this->storedCards($this->reload($post)));
-        self::assertSame([$guid => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
-    }
-
-    public function testADroppedSelfLinkCardIsKeptAsTheSelfLinksStoredLinkWithoutBeingAttached(): void
-    {
-        $guid = 'https://lemmy.example/post/1';
-        $post = $this->post($guid, '<p><a href="' . $guid . '">' . $guid . '</a></p>');
-        $card = new LinkCardContent($guid . '?utm_source=mastodon', 'Network title', null, null, 'Lemmy');
-
-        $this->queue->queueWithKnownShares([$post], KnownSharesModel::fromMastodonShares(([$guid => $card]), []));
-        $this->entityManager->flush();
-
-        self::assertSame(
-            'Network title',
-            $this->entityManager->getConnection()->fetchOne('SELECT title FROM shared_link WHERE url = ?', [$guid]),
-        );
-        self::assertSame(0, $this->entityManager->getRepository(LinkCard::class)->count([]));
-        self::assertSame([$guid => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
+        self::assertSame([self::SELF_LINK => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
     }
 
     public function testACardedMastodonQuoteLosesItsQuoteLine(): void
@@ -605,6 +585,23 @@ final class ShareEnrichmentQueueTest extends DbTestCase
             [],
             null,
         );
+    }
+
+    private function selfLinkPost(string $guid, ?string $otherHref = null): Entry
+    {
+        $anchors = '<a href="' . $guid . '">' . $guid . '</a>';
+        if ($otherHref !== null) {
+            $anchors .= ' <a href="' . $otherHref . '">' . $otherHref . '</a>';
+        }
+
+        return $this->post($guid, '<p>' . $anchors . '</p>');
+    }
+
+    private function queueKnownCard(Entry $post, LinkCardContent $card): void
+    {
+        $guid = $post->getGuid();
+        $this->queue->queueWithKnownShares([$post], KnownSharesModel::fromMastodonShares([$guid => $card], []));
+        $this->entityManager->flush();
     }
 
     private function post(string $guid, ?string $contentHtml): Entry

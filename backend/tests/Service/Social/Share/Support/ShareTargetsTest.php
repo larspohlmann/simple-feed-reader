@@ -9,6 +9,7 @@ use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Enum\ShareKind;
 use App\Service\Social\Share\Support\ShareTargets;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ShareTargetsTest extends TestCase
@@ -58,14 +59,23 @@ final class ShareTargetsTest extends TestCase
         self::assertSame([], ShareTargets::buildPlan(self::titledShare(), [self::TARGET . '?utm_source=x'])->urls);
     }
 
-    public function testAPostLinkToItsOwnAddressIsASelfLink(): void
+    #[DataProvider('selfLinkHrefs')]
+    public function testALinkToThePostsOwnAddressIsASelfLinkWithNoPostedFormCheck(string $href): void
     {
-        $entry = self::lemmyPost('<p><strong>Title</strong></p><p>' . self::selfAnchor() . '</p>');
+        $entry = self::lemmyPost('<p><strong>Title</strong></p><p><a href="' . $href . '">' . $href . '</a></p>');
 
         $plan = ShareTargets::buildPlan($entry, []);
 
-        self::assertSame([self::SELF], $plan->urls);
         self::assertSame([self::SELF], $plan->selfLinks);
+        self::assertSame([], $plan->postedForms);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function selfLinkHrefs(): iterable
+    {
+        yield 'plain' => [self::SELF];
+        yield 'tracked' => [self::SELF . '?utm_source=mastodon'];
+        yield 'with a posted form' => [self::SELF . '?cmp=rss'];
     }
 
     public function testALinkToTheGuidAloneIsASelfLink(): void
@@ -77,25 +87,6 @@ final class ShareTargetsTest extends TestCase
         ));
 
         self::assertSame(['https://a.example/objects/9'], ShareTargets::buildPlan($entry, [])->selfLinks);
-    }
-
-    public function testATrackedSelfLinkIsStillASelfLink(): void
-    {
-        $tracked = self::SELF . '?utm_source=mastodon';
-        $entry = self::lemmyPost('<p><a href="' . $tracked . '">' . $tracked . '</a></p>');
-
-        self::assertSame([self::SELF], ShareTargets::buildPlan($entry, [])->selfLinks);
-    }
-
-    public function testASelfLinkGetsNoPostedFormCheck(): void
-    {
-        $tracked = self::SELF . '?cmp=rss';
-        $entry = self::lemmyPost('<p><a href="' . $tracked . '">' . $tracked . '</a></p>');
-
-        $plan = ShareTargets::buildPlan($entry, []);
-
-        self::assertSame([self::SELF], $plan->selfLinks);
-        self::assertSame([], $plan->postedForms);
     }
 
     public function testOtherLinksAreNoSelfLinks(): void
