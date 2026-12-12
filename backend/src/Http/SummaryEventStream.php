@@ -51,6 +51,6 @@ final readonly class SummaryEventStream
     /** @param array<string, mixed>|null $payload */
     private static function buildEvent(string $type, ?array $payload): ServerEvent
     {
-        return new ServerEvent(json_encode($payload, \JSON_THROW_ON_ERROR), $type);
+        return new ServerEvent(json_encode($payload, \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE), $type);
     }
 }

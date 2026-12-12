@@ -18,7 +18,7 @@ final readonly class ServerEventSummaryListener implements SummaryTextListenerIn
     public function textGrew(string $textSoFar): void
     {
         $this->response->sendEvent(new ServerEvent(
-            json_encode(['text' => $textSoFar], \JSON_THROW_ON_ERROR),
+            json_encode(['text' => $textSoFar], \JSON_THROW_ON_ERROR | \JSON_INVALID_UTF8_SUBSTITUTE),
             SummaryEventStream::DELTA,
         ));
     }

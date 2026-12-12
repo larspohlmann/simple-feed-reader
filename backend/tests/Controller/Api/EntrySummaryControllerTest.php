@@ -70,6 +70,20 @@ final class EntrySummaryControllerTest extends ApiTestCase
         self::assertSame('One. Two.', $summary['text']);
     }
 
+    public function testAGrowthCarryingInvalidUtf8IsStillSent(): void
+    {
+        $this->chat()->queueStreamedReply(
+            new CallProgressModel("One. \xC3", 10),
+            new CallProgressModel('One. Two.', 20, 'stop'),
+        );
+
+        $this->requestSummary($this->entry);
+
+        $events = ServerSentEvents::parse($this->body());
+        self::assertSame(['delta', 'delta', 'done'], array_column($events, 'event'));
+        self::assertSame(['text' => "One. \u{FFFD}"], $events[0]['data']);
+    }
+
     public function testFeatureOffIsAProblemBeforeTheStream(): void
     {
         $settings = new SummarySettings($this->user);
