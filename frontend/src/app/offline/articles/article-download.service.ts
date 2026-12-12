@@ -140,8 +140,8 @@ export class ArticleDownload {
     if (!pass.isStillWanted(entryId)) return;
     await this.readerQueue.next();
     if (pass.isInterrupted() || !pass.isStillWanted(entryId)) return;
-    const content = await this.fetchWithBackoff(this.articleKey(entryId), pass, () =>
-      this.fetchOfflineReaderContent(entryId),
+    const content = await this.backoff.attempt(this.articleKey(entryId), () =>
+      requireArticle(sendWhileRateLimited(() => this.fetchOfflineReaderContent(entryId), pass)),
     );
     if (content === null || !pass.isStillWanted(entryId)) return;
     await this.library.putArticle({
@@ -159,8 +159,8 @@ export class ArticleDownload {
     if (!isWanted()) return;
     await this.readerQueue.next();
     if (pass.isInterrupted() || !isWanted()) return;
-    const content = await this.fetchWithBackoff(this.linkKey(card), pass, () =>
-      this.fetchOfflineLinkContent(card),
+    const content = await this.backoff.attempt(this.linkKey(card), () =>
+      requireArticle(sendWhileRateLimited(() => this.fetchOfflineLinkContent(card), pass)),
     );
     if (content === null) return;
     const owners = wantedOf(entryIds, pass);
@@ -187,26 +187,6 @@ export class ArticleDownload {
         params: { for: 'offline' },
       }),
     );
-  }
-
-  /** Null when the server failed or could not extract the page; either way the address rests a while. */
-  private async fetchWithBackoff(
-    key: string,
-    pass: DownloadPass,
-    fetch: () => Promise<ReaderContent>,
-  ): Promise<ReaderArticle | null> {
-    try {
-      const content = await sendWhileRateLimited(fetch, pass);
-      if (content.status !== 'ok') {
-        this.backoff.noteUnextractable(key);
-        return null;
-      }
-      this.backoff.noteSuccess(key);
-      return content;
-    } catch (error) {
-      this.backoff.noteFailure(key, error);
-      return null;
-    }
   }
 
   /** Keyed to the reader version: a new extractor deserves a fresh try at once. */
@@ -237,4 +217,10 @@ function groupLinksByUrl(entries: readonly EntryDto[]): LinkToFetch[] {
     }
   }
   return [...byUrl.values()];
+}
+
+async function requireArticle(answer: Promise<ReaderContent>): Promise<ReaderArticle> {
+  const content = await answer;
+  if (content.status !== 'ok') throw new Error(`unextractable: ${content.reason}`);
+  return content;
 }

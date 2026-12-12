@@ -10,6 +10,7 @@ import { aLinkCard, anEntry } from '../../../testing/entry-testing';
 import { aReaderArticle } from '../../../testing/reader-content-testing';
 import { aThreadPost } from '../../../testing/thread-testing';
 import { provideAccountIdentity } from '../../../testing/account-identity-testing';
+import { shiftNow } from '../../../testing/clock-testing';
 import { API_BASE_URL } from '../../core/api';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { EntryDto, ReaderArticle } from '../../reader/models';
@@ -235,17 +236,12 @@ describe('ArticleDownload', () => {
   describe('after the server fails to answer', () => {
     afterEach(() => jest.restoreAllMocks());
 
-    function laterBy(milliseconds: number): void {
-      const realNow = Date.now.bind(Date);
-      jest.spyOn(Date, 'now').mockImplementation(() => realNow() + milliseconds);
-    }
-
     it('waits an hour before fetching the link article again', async () => {
       await run([linking(1, STORY)], { refusing: [STORY] });
       await run([linking(1, STORY)]);
       expect(linkFetches()).toHaveLength(1);
 
-      laterBy(FIRST_WAIT_MS);
+      shiftNow(FIRST_WAIT_MS);
       await run([linking(1, STORY)]);
 
       expect(linkFetches()).toHaveLength(2);
@@ -260,7 +256,7 @@ describe('ArticleDownload', () => {
       await run([entry]);
       expect(extractions()).toHaveLength(1);
 
-      laterBy(FIRST_WAIT_MS);
+      shiftNow(FIRST_WAIT_MS);
       await run([entry]);
 
       expect(extractions()).toHaveLength(2);

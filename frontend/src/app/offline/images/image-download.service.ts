@@ -139,7 +139,9 @@ export class ImageDownload {
     if (!this.isWorthFetching(url, run)) return;
     await this.imageQueue.next();
     if (!this.mayStore(run, entryId)) return;
-    const fetched = await this.fetchAvailable(url, run.pass);
+    const fetched = await this.backoff.attempt(backoffKey(url), () =>
+      this.fetchImage(url, run.pass),
+    );
     this.progress.stepDone();
     if (fetched === null || !this.mayStore(run, entryId)) return;
     const kept = await this.compressIfWanted(url, fetched);
@@ -153,17 +155,6 @@ export class ImageDownload {
 
   private isWorthFetching(url: string, run: DownloadRun): boolean {
     return !this.backoff.isWaiting(backoffKey(url)) && run.claimAttempt(url);
-  }
-
-  private async fetchAvailable(url: string, pass: DownloadPass): Promise<ImageBytes | null> {
-    try {
-      const image = await this.fetchImage(url, pass);
-      this.backoff.noteSuccess(backoffKey(url));
-      return image;
-    } catch (error) {
-      this.backoff.noteFailure(backoffKey(url), error);
-      return null;
-    }
   }
 
   private async compressIfWanted(url: string, image: ImageBytes): Promise<ImageToStore> {
