@@ -288,11 +288,6 @@ final class SummaryWriterTest extends DbTestCase
         self::assertSame('Written after the kill.', $this->write(self::words(200))->getText());
     }
 
-    public function testRequiringAConnectionAnswersTheWritingOne(): void
-    {
-        self::assertSame($this->connection, $this->writer()->requireConnection($this->owner));
-    }
-
     private function write(string $sourceText): ArticleSummary
     {
         return $this->writer()->begin($this->request($sourceText))($this->ignoringListener());

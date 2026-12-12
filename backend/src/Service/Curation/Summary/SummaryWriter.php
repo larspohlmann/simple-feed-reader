@@ -42,13 +42,6 @@ final readonly class SummaryWriter
     ) {
     }
 
-    /** @throws SummariesUnavailableException while summaries are off or no connection can write them */
-    public function requireConnection(User $user): AiProviderSettings
-    {
-        return $this->settingsProvider->findWritingConnection($user)
-            ?? throw new SummariesUnavailableException('Summaries are switched off or no connection can write them.');
-    }
-
     /**
      * Refuses up front what can be refused before any text is written, then hands back the write itself, which holds
      * the summary's lock until it ends. The write throws EmptySummaryException when the model answers with nothing.
@@ -74,6 +67,13 @@ final readonly class SummaryWriter
                 $lock->release();
             }
         };
+    }
+
+    /** @throws SummariesUnavailableException while summaries are off or no connection can write them */
+    private function requireConnection(User $user): AiProviderSettings
+    {
+        return $this->settingsProvider->findWritingConnection($user)
+            ?? throw new SummariesUnavailableException('Summaries are switched off or no connection can write them.');
     }
 
     private static function requireLongEnoughSource(SummaryRequestModel $request): void
