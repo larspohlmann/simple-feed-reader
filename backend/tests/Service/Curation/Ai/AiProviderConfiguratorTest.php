@@ -9,6 +9,7 @@ use App\Entity\ModelDescriptor;
 use App\Entity\ProfileSettingsValues;
 use App\Entity\RecommendationSettings;
 use App\Entity\StorySettings;
+use App\Entity\SummarySettings;
 use App\Entity\User;
 use App\Enum\RecommendationEngineKind;
 use App\Enum\ScoringProtocol;
@@ -382,6 +383,26 @@ final class AiProviderConfiguratorTest extends DbTestCase
         $this->entityManager->clear();
         $persisted = $this->entityManager->find(StorySettings::class, $user->requireId());
         self::assertNull($persisted?->getWritingConnection());
+    }
+
+    public function testDeletingTheSummaryConnectionFallsBackToTheActiveOne(): void
+    {
+        $configurator = $this->configurator(['gpt-4o']);
+        $user = $this->user('cfg-delete-summary@example.test');
+        $this->readyConfiguration($configurator, $user, 'gpt-4o');
+        $chosen = $this->readyConfiguration($configurator, $user, 'gpt-4o');
+        $settings = new SummarySettings($user);
+        $settings->update($chosen, false);
+        $this->entityManager->persist($settings);
+        $this->entityManager->flush();
+
+        $configurator->deleteConfiguration($chosen);
+
+        self::assertNull($settings->getSummaryConnection());
+        self::assertFalse($settings->isEnabled());
+        $this->entityManager->clear();
+        $persisted = $this->entityManager->find(SummarySettings::class, $user->requireId());
+        self::assertNull($persisted?->getSummaryConnection());
     }
 
     public function testDuplicateReusesTheKeyAndStartsWithoutAModel(): void

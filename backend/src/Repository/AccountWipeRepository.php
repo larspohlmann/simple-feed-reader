@@ -22,6 +22,7 @@ use App\Entity\SocialAccount;
 use App\Entity\StoryAiRun;
 use App\Entity\StorySettings;
 use App\Entity\Subscription;
+use App\Entity\SummarySettings;
 use App\Entity\Tag;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
@@ -65,6 +66,7 @@ final readonly class AccountWipeRepository
         $this->deleteByUser(YourStreamState::class, $user);
         $this->deleteByUser(RecommendationSettings::class, $user);
         $this->deleteByUser(StorySettings::class, $user);
+        $this->deleteByUser(SummarySettings::class, $user);
     }
 
     public function deleteOwnedRows(User $user): void

@@ -22,6 +22,7 @@ use App\Entity\SavedSearch;
 use App\Entity\SocialAccount;
 use App\Entity\StoryAiRun;
 use App\Entity\StorySettings;
+use App\Entity\SummarySettings;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionTag;
 use App\Entity\Tag;
@@ -255,6 +256,23 @@ final class AccountResetTest extends DbTestCase
         $this->entityManager->clear();
         self::assertNull($this->entityManager->find(StorySettings::class, $userId));
         self::assertNotNull($this->entityManager->find(StorySettings::class, $bystanderId));
+    }
+
+    public function testAResetForgetsTheSummarySettings(): void
+    {
+        [$user] = $this->seedAccount('reset-summary-settings@example.com');
+        $bystander = $this->user('reset-summary-bystander@example.com');
+        $this->entityManager->persist(new SummarySettings($user));
+        $this->entityManager->persist(new SummarySettings($bystander));
+        $this->entityManager->flush();
+        $userId = $user->requireId();
+        $bystanderId = $bystander->requireId();
+
+        $this->reset()->reset($user);
+
+        $this->entityManager->clear();
+        self::assertNull($this->entityManager->find(SummarySettings::class, $userId));
+        self::assertNotNull($this->entityManager->find(SummarySettings::class, $bystanderId));
     }
 
     public function testAResetForgetsStoryAiRunsAndTheirCalls(): void

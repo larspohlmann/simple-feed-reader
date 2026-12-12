@@ -8,6 +8,7 @@ use App\Entity\CatalogCategory;
 use App\Entity\CatalogFeed;
 use App\Entity\User;
 use App\Http\ActiveAiJson;
+use App\Service\Curation\Summary\SummarySettingsProvider;
 use App\Http\MeJson;
 use App\Http\MeProfileJson;
 use App\Http\RecommendationCapabilitiesJson;
@@ -22,7 +23,12 @@ final class MeProfileJsonTest extends DbTestCase
 {
     use EnablesMailInTests;
 
-    private const array NO_ACTIVE_CONNECTION = ['ready' => false, 'model' => null, 'capabilities' => null];
+    private const array NO_ACTIVE_CONNECTION = [
+        'ready' => false,
+        'model' => null,
+        'capabilities' => null,
+        'summaries' => ['available' => false, 'model' => null],
+    ];
     private const array EMPTY_CATALOG = ['hasEntries' => false];
 
     public function testAnInstanceThatSendsNoMailReportsMailOffAndItsTimezone(): void
@@ -95,10 +101,18 @@ final class MeProfileJsonTest extends DbTestCase
         return new MeProfileJson(
             $mail,
             $this->accountSettings(),
-            new ActiveAiJson(new RecommendationCapabilitiesJson($engines)),
+            new ActiveAiJson(new RecommendationCapabilitiesJson($engines), $this->summarySettings()),
             $catalogFeeds,
             $instanceTimezone,
         );
+    }
+
+    private function summarySettings(): SummarySettingsProvider
+    {
+        $provider = self::getContainer()->get(SummarySettingsProvider::class);
+        self::assertInstanceOf(SummarySettingsProvider::class, $provider);
+
+        return $provider;
     }
 
     private function accountSettings(): AccountSettings
