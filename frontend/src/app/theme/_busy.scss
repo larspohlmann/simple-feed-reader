@@ -14,3 +14,10 @@ $dimmed-opacity: 0.35;
   cursor: default;
   opacity: $dimmed-opacity;
 }
+
+// A `display: contents` host has no box to dim, so its children take the opacity.
+@mixin inert-host {
+  :host([inert]) > * {
+    opacity: $dimmed-opacity;
+  }
+}
