@@ -119,8 +119,11 @@ function isAnimatedWebp(bytes: ArrayBuffer): boolean {
 }
 
 function requireContext(surface: Surface): Context {
-  // Called on the union, getContext resolves to its generic overload under ng build.
-  const context = 'toBlob' in surface ? surface.getContext('2d') : surface.getContext('2d');
+  if ('toBlob' in surface) return requirePresent(surface.getContext('2d'));
+  return requirePresent(surface.getContext('2d'));
+}
+
+function requirePresent(context: Context | null): Context {
   if (context === null) throw new NoCanvasContextError('canvas has no 2d context');
   return context;
 }

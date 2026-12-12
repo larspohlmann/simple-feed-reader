@@ -67,7 +67,10 @@ describe('OfflineSectionComponent', () => {
         },
         { provide: SyncProgress, useValue: { view: progressView } },
         { provide: OfflineSettings, useValue: offlineSettings },
-        { provide: ConnectivityService, useValue: { unreachable } },
+        {
+          provide: ConnectivityService,
+          useValue: { unreachable: computed(() => mode() === 'on' || unreachable()) },
+        },
         { provide: ConfirmService, useValue: { confirmThen } },
       ],
     });

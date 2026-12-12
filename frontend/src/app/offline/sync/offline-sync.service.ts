@@ -48,8 +48,7 @@ export class OfflineSync {
   };
 
   private started = false;
-  private passRequested = false;
-  private manualPassRequested = false;
+  private queuedPass: 'none' | 'automatic' | 'manual' = 'none';
   private shrinking = false;
   private persistenceAsked = false;
   private reloadQueued = false;
@@ -80,18 +79,19 @@ export class OfflineSync {
   }
 
   requestPass(): void {
-    if (this.syncsOnItsOwn()) this.queuePass();
+    if (this.syncsOnItsOwn()) this.enqueue('automatic');
   }
 
   syncNow(): void {
-    if (!this.isReady()) return;
-    if (this.isBusy()) this.manualPassRequested = true;
-    else void this.runPasses();
+    if (this.isReady()) this.enqueue('manual');
   }
 
-  private queuePass(): void {
-    if (this.isBusy()) this.passRequested = true;
-    else void this.runPasses();
+  private enqueue(kind: 'automatic' | 'manual'): void {
+    if (!this.isBusy()) {
+      void this.runPasses();
+      return;
+    }
+    if (this.queuedPass !== 'manual') this.queuedPass = kind;
   }
 
   private isBusy(): boolean {
@@ -99,7 +99,9 @@ export class OfflineSync {
   }
 
   private hasPassWaiting(): boolean {
-    return this.manualPassRequested || (this.passRequested && this.syncsOnItsOwn());
+    return (
+      this.queuedPass === 'manual' || (this.queuedPass === 'automatic' && this.syncsOnItsOwn())
+    );
   }
 
   private adoptKeptChange({ entryId, isKept }: KeptChange): void {
@@ -175,8 +177,7 @@ export class OfflineSync {
 
   private async runRequestedPasses(): Promise<void> {
     do {
-      this.passRequested = false;
-      this.manualPassRequested = false;
+      this.queuedPass = 'none';
       await this.runPass().catch(() => undefined);
       this.progress.clear();
     } while (this.hasPassWaiting());
@@ -268,7 +269,6 @@ export class OfflineSync {
     return items.filter((item) => this.isStillWanted(item.entryId));
   }
 
-  /** Out of reach (mode On included) or another account aborts the pass for the rest of its run. */
   private passSignal(): AbortSignal {
     if (!this.isReady() || this.identity.userId() !== this.passOwner) this.pass.abort();
     return this.pass.signal;

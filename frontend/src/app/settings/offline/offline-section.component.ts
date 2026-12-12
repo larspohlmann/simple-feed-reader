@@ -91,9 +91,7 @@ export class OfflineSectionComponent {
   readonly disabledOfflineAfters = computed(() =>
     this.switchingUnused() ? this.offlineAfters : [],
   );
-  readonly syncBlocked = computed(
-    () => this.storingUnused() || this.sync.running() || this.connectivity.unreachable(),
-  );
+  readonly syncBlocked = computed(() => this.sync.running() || this.connectivity.unreachable());
 
   readonly lastSync = computed(() => {
     const time = this.sync.lastSyncAt();
