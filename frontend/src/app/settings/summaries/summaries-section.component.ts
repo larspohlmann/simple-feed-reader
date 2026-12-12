@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AiAvailabilityService } from '../../core/ai-availability.service';
+import { summaryAvailability } from '../../core/summary-availability.service';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { SettingsGroupComponent } from '../../shared/settings/settings-group/settings-group.component';
 import { SettingsRowComponent } from '../../shared/settings/settings-row/settings-row.component';
@@ -9,7 +10,7 @@ import { toastOnSaved } from '../../shared/toast/saved-toast';
 import { AiConfig } from '../ai/ai-settings.service';
 import { reloadOnConnectionChange } from '../connection-choice';
 import { ConnectionSelectComponent } from '../connection-select/connection-select.component';
-import { SummariesSettingsService, summaryAvailability } from './summaries-settings.service';
+import { SummariesSettingsService } from './summaries-settings.service';
 
 /** What the LLM does for article summaries: whether it writes them, and which connection does. */
 @Component({
