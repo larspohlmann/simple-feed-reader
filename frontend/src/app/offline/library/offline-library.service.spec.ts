@@ -1,9 +1,13 @@
 import { countValueReads, useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { forceCloseDatabase } from 'fake-indexeddb';
+import { aReaderArticle } from '../../../testing/reader-content-testing';
 import { TokenStore } from '../../core/auth/token.store';
+import { ReaderArticle } from '../../reader/models';
 import { OfflineLibrary } from './offline-library.service';
 import { OfflineImage, OfflineItem, OfflineLinkArticle } from './offline-records';
+
+const ARTICLE: ReaderArticle = aReaderArticle({ url: 'https://a.test', title: 'stored' });
 
 function item(entryId: number): OfflineItem {
   return { entryId, entry: { id: entryId, isKept: true } as never, enteredAt: entryId * 10 };
@@ -52,7 +56,7 @@ async function writeV1Library(): Promise<void> {
 function linkArticle(url: string, entryIds: number[]): OfflineLinkArticle {
   return {
     url,
-    content: { status: 'ok', url, title: url } as never,
+    content: ARTICLE,
     readerVersion: 'v1',
     entryIds,
   };
@@ -136,9 +140,12 @@ describe('OfflineLibrary', () => {
     expect(await library.findBody(1)).toEqual({ entryId: 1, detail });
     expect(await library.findBody(2)).toBeNull();
 
-    const content = { status: 'ok', url: 'https://a.test' } as never;
-    await library.putArticle({ entryId: 1, content, readerVersion: 'v1' });
-    expect(await library.findArticle(1)).toEqual({ entryId: 1, content, readerVersion: 'v1' });
+    await library.putArticle({ entryId: 1, content: ARTICLE, readerVersion: 'v1' });
+    expect(await library.findArticle(1)).toEqual({
+      entryId: 1,
+      content: ARTICLE,
+      readerVersion: 'v1',
+    });
     expect(await library.findArticle(2)).toBeNull();
   });
 
@@ -157,7 +164,7 @@ describe('OfflineLibrary', () => {
       entryId: 1,
       detail: { contentHtml: null, chapters: [], transcript: null },
     });
-    await library.putArticle({ entryId: 1, content: {} as never, readerVersion: null });
+    await library.putArticle({ entryId: 1, content: ARTICLE, readerVersion: null });
     await library.removeEntry(1);
     expect(await library.findItem(1)).toBeNull();
     expect(await library.findBody(1)).toBeNull();
@@ -540,6 +547,26 @@ describe('OfflineLibrary', () => {
       expect(await library.findLinkArticle('https://l.test/gone')).toBeNull();
     });
 
+    it('replaces the content and reader version of a stored link article, keeping its owners', async () => {
+      await library.putLinkArticle(linkArticle('https://l.test/a', [1, 2]));
+      const fresh = aReaderArticle({ url: 'https://l.test/a', title: 'fresh' });
+
+      await library.replaceLinkArticleContent('https://l.test/a', fresh, 'v2');
+
+      expect(await library.findLinkArticle('https://l.test/a')).toEqual({
+        url: 'https://l.test/a',
+        content: fresh,
+        readerVersion: 'v2',
+        entryIds: [1, 2],
+      });
+    });
+
+    it('replaces no content where no link article is stored', async () => {
+      await library.replaceLinkArticleContent('https://l.test/none', ARTICLE, 'v2');
+
+      expect(await library.findLinkArticle('https://l.test/none')).toBeNull();
+    });
+
     it('removing one owner keeps a shared link article', async () => {
       await library.putLinkArticle(linkArticle('https://l.test/a', [1, 2]));
 
@@ -569,7 +596,7 @@ describe('OfflineLibrary', () => {
       expect(await library.findLinkArticle('https://l.test/b')).not.toBeNull();
     });
 
-    it('drops on open a link article no stored item owns, and keeps one an item still owns', async () => {
+    it('drops on open a link article no stored item owns, and keeps one an item still owns beside a stale owner', async () => {
       await library.putItem(item(1));
       await library.putLinkArticle(linkArticle('https://l.test/orphan', [5]));
       await library.putLinkArticle(linkArticle('https://l.test/shared', [1, 5]));
@@ -580,6 +607,17 @@ describe('OfflineLibrary', () => {
 
       expect(await reopened.findLinkArticle('https://l.test/orphan')).toBeNull();
       expect((await reopened.findLinkArticle('https://l.test/shared'))?.entryIds).toEqual([1, 5]);
+    });
+
+    it('drops on open a link article with no owner at all', async () => {
+      await library.putItem(item(1));
+      await library.putLinkArticle(linkArticle('https://l.test/unowned', []));
+      TestBed.resetTestingModule();
+
+      const reopened = TestBed.inject(OfflineLibrary);
+      await reopened.ensureOpen();
+
+      expect(await reopened.findLinkArticle('https://l.test/unowned')).toBeNull();
     });
 
     it('wipe clears link articles', async () => {

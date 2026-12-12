@@ -10,6 +10,7 @@ import {
   OfflineStats,
 } from './offline-records';
 import { whenTransactionEnds } from '../../core/indexed-db';
+import { ReaderArticle } from '../../reader/reader-content';
 import { OfflineDatabase, STORE_NAMES } from './offline-database';
 import * as linkArticles from './link-articles';
 import { dropOwner, readIndexesDroppingOrphans } from './stored-indexes';
@@ -135,6 +136,14 @@ export class OfflineLibrary {
 
   addLinkArticleOwner(url: string, entryId: number): Promise<void> {
     return linkArticles.addLinkArticleOwner(this.database, url, entryId);
+  }
+
+  replaceLinkArticleContent(
+    url: string,
+    content: ReaderArticle,
+    readerVersion: string | null,
+  ): Promise<void> {
+    return linkArticles.replaceLinkArticleContent(this.database, url, { content, readerVersion });
   }
 
   findImage(url: string): Promise<OfflineImage | null> {

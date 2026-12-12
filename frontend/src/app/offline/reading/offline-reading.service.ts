@@ -70,13 +70,7 @@ export class OfflineReading {
   /** Only a stored link article is replaced; a reload never makes one. */
   async updateLinkArticle(url: string, content: ReaderArticle): Promise<void> {
     if (!(await this.isOwnedByAccount())) return;
-    const stored = await this.library.findLinkArticle(url);
-    if (!stored) return;
-    await this.library.putLinkArticle({
-      ...stored,
-      content,
-      readerVersion: this.readerVersion.current(),
-    });
+    await this.library.replaceLinkArticleContent(url, content, this.readerVersion.current());
   }
 
   private async whenReadable<T>(entryId: number, read: () => Promise<T | null>): Promise<T | null> {

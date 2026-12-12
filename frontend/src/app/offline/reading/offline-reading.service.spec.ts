@@ -25,7 +25,7 @@ describe('OfflineReading', () => {
     isStored: jest.Mock;
     putArticle: jest.Mock;
     findLinkArticle: jest.Mock;
-    putLinkArticle: jest.Mock;
+    replaceLinkArticleContent: jest.Mock;
     findOwner: jest.Mock;
   };
   let userId: WritableSignal<number | null>;
@@ -41,7 +41,7 @@ describe('OfflineReading', () => {
       isStored: jest.fn(async (id: number) => id === 1),
       putArticle: jest.fn().mockResolvedValue(undefined),
       findLinkArticle: jest.fn().mockResolvedValue(null),
-      putLinkArticle: jest.fn().mockResolvedValue(undefined),
+      replaceLinkArticleContent: jest.fn().mockResolvedValue(undefined),
       findOwner: jest.fn().mockResolvedValue(1),
     };
     userId = signal<number | null>(1);
@@ -170,25 +170,18 @@ describe('OfflineReading', () => {
       expect(await reading.findLinkArticle(URL)).toBeNull();
     });
 
-    it('replaces a stored link article, keeping its entries', async () => {
+    it('replaces the stored link article content under the current reader version', async () => {
       TestBed.inject(ReaderOutputVersion).current.set('v9');
       const fresh = aReaderArticle({ url: 'https://x/fresh' });
       await reading.updateLinkArticle(URL, fresh);
-      expect(library.putLinkArticle).toHaveBeenCalledWith({
-        url: URL,
-        content: fresh,
-        readerVersion: 'v9',
-        entryIds: [4, 5],
-      });
+      expect(library.replaceLinkArticleContent).toHaveBeenCalledWith(URL, fresh, 'v9');
+      expect(library.findLinkArticle).not.toHaveBeenCalled();
     });
 
-    it('creates no link article on a reload, nor writes to another account', async () => {
-      library.findLinkArticle.mockResolvedValue(null);
-      await reading.updateLinkArticle(URL, article);
-      library.findLinkArticle.mockResolvedValue(stored);
+    it("writes no link article to another account's library", async () => {
       userId.set(2);
       await reading.updateLinkArticle(URL, article);
-      expect(library.putLinkArticle).not.toHaveBeenCalled();
+      expect(library.replaceLinkArticleContent).not.toHaveBeenCalled();
     });
   });
 

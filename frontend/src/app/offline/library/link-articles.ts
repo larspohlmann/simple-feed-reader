@@ -31,6 +31,16 @@ export function addLinkArticleOwner(
   );
 }
 
+export function replaceLinkArticleContent(
+  database: OfflineDatabase,
+  url: string,
+  replacement: Pick<OfflineLinkArticle, 'content' | 'readerVersion'>,
+): Promise<void> {
+  return changeLinkArticle(database, url, (stored) =>
+    stored ? { ...stored, ...replacement } : null,
+  );
+}
+
 export function dropLinkArticleOwner(linkArticles: IDBObjectStore, entryId: number): void {
   const owned = linkArticles.index(LINK_ARTICLE_OWNERS).getAll(entryId);
   owned.onsuccess = () => {
