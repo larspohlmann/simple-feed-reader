@@ -276,9 +276,10 @@ export class AiSettingsService {
 
   /** Which connection writes summaries depends on every connection, and the summaries section may not be mounted to say. */
   private refreshSummaryAvailability(): void {
-    this.http
-      .get<SummariesSettingsState>(`${this.base}/api/me/ai/summaries`)
-      .subscribe((state) => this.availability.applySummaries(summaryAvailability(state)));
+    this.http.get<SummariesSettingsState>(`${this.base}/api/me/ai/summaries`).subscribe({
+      next: (state) => this.availability.applySummaries(summaryAvailability(state)),
+      error: () => undefined,
+    });
   }
 
   private run<T>(

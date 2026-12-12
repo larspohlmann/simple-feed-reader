@@ -379,6 +379,27 @@ describe('AiSettingsService', () => {
     expect(availability.model()).toBeNull();
   });
 
+  it('keeps the summary availability it had when refreshing it fails', () => {
+    jest.useFakeTimers();
+    availability.applySummaries({ available: true, model: 'gpt-4o' });
+    service.load();
+    ctrl.expectOne(`${base}/api/me/ai`).flush({
+      configs: [config({ id: 1, active: true, ready: true, model: 'gpt-4o' })],
+      activeId: 1,
+    });
+
+    service.remove(1);
+    ctrl
+      .expectOne(`${base}/api/me/ai/configs/1`)
+      .flush(null, { status: 204, statusText: 'No Content' });
+    ctrl
+      .expectOne(`${base}/api/me/ai/summaries`)
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(() => jest.runOnlyPendingTimers()).not.toThrow();
+    expect(availability.summaries()).toEqual({ available: true, model: 'gpt-4o' });
+  });
+
   it('drops a non-active configuration without disturbing availability', () => {
     service.load();
     ctrl.expectOne(`${base}/api/me/ai`).flush({
