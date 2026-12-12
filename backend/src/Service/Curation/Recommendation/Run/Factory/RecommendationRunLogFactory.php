@@ -8,6 +8,7 @@ use App\Entity\ProfileRun;
 use App\Entity\RecommendationRun;
 use App\Entity\RecommendationRunLog;
 use App\Entity\StoryAiRun;
+use App\Entity\SummaryRun;
 use App\Repository\RecommendationRunLogRepository;
 use App\Service\Curation\Recommendation\Run\Model\CallSlotModel;
 use Symfony\Component\Clock\ClockInterface;
@@ -48,6 +49,11 @@ final readonly class RecommendationRunLogFactory
     public function createForStoryAiRun(StoryAiRun $storyAiRun, string $renderedRequest): RecommendationRunLog
     {
         return RecommendationRunLog::forStoryAiRun($storyAiRun, $renderedRequest, $this->clock->now());
+    }
+
+    public function createForSummaryRun(SummaryRun $summaryRun, string $renderedRequest): RecommendationRunLog
+    {
+        return RecommendationRunLog::forSummaryRun($summaryRun, $renderedRequest, $this->clock->now());
     }
 
     /** Derived from the rows already recorded, so the recorder cannot disagree with its own rows. */

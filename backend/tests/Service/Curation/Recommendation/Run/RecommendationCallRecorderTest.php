@@ -8,6 +8,7 @@ use App\Entity\ProfileRun;
 use App\Entity\RecommendationRun;
 use App\Entity\RecommendationRunLog;
 use App\Entity\StoryAiRun;
+use App\Entity\SummaryRun;
 use App\Entity\User;
 use App\Enum\AiRunKind;
 use App\Enum\CallPhase;
@@ -298,6 +299,36 @@ final class RecommendationCallRecorderTest extends DbTestCase
         self::assertSame('story_title', $log['phase']);
         self::assertSame(3_000, (int) $log['cost_nano_credits']);
         self::assertSame($storyRun->requireId(), (int) $log['story_ai_run_id']);
+    }
+
+    public function testSummaryRunCallsLogAndBillTheSummaryRun(): void
+    {
+        $summaryRun = new SummaryRun($this->user, null, null, new \DateTimeImmutable('2026-12-12T09:00:00Z'));
+        $this->entityManager->persist($summaryRun);
+        $this->entityManager->flush();
+        $call = $this->recorder->beginForSummaryRun($summaryRun, $this->request([]));
+
+        $call->received(
+            new ProviderCallReceiptModel('req-1', 'gpt-x', new ProviderCallUsageModel(90, 12, 0, 0, 2_000)),
+            256,
+        );
+        $call->finishUsable('A short summary.');
+
+        /** @var array{prompt_tokens: int|string, completion_tokens: int|string} $run */
+        $run = $this->entityManager->getConnection()->fetchAssociative(
+            'SELECT prompt_tokens, completion_tokens FROM summary_run WHERE id = ?',
+            [$summaryRun->requireId()],
+        );
+        self::assertSame(90, (int) $run['prompt_tokens']);
+        self::assertSame(12, (int) $run['completion_tokens']);
+        /** @var array{phase: string, cost_nano_credits: int|string, summary_run_id: int|string|null} $log */
+        $log = $this->entityManager->getConnection()->fetchAssociative(
+            'SELECT phase, cost_nano_credits, summary_run_id FROM recommendation_run_log WHERE summary_run_id = ?',
+            [$summaryRun->requireId()],
+        );
+        self::assertSame('summary', $log['phase']);
+        self::assertSame(2_000, (int) $log['cost_nano_credits']);
+        self::assertSame($summaryRun->requireId(), (int) $log['summary_run_id']);
     }
 
     private function runningProfileRun(): ProfileRun

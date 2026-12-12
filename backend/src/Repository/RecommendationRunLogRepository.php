@@ -47,6 +47,7 @@ final class RecommendationRunLogRepository extends ServiceEntityRepository
             AiRunKind::ForYou => RunLogOwner::Run,
             AiRunKind::Profile => RunLogOwner::ProfileRun,
             AiRunKind::Story => RunLogOwner::StoryAiRun,
+            AiRunKind::Summary => RunLogOwner::SummaryRun,
         };
     }
 
@@ -187,8 +188,9 @@ final class RecommendationRunLogRepository extends ServiceEntityRepository
             ->leftJoin('l.run', 'r')
             ->leftJoin('l.profileRun', 'p')
             ->leftJoin('l.storyAiRun', 's')
+            ->leftJoin('l.summaryRun', 'u')
             ->where('l.id = :id')
-            ->andWhere('r.user = :user OR p.user = :user OR s.user = :user')
+            ->andWhere('r.user = :user OR p.user = :user OR s.user = :user OR u.user = :user')
             ->setParameter('id', $logId)
             ->setParameter('user', $user)
             ->getQuery()

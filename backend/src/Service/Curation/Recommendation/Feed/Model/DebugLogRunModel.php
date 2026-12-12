@@ -7,10 +7,11 @@ namespace App\Service\Curation\Recommendation\Feed\Model;
 use App\Entity\ProfileRun;
 use App\Entity\RecommendationRun;
 use App\Entity\StoryAiRun;
+use App\Entity\SummaryRun;
 use App\Enum\AiRunKind;
 use App\Enum\RunStatus;
 
-/** A story run records no status, error, retries or completion, so those stay null rather than invented. */
+/** A story or summary run records no status, error, retries or completion, so those stay null rather than invented. */
 final readonly class DebugLogRunModel
 {
     public function __construct(
@@ -47,6 +48,11 @@ final readonly class DebugLogRunModel
     public static function fromStoryAiRun(StoryAiRun $run): self
     {
         return new self(AiRunKind::Story, $run->requireId(), null, null, null, $run->getCreatedAt(), null);
+    }
+
+    public static function fromSummaryRun(SummaryRun $run): self
+    {
+        return new self(AiRunKind::Summary, $run->requireId(), null, null, null, $run->getCreatedAt(), null);
     }
 
     public function toHistoryCursor(): RunHistoryCursorModel

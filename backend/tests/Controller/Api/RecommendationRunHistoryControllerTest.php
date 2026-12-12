@@ -7,6 +7,7 @@ namespace App\Tests\Controller\Api;
 use App\Entity\ProfileRun;
 use App\Entity\RecommendationRun;
 use App\Entity\StoryAiRun;
+use App\Entity\SummaryRun;
 use App\Entity\User;
 use App\Enum\ProfileRunTrigger;
 use App\Enum\RecommendationEngineKind;
@@ -348,6 +349,72 @@ final class RecommendationRunHistoryControllerTest extends ApiTestCase
         self::assertSame(1_230, $payload['totalCostNanoCredits']);
     }
 
+    public function testASummaryRunListsWithItsKindAndCost(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('run-history-summary@example.test');
+        $this->seedOneRunOfEveryKind($user);
+        $summaryRun = $this->persistSummaryRunAt($user, new \DateTimeImmutable('2026-08-03 10:03:00'));
+        $this->priceRow('summary_run', $summaryRun->requireId(), 5);
+
+        $client->request('GET', self::HISTORY_ROUTE, server: $headers);
+
+        self::assertResponseIsSuccessful();
+        $payload = $this->payload($client);
+        /** @var array<string, mixed> $latest */
+        $latest = $payload['latest'];
+        /** @var list<array<string, mixed>> $runs */
+        $runs = $latest['runs'];
+        self::assertSame(['summary', 'story', 'profile', 'for_you'], array_column($runs, 'kind'));
+        self::assertSame($summaryRun->getId(), $runs[0]['id']);
+        self::assertSame(5, $runs[0]['costNanoCredits']);
+        self::assertNull($runs[0]['status']);
+        self::assertSame(1_235, $payload['totalCostNanoCredits']);
+        /** @var list<array<string, mixed>> $months */
+        $months = $payload['months'];
+        self::assertSame(4, $months[0]['runCount']);
+        self::assertSame(1_235, $months[0]['costNanoCredits']);
+    }
+
+    public function testSummaryFilterReturnsOnlySummaryRuns(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('run-history-summary-filter@example.test');
+        $this->seedOneRunOfEveryKind($user);
+        $summaryRun = $this->persistSummaryRunAt($user, new \DateTimeImmutable('2026-08-03 10:03:00'));
+        $this->priceRow('summary_run', $summaryRun->requireId(), 5);
+
+        $client->request('GET', self::HISTORY_ROUTE . '?kind=summary', server: $headers);
+
+        self::assertResponseIsSuccessful();
+        $payload = $this->payload($client);
+        /** @var list<array<string, mixed>> $months */
+        $months = $payload['months'];
+        self::assertSame(1, $months[0]['runCount']);
+        self::assertSame(5, $months[0]['costNanoCredits']);
+        /** @var array<string, mixed> $latest */
+        $latest = $payload['latest'];
+        /** @var list<array<string, mixed>> $runs */
+        $runs = $latest['runs'];
+        self::assertSame(['summary'], array_column($runs, 'kind'));
+    }
+
+    public function testRunsOfOneSecondPageAcrossAllFourKinds(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('run-history-summary-tie@example.test');
+        $createdAt = new \DateTimeImmutable('2026-08-03 10:00:00');
+        $this->persistSummaryRunAt($user, $createdAt);
+        $this->persistStoryRunAt($user, $createdAt);
+
+        $client->request('GET', self::HISTORY_ROUTE . '/2026-08', server: $headers);
+
+        self::assertResponseIsSuccessful();
+        /** @var list<array<string, mixed>> $runs */
+        $runs = $this->payload($client)['runs'];
+        self::assertSame(['story', 'summary'], array_column($runs, 'kind'));
+    }
+
     public function testKindFilterNarrowsMonthsAndRows(): void
     {
         $client = self::createClient();
@@ -461,6 +528,15 @@ final class RecommendationRunHistoryControllerTest extends ApiTestCase
     private function persistStoryRunAt(User $user, \DateTimeImmutable $createdAt): StoryAiRun
     {
         $run = new StoryAiRun($user, StoryAiTask::Title, $createdAt);
+        $this->entityManager()->persist($run);
+        $this->entityManager()->flush();
+
+        return $run;
+    }
+
+    private function persistSummaryRunAt(User $user, \DateTimeImmutable $createdAt): SummaryRun
+    {
+        $run = new SummaryRun($user, null, null, $createdAt);
         $this->entityManager()->persist($run);
         $this->entityManager()->flush();
 

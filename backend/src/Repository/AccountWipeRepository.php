@@ -23,6 +23,7 @@ use App\Entity\SocialAccount;
 use App\Entity\StoryAiRun;
 use App\Entity\StorySettings;
 use App\Entity\Subscription;
+use App\Entity\SummaryRun;
 use App\Entity\SummarySettings;
 use App\Entity\Tag;
 use App\Entity\TrendingSnapshot;
@@ -58,8 +59,10 @@ final readonly class AccountWipeRepository
             ))->setParameter('user', $user)->execute();
         }
         $this->logs->deleteForUserOutside($user, RunLogOwner::StoryAiRun, []);
+        $this->logs->deleteForUserOutside($user, RunLogOwner::SummaryRun, []);
         $this->deleteByUser(RecommendationRun::class, $user);
         $this->deleteByUser(StoryAiRun::class, $user);
+        $this->deleteByUser(SummaryRun::class, $user);
         $this->deleteByUser(ProfileRun::class, $user);
         $this->deleteByUser(YourStreamEntry::class, $user);
         $this->deleteByUser(YourStreamWord::class, $user);

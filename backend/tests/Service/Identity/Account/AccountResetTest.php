@@ -25,6 +25,7 @@ use App\Entity\StoryAiRun;
 use App\Entity\StorySettings;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionTag;
+use App\Entity\SummaryRun;
 use App\Entity\SummarySettings;
 use App\Entity\Tag;
 use App\Entity\TrendingSnapshot;
@@ -322,6 +323,48 @@ final class AccountResetTest extends DbTestCase
             $connection->fetchOne(
                 'SELECT COUNT(*) FROM recommendation_run_log WHERE story_ai_run_id = ?',
                 [$storyRunId],
+            ),
+        );
+    }
+
+    public function testAResetForgetsSummaryRunsAndTheirCalls(): void
+    {
+        [$user, , $entry] = $this->seedAccount('reset-summary-runs@example.com');
+        $bystander = $this->user('reset-summary-runs-bystander@example.com');
+        $summaryRun = new SummaryRun($user, $entry, null, new \DateTimeImmutable('2026-08-05T00:00:00Z'));
+        $bystandersRun = new SummaryRun($bystander, $entry, null, new \DateTimeImmutable('2026-08-05T00:00:00Z'));
+        $this->entityManager->persist($summaryRun);
+        $this->entityManager->persist($bystandersRun);
+        $this->entityManager->persist(
+            RecommendationRunLog::forSummaryRun($summaryRun, '{}', new \DateTimeImmutable('2026-08-05T00:00:00Z')),
+        );
+        $this->entityManager->persist(
+            RecommendationRunLog::forSummaryRun($bystandersRun, '{}', new \DateTimeImmutable('2026-08-05T00:00:00Z')),
+        );
+        $this->entityManager->flush();
+        $summaryRunId = $summaryRun->requireId();
+        $bystandersRunId = $bystandersRun->requireId();
+
+        $this->reset()->reset($user);
+
+        $connection = $this->entityManager->getConnection();
+        self::assertEquals(0, $connection->fetchOne('SELECT COUNT(*) FROM summary_run WHERE id = ?', [$summaryRunId]));
+        self::assertEquals(
+            0,
+            $connection->fetchOne(
+                'SELECT COUNT(*) FROM recommendation_run_log WHERE summary_run_id = ?',
+                [$summaryRunId],
+            ),
+        );
+        self::assertEquals(
+            1,
+            $connection->fetchOne('SELECT COUNT(*) FROM summary_run WHERE id = ?', [$bystandersRunId]),
+        );
+        self::assertEquals(
+            1,
+            $connection->fetchOne(
+                'SELECT COUNT(*) FROM recommendation_run_log WHERE summary_run_id = ?',
+                [$bystandersRunId],
             ),
         );
     }
