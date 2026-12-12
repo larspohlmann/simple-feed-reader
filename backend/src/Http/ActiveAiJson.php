@@ -28,13 +28,12 @@ final readonly class ActiveAiJson
     public function from(User $user): array
     {
         $connection = $user->getActiveAiProviderSettings();
-        $summaryConnection = $this->summarySettings->findWritingConnection($user);
 
         return [
             'ready' => AiReadiness::isReady($connection),
             'model' => $connection?->getModel(),
             'capabilities' => null === $connection ? null : $this->capabilities->from($connection),
-            'summaries' => ['available' => null !== $summaryConnection, 'model' => $summaryConnection?->getModel()],
+            'summaries' => SummarySettingsJson::availability($this->summarySettings->findWritingConnection($user)),
         ];
     }
 }

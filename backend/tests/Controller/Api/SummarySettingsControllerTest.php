@@ -11,7 +11,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * @phpstan-type State array{
- *     enabled: bool, connectionId: ?int, connection: ?array{id: int}, candidates: list<array{id: int}>
+ *     enabled: bool,
+ *     connectionId: ?int,
+ *     connection: ?array{id: int},
+ *     candidates: list<array{id: int}>,
+ *     availability: array{available: bool, model: ?string},
  * }
  */
 final class SummarySettingsControllerTest extends ApiTestCase
@@ -121,6 +125,20 @@ final class SummarySettingsControllerTest extends ApiTestCase
 
         $this->put($client, $headers, ['enabled' => false, 'connectionId' => null]);
 
+        self::assertSame(['available' => false, 'model' => null], $this->meSummaries($client, $headers));
+    }
+
+    public function testTheSettingsAnswerWhetherSummariesCanBeWrittenAsMeDoes(): void
+    {
+        $client = static::createClient();
+        [$headers, $user] = $this->bearerAndUser('summary-availability@example.test');
+        $this->fixtures()->seedReadyAiSettingsFor($user, 'qwen3-14b');
+
+        $client->request('GET', self::URI, server: $headers);
+        self::assertSame(['available' => true, 'model' => 'qwen3-14b'], $this->state($client)['availability']);
+
+        $this->put($client, $headers, ['enabled' => false, 'connectionId' => null]);
+        self::assertSame(['available' => false, 'model' => null], $this->state($client)['availability']);
         self::assertSame(['available' => false, 'model' => null], $this->meSummaries($client, $headers));
     }
 

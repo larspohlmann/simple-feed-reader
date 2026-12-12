@@ -7,7 +7,7 @@ namespace App\Http;
 use App\Entity\AiProviderSettings;
 use App\Service\Curation\Summary\Model\SummarySettingsModel;
 
-/** The summary settings' state. `connection` is the one that writes; null means none can. */
+/** The summary settings' state. `connection` is the one that would write; `availability` says whether summaries can be written now. */
 final class SummarySettingsJson
 {
     /** @return array<string, mixed> */
@@ -18,7 +18,14 @@ final class SummarySettingsJson
             'connectionId' => $settings->storedConnection?->getId(),
             'connection' => null === $settings->connection ? null : self::connection($settings->connection),
             'candidates' => array_map(self::connection(...), $settings->candidates),
+            'availability' => self::availability($settings->writingConnection()),
         ];
+    }
+
+    /** @return array{available: bool, model: ?string} */
+    public static function availability(?AiProviderSettings $writingConnection): array
+    {
+        return ['available' => null !== $writingConnection, 'model' => $writingConnection?->getModel()];
     }
 
     /** @return array{id: ?int, name: ?string, baseUrl: string, model: ?string} */

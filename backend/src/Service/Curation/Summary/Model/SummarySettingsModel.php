@@ -17,4 +17,10 @@ final readonly class SummarySettingsModel
         public array $candidates,
     ) {
     }
+
+    /** The connection that writes summaries; null while they are off or none can write. */
+    public function writingConnection(): ?AiProviderSettings
+    {
+        return $this->enabled ? $this->connection : null;
+    }
 }

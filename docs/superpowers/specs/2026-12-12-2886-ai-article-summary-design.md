@@ -98,7 +98,8 @@ real render, desktop and phone (`docs/design-language.md` before adding the surf
   `connection` (nullable `AiProviderSettings`, `onDelete: SET NULL`; null = the active connection). No row = the
   defaults.
 - `GET`/`PUT /api/me/ai/summaries`, shaped like `/api/me/ai/stories`: `enabled`, `connectionId`, `candidates`
-  (connections that can serve), and the usable connection. Connection rules come from `ConnectionPicks`, exactly as
+  (connections that can serve), the usable connection, and `availability` (`{available, model}`, the block
+  `/api/me` carries under `ai.summaries`). Connection rules come from `ConnectionPicks`, exactly as
   `StoryWritingConnections` uses them; `forgetConnection` runs when a connection is removed.
 - The profile (`GET /api/me`) or the settings response tells the article view whether summaries are available
   (enabled and a usable connection), so the strip can be hidden without an extra call per article.
