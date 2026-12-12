@@ -7,6 +7,7 @@ import { ChapterDto, EntryDetailDto, TranscriptDto } from '../../models';
 import { OfflineReading } from '../../../offline/reading/offline-reading.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { injectOffline } from '../../../offline/connectivity.service';
+import { SavedSummary } from '../summary/summary.models';
 
 /** How many article bodies stay cached at once — one browsing session's worth
  *  of feed reading, not the whole account's history. */
@@ -16,15 +17,22 @@ export type BodyOfDetail = Pick<EntryDetailDto, 'contentHtml' | 'chapters' | 'tr
 
 export type EntryBodyState =
   | { status: 'loading' }
-  | { status: 'ok'; html: string | null; chapters: ChapterDto[]; transcript: TranscriptDto | null }
+  | {
+      status: 'ok';
+      html: string | null;
+      chapters: ChapterDto[];
+      transcript: TranscriptDto | null;
+      summary: SavedSummary | null;
+    }
   | { status: 'error' };
 
-function okBody(detail: BodyOfDetail): EntryBodyState {
+function okBody(detail: BodyOfDetail, summary: SavedSummary | null): EntryBodyState {
   return {
     status: 'ok',
     html: detail.contentHtml,
     chapters: detail.chapters ?? [],
     transcript: detail.transcript,
+    summary,
   };
 }
 
@@ -61,9 +69,9 @@ export class EntryBodyService {
   /** Seed the cache from a detail response already in hand (a deep link's own
    *  fetch), skipping a redundant request. Writes the existing signal in
    *  place so a view already reading it for this id sees the update. */
-  seed(id: number, detail: BodyOfDetail): void {
+  seed(id: number, detail: BodyOfDetail, summary: SavedSummary | null): void {
     const state = this.cache.get(id) ?? signal<EntryBodyState>({ status: 'loading' });
-    state.set(okBody(detail));
+    state.set(okBody(detail, summary));
     this.touch(id, state);
   }
 
@@ -117,7 +125,7 @@ export class EntryBodyService {
     const lookup = from(this.offlineReading.findBody(id))
       .pipe(finalize(() => this.inFlight.delete(state)))
       .subscribe((stored) => {
-        if (stored) state.set(okBody(stored));
+        if (stored) state.set(okBody(stored, null));
         else otherwise();
       });
     this.inFlight.set(state, lookup);
@@ -145,7 +153,7 @@ export class EntryBodyService {
       )
       .subscribe({
         next: (response) => {
-          state.set(okBody(response.entry));
+          state.set(okBody(response.entry, response.summary));
           this.rows.mergeCompleted([response.completed]);
           adoptState(response.entry);
         },

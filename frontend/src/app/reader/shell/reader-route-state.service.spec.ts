@@ -89,7 +89,7 @@ describe('ReaderRouteState', () => {
     await settle();
 
     expect(entries.holdUnlisted).toHaveBeenCalledWith(STORED, adoptState);
-    expect(seed).toHaveBeenCalledWith(514, DETAIL);
+    expect(seed).toHaveBeenCalledWith(514, DETAIL, null);
   });
 
   it('holds nothing when the library does not hold the entry either', async () => {

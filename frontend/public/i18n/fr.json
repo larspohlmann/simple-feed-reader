@@ -2184,6 +2184,18 @@
       "googleReaderName": "JSON Google Reader",
       "googleReaderDescription": "Pour les lecteurs de flux comme FreshRSS. Conserve le texte des articles et vos libellés. FreshRSS s’abonne au flux de chaque article lors de l’import.",
       "submit": "Exporter"
+    },
+    "summary": {
+      "summarize": "Résumer cet article",
+      "writing": "Rédaction du résumé…",
+      "title": "Résumé IA",
+      "regenerate": "Régénérer",
+      "copy": "Copier",
+      "copied": "Résumé copié",
+      "expand": "Afficher le résumé",
+      "collapse": "Masquer le résumé",
+      "failed": "Le résumé n’a pas pu être rédigé.",
+      "retry": "Réessayer"
     }
   },
   "social": {

@@ -42,6 +42,7 @@ import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.d
 import { LightboxPictureDirective } from '../../../shared/lightbox/lightbox-picture.directive';
 import { NeedsServerDirective } from '../../../offline/needs-server.directive';
 import { ConnectivityService, injectOffline } from '../../../offline/connectivity.service';
+import { ArticleSummaryComponent } from '../summary/article-summary.component';
 
 function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): boolean {
   if (left === null || right === null) return left === right;
@@ -71,6 +72,7 @@ function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): 
     ArticleContentComponent,
     ShareButtonComponent,
     SelectionShareComponent,
+    ArticleSummaryComponent,
   ],
   providers: [ReadingScope, ArticleSelection, ArticleScrollRestore],
   templateUrl: './article-page.component.html',

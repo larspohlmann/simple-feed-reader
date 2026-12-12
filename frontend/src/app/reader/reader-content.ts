@@ -1,3 +1,5 @@
+import type { SavedSummary } from './article/summary/summary.models';
+
 /** A picture the backend chose to lead the article, with the dimensions its
  *  source declared. Null width/height mean unknown, so no space is reserved. */
 export interface HeroImageDto {
@@ -22,6 +24,8 @@ export interface ReaderArticle {
    *  picture is restored into contentHtml during extraction (#681). */
   originalHero: HeroImageDto | null;
   extractedAt: string;
+  /** Only the link reader's `GET /api/reader` carries it. */
+  summary?: SavedSummary | null;
 }
 
 type ExtractionFailureReason = 'no_url' | 'fetch' | 'unextractable' | 'empty' | 'mismatch';
@@ -35,6 +39,8 @@ export interface ReaderFailure {
    *  status or transport message; a reason with no such cause is null. */
   detail: string | null;
   originalHero: HeroImageDto | null;
+  /** Only the link reader's `GET /api/reader` carries it. */
+  summary?: SavedSummary | null;
 }
 
 export type ReaderContent = ReaderArticle | ReaderFailure;

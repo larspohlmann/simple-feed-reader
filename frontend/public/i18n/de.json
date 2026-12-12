@@ -2184,6 +2184,18 @@
       "googleReaderName": "Google-Reader-JSON",
       "googleReaderDescription": "Für Feedreader wie FreshRSS. Behält den Artikeltext und deine Labels. FreshRSS abonniert beim Import den Feed jedes Artikels.",
       "submit": "Exportieren"
+    },
+    "summary": {
+      "summarize": "Artikel zusammenfassen",
+      "writing": "Zusammenfassung wird geschrieben…",
+      "title": "KI-Zusammenfassung",
+      "regenerate": "Neu schreiben",
+      "copy": "Kopieren",
+      "copied": "Zusammenfassung kopiert",
+      "expand": "Zusammenfassung zeigen",
+      "collapse": "Zusammenfassung ausblenden",
+      "failed": "Die Zusammenfassung konnte nicht geschrieben werden.",
+      "retry": "Erneut versuchen"
     }
   },
   "social": {

@@ -11,6 +11,7 @@ import { articlePostMedia } from '../post-media/article-post-media';
 import { textOf } from '../../../shared/text-of';
 import { StoredImages } from '../../../offline/images/stored-images.service';
 import { deferStoredImages } from '../../../offline/images/stored-image-source';
+import { SavedSummary, SummarySource } from '../summary/summary.models';
 
 const NO_ARTICLE_REASONS: ReadonlySet<ReaderFailure['reason']> = new Set([
   'unextractable',
@@ -103,6 +104,21 @@ export class ArticleSource {
     return body?.status === 'ok' && body.transcript !== null && textOf(body.html) === '';
   });
 
+  readonly savedSummary = computed<SavedSummary | null>(() => {
+    const body = this.feedBody();
+    return body?.status === 'ok' ? body.summary : null;
+  });
+
+  /** Which text the page shows, so a summary records what it was written from. */
+  readonly shownSource = computed<SummarySource>(() => {
+    if (this.transcriptIsTheBody()) return 'transcript';
+    return this.showsReaderArticle() ? 'reader' : 'original';
+  });
+
+  private readonly showsReaderArticle = computed(
+    () => this.readerMode.mode() === 'reader' && this.article() !== null,
+  );
+
   /** Recomputes once when the library's first load lands; later stores stay untracked, so an open body never re-renders. */
   readonly displayHtml = computed(() => {
     this.storedImages.ready();
@@ -111,7 +127,7 @@ export class ArticleSource {
 
   private readonly shownHtml = computed(() => {
     const article = this.article();
-    if (this.readerMode.mode() === 'reader' && article) return article.contentHtml;
+    if (this.showsReaderArticle() && article) return article.contentHtml;
     // The summary renders at once; the body (once the store fetches it)
     // replaces it in place, and a failed fetch leaves the summary standing.
     return this.feedBodyHtml() ?? escapeHtml(this.entry().summary ?? '');

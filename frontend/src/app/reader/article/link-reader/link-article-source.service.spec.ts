@@ -53,6 +53,21 @@ describe('LinkArticleSource', () => {
     expect(source.title()).toBe('The extracted story');
   });
 
+  it('writes a summary for the signed link and keeps the one the page brought', () => {
+    const saved = {
+      text: 'Saved.',
+      source: 'reader' as const,
+      model: 'Mistral Small',
+      createdAt: '2026-12-12T10:00:00Z',
+    };
+    linkTarget.set(LINK);
+    TestBed.tick();
+    replies.next({ ...story, summary: saved });
+
+    expect(source.summaryTarget()).toEqual({ kind: 'link', url: LINK.url, token: LINK.token });
+    expect(source.savedSummary()).toEqual(saved);
+  });
+
   it('lets go of the page when the link closes', () => {
     openTheLink();
 

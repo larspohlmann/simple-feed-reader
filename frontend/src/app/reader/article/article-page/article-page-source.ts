@@ -3,6 +3,7 @@ import { AudioTrack } from '../../audio-player.service';
 import { EmbedTrackOrigin } from '../../audio/embed-track';
 import { SocialNetworkName } from '../../../core/social-network';
 import { ChapterDto, HeroImageDto, ImageRenditionDto } from '../../models';
+import { SavedSummary, SummaryTarget } from '../summary/summary.models';
 
 export interface ArticlePageBody {
   readonly html: string;
@@ -53,6 +54,8 @@ export interface ArticlePageSource {
   readonly canRefresh: Signal<boolean>;
   readonly failure: Signal<ArticlePageFailure | null>;
   readonly socialPost: Signal<boolean>;
+  readonly summaryTarget: Signal<SummaryTarget | null>;
+  readonly savedSummary: Signal<SavedSummary | null>;
   dropLead(): void;
   reload(): void;
 }

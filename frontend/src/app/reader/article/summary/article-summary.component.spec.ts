@@ -1,0 +1,276 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { Subject } from 'rxjs';
+import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
+import { StubArticlePageSource } from '../../../../testing/article-page-source-testing';
+import { AiAvailabilityService } from '../../../core/ai-availability.service';
+import { ToastService } from '../../../shared/toast/toast.service';
+import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
+import { ArticleSummaryApi } from './article-summary-api';
+import { ArticleSummaryComponent } from './article-summary.component';
+import { SavedSummary, SummaryStreamEvent, SummaryTarget } from './summary.models';
+
+const ENTRY_TARGET: SummaryTarget = { kind: 'entry', entryId: 7, source: 'reader' };
+const LINK_TARGET: SummaryTarget = { kind: 'link', url: 'https://news.test/a', token: 'tok' };
+
+const SAVED: SavedSummary = {
+  text: 'The saved summary.',
+  source: 'reader',
+  model: 'Mistral Small',
+  createdAt: '2026-12-12T10:00:00Z',
+};
+
+function articleOf(words: number): string {
+  return `<p>${Array.from({ length: words }, (_, index) => `word${index}`).join(' ')}</p>`;
+}
+
+describe('ArticleSummaryComponent', () => {
+  let fixture: ComponentFixture<ArticleSummaryComponent>;
+  let source: StubArticlePageSource;
+  let streams: Subject<SummaryStreamEvent>[];
+  let generate: jest.Mock;
+  let copy: jest.Mock;
+  let toast: jest.Mock;
+  const offline = signal(false);
+
+  beforeEach(() => {
+    offline.set(false);
+    streams = [];
+    generate = jest.fn(() => {
+      const stream = new Subject<SummaryStreamEvent>();
+      streams.push(stream);
+      return stream;
+    });
+    copy = jest.fn(() => true);
+    toast = jest.fn();
+    source = new StubArticlePageSource({
+      body: { html: articleOf(250), pageUrl: 'https://news.test/a', network: null },
+    });
+    source.key.set('entry:7');
+    source.summaryTarget.set(ENTRY_TARGET);
+    TestBed.configureTestingModule({
+      imports: [ArticleSummaryComponent, provideTranslocoTesting()],
+      providers: [
+        ...provideConnectivityForTest(offline),
+        { provide: ARTICLE_PAGE_SOURCE, useValue: source },
+        { provide: ArticleSummaryApi, useValue: { generate } },
+        { provide: Clipboard, useValue: { copy } },
+        { provide: ToastService, useValue: { show: toast } },
+      ],
+    });
+    summariesAvailable(true);
+  });
+
+  function summariesAvailable(available: boolean): void {
+    TestBed.inject(AiAvailabilityService).applySummaries({
+      available,
+      model: available ? 'Mistral Small' : null,
+    });
+  }
+
+  function mount(): HTMLElement {
+    fixture = TestBed.createComponent(ArticleSummaryComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function render(): HTMLElement {
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const strip = (element: HTMLElement) => element.querySelector<HTMLButtonElement>('.strip');
+  const header = (element: HTMLElement) => element.querySelector<HTMLButtonElement>('.card .head');
+  const summaryText = (element: HTMLElement) => element.querySelector('.card .text');
+  const footerAction = (element: HTMLElement, label: string) =>
+    Array.from(element.querySelectorAll<HTMLButtonElement>('.foot button')).find(
+      (button) => button.textContent?.trim() === label,
+    );
+
+  it('offers the summary on a strip naming the model', () => {
+    const element = mount();
+
+    expect(strip(element)!.textContent).toContain('Summarize this article');
+    expect(element.querySelector('.strip .model')!.textContent!.trim()).toBe('Mistral Small');
+  });
+
+  it('posts the shown text and streams the summary in, ending expanded', () => {
+    const element = mount();
+
+    strip(element)!.click();
+    render();
+
+    expect(generate).toHaveBeenCalledWith(
+      ENTRY_TARGET,
+      expect.stringMatching(/^word0 word1 .* word249$/),
+    );
+    expect(element.querySelector('.card')!.textContent).toContain('Writing summary…');
+    expect(strip(element)).toBeNull();
+
+    streams[0].next({ type: 'delta', text: 'The new' });
+    render();
+    expect(summaryText(element)!.textContent).toContain('The new');
+    expect(element.querySelector('.card .text .caret')).not.toBeNull();
+
+    streams[0].next({ type: 'delta', text: 'The new summary' });
+    streams[0].next({ type: 'done', summary: { ...SAVED, text: 'The new summary.' } });
+    render();
+
+    expect(header(element)!.textContent).toContain('AI summary');
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('true');
+    expect(summaryText(element)!.textContent!.trim()).toBe('The new summary.');
+    expect(element.querySelector('.card .text .caret')).toBeNull();
+    expect(element.querySelector('.foot .model')!.textContent!.trim()).toBe('Mistral Small');
+  });
+
+  it('regenerates from the footer and copies the text to the clipboard', () => {
+    const element = mount();
+    strip(element)!.click();
+    streams[0].next({ type: 'done', summary: SAVED });
+    render();
+
+    footerAction(element, 'Copy')!.click();
+    expect(copy).toHaveBeenCalledWith('The saved summary.');
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: 'Summary copied' }));
+
+    footerAction(element, 'Regenerate')!.click();
+    render();
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(element.querySelector('.card')!.textContent).toContain('Writing summary…');
+  });
+
+  it('opens a saved summary collapsed and toggles it from its header row', () => {
+    source.savedSummary.set(SAVED);
+    const element = mount();
+
+    expect(strip(element)).toBeNull();
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
+    expect(header(element)!.textContent).toContain('Mistral Small');
+    expect(summaryText(element)).toBeNull();
+
+    header(element)!.click();
+    render();
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('true');
+    expect(summaryText(element)!.textContent!.trim()).toBe('The saved summary.');
+
+    header(element)!.click();
+    render();
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
+    expect(summaryText(element)).toBeNull();
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it('starts collapsed again when the article is opened anew', () => {
+    source.savedSummary.set(SAVED);
+    const element = mount();
+    header(element)!.click();
+    render();
+
+    source.key.set('entry:8');
+    render();
+    source.key.set('entry:7');
+    render();
+
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('forgets a summary being written when another article opens', () => {
+    const element = mount();
+    strip(element)!.click();
+    render();
+
+    source.key.set('entry:8');
+    render();
+
+    expect(streams[0].observed).toBe(false);
+    expect(strip(element)).not.toBeNull();
+  });
+
+  it('shows a saved summary with summaries switched off, without Regenerate or a strip', () => {
+    summariesAvailable(false);
+    source.savedSummary.set(SAVED);
+    const element = mount();
+
+    header(element)!.click();
+    render();
+
+    expect(summaryText(element)!.textContent!.trim()).toBe('The saved summary.');
+    expect(footerAction(element, 'Copy')).toBeDefined();
+    expect(footerAction(element, 'Regenerate')).toBeUndefined();
+    expect(strip(element)).toBeNull();
+  });
+
+  it('hides Regenerate offline', () => {
+    offline.set(true);
+    source.savedSummary.set(SAVED);
+    const element = mount();
+    header(element)!.click();
+    render();
+
+    expect(footerAction(element, 'Regenerate')).toBeUndefined();
+  });
+
+  it('turns a stream error into the failure banner, whose Retry writes again', () => {
+    const element = mount();
+    strip(element)!.click();
+    streams[0].next({
+      type: 'error',
+      problem: { type: 'summary_empty', title: 'The model wrote no summary', status: 502 },
+    });
+    render();
+
+    const banner = element.querySelector('app-error-banner')!;
+    expect(banner.textContent).toContain('The summary could not be written.');
+    expect(banner.textContent).not.toContain('The model wrote no summary');
+
+    element.querySelector<HTMLButtonElement>('app-error-banner .action')!.click();
+    render();
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it('turns a refusal before the stream into the failure banner with Retry', () => {
+    const element = mount();
+    strip(element)!.click();
+    streams[0].error(
+      new HttpErrorResponse({
+        status: 409,
+        error: { type: 'summaries_unavailable', title: 'Summaries are unavailable', status: 409 },
+      }),
+    );
+    render();
+
+    const banner = element.querySelector('app-error-banner')!;
+    expect(banner.textContent).toContain('The summary could not be written.');
+    expect(banner.querySelector('.action')!.textContent!.trim()).toBe('Retry');
+  });
+
+  it('offers no strip for an article under two hundred words', () => {
+    source.body.set({ html: articleOf(150), pageUrl: null, network: null });
+
+    expect(strip(mount())).toBeNull();
+  });
+
+  it('renders nothing with summaries unavailable and nothing saved', () => {
+    summariesAvailable(false);
+
+    expect(mount().children.length).toBe(0);
+  });
+
+  it('offers no strip offline', () => {
+    offline.set(true);
+
+    expect(strip(mount())).toBeNull();
+  });
+
+  it('posts a link reader page by its signed address', () => {
+    source.summaryTarget.set(LINK_TARGET);
+    const element = mount();
+
+    strip(element)!.click();
+
+    expect(generate).toHaveBeenCalledWith(LINK_TARGET, expect.stringContaining('word0'));
+  });
+});

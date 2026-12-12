@@ -43,6 +43,35 @@ describe('EntryArticlePage', () => {
     expect(page().leadVersions()).toEqual([]);
   });
 
+  it('writes a summary for the entry from the text the page shows', () => {
+    entry.set(anEntry({ id: 42 }));
+    TestBed.configureTestingModule({
+      providers: [
+        EntryArticlePage,
+        {
+          provide: ArticleSource,
+          useValue: {
+            entry,
+            hero,
+            chapters: signal([]),
+            shownSource: signal('original'),
+            savedSummary: signal(null),
+          },
+        },
+        { provide: ReaderModeService, useValue: { mode: signal('reader') } },
+        { provide: OwnInstanceLinks, useValue: {} },
+        { provide: AudioPlayerService, useValue: {} },
+        { provide: ListenLauncher, useValue: {} },
+      ],
+    });
+
+    expect(TestBed.inject(EntryArticlePage).summaryTarget()).toEqual({
+      kind: 'entry',
+      entryId: 42,
+      source: 'original',
+    });
+  });
+
   describe('a failure (#2830)', () => {
     const lostConnection = signal(false);
 

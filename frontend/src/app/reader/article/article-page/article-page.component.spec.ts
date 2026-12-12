@@ -118,6 +118,12 @@ describe('ArticlePageComponent', () => {
     expect(element.querySelector('app-selection-share')).toBeNull();
   });
 
+  it('places the summary right after the view’s own head', () => {
+    const element = mount();
+
+    expect(element.querySelector('.head-probe + app-article-summary')).not.toBeNull();
+  });
+
   it('heads the page with the source’s title, nameplate and meta line', () => {
     const element = mount();
 

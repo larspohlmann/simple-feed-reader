@@ -33,7 +33,13 @@ describe('ArticleSource chapters', () => {
 
   it('serves the chapters of a loaded body', () => {
     expect(
-      sourceWith({ status: 'ok', html: '<p>x</p>', chapters, transcript: null }).chapters(),
+      sourceWith({
+        status: 'ok',
+        html: '<p>x</p>',
+        chapters,
+        transcript: null,
+        summary: null,
+      }).chapters(),
     ).toEqual(chapters);
   });
 
@@ -81,7 +87,8 @@ describe('ArticleSource chapters', () => {
           {
             provide: EntryBodyService,
             useValue: {
-              body: () => signal({ status: 'ok', html: BODY, chapters: [], transcript: null }),
+              body: () =>
+                signal({ status: 'ok', html: BODY, chapters: [], transcript: null, summary: null }),
             },
           },
         ],
@@ -133,6 +140,7 @@ describe('ArticleSource chapters', () => {
       html,
       chapters: [],
       transcript,
+      summary: null,
     });
 
     it('serves the transcript of a loaded body', () => {
@@ -158,6 +166,32 @@ describe('ArticleSource chapters', () => {
     it('is not the body while the body loads', () => {
       expect(sourceWith({ status: 'loading' }).transcriptIsTheBody()).toBe(false);
     });
+
+    it('is what a summary is written from when it is the body', () => {
+      expect(sourceWith(okBody(null)).shownSource()).toBe('transcript');
+    });
+
+    it('leaves the shown original to a summary when there are show notes', () => {
+      expect(sourceWith(okBody('<p>Show notes</p>')).shownSource()).toBe('original');
+    });
+  });
+
+  it('serves the saved summary the body brought', () => {
+    const saved = {
+      text: 'Saved.',
+      source: 'reader' as const,
+      model: 'Mistral Small',
+      createdAt: '2026-12-12T10:00:00Z',
+    };
+    const body: EntryBodyState = {
+      status: 'ok',
+      html: '<p>x</p>',
+      chapters: [],
+      transcript: null,
+      summary: saved,
+    };
+
+    expect(sourceWith(body).savedSummary()).toEqual(saved);
   });
 });
 

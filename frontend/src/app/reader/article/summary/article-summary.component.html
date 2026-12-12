@@ -1,0 +1,72 @@
+@let state = view();
+@switch (state.kind) {
+  @case ('idle') {
+    <button type="button" class="strip" (click)="generate()">
+      <app-icon class="spark" name="auto_awesome" size="md" />
+      <span class="label">{{ 'reader.summary.summarize' | transloco }}</span>
+      @if (model(); as model) {
+        <span class="model wide-only">{{ model }}</span>
+      }
+    </button>
+  }
+  @case ('writing') {
+    <section class="card" aria-live="polite">
+      <div class="head">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="title">{{ 'reader.summary.writing' | transloco }}</span>
+        @if (model(); as model) {
+          <span class="model">{{ model }}</span>
+        }
+      </div>
+      <p class="text">{{ state.text }}<span class="caret" aria-hidden="true"></span></p>
+    </section>
+  }
+  @case ('done') {
+    <section class="card" [class.collapsed]="!state.expanded">
+      <button
+        type="button"
+        class="head"
+        [attr.aria-expanded]="state.expanded"
+        [title]="(state.expanded ? 'reader.summary.collapse' : 'reader.summary.expand') | transloco"
+        (click)="toggle()"
+      >
+        <app-icon class="spark" name="auto_awesome" size="sm" />
+        <span class="title">{{ 'reader.summary.title' | transloco }}</span>
+        @if (!state.expanded && state.summary.model; as model) {
+          <span class="model wide-only">{{ model }}</span>
+        }
+        <app-icon
+          class="chevron"
+          [name]="state.expanded ? 'expand_less' : 'expand_more'"
+          size="md"
+        />
+      </button>
+      @if (state.expanded) {
+        <p class="text">{{ state.summary.text }}</p>
+        <div class="foot">
+          @if (state.summary.model; as model) {
+            <span class="model">{{ model }}</span>
+          }
+          @if (canGenerate()) {
+            <button type="button" (click)="generate()">
+              {{ 'reader.summary.regenerate' | transloco }}
+            </button>
+          }
+          <button type="button" (click)="copy(state.summary.text)">
+            {{ 'reader.summary.copy' | transloco }}
+          </button>
+        </div>
+      }
+    </section>
+  }
+  @case ('failed') {
+    <section class="card">
+      <app-error-banner
+        [message]="state.messageKey | transloco"
+        [actionLabel]="'reader.summary.retry' | transloco"
+        [actionDisabled]="offline()"
+        (action)="generate()"
+      />
+    </section>
+  }
+}

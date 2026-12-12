@@ -185,7 +185,9 @@ describe('ReaderShellComponent', () => {
   beforeEach(() => {
     bodyStore = {
       seed: jest.fn(),
-      body: jest.fn(() => signal({ status: 'ok', html: null, chapters: [], transcript: null })),
+      body: jest.fn(() =>
+        signal({ status: 'ok', html: null, chapters: [], transcript: null, summary: null }),
+      ),
       retry: jest.fn(),
     };
     sessionStorage.clear(); // OnboardingSkip persists here; don't leak across tests
@@ -1547,6 +1549,7 @@ describe('ReaderShellComponent', () => {
         isHidden: true,
         isViewed: true,
       },
+      summary: null,
     });
     fixture.detectChanges();
 
@@ -1560,6 +1563,7 @@ describe('ReaderShellComponent', () => {
         chapters: [{ startSeconds: 5, title: 'Start' }],
         transcript: null,
       }),
+      null,
     );
     ctrl.verify();
   });

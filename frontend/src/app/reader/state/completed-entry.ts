@@ -1,4 +1,5 @@
 import { EntryDetailDto, EntryDto } from '../models';
+import { SavedSummary } from '../article/summary/summary.models';
 
 /** What `POST /api/entries/complete` answers per entry: the fields a completion can change (#1551). */
 export type CompletedEntryDto = Pick<
@@ -23,6 +24,7 @@ export type CompletedEntryDto = Pick<
 export interface EntryDetailResponse {
   entry: EntryDetailDto;
   completed: CompletedEntryDto;
+  summary: SavedSummary | null;
 }
 
 /** `entry` with what completing it filled in (#1502), or `entry` itself when the round filled in
