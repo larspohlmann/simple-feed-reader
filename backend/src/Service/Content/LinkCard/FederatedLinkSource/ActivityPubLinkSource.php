@@ -11,10 +11,9 @@ use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Outbound\Fetch\Model\ApiRequestModel;
 use App\Service\Outbound\Fetch\Model\ResponseSizeLimit;
 
-/** Runs inside the entry request, so its budget is short. */
 final readonly class ActivityPubLinkSource implements FederatedLinkSourceInterface
 {
-    public const float BUDGET_SECONDS = 3.0;
+    private const float BUDGET_SECONDS = 3.0;
 
     private const string ACCEPT = 'application/activity+json, '
         . 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"';
