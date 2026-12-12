@@ -50,7 +50,19 @@ export interface AiAvailability {
   readonly model: string | null;
   readonly ready: boolean;
   readonly capabilities: RecommendationCapabilities | null;
+  readonly summaries: SummaryAvailability;
 }
+
+/** Whether an article summary can be written, and by which model; the summaries setting and its connection decide. */
+export interface SummaryAvailability {
+  readonly available: boolean;
+  readonly model: string | null;
+}
+
+export const NO_SUMMARY_AVAILABILITY: SummaryAvailability = { available: false, model: null };
+
+/** What the active connection decides; the summaries setting has its own writer, `applySummaries`. */
+export type ConnectionAvailability = Omit<AiAvailability, 'summaries'>;
 
 /**
  * Whether AI features may run for the signed-in account.
@@ -68,10 +80,12 @@ export class AiAvailabilityService {
   private readonly capabilitiesSignal = signal<RecommendationCapabilities>(
     NO_RECOMMENDATION_CAPABILITIES,
   );
+  private readonly summariesSignal = signal<SummaryAvailability>(NO_SUMMARY_AVAILABILITY);
 
   readonly ready = this.readySignal.asReadonly();
   readonly model = this.modelSignal.asReadonly();
   readonly capabilities = this.capabilitiesSignal.asReadonly();
+  readonly summaries = this.summariesSignal.asReadonly();
 
   constructor() {
     // The token is the trigger, not `logout()`. The interceptor's 401 path
@@ -84,11 +98,17 @@ export class AiAvailabilityService {
   /** Take the account's values, right after `AuthService.loadMe()`. */
   adopt(user: CurrentUser): void {
     this.set(user.ai);
+    this.applySummaries(user.ai.summaries);
   }
 
   /** Take a settings write's own answer, so the section needs no profile refetch. */
-  apply(state: AiAvailability): void {
+  apply(state: ConnectionAvailability): void {
     this.set(state);
+  }
+
+  /** Take the summaries setting's own answer, so a toggle shows in the reader without a profile refetch. */
+  applySummaries(state: SummaryAvailability): void {
+    this.summariesSignal.set(state);
   }
 
   /**
@@ -99,9 +119,10 @@ export class AiAvailabilityService {
    */
   reset(): void {
     this.set({ ready: false, model: null, capabilities: null });
+    this.applySummaries(NO_SUMMARY_AVAILABILITY);
   }
 
-  private set(availability: AiAvailability): void {
+  private set(availability: ConnectionAvailability): void {
     this.readySignal.set(availability.ready);
     this.modelSignal.set(availability.model);
     this.capabilitiesSignal.set(availability.capabilities ?? NO_RECOMMENDATION_CAPABILITIES);

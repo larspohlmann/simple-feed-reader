@@ -475,7 +475,8 @@
       "runKind": {
         "for_you": "Für dich",
         "profile": "Profil",
-        "story": "Stories im Trend"
+        "story": "Stories im Trend",
+        "summary": "Zusammenfassungen"
       },
       "recommendations": {
         "title": "Empfehlungen",
@@ -545,6 +546,7 @@
         "debugPanelTitle": "Debug-Protokoll",
         "debugBatch": "Batch {{ n }}",
         "debugStoryTitle": "Story-Titel",
+        "debugSummary": "Zusammenfassung",
         "debugDedup": "Dedup",
         "debugDistill": "Destillation",
         "debugAttempt": "Versuch {{ n }}",
@@ -736,6 +738,17 @@
       "connectionActive": "Die aktive Verbindung",
       "connectionUnusable": "Eine Verbindung, die keinen Text mehr schreiben kann",
       "saved": "Story-Einstellungen gespeichert"
+    },
+    "summaries": {
+      "title": "Zusammenfassungen",
+      "caption": "Wie dein LLM bei Artikeln hilft.",
+      "enabled": "Artikelzusammenfassungen",
+      "enabledDesc": "Dein LLM schreibt eine kurze Zusammenfassung eines Artikels, wenn du danach fragst. Jeder Artikel wird einmal zusammengefasst und die Zusammenfassung bleibt gespeichert.",
+      "connection": "Verbindung",
+      "connectionDesc": "Die LLM-Verbindung, die Zusammenfassungen schreibt.",
+      "connectionActive": "Die aktive Verbindung",
+      "connectionUnusable": "Eine Verbindung, die keinen Text mehr schreiben kann",
+      "saved": "Einstellungen für Zusammenfassungen gespeichert"
     },
     "statistics": {
       "title": "Statistik"

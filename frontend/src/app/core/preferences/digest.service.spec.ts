@@ -43,7 +43,12 @@ const user = (digest: DigestConfig, timezone = 'UTC'): CurrentUser => ({
     trendingEnabled: true,
     confirmMarkRead: true,
   },
-  ai: { ready: false, model: null, capabilities: null },
+  ai: {
+    ready: false,
+    model: null,
+    capabilities: null,
+    summaries: { available: false, model: null },
+  },
   mail: { enabled: true },
   catalog: { hasEntries: true },
   emailVerified: true,

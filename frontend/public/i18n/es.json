@@ -475,7 +475,8 @@
       "runKind": {
         "for_you": "Para ti",
         "profile": "Perfil",
-        "story": "Noticias en Tendencias"
+        "story": "Noticias en Tendencias",
+        "summary": "Resúmenes"
       },
       "recommendations": {
         "title": "Recomendaciones",
@@ -545,6 +546,7 @@
         "debugPanelTitle": "Registro de depuración",
         "debugBatch": "Lote {{ n }}",
         "debugStoryTitle": "Título de la noticia",
+        "debugSummary": "Resumen",
         "debugDedup": "Deduplicación",
         "debugDistill": "Destilado",
         "debugAttempt": "intento {{ n }}",
@@ -736,6 +738,17 @@
       "connectionActive": "La conexión activa",
       "connectionUnusable": "Una conexión que ya no puede escribir texto",
       "saved": "Ajustes de las noticias guardados"
+    },
+    "summaries": {
+      "title": "Resúmenes",
+      "caption": "Cómo te ayuda tu LLM con los artículos.",
+      "enabled": "Resúmenes de artículos",
+      "enabledDesc": "Tu LLM escribe un breve resumen de un artículo cuando lo pides. Cada artículo se resume una sola vez y el resumen se conserva.",
+      "connection": "Conexión",
+      "connectionDesc": "La conexión LLM que escribe los resúmenes.",
+      "connectionActive": "La conexión activa",
+      "connectionUnusable": "Una conexión que ya no puede escribir texto",
+      "saved": "Ajustes de resúmenes guardados"
     },
     "statistics": {
       "title": "Estadísticas"

@@ -239,7 +239,7 @@ describe('RecommendationRunHistoryComponent', () => {
       fixture.detectChanges();
     }
 
-    it('offers All, For you, Profile and Trending stories, with All selected', () => {
+    it('offers All, For you, Profile, Trending stories and Summaries, with All selected', () => {
       const element = mount(OVERVIEW);
 
       const buttons = Array.from(element.querySelectorAll('.run-history__filter button'));
@@ -248,6 +248,7 @@ describe('RecommendationRunHistoryComponent', () => {
         'For you',
         'Profile',
         'Trending stories',
+        'Summaries',
       ]);
       expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
     });

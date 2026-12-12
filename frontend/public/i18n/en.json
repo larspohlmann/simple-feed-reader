@@ -475,7 +475,8 @@
       "runKind": {
         "for_you": "For you",
         "profile": "Profile",
-        "story": "Trending stories"
+        "story": "Trending stories",
+        "summary": "Summaries"
       },
       "recommendations": {
         "title": "Recommendations",
@@ -545,6 +546,7 @@
         "debugPanelTitle": "Debug log",
         "debugBatch": "Batch {{ n }}",
         "debugStoryTitle": "Story title",
+        "debugSummary": "Summary",
         "debugDedup": "Dedup",
         "debugDistill": "Distill",
         "debugAttempt": "attempt {{ n }}",
@@ -736,6 +738,17 @@
       "connectionActive": "The active connection",
       "connectionUnusable": "A connection that can no longer write text",
       "saved": "Story settings saved"
+    },
+    "summaries": {
+      "title": "Summaries",
+      "caption": "How your LLM helps with articles.",
+      "enabled": "Article summaries",
+      "enabledDesc": "Your LLM writes a short summary of an article when you ask for one. Each article is summarised once and the summary is kept.",
+      "connection": "Connection",
+      "connectionDesc": "The LLM connection that writes summaries.",
+      "connectionActive": "The active connection",
+      "connectionUnusable": "A connection that can no longer write text",
+      "saved": "Summary settings saved"
     },
     "statistics": {
       "title": "Statistics"

@@ -5,6 +5,7 @@ import {
   AiAvailabilityService,
   NO_RECOMMENDATION_CAPABILITIES,
   RecommendationCapabilities,
+  SummaryAvailability,
 } from './ai-availability.service';
 import { CurrentUser } from './auth/auth.service';
 
@@ -19,12 +20,14 @@ describe('AiAvailabilityService', () => {
     ready: boolean,
     model: string | null,
     capabilities: RecommendationCapabilities | null = null,
-  ): CurrentUser => ({ ai: { ready, model, capabilities } }) as CurrentUser;
+    summaries: SummaryAvailability = { available: false, model: null },
+  ): CurrentUser => ({ ai: { ready, model, capabilities, summaries } }) as CurrentUser;
 
   const availability = (over: Partial<AiAvailability>): AiAvailability => ({
     model: null,
     ready: false,
     capabilities: null,
+    summaries: { available: false, model: null },
     ...over,
   });
 
@@ -44,6 +47,26 @@ describe('AiAvailabilityService', () => {
     ai.apply(availability({ model: 'gpt-4o-mini', ready: true }));
     expect(ai.ready()).toBe(true);
     expect(ai.model()).toBe('gpt-4o-mini');
+  });
+
+  it('adopts the summary availability of the account', () => {
+    const ai = service();
+    ai.adopt(user(true, 'gpt-4o', null, { available: true, model: 'qwen3-14b' }));
+    expect(ai.summaries()).toEqual({ available: true, model: 'qwen3-14b' });
+  });
+
+  it('keeps the summary availability when a connection change is applied', () => {
+    const ai = service();
+    ai.applySummaries({ available: true, model: 'qwen3-14b' });
+    ai.apply({ ready: true, model: 'gpt-4o', capabilities: null });
+    expect(ai.summaries()).toEqual({ available: true, model: 'qwen3-14b' });
+  });
+
+  it('drops the summary availability with the signed-out account', () => {
+    const ai = service();
+    ai.applySummaries({ available: true, model: 'qwen3-14b' });
+    ai.reset();
+    expect(ai.summaries()).toEqual({ available: false, model: null });
   });
 
   it('drops the signed-out account state', () => {

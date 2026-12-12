@@ -16,6 +16,7 @@ import { API_BASE_URL } from '../../core/api';
 import { ConfirmData } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { profileRun, profileState } from '../../../testing/profile-settings';
 import { storiesState } from '../../../testing/stories-settings';
+import { summariesState } from '../../../testing/summaries-settings';
 import { AiFailure, ScopedAiFailure } from './ai-failure';
 import { AiSectionComponent } from './ai-section.component';
 import { AiConfig, AiModel, AiSettingsService } from './ai-settings.service';
@@ -242,6 +243,7 @@ describe('AiSectionComponent', () => {
     http.expectOne('/api/me/ai/profile').flush(profileState());
     http.expectOne('/api/me/ai/profile/runs/current').flush(profileRun());
     http.expectOne('/api/me/ai/stories').flush(storiesState());
+    http.expectOne('/api/me/ai/summaries').flush(summariesState());
   };
 
   const CONFIG = config({ id: 7 });

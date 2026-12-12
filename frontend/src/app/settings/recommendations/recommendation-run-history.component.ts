@@ -58,6 +58,7 @@ const KIND_FILTERS: readonly { option: string; kind: AiRunKind | null }[] = [
   { option: 'runKind.for_you', kind: 'for_you' },
   { option: 'runKind.profile', kind: 'profile' },
   { option: 'runKind.story', kind: 'story' },
+  { option: 'runKind.summary', kind: 'summary' },
 ];
 
 /** What every AI run has cost (#409, #2355): one collapsible section per month
