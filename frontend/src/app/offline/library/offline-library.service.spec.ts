@@ -569,6 +569,19 @@ describe('OfflineLibrary', () => {
       expect(await library.findLinkArticle('https://l.test/b')).not.toBeNull();
     });
 
+    it('drops on open a link article no stored item owns, and keeps one an item still owns', async () => {
+      await library.putItem(item(1));
+      await library.putLinkArticle(linkArticle('https://l.test/orphan', [5]));
+      await library.putLinkArticle(linkArticle('https://l.test/shared', [1, 5]));
+      TestBed.resetTestingModule();
+
+      const reopened = TestBed.inject(OfflineLibrary);
+      await reopened.ensureOpen();
+
+      expect(await reopened.findLinkArticle('https://l.test/orphan')).toBeNull();
+      expect((await reopened.findLinkArticle('https://l.test/shared'))?.entryIds).toEqual([1, 5]);
+    });
+
     it('wipe clears link articles', async () => {
       await library.putLinkArticle(linkArticle('https://l.test/a', [1]));
 
