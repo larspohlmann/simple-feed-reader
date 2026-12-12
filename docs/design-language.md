@@ -1718,9 +1718,9 @@ The dimming is the `busy.dimmed` mixin in `src/app/theme/_busy.scss`.
 `BusyDirective` button is `disabled` (not `aria-busy`); other network controls bind
 `[disabled]` to `ConnectivityService.offline()` and style `:disabled` with
 `@include busy.unavailable` (the dimming plus a plain cursor); sidebar sections but Kept, and the
-mobile tag row, are `inert`. The header's `<app-offline-pill>` ("Offline") takes the
-settings "Experimental" badge's muted look (`--text-secondary`, `--fs-xs`,
-`--radius-pill`, a `--border` ring) in a `role="status"` host: after the name on a wide
+mobile tag row, are `inert`. The header's `<app-offline-pill>` ("Offline") is the
+settings "Experimental" badge's shape (`--fs-xs`, `--radius-pill`, a hairline ring) in the
+signal colour, `--accent` text and ring, so it stands out (#2875), in a `role="status"` host: after the name on a wide
 bar, after the search button on a narrow one. A player in an article reads "Needs a connection"
 (`reader.needsConnection`): in place of the Listen label, and over an embed or a video's 16:9
 box as a `--surface-1` panel with `--text-secondary`, `--fs-sm` text.

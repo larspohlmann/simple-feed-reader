@@ -11,10 +11,10 @@
   cursor: pointer;
   font-family: inherit;
   border-radius: var(--radius-pill);
-  color: var(--text-secondary);
+  color: var(--accent);
   font-size: var(--fs-xs);
   line-height: var(--lh-tight);
   white-space: nowrap;
 
-  @include glass-rim.ring(var(--border), control);
+  @include glass-rim.ring(var(--accent), control);
 }
