@@ -1,4 +1,4 @@
-import { Provider, Signal, signal } from '@angular/core';
+import { Provider, Signal, computed, signal } from '@angular/core';
 import { ConnectivityService } from '../app/offline/connectivity.service';
 import { OfflineMode } from '../app/offline/offline-settings.service';
 
@@ -13,6 +13,7 @@ export function provideConnectivityForTest(
       useValue: {
         offline,
         mode,
+        unreachable: computed(() => offline() || mode() === 'on'),
         goOffline: jest.fn(),
         goOnline: jest.fn(),
         checkNow: jest.fn().mockResolvedValue(true),
