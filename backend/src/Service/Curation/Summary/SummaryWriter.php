@@ -51,15 +51,13 @@ final readonly class SummaryWriter
 
     /**
      * Refuses up front what can be refused before any text is written, then hands back the write itself, which holds
-     * the summary's lock until it ends.
+     * the summary's lock until it ends. The write throws EmptySummaryException when the model answers with nothing.
      *
      * @return \Closure(SummaryTextListenerInterface): ArticleSummary
      *
      * @throws SummariesUnavailableException
      * @throws SummarySourceTooShortException
      * @throws SummaryInProgressException while another generation of the same summary runs
-     *
-     * The write throws EmptySummaryException when the model answers with nothing.
      */
     public function begin(SummaryRequestModel $request): \Closure
     {
@@ -126,7 +124,7 @@ final readonly class SummaryWriter
             new SummaryStreamObserver($listener),
         );
 
-        $text = trim($answer);
+        $text = SummaryText::fromAnswer($answer);
         if ('' === $text) {
             $recordedCall->finishUnusable($answer);
 

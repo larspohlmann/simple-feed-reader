@@ -106,6 +106,47 @@ final class SummaryWriterTest extends DbTestCase
         self::assertSame(1, $this->summaryRowCount());
     }
 
+    public function testAReadersEntrySummaryAndLinkSummaryAreKeptApart(): void
+    {
+        $link = SharedLinks::of(
+            $this->entityManager,
+            new LinkCardContent('https://example.com/kept-apart', 'Title', null, null, 'example.com'),
+        );
+        $this->chat()->queueContent('Entry summary.');
+        $this->chat()->queueContent('Link summary.');
+
+        $this->write(self::words(200));
+        $this->writer()->begin(
+            new SummaryRequestModel($this->owner, SummaryTargetModel::forLink($link), 'Title', self::words(200), null),
+        )($this->ignoringListener());
+        $this->entityManager->clear();
+
+        self::assertSame(2, $this->summaryRowCount());
+    }
+
+    public function testALeadingThinkingBlockIsLeftOutOfTheSummary(): void
+    {
+        $this->chat()->queueContent("<think>\nThe reader wants two sentences.\n</think>\n\n  One. Two.\n");
+
+        self::assertSame('One. Two.', $this->write(self::words(200))->getText());
+    }
+
+    public function testAnAnswerThatIsOnlyThinkingSavesNothing(): void
+    {
+        $this->chat()->queueContent('<think>No summary after all.</think> ');
+
+        $this->expectException(EmptySummaryException::class);
+
+        $this->write(self::words(200));
+    }
+
+    public function testThinkingTagsInsideTheSummaryAreKept(): void
+    {
+        $this->chat()->queueContent('It explains the <think></think> tags. Two.');
+
+        self::assertSame('It explains the <think></think> tags. Two.', $this->write(self::words(200))->getText());
+    }
+
     public function testListenerSeesTheTextGrow(): void
     {
         $this->chat()->queueStreamedReply(

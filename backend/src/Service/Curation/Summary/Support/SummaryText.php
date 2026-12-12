@@ -27,6 +27,12 @@ final class SummaryText
             : mb_substr($window, 0, $lastSpace);
     }
 
+    /** The answer without the leading `<think>` block a local reasoning model writes when it has no reasoning channel. */
+    public static function fromAnswer(string $answer): string
+    {
+        return trim(preg_replace('#^\s*<think>.*?</think>#su', '', $answer, 1) ?? $answer);
+    }
+
     public static function countWords(string $text): int
     {
         return (int) preg_match_all('/\S+/u', mb_scrub($text, 'UTF-8'));
