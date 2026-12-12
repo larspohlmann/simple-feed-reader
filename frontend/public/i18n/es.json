@@ -279,7 +279,6 @@
         "60": "1 min",
         "300": "5 min"
       },
-      "unusedInMode": "Los ajustes atenuados no se usan en este modo.",
       "lastSync": "Última sincronización: {{when}}",
       "neverSynced": "Aún sin sincronizar",
       "quota": "El navegador permite a este sitio usar hasta {{quota}}.",

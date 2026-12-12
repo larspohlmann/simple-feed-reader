@@ -17,9 +17,6 @@
         (pick)="settings.setMode($event)"
       />
     </app-settings-row>
-    @if (switchingUnused()) {
-      <p class="unused" [id]="unusedNoteId">{{ 'settings.offline.unusedInMode' | transloco }}</p>
-    }
 
     @if (insecure) {
       <app-warning-box class="insecure">
@@ -40,8 +37,6 @@
       <app-toggle
         inputId="offline-images-toggle"
         [checked]="imagesSetting.enabled()"
-        [disabled]="storingUnused()"
-        [describedBy]="storingUnusedNote()"
         [label]="'settings.offline.images' | transloco"
         (toggled)="setImagesEnabled($event)"
       />
@@ -55,8 +50,6 @@
       <app-toggle
         inputId="offline-compress-toggle"
         [checked]="settings.compressImages()"
-        [disabled]="storingUnused()"
-        [describedBy]="storingUnusedNote()"
         [label]="'settings.offline.compress' | transloco"
         (toggled)="settings.setCompressImages($event)"
       />
@@ -72,8 +65,6 @@
         [compact]="true"
         [options]="imageCaps"
         [selected]="settings.imageCap()"
-        [disabledOptions]="disabledImageCaps()"
-        [describedBy]="storingUnusedNote()"
         ariaLabelKey="settings.offline.imageCap"
         labelPrefix="settings.offline.imageCapOption."
         (pick)="pickImageCap($event)"
@@ -89,8 +80,6 @@
         class="after-choice"
         [options]="offlineAfters"
         [selected]="settings.offlineAfter()"
-        [disabledOptions]="disabledOfflineAfters()"
-        [describedBy]="switchingUnusedNote()"
         ariaLabelKey="settings.offline.offlineAfter"
         labelPrefix="settings.offline.offlineAfterOption."
         (pick)="settings.setOfflineAfter($event)"
@@ -108,12 +97,7 @@
               : ('settings.offline.neverSynced' | transloco)
         "
       >
-        <app-button
-          class="sync-now"
-          [disabled]="syncBlocked()"
-          [ariaDescribedBy]="storingUnusedNote()"
-          (click)="sync.syncNow()"
-        >
+        <app-button class="sync-now" [disabled]="syncBlocked()" (click)="sync.syncNow()">
           {{ 'settings.offline.syncNow' | transloco }}
         </app-button>
       </app-settings-row>
