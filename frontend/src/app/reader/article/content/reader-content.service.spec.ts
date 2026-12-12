@@ -18,6 +18,8 @@ describe('ReaderContentService', () => {
   let cacheDelete: jest.Mock;
   let findArticle: jest.Mock;
   let updateArticle: jest.Mock;
+  let findLinkArticle: jest.Mock;
+  let updateLinkArticle: jest.Mock;
 
   beforeEach(() => {
     apiGet = jest.fn();
@@ -27,6 +29,8 @@ describe('ReaderContentService', () => {
     cacheDelete = jest.fn().mockResolvedValue(undefined);
     findArticle = jest.fn().mockResolvedValue(null);
     updateArticle = jest.fn().mockResolvedValue(undefined);
+    findLinkArticle = jest.fn().mockResolvedValue(null);
+    updateLinkArticle = jest.fn().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
         ReaderContentService,
@@ -38,7 +42,10 @@ describe('ReaderContentService', () => {
           provide: ReaderCacheService,
           useValue: { get: cacheGet, put: cachePut, delete: cacheDelete },
         },
-        { provide: OfflineReading, useValue: { findArticle, updateArticle } },
+        {
+          provide: OfflineReading,
+          useValue: { findArticle, updateArticle, findLinkArticle, updateLinkArticle },
+        },
       ],
     });
   });
@@ -93,24 +100,33 @@ describe('ReaderContentService', () => {
       expect(updateArticle).toHaveBeenCalledWith(1, ARTICLE);
     });
 
-    it('stores no failed reload, nor a signed url', async () => {
+    it('stores no failed reload', async () => {
       apiGet.mockReturnValue(of(aReaderFailure()));
-      signedApiGet.mockReturnValue(of(ARTICLE));
+      signedApiGet.mockReturnValue(of(aReaderFailure()));
       const service = TestBed.inject(ReaderContentService);
       await firstValueFrom(service.reload(1));
       await firstValueFrom(service.reload({ url: 'https://x/story', token: A_READER_TOKEN }));
       expect(updateArticle).not.toHaveBeenCalled();
+      expect(updateLinkArticle).not.toHaveBeenCalled();
     });
 
-    it('never looks up a signed url in the library', async () => {
-      cacheGet.mockResolvedValue(ARTICLE);
-      await firstValueFrom(
-        TestBed.inject(ReaderContentService).load({
-          url: 'https://x/story',
-          token: A_READER_TOKEN,
-        }),
-      );
+    it('the reader opens a link card from the stored copy', async () => {
+      const link = { url: 'https://x/story', token: A_READER_TOKEN };
+      cacheGet.mockResolvedValue(null);
+      findLinkArticle.mockResolvedValue(STORED);
+      const result = await firstValueFrom(TestBed.inject(ReaderContentService).load(link));
+      expect(result).toEqual(STORED);
+      expect(findLinkArticle).toHaveBeenCalledWith('https://x/story');
       expect(findArticle).not.toHaveBeenCalled();
+      expect(signedApiGet).not.toHaveBeenCalled();
+    });
+
+    it('a reload replaces the stored link article', async () => {
+      const link = { url: 'https://x/story', token: A_READER_TOKEN };
+      signedApiGet.mockReturnValue(of(ARTICLE));
+      await firstValueFrom(TestBed.inject(ReaderContentService).reload(link));
+      expect(updateLinkArticle).toHaveBeenCalledWith('https://x/story', ARTICLE);
+      expect(updateArticle).not.toHaveBeenCalled();
     });
   });
 

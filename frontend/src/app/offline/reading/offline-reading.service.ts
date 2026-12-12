@@ -37,6 +37,12 @@ export class OfflineReading {
     });
   }
 
+  async findLinkArticle(url: string): Promise<ReaderArticle | null> {
+    if (!(await this.isOwnedByAccount())) return null;
+    const stored = await this.library.findLinkArticle(url);
+    return stored && this.isServable(stored) ? stored.content : null;
+  }
+
   findBody(entryId: number): Promise<BodyOfDetail | null> {
     return this.whenReadable(
       entryId,
@@ -61,6 +67,18 @@ export class OfflineReading {
     });
   }
 
+  /** Only a stored link article is replaced; a reload never makes one. */
+  async updateLinkArticle(url: string, content: ReaderArticle): Promise<void> {
+    if (!(await this.isOwnedByAccount())) return;
+    const stored = await this.library.findLinkArticle(url);
+    if (!stored) return;
+    await this.library.putLinkArticle({
+      ...stored,
+      content,
+      readerVersion: this.readerVersion.current(),
+    });
+  }
+
   private async whenReadable<T>(entryId: number, read: () => Promise<T | null>): Promise<T | null> {
     return (await this.isReadable(entryId)) ? read() : null;
   }
@@ -76,7 +94,7 @@ export class OfflineReading {
   }
 
   /** A stale copy still beats nothing while the server cannot re-extract it. */
-  private isServable(stored: OfflineArticle): boolean {
+  private isServable(stored: Pick<OfflineArticle, 'readerVersion'>): boolean {
     return (
       this.connectivity.unreachable() || isCurrentArticle(stored, this.readerVersion.current())
     );
