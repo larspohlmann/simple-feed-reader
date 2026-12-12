@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
@@ -76,6 +76,7 @@ export class ImageDownload {
   private readonly progress = inject(SyncProgress);
   private readonly compressor = inject(ImageCompressor);
   private readonly imageQueue = new PacedQueue(IMAGES_PER_WINDOW, PACE_WINDOW_MS);
+  private readonly unavailable = new Set<string>();
 
   async run(items: OfflineItem[], pass: DownloadPass): Promise<void> {
     if (!this.isStoring()) return this.evictOverCap(0, pass);
@@ -108,7 +109,11 @@ export class ImageDownload {
 
   private async countMissing(planned: readonly PlannedItem[]): Promise<number> {
     const stored = await this.library.listImageSummaries();
-    const missing = new Set(planned.flatMap(({ urls }) => urls).filter((url) => !stored.has(url)));
+    const missing = new Set(
+      planned
+        .flatMap(({ urls }) => urls)
+        .filter((url) => !stored.has(url) && !this.unavailable.has(url)),
+    );
     return missing.size;
   }
 
@@ -130,10 +135,10 @@ export class ImageDownload {
       if (!stored.entryIds.includes(entryId)) await this.library.addImageOwner(url, entryId);
       return;
     }
-    if (!run.claimAttempt(url)) return;
+    if (!this.isWorthFetching(url, run)) return;
     await this.imageQueue.next();
     if (!this.mayStore(run, entryId)) return;
-    const fetched = await this.fetchImage(url, run.pass).catch(() => null);
+    const fetched = await this.fetchAvailable(url, run.pass);
     this.progress.stepDone();
     if (fetched === null || !this.mayStore(run, entryId)) return;
     const kept = await this.compressIfWanted(url, fetched);
@@ -143,6 +148,19 @@ export class ImageDownload {
     await this.library.putImage(kept, [entryId]);
     run.count(url, size);
     this.progress.limitRemaining(run.imagesThatFit());
+  }
+
+  private isWorthFetching(url: string, run: DownloadRun): boolean {
+    return !this.unavailable.has(url) && run.claimAttempt(url);
+  }
+
+  private async fetchAvailable(url: string, pass: DownloadPass): Promise<ImageBytes | null> {
+    try {
+      return await this.fetchImage(url, pass);
+    } catch (error) {
+      if (isNotFound(error)) this.unavailable.add(url);
+      return null;
+    }
   }
 
   private async compressIfWanted(url: string, image: ImageBytes): Promise<ImageToStore> {
@@ -206,6 +224,11 @@ export class ImageDownload {
       run.pass.isStillWanted(entryId)
     );
   }
+}
+
+/** The proxy's 404 is final: the publisher has no such image, or it is a type the proxy never serves. */
+function isNotFound(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
 }
 
 function newestFirst(left: OfflineItem, right: OfflineItem): number {
