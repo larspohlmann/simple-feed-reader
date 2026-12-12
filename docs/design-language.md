@@ -986,6 +986,10 @@ keys (`admin.retry` / `admin.dismiss` today). Extracted in #180 when the
 markup and styles behind three admin screens' error banners had drifted into
 byte-identical copies.
 
+Where the message and the buttons don't fit side by side (a phone, a second
+action), the buttons wrap onto their own line, aligned right; the message keeps
+at least `20ch` (#2865).
+
 **Not for:** a toast or a non-blocking notification — this is a static block
 that occupies layout where it renders, not an overlay.
 
