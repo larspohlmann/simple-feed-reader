@@ -19,6 +19,13 @@ export interface OfflineArticle {
   readerVersion: string | null;
 }
 
+export interface OfflineLinkArticle {
+  url: string;
+  content: ReaderArticle;
+  readerVersion: string | null;
+  entryIds: number[];
+}
+
 export interface OfflineImage {
   url: string;
   bytes: ArrayBuffer;

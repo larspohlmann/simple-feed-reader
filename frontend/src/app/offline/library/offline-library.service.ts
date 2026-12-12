@@ -6,10 +6,12 @@ import {
   OfflineImage,
   OfflineImageSummary,
   OfflineItem,
+  OfflineLinkArticle,
   OfflineStats,
 } from './offline-records';
 import { whenTransactionEnds } from '../../core/indexed-db';
-import { OfflineDatabase, StoreName } from './offline-database';
+import { OfflineDatabase, STORE_NAMES } from './offline-database';
+import * as linkArticles from './link-articles';
 import { dropOwner, readIndexesDroppingOrphans } from './stored-indexes';
 import { hasSameMembers } from './same-members';
 
@@ -123,6 +125,18 @@ export class OfflineLibrary {
     return this.database.write('articles', article);
   }
 
+  findLinkArticle(url: string): Promise<OfflineLinkArticle | null> {
+    return linkArticles.findLinkArticle(this.database, url);
+  }
+
+  putLinkArticle(article: OfflineLinkArticle): Promise<void> {
+    return linkArticles.putLinkArticle(this.database, article);
+  }
+
+  addLinkArticleOwner(url: string, entryId: number): Promise<void> {
+    return linkArticles.addLinkArticleOwner(this.database, url, entryId);
+  }
+
   findImage(url: string): Promise<OfflineImage | null> {
     return this.database.read<OfflineImage>('images', url);
   }
@@ -186,9 +200,10 @@ export class OfflineLibrary {
       .filter(([, summary]) => summary.entryIds.includes(entryId))
       .map(([url]) => url);
     const tx = database.transaction(
-      ['items', 'bodies', 'articles', 'imageSummaries', 'images'],
+      ['items', 'bodies', 'articles', 'imageSummaries', 'images', 'linkArticles'],
       'readwrite',
     );
+    linkArticles.dropLinkArticleOwner(tx.objectStore('linkArticles'), entryId);
     tx.objectStore('items').delete(entryId);
     tx.objectStore('bodies').delete(entryId);
     tx.objectStore('articles').delete(entryId);
@@ -245,9 +260,8 @@ export class OfflineLibrary {
   async wipe(): Promise<void> {
     const database = await this.open();
     if (!database) return;
-    const names: StoreName[] = ['meta', 'items', 'bodies', 'articles', 'images', 'imageSummaries'];
-    const tx = database.transaction(names, 'readwrite');
-    for (const name of names) tx.objectStore(name).clear();
+    const tx = database.transaction(STORE_NAMES, 'readwrite');
+    for (const name of STORE_NAMES) tx.objectStore(name).clear();
     await whenTransactionEnds(tx);
     this.itemIds.set(new Set());
     this.imageSummaries.set(new Map());

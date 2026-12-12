@@ -1,7 +1,19 @@
 import { Signal, signal } from '@angular/core';
 import { openDatabase, settled, whenTransactionEnds } from '../../core/indexed-db';
 
-export type StoreName = 'meta' | 'items' | 'bodies' | 'articles' | 'images' | 'imageSummaries';
+export const STORE_NAMES = [
+  'meta',
+  'items',
+  'bodies',
+  'articles',
+  'images',
+  'imageSummaries',
+  'linkArticles',
+] as const;
+
+export const LINK_ARTICLE_OWNERS = 'entryIds';
+
+export type StoreName = (typeof STORE_NAMES)[number];
 
 export interface RequestPlan<T> {
   name: StoreName;
@@ -19,7 +31,7 @@ export interface TransactionPlan<T> {
 
 export class OfflineDatabase {
   private static readonly NAME = 'sfr-offline';
-  private static readonly VERSION = 2;
+  private static readonly VERSION = 3;
 
   private readonly readyState = signal(false);
   /** True once the first open settled, with or without a database. */
@@ -45,6 +57,11 @@ export class OfflineDatabase {
           if (database.objectStoreNames.contains('images')) database.deleteObjectStore('images');
           database.createObjectStore('images', { keyPath: 'url' });
           database.createObjectStore('imageSummaries', { keyPath: 'url' });
+        }
+        if (oldVersion < 3) {
+          database
+            .createObjectStore('linkArticles', { keyPath: 'url' })
+            .createIndex(LINK_ARTICLE_OWNERS, 'entryIds', { multiEntry: true });
         }
       },
       opened: (database) => {
