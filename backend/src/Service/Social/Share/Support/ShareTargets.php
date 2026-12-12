@@ -32,7 +32,7 @@ final class ShareTargets
 
         $shared = SharedLinks::fromBodyHtml((string) $entry->getText()->getContentHtml());
         $urls = $shared->uncardedBy($cardedUrls);
-        $selfLinks = self::selectSelfLinks($entry, $urls);
+        $selfLinks = self::collectSelfLinks($entry, $urls);
 
         return new ShareFetchPlanModel(
             $urls,
@@ -47,7 +47,7 @@ final class ShareTargets
      *
      * @return list<string>
      */
-    private static function selectSelfLinks(Entry $entry, array $urls): array
+    private static function collectSelfLinks(Entry $entry, array $urls): array
     {
         $ownAddresses = array_map(
             TrackingFreeUrl::stripTracking(...),

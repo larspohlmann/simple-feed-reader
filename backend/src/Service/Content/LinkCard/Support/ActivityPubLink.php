@@ -14,8 +14,8 @@ final class ActivityPubLink
     /** @param array<mixed> $object */
     public static function parseLinkedUrl(array $object): ?string
     {
-        foreach (self::attachments($object['attachment'] ?? null) as $attachment) {
-            $url = self::linkedUrl($attachment);
+        foreach (self::collectAttachments($object['attachment'] ?? null) as $attachment) {
+            $url = self::parseLinkHref($attachment);
             if ($url !== null) {
                 return $url;
             }
@@ -25,7 +25,7 @@ final class ActivityPubLink
     }
 
     /** @return list<mixed> */
-    private static function attachments(mixed $attachment): array
+    private static function collectAttachments(mixed $attachment): array
     {
         if (!\is_array($attachment)) {
             return [];
@@ -34,7 +34,7 @@ final class ActivityPubLink
         return array_is_list($attachment) ? $attachment : [$attachment];
     }
 
-    private static function linkedUrl(mixed $attachment): ?string
+    private static function parseLinkHref(mixed $attachment): ?string
     {
         if (!\is_array($attachment) || ($attachment['type'] ?? null) !== self::LINK_TYPE) {
             return null;

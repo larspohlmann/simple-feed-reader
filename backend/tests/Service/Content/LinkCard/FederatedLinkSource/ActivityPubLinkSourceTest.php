@@ -46,6 +46,8 @@ final class ActivityPubLinkSourceTest extends TestCase
             'Accept: application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
             $headers,
         );
+        self::assertSame(3.0, $options['timeout']);
+        self::assertSame(3.0, $options['max_duration']);
     }
 
     #[DataProvider('unusableAnswers')]
