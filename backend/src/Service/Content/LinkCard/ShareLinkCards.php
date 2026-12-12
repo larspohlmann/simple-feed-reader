@@ -112,8 +112,8 @@ final readonly class ShareLinkCards
     }
 
     /**
-     * Every row's plan, by row id, with the stored shared links its reusable links need no read for: one lookup for
-     * all the rows.
+     * Every row's plan, by row id, with the stored shared links its reusable links need no read for and those its
+     * self-links fall back on: one lookup for all the rows.
      *
      * @param list<ShareEnrichment>             $queued
      * @param array<int, list<LinkCardContent>> $storedCards by entry id
@@ -133,9 +133,13 @@ final readonly class ShareLinkCards
             $plans[$row->requireId()] = $plan;
             $reusableUrls[$row->requireId()] = ReusableShareUrls::filterUrls($entry, $plan);
         }
-        $known = $this->linkWriter->claimKnownLinks(array_merge(...array_values($reusableUrls)));
+        $known = $this->linkWriter->claimKnownLinks(array_merge(
+            ...array_values($reusableUrls),
+            ...array_values(array_map(static fn (ShareFetchPlanModel $plan): array => $plan->selfLinks, $plans)),
+        ));
         foreach ($plans as $rowId => $plan) {
-            $plans[$rowId] = $plan->withKnown(array_intersect_key($known, array_flip($reusableUrls[$rowId])));
+            $plans[$rowId] = $plan->withKnown(array_intersect_key($known, array_flip($reusableUrls[$rowId])))
+                ->withFallbacks($known);
         }
 
         return $plans;

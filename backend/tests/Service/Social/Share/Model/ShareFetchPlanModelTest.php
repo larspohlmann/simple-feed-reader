@@ -75,6 +75,35 @@ final class ShareFetchPlanModelTest extends TestCase
         self::assertSame(['https://s.example/1'], $plan->withoutChecks()->selfLinks);
     }
 
+    public function testASelfLinkWithAFallbackCostsOnlyItsObject(): void
+    {
+        $plan = new ShareFetchPlanModel(
+            ['https://s.example/1', 'https://b.example/2'],
+            [],
+            [],
+            ['https://s.example/1'],
+        )->withFallbacks(['https://s.example/1' => self::link()]);
+
+        self::assertSame(2, $plan->fetches());
+    }
+
+    public function testWithFallbacksKeepsOnlyTheSelfLinks(): void
+    {
+        $plan = new ShareFetchPlanModel(
+            ['https://s.example/1', 'https://b.example/2'],
+            [],
+            [],
+            ['https://s.example/1'],
+        );
+
+        $withFallbacks = $plan->withFallbacks(
+            ['https://s.example/1' => self::link(), 'https://b.example/2' => self::link()],
+        );
+
+        self::assertSame(['https://s.example/1'], array_keys($withFallbacks->fallbacks));
+        self::assertSame([], $withFallbacks->known);
+    }
+
     private static function link(): SharedLink
     {
         return new SharedLink(

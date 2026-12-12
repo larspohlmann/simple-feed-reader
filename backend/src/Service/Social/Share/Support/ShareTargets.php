@@ -32,12 +32,13 @@ final class ShareTargets
 
         $shared = SharedLinks::fromBodyHtml((string) $entry->getText()->getContentHtml());
         $urls = $shared->uncardedBy($cardedUrls);
+        $selfLinks = self::selectSelfLinks($entry, $urls);
 
         return new ShareFetchPlanModel(
             $urls,
-            array_intersect_key($shared->postedForms, array_flip($urls)),
+            array_intersect_key($shared->postedForms, array_flip(array_diff($urls, $selfLinks))),
             [],
-            self::selectSelfLinks($entry, $urls),
+            $selfLinks,
         );
     }
 

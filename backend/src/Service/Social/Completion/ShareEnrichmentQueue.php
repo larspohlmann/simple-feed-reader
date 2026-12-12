@@ -74,12 +74,24 @@ final readonly class ShareEnrichmentQueue
 
             return null;
         }
-        $card = self::findPostedCard($entry, $knownShares);
-        if ($card !== null) {
-            return $this->knownShareSettler->settleCarded($entry, $card);
+        $posted = self::findPostedCard($entry, $knownShares);
+
+        return $posted === null ? $this->detectAwaitedKind($entry) : $this->settlePostedCard($entry, $posted);
+    }
+
+    private function settlePostedCard(Entry $entry, LinkCardContent $posted): ?ShareEnrichmentKind
+    {
+        if (PostedLinkCard::isSelfLinkCard($entry, $posted)) {
+            $this->knownShareSettler->keepSelfLinkCard($posted);
+
+            return $this->detectAwaitedKind($entry);
+        }
+        $card = PostedLinkCard::resolveCard($entry, $posted);
+        if ($card === null) {
+            return $this->detectAwaitedKind($entry);
         }
 
-        return $this->detectAwaitedKind($entry);
+        return $this->knownShareSettler->settleCarded($entry, $card);
     }
 
     private static function findPostedQuote(Entry $entry, KnownSharesModel $knownShares): ?QuotedPostContent
@@ -89,12 +101,7 @@ final readonly class ShareEnrichmentQueue
 
     private static function findPostedCard(Entry $entry, KnownSharesModel $knownShares): ?LinkCardContent
     {
-        $card = $knownShares->findLinkCard($entry->getGuid());
-        if ($card === null || $entry->getShareKind() !== ShareKind::Link) {
-            return null;
-        }
-
-        return PostedLinkCard::resolveCard($entry, $card);
+        return $entry->getShareKind() === ShareKind::Link ? $knownShares->findLinkCard($entry->getGuid()) : null;
     }
 
     private function detectAwaitedKind(Entry $entry): ?ShareEnrichmentKind

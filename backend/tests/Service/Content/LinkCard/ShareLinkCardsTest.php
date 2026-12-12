@@ -229,15 +229,7 @@ final class ShareLinkCardsTest extends DbTestCase
             $this->indexWriter,
             federatedLinks: new StubFederatedLinkSource([$object => $linked]),
         );
-        $post = new Entry($this->feed, $object, $object, 'Post', $this->clock->now(), $this->clock->now());
-        $post->recordText($post->getText()->withContentHtml('<p><a href="' . $object . '">' . $object . '</a></p>'));
-        $post->setHeadline(Headline::derived('Post'));
-        $post->getImage()->storePending(null, null, null);
-        $this->entityManager->persist($post);
-        $this->entityManager->persist(
-            new ShareEnrichment($post, ShareEnrichmentKind::LinkCards, $this->clock->now()->modify('-1 minute')),
-        );
-        $this->entityManager->flush();
+        $post = $this->queuedSelfLinkPost($object, '<p><a href="' . $object . '">' . $object . '</a></p>');
 
         $shareLinkCards->complete($this->claimable(), self::fiveFetches());
 
@@ -249,6 +241,18 @@ final class ShareLinkCardsTest extends DbTestCase
             ),
             $post->getLocation()->getArticleHash(),
         );
+    }
+
+    public function testASelfLinkWhoseObjectNamesNoLinkGetsItsStoredNetworkCardWithoutARead(): void
+    {
+        $object = 'https://lemmy.example/post/1';
+        $this->knownLink($object);
+        $post = $this->queuedSelfLinkPost($object, '<p><a href="' . $object . '">' . $object . '</a></p>');
+
+        $this->shareLinkCards->complete($this->claimable(), self::fiveFetches());
+
+        self::assertSame(0, $this->pages->reads());
+        self::assertSame(['Stored ' . $object], $this->cardTitles($post));
     }
 
     public function testAKnownPostLinkIsNotRead(): void
@@ -571,6 +575,21 @@ final class ShareLinkCardsTest extends DbTestCase
         $this->entityManager->flush();
 
         return $entry;
+    }
+
+    private function queuedSelfLinkPost(string $object, string $contentHtml): Entry
+    {
+        $post = new Entry($this->feed, $object, $object, 'Post', $this->clock->now(), $this->clock->now());
+        $post->recordText($post->getText()->withContentHtml($contentHtml));
+        $post->setHeadline(Headline::derived('Post'));
+        $post->getImage()->storePending(null, null, null);
+        $this->entityManager->persist($post);
+        $this->entityManager->persist(
+            new ShareEnrichment($post, ShareEnrichmentKind::LinkCards, $this->clock->now()->modify('-1 minute')),
+        );
+        $this->entityManager->flush();
+
+        return $post;
     }
 
     private function queuedTitledShare(int $number, string $target): Entry

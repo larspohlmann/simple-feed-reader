@@ -87,6 +87,17 @@ final class ShareTargetsTest extends TestCase
         self::assertSame([self::SELF], ShareTargets::buildPlan($entry, [])->selfLinks);
     }
 
+    public function testASelfLinkGetsNoPostedFormCheck(): void
+    {
+        $tracked = self::SELF . '?cmp=rss';
+        $entry = self::lemmyPost('<p><a href="' . $tracked . '">' . $tracked . '</a></p>');
+
+        $plan = ShareTargets::buildPlan($entry, []);
+
+        self::assertSame([self::SELF], $plan->selfLinks);
+        self::assertSame([], $plan->postedForms);
+    }
+
     public function testOtherLinksAreNoSelfLinks(): void
     {
         $entry = self::lemmyPost(

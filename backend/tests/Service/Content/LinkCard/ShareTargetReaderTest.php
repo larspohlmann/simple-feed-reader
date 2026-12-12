@@ -6,7 +6,9 @@ namespace App\Tests\Service\Content\LinkCard;
 
 use App\Entity\Entry;
 use App\Entity\Feed;
+use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
+use App\Entity\SharedLink;
 use App\Service\Content\LinkCard\PostedUrlCheck;
 use App\Service\Content\LinkCard\ShareTargetReader;
 use App\Service\Social\Share\Model\ShareFetchPlanModel;
@@ -133,19 +135,6 @@ final class ShareTargetReaderTest extends TestCase
         self::assertSame([], $source->asked);
     }
 
-    private function reader(
-        StubQuotedPostSource $source,
-        StubFederatedLinkSource $federatedLinks = new StubFederatedLinkSource(),
-    ): ShareTargetReader {
-        return new ShareTargetReader(
-            $this->pages,
-            $source,
-            new PostedUrlCheck($this->pages, new RecordingLogger()),
-            $federatedLinks,
-            new RecordingLogger(),
-        );
-    }
-
     public function testASelfLinkIsCardedByThePageItsObjectLinksTo(): void
     {
         $cards = $this->reader(
@@ -187,6 +176,65 @@ final class ShareTargetReaderTest extends TestCase
         self::assertSame([self::PAGE], $this->pages->readUrls());
     }
 
+    public function testASelfLinkWhoseObjectNamesNoLinkTakesItsFallbackWithoutARead(): void
+    {
+        $plan = new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT])
+            ->withFallbacks([self::OBJECT => self::sharedLink(self::OBJECT)]);
+
+        $cards = $this->reader(new StubQuotedPostSource())->findEntryCards(self::entry('<p>Look</p>'), [], $plan);
+
+        self::assertSame([], $this->pages->readUrls());
+        self::assertSame('Network card', $cards->pageCards[0]->card?->title);
+    }
+
+    public function testALinkedPageThatCannotBeReadGivesNoCardAndIsLoggedByItsOwnUrl(): void
+    {
+        $linked = 'https://github.com/missing';
+        $logger = new RecordingLogger();
+
+        $cards = $this->reader(
+            new StubQuotedPostSource(),
+            new StubFederatedLinkSource([self::OBJECT => $linked]),
+            $logger,
+        )->findEntryCards(
+            self::entry('<p>Look</p>'),
+            [],
+            new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT])
+                ->withFallbacks([self::OBJECT => self::sharedLink(self::OBJECT)]),
+        );
+
+        self::assertSame([], $cards->pageCards);
+        self::assertSame($linked, $logger->records[0]['context']['url']);
+    }
+
+    public function testASelfLinkWithAPostedFormStillAsksItsObject(): void
+    {
+        $federatedLinks = new StubFederatedLinkSource([self::OBJECT => self::LINKED]);
+
+        $this->reader(new StubQuotedPostSource(), $federatedLinks)->findEntryCards(
+            self::entry('<p>Look</p>'),
+            [],
+            new ShareFetchPlanModel([self::OBJECT], [self::OBJECT => self::OBJECT . '?ref=x'], [], [self::OBJECT]),
+        );
+
+        self::assertSame([self::OBJECT], $federatedLinks->askedUrls());
+        self::assertSame([self::LINKED], $this->pages->readUrls());
+    }
+
+    private function reader(
+        StubQuotedPostSource $source,
+        StubFederatedLinkSource $federatedLinks = new StubFederatedLinkSource(),
+        RecordingLogger $logger = new RecordingLogger(),
+    ): ShareTargetReader {
+        return new ShareTargetReader(
+            $this->pages,
+            $source,
+            new PostedUrlCheck($this->pages, new RecordingLogger()),
+            $federatedLinks,
+            $logger,
+        );
+    }
+
     private static function bodyQuoting(string $target): string
     {
         return '<p>Wow</p><p>RE: <a href="' . $target . '">…</a></p><p><a href="' . self::PAGE . '">a</a></p>';
@@ -199,6 +247,16 @@ final class ShareTargetReaderTest extends TestCase
         $entry->recordText($entry->getText()->withContentHtml($contentHtml));
 
         return $entry;
+    }
+
+    private static function sharedLink(string $url): SharedLink
+    {
+        return new SharedLink(
+            'hash',
+            new LinkCardContent($url, 'Network card', null, null, 'lemmy.example'),
+            null,
+            new \DateTimeImmutable('2026-10-11 12:00:00'),
+        );
     }
 
     private static function quote(): QuotedPostContent

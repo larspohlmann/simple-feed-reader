@@ -16,12 +16,19 @@ use App\Service\Social\Share\Support\ShareTargets;
  */
 final class PostedLinkCard
 {
+    public static function isSelfLinkCard(Entry $entry, LinkCardContent $card): bool
+    {
+        return \in_array(
+            TrackingFreeUrl::stripTracking($card->url),
+            ShareTargets::buildPlan($entry, [])->selfLinks,
+            true,
+        );
+    }
+
+    /** Never a self-link's card: ask isSelfLinkCard() first. */
     public static function resolveCard(Entry $entry, LinkCardContent $card): ?LinkCardContent
     {
         $plan = ShareTargets::buildPlan($entry, []);
-        if (\in_array(TrackingFreeUrl::stripTracking($card->url), $plan->selfLinks, true)) {
-            return null;
-        }
         $targets = array_values(array_diff($plan->urls, $plan->selfLinks));
         if (\in_array($card->url, $targets, true)) {
             return $card;

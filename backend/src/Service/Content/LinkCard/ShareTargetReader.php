@@ -64,41 +64,57 @@ final readonly class ShareTargetReader
      */
     private function findPageCards(array $uncardedUrls, ShareFetchPlanModel $plan): array
     {
-        $pageCards = [];
-        foreach ($uncardedUrls as $uncardedUrl) {
-            try {
-                $pageCards[] = $this->resolvePageCard($uncardedUrl, $plan);
-            } catch (PageFetchException $exception) {
-                $this->logger->warning(
-                    'No link card for {url}',
-                    ['url' => $uncardedUrl, 'exception' => $exception::class],
-                );
-            }
-        }
-
-        return $pageCards;
+        return array_values(array_filter(array_map(
+            fn (string $uncardedUrl): ?PageCardModel => $this->findPageCard($uncardedUrl, $plan),
+            $uncardedUrls,
+        )));
     }
 
-    /** @throws PageFetchException */
-    private function resolvePageCard(string $url, ShareFetchPlanModel $plan): PageCardModel
+    private function findPageCard(string $url, ShareFetchPlanModel $plan): ?PageCardModel
     {
         if (isset($plan->known[$url])) {
             return PageCardModel::known($plan->known[$url]);
         }
-
+        if (\in_array($url, $plan->selfLinks, true)) {
+            return $this->findSelfLinkCard($url, $plan);
+        }
         if (isset($plan->postedForms[$url])) {
-            return $this->postedUrls->resolveCard($url, $plan->postedForms[$url]);
+            $postedForm = $plan->postedForms[$url];
+
+            return $this->tryRead($url, fn (): PageCardModel => $this->postedUrls->resolveCard($url, $postedForm));
         }
 
-        return $this->pageCards->read($this->pickPageUrl($url, $plan));
+        return $this->readPage($url);
     }
 
-    private function pickPageUrl(string $url, ShareFetchPlanModel $plan): string
+    /** The page the post's object links to, else the network's card of the post, else the post's own page. */
+    private function findSelfLinkCard(string $selfLink, ShareFetchPlanModel $plan): ?PageCardModel
     {
-        if (!\in_array($url, $plan->selfLinks, true)) {
-            return $url;
+        $linkedUrl = $this->federatedLinks->findLinkedUrl($selfLink);
+        if ($linkedUrl !== null) {
+            return $this->readPage($linkedUrl);
+        }
+        if (isset($plan->fallbacks[$selfLink])) {
+            return PageCardModel::known($plan->fallbacks[$selfLink]);
         }
 
-        return $this->federatedLinks->findLinkedUrl($url) ?? $url;
+        return $this->readPage($selfLink);
+    }
+
+    private function readPage(string $url): ?PageCardModel
+    {
+        return $this->tryRead($url, fn (): PageCardModel => $this->pageCards->read($url));
+    }
+
+    /** @param \Closure(): PageCardModel $read throws PageFetchException when the page at $url cannot be read */
+    private function tryRead(string $url, \Closure $read): ?PageCardModel
+    {
+        try {
+            return $read();
+        } catch (PageFetchException $exception) {
+            $this->logger->warning('No link card for {url}', ['url' => $url, 'exception' => $exception::class]);
+
+            return null;
+        }
     }
 }
