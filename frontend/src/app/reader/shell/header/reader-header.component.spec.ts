@@ -102,7 +102,7 @@ describe('ReaderHeaderComponent', () => {
     it('puts the pill after the search button on a narrow layout', () => {
       const element = createOffline().nativeElement as HTMLElement;
       const pill = element.querySelector('.left > app-offline-pill')!;
-      expect(pill.textContent?.trim()).toBe('Offline');
+      expect(pill.querySelector('.label')?.textContent?.trim()).toBe('Offline');
       expect(pill.previousElementSibling?.classList).toContain('search-btn');
     });
 
@@ -111,7 +111,7 @@ describe('ReaderHeaderComponent', () => {
       layout.isWide.set(true);
       const element = createOffline().nativeElement as HTMLElement;
       const pill = element.querySelector('.left > app-offline-pill')!;
-      expect(pill.textContent?.trim()).toBe('Offline');
+      expect(pill.querySelector('.label')?.textContent?.trim()).toBe('Offline');
       expect(pill.previousElementSibling?.classList).toContain('brand');
     });
 

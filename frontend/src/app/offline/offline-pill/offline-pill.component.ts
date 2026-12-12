@@ -1,13 +1,14 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { IconComponent } from '../../shared/icon/icon.component';
 import { injectOffline } from '../connectivity.service';
 import { OfflineCheckDialogComponent } from './offline-check-dialog.component';
 
 /** The host stays a live region while empty, so the switch is announced. */
 @Component({
   selector: 'app-offline-pill',
-  imports: [TranslocoPipe],
+  imports: [TranslocoPipe, IconComponent],
   templateUrl: './offline-pill.component.html',
   styleUrl: './offline-pill.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
