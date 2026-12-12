@@ -11,7 +11,7 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: var(--space-3);
-  padding: 0 var(--panel-inset-x);
+  padding: var(--space-3) var(--panel-inset-x) 0;
 }
 
 .tile {
