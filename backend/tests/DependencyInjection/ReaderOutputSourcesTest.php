@@ -25,7 +25,8 @@ final class ReaderOutputSourcesTest extends TestCase
         'src/Enum/Kind.php' => "<?php\n",
         'src/Service/Outbound/Image/DeclaredImage.php' => "<?php\n",
         'config/services.yaml' => "services: ~\n",
-        'vendor/composer/installed.php' => "<?php return [];\n",
+        'vendor/composer/installed.json' => "{\"packages\": []}\n",
+        'vendor/composer/installed.php' => "<?php return ['root' => ['reference' => 'aaa']];\n",
     ];
 
     private string $projectDir;
@@ -66,7 +67,7 @@ final class ReaderOutputSourcesTest extends TestCase
             [
                 'src/Http/ReaderJson.php',
                 'config/services.yaml',
-                'vendor/composer/installed.php',
+                'vendor/composer/installed.json',
                 'src/Enum/Kind.php',
                 'src/Entity/Entry.php',
             ],
@@ -103,7 +104,7 @@ final class ReaderOutputSourcesTest extends TestCase
         yield 'a class the response mapper imports' => ['src/Enum/Kind.php'];
         yield 'the response mapper' => ['src/Http/ReaderJson.php'];
         yield 'the wiring' => ['config/services.yaml'];
-        yield 'the installed packages' => ['vendor/composer/installed.php'];
+        yield 'the installed packages' => ['vendor/composer/installed.json'];
     }
 
     public function testTheSameTreeElsewhereHasTheSameFingerprint(): void
@@ -156,6 +157,7 @@ final class ReaderOutputSourcesTest extends TestCase
     public static function nonSources(): iterable
     {
         yield 'a module that imports the reader' => ['src/Service/Operations/Unrelated/Mailer.php'];
+        yield 'the deployed commit Composer records' => ['vendor/composer/installed.php'];
         yield 'a class only an imported class imports' => ['src/Entity/Feed.php'];
         yield 'a file in a reached module that is not PHP' => ['src/Service/Content/Reader/README.md'];
     }

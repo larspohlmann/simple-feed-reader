@@ -19,7 +19,8 @@ final class ListCacheReleasePassTest extends TestCase
         $this->projectDir = sys_get_temp_dir() . '/list-cache-release-' . bin2hex(random_bytes(6));
         $this->writeFile('src/Http/EntryJson.php', '<?php // one row shape');
         $this->writeFile('config/services.yaml', 'services: ~');
-        $this->writeFile('vendor/composer/installed.php', '<?php return [];');
+        $this->writeFile('vendor/composer/installed.json', '{"packages": []}');
+        $this->writeFile('vendor/composer/installed.php', "<?php return ['root' => ['reference' => 'aaa']];");
     }
 
     protected function tearDown(): void
@@ -45,10 +46,19 @@ final class ListCacheReleasePassTest extends TestCase
 
         $this->writeFile('src/Http/EntryJson.php', '<?php // another row shape');
         $changedSource = ListCacheReleasePass::buildFingerprint($this->projectDir);
-        $this->writeFile('vendor/composer/installed.php', '<?php return ["a/b" => []];');
+        $this->writeFile('vendor/composer/installed.json', '{"packages": [{"name": "a/b"}]}');
 
         self::assertNotSame($fingerprint, $changedSource);
         self::assertNotSame($changedSource, ListCacheReleasePass::buildFingerprint($this->projectDir));
+    }
+
+    public function testANewDeployCommitLeavesTheFingerprintAlone(): void
+    {
+        $fingerprint = ListCacheReleasePass::buildFingerprint($this->projectDir);
+
+        $this->writeFile('vendor/composer/installed.php', "<?php return ['root' => ['reference' => 'bbb']];");
+
+        self::assertSame($fingerprint, ListCacheReleasePass::buildFingerprint($this->projectDir));
     }
 
     public function testFilesAStartGeneratesLeaveTheFingerprintAlone(): void

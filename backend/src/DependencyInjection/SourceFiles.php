@@ -6,7 +6,8 @@ namespace App\DependencyInjection;
 
 final readonly class SourceFiles
 {
-    public const array WIRING_FILES = ['config/services.yaml', 'vendor/composer/installed.php'];
+    /** installed.json, not installed.php: that one records the deployed commit and would move every fingerprint per deploy. */
+    public const array WIRING_FILES = ['config/services.yaml', 'vendor/composer/installed.json'];
 
     /**
      * @param list<string> $files absolute paths under $projectDir
