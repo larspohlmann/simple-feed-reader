@@ -144,6 +144,11 @@ test('reads a kept article offline', async ({ page }) => {
 
   const favorites = page.locator('app-sidebar-collection[collection="favorites"]').first();
   await expect(favorites).toHaveAttribute('inert', '');
+  await expect(favorites.locator('.folder-head')).toHaveCSS('opacity', '0.35');
+  const allItems = page.locator('app-sidebar-views[section="all-items"]').first();
+  await expect(allItems.locator('.folder-head')).toHaveCSS('opacity', '0.35');
+  const kept = page.locator('app-sidebar-collection[collection="kept"]').first();
+  await expect(kept.locator('.folder-head')).toHaveCSS('opacity', '1');
   await favorites.getByRole('link').click({ force: true });
   await expect(page).toHaveURL(/view=kept/);
 

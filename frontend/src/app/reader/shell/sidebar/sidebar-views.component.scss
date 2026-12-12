@@ -1,3 +1,4 @@
+@use '../../../theme/busy';
 @use 'sidebar-row' as row;
 @include row.row-parts;
 @include row.folder-head;
@@ -6,6 +7,10 @@
 
 :host {
   display: contents;
+}
+
+:host([inert]) > * {
+  opacity: busy.$dimmed-opacity;
 }
 
 .nav {
