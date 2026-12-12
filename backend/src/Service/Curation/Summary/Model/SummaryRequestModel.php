@@ -36,6 +36,6 @@ final readonly class SummaryRequestModel
 
     public static function forLink(User $user, SharedLink $link, string $sourceText): self
     {
-        return new self($user, SummaryTarget::forLink($link), $link->preview()->title, $sourceText, null);
+        return new self($user, SummaryTarget::forLink($link), $link->preview()->title, $sourceText, $link->getLanguage());
     }
 }
