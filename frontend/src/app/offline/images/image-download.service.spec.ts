@@ -20,6 +20,7 @@ import { ImageDownload } from './image-download.service';
 import { OfflineImagesSetting } from './offline-images-setting.service';
 import { FIRST_WAIT_MS, LONGEST_WAIT_MS } from '../sync/fetch-backoff.service';
 import { shiftNow } from '../../../testing/clock-testing';
+import { takeFirstRequest } from '../../../testing/http-request-testing';
 import { IMAGE_WORKERS } from '../sync/run-concurrently';
 
 const realSetTimeout = globalThis.setTimeout;
@@ -139,8 +140,7 @@ describe('ImageDownload', () => {
     let done = false;
     void download.run([...items], pass).then(() => (done = true));
     for (let attempt = 0; attempt < 2000 && !done; attempt++) {
-      let taken = false;
-      const [first] = http.match(() => !taken && (taken = true));
+      const first = takeFirstRequest(http);
       if (first) respond(first, server);
       await macrotask();
     }

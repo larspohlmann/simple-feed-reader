@@ -31,6 +31,7 @@ interface PlannedImage {
 class DownloadRun {
   private readonly claimed = new Map<string, { rank: number; size: number }>();
   private readonly startCap: number;
+  private bytes = 0;
   private exhaustedFrom = Infinity;
 
   constructor(
@@ -46,12 +47,7 @@ class DownloadRun {
   }
 
   imagesThatFit(): number {
-    const bytes = this.bytesBefore(Infinity);
-    return Math.floor((this.capNow() - bytes) / (bytes / this.claimed.size));
-  }
-
-  isExhausted(): boolean {
-    return this.exhaustedFrom !== Infinity;
+    return Math.floor((this.capNow() - this.bytes) / (this.bytes / this.claimed.size));
   }
 
   /** Once an image would pass the cap, older items' images are not worth fetching any more. */
@@ -70,7 +66,8 @@ class DownloadRun {
   }
 
   count({ url, rank }: PlannedImage, size: number): void {
-    if (!this.claimed.has(url)) this.claimed.set(url, { rank, size });
+    this.claimed.set(url, { rank, size });
+    this.bytes += size;
   }
 
   private bytesBefore(rank: number): number {
@@ -133,11 +130,7 @@ export class ImageDownload {
 
   private async downloadPlanned(planned: readonly PlannedItem[], run: DownloadRun): Promise<void> {
     const downloads = imagesInOrder(planned).map((image) => () => this.downloadImage(image, run));
-    await runConcurrently(
-      downloads,
-      IMAGE_WORKERS,
-      () => !run.isExhausted() && this.mayGoOn(run.pass),
-    );
+    await runConcurrently(downloads, IMAGE_WORKERS, () => this.mayGoOn(run.pass));
   }
 
   private async downloadImage(image: PlannedImage, run: DownloadRun): Promise<void> {

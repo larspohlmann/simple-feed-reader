@@ -20,6 +20,7 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineMode } from '../offline-settings.service';
 import { OfflineSync } from './offline-sync.service';
 import { PACE_WINDOW_MS, READER_PER_WINDOW } from './paced-queue';
+import { takeFirstRequest } from '../../../testing/http-request-testing';
 import { ARTICLE_WORKERS } from './run-concurrently';
 import { SyncProgress, SyncProgressView } from './sync-progress.service';
 
@@ -124,15 +125,9 @@ describe('OfflineSync', () => {
     seen.push({ line, view: progress.view() });
   }
 
-  /** The oldest request in flight, leaving the others in flight. */
-  function takeFirstRequest(): TestRequest | undefined {
-    let taken = false;
-    return http.match(() => !taken && (taken = true))[0];
-  }
-
   async function nextRequest(): Promise<TestRequest> {
     for (let attempt = 0; attempt < 200; attempt++) {
-      const request = takeFirstRequest();
+      const request = takeFirstRequest(http);
       if (request) {
         record(request);
         return request;
@@ -207,7 +202,7 @@ describe('OfflineSync', () => {
   /** Answers one request a tick, in the order they were sent, like a server that is never instant. */
   async function serve(rows: readonly KeptRow[], options: ServerOptions = {}): Promise<void> {
     for (let attempt = 0; attempt < 2000 && sync.running(); attempt++) {
-      const request = takeFirstRequest();
+      const request = takeFirstRequest(http);
       if (request) {
         record(request);
         answer(request, rows, options);
