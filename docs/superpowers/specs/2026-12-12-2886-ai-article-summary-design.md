@@ -20,7 +20,6 @@ want AI in their reader can switch the feature off entirely.
 - Summaries in the entry list, magazine cards, digests or notifications.
 - Summaries generated ahead of time in the background.
 - Sharing one summary between users of the same article.
-- Summaries for the link reader (`?link=`): it has no entry to save against. Named here as an explicit exclusion.
 - Asking follow-up questions about the article (chat).
 
 ## Anti-goals
@@ -112,6 +111,26 @@ real render, desktop and phone (`docs/design-language.md` before adding the surf
   favourite entries that retention protects keep their summaries. A test prunes an entry that has a summary and
   asserts the summary row is gone, on both engines.
 
+### Link reader (`?link=`)
+
+The link reader is an article view, so it gets the same strip and card (Lars's decision). Its pages are always link
+cards: the URL and its `readerToken` come from `LinkCardJson`, and every link card is a `SharedLink` row (one per
+URL, `url_hash`).
+
+- **Saved against the link:** a link-reader summary belongs to (user, `SharedLink`) instead of (user, entry). The
+  summary row has exactly one of the two references; unique per (user, entry) and per (user, shared link). Whether
+  that is one table with two nullable references or two tables is the builder's call.
+- **Generation:** `POST /api/reader/summary` with the signed `url` and `token` in the body, verified by
+  `ReaderUrlSignature` like `GET /api/reader`; the server finds the `SharedLink` by URL hash (none → problem 404).
+  Same body, events, errors, lock and rate limit as the entry endpoint.
+- **Loading a saved one:** the link reader's response (`GET /api/reader`) carries the user's saved summary for that
+  link, as the entry payload does for articles.
+- **Purged with its link:** the reference to `shared_link` is `ON DELETE CASCADE`. `SharedLinkRepository::
+  sweepUnreferenced()` deletes a link once no entry references it (after its grace period), which happens when the
+  articles that shared it are purged — so link summaries go with their articles too. A summary must **not** count
+  as an owning reference (`OWNING_REFERENCES`), or it would keep the link alive forever. Tested on both engines.
+- **Runs:** a `SummaryRun` references either the entry or the shared link it summarised, both `ON DELETE SET NULL`.
+
 ### Generation endpoint
 
 - `POST /api/entries/{id}/summary` returns `text/event-stream` (Symfony `EventStreamResponse` + `ServerEvent`).
@@ -126,7 +145,7 @@ real render, desktop and phone (`docs/design-language.md` before adding the surf
 - Rate limit per user with Symfony RateLimiter, in line with the other AI endpoints.
 - **Recorded as its own run kind (Lars's decision: option 1).** Every summary call is a run of a new kind, so it
   shows in the AI run history with its cost and has its own debug log, apart from story and recommendation runs:
-  - a new entity `SummaryRun` (one per generation, like `StoryAiRun`), with the entry it summarised;
+  - a new entity `SummaryRun` (one per generation, like `StoryAiRun`), with the entry or link it summarised;
   - `AiRunKind::Summary` and a `RunLogOwner` case, a nullable foreign key on the run-log row for it, and a
     `CompletionCallRecorder::beginForSummaryRun()`;
   - its own `RunLogRetention` budget, so frequent summaries never push story or recommendation logs out;
@@ -167,8 +186,9 @@ No browser-only input; `URLSession` reads the stream line by line.
 **Installed:** Symfony 8.1 `EventStreamResponse`/`ServerEvent` (HttpFoundation) for the streamed response; the
 project's `HttpClient` streaming chat client and `CompletionStreamObserverInterface` for the provider side;
 Symfony Lock for one generation at a time; Symfony RateLimiter for the per-user limit; Angular `HttpClient`
-download-progress events (`partialText`) for reading the stream without a hand-rolled `fetch`. **Not installed:**
-Mercure would push updates through a hub, but it needs a separate hub process that Strato cannot run, and one
+download-progress events (`partialText`) for reading the stream without a hand-rolled `fetch`.
+
+**Not installed:** Mercure would push updates through a hub, but it needs a separate hub process that Strato cannot run, and one
 streamed response per request does the job; not proposed.
 
 ## Constraints
