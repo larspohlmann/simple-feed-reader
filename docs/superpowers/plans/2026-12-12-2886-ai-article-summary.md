@@ -106,7 +106,7 @@ The chat client always sends a `json_schema` `response_format`; summaries need p
 - Test: `backend/tests/Repository/ArticleSummaryRetentionTest.php`, `backend/tests/Controller/Api/EntryDetailControllerTest.php` (extend), `backend/tests/Controller/Api/SignedUrlReaderControllerTest.php` (extend)
 
 **Interfaces:**
-- Produces: `SavedSummaries::findForEntry(User, Entry): ?ArticleSummary` and `findForLinkUrl(User, string $url): ?ArticleSummary` — both null while summaries are disabled for the user (the feature-off ruling: saved summaries hide too).
+- Produces: `SavedSummaries::findForEntry(User, Entry): ?ArticleSummary` and `findForLinkUrl(User, string $url): ?ArticleSummary` — returned whether or not summaries are enabled (Lars: switching off removes the button, never saved summaries).
 - Produces: `ArticleSummaryJson::saved(?ArticleSummary): ?array{text: string, source: ?string, model: ?string, createdAt: string}` (createdAt ISO 8601 with `Z`).
 - Produces: `GET /api/entries/{id}` → `{entry, completed, summary}`; `GET /api/reader` → reader JSON plus `summary`.
 - Consumes: the `SharedLink` URL-hash lookup in `SharedLinkRepository` (add `findByUrl(string): ?SharedLink` if no such finder exists).
@@ -116,7 +116,7 @@ The chat client always sends a `json_schema` `response_format`; summaries need p
   - `testSweptLinkTakesItsSummary`: a `SharedLink` with a summary and no referencing entry, `sweepUnreferenced()` twice across the grace period → link and summary gone.
   - `testSummaryDoesNotKeepALinkAlive`: same setup; the summary must not stop the sweep (guards `OWNING_REFERENCES`).
   - `testDeletingAUserTakesTheirSummaries`.
-  - Entry detail: `summary` is null with none saved, carries `{text, source: 'reader', model}` when saved, and is null again after `enabled: false`.
+  - Entry detail: `summary` is null with none saved, carries `{text, source: 'reader', model}` when saved, and is still returned after `enabled: false`.
   - Reader: `GET /api/reader?url&token` carries the user's link summary; another user's summary for the same link is not shown.
 - [ ] **Step 2: Run, expect FAIL** — `php bin/phpunit --filter 'ArticleSummary|EntryDetailController|SignedUrlReaderController'`
 - [ ] **Step 3: Implement** — foreign keys carry database-level `onDelete: 'CASCADE'` (`#[ORM\JoinColumn(onDelete: 'CASCADE')]`); do not add `article_summary` to `SharedLinkRepository::OWNING_REFERENCES`.
@@ -286,11 +286,11 @@ The section copies `stories-section` exactly: `app-settings-group` (icon `auto_a
 
 States (signals): `idle` | `writing` (text so far) | `done` (SavedSummary) | `failed` (problem). Visual spec: the spec's "Design (option C)" section, verbatim — dashed strip, card with `--surface-1`, `--border`, `--panel-shadow`, `--radius-lg`, pulsing dot + caret while writing, footer model · Regenerate · Copy; model name on the strip hidden below the phone breakpoint.
 
-Rules: the component renders nothing when `summaries().available` is false and there is no saved summary, or when summaries are off (no saved summary shown either — the server already sends null then); a saved summary shows in done even offline or without a connection, with Regenerate hidden; the strip is hidden offline (`appNeedsServer`) and when `countWords(plainTextOf(body.html)) < 200`; close collapses to the strip for this visit and a later tap shows the saved summary without a request; leaving the article unsubscribes; a new article (source `key()` change) resets state.
+Rules: with no saved summary, the component renders nothing while `summaries().available` is false (feature off or no usable connection); a saved summary always shows in done — with the feature off, offline or without a connection, Regenerate is hidden, and while `available` is false × is hidden too, since the strip that would reopen it is gone; the strip is hidden offline (`appNeedsServer`) and when `countWords(plainTextOf(body.html)) < 200`; close collapses to the strip for this visit and a later tap shows the saved summary without a request; leaving the article unsubscribes; a new article (source `key()` change) resets state.
 
 - [ ] **Step 1: Write the failing specs**
   - Idle strip shows "Summarize this article"; clicking posts the shown text and switches to writing; `delta` events show the growing text and the caret; `done` shows "AI summary", the text and model; Regenerate posts again; Copy writes the text to the clipboard.
-  - A saved summary opens straight in done; with `available: false` it still shows, without Regenerate.
+  - A saved summary opens straight in done; with `available: false` (feature off) it still shows, with neither Regenerate nor × (closing would leave no strip to reopen it), and no strip renders.
   - `error` event (`summary_empty`) and a 409 `summaries_unavailable` response both show the error banner with Retry.
   - Strip hidden for a 150-word body and when `available` is false with nothing saved.
   - Close, then tap → done again, no second request.

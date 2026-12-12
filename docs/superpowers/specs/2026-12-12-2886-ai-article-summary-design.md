@@ -25,7 +25,8 @@ want AI in their reader can switch the feature off entirely.
 ## Anti-goals
 
 - A summary that reads as if the publisher wrote it: it is always labelled as AI and names the model.
-- AI controls on screen for someone who switched the feature off, or who has no AI connection.
+- A Summarize button or Regenerate for someone who switched the feature off, or who has no AI connection (their
+  saved summaries stay readable).
 - A long summary that pushes the article off the first screen on a phone.
 
 ## Design (option C, as mocked)
@@ -46,9 +47,10 @@ Reference images: the "option C" sheet shown in the conversation (desktop and ph
   again shows the saved summary without a new call.
 - **Failure:** the card shows the existing `app-error-banner` with a Retry action, mapped from the problem the
   server sends (no connection, provider rejected, unreachable, rate limited).
-- **A saved summary when generating is unavailable:** offline, or with no usable connection, a saved summary still
-  shows in the Done state, without Regenerate; with no saved summary, nothing shows. Switching the feature off hides
-  saved summaries too. *(Author's call.)*
+- **A saved summary when generating is unavailable:** with the feature switched off, offline, or with no usable
+  connection, a saved summary still shows in the Done state, without Regenerate; with no saved summary, nothing
+  shows. Switching the feature off removes the button, never the summaries already written. *(Lars's decision.)* While
+  the strip is gone the card offers no ×, so a saved summary cannot be closed out of reach.
 - **Strip hidden when:** the feature is off; the user has no usable connection for summaries; the app is offline (the
   existing `appNeedsServer` behaviour); the article is very short (under roughly one minute of reading, about 200
   words of text) — a summary of a short piece adds nothing.
