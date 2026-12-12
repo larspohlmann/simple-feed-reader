@@ -46,7 +46,7 @@ final class EntryDetailControllerTest extends ApiTestCase
                 'text' => 'Saved text.',
                 'source' => 'reader',
                 'model' => 'model-x',
-                'createdAt' => '2026-12-12T10:00:00Z',
+                'createdAt' => '2026-12-12T10:00:00+00:00',
             ],
             $this->payload($client)['aiSummary'],
         );

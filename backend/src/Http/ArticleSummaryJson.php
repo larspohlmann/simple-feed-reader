@@ -21,7 +21,7 @@ final class ArticleSummaryJson
             'model' => $summary->getModel(),
             'createdAt' => $summary->getCreatedAt()
                 ->setTimezone(new \DateTimeZone('UTC'))
-                ->format('Y-m-d\TH:i:s\Z'),
+                ->format(\DateTimeInterface::ATOM),
         ];
     }
 }

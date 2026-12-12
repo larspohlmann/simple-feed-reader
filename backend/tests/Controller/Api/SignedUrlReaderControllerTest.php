@@ -94,7 +94,7 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
 
         self::assertSame(
-            ['text' => 'Yours.', 'source' => null, 'model' => 'model-x', 'createdAt' => '2026-12-12T10:00:00Z'],
+            ['text' => 'Yours.', 'source' => null, 'model' => 'model-x', 'createdAt' => '2026-12-12T10:00:00+00:00'],
             $this->payload($client)['aiSummary'],
         );
     }
