@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds offline reading for the Kept list and makes the reader installable as an app on your home screen.
+
+**Offline reading (experimental).** Turn it on in Settings → Offline reading, and your Kept list is saved on the device: the posts, their articles and the pages behind link cards. Read them on a flight or underground, with no connection.
+
+**Images offline.** Images can be saved too, as small compressed copies in a cache of up to 1 GB. Online, the app still shows the originals. Settings shows the sync's progress and the time left.
+
+**Install as an app.** The reader can be added to the home screen and opens without a connection. Updates install at a quiet moment, never while an article is open.
+
 ## [v1.11.9] - 2026-12-11
 
 ### Highlights
