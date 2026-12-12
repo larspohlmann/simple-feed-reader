@@ -45,6 +45,22 @@ final class SummaryTextTest extends TestCase
         );
     }
 
+    public function testAnAnswerStillInsideItsLeadingThinkingBlockIsEmpty(): void
+    {
+        self::assertSame('', SummaryText::fromAnswer('<think>abc'));
+        self::assertSame('', SummaryText::fromAnswer("\n<thi"));
+    }
+
+    public function testAClosedLeadingThinkingBlockIsDropped(): void
+    {
+        self::assertSame('Hello', SummaryText::fromAnswer("<think>abc</think>\n Hello "));
+    }
+
+    public function testAnAnswerThatOnlyMentionsThinkingIsKept(): void
+    {
+        self::assertSame('It explains <think> tags.', SummaryText::fromAnswer('It explains <think> tags.'));
+    }
+
     public function testWordsAreRunsOfNonSpace(): void
     {
         self::assertSame(4, SummaryText::countWords(" Größe 🙂\n«quoted» end. "));

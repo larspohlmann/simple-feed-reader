@@ -84,6 +84,22 @@ final class EntrySummaryControllerTest extends ApiTestCase
         self::assertSame(['text' => "One. \u{FFFD}"], $events[0]['data']);
     }
 
+    public function testALeadingThinkingBlockIsNotStreamed(): void
+    {
+        $this->chat()->queueStreamedReply(
+            new CallProgressModel('<thi', 5),
+            new CallProgressModel('<think>abc', 10),
+            new CallProgressModel('<think>abc</think>', 15),
+            new CallProgressModel('<think>abc</think>Hello', 20, 'stop'),
+        );
+
+        $this->requestSummary($this->entry);
+
+        $events = ServerSentEvents::parse($this->body());
+        self::assertSame(['delta', 'done'], array_column($events, 'event'));
+        self::assertSame(['text' => 'Hello'], $events[0]['data']);
+    }
+
     public function testFeatureOffIsAProblemBeforeTheStream(): void
     {
         $settings = new SummarySettings($this->user);
