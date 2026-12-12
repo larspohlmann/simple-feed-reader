@@ -42,9 +42,6 @@ export class StubArticlePageSource implements ArticlePageSource {
   readonly summaryText = signal('');
   readonly dropLead = jest.fn();
   readonly reload = jest.fn();
-  readonly keepSummary = jest.fn((_target: SummaryTarget, summary: SavedSummary) =>
-    this.savedSummary.set(summary),
-  );
 
   constructor(overrides: StubArticlePageOverrides = {}) {
     this.url.set(overrides.url ?? null);

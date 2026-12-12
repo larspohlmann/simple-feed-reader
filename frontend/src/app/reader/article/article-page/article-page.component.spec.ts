@@ -7,6 +7,7 @@ import { installMockResizeObserver } from '../../../../testing/resize-observer-t
 import { NO_EMBED_DETAILS } from '../../../../testing/embed-details-testing';
 import { SubscriptionsStore } from '../../state/subscriptions.store';
 import { provideArticlePageStubs } from '../../../../testing/article-page-testing';
+import { ReaderContentService } from '../content/reader-content.service';
 import {
   aMastodonAccount,
   provideSocialAccounts,
@@ -82,6 +83,7 @@ describe('ArticlePageComponent', () => {
         ...provideConnectivityForTest(offline, mode),
         provideAccountIdentity(),
         NO_EMBED_DETAILS,
+        { provide: ReaderContentService, useValue: {} },
         ...provideArticlePageStubs(),
       ],
     });

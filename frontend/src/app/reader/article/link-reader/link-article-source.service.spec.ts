@@ -21,12 +21,10 @@ describe('LinkArticleSource', () => {
   const linkTarget = signal<SignedUrl | null>(null);
   const openLinkCard = signal<LinkCardDto | null>(null);
   let source: LinkArticleSource;
-  let keepSummary: jest.Mock;
   const kept = signal<ReadonlyMap<string, SavedSummary>>(new Map());
 
   beforeEach(() => {
     replies = new Subject<ReaderContent>();
-    keepSummary = jest.fn().mockResolvedValue(undefined);
     kept.set(new Map());
     linkTarget.set(null);
     openLinkCard.set(null);
@@ -38,7 +36,6 @@ describe('LinkArticleSource', () => {
           provide: ReaderContentService,
           useValue: {
             load: () => replies,
-            keepSummary,
             findKeptSummary: (url: string) => kept().get(url) ?? null,
           },
         },
@@ -93,24 +90,10 @@ describe('LinkArticleSource', () => {
     expect(source.savedSummary()).toEqual(written);
   });
 
-  it('summarises the page as plain text and keeps a written summary with the link it is of', () => {
+  it('summarises the page as plain text', () => {
     openTheLink();
-    const saved = {
-      text: 'Saved.',
-      source: 'reader' as const,
-      model: 'Mistral Small',
-      createdAt: '2026-12-12T10:00:00Z',
-    };
-
-    source.keepSummary({ kind: 'link', url: 'https://news.test/left', token: 'left' }, saved);
-    source.keepSummary({ kind: 'entry', entryId: 7, source: 'reader' }, saved);
 
     expect(source.summaryText()).toBe(plainTextOf(story.contentHtml));
-    expect(keepSummary).toHaveBeenCalledTimes(1);
-    expect(keepSummary).toHaveBeenCalledWith(
-      { url: 'https://news.test/left', token: 'left' },
-      saved,
-    );
   });
 
   it('lets go of the page when the link closes', () => {

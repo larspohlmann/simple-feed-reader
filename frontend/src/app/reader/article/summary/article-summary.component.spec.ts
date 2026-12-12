@@ -12,6 +12,8 @@ import { API_BASE_URL } from '../../../core/api';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
+import { EntryBodyService } from '../content/entry-body.service';
+import { ReaderContentService } from '../content/reader-content.service';
 import { ArticleSummaryApi } from './article-summary-api';
 import { ArticleSummaryComponent, WORDED_SUMMARY_PROBLEMS } from './article-summary.component';
 import { hasTranslation } from '../../../../testing/translation-keys';
@@ -39,6 +41,8 @@ describe('ArticleSummaryComponent', () => {
   let copy: jest.Mock;
   let toast: jest.Mock;
   let announce: jest.Mock;
+  let keepEntrySummary: jest.Mock;
+  let keepLinkSummary: jest.Mock;
   const offline = signal(false);
 
   beforeEach(() => {
@@ -52,6 +56,10 @@ describe('ArticleSummaryComponent', () => {
     copy = jest.fn(() => true);
     toast = jest.fn();
     announce = jest.fn().mockResolvedValue(undefined);
+    keepEntrySummary = jest.fn((_entryId: number, summary: SavedSummary) =>
+      source.savedSummary.set(summary),
+    );
+    keepLinkSummary = jest.fn().mockResolvedValue(undefined);
     source = new StubArticlePageSource();
     source.summaryText.set(wordsOf(250));
     source.key.set('entry:7');
@@ -68,6 +76,8 @@ describe('ArticleSummaryComponent', () => {
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: LiveAnnouncer, useValue: { announce } },
+        { provide: EntryBodyService, useValue: { keepSummary: keepEntrySummary } },
+        { provide: ReaderContentService, useValue: { keepSummary: keepLinkSummary } },
       ],
     });
     summariesAvailable(true);
@@ -206,7 +216,7 @@ describe('ArticleSummaryComponent', () => {
     streams[0].next({ type: 'done', summary: SAVED });
     render();
 
-    expect(source.keepSummary).toHaveBeenCalledWith(ENTRY_TARGET, SAVED);
+    expect(keepEntrySummary).toHaveBeenCalledWith(7, SAVED);
   });
 
   it('shows the summary still being written when the reader comes back to it', () => {
@@ -413,7 +423,7 @@ describe('ArticleSummaryComponent', () => {
     streams[0].next({ type: 'done', summary: SAVED });
     render();
 
-    expect(source.keepSummary).toHaveBeenCalledWith(ENTRY_TARGET, SAVED);
+    expect(keepEntrySummary).toHaveBeenCalledWith(7, SAVED);
 
     openEntry(8);
     render();
@@ -441,7 +451,7 @@ describe('ArticleSummaryComponent', () => {
     header(element)!.click();
     render();
 
-    expect(source.keepSummary).toHaveBeenCalledWith(ENTRY_TARGET, fresh);
+    expect(keepEntrySummary).toHaveBeenCalledWith(7, fresh);
     expect(summaryText(element)!.textContent!.trim()).toBe('The fresh summary.');
   });
 
@@ -470,5 +480,19 @@ describe('ArticleSummaryComponent', () => {
     strip(element)!.click();
 
     expect(generate).toHaveBeenCalledWith(LINK_TARGET, expect.stringContaining('word0'));
+  });
+
+  it('keeps a link summary with the link it is of', () => {
+    source.summaryTarget.set(LINK_TARGET);
+    const element = mount();
+    strip(element)!.click();
+
+    streams[0].next({ type: 'done', summary: SAVED });
+
+    expect(keepLinkSummary).toHaveBeenCalledWith(
+      { url: 'https://news.test/a', token: 'tok' },
+      SAVED,
+    );
+    expect(keepEntrySummary).not.toHaveBeenCalled();
   });
 });

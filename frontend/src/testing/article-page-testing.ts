@@ -5,6 +5,7 @@ import { ArticlePostActions } from '../app/reader/article/post-actions/article-p
 import { ImageProxyService } from '../app/shared/proxied-image/image-proxy.service';
 import { failingImageProxy } from './image-proxy-testing';
 import { ArticleSummaryApi } from '../app/reader/article/summary/article-summary-api';
+import { EntryBodyService } from '../app/reader/article/content/entry-body.service';
 import {
   NO_SUMMARY_AVAILABILITY,
   SummaryAvailabilityService,
@@ -18,6 +19,7 @@ export function provideArticlePageStubs(): Provider[] {
     { provide: ArticlePostActions, useValue: {} },
     { provide: ImageProxyService, useValue: failingImageProxy() },
     { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },
+    { provide: EntryBodyService, useValue: {} },
     {
       provide: SummaryAvailabilityService,
       useValue: { summaries: signal(NO_SUMMARY_AVAILABILITY).asReadonly(), apply: jest.fn() },

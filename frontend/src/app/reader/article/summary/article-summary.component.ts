@@ -20,8 +20,10 @@ import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../../shared/toast/toast.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
+import { EntryBodyService } from '../content/entry-body.service';
+import { ReaderContentService } from '../content/reader-content.service';
 import { SummaryStreams, summaryStreamKey } from './summary-streams';
-import { SavedSummary } from './summary.models';
+import { SavedSummary, SummaryTarget } from './summary.models';
 
 const MINIMUM_WORDS = 200;
 
@@ -58,6 +60,8 @@ type SummaryView =
 export class ArticleSummaryComponent {
   private readonly source = inject(ARTICLE_PAGE_SOURCE);
   private readonly streams = inject(SummaryStreams);
+  private readonly bodies = inject(EntryBodyService);
+  private readonly readerContent = inject(ReaderContentService);
   private readonly clipboard = inject(Clipboard);
   private readonly toast = inject(ToastService);
   private readonly announcer = inject(LiveAnnouncer);
@@ -113,8 +117,10 @@ export class ArticleSummaryComponent {
     const target = this.source.summaryTarget();
     if (target === null) return;
     this.expanded.set(true);
-    this.streams.generate(target, this.source.summaryText(), (summary) =>
-      this.source.keepSummary(target, summary),
+    this.streams.generate(
+      target,
+      this.source.summaryText(),
+      keeperFor(target, this.bodies, this.readerContent),
     );
   }
 
@@ -151,6 +157,20 @@ export class ArticleSummaryComponent {
   private leave(): void {
     if (this.shownKey !== null) this.streams.release(this.shownKey);
   }
+}
+
+/** Where a finished summary is kept; it holds root services only, never the page that began it. */
+function keeperFor(
+  target: SummaryTarget,
+  bodies: EntryBodyService,
+  readerContent: ReaderContentService,
+): (summary: SavedSummary) => void {
+  if (target.kind === 'entry') {
+    const entryId = target.entryId;
+    return (summary) => bodies.keepSummary(entryId, summary);
+  }
+  const link = { url: target.url, token: target.token };
+  return (summary) => void readerContent.keepSummary(link, summary);
 }
 
 /** Never the problem's own title: a stream error's is English the server or the client wrote. */
