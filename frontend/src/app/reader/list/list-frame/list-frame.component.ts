@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   inject,
   input,
   output,
@@ -31,6 +32,12 @@ export class ListFrameComponent {
   readonly header = viewChild.required('header', { read: ElementRef<HTMLElement> });
 
   protected readonly connectivity = inject(ConnectivityService);
+
+  /** Offline, a lost connection is the badge's to say; the list's banner would only repeat it. */
+  protected readonly shownProblem = computed(() => {
+    const problem = this.problem();
+    return problem?.status === 0 && this.connectivity.offline() ? null : problem;
+  });
 
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 
