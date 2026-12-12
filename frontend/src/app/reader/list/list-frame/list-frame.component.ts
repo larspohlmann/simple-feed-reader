@@ -8,9 +8,11 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Problem } from '../../../core/problem';
 import { ConnectivityService } from '../../../offline/connectivity.service';
+import { selectionQueryParams } from '../../query/selection-params';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { PaneBarComponent } from '../../../shared/pane-bar/pane-bar.component';
 
@@ -39,7 +41,17 @@ export class ListFrameComponent {
     return problem?.status === 0 && this.connectivity.offline() ? null : problem;
   });
 
+  private readonly router = inject(Router);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+
+  /** Kept is the one list stored on the device, so it is where offline reading starts. */
+  protected switchToOffline(): void {
+    this.connectivity.goOffline();
+    void this.router.navigate(['/'], {
+      queryParams: selectionQueryParams({ view: 'kept' }),
+      queryParamsHandling: 'merge',
+    });
+  }
 
   /** Only while expanded: the collapsed height would shrink the rows' reservation
    *  and bring back the jump this replaces (#87). */
