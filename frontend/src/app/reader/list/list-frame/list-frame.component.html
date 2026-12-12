@@ -19,14 +19,14 @@
           : ('reader.errorServer' | transloco: { status: problem.status })
       "
       [secondaryActionLabel]="
-        problem.status === 0 && connectivity.mode() === 'automatic'
+        problem.status === 0 && offersOfflineSwitch()
           ? ('reader.switchToOffline' | transloco)
           : null
       "
       [actionLabel]="'reader.retry' | transloco"
       [actionDisabled]="connectivity.offline()"
       [dismissLabel]="'reader.dismiss' | transloco"
-      (secondaryAction)="connectivity.goOffline()"
+      (secondaryAction)="switchToOffline()"
       (action)="retry.emit()"
       (dismiss)="dismiss.emit()"
     />

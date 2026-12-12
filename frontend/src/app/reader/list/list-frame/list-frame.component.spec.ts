@@ -1,10 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { Problem } from '../../../core/problem';
 import { installMockResizeObserver, resizeTo } from '../../../../testing/resize-observer-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { ConnectivityService } from '../../../offline/connectivity.service';
-import { OfflineMode } from '../../../offline/offline-settings.service';
+import { OfflineLibrary } from '../../../offline/library/offline-library.service';
+import { OfflineStats } from '../../../offline/library/offline-records';
+import { OfflineMode, OfflineSettings } from '../../../offline/offline-settings.service';
 import { ListFrameComponent } from './list-frame.component';
 
 const connectivity = {
@@ -12,6 +15,10 @@ const connectivity = {
   mode: signal<OfflineMode>('automatic'),
   goOffline: jest.fn(),
 };
+
+const NOTHING_STORED: OfflineStats = { items: 0, itemsWithImages: 0, imageBytes: 0 };
+const library = { stats: signal<OfflineStats>(NOTHING_STORED) };
+const settings = { setMode: jest.fn() };
 
 @Component({
   imports: [ListFrameComponent],
@@ -40,9 +47,16 @@ function mount() {
   connectivity.offline.set(false);
   connectivity.mode.set('automatic');
   connectivity.goOffline.mockReset();
+  library.stats.set(NOTHING_STORED);
+  settings.setMode.mockReset();
   TestBed.configureTestingModule({
     imports: [provideTranslocoTesting()],
-    providers: [{ provide: ConnectivityService, useValue: connectivity }],
+    providers: [
+      provideRouter([]),
+      { provide: ConnectivityService, useValue: connectivity },
+      { provide: OfflineLibrary, useValue: library },
+      { provide: OfflineSettings, useValue: settings },
+    ],
   });
   const fixture = TestBed.createComponent(FrameHost);
   fixture.detectChanges();
@@ -115,6 +129,21 @@ describe('ListFrameComponent', () => {
       expect(switchButton(element)?.textContent?.trim()).toBe('Switch to offline mode');
       switchButton(element)!.click();
       expect(connectivity.goOffline).toHaveBeenCalledTimes(1);
+      expect(settings.setMode).not.toHaveBeenCalled();
+    });
+
+    it('opens the Kept list, the one stored on the device (#2880)', () => {
+      const { fixture, element, host } = mount();
+      const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      host.problem.set(problemWith(0));
+      fixture.detectChanges();
+
+      switchButton(element)!.click();
+
+      expect(navigate).toHaveBeenCalledWith(['/'], {
+        queryParams: expect.objectContaining({ view: 'kept', subscription: null }),
+        queryParamsHandling: 'merge',
+      });
     });
 
     it('offers no switch for a server problem', () => {
@@ -137,13 +166,25 @@ describe('ListFrameComponent', () => {
       expect(retry.disabled).toBe(true);
     });
 
-    it('hides the switch in off mode', () => {
+    it('hides the switch in off mode while nothing is synced to the device', () => {
       const { fixture, element, host } = mount();
       connectivity.mode.set('off');
       host.problem.set(problemWith(0));
       fixture.detectChanges();
 
       expect(switchButton(element)).toBeNull();
+    });
+
+    it('offers the switch in off mode once the device holds synced posts, and turns offline mode on (#2880)', () => {
+      const { fixture, element, host } = mount();
+      connectivity.mode.set('off');
+      library.stats.set({ ...NOTHING_STORED, items: 3 });
+      host.problem.set(problemWith(0));
+      fixture.detectChanges();
+
+      switchButton(element)!.click();
+      expect(settings.setMode).toHaveBeenCalledWith('on');
+      expect(connectivity.goOffline).not.toHaveBeenCalled();
     });
 
     it('drops the connection banner once offline, the badge says it, and shows it back online', () => {
