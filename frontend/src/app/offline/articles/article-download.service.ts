@@ -5,11 +5,12 @@ import { API_BASE_URL } from '../../core/api';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { isPost } from '../../reader/entry/entry-text';
 import { LinkCardDto } from '../../reader/link-card/link-card';
-import { EntryDto, ReaderContent } from '../../reader/models';
+import { EntryDto, ReaderArticle, ReaderContent } from '../../reader/models';
 import { ReaderApi } from '../../reader/reader-api';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineLinkArticle, ReaderVersioned, isCurrentArticle } from '../library/offline-records';
 import { DownloadPass } from '../sync/download-pass';
+import { FetchBackoff } from '../sync/fetch-backoff.service';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from '../sync/paced-queue';
 import { sendWhileRateLimited } from '../sync/rate-limited';
 import { SyncPhase, SyncProgress, UpcomingSteps } from '../sync/sync-progress.service';
@@ -43,8 +44,7 @@ export class ArticleDownload {
   private readonly readerVersion = inject(ReaderOutputVersion);
   private readonly progress = inject(SyncProgress);
   private readonly readerQueue = new PacedQueue(READER_PER_WINDOW, PACE_WINDOW_MS);
-  private readonly unextractableUnder = new Map<number, string | null>();
-  private readonly unextractableLinksUnder = new Map<string, string | null>();
+  private readonly backoff = inject(FetchBackoff);
 
   async run(entries: readonly EntryDto[], pass: DownloadPass, imagesAhead: number): Promise<void> {
     const { texts, articles, links } = await this.plan(entries, pass);
@@ -90,7 +90,8 @@ export class ArticleDownload {
     );
     await Promise.all(links.map((link, index) => this.claim(link, stored[index], pass)));
     return links.filter(
-      (link, index) => !this.isCurrent(stored[index]) && !this.isKnownUnextractableLink(link),
+      (link, index) =>
+        !this.isCurrent(stored[index]) && !this.backoff.isWaiting(this.linkKey(link.card)),
     );
   }
 
@@ -108,7 +109,9 @@ export class ArticleDownload {
   }
 
   private isArticleMissing(entry: EntryDto, article: ReaderVersioned | null): boolean {
-    if (!entry.url || isPost(entry) || this.isKnownUnextractable(entry.id)) return false;
+    if (!entry.url || isPost(entry) || this.backoff.isWaiting(this.articleKey(entry.id))) {
+      return false;
+    }
     return !this.isCurrent(article);
   }
 
@@ -137,12 +140,10 @@ export class ArticleDownload {
     if (!pass.isStillWanted(entryId)) return;
     await this.readerQueue.next();
     if (pass.isInterrupted() || !pass.isStillWanted(entryId)) return;
-    const content = await sendWhileRateLimited(() => this.fetchOfflineReaderContent(entryId), pass);
-    if (content.status !== 'ok') {
-      this.unextractableUnder.set(entryId, this.readerVersion.current());
-      return;
-    }
-    if (!pass.isStillWanted(entryId)) return;
+    const content = await this.fetchWithBackoff(this.articleKey(entryId), pass, () =>
+      this.fetchOfflineReaderContent(entryId),
+    );
+    if (content === null || !pass.isStillWanted(entryId)) return;
     await this.library.putArticle({
       entryId,
       content,
@@ -158,11 +159,10 @@ export class ArticleDownload {
     if (!isWanted()) return;
     await this.readerQueue.next();
     if (pass.isInterrupted() || !isWanted()) return;
-    const content = await sendWhileRateLimited(() => this.fetchOfflineLinkContent(card), pass);
-    if (content.status !== 'ok') {
-      this.unextractableLinksUnder.set(card.url, this.readerVersion.current());
-      return;
-    }
+    const content = await this.fetchWithBackoff(this.linkKey(card), pass, () =>
+      this.fetchOfflineLinkContent(card),
+    );
+    if (content === null) return;
     const owners = wantedOf(entryIds, pass);
     if (owners.length === 0) return;
     await this.library.putLinkArticle({
@@ -189,13 +189,33 @@ export class ArticleDownload {
     );
   }
 
-  /** Until the reader version changes or the app reloads, a failed extraction would only fail again. */
-  private isKnownUnextractable(entryId: number): boolean {
-    return this.unextractableUnder.get(entryId) === this.readerVersion.current();
+  /** Null when the server failed or could not extract the page; either way the address rests a while. */
+  private async fetchWithBackoff(
+    key: string,
+    pass: DownloadPass,
+    fetch: () => Promise<ReaderContent>,
+  ): Promise<ReaderArticle | null> {
+    try {
+      const content = await sendWhileRateLimited(fetch, pass);
+      if (content.status !== 'ok') {
+        this.backoff.noteUnextractable(key);
+        return null;
+      }
+      this.backoff.noteSuccess(key);
+      return content;
+    } catch (error) {
+      this.backoff.noteFailure(key, error);
+      return null;
+    }
   }
 
-  private isKnownUnextractableLink({ card }: LinkToFetch): boolean {
-    return this.unextractableLinksUnder.get(card.url) === this.readerVersion.current();
+  /** Keyed to the reader version: a new extractor deserves a fresh try at once. */
+  private articleKey(entryId: number): string {
+    return `article ${this.readerVersion.current()} ${entryId}`;
+  }
+
+  private linkKey(card: LinkCardDto): string {
+    return `link ${this.readerVersion.current()} ${card.url}`;
   }
 
   private isCurrent(article: ReaderVersioned | null): boolean {

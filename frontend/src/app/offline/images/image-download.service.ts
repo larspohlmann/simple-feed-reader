@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/api';
@@ -6,6 +6,7 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineSettings } from '../offline-settings.service';
 import { ImageToStore, OfflineImageSummary, OfflineItem } from '../library/offline-records';
 import { DownloadPass } from '../sync/download-pass';
+import { FetchBackoff } from '../sync/fetch-backoff.service';
 import { IMAGES_PER_WINDOW, PACE_WINDOW_MS, PacedQueue } from '../sync/paced-queue';
 import { sendWhileRateLimited } from '../sync/rate-limited';
 import { SyncProgress } from '../sync/sync-progress.service';
@@ -76,7 +77,7 @@ export class ImageDownload {
   private readonly progress = inject(SyncProgress);
   private readonly compressor = inject(ImageCompressor);
   private readonly imageQueue = new PacedQueue(IMAGES_PER_WINDOW, PACE_WINDOW_MS);
-  private readonly unavailable = new Set<string>();
+  private readonly backoff = inject(FetchBackoff);
 
   async run(items: OfflineItem[], pass: DownloadPass): Promise<void> {
     if (!this.isStoring()) return this.evictOverCap(0, pass);
@@ -112,7 +113,7 @@ export class ImageDownload {
     const missing = new Set(
       planned
         .flatMap(({ urls }) => urls)
-        .filter((url) => !stored.has(url) && !this.unavailable.has(url)),
+        .filter((url) => !stored.has(url) && !this.backoff.isWaiting(backoffKey(url))),
     );
     return missing.size;
   }
@@ -151,14 +152,16 @@ export class ImageDownload {
   }
 
   private isWorthFetching(url: string, run: DownloadRun): boolean {
-    return !this.unavailable.has(url) && run.claimAttempt(url);
+    return !this.backoff.isWaiting(backoffKey(url)) && run.claimAttempt(url);
   }
 
   private async fetchAvailable(url: string, pass: DownloadPass): Promise<ImageBytes | null> {
     try {
-      return await this.fetchImage(url, pass);
+      const image = await this.fetchImage(url, pass);
+      this.backoff.noteSuccess(backoffKey(url));
+      return image;
     } catch (error) {
-      if (isNotFound(error)) this.unavailable.add(url);
+      this.backoff.noteFailure(backoffKey(url), error);
       return null;
     }
   }
@@ -226,9 +229,8 @@ export class ImageDownload {
   }
 }
 
-/** The proxy's 404 is final: the publisher has no such image, or it is a type the proxy never serves. */
-function isNotFound(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
+function backoffKey(url: string): string {
+  return `image ${url}`;
 }
 
 function newestFirst(left: OfflineItem, right: OfflineItem): number {

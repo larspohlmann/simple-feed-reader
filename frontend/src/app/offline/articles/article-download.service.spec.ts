@@ -9,12 +9,14 @@ import { TestBed } from '@angular/core/testing';
 import { aLinkCard, anEntry } from '../../../testing/entry-testing';
 import { aReaderArticle } from '../../../testing/reader-content-testing';
 import { aThreadPost } from '../../../testing/thread-testing';
+import { provideAccountIdentity } from '../../../testing/account-identity-testing';
 import { API_BASE_URL } from '../../core/api';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { EntryDto, ReaderArticle } from '../../reader/models';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineLinkArticle } from '../library/offline-records';
 import { DownloadPass } from '../sync/download-pass';
+import { FIRST_WAIT_MS } from '../sync/fetch-backoff.service';
 import { SyncProgress } from '../sync/sync-progress.service';
 import { ArticleDownload } from './article-download.service';
 
@@ -36,6 +38,12 @@ function storedLink(url: string, readerVersion: string, entryIds: number[]): Off
   };
 }
 
+interface RunOptions {
+  failing?: readonly string[];
+  refusing?: readonly string[];
+  onLink?: (url: string) => void;
+}
+
 describe('ArticleDownload', () => {
   useFreshIndexedDatabase();
 
@@ -48,6 +56,7 @@ describe('ArticleDownload', () => {
   let pass: DownloadPass;
 
   beforeEach(() => {
+    localStorage.clear();
     wanted = new Set([1, 2, 3]);
     interrupted = false;
     requested = [];
@@ -62,6 +71,7 @@ describe('ArticleDownload', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '' },
+        provideAccountIdentity(),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -76,8 +86,13 @@ describe('ArticleDownload', () => {
     return new Promise((resolve) => realSetTimeout(resolve, 0));
   }
 
-  function answer(request: TestRequest, failing: readonly string[]): void {
+  function answer(request: TestRequest, options: RunOptions): void {
     const { url, params } = request.request;
+    if (options.refusing?.includes(params.get('url') ?? url)) {
+      request.flush(null, { status: 502, statusText: 'Bad Gateway' });
+      return;
+    }
+    const failing = options.failing ?? [];
     if (url === '/api/reader') {
       const target = params.get('url') ?? '';
       if (failing.includes(target)) {
@@ -102,10 +117,7 @@ describe('ArticleDownload', () => {
     throw new Error(`unexpected request ${url}`);
   }
 
-  async function run(
-    entries: readonly EntryDto[],
-    options: { failing?: readonly string[]; onLink?: (url: string) => void } = {},
-  ): Promise<void> {
+  async function run(entries: readonly EntryDto[], options: RunOptions = {}): Promise<void> {
     let finished = false;
     const done = download.run(entries, pass, 0).finally(() => (finished = true));
     for (let attempt = 0; attempt < 500 && !finished; attempt++) {
@@ -114,7 +126,7 @@ describe('ArticleDownload', () => {
         if (request.request.url === '/api/reader') {
           options.onLink?.(request.request.params.get('url') ?? '');
         }
-        answer(request, options.failing ?? []);
+        answer(request, options);
       }
       await macrotask();
     }
@@ -220,7 +232,43 @@ describe('ArticleDownload', () => {
     expect(await library.findLinkArticle(STORY)).toBeNull();
   });
 
-  it('remembers an unextractable link for the session', async () => {
+  describe('after the server fails to answer', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    function laterBy(milliseconds: number): void {
+      const realNow = Date.now.bind(Date);
+      jest.spyOn(Date, 'now').mockImplementation(() => realNow() + milliseconds);
+    }
+
+    it('waits an hour before fetching the link article again', async () => {
+      await run([linking(1, STORY)], { refusing: [STORY] });
+      await run([linking(1, STORY)]);
+      expect(linkFetches()).toHaveLength(1);
+
+      laterBy(FIRST_WAIT_MS);
+      await run([linking(1, STORY)]);
+
+      expect(linkFetches()).toHaveLength(2);
+      expect(await library.findLinkArticle(STORY)).not.toBeNull();
+    });
+
+    it("waits an hour before extracting an entry's article again", async () => {
+      const entry = anEntry({ id: 1, url: STORY });
+      const extractions = () =>
+        requested.filter((line) => line.startsWith('/api/entries/1/reader'));
+      await run([entry], { refusing: ['/api/entries/1/reader'] });
+      await run([entry]);
+      expect(extractions()).toHaveLength(1);
+
+      laterBy(FIRST_WAIT_MS);
+      await run([entry]);
+
+      expect(extractions()).toHaveLength(2);
+      expect(await library.findArticle(1)).not.toBeNull();
+    });
+  });
+
+  it('waits before extracting an unextractable link again, but not past a new reader version', async () => {
     await run([linking(1, STORY)], { failing: [STORY] });
     await run([linking(1, STORY)]);
 

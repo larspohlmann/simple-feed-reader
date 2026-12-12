@@ -18,6 +18,7 @@ import { SyncProgress, SyncProgressView } from '../sync/sync-progress.service';
 import { ImageBytes, ImageCompressor } from './image-compressor.service';
 import { ImageDownload } from './image-download.service';
 import { OfflineImagesSetting } from './offline-images-setting.service';
+import { FetchBackoff, FIRST_WAIT_MS, LONGEST_WAIT_MS } from '../sync/fetch-backoff.service';
 
 const realSetTimeout = globalThis.setTimeout;
 const CAP = 10;
@@ -26,6 +27,7 @@ interface Server {
   sizes?: Record<string, number>;
   failing?: readonly string[];
   missing?: readonly string[];
+  unreachable?: readonly string[];
   tooManyOnce?: readonly string[];
   onFetch?: (url: string) => void;
 }
@@ -34,12 +36,17 @@ function item(entryId: number, enteredAt: number, imageUrl: string | null): Offl
   return { entryId, entry: anEntry({ id: entryId, imageUrl }), enteredAt };
 }
 
-function failureFor(source: string, server: Server): { status: number; statusText: string } | null {
-  if (server.missing?.includes(source)) {
-    return { status: HttpStatusCode.NotFound, statusText: 'Not Found' };
+function failureFor(source: string, server: Server): ((request: TestRequest) => void) | null {
+  if (server.unreachable?.includes(source)) {
+    return (request) => request.error(new ProgressEvent('error'));
   }
-  if (server.failing?.includes(source)) return { status: 502, statusText: 'Bad Gateway' };
-  return null;
+  const status = server.missing?.includes(source)
+    ? HttpStatusCode.NotFound
+    : server.failing?.includes(source)
+      ? HttpStatusCode.BadGateway
+      : null;
+  if (status === null) return null;
+  return (request) => request.flush(new ArrayBuffer(0), { status, statusText: 'Failed' });
 }
 
 function url(name: string): string {
@@ -120,9 +127,9 @@ describe('ImageDownload', () => {
       });
       return;
     }
-    const failure = failureFor(source, server);
-    if (failure !== null) {
-      request.flush(new ArrayBuffer(0), failure);
+    const fail = failureFor(source, server);
+    if (fail !== null) {
+      fail(request);
       return;
     }
     request.flush(new ArrayBuffer(server.sizes?.[source] ?? 2), {
@@ -569,35 +576,54 @@ describe('ImageDownload', () => {
     expect(library.imageUrls()).toEqual(new Set([url('x')]));
   });
 
-  it('skips a failed fetch and tries it again next run', async () => {
-    const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
-    await store(items);
-
-    await run(items, { failing: [url('a')] });
-    expect(library.imageUrls()).toEqual(new Set([url('b')]));
-
-    await run(items);
-    expect(fetched).toEqual([url('a'), url('b'), url('a')]);
-    expect(library.imageUrls()).toEqual(new Set([url('a'), url('b')]));
-  });
-
-  describe('an image the proxy has none of', () => {
+  describe('after a failed fetch', () => {
     const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
 
-    beforeEach(async () => {
-      await store(items);
-      await run(items, { missing: [url('a')] });
+    beforeEach(() => store(items));
+
+    afterEach(() => jest.restoreAllMocks());
+
+    function laterBy(milliseconds: number): void {
+      const realNow = Date.now.bind(Date);
+      jest.spyOn(Date, 'now').mockImplementation(() => realNow() + milliseconds);
+    }
+
+    it('waits before asking for the image again, then stores it', async () => {
+      await run(items, { failing: [url('a')] });
+      await run(items);
+      expect(fetched).toEqual([url('a'), url('b')]);
+      expect(await download.countMissingNow(items)).toBe(0);
+
+      laterBy(FIRST_WAIT_MS);
+      await run(items);
+
+      expect(fetched).toEqual([url('a'), url('b'), url('a')]);
+      expect(library.imageUrls()).toEqual(new Set([url('a'), url('b')]));
     });
 
-    it('is not fetched again in a later run', async () => {
+    it('waits a week for an image the proxy has none of', async () => {
+      await run(items, { missing: [url('a')] });
+      laterBy(LONGEST_WAIT_MS - 60_000);
       await run(items);
 
       expect(fetched).toEqual([url('a'), url('b')]);
-      expect(library.imageUrls()).toEqual(new Set([url('b')]));
     });
 
-    it('no longer counts as missing', async () => {
-      expect(await download.countMissingNow(items)).toBe(0);
+    it('asks again next run after a lost connection', async () => {
+      await run(items, { unreachable: [url('a')] });
+      await run(items);
+
+      expect(fetched).toEqual([url('a'), url('b'), url('a')]);
+    });
+
+    it('forgets the wait once the image is stored', async () => {
+      const backoff = TestBed.inject(FetchBackoff);
+      await run(items, { failing: [url('a')] });
+      laterBy(FIRST_WAIT_MS);
+      await run(items);
+
+      expect(backoff.isWaiting(`image ${url('a')}`)).toBe(false);
+      expect(localStorage.getItem('sfr.user.1.offlineFetchBackoff')).toBeNull();
     });
   });
 
