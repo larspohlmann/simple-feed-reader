@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\ArticleSummary;
 use App\Entity\EntryShare;
 use App\Entity\EntryState;
 use App\Entity\KnownSocialCollection;
@@ -88,6 +89,7 @@ final readonly class AccountWipeRepository
         $this->deleteByUser(SavedSearch::class, $user);
         $this->deleteByUser(SavedSearchNetworkInclusion::class, $user);
         $this->deleteByUser(NetworkExclusion::class, $user);
+        $this->deleteByUser(ArticleSummary::class, $user);
     }
 
     /** Leaves each account's sync stamp: only a kind not yet synced takes a baseline, which adds nothing back. */

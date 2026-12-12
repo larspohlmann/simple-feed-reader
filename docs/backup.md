@@ -244,6 +244,7 @@ These rows belong to your account. A backup drops each of them completely.
 | `RecommendationSettings` | Your "For you" settings: the guidance prompt, the learned profile, the caps and limits, and the batch size. They are quick to set again after a restore, and not worth carrying in a file you handle and send. |
 | `StorySettings` | Which AI connection writes your Trending story text, and whether stories get their own titles. The connection is one the file leaves out, and the switch is quick to set again after a restore. |
 | `SummarySettings` | Whether articles get AI summaries, and which AI connection writes them. The connection is one the file leaves out, and the switch is quick to set again after a restore. |
+| `ArticleSummary` | The AI summaries you had written for articles and for pages opened in the link reader. It is regenerable AI output, so the file leaves it out. Summarise again after a restore. |
 | `StoryAiRun` | The calls and costs of the AI tasks that write your Trending stories. It is history, and has no meaning once the restore replaces the stories. |
 | `DigestSettings` | Your email digest settings: on or off, how often, the format, the hour and the weekday, and when the last digest went out. The backup format does not carry them yet. A restored "last sent" date would only delay the next send. |
 | `RecommendationRun` | The history of your "For you" runs. Run the engine again to get new results. The history is large, and it points at articles the restore has replaced. |

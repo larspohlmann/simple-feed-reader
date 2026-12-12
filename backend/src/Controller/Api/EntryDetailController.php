@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Entity\User;
+use App\Http\ArticleSummaryJson;
 use App\Http\EntryJson;
 use App\Repository\EntryListRepository;
 use App\Service\Content\Chapter\ChaptersOnOpen;
 use App\Service\Content\Transcript\TranscriptOnOpen;
+use App\Service\Curation\Summary\SavedSummaries;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
@@ -23,6 +25,7 @@ final readonly class EntryDetailController
         private EntryJson $entryJson,
         private ChaptersOnOpen $chapters,
         private TranscriptOnOpen $transcripts,
+        private SavedSummaries $savedSummaries,
     ) {
     }
 
@@ -39,6 +42,7 @@ final readonly class EntryDetailController
                 $this->transcripts->serve($row->entry),
             ),
             'completed' => $this->entryJson->completed($row),
+            'summary' => ArticleSummaryJson::saved($this->savedSummaries->findForEntry($user, $row->entry)),
         ]);
     }
 }

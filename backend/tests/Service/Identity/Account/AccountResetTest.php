@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Identity\Account;
 
+use App\Entity\ArticleSummary;
 use App\Entity\Entry;
 use App\Entity\EntryState;
 use App\Entity\Feed;
@@ -45,6 +46,7 @@ use App\Enum\ProfileRunTrigger;
 use App\Enum\RecommendationBatchSize;
 use App\Enum\SocialFeedKind;
 use App\Enum\StoryAiTask;
+use App\Enum\SummarySource;
 use App\Enum\TrendingWindow;
 use App\Enum\YourStreamPrecision;
 use App\Service\Identity\Account\AccountReset;
@@ -256,6 +258,31 @@ final class AccountResetTest extends DbTestCase
         $this->entityManager->clear();
         self::assertNull($this->entityManager->find(StorySettings::class, $userId));
         self::assertNotNull($this->entityManager->find(StorySettings::class, $bystanderId));
+    }
+
+    public function testAResetForgetsTheSavedSummariesAndLeavesTheirArticles(): void
+    {
+        [$user] = $this->seedAccount('reset-saved-summaries@example.com');
+        $bystander = $this->user('reset-saved-summaries-bystander@example.com');
+        $entry = $this->entityManager->getRepository(Entry::class)
+            ->findOneBy(['guid.value' => 'g-reset-saved-summaries@example.com']);
+        self::assertInstanceOf(Entry::class, $entry);
+        $written = new \DateTimeImmutable('2026-12-12T10:00:00Z');
+        foreach ([$user, $bystander] as $reader) {
+            $this->entityManager->persist(
+                ArticleSummary::forEntry($reader, $entry, 'Text.', SummarySource::Reader, null, $written),
+            );
+        }
+        $this->entityManager->flush();
+        $userId = $user->requireId();
+        $bystanderId = $bystander->requireId();
+
+        $this->reset()->reset($user);
+
+        $this->entityManager->clear();
+        $summaries = $this->entityManager->getRepository(ArticleSummary::class);
+        self::assertSame([], $summaries->findBy(['user' => $userId]));
+        self::assertCount(1, $summaries->findBy(['user' => $bystanderId]));
     }
 
     public function testAResetForgetsTheSummarySettings(): void
