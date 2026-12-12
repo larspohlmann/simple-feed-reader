@@ -30,7 +30,6 @@ final readonly class SummaryEventStream
                 ignore_user_abort(true);
                 $response->sendEvent($this->runWriteToFinalEvent($path, $write, $response));
             },
-            headers: ['X-Accel-Buffering' => 'no'],
         );
     }
 
