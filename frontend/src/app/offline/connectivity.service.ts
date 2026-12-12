@@ -18,7 +18,7 @@ export class ConnectivityService {
   private readonly backend = inject(HttpBackend);
   private readonly probeUrl = `${inject(API_BASE_URL)}/api/health`;
   private readonly link = signal<Link>('up');
-  private readonly modeState = signal<OfflineMode>('automatic');
+  private readonly modeState = signal<OfflineMode>('off');
   private offlineAfterMs = OFFLINE_AFTER_MS;
   private offlineTimer: ReturnType<typeof setTimeout> | null = null;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;

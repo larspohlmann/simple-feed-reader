@@ -33,7 +33,7 @@ export class OfflineSettings {
   private readonly storage = inject(UserDeviceStorage);
 
   readonly mode: Signal<OfflineMode> = computed(() =>
-    pickChoice(this.storage.read(MODE_NAME), OFFLINE_MODES, 'automatic'),
+    pickChoice(this.storage.read(MODE_NAME), OFFLINE_MODES, 'off'),
   );
   readonly imageCap: Signal<ImageCapChoice> = computed(() =>
     pickChoice(this.storage.read(IMAGE_CAP_NAME), IMAGE_CAP_CHOICES, '100'),

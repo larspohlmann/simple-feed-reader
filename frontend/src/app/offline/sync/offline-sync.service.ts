@@ -75,10 +75,18 @@ export class OfflineSync {
         this.shrinking = false;
       }
     });
-    if (this.passRequested) this.requestPass();
+    if (this.passRequested) this.queuePass();
   }
 
   requestPass(): void {
+    if (this.syncsOnItsOwn()) this.queuePass();
+  }
+
+  syncNow(): void {
+    if (this.isReady()) this.queuePass();
+  }
+
+  private queuePass(): void {
     if (this.running() || this.shrinking) {
       this.passRequested = true;
       return;
@@ -107,10 +115,10 @@ export class OfflineSync {
   }
 
   private requestPassWhenReady(): void {
-    let wasReady = this.isReady();
+    let wasReady = this.syncsOnItsOwn() && this.isReady();
     effect(
       () => {
-        const ready = this.isReady();
+        const ready = this.syncsOnItsOwn() && this.isReady();
         if (ready && !wasReady) untracked(() => this.requestPass());
         wasReady = ready;
       },
@@ -118,12 +126,12 @@ export class OfflineSync {
     );
   }
 
+  private syncsOnItsOwn(): boolean {
+    return this.connectivity.mode() === 'automatic';
+  }
+
   private isReady(): boolean {
-    return (
-      this.connectivity.mode() === 'automatic' &&
-      !this.connectivity.unreachable() &&
-      this.identity.userId() !== null
-    );
+    return !this.connectivity.unreachable() && this.identity.userId() !== null;
   }
 
   private async runPasses(): Promise<void> {
@@ -251,7 +259,7 @@ export class OfflineSync {
     return items.filter((item) => this.isStillWanted(item.entryId));
   }
 
-  /** Out of reach, out of Automatic or another account aborts the pass for the rest of its run. */
+  /** Out of reach (mode On included) or another account aborts the pass for the rest of its run. */
   private passSignal(): AbortSignal {
     if (!this.isReady() || this.identity.userId() !== this.passOwner) this.pass.abort();
     return this.pass.signal;
