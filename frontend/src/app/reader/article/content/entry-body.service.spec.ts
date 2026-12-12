@@ -25,6 +25,7 @@ describe('EntryBodyService', () => {
   let adoptState: jest.Mock;
   let detailStateAdopter: jest.Mock;
   let findBody: jest.Mock;
+  let keepSummary: jest.Mock;
   let offline: WritableSignal<boolean>;
 
   beforeEach(() => {
@@ -33,6 +34,7 @@ describe('EntryBodyService', () => {
     adoptState = jest.fn();
     detailStateAdopter = jest.fn(() => adoptState);
     findBody = jest.fn().mockResolvedValue(null);
+    keepSummary = jest.fn().mockResolvedValue(undefined);
     offline = signal(false);
     TestBed.configureTestingModule({
       providers: [
@@ -40,7 +42,7 @@ describe('EntryBodyService', () => {
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: EntryRowCache, useValue: { mergeCompleted, detailStateAdopter } },
-        { provide: OfflineReading, useValue: { findBody } },
+        { provide: OfflineReading, useValue: { findBody, keepSummary } },
         { provide: ConnectivityService, useValue: { offline } },
       ],
     });
@@ -66,7 +68,11 @@ describe('EntryBodyService', () => {
       summary: null,
     };
 
-    beforeEach(() => findBody.mockImplementation(async (id: number) => (id === 1 ? DETAIL : null)));
+    beforeEach(() =>
+      findBody.mockImplementation(async (id: number) =>
+        id === 1 ? { detail: DETAIL, summary: null } : null,
+      ),
+    );
 
     it('fetches a stored body from the network while online', async () => {
       const state = store.body(1);
@@ -92,6 +98,15 @@ describe('EntryBodyService', () => {
 
       expect(state()).toEqual(STORED_BODY);
       ctrl.expectNone('https://api.test/api/entries/1');
+    });
+
+    it('serves the summary stored with the body while offline', async () => {
+      findBody.mockResolvedValue({ detail: DETAIL, summary: SAVED });
+      offline.set(true);
+      const state = store.body(1);
+      await settle();
+
+      expect(state()).toEqual({ ...STORED_BODY, summary: SAVED });
     });
 
     it('serves a stored body when the fetch finds no connection', async () => {
@@ -256,6 +271,19 @@ describe('EntryBodyService', () => {
       .flush({ entry: { transcript: null, contentHtml: '<p>x</p>' }, summary: SAVED });
 
     expect(state()).toEqual(expect.objectContaining({ status: 'ok', summary: SAVED }));
+  });
+
+  it('keeps a written summary with the shown body and the stored one', async () => {
+    const state = store.body(1);
+    await settle();
+    ctrl
+      .expectOne('https://api.test/api/entries/1')
+      .flush({ entry: { transcript: null, contentHtml: '<p>x</p>' }, summary: null });
+
+    store.keepSummary(1, SAVED);
+
+    expect(state()).toEqual(expect.objectContaining({ status: 'ok', summary: SAVED }));
+    expect(keepSummary).toHaveBeenCalledWith(1, SAVED);
   });
 
   it('seeds a body directly, skipping a request', async () => {

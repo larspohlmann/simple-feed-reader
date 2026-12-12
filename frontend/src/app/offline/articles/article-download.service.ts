@@ -126,10 +126,10 @@ export class ArticleDownload {
 
   private async storeBody(entryId: number, pass: DownloadPass): Promise<void> {
     if (!pass.isStillWanted(entryId)) return;
-    const { contentHtml, chapters, transcript } = (await firstValueFrom(this.api.entry(entryId)))
-      .entry;
+    const { entry, summary } = await firstValueFrom(this.api.entry(entryId));
+    const { contentHtml, chapters, transcript } = entry;
     if (!pass.isStillWanted(entryId)) return;
-    await this.library.putBody({ entryId, detail: { contentHtml, chapters, transcript } });
+    await this.library.putBody({ entryId, detail: { contentHtml, chapters, transcript }, summary });
   }
 
   private async storeArticle(entryId: number, pass: DownloadPass): Promise<void> {

@@ -15,6 +15,7 @@ import {
   ArticlePageSource,
 } from '../article-page/article-page-source';
 import { SavedSummary, SummaryTarget } from '../summary/summary.models';
+import { plainTextOf } from '../summary/body-text';
 
 /** The page behind the link card the route opens; idle while none is open. */
 @Injectable()
@@ -72,6 +73,7 @@ export class LinkArticleSource implements ArticlePageSource {
     return target === null ? null : { kind: 'link', url: target.url, token: target.token };
   });
   readonly savedSummary = computed<SavedSummary | null>(() => this.load.payload()?.summary ?? null);
+  readonly summaryText = computed(() => plainTextOf(this.body()?.html ?? ''));
 
   constructor() {
     effect(() => {
@@ -82,6 +84,11 @@ export class LinkArticleSource implements ArticlePageSource {
 
   dropLead(): void {
     this.leadFailed.set(true);
+  }
+
+  keepSummary(summary: SavedSummary): void {
+    const target = this.routeState.linkTarget();
+    if (target !== null) void this.reader.keepSummary(target, summary);
   }
 
   reload(): void {

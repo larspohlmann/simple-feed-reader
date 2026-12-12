@@ -39,8 +39,10 @@ export class StubArticlePageSource implements ArticlePageSource {
   readonly socialPost = signal(false);
   readonly summaryTarget = signal<SummaryTarget | null>(null);
   readonly savedSummary = signal<SavedSummary | null>(null);
+  readonly summaryText = signal('');
   readonly dropLead = jest.fn();
   readonly reload = jest.fn();
+  readonly keepSummary = jest.fn((summary: SavedSummary) => this.savedSummary.set(summary));
 
   constructor(overrides: StubArticlePageOverrides = {}) {
     this.url.set(overrides.url ?? null);

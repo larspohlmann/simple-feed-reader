@@ -15,6 +15,12 @@ const CACHE_CAP = 50;
 
 export type BodyOfDetail = Pick<EntryDetailDto, 'contentHtml' | 'chapters' | 'transcript'>;
 
+/** A body the offline library holds, with the summary saved beside it. */
+export interface StoredBody {
+  detail: BodyOfDetail;
+  summary: SavedSummary | null;
+}
+
 export type EntryBodyState =
   | { status: 'loading' }
   | {
@@ -92,6 +98,14 @@ export class EntryBodyService {
     this.fetch(id, state);
   }
 
+  /** A summary just written shows the next time the entry opens, online or from the library. */
+  keepSummary(id: number, summary: SavedSummary): void {
+    const state = this.cache.get(id);
+    const current = state?.();
+    if (state && current?.status === 'ok') state.set({ ...current, summary });
+    void this.offlineReading.keepSummary(id, summary);
+  }
+
   /** Drop a cached body the server has since changed, so it is fetched afresh when next asked for. */
   forget(id: number): void {
     const state = this.cache.get(id);
@@ -125,7 +139,7 @@ export class EntryBodyService {
     const lookup = from(this.offlineReading.findBody(id))
       .pipe(finalize(() => this.inFlight.delete(state)))
       .subscribe((stored) => {
-        if (stored) state.set(okBody(stored, null));
+        if (stored) state.set(okBody(stored.detail, stored.summary));
         else otherwise();
       });
     this.inFlight.set(state, lookup);

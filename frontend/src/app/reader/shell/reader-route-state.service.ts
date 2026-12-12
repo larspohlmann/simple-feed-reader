@@ -145,7 +145,7 @@ export class ReaderRouteState {
     ]);
     if (entry === null || this.entryId() !== id) return;
     entries.holdUnlisted(entry, adoptState);
-    if (body !== null) this.bodyService.seed(id, body, null);
+    if (body !== null) this.bodyService.seed(id, body.detail, body.summary);
   }
 }
 

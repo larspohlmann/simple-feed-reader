@@ -37,6 +37,15 @@
   box-shadow: var(--panel-shadow);
 }
 
+.failure {
+  display: block;
+  margin: 0 0 var(--space-3);
+}
+
+.card .failure {
+  margin: 0;
+}
+
 .card.collapsed {
   padding: var(--space-3) var(--space-5);
 }

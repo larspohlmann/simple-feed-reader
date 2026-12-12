@@ -2195,7 +2195,20 @@
       "expand": "Afficher le résumé",
       "collapse": "Masquer le résumé",
       "failed": "Le résumé n’a pas pu être rédigé.",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "problem": {
+        "summaries_unavailable": "Les résumés sont désactivés, ou aucune connexion ne peut les rédiger.",
+        "summary_connection_rejected": "La connexion choisie ne peut plus rédiger de résumés. Choisissez-en une autre dans les paramètres IA.",
+        "summary_in_progress": "Ce résumé est déjà en cours de rédaction. Réessayez dans un instant.",
+        "summary_source_too_short": "L’article est trop court pour être résumé.",
+        "summary_empty": "Le modèle n’a rédigé aucun résumé.",
+        "summary_link_not_found": "Ce lien ne peut plus être résumé.",
+        "rate_limited": "Trop de résumés en peu de temps. Réessayez dans une minute.",
+        "ai_provider_busy": "Le fournisseur d’IA est surchargé. Réessayez dans un instant.",
+        "ai_provider_rejected": "Le fournisseur d’IA est injoignable ou a refusé la requête.",
+        "ai_provider_runaway": "Le modèle ne s’est pas arrêté d’écrire.",
+        "ai_key_unreadable": "La clé API de la connexion ne peut plus être lue. Saisissez-la à nouveau dans les paramètres IA."
+      }
     }
   },
   "social": {

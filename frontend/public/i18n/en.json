@@ -2195,7 +2195,20 @@
       "expand": "Show summary",
       "collapse": "Hide summary",
       "failed": "The summary could not be written.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "problem": {
+        "summaries_unavailable": "Summaries are switched off, or no connection can write them.",
+        "summary_connection_rejected": "The chosen connection can no longer write summaries. Pick another in the AI settings.",
+        "summary_in_progress": "This summary is already being written. Try again in a moment.",
+        "summary_source_too_short": "The article is too short to summarize.",
+        "summary_empty": "The model wrote no summary.",
+        "summary_link_not_found": "This link can no longer be summarized.",
+        "rate_limited": "Too many summaries in a short time. Try again in a minute.",
+        "ai_provider_busy": "The AI provider is busy. Try again shortly.",
+        "ai_provider_rejected": "The AI provider could not be reached or refused the request.",
+        "ai_provider_runaway": "The model did not stop writing.",
+        "ai_key_unreadable": "The connection’s API key can no longer be read. Enter it again in the AI settings."
+      }
     }
   },
   "social": {

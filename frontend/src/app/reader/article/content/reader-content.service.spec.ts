@@ -194,6 +194,48 @@ describe('ReaderContentService', () => {
     expect(cachePut).not.toHaveBeenCalled();
   });
 
+  describe('keeping a link page’s summary', () => {
+    const LINK = { url: 'https://x/link', token: A_READER_TOKEN };
+    const SAVED = {
+      text: 'Saved.',
+      source: 'reader' as const,
+      model: 'Mistral Small',
+      createdAt: '2026-12-12T10:00:00Z',
+    };
+    let keepLinkSummary: jest.Mock;
+
+    beforeEach(() => {
+      keepLinkSummary = jest.fn().mockResolvedValue(undefined);
+      TestBed.overrideProvider(OfflineReading, {
+        useValue: {
+          findArticle,
+          updateArticle,
+          findLinkArticle,
+          updateLinkArticle,
+          keepLinkSummary,
+        },
+      });
+    });
+
+    it('rides on the cached copy and the stored one', async () => {
+      cacheGet.mockResolvedValue(ARTICLE);
+
+      await TestBed.inject(ReaderContentService).keepSummary(LINK, SAVED);
+
+      expect(cacheGet).toHaveBeenCalledWith('url:https://x/link');
+      expect(cachePut).toHaveBeenCalledWith('url:https://x/link', { ...ARTICLE, summary: SAVED });
+      expect(keepLinkSummary).toHaveBeenCalledWith('https://x/link', SAVED);
+    });
+
+    it('caches nothing the cache did not hold', async () => {
+      cacheGet.mockResolvedValue(null);
+
+      await TestBed.inject(ReaderContentService).keepSummary(LINK, SAVED);
+
+      expect(cachePut).not.toHaveBeenCalled();
+    });
+  });
+
   describe('signed urls', () => {
     const LINK = { url: 'https://x/story', token: A_READER_TOKEN };
 

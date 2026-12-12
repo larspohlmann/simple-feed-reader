@@ -1,6 +1,7 @@
 import { BodyOfDetail } from '../../reader/article/content/entry-body.service';
 import { EntryDto } from '../../reader/models';
 import { ReaderArticle } from '../../reader/reader-content';
+import { SavedSummary } from '../../reader/article/summary/summary.models';
 
 export interface OfflineItem {
   entryId: number;
@@ -11,6 +12,8 @@ export interface OfflineItem {
 export interface OfflineBody {
   entryId: number;
   detail: BodyOfDetail;
+  /** Absent on a body stored before summaries were kept with it. */
+  summary?: SavedSummary | null;
 }
 
 export interface ReaderVersioned {

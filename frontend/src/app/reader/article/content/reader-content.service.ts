@@ -4,6 +4,8 @@ import { ReaderApi } from '../../reader-api';
 import { ReaderCacheService, ReaderTarget, readerCacheKey } from './reader-cache.service';
 import { ReaderArticle, ReaderContent } from '../../models';
 import { OfflineReading } from '../../../offline/reading/offline-reading.service';
+import { SignedUrl } from '../../query/link-param';
+import { SavedSummary } from '../summary/summary.models';
 
 /**
  * Library-first reader content: a Kept article stored for offline reading, else an
@@ -36,6 +38,14 @@ export class ReaderContentService {
         if (content.status === 'ok') void this.updateStored(target, content);
       }),
     );
+  }
+
+  /** A link page's summary rides on its cached and its stored copy, so the next open shows it. */
+  async keepSummary(target: SignedUrl, summary: SavedSummary): Promise<void> {
+    const key = readerCacheKey(target);
+    const cached = await this.cache.get(key);
+    if (cached) await this.cache.put(key, { ...cached, summary });
+    await this.offlineReading.keepLinkSummary(target.url, summary);
   }
 
   /** The stored Kept copy, else the cached one; both are asked at once, under one wait bound (#814). */

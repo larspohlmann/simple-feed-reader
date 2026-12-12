@@ -10,7 +10,8 @@ import { AiAvailabilityService } from '../../../core/ai-availability.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { ArticleSummaryApi } from './article-summary-api';
-import { ArticleSummaryComponent } from './article-summary.component';
+import { ArticleSummaryComponent, WORDED_SUMMARY_PROBLEMS } from './article-summary.component';
+import { hasTranslation } from '../../../../testing/translation-keys';
 import { SavedSummary, SummaryStreamEvent, SummaryTarget } from './summary.models';
 
 const ENTRY_TARGET: SummaryTarget = { kind: 'entry', entryId: 7, source: 'reader' };
@@ -23,8 +24,8 @@ const SAVED: SavedSummary = {
   createdAt: '2026-12-12T10:00:00Z',
 };
 
-function articleOf(words: number): string {
-  return `<p>${Array.from({ length: words }, (_, index) => `word${index}`).join(' ')}</p>`;
+function wordsOf(count: number): string {
+  return Array.from({ length: count }, (_, index) => `word${index}`).join(' ');
 }
 
 describe('ArticleSummaryComponent', () => {
@@ -46,9 +47,8 @@ describe('ArticleSummaryComponent', () => {
     });
     copy = jest.fn(() => true);
     toast = jest.fn();
-    source = new StubArticlePageSource({
-      body: { html: articleOf(250), pageUrl: 'https://news.test/a', network: null },
-    });
+    source = new StubArticlePageSource();
+    source.summaryText.set(wordsOf(250));
     source.key.set('entry:7');
     source.summaryTarget.set(ENTRY_TARGET);
     TestBed.configureTestingModule({
@@ -223,8 +223,7 @@ describe('ArticleSummaryComponent', () => {
     render();
 
     const banner = element.querySelector('app-error-banner')!;
-    expect(banner.textContent).toContain('The summary could not be written.');
-    expect(banner.textContent).not.toContain('The model wrote no summary');
+    expect(banner.textContent).toContain('The model wrote no summary.');
 
     element.querySelector<HTMLButtonElement>('app-error-banner .action')!.click();
     render();
@@ -243,12 +242,109 @@ describe('ArticleSummaryComponent', () => {
     render();
 
     const banner = element.querySelector('app-error-banner')!;
-    expect(banner.textContent).toContain('The summary could not be written.');
+    expect(banner.textContent).toContain(
+      'Summaries are switched off, or no connection can write them.',
+    );
     expect(banner.querySelector('.action')!.textContent!.trim()).toBe('Retry');
   });
 
+  it('words a problem it does not know generically, never by its title', () => {
+    const element = mount();
+    strip(element)!.click();
+    streams[0].next({
+      type: 'error',
+      problem: { type: 'about:blank', title: 'Malformed summary stream', status: 0 },
+    });
+    render();
+
+    const banner = element.querySelector('app-error-banner')!;
+    expect(banner.textContent).toContain('The summary could not be written.');
+    expect(banner.textContent).not.toContain('Malformed');
+  });
+
+  it('has words for every problem it maps', () => {
+    const missing = [...WORDED_SUMMARY_PROBLEMS].filter(
+      (type) => !hasTranslation(`reader.summary.problem.${type}`),
+    );
+
+    expect(missing).toEqual([]);
+  });
+
+  it('offers no Retry once summaries cannot be written any more', () => {
+    const element = mount();
+    strip(element)!.click();
+    streams[0].error(
+      new HttpErrorResponse({ status: 409, error: { type: 'summaries_unavailable' } }),
+    );
+    summariesAvailable(false);
+    render();
+
+    expect(element.querySelector<HTMLButtonElement>('app-error-banner .action')!.disabled).toBe(
+      true,
+    );
+  });
+
+  it('keeps the summary it had above a failed Regenerate', () => {
+    source.savedSummary.set(SAVED);
+    const element = mount();
+    header(element)!.click();
+    render();
+
+    footerAction(element, 'Regenerate')!.click();
+    streams[0].next({
+      type: 'error',
+      problem: { type: 'ai_provider_busy', title: 'The AI provider is busy', status: 503 },
+    });
+    render();
+
+    const banner = element.querySelector('app-error-banner')!;
+    expect(banner.textContent).toContain('The AI provider is busy. Try again shortly.');
+    expect(banner.compareDocumentPosition(element.querySelector('.card')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(summaryText(element)!.textContent!.trim()).toBe('The saved summary.');
+  });
+
+  it('keeps a written summary, so the article reopens on it collapsed without writing again', () => {
+    const element = mount();
+    strip(element)!.click();
+    streams[0].next({ type: 'done', summary: SAVED });
+    render();
+
+    expect(source.keepSummary).toHaveBeenCalledWith(SAVED);
+
+    source.key.set('entry:8');
+    render();
+    source.key.set('entry:7');
+    render();
+
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
+    expect(strip(element)).toBeNull();
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a regenerated summary in place of the one before', () => {
+    source.savedSummary.set(SAVED);
+    const element = mount();
+    header(element)!.click();
+    render();
+    footerAction(element, 'Regenerate')!.click();
+    const fresh = { ...SAVED, text: 'The fresh summary.' };
+    streams[0].next({ type: 'done', summary: fresh });
+
+    source.key.set('entry:8');
+    render();
+    source.key.set('entry:7');
+    render();
+    header(element)!.click();
+    render();
+
+    expect(source.keepSummary).toHaveBeenCalledWith(fresh);
+    expect(summaryText(element)!.textContent!.trim()).toBe('The fresh summary.');
+  });
+
   it('offers no strip for an article under two hundred words', () => {
-    source.body.set({ html: articleOf(150), pageUrl: null, network: null });
+    source.summaryText.set(wordsOf(150));
 
     expect(strip(mount())).toBeNull();
   });

@@ -12,6 +12,7 @@ import { textOf } from '../../../shared/text-of';
 import { StoredImages } from '../../../offline/images/stored-images.service';
 import { deferStoredImages } from '../../../offline/images/stored-image-source';
 import { SavedSummary, SummarySource } from '../summary/summary.models';
+import { plainTextOf, transcriptTextOf } from '../summary/body-text';
 
 const NO_ARTICLE_REASONS: ReadonlySet<ReaderFailure['reason']> = new Set([
   'unextractable',
@@ -115,6 +116,14 @@ export class ArticleSource {
     return this.showsReaderArticle() ? 'reader' : 'original';
   });
 
+  /** What a summary is written from: the transcript when it is the body, else the shown text. */
+  readonly summaryText = computed(() => {
+    const transcript = this.transcript();
+    return this.transcriptIsTheBody() && transcript !== null
+      ? transcriptTextOf(transcript)
+      : plainTextOf(this.shownHtml());
+  });
+
   private readonly showsReaderArticle = computed(
     () => this.readerMode.mode() === 'reader' && this.article() !== null,
   );
@@ -140,6 +149,10 @@ export class ArticleSource {
     if (status === undefined || status === 'loading') return [];
     return articlePostMedia(entry, this.feedBodyHtml() ?? '');
   });
+
+  keepSummary(summary: SavedSummary): void {
+    this.bodyService.keepSummary(this.entry().id, summary);
+  }
 
   dropHero(): void {
     this.heroFailedState.set(true);

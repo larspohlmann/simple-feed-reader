@@ -2195,7 +2195,20 @@
       "expand": "Zusammenfassung zeigen",
       "collapse": "Zusammenfassung ausblenden",
       "failed": "Die Zusammenfassung konnte nicht geschrieben werden.",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "problem": {
+        "summaries_unavailable": "Zusammenfassungen sind ausgeschaltet, oder keine Verbindung kann sie schreiben.",
+        "summary_connection_rejected": "Die gewählte Verbindung kann keine Zusammenfassungen mehr schreiben. Wähle in den KI-Einstellungen eine andere.",
+        "summary_in_progress": "Diese Zusammenfassung wird schon geschrieben. Versuch es gleich noch einmal.",
+        "summary_source_too_short": "Der Artikel ist zu kurz für eine Zusammenfassung.",
+        "summary_empty": "Das Modell hat keine Zusammenfassung geschrieben.",
+        "summary_link_not_found": "Dieser Link kann nicht mehr zusammengefasst werden.",
+        "rate_limited": "Zu viele Zusammenfassungen in kurzer Zeit. Versuch es in einer Minute noch einmal.",
+        "ai_provider_busy": "Der KI-Anbieter ist ausgelastet. Versuch es gleich noch einmal.",
+        "ai_provider_rejected": "Der KI-Anbieter war nicht erreichbar oder hat die Anfrage abgelehnt.",
+        "ai_provider_runaway": "Das Modell hat nicht aufgehört zu schreiben.",
+        "ai_key_unreadable": "Der API-Schlüssel der Verbindung kann nicht mehr gelesen werden. Gib ihn in den KI-Einstellungen neu ein."
+      }
     }
   },
   "social": {

@@ -10,6 +10,7 @@ import { SignedUrl } from '../../query/link-param';
 import { ReaderRouteState } from '../../shell/reader-route-state.service';
 import { ReaderContentService } from '../content/reader-content.service';
 import { LinkArticleSource } from './link-article-source.service';
+import { plainTextOf } from '../summary/body-text';
 
 const LINK: SignedUrl = { url: 'https://news.test/story', token: A_READER_TOKEN };
 const story = aReaderArticle({ title: 'The extracted story' });
@@ -19,16 +20,18 @@ describe('LinkArticleSource', () => {
   const linkTarget = signal<SignedUrl | null>(null);
   const openLinkCard = signal<LinkCardDto | null>(null);
   let source: LinkArticleSource;
+  let keepSummary: jest.Mock;
 
   beforeEach(() => {
     replies = new Subject<ReaderContent>();
+    keepSummary = jest.fn().mockResolvedValue(undefined);
     linkTarget.set(null);
     openLinkCard.set(null);
     TestBed.configureTestingModule({
       providers: [
         LinkArticleSource,
         { provide: ReaderRouteState, useValue: { linkTarget, openLinkCard } },
-        { provide: ReaderContentService, useValue: { load: () => replies } },
+        { provide: ReaderContentService, useValue: { load: () => replies, keepSummary } },
       ],
     });
     source = TestBed.inject(LinkArticleSource);
@@ -66,6 +69,21 @@ describe('LinkArticleSource', () => {
 
     expect(source.summaryTarget()).toEqual({ kind: 'link', url: LINK.url, token: LINK.token });
     expect(source.savedSummary()).toEqual(saved);
+  });
+
+  it('summarises the page as plain text and keeps a written summary with the link', () => {
+    openTheLink();
+    const saved = {
+      text: 'Saved.',
+      source: 'reader' as const,
+      model: 'Mistral Small',
+      createdAt: '2026-12-12T10:00:00Z',
+    };
+
+    source.keepSummary(saved);
+
+    expect(source.summaryText()).toBe(plainTextOf(story.contentHtml));
+    expect(keepSummary).toHaveBeenCalledWith(LINK, saved);
   });
 
   it('lets go of the page when the link closes', () => {

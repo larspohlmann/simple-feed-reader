@@ -56,8 +56,10 @@ export interface ArticlePageSource {
   readonly socialPost: Signal<boolean>;
   readonly summaryTarget: Signal<SummaryTarget | null>;
   readonly savedSummary: Signal<SavedSummary | null>;
+  readonly summaryText: Signal<string>;
   dropLead(): void;
   reload(): void;
+  keepSummary(summary: SavedSummary): void;
 }
 
 export const ARTICLE_PAGE_SOURCE = new InjectionToken<ArticlePageSource>('ArticlePageSource');
