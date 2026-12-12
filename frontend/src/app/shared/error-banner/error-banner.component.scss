@@ -6,12 +6,15 @@
   background: var(--bg-danger);
   color: var(--danger);
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
 }
 
+/* Below this width the controls wrap onto their own line instead of squeezing the message. */
 .text {
+  flex: 1 1 20ch;
   min-width: 0;
 }
 
@@ -20,6 +23,7 @@
   flex: none;
   align-items: center;
   gap: var(--space-3);
+  margin-inline-start: auto;
 }
 
 .banner button {

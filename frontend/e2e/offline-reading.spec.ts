@@ -201,6 +201,22 @@ test('offers offline mode when a request fails', async ({ page }) => {
   await expect(pill(page)).toBeVisible({ timeout: 1_000 });
 });
 
+test('the failure banner keeps its message readable on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubReader(page);
+  await page.route(
+    (url) => url.pathname === '/api/entries',
+    (route) => route.abort('internetdisconnected'),
+  );
+  await page.goto('/?view=all');
+  const banner = page.locator('app-error-banner .banner');
+  await expect(banner.getByRole('button', { name: 'Switch to offline mode' })).toBeVisible();
+
+  const bannerBox = await banner.boundingBox();
+  const textBox = await banner.locator('.text').boundingBox();
+  expect(textBox!.width).toBeGreaterThan(bannerBox!.width / 2);
+});
+
 test('starts offline on Kept with the stored items', async ({ page }) => {
   const connection = await stubReader(page);
   await page.goto('/?view=kept');
