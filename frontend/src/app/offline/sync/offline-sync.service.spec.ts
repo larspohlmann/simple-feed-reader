@@ -67,6 +67,7 @@ describe('OfflineSync', () => {
   let library: OfflineLibrary;
   let sync: OfflineSync;
   let unreachable: WritableSignal<boolean>;
+  let serverAnswers: boolean;
   let mode: WritableSignal<OfflineMode>;
   let userId: WritableSignal<number | null>;
   let keptChanges: Subject<KeptChange>;
@@ -77,6 +78,7 @@ describe('OfflineSync', () => {
   beforeEach(() => {
     localStorage.clear();
     unreachable = signal(false);
+    serverAnswers = true;
     mode = signal<OfflineMode>('automatic');
     userId = signal<number | null>(1);
     keptChanges = new Subject<KeptChange>();
@@ -90,7 +92,14 @@ describe('OfflineSync', () => {
         { provide: API_BASE_URL, useValue: '' },
         {
           provide: ConnectivityService,
-          useValue: { unreachable: computed(() => mode() === 'on' || unreachable()), mode },
+          useValue: {
+            unreachable: computed(() => mode() === 'on' || unreachable()),
+            mode,
+            confirmReachable: () => {
+              if (mode() !== 'on' && serverAnswers) unreachable.set(false);
+              return Promise.resolve(mode() !== 'on' && serverAnswers);
+            },
+          },
         },
         { provide: AccountIdentity, useValue: { userId } },
         { provide: EntryRowCache, useValue: { keptChanges } },
@@ -577,7 +586,7 @@ describe('OfflineSync', () => {
 
     it('runs a pass asked for by hand in off once the shrink lets the lock go', async () => {
       mode.set('off');
-      sync.syncNow();
+      await sync.syncNow();
       await settle();
 
       await finishShrink();
@@ -754,15 +763,37 @@ describe('OfflineSync', () => {
     it('syncs by hand in off', async () => {
       mode.set('off');
 
-      sync.syncNow();
+      await sync.syncNow();
       await serve([article(1)]);
 
       expect(await library.findItem(1)).not.toBeNull();
       expect(sync.lastSyncAt()).not.toBeNull();
     });
 
+    it('syncs by hand after a dropped request once the server answers', async () => {
+      mode.set('off');
+      unreachable.set(true);
+
+      await sync.syncNow();
+      await serve([article(1)]);
+
+      expect(await library.findItem(1)).not.toBeNull();
+    });
+
+    it('does not sync by hand when the server does not answer', async () => {
+      mode.set('off');
+      unreachable.set(true);
+      serverAnswers = false;
+
+      await sync.syncNow();
+      await settle();
+
+      expect(sync.running()).toBe(false);
+      expect(requested).toEqual([]);
+    });
+
     it('syncs by hand in automatic', async () => {
-      sync.syncNow();
+      await sync.syncNow();
       await serve([article(1)]);
 
       expect(await library.findItem(1)).not.toBeNull();
@@ -771,7 +802,7 @@ describe('OfflineSync', () => {
     it('does not sync by hand in on', async () => {
       mode.set('on');
 
-      sync.syncNow();
+      await sync.syncNow();
       expect(sync.running()).toBe(false);
       await settle();
 
@@ -797,7 +828,7 @@ describe('OfflineSync', () => {
     it('stops a manual pass in off when the server becomes unreachable', async () => {
       const rows = [article(1), article(2), article(3)];
       mode.set('off');
-      sync.syncNow();
+      await sync.syncNow();
       await answerUntil(
         rows,
         (url) => url === '/api/entries/1',
@@ -842,7 +873,7 @@ describe('OfflineSync', () => {
 
     it('runs a pass asked for by hand in off while one is running', async () => {
       mode.set('off');
-      sync.syncNow();
+      await sync.syncNow();
       await answerUntil(
         [article(1)],
         (url) => url === '/api/entries',
