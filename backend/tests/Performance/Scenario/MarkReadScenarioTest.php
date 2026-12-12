@@ -71,7 +71,7 @@ final class MarkReadScenarioTest extends PerfTestCase
         $service = $this->service(ForYouMarkReadService::class);
         $user = $this->mainUser();
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, new \DateTimeImmutable()));
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, $this->now()));
     }
 
     public function testMarkYourStreamRead(): void
@@ -79,7 +79,7 @@ final class MarkReadScenarioTest extends PerfTestCase
         $service = $this->service(YourStreamMarkReadService::class);
         $user = $this->mainUser();
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, new \DateTimeImmutable()));
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, $this->now()));
     }
 
     public function testMarkSavedSearchesRead(): void
@@ -89,7 +89,7 @@ final class MarkReadScenarioTest extends PerfTestCase
 
         $this->assertScenario(
             ScenarioKind::Request,
-            fn () => $service->mark($user, new \DateTimeImmutable()),
+            fn () => $service->mark($user, $this->now()),
             new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
             new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'entry', 'PRIMARY'),
         );
@@ -103,7 +103,7 @@ final class MarkReadScenarioTest extends PerfTestCase
 
         $this->assertScenario(
             ScenarioKind::Request,
-            fn () => $service->markOne($user, $savedSearchId, new \DateTimeImmutable()),
+            fn () => $service->markOne($user, $savedSearchId, $this->now()),
             new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'saved_search_entry', 'IDX_92B2413F50DC2954'),
             new PlanPin(self::UNREAD_MEMBERS_UP_TO, 'entry', 'PRIMARY'),
         );
@@ -117,7 +117,7 @@ final class MarkReadScenarioTest extends PerfTestCase
 
         $this->assertScenario(
             ScenarioKind::Request,
-            fn () => $service->mark($user, '"' . $title . '"', new \DateTimeImmutable()),
+            fn () => $service->mark($user, '"' . $title . '"', $this->now()),
         );
     }
 
@@ -127,7 +127,7 @@ final class MarkReadScenarioTest extends PerfTestCase
         $userId = $this->mainUser()->requireId();
         $story = new TrendingStoryListQuery($userId, $this->seededIds()->findFirstTrendingStoryId($userId));
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($story, new \DateTimeImmutable()));
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($story, $this->now()));
     }
 
     public function testMarkReadLeavesTheDatasetAsSeeded(): void
@@ -145,6 +145,6 @@ final class MarkReadScenarioTest extends PerfTestCase
         $service = $this->service(MarkReadService::class);
         $user = $this->mainUser();
 
-        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, $scope, new \DateTimeImmutable()));
+        $this->assertScenario(ScenarioKind::Request, fn () => $service->mark($user, $scope, $this->now()));
     }
 }

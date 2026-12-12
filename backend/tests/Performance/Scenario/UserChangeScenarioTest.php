@@ -46,10 +46,11 @@ final class UserChangeScenarioTest extends PerfTestCase
     {
         $changes = $this->service(UserChanges::class);
         $changes->recordReaderWide($this->mainUser()->requireId());
+        $cutoff = $this->now()->modify('-1 day');
 
         $this->assertScenario(
             ScenarioKind::Background,
-            static fn () => $changes->pruneOlderThan(new \DateTimeImmutable('-1 day')),
+            static fn () => $changes->pruneOlderThan($cutoff),
             new PlanPin(self::DELETE_OLDER_THAN, 'user_change', 'PRIMARY'),
         );
     }

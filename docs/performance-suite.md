@@ -63,7 +63,10 @@ commits, the working tree or untracked files: `backend/src/Repository/`,
 `backend/src/Pagination/`, `backend/migrations/`, `backend/config/packages/doctrine.yaml`,
 `backend/tests/Performance/`.
 
-The dataset is reseeded once a day, but every run starts with `ANALYZE TABLE` on all
+The dataset is reused for up to 7 days, and every scenario runs at its seed date: the seeders
+date every row back from midnight UTC of the seed day, and `PerfTestCase` freezes the clock
+there, so the trending day window and the other "recent" reads see the rows laid out for them
+whatever the hour or the dataset's age (#2891). Every run starts with `ANALYZE TABLE` on all
 tables. Each scenario's writes are rolled back, InnoDB's in-memory row counts are not, so
 without the refresh a reused dataset drifts towards "empty" tables run by run and plans
 flip to full scans of tables the optimizer thinks hold no rows (#2821).

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Performance\Scenario;
 
 use App\Entity\User;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\DbTestCase;
 use App\Tests\Performance\Plan\AllowList;
 use App\Tests\Performance\Plan\ExplainableStatements;
@@ -16,13 +17,29 @@ use App\Tests\Performance\Plan\ScenarioKind;
 use App\Tests\Performance\Plan\SchemaTables;
 use App\Tests\Performance\Plan\StatementPlan;
 use App\Tests\Performance\Seed\PerfDataset;
+use App\Tests\Performance\Seed\SeedMarker;
 use Doctrine\Bundle\DoctrineBundle\Middleware\BacktraceDebugDataHolder;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 
 abstract class PerfTestCase extends DbTestCase
 {
+    use ClockSensitiveTrait;
+
     private const string CONNECTION_NAME = 'default';
+
+    /** Seeded ages count back from the seed date, so every window reads the data the seeders laid out for it (#2891). */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        self::mockTime(SeedMarker::readSeededOn($this->entityManager->getConnection()));
+    }
+
+    protected function now(): \DateTimeImmutable
+    {
+        return $this->service(NaiveUtcClock::class)->now();
+    }
 
     /** @return list<CapturedStatement> */
     protected function captureStatements(callable $scenario): array
