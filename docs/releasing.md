@@ -125,10 +125,12 @@ git merge --ff-only develop
 # 2. Tag the release. Pick the next version (see below). Annotated tag.
 git tag -a v0.5.0 -m 'Release v0.5.0'
 
-# 3. Publish.
-git push origin main
-git push origin v0.5.0
+# 3. Publish: main and the tag in one atomic push, so both move or neither does.
+git push --atomic origin main v0.5.0
 ```
+
+Never push the tag on its own after `main`: if the `main` push fails and the
+tag push still runs, `release.yml` starts for a commit that is not on `main`.
 
 The tag push takes it from there: `.github/workflows/release.yml` guards the
 commit, publishes the GitHub Release, and (after the first release) commits
