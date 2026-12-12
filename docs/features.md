@@ -200,9 +200,13 @@ screenshots; the [gallery](screenshots.md) has more.
 - Runs execute on the server: close the tab and come back later, stop a run,
   or resume a failed one.
 - Social posts are judged by the article their link card points to.
+- AI summaries: one tap writes a short summary of the article you are reading
+  (from 200 words up), in its language, streamed as it is written and kept
+  for the next time you open it — also in the link reader.
 - A cost overview shows token usage and cost per run, spend per month, and
   the total spent — so there are no surprises with paid providers. Every AI
-  call is in it: recommendations, the reading profile and story titles.
+  call is in it: recommendations, the reading profile, story titles and
+  summaries.
 
 ## Accounts
 
