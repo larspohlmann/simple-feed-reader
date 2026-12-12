@@ -15,7 +15,7 @@ $dimmed-opacity: 0.35;
   opacity: $dimmed-opacity;
 }
 
-// A `display: contents` host has no box for the sidebar's offline opacity, so its children take it.
+// A `display: contents` host has no box to dim, so its children take the opacity.
 @mixin inert-host {
   :host([inert]) > * {
     opacity: $dimmed-opacity;
