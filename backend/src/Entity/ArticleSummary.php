@@ -72,7 +72,7 @@ final class ArticleSummary
         ?string $model,
         \DateTimeImmutable $createdAt,
     ): self {
-        return new self($user, $target->entry, $target->sharedLink, $text, $target->source, $model, $createdAt);
+        return new self($user, $target->entry(), $target->sharedLink(), $text, $target->source, $model, $createdAt);
     }
 
     public function rewrite(string $text, ?SummarySource $source, ?string $model, \DateTimeImmutable $at): void

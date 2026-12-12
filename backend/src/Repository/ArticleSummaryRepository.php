@@ -33,6 +33,6 @@ final class ArticleSummaryRepository extends ServiceEntityRepository
     /** The reference a target leaves unset is matched as IS NULL, so an entry's summary never answers for a link. */
     public function findForTarget(User $user, SummaryTarget $target): ?ArticleSummary
     {
-        return $this->findOneBy(['user' => $user, 'entry' => $target->entry, 'sharedLink' => $target->sharedLink]);
+        return $this->findOneBy(['user' => $user, 'entry' => $target->entry(), 'sharedLink' => $target->sharedLink()]);
     }
 }
