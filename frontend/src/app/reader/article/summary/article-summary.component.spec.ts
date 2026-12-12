@@ -6,6 +6,7 @@ import { Subject } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { StubArticlePageSource } from '../../../../testing/article-page-source-testing';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { AiAvailabilityService } from '../../../core/ai-availability.service';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { ToastService } from '../../../shared/toast/toast.service';
@@ -37,6 +38,7 @@ describe('ArticleSummaryComponent', () => {
   let copy: jest.Mock;
   let toast: jest.Mock;
   let refreshAvailability: jest.Mock;
+  let announce: jest.Mock;
   const offline = signal(false);
 
   beforeEach(() => {
@@ -50,6 +52,7 @@ describe('ArticleSummaryComponent', () => {
     copy = jest.fn(() => true);
     toast = jest.fn();
     refreshAvailability = jest.fn(() => summariesAvailable(false));
+    announce = jest.fn().mockResolvedValue(undefined);
     source = new StubArticlePageSource();
     source.summaryText.set(wordsOf(250));
     source.key.set('entry:7');
@@ -63,6 +66,7 @@ describe('ArticleSummaryComponent', () => {
         { provide: Clipboard, useValue: { copy } },
         { provide: ToastService, useValue: { show: toast } },
         { provide: SummaryAvailabilityService, useValue: { refresh: refreshAvailability } },
+        { provide: LiveAnnouncer, useValue: { announce } },
       ],
     });
     summariesAvailable(true);
@@ -260,6 +264,31 @@ describe('ArticleSummaryComponent', () => {
 
     expect(element.querySelector('app-error-banner')).toBeNull();
     expect(strip(element)).not.toBeNull();
+  });
+
+  it('marks the card busy while it writes and reads out only the finished summary', () => {
+    const element = mount();
+    strip(element)!.click();
+    render();
+    streams[0].next({ type: 'delta', text: 'The new' });
+    render();
+
+    const card = element.querySelector('.card')!;
+    expect(card.getAttribute('aria-busy')).toBe('true');
+    expect(card.hasAttribute('aria-live')).toBe(false);
+    expect(announce).not.toHaveBeenCalled();
+
+    streams[0].next({ type: 'done', summary: SAVED });
+    render();
+
+    expect(announce).toHaveBeenCalledWith('The saved summary.', 'polite');
+  });
+
+  it('reads out no saved summary the article opens on', () => {
+    source.savedSummary.set(SAVED);
+    mount();
+
+    expect(announce).not.toHaveBeenCalled();
   });
 
   it('shows a saved summary with summaries switched off, without Regenerate or a strip', () => {

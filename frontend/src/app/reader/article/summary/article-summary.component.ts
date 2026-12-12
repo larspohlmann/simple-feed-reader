@@ -9,6 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { AiAvailabilityService } from '../../../core/ai-availability.service';
@@ -59,6 +60,7 @@ export class ArticleSummaryComponent {
   private readonly streams = inject(SummaryStreams);
   private readonly clipboard = inject(Clipboard);
   private readonly toast = inject(ToastService);
+  private readonly announcer = inject(LiveAnnouncer);
   private readonly i18n = inject(TranslocoService);
   private readonly offline = injectOffline();
   private readonly availability = inject(AiAvailabilityService).summaries;
@@ -104,6 +106,7 @@ export class ArticleSummaryComponent {
       untracked(() => this.arrive(key));
     });
     inject(DestroyRef).onDestroy(() => this.leave());
+    this.announceWhenWritten();
   }
 
   protected generate(): void {
@@ -122,6 +125,19 @@ export class ArticleSummaryComponent {
   protected copy(text: string): void {
     const key = this.clipboard.copy(text) ? 'reader.summary.copied' : 'reader.share.copyFailed';
     this.toast.show({ message: this.i18n.translate(key), durationMs: CONFIRMATION_DURATION_MS });
+  }
+
+  /** The writing card is busy rather than live, so the growing text is not read out again and again. */
+  private announceWhenWritten(): void {
+    let watchedKey: string | null = null;
+    effect(() => {
+      const key = this.streamKey();
+      const stream = this.stream();
+      if (stream?.kind === 'done' && key === watchedKey) {
+        untracked(() => void this.announcer.announce(stream.summary.text, 'polite'));
+      }
+      watchedKey = stream?.kind === 'writing' ? key : null;
+    });
   }
 
   /** A stream that ended while the reader was away has kept its summary already; one still writing shows. */
