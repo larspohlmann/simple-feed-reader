@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Service\Curation\Recommendation\Llm\Run;
 
 use App\Service\Curation\Ai\Factory\ProviderConnectionFactory;
+use App\Service\Curation\Recommendation\Llm\Completion\CompletionStreamObserver\CompletionStreamObserverInterface;
+use App\Service\Curation\Recommendation\Llm\Completion\CompletionStreamObserver\NullCompletionStreamObserver;
+use App\Service\Curation\Recommendation\Llm\Completion\CompletionStreamObserver\TeeCompletionStreamObserver;
 use App\Service\Curation\Recommendation\Llm\Completion\Model\CompletionRequestModel;
 use App\Service\Curation\Recommendation\Llm\Completion\RateLimitedCompletion;
 use App\Service\Curation\Recommendation\Llm\Run\Pass\RecordedCallObserver;
@@ -28,11 +31,20 @@ final readonly class RecommendationProviderCall
         CompletionRequestModel $request,
         RecordedCall $recordedCall,
     ): string {
+        return $this->completeObserved($route, $request, $recordedCall, new NullCompletionStreamObserver());
+    }
+
+    public function completeObserved(
+        ProviderCallRouteModel $route,
+        CompletionRequestModel $request,
+        RecordedCall $recordedCall,
+        CompletionStreamObserverInterface $listener,
+    ): string {
         try {
             return $this->completion->complete(
                 $this->connectionFactory->forSettings($route->connection),
                 $request,
-                new RecordedCallObserver($recordedCall),
+                new TeeCompletionStreamObserver(new RecordedCallObserver($recordedCall), $listener),
                 $route->retryPlan,
             );
         } catch (\Throwable $exception) {

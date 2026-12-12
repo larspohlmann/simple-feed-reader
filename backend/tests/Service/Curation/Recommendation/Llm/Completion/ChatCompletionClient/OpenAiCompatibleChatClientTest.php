@@ -126,6 +126,26 @@ final class OpenAiCompatibleChatClientTest extends TestCase
         return new MockResponse([$event, "data: [DONE]\n\n"]);
     }
 
+    /** @return array<mixed> */
+    private function capturedBodyOf(CompletionRequestModel $request): array
+    {
+        $sent = '';
+        $httpClient = new MockHttpClient(function (string $method, string $url, array $options) use (&$sent) {
+            $body = $options['body'] ?? '';
+            self::assertIsString($body);
+            $sent = $body;
+
+            return $this->sseStream('Hello');
+        });
+
+        $this->clientUsing($httpClient)->complete($this->connection(), $request, new NullCompletionStreamObserver());
+
+        $body = json_decode($sent, true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+
+        return $body;
+    }
+
     private function concurrentCall(CompletionStreamObserverInterface $observer): ConcurrentCompletion
     {
         return new ConcurrentCompletion($this->request(), $observer);
@@ -219,6 +239,34 @@ final class OpenAiCompatibleChatClientTest extends TestCase
             'stream_options' => ['include_usage' => true],
             'max_tokens' => 2048,
         ], $decodedBody);
+    }
+
+    public function testPlainTextRequestSendsNoResponseFormat(): void
+    {
+        $body = $this->capturedBodyOf(CompletionRequestModel::plainText(
+            'm',
+            $this->messages(),
+            512,
+            Reasoning::Allowed,
+            TokenLimitParameter::MaxCompletionTokens,
+        ));
+
+        self::assertArrayNotHasKey('response_format', $body);
+        self::assertTrue($body['stream']);
+        self::assertSame(512, $body['max_completion_tokens']);
+    }
+
+    public function testSchemaRequestStillSendsJsonSchema(): void
+    {
+        $body = $this->capturedBodyOf($this->request());
+
+        self::assertSame(
+            [
+                'type' => 'json_schema',
+                'json_schema' => ['name' => 'test_schema', 'strict' => true, 'schema' => ['type' => 'object']],
+            ],
+            $body['response_format'],
+        );
     }
 
     /** Only the transport knows a chunk arrived; without this ping a worker inside a long call would look dead. */

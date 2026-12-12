@@ -421,16 +421,7 @@ final readonly class OpenAiCompatibleChatClient implements ChatCompletionClientI
         $payload = [
             'model' => $request->model,
             'messages' => $request->messages,
-            // Strict json_schema, not json_object: LM Studio rejects json_object with a 400, and constrained decoding
-            // keeps a weak local model's answer parseable.
-            'response_format' => [
-                'type' => 'json_schema',
-                'json_schema' => [
-                    'name' => $request->responseSchema->name,
-                    'strict' => true,
-                    'schema' => $request->responseSchema->schema,
-                ],
-            ],
+            ...$this->responseFormatFields($request),
             'stream' => true,
             // OpenAI spec, so unconditional: without it a plain OpenAI-compatible endpoint streams no usage report.
             'stream_options' => ['include_usage' => true],
@@ -445,5 +436,29 @@ final readonly class OpenAiCompatibleChatClient implements ChatCompletionClientI
         }
 
         return $payload;
+    }
+
+    /**
+     * Strict json_schema, not json_object: LM Studio rejects json_object with a 400, and constrained decoding keeps a
+     * weak local model's answer parseable. A plain-text request sends none.
+     *
+     * @return array<string, mixed>
+     */
+    private function responseFormatFields(CompletionRequestModel $request): array
+    {
+        if (null === $request->responseSchema) {
+            return [];
+        }
+
+        return [
+            'response_format' => [
+                'type' => 'json_schema',
+                'json_schema' => [
+                    'name' => $request->responseSchema->name,
+                    'strict' => true,
+                    'schema' => $request->responseSchema->schema,
+                ],
+            ],
+        ];
     }
 }
