@@ -7,10 +7,11 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { aLinkCard, anEntry } from '../../../testing/entry-testing';
+import { aReaderArticle } from '../../../testing/reader-content-testing';
 import { aThreadPost } from '../../../testing/thread-testing';
 import { API_BASE_URL } from '../../core/api';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
-import { EntryDto } from '../../reader/models';
+import { EntryDto, ReaderArticle } from '../../reader/models';
 import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineLinkArticle } from '../library/offline-records';
 import { DownloadPass } from '../sync/download-pass';
@@ -20,6 +21,7 @@ import { ArticleDownload } from './article-download.service';
 const realSetTimeout = globalThis.setTimeout;
 const STORY = 'https://news.test/story';
 const OTHER = 'https://news.test/other';
+const STORED: ReaderArticle = aReaderArticle({ url: STORY, title: 'stored' });
 
 function linking(id: number, ...urls: string[]): EntryDto {
   return anEntry({ id, linkCards: urls.map((url) => aLinkCard({ url })) });
@@ -28,7 +30,7 @@ function linking(id: number, ...urls: string[]): EntryDto {
 function storedLink(url: string, readerVersion: string, entryIds: number[]): OfflineLinkArticle {
   return {
     url,
-    content: { status: 'ok', url, title: 'stored', contentHtml: '<p>stored</p>' } as never,
+    content: STORED,
     readerVersion,
     entryIds,
   };
