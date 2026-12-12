@@ -11,9 +11,7 @@
   display: contents;
 }
 
-:host([inert]) > * {
-  opacity: busy.$dimmed-opacity;
-}
+@include busy.inert-host;
 
 .label-row {
   @include row.row-geometry;

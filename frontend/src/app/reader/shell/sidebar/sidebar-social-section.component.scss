@@ -1,3 +1,4 @@
+@use '../../../theme/busy';
 @use 'sidebar-row' as row;
 @include row.card;
 @include row.row-parts;
@@ -12,6 +13,8 @@
 :host {
   display: contents;
 }
+
+@include busy.inert-host;
 
 /* The slot wraps the logo and its marker, so both carry the logo's box. */
 .section-head :is(.favicon-slot, app-network-logo) {
