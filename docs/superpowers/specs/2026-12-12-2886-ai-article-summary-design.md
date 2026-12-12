@@ -40,17 +40,21 @@ Reference images: the "option C" sheet shown in the conversation (desktop and ph
 - **Writing:** the strip becomes a card: `--surface-1` background, 1px `--border`, `--panel-shadow`,
   `--radius-lg`. Header row: a small pulsing accent dot, "Writing summary…", and the model name on the right in
   muted text. Body: the text received so far with a blinking accent caret at its end.
-- **Done:** header "✦ AI summary" with a close (×) icon on the right; the summary as one paragraph; a footer in
-  `--fs-sm` muted text: model name · Regenerate · Copy (actions in accent colour).
-- **Saved summary on open:** the card opens straight into the Done state.
-- **Close (×):** collapses the card back to the strip for this visit; the saved summary is kept. Tapping the strip
-  again shows the saved summary without a new call.
+- **Done (expanded):** header "✦ AI summary" with a collapse chevron (`expand_less`) on the right; the summary as one
+  paragraph; a footer in `--fs-sm` muted text: model name · Regenerate · Copy (actions in accent colour). A summary
+  that was just written stays expanded.
+- **Collapsed:** the same card reduced to its header row: `auto_awesome` icon, "AI summary" in `--text-primary`,
+  the model name in muted text on the right (desktop only), and an expand chevron (`expand_more`); padding
+  `--space-3` `--space-5`. The whole row is one button with `aria-expanded`; tapping it expands, tapping the
+  expanded header collapses. *(Lars's decision; look as mocked in the "saved-collapsed" sheet.)*
+- **Saved summary on open:** collapsed, every time the article is opened; expanding and collapsing are manual and
+  last for that visit only. There is no close (×): collapsing replaces it.
 - **Failure:** the card shows the existing `app-error-banner` with a Retry action, mapped from the problem the
   server sends (no connection, provider rejected, unreachable, rate limited).
 - **A saved summary when generating is unavailable:** with the feature switched off, offline, or with no usable
-  connection, a saved summary still shows in the Done state, without Regenerate; with no saved summary, nothing
-  shows. Switching the feature off removes the button, never the summaries already written. *(Lars's decision.)* While
-  the strip is gone the card offers no ×, so a saved summary cannot be closed out of reach.
+  connection, a saved summary still shows (collapsed on open, expandable), without Regenerate; with no saved
+  summary, nothing shows. Switching the feature off removes the button, never the summaries already written.
+  *(Lars's decision.)*
 - **Strip hidden when:** the feature is off; the user has no usable connection for summaries; the app is offline (the
   existing `appNeedsServer` behaviour); the article is very short (under roughly one minute of reading, about 200
   words of text) — a summary of a short piece adds nothing.

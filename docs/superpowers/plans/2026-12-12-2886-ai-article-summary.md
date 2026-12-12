@@ -277,27 +277,29 @@ The section copies `stories-section` exactly: `app-settings-group` (icon `auto_a
 - Modify: `frontend/src/app/reader/reader-api.ts` (`EntryDetailResponse.summary: SavedSummary | null`) and the link reader's response type (`summary`)
 - Create: `frontend/src/app/reader/article/summary/article-summary.component.{ts,html,scss,spec.ts}`
 - Modify: `frontend/src/app/reader/article/article-page/article-page.component.html` (`<app-article-summary />` right after `<ng-content select="[pageHead]" />`)
-- Modify: `frontend/public/i18n/{en,de,fr,es}.json` — `reader.summary.{summarize,writing,title,regenerate,copy,copied,close,failed,retry}`
+- Modify: `frontend/public/i18n/{en,de,fr,es}.json` — `reader.summary.{summarize,writing,title,regenerate,copy,copied,expand,collapse,failed,retry}`
 - Create: `frontend/e2e/article-summary.spec.ts`
 
 **Interfaces:**
 - Consumes: `ArticleSummaryApi.generate`, `plainTextOf`, `countWords` (Task 8); `AiAvailabilityService.summaries` (Task 7); `ARTICLE_PAGE_SOURCE`.
 - Entry source: `summaryTarget` = `{kind: 'entry', entryId, source}` with source from the reader mode (`reader` / `original`, `transcript` when `transcriptIsTheBody`); `savedSummary` from the entry detail response. Link source: `{kind: 'link', url, token}` and the reader response's `summary`.
 
-States (signals): `idle` | `writing` (text so far) | `done` (SavedSummary) | `failed` (problem). Visual spec: the spec's "Design (option C)" section, verbatim — dashed strip, card with `--surface-1`, `--border`, `--panel-shadow`, `--radius-lg`, pulsing dot + caret while writing, footer model · Regenerate · Copy; model name on the strip hidden below the phone breakpoint.
+States (signals): `idle` | `writing` (text so far) | `done` (SavedSummary, with `expanded: boolean`) | `failed` (problem). Visual spec: the spec's "Design (option C)" section, verbatim — dashed strip, card with `--surface-1`, `--border`, `--panel-shadow`, `--radius-lg`, pulsing dot + caret while writing, footer model · Regenerate · Copy; model name on the strip and on the collapsed row hidden below the phone breakpoint. Collapsed row and chevrons as in the spec's "Collapsed" bullet; no ×.
 
-Rules: with no saved summary, the component renders nothing while `summaries().available` is false (feature off or no usable connection); a saved summary always shows in done — with the feature off, offline or without a connection, Regenerate is hidden, and while `available` is false × is hidden too, since the strip that would reopen it is gone; the strip is hidden offline (`appNeedsServer`) and when `countWords(plainTextOf(body.html)) < 200`; close collapses to the strip for this visit and a later tap shows the saved summary without a request; leaving the article unsubscribes; a new article (source `key()` change) resets state.
+Rules: with no saved summary, the component renders nothing while `summaries().available` is false (feature off or no usable connection); a saved summary from the payload always renders, collapsed on open — with the feature off, offline or without a connection, Regenerate is hidden; a summary just written ends expanded; the header row toggles `expanded` (button with `aria-expanded`), per visit only, nothing persisted; the strip is hidden offline (`appNeedsServer`) and when `countWords(plainTextOf(body.html)) < 200`; leaving the article unsubscribes; a new article (source `key()` change) resets state.
 
 - [ ] **Step 1: Write the failing specs**
   - Idle strip shows "Summarize this article"; clicking posts the shown text and switches to writing; `delta` events show the growing text and the caret; `done` shows "AI summary", the text and model; Regenerate posts again; Copy writes the text to the clipboard.
-  - A saved summary opens straight in done; with `available: false` (feature off) it still shows, with neither Regenerate nor × (closing would leave no strip to reopen it), and no strip renders.
+  - A saved summary opens collapsed (`aria-expanded="false"`, text not rendered); tapping the row expands it, tapping the header collapses it; reopening the article starts collapsed again.
+  - A summary that just finished writing stays expanded.
+  - With `available: false` (feature off) a saved summary still renders collapsed and expands, without Regenerate; no strip renders.
   - `error` event (`summary_empty`) and a 409 `summaries_unavailable` response both show the error banner with Retry.
   - Strip hidden for a 150-word body and when `available` is false with nothing saved.
-  - Close, then tap → done again, no second request.
+  - Expanding and collapsing never sends a request.
   - Link source: posts `{url, token, text}`.
 - [ ] **Step 2: Run, expect FAIL** — `docker compose exec -T frontend npx jest src/app/reader/article/summary src/app/reader/article/article-page`
 - [ ] **Step 3: Implement**; read `docs/design-language.md` first.
-- [ ] **Step 4: Run, expect PASS.** Then the Playwright smoke (`npm run e2e -- article-summary`) stubbing `/api/entries/*`, `/api/entries/*/reader` and `/api/entries/*/summary` (an SSE body with two `delta` and one `done`), and owning its data (see `e2e/magazine-kicker-one-line.spec.ts`): asserts strip → writing → done. Capture desktop (1440×900) and phone (390×760, 2×) screenshots of idle, writing and done against the dev stack on :4200, and compare them with the agreed option C mock-ups.
+- [ ] **Step 4: Run, expect PASS.** Then the Playwright smoke (`npm run e2e -- article-summary`) stubbing `/api/entries/*`, `/api/entries/*/reader` and `/api/entries/*/summary` (an SSE body with two `delta` and one `done`), and owning its data (see `e2e/magazine-kicker-one-line.spec.ts`): asserts strip → writing → done. Capture desktop (1440×900) and phone (390×760, 2×) screenshots of idle, writing, done and collapsed against the dev stack on :4200, and compare them with the agreed option C mock-ups.
 - [ ] **Step 5: Commit** — `feat(#2886): option C summary card in the article page and link reader`
 
 ---
