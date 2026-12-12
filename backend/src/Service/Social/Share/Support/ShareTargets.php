@@ -35,10 +35,9 @@ final class ShareTargets
         $selfLinks = self::collectSelfLinks($entry, $urls);
 
         return new ShareFetchPlanModel(
-            $urls,
-            array_intersect_key($shared->postedForms, array_flip(array_diff($urls, $selfLinks))),
-            [],
-            $selfLinks,
+            urls: $urls,
+            postedForms: array_intersect_key($shared->postedForms, array_flip(array_diff($urls, $selfLinks))),
+            selfLinks: $selfLinks,
         );
     }
 

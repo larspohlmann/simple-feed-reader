@@ -39,7 +39,9 @@ final readonly class ShareTargetReader
             ? $plan->urls
             : array_values(array_filter($plan->urls, static fn (string $url): bool => $url !== $quoted->address));
 
-        $sharedUrls = [...$plan->urls, ...array_map(static fn (LinkCardContent $card): string => $card->url, $stored)];
+        $sharedUrls = $plan->selfLinks === []
+            ? []
+            : [...$plan->urls, ...array_map(static fn (LinkCardContent $card): string => $card->url, $stored)];
 
         return new EntryCardsModel($stored, $this->findPageCards($pageUrls, $plan, $sharedUrls), $quoted);
     }
@@ -84,9 +86,7 @@ final readonly class ShareTargetReader
             return $this->findSelfLinkCard($url, $plan, $sharedUrls);
         }
         if (isset($plan->postedForms[$url])) {
-            $postedForm = $plan->postedForms[$url];
-
-            return $this->tryRead($url, fn (): PageCardModel => $this->postedUrls->resolveCard($url, $postedForm));
+            return $this->readPage($url, $plan->postedForms[$url]);
         }
 
         return $this->readPage($url);
@@ -113,16 +113,12 @@ final readonly class ShareTargetReader
         return $this->readPage($selfLink);
     }
 
-    private function readPage(string $url): ?PageCardModel
-    {
-        return $this->tryRead($url, fn (): PageCardModel => $this->pageCards->read($url));
-    }
-
-    /** @param \Closure(): PageCardModel $read throws PageFetchException when the page at $url cannot be read */
-    private function tryRead(string $url, \Closure $read): ?PageCardModel
+    private function readPage(string $url, ?string $postedForm = null): ?PageCardModel
     {
         try {
-            return $read();
+            return $postedForm === null
+                ? $this->pageCards->read($url)
+                : $this->postedUrls->resolveCard($url, $postedForm);
         } catch (PageFetchException $exception) {
             $this->logger->warning('No link card for {url}', ['url' => $url, 'exception' => $exception::class]);
 
