@@ -1,6 +1,6 @@
-import { HttpClient, HttpEvent, HttpEventType } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEvent, HttpEventType } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, filter, mergeMap } from 'rxjs';
+import { Observable, catchError, defer, filter, mergeMap, throwError } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api';
 import { Problem } from '../../../core/problem';
 import { ServerEvent, ServerEventReader } from './server-events';
@@ -26,6 +26,7 @@ export class ArticleSummaryApi {
         .pipe(
           mergeMap((event) => this.streamEventsOf(event, reader)),
           filter((event): event is SummaryStreamEvent => event !== null),
+          catchError((error: unknown) => throwError(() => this.withParsedBody(error))),
         );
     });
   }
@@ -58,7 +59,35 @@ export class ArticleSummaryApi {
     return [];
   }
 
+  private withParsedBody(error: unknown): unknown {
+    if (!(error instanceof HttpErrorResponse) || typeof error.error !== 'string') {
+      return error;
+    }
+    try {
+      return new HttpErrorResponse({
+        error: JSON.parse(error.error),
+        headers: error.headers,
+        status: error.status,
+        statusText: error.statusText,
+        url: error.url ?? undefined,
+      });
+    } catch {
+      return error;
+    }
+  }
+
   private toStreamEvent(serverEvent: ServerEvent): SummaryStreamEvent | null {
+    try {
+      return this.decodeStreamEvent(serverEvent);
+    } catch {
+      return {
+        type: 'error',
+        problem: { type: 'about:blank', title: 'Malformed summary stream', status: 0 },
+      };
+    }
+  }
+
+  private decodeStreamEvent(serverEvent: ServerEvent): SummaryStreamEvent | null {
     switch (serverEvent.event) {
       case 'delta':
         return { type: 'delta', text: (JSON.parse(serverEvent.data) as { text: string }).text };

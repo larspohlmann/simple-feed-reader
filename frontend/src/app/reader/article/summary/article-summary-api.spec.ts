@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpEventType, provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../../core/api';
 import { ArticleSummaryApi } from './article-summary-api';
+import { parseProblem } from '../../../core/problem';
 import { SummaryStreamEvent } from './summary.models';
 
 const SAVED = { text: 'AB', source: 'reader', model: 'm', createdAt: '2026-12-12T10:00:00Z' };
@@ -86,16 +87,55 @@ describe('ArticleSummaryApi', () => {
     request.flush('');
   });
 
-  it('surfaces a refusal as an HttpErrorResponse', () => {
-    let status = 0;
+  it('keeps the problem body of a refusal readable by parseProblem', () => {
+    let failure: HttpErrorResponse | undefined;
     api
       .generate({ kind: 'entry', entryId: 7, source: 'reader' }, 'b')
-      .subscribe({ error: (error) => (status = error.status) });
+      .subscribe({ error: (error) => (failure = error) });
 
     ctrl
       .expectOne('https://api.test/api/entries/7/summary')
-      .flush('{"status":409}', { status: 409, statusText: 'Conflict' });
+      .flush(
+        '{"type":"/problems/summaries_unavailable","title":"Summaries are off","status":409}',
+        {
+          status: 409,
+          statusText: 'Conflict',
+        },
+      );
 
-    expect(status).toBe(409);
+    expect(failure?.status).toBe(409);
+    expect(parseProblem(failure as HttpErrorResponse)).toMatchObject({
+      type: '/problems/summaries_unavailable',
+      title: 'Summaries are off',
+    });
+  });
+
+  it('turns a malformed data line into an error event', () => {
+    const seen: SummaryStreamEvent[] = [];
+    api
+      .generate({ kind: 'entry', entryId: 7, source: 'reader' }, 'b')
+      .subscribe((event) => seen.push(event));
+    const text = 'event: delta\ndata: {oops\n\n';
+
+    const request = ctrl.expectOne('https://api.test/api/entries/7/summary');
+    request.event({ type: HttpEventType.DownloadProgress, loaded: text.length, partialText: text });
+    request.flush(text);
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0].type).toBe('error');
+  });
+
+  it('keeps non-ASCII text in a delta', () => {
+    const seen: SummaryStreamEvent[] = [];
+    api
+      .generate({ kind: 'entry', entryId: 7, source: 'reader' }, 'b')
+      .subscribe((event) => seen.push(event));
+    const text = 'event: delta\ndata: {"text":"Größe ö 🎉"}\n\n';
+
+    const request = ctrl.expectOne('https://api.test/api/entries/7/summary');
+    request.event({ type: HttpEventType.DownloadProgress, loaded: text.length, partialText: text });
+    request.flush(text);
+
+    expect(seen).toEqual([{ type: 'delta', text: 'Größe ö 🎉' }]);
   });
 });

@@ -50,4 +50,17 @@ describe('ServerEventReader', () => {
   it('defaults an unnamed event to message', () => {
     expect(new ServerEventReader().read('data: x\n\n')).toEqual([{ event: 'message', data: 'x' }]);
   });
+
+  it('joins multi-line data with a newline', () => {
+    expect(new ServerEventReader().read('event: x\ndata: a\ndata: b\n\n')).toEqual([
+      { event: 'x', data: 'a\nb' },
+    ]);
+  });
+
+  it('waits for a CRLF terminator split across chunks', () => {
+    const reader = new ServerEventReader();
+
+    expect(reader.read('event: x\r\ndata: 1\r\n\r')).toEqual([]);
+    expect(reader.read('event: x\r\ndata: 1\r\n\r\n\r\n')).toEqual([{ event: 'x', data: '1' }]);
+  });
 });
