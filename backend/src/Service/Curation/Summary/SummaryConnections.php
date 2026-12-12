@@ -7,7 +7,6 @@ namespace App\Service\Curation\Summary;
 use App\Entity\AiProviderSettings;
 use App\Entity\SummarySettings;
 use App\Entity\User;
-use App\Enum\RecommendationEngineKind;
 use App\Service\Curation\Ai\ConnectionPicks;
 use App\Service\Curation\Ai\Exception\ConfigurationNotFoundException;
 use App\Service\Curation\Ai\Exception\ConnectionPickRejectedException;
@@ -28,7 +27,7 @@ final readonly class SummaryConnections
         return $this->connectionPicks->findUsableConnectionGiven(
             $user,
             $storedSettings?->getSummaryConnection(),
-            $this->canWriteText(...),
+            AiReadiness::isReadyToWriteText(...),
         );
     }
 
@@ -46,21 +45,16 @@ final readonly class SummaryConnections
                 $user,
                 $connectionId,
                 $storedSettings?->getSummaryConnection(),
-                $this->canWriteText(...),
+                AiReadiness::isReadyToWriteText(...),
             );
         } catch (ConnectionPickRejectedException $exception) {
             throw new SummaryConnectionRejectedException(self::REJECTION, previous: $exception);
         }
     }
 
-    public function canWriteText(AiProviderSettings $connection): bool
-    {
-        return AiReadiness::isReady($connection) && RecommendationEngineKind::Llm === $connection->getModelKind();
-    }
-
     /** @return list<AiProviderSettings> */
     public function findCandidates(User $user): array
     {
-        return $this->connectionPicks->findCandidates($user, $this->canWriteText(...));
+        return $this->connectionPicks->findCandidates($user, AiReadiness::isReadyToWriteText(...));
     }
 }

@@ -7,7 +7,6 @@ namespace App\Service\Curation\StoryAi;
 use App\Entity\AiProviderSettings;
 use App\Entity\StorySettings;
 use App\Entity\User;
-use App\Enum\RecommendationEngineKind;
 use App\Repository\StorySettingsRepository;
 use App\Service\Curation\Ai\ConnectionPicks;
 use App\Service\Curation\Ai\Exception\ConfigurationNotFoundException;
@@ -36,7 +35,7 @@ final readonly class StoryWritingConnections
         return $this->connectionPicks->findUsableConnectionGiven(
             $user,
             $storedSettings?->getWritingConnection(),
-            $this->canWriteText(...),
+            AiReadiness::isReadyToWriteText(...),
         );
     }
 
@@ -54,21 +53,16 @@ final readonly class StoryWritingConnections
                 $user,
                 $connectionId,
                 $storedSettings?->getWritingConnection(),
-                $this->canWriteText(...),
+                AiReadiness::isReadyToWriteText(...),
             );
         } catch (ConnectionPickRejectedException $exception) {
             throw new WritingConnectionRejectedException(self::REJECTION, previous: $exception);
         }
     }
 
-    public function canWriteText(AiProviderSettings $connection): bool
-    {
-        return AiReadiness::isReady($connection) && RecommendationEngineKind::Llm === $connection->getModelKind();
-    }
-
     /** @return list<AiProviderSettings> */
     public function findCandidates(User $user): array
     {
-        return $this->connectionPicks->findCandidates($user, $this->canWriteText(...));
+        return $this->connectionPicks->findCandidates($user, AiReadiness::isReadyToWriteText(...));
     }
 }
