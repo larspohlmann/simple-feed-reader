@@ -50,6 +50,20 @@ describe('connectivityInterceptor', () => {
     expect(noteFailure).not.toHaveBeenCalled();
   });
 
+  it('sends an API request past the service worker', () => {
+    client.get('/api/entries').subscribe();
+    const request = http.expectOne('/api/entries');
+    expect(request.request.headers.has('ngsw-bypass')).toBe(true);
+    request.flush({});
+  });
+
+  it('leaves a third-party request to the service worker', () => {
+    client.get('https://example.org/x').subscribe();
+    const request = http.expectOne('https://example.org/x');
+    expect(request.request.headers.has('ngsw-bypass')).toBe(false);
+    request.flush({});
+  });
+
   it('ignores a status-0 failure of a third-party request', () => {
     client.get('https://example.org/x').subscribe({ error: () => undefined });
     http.expectOne('https://example.org/x').error(new ProgressEvent('error'));
