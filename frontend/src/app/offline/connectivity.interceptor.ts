@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/com
 import { inject } from '@angular/core';
 import { defer, finalize, tap } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
-import { ConnectivityService, STALL_AFTER_MS } from './connectivity.service';
+import { ConnectivityService, PAST_SERVICE_WORKER, STALL_AFTER_MS } from './connectivity.service';
 
 export const connectivityInterceptor: HttpInterceptorFn = (request, next) => {
   const connectivity = inject(ConnectivityService);
@@ -14,7 +14,7 @@ export const connectivityInterceptor: HttpInterceptorFn = (request, next) => {
 
   return defer(() => {
     const stall = setTimeout(() => connectivity.noteFailure(), STALL_AFTER_MS);
-    return next(request).pipe(
+    return next(request.clone({ setHeaders: PAST_SERVICE_WORKER })).pipe(
       tap({
         next: (event) => {
           if (event instanceof HttpResponse) {

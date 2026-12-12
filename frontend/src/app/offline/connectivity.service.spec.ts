@@ -68,11 +68,12 @@ describe('ConnectivityService', () => {
     expect(service.unreachable()).toBe(false);
   });
 
-  it('probes without a token', () => {
+  it('probes without a token, past the service worker', () => {
     service.noteFailure();
     jest.advanceTimersByTime(PROBE_EVERY_MS);
     const probe = http.expectOne('/api/health');
     expect(probe.request.headers.has('Authorization')).toBe(false);
+    expect(probe.request.headers.has('ngsw-bypass')).toBe(true);
     probe.flush({});
   });
 

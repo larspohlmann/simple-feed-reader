@@ -1,4 +1,4 @@
-import { HttpBackend, HttpEventType, HttpRequest } from '@angular/common/http';
+import { HttpBackend, HttpEventType, HttpHeaders, HttpRequest } from '@angular/common/http';
 import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, filter, firstValueFrom, map, of, timeout } from 'rxjs';
 import { API_BASE_URL } from '../core/api';
@@ -10,6 +10,9 @@ export const PROBE_EVERY_MS = 5_000;
 export const PROBE_WHILE_OFFLINE_MS = 10_000;
 export const PROBE_TIMEOUT_MS = 5_000;
 export const STALL_AFTER_MS = 10_000;
+
+/** Angular's service worker turns a failed fetch into a synthetic 504, so a dead connection would read as an answer. */
+export const PAST_SERVICE_WORKER = { 'ngsw-bypass': 'true' };
 
 type Link = 'up' | 'failing' | 'down';
 
@@ -158,7 +161,10 @@ export class ConnectivityService {
   }
 
   private fetchReachable(): Observable<boolean> {
-    return this.backend.handle(new HttpRequest('GET', this.probeUrl)).pipe(
+    const probe = new HttpRequest('GET', this.probeUrl, {
+      headers: new HttpHeaders(PAST_SERVICE_WORKER),
+    });
+    return this.backend.handle(probe).pipe(
       filter((event) => event.type === HttpEventType.Response),
       timeout(PROBE_TIMEOUT_MS),
       map(() => true),
