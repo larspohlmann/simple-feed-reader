@@ -178,6 +178,66 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         self::assertSame([], $fake->calls);
     }
 
+    public function testOfflineReadUsesTheOfflineBudget(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('card-reader-offline@example.com');
+        $headers = $this->bearerFor($user);
+        $this->installFake()->willReturn(ExtractionResultModel::ok(
+            url: self::URL,
+            title: 'Extracted',
+            byline: null,
+            siteName: 'Example',
+            contentHtml: '<p>Body</p>',
+            excerpt: null,
+        ));
+        $this->spendReaderBudget($user);
+
+        $client->request('GET', $this->signedPath('offline'), server: $headers);
+
+        self::assertResponseIsSuccessful();
+    }
+
+    public function testOfflineReadIsLimitedByItsOwnBudget(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('card-reader-offline-limit@example.com');
+        $headers = $this->bearerFor($user);
+        $fake = $this->installFake();
+        $this->spendOfflineReaderBudget($user);
+
+        $client->request('GET', $this->signedPath('offline'), server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+        self::assertSame([], $fake->calls);
+    }
+
+    public function testPlainReadStillUsesTheReaderBudget(): void
+    {
+        $client = self::createClient();
+        $user = $this->factory()->create('card-reader-plain-budget@example.com');
+        $headers = $this->bearerFor($user);
+        $this->installFake();
+        $this->spendOfflineReaderBudget($user);
+        $this->spendReaderBudget($user);
+
+        $client->request('GET', self::readerPath(self::URL, $this->readerTokenFor(self::URL)), server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
+    }
+
+    public function testUnknownForIsABadRequest(): void
+    {
+        $client = self::createClient();
+        $headers = $this->bearerFor($this->factory()->create('card-reader-purpose@example.com'));
+        $fake = $this->installFake();
+
+        $client->request('GET', $this->signedPath('other'), server: $headers);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_BAD_REQUEST);
+        self::assertSame([], $fake->calls);
+    }
+
     public function testRequiresSigningIn(): void
     {
         $client = self::createClient();
@@ -187,8 +247,16 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
     }
 
-    private static function readerPath(string $url, string $token): string
+    private function signedPath(string $for): string
     {
-        return '/api/reader?' . http_build_query(['url' => $url, 'token' => $token]);
+        return self::readerPath(self::URL, $this->readerTokenFor(self::URL), $for);
+    }
+
+    private static function readerPath(string $url, string $token, ?string $for = null): string
+    {
+        return '/api/reader?' . http_build_query(array_filter(
+            ['url' => $url, 'token' => $token, 'for' => $for],
+            static fn (?string $value): bool => $value !== null,
+        ));
     }
 }
