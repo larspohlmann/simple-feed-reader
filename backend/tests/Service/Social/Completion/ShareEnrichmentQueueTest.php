@@ -261,6 +261,35 @@ final class ShareEnrichmentQueueTest extends DbTestCase
         self::assertEquals([$card], $this->storedCards($stored));
     }
 
+    public function testANetworkCardForTheSelfLinkIsNotTakenAndThePostWaitsForItsPage(): void
+    {
+        $guid = 'https://lemmy.example/post/1';
+        $post = $this->post($guid, '<p><a href="' . $guid . '">' . $guid . '</a></p>');
+        $card = new LinkCardContent($guid, 'Copied title', 'Copied text.', null, 'Lemmy');
+
+        $this->queue->queueWithKnownShares([$post], KnownSharesModel::fromMastodonShares(([$guid => $card]), []));
+        $this->entityManager->flush();
+
+        self::assertSame([], $this->storedCards($this->reload($post)));
+        self::assertSame([$guid => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
+    }
+
+    public function testANetworkCardGoesToTheOtherLinkWhileTheSelfLinkWaits(): void
+    {
+        $guid = 'https://lemmy.example/post/1';
+        $post = $this->post(
+            $guid,
+            '<p><a href="' . $guid . '">' . $guid . '</a> <a href="https://b.example/2">https://b.example/2</a></p>',
+        );
+        $card = new LinkCardContent('https://b.example/2', 'B', null, null, 'B');
+
+        $this->queue->queueWithKnownShares([$post], KnownSharesModel::fromMastodonShares(([$guid => $card]), []));
+        $this->entityManager->flush();
+
+        self::assertEquals([$card], $this->storedCards($this->reload($post)));
+        self::assertSame([$guid => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
+    }
+
     public function testACardedMastodonQuoteLosesItsQuoteLine(): void
     {
         $guid = 'https://mastodon.example/@someone/4';

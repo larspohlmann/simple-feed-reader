@@ -16,17 +16,20 @@ final readonly class ShareFetchPlanModel
      * @param list<string>              $urls        tracking-free, in post order
      * @param array<string, string>     $postedForms the href to compare against, by URL
      * @param array<string, SharedLink> $known       the stored link of a URL that needs no read, by URL
+     * @param list<string>              $selfLinks   the urls that are the post's own address, each read as an object
      */
     public function __construct(
         public array $urls,
         public array $postedForms = [],
         public array $known = [],
+        public array $selfLinks = [],
     ) {
     }
 
     public function fetches(): int
     {
-        return \count($this->urls) - \count($this->known) + \count($this->postedForms);
+        return \count($this->urls) - \count($this->known) + \count($this->postedForms)
+            + \count($this->selfLinks);
     }
 
     #[\NoDiscard]
@@ -39,7 +42,7 @@ final readonly class ShareFetchPlanModel
     #[\NoDiscard]
     public function withKnown(array $linksByUrl): self
     {
-        $known = array_intersect_key($linksByUrl, array_flip($this->urls));
+        $known = array_intersect_key($linksByUrl, array_flip(array_diff($this->urls, $this->selfLinks)));
 
         return clone($this, ['known' => $known, 'postedForms' => array_diff_key($this->postedForms, $known)]);
     }

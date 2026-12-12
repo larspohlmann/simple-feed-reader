@@ -17,7 +17,8 @@ final class PostedLinkCard
 {
     public static function resolveCard(Entry $entry, LinkCardContent $card): ?LinkCardContent
     {
-        $targets = ShareTargets::buildPlan($entry, [])->urls;
+        $plan = ShareTargets::buildPlan($entry, []);
+        $targets = array_values(array_diff($plan->urls, $plan->selfLinks));
         if (\in_array($card->url, $targets, true)) {
             return $card;
         }

@@ -21,6 +21,18 @@ final class ReusableShareUrlsTest extends TestCase
         self::assertSame($plan->urls, ReusableShareUrls::filterUrls(self::post('<p>Two links</p>'), $plan));
     }
 
+    public function testASelfLinkIsNeverReused(): void
+    {
+        $plan = new ShareFetchPlanModel(
+            ['https://s.example/1', 'https://b.example/2'],
+            [],
+            [],
+            ['https://s.example/1'],
+        );
+
+        self::assertSame(['https://b.example/2'], ReusableShareUrls::filterUrls(self::post('<p>Two</p>'), $plan));
+    }
+
     public function testThePostsQuoteLineTargetIsNot(): void
     {
         $post = self::post('<p>RE: <a href="https://q.example/@a/1?utm_source=x">q</a></p>');

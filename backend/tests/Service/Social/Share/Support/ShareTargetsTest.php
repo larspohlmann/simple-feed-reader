@@ -15,6 +15,7 @@ final class ShareTargetsTest extends TestCase
 {
     private const string BODY_LINK = 'https://other.example/x';
     private const string TARGET = 'https://x.com/a/1';
+    private const string SELF = 'https://lemmy.example/post/1';
 
     private static function entry(string $siteUrl, string $guid, ?string $url): Entry
     {
@@ -55,6 +56,66 @@ final class ShareTargetsTest extends TestCase
     public function testATitledShareMatchesACardKeptUnderATrackedForm(): void
     {
         self::assertSame([], ShareTargets::buildPlan(self::titledShare(), [self::TARGET . '?utm_source=x'])->urls);
+    }
+
+    public function testAPostLinkToItsOwnAddressIsASelfLink(): void
+    {
+        $entry = self::lemmyPost('<p><strong>Title</strong></p><p>' . self::selfAnchor() . '</p>');
+
+        $plan = ShareTargets::buildPlan($entry, []);
+
+        self::assertSame([self::SELF], $plan->urls);
+        self::assertSame([self::SELF], $plan->selfLinks);
+    }
+
+    public function testALinkToTheGuidAloneIsASelfLink(): void
+    {
+        $entry = self::entry('https://a.example/', 'https://a.example/objects/9', 'https://a.example/@x/9');
+        $entry->setHeadline(Headline::derived('A real headline'));
+        $entry->recordText($entry->getText()->withContentHtml(
+            '<p><a href="https://a.example/objects/9">https://a.example/objects/9</a></p>',
+        ));
+
+        self::assertSame(['https://a.example/objects/9'], ShareTargets::buildPlan($entry, [])->selfLinks);
+    }
+
+    public function testATrackedSelfLinkIsStillASelfLink(): void
+    {
+        $tracked = self::SELF . '?utm_source=mastodon';
+        $entry = self::lemmyPost('<p><a href="' . $tracked . '">' . $tracked . '</a></p>');
+
+        self::assertSame([self::SELF], ShareTargets::buildPlan($entry, [])->selfLinks);
+    }
+
+    public function testOtherLinksAreNoSelfLinks(): void
+    {
+        $entry = self::lemmyPost(
+            '<p>' . self::selfAnchor() . ' <a href="https://b.example/2">https://b.example/2</a></p>',
+        );
+
+        $plan = ShareTargets::buildPlan($entry, []);
+
+        self::assertSame([self::SELF, 'https://b.example/2'], $plan->urls);
+        self::assertSame([self::SELF], $plan->selfLinks);
+    }
+
+    public function testATitledShareHasNoSelfLinks(): void
+    {
+        self::assertSame([], ShareTargets::buildPlan(self::titledShare(), [])->selfLinks);
+    }
+
+    private static function selfAnchor(): string
+    {
+        return '<a href="' . self::SELF . '">' . self::SELF . '</a>';
+    }
+
+    private static function lemmyPost(string $bodyHtml): Entry
+    {
+        $entry = self::entry('https://lemmy.example/', self::SELF, self::SELF);
+        $entry->setHeadline(Headline::derived('A real headline'));
+        $entry->recordText($entry->getText()->withContentHtml($bodyHtml));
+
+        return $entry;
     }
 
     public function testAPostTargetsTheLinksItsBodyShares(): void

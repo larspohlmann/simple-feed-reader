@@ -52,6 +52,29 @@ final class ShareFetchPlanModelTest extends TestCase
         self::assertArrayHasKey('https://a.example/', $plan->withoutChecks()->known);
     }
 
+    public function testASelfLinkCostsTwoFetches(): void
+    {
+        $plan = new ShareFetchPlanModel(
+            ['https://s.example/1', 'https://b.example/2'],
+            [],
+            [],
+            ['https://s.example/1'],
+        );
+
+        self::assertSame(3, $plan->fetches());
+    }
+
+    public function testWithKnownNeverMakesASelfLinkKnown(): void
+    {
+        $plan = new ShareFetchPlanModel(['https://s.example/1'], [], [], ['https://s.example/1']);
+
+        $known = $plan->withKnown(['https://s.example/1' => self::link()]);
+
+        self::assertSame([], $known->known);
+        self::assertSame(['https://s.example/1'], $known->selfLinks);
+        self::assertSame(['https://s.example/1'], $plan->withoutChecks()->selfLinks);
+    }
+
     private static function link(): SharedLink
     {
         return new SharedLink(
