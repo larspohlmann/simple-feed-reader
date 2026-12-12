@@ -7,6 +7,7 @@ import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { StubArticlePageSource } from '../../../../testing/article-page-source-testing';
 import { AiAvailabilityService } from '../../../core/ai-availability.service';
+import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { ToastService } from '../../../shared/toast/toast.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { ArticleSummaryApi } from './article-summary-api';
@@ -35,6 +36,7 @@ describe('ArticleSummaryComponent', () => {
   let generate: jest.Mock;
   let copy: jest.Mock;
   let toast: jest.Mock;
+  let refreshAvailability: jest.Mock;
   const offline = signal(false);
 
   beforeEach(() => {
@@ -47,6 +49,7 @@ describe('ArticleSummaryComponent', () => {
     });
     copy = jest.fn(() => true);
     toast = jest.fn();
+    refreshAvailability = jest.fn(() => summariesAvailable(false));
     source = new StubArticlePageSource();
     source.summaryText.set(wordsOf(250));
     source.key.set('entry:7');
@@ -59,6 +62,7 @@ describe('ArticleSummaryComponent', () => {
         { provide: ArticleSummaryApi, useValue: { generate } },
         { provide: Clipboard, useValue: { copy } },
         { provide: ToastService, useValue: { show: toast } },
+        { provide: SummaryAvailabilityService, useValue: { refresh: refreshAvailability } },
       ],
     });
     summariesAvailable(true);
@@ -69,6 +73,11 @@ describe('ArticleSummaryComponent', () => {
       available,
       model: available ? 'Mistral Small' : null,
     });
+  }
+
+  function openEntry(entryId: number): void {
+    source.key.set(`entry:${entryId}`);
+    source.summaryTarget.set({ kind: 'entry', entryId, source: 'reader' });
   }
 
   function mount(): HTMLElement {
@@ -169,23 +178,87 @@ describe('ArticleSummaryComponent', () => {
     header(element)!.click();
     render();
 
-    source.key.set('entry:8');
+    openEntry(8);
     render();
-    source.key.set('entry:7');
+    openEntry(7);
     render();
 
     expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('forgets a summary being written when another article opens', () => {
+  it('goes on writing when another article opens, keeping the summary with the one it is of', () => {
     const element = mount();
     strip(element)!.click();
     render();
 
-    source.key.set('entry:8');
+    openEntry(8);
     render();
 
-    expect(streams[0].observed).toBe(false);
+    expect(streams[0].observed).toBe(true);
+    expect(strip(element)).not.toBeNull();
+    expect(element.querySelector('.card')).toBeNull();
+
+    streams[0].next({ type: 'done', summary: SAVED });
+    render();
+
+    expect(source.keepSummary).toHaveBeenCalledWith(ENTRY_TARGET, SAVED);
+  });
+
+  it('shows the summary still being written when the reader comes back to it', () => {
+    const element = mount();
+    strip(element)!.click();
+    render();
+    openEntry(8);
+    render();
+    streams[0].next({ type: 'delta', text: 'Written while away' });
+
+    openEntry(7);
+    render();
+
+    expect(element.querySelector('.card')!.textContent).toContain('Writing summary…');
+    expect(summaryText(element)!.textContent).toContain('Written while away');
+
+    streams[0].next({ type: 'done', summary: SAVED });
+    render();
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('true');
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the saved summary, collapsed and without writing again, to a reader who comes back after it was written', () => {
+    const element = mount();
+    strip(element)!.click();
+    render();
+    openEntry(8);
+    render();
+    streams[0].next({ type: 'done', summary: SAVED });
+    source.savedSummary.set(null);
+    render();
+
+    source.savedSummary.set(SAVED);
+    openEntry(7);
+    render();
+
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
+    expect(header(element)!.textContent).toContain('AI summary');
+    expect(strip(element)).toBeNull();
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no failure to a reader who comes back after the summary failed', () => {
+    const element = mount();
+    strip(element)!.click();
+    render();
+    openEntry(8);
+    render();
+    streams[0].next({
+      type: 'error',
+      problem: { type: 'summary_empty', title: 'The model wrote no summary', status: 502 },
+    });
+
+    openEntry(7);
+    render();
+
+    expect(element.querySelector('app-error-banner')).toBeNull();
     expect(strip(element)).not.toBeNull();
   });
 
@@ -270,15 +343,15 @@ describe('ArticleSummaryComponent', () => {
     expect(missing).toEqual([]);
   });
 
-  it('offers no Retry once summaries cannot be written any more', () => {
+  it('rereads availability when summaries cannot be written any more, so Retry is offered no longer', () => {
     const element = mount();
     strip(element)!.click();
     streams[0].error(
       new HttpErrorResponse({ status: 409, error: { type: 'summaries_unavailable' } }),
     );
-    summariesAvailable(false);
     render();
 
+    expect(refreshAvailability).toHaveBeenCalledTimes(1);
     expect(element.querySelector<HTMLButtonElement>('app-error-banner .action')!.disabled).toBe(
       true,
     );
@@ -311,11 +384,11 @@ describe('ArticleSummaryComponent', () => {
     streams[0].next({ type: 'done', summary: SAVED });
     render();
 
-    expect(source.keepSummary).toHaveBeenCalledWith(SAVED);
+    expect(source.keepSummary).toHaveBeenCalledWith(ENTRY_TARGET, SAVED);
 
-    source.key.set('entry:8');
+    openEntry(8);
     render();
-    source.key.set('entry:7');
+    openEntry(7);
     render();
 
     expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
@@ -332,14 +405,14 @@ describe('ArticleSummaryComponent', () => {
     const fresh = { ...SAVED, text: 'The fresh summary.' };
     streams[0].next({ type: 'done', summary: fresh });
 
-    source.key.set('entry:8');
+    openEntry(8);
     render();
-    source.key.set('entry:7');
+    openEntry(7);
     render();
     header(element)!.click();
     render();
 
-    expect(source.keepSummary).toHaveBeenCalledWith(fresh);
+    expect(source.keepSummary).toHaveBeenCalledWith(ENTRY_TARGET, fresh);
     expect(summaryText(element)!.textContent!.trim()).toBe('The fresh summary.');
   });
 

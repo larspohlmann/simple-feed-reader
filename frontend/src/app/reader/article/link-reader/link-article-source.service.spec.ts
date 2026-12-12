@@ -71,7 +71,7 @@ describe('LinkArticleSource', () => {
     expect(source.savedSummary()).toEqual(saved);
   });
 
-  it('summarises the page as plain text and keeps a written summary with the link', () => {
+  it('summarises the page as plain text and keeps a written summary with the link it is of', () => {
     openTheLink();
     const saved = {
       text: 'Saved.',
@@ -80,10 +80,15 @@ describe('LinkArticleSource', () => {
       createdAt: '2026-12-12T10:00:00Z',
     };
 
-    source.keepSummary(saved);
+    source.keepSummary({ kind: 'link', url: 'https://news.test/left', token: 'left' }, saved);
+    source.keepSummary({ kind: 'entry', entryId: 7, source: 'reader' }, saved);
 
     expect(source.summaryText()).toBe(plainTextOf(story.contentHtml));
-    expect(keepSummary).toHaveBeenCalledWith(LINK, saved);
+    expect(keepSummary).toHaveBeenCalledTimes(1);
+    expect(keepSummary).toHaveBeenCalledWith(
+      { url: 'https://news.test/left', token: 'left' },
+      saved,
+    );
   });
 
   it('lets go of the page when the link closes', () => {

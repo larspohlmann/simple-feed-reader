@@ -59,7 +59,8 @@ export interface ArticlePageSource {
   readonly summaryText: Signal<string>;
   dropLead(): void;
   reload(): void;
-  keepSummary(summary: SavedSummary): void;
+  /** Keeps a finished summary with the article it is of, which need not be the one shown by then. */
+  keepSummary(target: SummaryTarget, summary: SavedSummary): void;
 }
 
 export const ARTICLE_PAGE_SOURCE = new InjectionToken<ArticlePageSource>('ArticlePageSource');

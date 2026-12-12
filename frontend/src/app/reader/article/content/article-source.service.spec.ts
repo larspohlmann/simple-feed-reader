@@ -13,8 +13,6 @@ import { provideConnectivityForTest } from '../../../../testing/connectivity-tes
 describe('ArticleSource chapters', () => {
   const chapters: ChapterDto[] = [{ startSeconds: 30, title: 'Intro' }];
 
-  const keepSummary = jest.fn();
-
   function sourceWith(body: EntryBodyState): ArticleSource {
     TestBed.configureTestingModule({
       providers: [
@@ -25,7 +23,7 @@ describe('ArticleSource chapters', () => {
           provide: ReaderModeService,
           useValue: { mode: () => 'original', reset: jest.fn(), setOriginalOnly: jest.fn() },
         },
-        { provide: EntryBodyService, useValue: { body: () => signal(body), keepSummary } },
+        { provide: EntryBodyService, useValue: { body: () => signal(body) } },
       ],
     });
     const source = TestBed.inject(ArticleSource);
@@ -184,19 +182,6 @@ describe('ArticleSource chapters', () => {
     it('leaves the shown original to a summary when there are show notes', () => {
       expect(sourceWith(okBody('<p>Show notes</p>')).shownSource()).toBe('original');
     });
-  });
-
-  it('keeps a written summary with the shown entry’s body', () => {
-    const saved = {
-      text: 'Saved.',
-      source: 'reader' as const,
-      model: 'Mistral Small',
-      createdAt: '2026-12-12T10:00:00Z',
-    };
-
-    sourceWith({ status: 'loading' }).keepSummary(saved);
-
-    expect(keepSummary).toHaveBeenCalledWith(1, saved);
   });
 
   it('serves the saved summary the body brought', () => {

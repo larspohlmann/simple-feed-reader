@@ -150,10 +150,6 @@ export class ArticleSource {
     return articlePostMedia(entry, this.feedBodyHtml() ?? '');
   });
 
-  keepSummary(summary: SavedSummary): void {
-    this.bodyService.keepSummary(this.entry().id, summary);
-  }
-
   dropHero(): void {
     this.heroFailedState.set(true);
   }

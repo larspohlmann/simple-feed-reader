@@ -7,6 +7,7 @@ import { entryDisplayTitle, isPost } from '../../entry/entry-text';
 import { entryOpenUrl } from '../../own-instance/entry-link-facts';
 import { OwnInstanceLinks } from '../../own-instance/own-instance-links.service';
 import { ArticleSource } from '../content/article-source.service';
+import { EntryBodyService } from '../content/entry-body.service';
 import { ReaderModeService } from '../content/reader-mode.service';
 import { entryPageKey } from '../reading/article-page-key';
 import {
@@ -22,6 +23,7 @@ import { SavedSummary, SummaryTarget } from '../summary/summary.models';
 @Injectable()
 export class EntryArticlePage implements ArticlePageSource {
   private readonly article = inject(ArticleSource);
+  private readonly bodies = inject(EntryBodyService);
   private readonly readerMode = inject(ReaderModeService);
   private readonly links = inject(OwnInstanceLinks);
   private readonly entry = this.article.entry;
@@ -103,8 +105,8 @@ export class EntryArticlePage implements ArticlePageSource {
     };
   });
 
-  keepSummary(summary: SavedSummary): void {
-    this.article.keepSummary(summary);
+  keepSummary(target: SummaryTarget, summary: SavedSummary): void {
+    if (target.kind === 'entry') this.bodies.keepSummary(target.entryId, summary);
   }
 
   dropLead(): void {

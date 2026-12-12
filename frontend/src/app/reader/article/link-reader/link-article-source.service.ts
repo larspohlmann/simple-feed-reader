@@ -88,9 +88,10 @@ export class LinkArticleSource implements ArticlePageSource {
     this.leadFailed.set(true);
   }
 
-  keepSummary(summary: SavedSummary): void {
-    const target = this.routeState.linkTarget();
-    if (target !== null) void this.reader.keepSummary(target, summary);
+  keepSummary(target: SummaryTarget, summary: SavedSummary): void {
+    if (target.kind === 'link') {
+      void this.reader.keepSummary({ url: target.url, token: target.token }, summary);
+    }
   }
 
   reload(): void {
