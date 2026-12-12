@@ -15,11 +15,11 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { AiAvailabilityService } from '../../../core/ai-availability.service';
 import { Problem } from '../../../core/problem';
 import { injectOffline } from '../../../offline/connectivity.service';
+import { countWords } from '../../../shared/count-words';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../../shared/toast/toast.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
-import { countWords } from './body-text';
 import { SummaryStreams, summaryStreamKey } from './summary-streams';
 import { SavedSummary } from './summary.models';
 
@@ -83,7 +83,7 @@ export class ArticleSummaryComponent {
       this.availability().available &&
       !this.offline() &&
       this.source.summaryTarget() !== null &&
-      countWords(this.source.summaryText()) >= MINIMUM_WORDS,
+      countWords(this.source.summaryText(), MINIMUM_WORDS) >= MINIMUM_WORDS,
   );
 
   protected readonly view = computed<SummaryView>(() => {

@@ -1,19 +1,12 @@
+import { textOf } from '../../../shared/text-of';
 import { TranscriptDto } from '../../episode-detail';
 
 const BLOCK_BOUNDARY =
   /<\/?(?:p|div|li|ul|ol|h[1-6]|blockquote|pre|tr|td|th|figure|figcaption|section|article)\b[^>]*>|<br\b[^>]*>/gi;
 
+/** The text html reads as, on one line, with a space where a block ended so its words do not run together. */
 export function plainTextOf(html: string): string {
-  const separated = html.replace(BLOCK_BOUNDARY, (tag) => ` ${tag} `);
-  const text = new DOMParser().parseFromString(separated, 'text/html').body.textContent ?? '';
-
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-export function countWords(text: string): number {
-  const trimmed = text.trim();
-
-  return trimmed === '' ? 0 : trimmed.split(/\s+/).length;
+  return textOf(html.replace(BLOCK_BOUNDARY, (tag) => ` ${tag} `)).replace(/\s+/g, ' ');
 }
 
 export function transcriptTextOf(transcript: TranscriptDto): string {
