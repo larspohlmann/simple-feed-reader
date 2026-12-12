@@ -49,6 +49,7 @@ export class OfflineSync {
 
   private started = false;
   private passRequested = false;
+  private manualPassRequested = false;
   private shrinking = false;
   private persistenceAsked = false;
   private reloadQueued = false;
@@ -75,7 +76,7 @@ export class OfflineSync {
         this.shrinking = false;
       }
     });
-    if (this.passRequested) this.queuePass();
+    if (this.hasPassWaiting() && !this.running()) void this.runPasses();
   }
 
   requestPass(): void {
@@ -83,15 +84,22 @@ export class OfflineSync {
   }
 
   syncNow(): void {
-    if (this.isReady()) this.queuePass();
+    if (!this.isReady()) return;
+    if (this.isBusy()) this.manualPassRequested = true;
+    else void this.runPasses();
   }
 
   private queuePass(): void {
-    if (this.running() || this.shrinking) {
-      this.passRequested = true;
-      return;
-    }
-    void this.runPasses();
+    if (this.isBusy()) this.passRequested = true;
+    else void this.runPasses();
+  }
+
+  private isBusy(): boolean {
+    return this.running() || this.shrinking;
+  }
+
+  private hasPassWaiting(): boolean {
+    return this.manualPassRequested || (this.passRequested && this.syncsOnItsOwn());
   }
 
   private adoptKeptChange({ entryId, isKept }: KeptChange): void {
@@ -168,9 +176,10 @@ export class OfflineSync {
   private async runRequestedPasses(): Promise<void> {
     do {
       this.passRequested = false;
+      this.manualPassRequested = false;
       await this.runPass().catch(() => undefined);
       this.progress.clear();
-    } while (this.passRequested);
+    } while (this.hasPassWaiting());
   }
 
   private async runPass(): Promise<void> {

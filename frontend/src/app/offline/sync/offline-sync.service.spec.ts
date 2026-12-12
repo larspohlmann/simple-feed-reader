@@ -218,6 +218,10 @@ describe('OfflineSync', () => {
     throw new Error('the awaited request never went out');
   }
 
+  function keptListRequests(): string[] {
+    return requested.filter((line) => line.startsWith('GET /api/entries?'));
+  }
+
   function extractions(): string[] {
     return requested.filter((line) => line.includes('/reader'));
   }
@@ -579,6 +583,16 @@ describe('OfflineSync', () => {
       expect(await library.findItem(1)).not.toBeNull();
     });
 
+    it('drops an automatic pass asked for during the shrink once the mode switches to off', async () => {
+      sync.requestPass();
+      mode.set('off');
+      await settle();
+
+      await finishShrink();
+
+      expect(requested).toEqual([]);
+    });
+
     it('runs once the shrink lets the lock go when the mode returns to automatic', async () => {
       mode.set('off');
       sync.start();
@@ -809,6 +823,34 @@ describe('OfflineSync', () => {
       expect(sync.lastSyncAt()).not.toBeNull();
     });
 
+    it('drops a queued automatic pass once the mode switches to off', async () => {
+      sync.start();
+      await answerUntil(
+        [article(1)],
+        (url) => url === '/api/entries',
+        () => {
+          keptChanges.next({ entryId: 2, isKept: true });
+          mode.set('off');
+        },
+      );
+      await serve([article(1)]);
+
+      expect(keptListRequests()).toHaveLength(1);
+    });
+
+    it('runs a pass asked for by hand in off while one is running', async () => {
+      mode.set('off');
+      sync.syncNow();
+      await answerUntil(
+        [article(1)],
+        (url) => url === '/api/entries',
+        () => sync.syncNow(),
+      );
+      await serve([article(1)]);
+
+      expect(keptListRequests()).toHaveLength(2);
+    });
+
     it('removes an unkept copy in off', async () => {
       await library.claimFor(1);
       await library.putItem({ entryId: 4, entry: article(4) as never, enteredAt: 5 });
@@ -833,7 +875,7 @@ describe('OfflineSync', () => {
 
     await serve([]);
 
-    expect(requested.filter((line) => line.startsWith('GET /api/entries?'))).toHaveLength(2);
+    expect(keptListRequests()).toHaveLength(2);
   });
 
   it('skips a listed row the state answer leaves out, and keeps its stored copy', async () => {
