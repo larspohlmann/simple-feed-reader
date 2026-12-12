@@ -6,30 +6,30 @@ namespace App\Service\Curation\Summary\Pass;
 
 use App\Service\Curation\Recommendation\Llm\Completion\CompletionStreamObserver\CompletionStreamObserverInterface;
 use App\Service\Curation\Recommendation\Run\Model\CallProgressModel;
-use App\Service\Curation\Summary\SummaryTextListener\SummaryTextListenerInterface;
 
-/** Hands one generation's growing answer to its listener until the listener first fails: the reader left. */
+/** Hands one generation's growing answer on until handing it on first fails: the reader left. */
 final class SummaryStreamObserver implements CompletionStreamObserverInterface
 {
-    private string $forwardedText = '';
+    private int $forwardedLength = 0;
 
-    private bool $listenerGone = false;
+    private bool $readerGone = false;
 
-    public function __construct(private readonly SummaryTextListenerInterface $listener)
+    /** @param \Closure(string): void $onTextGrew */
+    public function __construct(private readonly \Closure $onTextGrew)
     {
     }
 
     public function streamProgressed(CallProgressModel $progress): void
     {
-        if ($this->listenerGone || \strlen($progress->answerSoFar) <= \strlen($this->forwardedText)) {
+        if ($this->readerGone || \strlen($progress->answerSoFar) <= $this->forwardedLength) {
             return;
         }
-        $this->forwardedText = $progress->answerSoFar;
+        $this->forwardedLength = \strlen($progress->answerSoFar);
 
         try {
-            $this->listener->textGrew($progress->answerSoFar);
+            ($this->onTextGrew)($progress->answerSoFar);
         } catch (\Exception) {
-            $this->listenerGone = true;
+            $this->readerGone = true;
         }
     }
 }

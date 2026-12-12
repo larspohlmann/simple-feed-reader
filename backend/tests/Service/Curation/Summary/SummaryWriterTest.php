@@ -20,7 +20,6 @@ use App\Service\Curation\Summary\Exception\SummariesUnavailableException;
 use App\Service\Curation\Summary\Exception\SummaryInProgressException;
 use App\Service\Curation\Summary\Exception\SummarySourceTooShortException;
 use App\Service\Curation\Summary\Model\SummaryRequestModel;
-use App\Service\Curation\Summary\SummaryTextListener\SummaryTextListenerInterface;
 use App\Service\Curation\Summary\SummaryWriter;
 use App\Tests\DbTestCase;
 use App\Tests\Support\RecommendationRunFixtures;
@@ -98,8 +97,8 @@ final class SummaryWriterTest extends DbTestCase
         $this->chat()->queueContent('First link summary.');
         $this->chat()->queueContent('Second link summary.');
 
-        $this->writer()->begin($request)($this->ignoringListener());
-        $summary = $this->writer()->begin($request)($this->ignoringListener());
+        $this->writer()->begin($request)($this->ignoringTextGrowth());
+        $summary = $this->writer()->begin($request)($this->ignoringTextGrowth());
 
         self::assertSame('Second link summary.', $summary->getText());
         self::assertNull($summary->getSource());
@@ -143,26 +142,20 @@ final class SummaryWriterTest extends DbTestCase
         self::assertSame('It explains the <think></think> tags. Two.', $this->write(self::words(200))->getText());
     }
 
-    public function testListenerSeesTheTextGrow(): void
+    public function testTheTextIsHandedOnAsItGrows(): void
     {
         $this->chat()->queueStreamedReply(
             new CallProgressModel('One.', 10),
             new CallProgressModel('One. Two.', 20),
             new CallProgressModel('One. Two.', 30, 'stop'),
         );
-        $listener = new class () implements SummaryTextListenerInterface {
-            /** @var list<string> */
-            public array $texts = [];
+        $texts = [];
 
-            public function textGrew(string $textSoFar): void
-            {
-                $this->texts[] = $textSoFar;
-            }
-        };
+        $this->writer()->begin($this->request(self::words(200)))(static function (string $textSoFar) use (&$texts): void {
+            $texts[] = $textSoFar;
+        });
 
-        $this->writer()->begin($this->request(self::words(200)))($listener);
-
-        self::assertSame(['One.', 'One. Two.'], $listener->texts);
+        self::assertSame(['One.', 'One. Two.'], $texts);
     }
 
     public function testReaderLeavingDoesNotStopTheSave(): void
@@ -171,21 +164,18 @@ final class SummaryWriterTest extends DbTestCase
             new CallProgressModel('One.', 10),
             new CallProgressModel('One. Two.', 20),
         );
-        $listener = new class () implements SummaryTextListenerInterface {
-            public int $calls = 0;
+        $calls = 0;
 
-            public function textGrew(string $textSoFar): void
-            {
-                $this->calls++;
+        $summary = $this->writer()->begin($this->request(self::words(200)))(
+            static function () use (&$calls): void {
+                $calls++;
 
                 throw new \RuntimeException('The reader left.');
-            }
-        };
-
-        $summary = $this->writer()->begin($this->request(self::words(200)))($listener);
+            },
+        );
 
         self::assertSame('One. Two.', $summary->getText());
-        self::assertSame(1, $listener->calls);
+        self::assertSame(1, $calls);
         self::assertSame(1, $this->summaryRowCount());
         self::assertSame(['usable'], $this->logVerdicts());
     }
@@ -271,7 +261,7 @@ final class SummaryWriterTest extends DbTestCase
             self::fail('The first begin holds the lock until its write ends.');
         } catch (SummaryInProgressException) {
             $this->chat()->queueContent('Written by the first.');
-            self::assertSame('Written by the first.', $pendingWrite($this->ignoringListener())->getText());
+            self::assertSame('Written by the first.', $pendingWrite($this->ignoringTextGrowth())->getText());
         }
     }
 
@@ -290,7 +280,7 @@ final class SummaryWriterTest extends DbTestCase
 
     private function write(string $sourceText): ArticleSummary
     {
-        return $this->writer()->begin($this->request($sourceText))($this->ignoringListener());
+        return $this->writer()->begin($this->request($sourceText))($this->ignoringTextGrowth());
     }
 
     private function writeLink(string $url): void
@@ -298,7 +288,7 @@ final class SummaryWriterTest extends DbTestCase
         $link = SharedLinks::of($this->entityManager, new LinkCardContent($url, 'Title', null, null, 'example.com'));
         $this->writer()->begin(
             new SummaryRequestModel($this->owner, SummaryTarget::forLink($link), 'Title', self::words(200), null),
-        )($this->ignoringListener());
+        )($this->ignoringTextGrowth());
     }
 
     private function request(string $sourceText): SummaryRequestModel
@@ -376,12 +366,10 @@ final class SummaryWriterTest extends DbTestCase
         return $chat;
     }
 
-    private function ignoringListener(): SummaryTextListenerInterface
+    /** @return \Closure(string): void */
+    private function ignoringTextGrowth(): \Closure
     {
-        return new class () implements SummaryTextListenerInterface {
-            public function textGrew(string $textSoFar): void
-            {
-            }
+        return static function (): void {
         };
     }
 }

@@ -18,7 +18,6 @@ use App\Service\Curation\Summary\Exception\SummarySourceTooShortException;
 use App\Service\Curation\Summary\Factory\SummaryCompletionRequestFactory;
 use App\Service\Curation\Summary\Model\SummaryRequestModel;
 use App\Service\Curation\Summary\Pass\SummaryStreamObserver;
-use App\Service\Curation\Summary\SummaryTextListener\SummaryTextListenerInterface;
 use App\Service\Curation\Summary\Support\SummaryLength;
 use App\Service\Curation\Summary\Support\SummaryText;
 use App\Service\Foundation\Process\ShutdownHooks\ShutdownHooksInterface;
@@ -46,7 +45,7 @@ final readonly class SummaryWriter
      * Refuses up front what can be refused before any text is written, then hands back the write itself, which holds
      * the summary's lock until it ends. The write throws EmptySummaryException when the model answers with nothing.
      *
-     * @return \Closure(SummaryTextListenerInterface): ArticleSummary
+     * @return \Closure(\Closure(string): void): ArticleSummary
      *
      * @throws SummariesUnavailableException
      * @throws SummarySourceTooShortException
@@ -58,9 +57,9 @@ final readonly class SummaryWriter
         self::requireLongEnoughSource($request);
         $lock = $this->acquireLock($request);
 
-        return function (SummaryTextListenerInterface $listener) use ($lock, $connection, $request): ArticleSummary {
+        return function (\Closure $onTextGrew) use ($lock, $connection, $request): ArticleSummary {
             try {
-                $text = $this->complete($connection, $request, $listener);
+                $text = $this->complete($connection, $request, $onTextGrew);
 
                 return $this->savedSummaries->save($request, $text, $connection->getModel());
             } finally {
@@ -106,11 +105,9 @@ final readonly class SummaryWriter
         return $lock;
     }
 
-    private function complete(
-        AiProviderSettings $connection,
-        SummaryRequestModel $request,
-        SummaryTextListenerInterface $listener,
-    ): string {
+    /** @param \Closure(string): void $onTextGrew */
+    private function complete(AiProviderSettings $connection, SummaryRequestModel $request, \Closure $onTextGrew): string
+    {
         $completionRequest = $this->requestFactory->create($connection, $request);
         $recordedCall = $this->callRecorder->beginForSummaryRun(
             $this->runs->open($request->user, $request->target, $connection),
@@ -121,7 +118,7 @@ final readonly class SummaryWriter
             new ProviderCallRouteModel($connection, RetryPlanModel::deferring()),
             $completionRequest,
             $recordedCall,
-            new SummaryStreamObserver($listener),
+            new SummaryStreamObserver($onTextGrew),
         );
 
         $text = SummaryText::fromAnswer($answer);

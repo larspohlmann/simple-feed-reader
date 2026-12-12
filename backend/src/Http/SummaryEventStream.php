@@ -6,14 +6,13 @@ namespace App\Http;
 
 use App\Entity\ArticleSummary;
 use App\Http\Problem\ProblemCatalog;
-use App\Service\Curation\Summary\SummaryTextListener\SummaryTextListenerInterface;
 use Symfony\Component\HttpFoundation\EventStreamResponse;
 use Symfony\Component\HttpFoundation\ServerEvent;
 
 /** A summary as server-sent events: `delta` while it grows, then `done` with the saved summary, or `error`. */
 final readonly class SummaryEventStream
 {
-    public const string DELTA = 'delta';
+    private const string DELTA = 'delta';
     private const string DONE = 'done';
     private const string ERROR = 'error';
 
@@ -21,7 +20,7 @@ final readonly class SummaryEventStream
     {
     }
 
-    /** @param \Closure(SummaryTextListenerInterface): ArticleSummary $write */
+    /** @param \Closure(\Closure(string): void): ArticleSummary $write */
     public function respond(string $path, \Closure $write): EventStreamResponse
     {
         return new EventStreamResponse(
@@ -33,11 +32,13 @@ final readonly class SummaryEventStream
         );
     }
 
-    /** @param \Closure(SummaryTextListenerInterface): ArticleSummary $write */
+    /** @param \Closure(\Closure(string): void): ArticleSummary $write */
     private function runWriteToFinalEvent(string $path, \Closure $write, EventStreamResponse $response): ServerEvent
     {
         try {
-            $summary = $write(new ServerEventSummaryListener($response));
+            $summary = $write(static function (string $textSoFar) use ($response): void {
+                $response->sendEvent(self::buildEvent(self::DELTA, ['text' => $textSoFar]));
+            });
         } catch (\Throwable $exception) {
             $resolved = $this->problems->resolve($exception, $path);
 
