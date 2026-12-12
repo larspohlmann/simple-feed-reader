@@ -6,6 +6,7 @@ import { ReaderArticle, ReaderContent } from '../../models';
 import { OfflineReading } from '../../../offline/reading/offline-reading.service';
 import { SignedUrl } from '../../query/link-param';
 import { SavedSummary } from '../summary/summary.models';
+import { accountSignal } from '../../../core/auth/session-identity';
 
 /**
  * Library-first reader content: a Kept article stored for offline reading, else an
@@ -23,6 +24,7 @@ export class ReaderContentService {
   private readonly api = inject(ReaderApi);
   private readonly cache = inject(ReaderCacheService);
   private readonly offlineReading = inject(OfflineReading);
+  private readonly keptSummaries = accountSignal<ReadonlyMap<string, SavedSummary>>(new Map());
 
   load(target: ReaderTarget): Observable<ReaderContent> {
     return from(this.findLocal(target)).pipe(
@@ -40,8 +42,14 @@ export class ReaderContentService {
     );
   }
 
-  /** A link page's summary rides on its cached and its stored copy, so the next open shows it. */
+  /** The summary kept for a link page this session, newer than any copy of the page loaded before it. */
+  findKeptSummary(url: string): SavedSummary | null {
+    return this.keptSummaries().get(url) ?? null;
+  }
+
+  /** A link page's summary shows at once, then rides on its cached and its stored copy, so the next open shows it. */
   async keepSummary(target: SignedUrl, summary: SavedSummary): Promise<void> {
+    this.keptSummaries.update((kept) => new Map(kept).set(target.url, summary));
     const key = readerCacheKey(target);
     const cached = await this.cache.get(key);
     if (cached) await this.cache.put(key, { ...cached, aiSummary: summary });

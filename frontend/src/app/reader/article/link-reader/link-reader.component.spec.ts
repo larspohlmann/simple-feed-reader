@@ -70,7 +70,10 @@ describe('LinkReaderComponent', () => {
         provideAccountIdentity(),
         LinkArticleSource,
         { provide: ReaderRouteState, useValue: routeState },
-        { provide: ReaderContentService, useValue: { load: loadTarget, reload: reloadTarget } },
+        {
+          provide: ReaderContentService,
+          useValue: { load: loadTarget, reload: reloadTarget, findKeptSummary: () => null },
+        },
         NO_EMBED_DETAILS,
         ...provideArticlePageStubs(),
       ],

@@ -11,6 +11,7 @@ import { ReaderRouteState } from '../../shell/reader-route-state.service';
 import { ReaderContentService } from '../content/reader-content.service';
 import { LinkArticleSource } from './link-article-source.service';
 import { plainTextOf } from '../summary/body-text';
+import { SavedSummary } from '../summary/summary.models';
 
 const LINK: SignedUrl = { url: 'https://news.test/story', token: A_READER_TOKEN };
 const story = aReaderArticle({ title: 'The extracted story' });
@@ -21,17 +22,26 @@ describe('LinkArticleSource', () => {
   const openLinkCard = signal<LinkCardDto | null>(null);
   let source: LinkArticleSource;
   let keepSummary: jest.Mock;
+  const kept = signal<ReadonlyMap<string, SavedSummary>>(new Map());
 
   beforeEach(() => {
     replies = new Subject<ReaderContent>();
     keepSummary = jest.fn().mockResolvedValue(undefined);
+    kept.set(new Map());
     linkTarget.set(null);
     openLinkCard.set(null);
     TestBed.configureTestingModule({
       providers: [
         LinkArticleSource,
         { provide: ReaderRouteState, useValue: { linkTarget, openLinkCard } },
-        { provide: ReaderContentService, useValue: { load: () => replies, keepSummary } },
+        {
+          provide: ReaderContentService,
+          useValue: {
+            load: () => replies,
+            keepSummary,
+            findKeptSummary: (url: string) => kept().get(url) ?? null,
+          },
+        },
       ],
     });
     source = TestBed.inject(LinkArticleSource);
@@ -69,6 +79,18 @@ describe('LinkArticleSource', () => {
 
     expect(source.summaryTarget()).toEqual({ kind: 'link', url: LINK.url, token: LINK.token });
     expect(source.savedSummary()).toEqual(saved);
+  });
+
+  it('shows a summary kept for the link at once, over the one the page brought', () => {
+    const brought = { text: 'Old.', source: null, model: 'm', createdAt: '2026-12-12T10:00:00Z' };
+    const written = { ...brought, text: 'New.' };
+    linkTarget.set(LINK);
+    TestBed.tick();
+    replies.next({ ...story, aiSummary: brought });
+
+    kept.set(new Map([[LINK.url, written]]));
+
+    expect(source.savedSummary()).toEqual(written);
   });
 
   it('summarises the page as plain text and keeps a written summary with the link it is of', () => {

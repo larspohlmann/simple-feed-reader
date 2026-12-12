@@ -227,6 +227,16 @@ describe('ReaderContentService', () => {
       expect(keepLinkSummary).toHaveBeenCalledWith('https://x/link', SAVED);
     });
 
+    it('answers it at once, before the cache has been written', () => {
+      cacheGet.mockReturnValue(new Promise(() => undefined));
+      const reader = TestBed.inject(ReaderContentService);
+
+      void reader.keepSummary(LINK, SAVED);
+
+      expect(reader.findKeptSummary(LINK.url)).toEqual(SAVED);
+      expect(reader.findKeptSummary('https://x/other')).toBeNull();
+    });
+
     it('caches nothing the cache did not hold', async () => {
       cacheGet.mockResolvedValue(null);
 
