@@ -25,12 +25,21 @@ const CAP = 10;
 interface Server {
   sizes?: Record<string, number>;
   failing?: readonly string[];
+  missing?: readonly string[];
   tooManyOnce?: readonly string[];
   onFetch?: (url: string) => void;
 }
 
 function item(entryId: number, enteredAt: number, imageUrl: string | null): OfflineItem {
   return { entryId, entry: anEntry({ id: entryId, imageUrl }), enteredAt };
+}
+
+function failureFor(source: string, server: Server): { status: number; statusText: string } | null {
+  if (server.missing?.includes(source)) {
+    return { status: HttpStatusCode.NotFound, statusText: 'Not Found' };
+  }
+  if (server.failing?.includes(source)) return { status: 502, statusText: 'Bad Gateway' };
+  return null;
 }
 
 function url(name: string): string {
@@ -111,8 +120,9 @@ describe('ImageDownload', () => {
       });
       return;
     }
-    if (server.failing?.includes(source)) {
-      request.flush(new ArrayBuffer(0), { status: 502, statusText: 'Bad Gateway' });
+    const failure = failureFor(source, server);
+    if (failure !== null) {
+      request.flush(new ArrayBuffer(0), failure);
       return;
     }
     request.flush(new ArrayBuffer(server.sizes?.[source] ?? 2), {
@@ -569,6 +579,26 @@ describe('ImageDownload', () => {
     await run(items);
     expect(fetched).toEqual([url('a'), url('b'), url('a')]);
     expect(library.imageUrls()).toEqual(new Set([url('a'), url('b')]));
+  });
+
+  describe('an image the proxy has none of', () => {
+    const items = [item(1, 2, url('a')), item(2, 1, url('b'))];
+
+    beforeEach(async () => {
+      await store(items);
+      await run(items, { missing: [url('a')] });
+    });
+
+    it('is not fetched again in a later run', async () => {
+      await run(items);
+
+      expect(fetched).toEqual([url('a'), url('b')]);
+      expect(library.imageUrls()).toEqual(new Set([url('b')]));
+    });
+
+    it('no longer counts as missing', async () => {
+      expect(await download.countMissingNow(items)).toBe(0);
+    });
   });
 
   describe('compressing', () => {
