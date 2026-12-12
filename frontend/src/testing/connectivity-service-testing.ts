@@ -24,7 +24,7 @@ export function setUpConnectivityService(): ConnectivityHarness {
   const service = TestBed.inject(ConnectivityService);
   const http = TestBed.inject(HttpTestingController);
   service.applySettings('automatic', OFFLINE_AFTER_MS);
-  for (const probe of http.match('/api/health')) probe.flush({});
+  http.expectOne('/api/health').flush({});
   const failOpenProbes = (): void => {
     for (const request of http.match('/api/health')) {
       request.error(new ProgressEvent('error'));
