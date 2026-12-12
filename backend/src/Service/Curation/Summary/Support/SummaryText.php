@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\Summary\Support;
 
+use App\Service\Foundation\Text\Support\Whitespace;
+use App\Service\Foundation\Text\Support\WordBoundary;
+
 final class SummaryText
 {
     private function __construct()
@@ -13,18 +16,12 @@ final class SummaryText
     /** The text on one line, cut at the last whole word within SummaryLength::MAX_SOURCE_CHARS. */
     public static function fromSource(string $source): string
     {
-        $scrubbed = mb_scrub($source, 'UTF-8');
-        $collapsed = trim(preg_replace('/\s+/u', ' ', $scrubbed) ?? $scrubbed);
-        if (mb_strlen($collapsed) <= SummaryLength::MAX_SOURCE_CHARS) {
-            return $collapsed;
-        }
+        $collapsed = Whitespace::collapse(mb_scrub($source, 'UTF-8'));
+        $aWordEndsAtTheLimit = ' ' === mb_substr($collapsed, SummaryLength::MAX_SOURCE_CHARS, 1);
 
-        $window = mb_substr($collapsed, 0, SummaryLength::MAX_SOURCE_CHARS + 1);
-        $lastSpace = mb_strrpos($window, ' ');
-
-        return false === $lastSpace
+        return $aWordEndsAtTheLimit
             ? mb_substr($collapsed, 0, SummaryLength::MAX_SOURCE_CHARS)
-            : mb_substr($window, 0, $lastSpace);
+            : WordBoundary::cut($collapsed, SummaryLength::MAX_SOURCE_CHARS);
     }
 
     /** The answer without the leading `<think>` block a local reasoning model writes when it has no reasoning channel. */
