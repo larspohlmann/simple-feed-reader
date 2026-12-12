@@ -249,7 +249,7 @@
         "on": "On",
         "off": "Off"
       },
-      "explainIntro": "Your Kept articles are saved on this device so you can read them without a connection. Images are saved too when Download images is on.",
+      "explainIntro": "In Automatic, or when you tap Sync now, your Kept articles are saved on this device so you can read them without a connection. Images are saved too when Download images is on.",
       "explainAutomatic": "When the server stops answering for the time set under Offline after, the app switches to offline mode, keeps checking the server every few seconds and switches back on its own once it answers.",
       "explainShorter": "A shorter time switches sooner on a dead connection, but may trip on a brief dropout.",
       "explainLonger": "A longer time rides out dropouts, but you wait longer.",

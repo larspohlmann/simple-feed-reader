@@ -249,7 +249,7 @@
         "on": "An",
         "off": "Aus"
       },
-      "explainIntro": "Deine gemerkten Artikel werden auf diesem Gerät gespeichert, damit du sie ohne Verbindung lesen kannst. Bilder werden mitgespeichert, wenn „Bilder herunterladen“ an ist.",
+      "explainIntro": "Im Modus „Automatisch“ oder wenn du auf „Jetzt synchronisieren“ tippst, werden deine gemerkten Artikel auf diesem Gerät gespeichert, damit du sie ohne Verbindung lesen kannst. Bilder werden mitgespeichert, wenn „Bilder herunterladen“ an ist.",
       "explainAutomatic": "Antwortet der Server so lange nicht, wie unter „Offline nach“ eingestellt, wechselt die App in den Offline-Modus, prüft den Server weiter alle paar Sekunden und wechselt von selbst zurück, sobald er antwortet.",
       "explainShorter": "Eine kürzere Zeit wechselt bei toter Verbindung schneller, springt aber auch bei einem kurzen Aussetzer an.",
       "explainLonger": "Eine längere Zeit übersteht Aussetzer, aber du wartest länger.",

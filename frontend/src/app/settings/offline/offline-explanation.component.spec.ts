@@ -49,7 +49,9 @@ describe('OfflineExplanationComponent', () => {
     device(MAC);
     const first = render().firstElementChild;
     expect(first?.tagName).toBe('P');
-    expect(first?.textContent).toContain('Your Kept articles are saved on this device');
+    expect(first?.textContent).toContain(
+      'or when you tap Sync now, your Kept articles are saved on this device',
+    );
   });
 
   it('lists the three modes as terms with their descriptions', () => {
