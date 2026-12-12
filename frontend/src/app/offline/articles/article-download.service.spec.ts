@@ -18,6 +18,7 @@ import { OfflineLibrary } from '../library/offline-library.service';
 import { OfflineLinkArticle } from '../library/offline-records';
 import { DownloadPass } from '../sync/download-pass';
 import { FIRST_WAIT_MS } from '../sync/fetch-backoff.service';
+import { ARTICLE_WORKERS } from '../sync/run-concurrently';
 import { SyncProgress } from '../sync/sync-progress.service';
 import { ArticleDownload } from './article-download.service';
 
@@ -278,9 +279,56 @@ describe('ArticleDownload', () => {
     expect((await library.findLinkArticle(STORY))?.readerVersion).toBe('v2');
   });
 
-  it('stops when the pass is interrupted', async () => {
-    await run([linking(1, STORY, OTHER)], { onLink: () => (interrupted = true) });
+  it('starts no further fetch once the pass is interrupted', async () => {
+    const links = Array.from({ length: 6 }, (_, index) => `https://news.test/${index}`);
 
-    expect(linkFetches()).toHaveLength(1);
+    await run([linking(1, ...links)], { onLink: () => (interrupted = true) });
+
+    expect(linkFetches()).toHaveLength(ARTICLE_WORKERS);
+  });
+
+  describe('with many entries', () => {
+    const entries = Array.from({ length: 7 }, (_, index) =>
+      anEntry({ id: index + 1, url: `https://news.test/${index + 1}` }),
+    );
+
+    beforeEach(() => (wanted = new Set(entries.map((entry) => entry.id))));
+
+    it('fetches up to four texts and four articles at once', async () => {
+      const mostInFlight = { texts: 0, articles: 0 };
+      const done = download.run(entries, pass, 0);
+      for (let attempt = 0; attempt < 500; attempt++) {
+        const pending = http.match(() => true);
+        const articles = pending.filter(({ request }) => request.url.endsWith('/reader')).length;
+        mostInFlight.articles = Math.max(mostInFlight.articles, articles);
+        mostInFlight.texts = Math.max(mostInFlight.texts, pending.length - articles);
+        for (const request of pending) answer(request, {});
+        await macrotask();
+      }
+      await done;
+
+      expect(mostInFlight).toEqual({ texts: ARTICLE_WORKERS, articles: ARTICLE_WORKERS });
+    });
+
+    it('counts every download once on the progress, up to its total', async () => {
+      const progress = TestBed.inject(SyncProgress);
+      const seen: { phase: string; done: number; total: number }[] = [];
+      const record = (): void => {
+        const view = progress.view();
+        if (view !== null) seen.push({ phase: view.phase, done: view.done, total: view.total });
+      };
+      jest.spyOn(progress, 'stepDone').mockImplementation(function (this: SyncProgress) {
+        SyncProgress.prototype.stepDone.call(this);
+        record();
+      });
+
+      await run(entries);
+
+      for (const phase of ['texts', 'articles']) {
+        const counts = seen.filter((view) => view.phase === phase);
+        expect(counts.map((view) => view.done)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+        expect(counts.every((view) => view.total === entries.length)).toBe(true);
+      }
+    });
   });
 });
