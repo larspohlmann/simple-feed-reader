@@ -231,12 +231,23 @@ describe('OfflineSectionComponent', () => {
     expect(shrinkImagesTo).toHaveBeenCalledWith(50 * MEGABYTE);
   });
 
-  it('offers None and the smaller sizes', () => {
+  it('offers None, the sizes in MB and 1 GB', () => {
     const element = mount().nativeElement as HTMLElement;
     const labels = Array.from(element.querySelectorAll('.cap-choice button')).map((button) =>
       button.textContent?.trim(),
     );
-    expect(labels).toEqual(['None', '10', '25', '50', '100', '300']);
+    expect(labels).toEqual(['None', '10', '25', '50', '100', '300', '1 GB']);
+  });
+
+  it('picks 1 GB as 1000 MB and shows the cap in GB', () => {
+    const element = mount().nativeElement as HTMLElement;
+    option(element, 'cap-choice', '1 GB').click();
+    expect(offlineSettings.setImageCap).toHaveBeenCalledWith('1000');
+
+    imageCap.set('1000');
+    stats.set({ items: 1, itemsWithImages: 1, imageBytes: 250 * MEGABYTE });
+    TestBed.tick();
+    expect(tiles(element)[2].value).toBe('250 MB of 1 GB');
   });
 
   it('shows an empty meter with None', () => {
