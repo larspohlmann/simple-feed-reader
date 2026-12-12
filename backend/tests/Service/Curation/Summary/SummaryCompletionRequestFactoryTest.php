@@ -6,6 +6,7 @@ namespace App\Tests\Service\Curation\Summary;
 
 use App\Entity\Entry;
 use App\Entity\Feed;
+use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Enum\FeedLanguage;
 use App\Enum\SummarySource;
@@ -13,7 +14,6 @@ use App\Service\Curation\Recommendation\Llm\Completion\Model\CompletionRequestMo
 use App\Service\Curation\Recommendation\Llm\Prompt\RecommendationAnswerBudget;
 use App\Service\Curation\Summary\Factory\SummaryCompletionRequestFactory;
 use App\Service\Curation\Summary\Model\SummaryRequestModel;
-use App\Service\Curation\Summary\Model\SummaryTargetModel;
 use App\Service\Curation\Summary\Support\SummaryLength;
 use App\Tests\Support\AiProviderSettingsFactory;
 use PHPUnit\Framework\TestCase;
@@ -51,7 +51,7 @@ final class SummaryCompletionRequestFactoryTest extends TestCase
             $connection,
             new SummaryRequestModel(
                 new User('reader@example.test', $now),
-                SummaryTargetModel::forEntry($entry, SummarySource::Reader),
+                SummaryTarget::forEntry($entry, SummarySource::Reader),
                 'Die Schlagzeile',
                 $sourceText,
                 $language,

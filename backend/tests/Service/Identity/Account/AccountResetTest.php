@@ -27,6 +27,7 @@ use App\Entity\Subscription;
 use App\Entity\SubscriptionTag;
 use App\Entity\SummaryRun;
 use App\Entity\SummarySettings;
+use App\Entity\SummaryTarget;
 use App\Entity\Tag;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
@@ -271,7 +272,13 @@ final class AccountResetTest extends DbTestCase
         $written = new \DateTimeImmutable('2026-12-12T10:00:00Z');
         foreach ([$user, $bystander] as $reader) {
             $this->entityManager->persist(
-                ArticleSummary::forEntry($reader, $entry, 'Text.', SummarySource::Reader, null, $written),
+                ArticleSummary::forTarget(
+                    $reader,
+                    SummaryTarget::forEntry($entry, SummarySource::Reader),
+                    'Text.',
+                    null,
+                    $written,
+                ),
             );
         }
         $this->entityManager->flush();

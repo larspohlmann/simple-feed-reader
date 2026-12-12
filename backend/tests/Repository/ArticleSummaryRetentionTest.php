@@ -9,6 +9,7 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\LinkCardContent;
 use App\Entity\SharedLink;
+use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Enum\SummarySource;
 use App\Repository\RetentionRepository;
@@ -85,9 +86,9 @@ final class ArticleSummaryRetentionTest extends DbTestCase
             $this->entityManager,
             new LinkCardContent('https://example.com/summarised', 'Title', null, null, 'example.com'),
         );
-        $this->entityManager->persist(ArticleSummary::forLink(
+        $this->entityManager->persist(ArticleSummary::forTarget(
             $this->user($email),
-            $link,
+            SummaryTarget::forLink($link),
             'A link summary.',
             'model-x',
             new \DateTimeImmutable(self::WRITTEN_AT),
@@ -97,11 +98,10 @@ final class ArticleSummaryRetentionTest extends DbTestCase
 
     private function persistSummary(User $user, Entry $entry): void
     {
-        $this->entityManager->persist(ArticleSummary::forEntry(
+        $this->entityManager->persist(ArticleSummary::forTarget(
             $user,
-            $entry,
+            SummaryTarget::forEntry($entry, SummarySource::Reader),
             'A summary.',
-            SummarySource::Reader,
             'model-x',
             new \DateTimeImmutable(self::WRITTEN_AT),
         ));

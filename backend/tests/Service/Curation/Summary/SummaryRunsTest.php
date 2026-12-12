@@ -11,13 +11,13 @@ use App\Entity\LinkCardContent;
 use App\Entity\RecommendationRunLog;
 use App\Entity\StoryAiRun;
 use App\Entity\SummaryRun;
+use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Enum\StoryAiTask;
 use App\Enum\SummarySource;
 use App\Repository\RecommendationRunLogRepository;
 use App\Repository\SummaryRunRepository;
 use App\Service\Curation\Recommendation\Run\Support\RunLogRetention;
-use App\Service\Curation\Summary\Model\SummaryTargetModel;
 use App\Service\Curation\Summary\SummaryRuns;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\DbTestCase;
@@ -55,7 +55,7 @@ final class SummaryRunsTest extends DbTestCase
 
         $openedIds = [];
         for ($index = 0; $index < RunLogRetention::RUNS + 5; $index++) {
-            $run = $this->open(SummaryTargetModel::forEntry($entry, SummarySource::Reader));
+            $run = $this->open(SummaryTarget::forEntry($entry, SummarySource::Reader));
             $this->persistLogRow($run);
             $openedIds[] = $run->requireId();
         }
@@ -79,7 +79,7 @@ final class SummaryRunsTest extends DbTestCase
     {
         $entry = $this->persistedEntry();
 
-        $run = $this->open(SummaryTargetModel::forEntry($entry, SummarySource::Original));
+        $run = $this->open(SummaryTarget::forEntry($entry, SummarySource::Original));
 
         $stamp = $this->entityManager->createQueryBuilder()
             ->select('run.providerUsage.providerHost AS providerHost', 'run.providerUsage.model AS model')
@@ -100,7 +100,7 @@ final class SummaryRunsTest extends DbTestCase
             new LinkCardContent('https://example.com/summarised-run', 'Title', null, null, 'example.com'),
         );
 
-        $run = $this->open(SummaryTargetModel::forLink($link));
+        $run = $this->open(SummaryTarget::forLink($link));
 
         self::assertSame($link, $run->getSharedLink());
         self::assertNull($run->getEntry());
@@ -109,7 +109,7 @@ final class SummaryRunsTest extends DbTestCase
     public function testDeletingTheSummarisedEntryKeepsTheRunWithoutIt(): void
     {
         $entry = $this->persistedEntry();
-        $run = $this->open(SummaryTargetModel::forEntry($entry, SummarySource::Reader));
+        $run = $this->open(SummaryTarget::forEntry($entry, SummarySource::Reader));
 
         $this->entityManager->getConnection()
             ->executeStatement('DELETE FROM entry WHERE id = ?', [$entry->requireId()]);
@@ -129,7 +129,7 @@ final class SummaryRunsTest extends DbTestCase
             $this->entityManager,
             new LinkCardContent('https://example.com/deleted-link-run', 'Title', null, null, 'example.com'),
         );
-        $run = $this->open(SummaryTargetModel::forLink($link));
+        $run = $this->open(SummaryTarget::forLink($link));
 
         $this->entityManager->getConnection()
             ->executeStatement('DELETE FROM shared_link WHERE id = ?', [$link->requireId()]);
@@ -212,7 +212,7 @@ final class SummaryRunsTest extends DbTestCase
         return (int) $count;
     }
 
-    private function open(SummaryTargetModel $target): SummaryRun
+    private function open(SummaryTarget $target): SummaryRun
     {
         return $this->runs()->open($this->owner, $target, $this->connection);
     }

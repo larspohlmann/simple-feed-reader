@@ -9,6 +9,7 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\SummarySettings;
+use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Enum\SummarySource;
 use App\Tests\Support\ApiTestCase;
@@ -99,11 +100,10 @@ final class EntryDetailControllerTest extends ApiTestCase
 
     private function saveSummary(User $user, Entry $entry): void
     {
-        $this->entityManager()->persist(ArticleSummary::forEntry(
+        $this->entityManager()->persist(ArticleSummary::forTarget(
             $user,
-            $entry,
+            SummaryTarget::forEntry($entry, SummarySource::Reader),
             'Saved text.',
-            SummarySource::Reader,
             'model-x',
             new \DateTimeImmutable('2026-12-12 10:00:00'),
         ));

@@ -7,6 +7,7 @@ namespace App\Tests\Controller\Api;
 use App\Entity\ArticleSummary;
 use App\Entity\LinkCardContent;
 use App\Entity\SharedLink;
+use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Enum\FeedLanguage;
 use App\Service\Content\Reader\Model\ExtractionFailure;
@@ -126,9 +127,9 @@ final class SignedUrlReaderControllerTest extends ApiTestCase
 
     private function saveLinkSummary(User $user, SharedLink $link, string $text): void
     {
-        $this->entityManager()->persist(ArticleSummary::forLink(
+        $this->entityManager()->persist(ArticleSummary::forTarget(
             $user,
-            $link,
+            SummaryTarget::forLink($link),
             $text,
             'model-x',
             new \DateTimeImmutable('2026-12-12 10:00:00'),

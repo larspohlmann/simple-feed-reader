@@ -12,7 +12,6 @@ use App\Repository\ArticleSummaryRepository;
 use App\Repository\SharedLinkRepository;
 use App\Service\Curation\Summary\Exception\SummaryLinkNotFoundException;
 use App\Service\Curation\Summary\Model\SummaryRequestModel;
-use App\Service\Curation\Summary\Model\SummaryTargetModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Url\UrlNormalizer;
 use Doctrine\ORM\EntityManagerInterface;
@@ -51,9 +50,9 @@ final readonly class SavedSummaries
     public function save(SummaryRequestModel $request, string $text, ?string $model): ArticleSummary
     {
         $now = $this->clock->now();
-        $summary = $this->findForTarget($request->user, $request->target);
+        $summary = $this->summaries->findForTarget($request->user, $request->target);
         if (null === $summary) {
-            $summary = self::buildSummary($request, $text, $model, $now);
+            $summary = ArticleSummary::forTarget($request->user, $request->target, $text, $model, $now);
             $this->entityManager->persist($summary);
         } else {
             $summary->rewrite($text, $request->target->source, $model, $now);
@@ -68,31 +67,5 @@ final readonly class SavedSummaries
         $urlHash = $this->urlNormalizer->hash($url);
 
         return $urlHash === null ? null : ($this->sharedLinks->byUrlHashes([$urlHash])[$urlHash] ?? null);
-    }
-
-    private function findForTarget(User $user, SummaryTargetModel $target): ?ArticleSummary
-    {
-        if (null !== $target->entry) {
-            return $this->summaries->findForEntry($user, $target->entry);
-        }
-
-        return null === $target->sharedLink ? null : $this->summaries->findForLink($user, $target->sharedLink);
-    }
-
-    private static function buildSummary(
-        SummaryRequestModel $request,
-        string $text,
-        ?string $model,
-        \DateTimeImmutable $now,
-    ): ArticleSummary {
-        $target = $request->target;
-        if (null !== $target->entry && null !== $target->source) {
-            return ArticleSummary::forEntry($request->user, $target->entry, $text, $target->source, $model, $now);
-        }
-        if (null !== $target->sharedLink) {
-            return ArticleSummary::forLink($request->user, $target->sharedLink, $text, $model, $now);
-        }
-
-        throw new \LogicException('A summary target names an entry with its source, or a link.');
     }
 }

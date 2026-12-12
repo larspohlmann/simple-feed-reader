@@ -10,6 +10,7 @@ use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\LinkCardContent;
 use App\Entity\SummarySettings;
+use App\Entity\SummaryTarget;
 use App\Entity\User;
 use App\Enum\FeedLanguage;
 use App\Enum\SummarySource;
@@ -19,7 +20,6 @@ use App\Service\Curation\Summary\Exception\SummariesUnavailableException;
 use App\Service\Curation\Summary\Exception\SummaryInProgressException;
 use App\Service\Curation\Summary\Exception\SummarySourceTooShortException;
 use App\Service\Curation\Summary\Model\SummaryRequestModel;
-use App\Service\Curation\Summary\Model\SummaryTargetModel;
 use App\Service\Curation\Summary\SummaryTextListener\SummaryTextListenerInterface;
 use App\Service\Curation\Summary\SummaryWriter;
 use App\Tests\DbTestCase;
@@ -90,7 +90,7 @@ final class SummaryWriterTest extends DbTestCase
         );
         $request = new SummaryRequestModel(
             $this->owner,
-            SummaryTargetModel::forLink($link),
+            SummaryTarget::forLink($link),
             'Title',
             self::words(200),
             null,
@@ -106,22 +106,18 @@ final class SummaryWriterTest extends DbTestCase
         self::assertSame(1, $this->summaryRowCount());
     }
 
-    public function testAReadersEntrySummaryAndLinkSummaryAreKeptApart(): void
+    public function testAReadersSummariesOfAnEntryAndOfTwoLinksAreKeptApart(): void
     {
-        $link = SharedLinks::of(
-            $this->entityManager,
-            new LinkCardContent('https://example.com/kept-apart', 'Title', null, null, 'example.com'),
-        );
         $this->chat()->queueContent('Entry summary.');
-        $this->chat()->queueContent('Link summary.');
+        $this->chat()->queueContent('First link summary.');
+        $this->chat()->queueContent('Second link summary.');
 
         $this->write(self::words(200));
-        $this->writer()->begin(
-            new SummaryRequestModel($this->owner, SummaryTargetModel::forLink($link), 'Title', self::words(200), null),
-        )($this->ignoringListener());
+        $this->writeLink('https://example.com/kept-apart-first');
+        $this->writeLink('https://example.com/kept-apart-second');
         $this->entityManager->clear();
 
-        self::assertSame(2, $this->summaryRowCount());
+        self::assertSame(3, $this->summaryRowCount());
     }
 
     public function testALeadingThinkingBlockIsLeftOutOfTheSummary(): void
@@ -302,11 +298,19 @@ final class SummaryWriterTest extends DbTestCase
         return $this->writer()->begin($this->request($sourceText))($this->ignoringListener());
     }
 
+    private function writeLink(string $url): void
+    {
+        $link = SharedLinks::of($this->entityManager, new LinkCardContent($url, 'Title', null, null, 'example.com'));
+        $this->writer()->begin(
+            new SummaryRequestModel($this->owner, SummaryTarget::forLink($link), 'Title', self::words(200), null),
+        )($this->ignoringListener());
+    }
+
     private function request(string $sourceText): SummaryRequestModel
     {
         return new SummaryRequestModel(
             $this->owner,
-            SummaryTargetModel::forEntry($this->entry, SummarySource::Reader),
+            SummaryTarget::forEntry($this->entry, SummarySource::Reader),
             'Title',
             $sourceText,
             FeedLanguage::English,

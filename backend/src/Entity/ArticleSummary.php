@@ -65,25 +65,14 @@ final class ArticleSummary
         $this->createdAt = $createdAt;
     }
 
-    public static function forEntry(
+    public static function forTarget(
         User $user,
-        Entry $entry,
-        string $text,
-        SummarySource $source,
-        ?string $model,
-        \DateTimeImmutable $createdAt,
-    ): self {
-        return new self($user, $entry, null, $text, $source, $model, $createdAt);
-    }
-
-    public static function forLink(
-        User $user,
-        SharedLink $link,
+        SummaryTarget $target,
         string $text,
         ?string $model,
         \DateTimeImmutable $createdAt,
     ): self {
-        return new self($user, null, $link, $text, null, $model, $createdAt);
+        return new self($user, $target->entry, $target->sharedLink, $text, $target->source, $model, $createdAt);
     }
 
     public function rewrite(string $text, ?SummarySource $source, ?string $model, \DateTimeImmutable $at): void
