@@ -12,6 +12,8 @@ import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Problem } from '../../../core/problem';
 import { ConnectivityService } from '../../../offline/connectivity.service';
+import { OfflineLibrary } from '../../../offline/library/offline-library.service';
+import { OfflineSettings } from '../../../offline/offline-settings.service';
 import { selectionQueryParams } from '../../query/selection-params';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { PaneBarComponent } from '../../../shared/pane-bar/pane-bar.component';
@@ -41,12 +43,25 @@ export class ListFrameComponent {
     return problem?.status === 0 && this.connectivity.offline() ? null : problem;
   });
 
+  private readonly library = inject(OfflineLibrary);
+  private readonly settings = inject(OfflineSettings);
+
+  /** In off mode the switch is offered only when the device holds a past sync to read (#2880). */
+  protected readonly offersOfflineSwitch = computed(() => {
+    const mode = this.connectivity.mode();
+    return mode === 'automatic' || (mode === 'off' && this.library.stats().items > 0);
+  });
+
   private readonly router = inject(Router);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
 
   /** Kept is the one list stored on the device, so it is where offline reading starts. */
   protected switchToOffline(): void {
-    this.connectivity.goOffline();
+    if (this.connectivity.mode() === 'off') {
+      this.settings.setMode('on');
+    } else {
+      this.connectivity.goOffline();
+    }
     void this.router.navigate(['/'], {
       queryParams: selectionQueryParams({ view: 'kept' }),
       queryParamsHandling: 'merge',
