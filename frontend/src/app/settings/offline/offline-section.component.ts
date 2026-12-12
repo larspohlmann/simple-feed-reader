@@ -78,13 +78,8 @@ export class OfflineSectionComponent {
   readonly tailscaleGuide = TAILSCALE_HTTPS_GUIDE;
   readonly insecure = !window.isSecureContext;
 
-  /** Only On greys settings out: Off keeps every one changeable, ready for Automatic. */
-  readonly unusedInMode = computed(() => this.settings.mode() === 'on');
-  readonly unusedNoteId = 'offline-unused';
-  readonly unusedNote = computed(() => (this.unusedInMode() ? this.unusedNoteId : null));
-  readonly disabledImageCaps = computed(() => (this.unusedInMode() ? this.imageCaps : []));
-  readonly disabledOfflineAfters = computed(() => (this.unusedInMode() ? this.offlineAfters : []));
-  readonly syncBlocked = computed(() => this.sync.running() || this.unusedInMode());
+  /** Every setting stays changeable in every mode, ready for the next; only On never syncs. */
+  readonly syncBlocked = computed(() => this.sync.running() || this.settings.mode() === 'on');
 
   readonly lastSync = computed(() => {
     const time = this.sync.lastSyncAt();

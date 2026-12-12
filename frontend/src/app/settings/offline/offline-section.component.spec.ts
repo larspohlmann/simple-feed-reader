@@ -186,21 +186,22 @@ describe('OfflineSectionComponent', () => {
     expect(requestPass).not.toHaveBeenCalled();
   });
 
-  it('greys the storing controls, offline-after and Sync now out in on', () => {
+  it('enables every setting in on, and only Sync now is unavailable', () => {
     mode.set('on');
     const element = mount().nativeElement as HTMLElement;
-    expect(imagesToggle(element).disabled).toBe(true);
-    expect(imagesToggle(element).getAttribute('aria-describedby')).toBe('offline-unused');
-    expect(option(element, 'cap-choice', '100').disabled).toBe(true);
-    expect(option(element, 'after-choice', '15 s').disabled).toBe(true);
-    expect(
-      element.querySelector('.cap-choice [role="group"]')?.getAttribute('aria-describedby'),
-    ).toBe('offline-unused');
-    expect(
-      element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
-    ).toBe('offline-unused');
+    expect(imagesToggle(element).disabled).toBe(false);
+    expect(option(element, 'cap-choice', '100').disabled).toBe(false);
+    expect(option(element, 'after-choice', '15 s').disabled).toBe(false);
     expect(syncNow(element).disabled).toBe(true);
-    expect(syncNow(element).getAttribute('aria-describedby')).toBe('offline-unused');
+  });
+
+  it('greys no setting out in any mode, so it carries no unused note', () => {
+    for (const each of ['automatic', 'on', 'off'] as const) {
+      mode.set(each);
+      const element = mount().nativeElement as HTMLElement;
+      expect(element.querySelector('.unused')).toBeNull();
+      expect(element.querySelector('[aria-describedby="offline-unused"]')).toBeNull();
+    }
   });
 
   it('shows the new off explanation', () => {
@@ -208,16 +209,6 @@ describe('OfflineSectionComponent', () => {
     expect(element.textContent).toContain(
       'The app never switches to offline mode and syncs only when you tap Sync now. What is already saved stays until you delete it.',
     );
-  });
-
-  it('says once, under the mode, why greyed-out settings are unused', () => {
-    mode.set('on');
-    const element = mount().nativeElement as HTMLElement;
-    const note = element.querySelector('#offline-unused');
-    expect(note?.textContent?.trim()).toBe("Greyed-out settings aren't used in this mode.");
-    expect(note?.previousElementSibling?.querySelector('.mode-choice')).not.toBeNull();
-    const mentions = (element.textContent ?? '').split("aren't used in this mode").length - 1;
-    expect(mentions).toBe(1);
   });
 
   it('sets the threshold in off', () => {
@@ -597,11 +588,11 @@ describe('OfflineSectionComponent', () => {
       expect(offlineSettings.setCompressImages).toHaveBeenLastCalledWith(true);
     });
 
-    it('greys the toggle out in On mode', () => {
+    it('switches compression in On mode too', () => {
       mode.set('on');
       const element = mount().nativeElement as HTMLElement;
-      expect(compressToggle(element).disabled).toBe(true);
-      expect(compressToggle(element).getAttribute('aria-describedby')).toBe('offline-unused');
+      compressToggle(element).click();
+      expect(offlineSettings.setCompressImages).toHaveBeenLastCalledWith(false);
     });
 
     it('sits right after the images row', () => {

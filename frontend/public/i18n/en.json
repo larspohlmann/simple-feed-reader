@@ -279,7 +279,6 @@
         "60": "1 min",
         "300": "5 min"
       },
-      "unusedInMode": "Greyed-out settings aren't used in this mode.",
       "lastSync": "Last sync: {{when}}",
       "neverSynced": "Not synced yet",
       "quota": "The browser allows this site up to {{quota}}.",
