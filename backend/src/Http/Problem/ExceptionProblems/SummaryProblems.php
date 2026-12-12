@@ -9,6 +9,7 @@ use App\Service\Curation\Summary\Exception\EmptySummaryException;
 use App\Service\Curation\Summary\Exception\SummariesUnavailableException;
 use App\Service\Curation\Summary\Exception\SummaryConnectionRejectedException;
 use App\Service\Curation\Summary\Exception\SummaryInProgressException;
+use App\Service\Curation\Summary\Exception\SummaryLinkNotFoundException;
 use App\Service\Curation\Summary\Exception\SummarySourceTooShortException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,6 +32,11 @@ final readonly class SummaryProblems implements ExceptionProblemsInterface
                 'summary_in_progress',
                 'This summary is already being written',
                 Response::HTTP_CONFLICT,
+            ),
+            SummaryLinkNotFoundException::class => new MessageProblem(
+                'summary_link_not_found',
+                'No link card for this address',
+                Response::HTTP_NOT_FOUND,
             ),
             SummarySourceTooShortException::class => new MessageProblem(
                 'summary_source_too_short',

@@ -21,6 +21,7 @@ use App\Service\Curation\Summary\Pass\SummaryStreamObserver;
 use App\Service\Curation\Summary\SummaryTextListener\SummaryTextListenerInterface;
 use App\Service\Curation\Summary\Support\SummaryLength;
 use App\Service\Curation\Summary\Support\SummaryText;
+use App\Service\Foundation\Process\ShutdownHooks\ShutdownHooksInterface;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\LockInterface;
 
@@ -37,6 +38,7 @@ final readonly class SummaryWriter
         private CompletionCallRecorder $callRecorder,
         private RecommendationProviderCall $providerCall,
         private SavedSummaries $savedSummaries,
+        private ShutdownHooksInterface $shutdownHooks,
     ) {
     }
 
@@ -48,24 +50,32 @@ final readonly class SummaryWriter
     }
 
     /**
+     * Refuses up front what can be refused before any text is written, then hands back the write itself, which holds
+     * the summary's lock until it ends.
+     *
+     * @return \Closure(SummaryTextListenerInterface): ArticleSummary
+     *
      * @throws SummariesUnavailableException
      * @throws SummarySourceTooShortException
      * @throws SummaryInProgressException while another generation of the same summary runs
-     * @throws EmptySummaryException when the model answers with nothing
+     *
+     * The write throws EmptySummaryException when the model answers with nothing.
      */
-    public function write(SummaryRequestModel $request, SummaryTextListenerInterface $listener): ArticleSummary
+    public function begin(SummaryRequestModel $request): \Closure
     {
         $connection = $this->requireConnection($request->user);
         self::requireLongEnoughSource($request);
         $lock = $this->acquireLock($request);
 
-        try {
-            $text = $this->complete($connection, $request, $listener);
+        return function (SummaryTextListenerInterface $listener) use ($lock, $connection, $request): ArticleSummary {
+            try {
+                $text = $this->complete($connection, $request, $listener);
 
-            return $this->savedSummaries->save($request, $text, $connection->getModel());
-        } finally {
-            $lock->release();
-        }
+                return $this->savedSummaries->save($request, $text, $connection->getModel());
+            } finally {
+                $lock->release();
+            }
+        };
     }
 
     private static function requireLongEnoughSource(SummaryRequestModel $request): void
@@ -86,6 +96,14 @@ final readonly class SummaryWriter
         if (!$lock->acquire()) {
             throw new SummaryInProgressException('This summary is already being written.');
         }
+        // A hard request kill (Strato's 240 s cap) never reaches the write's finally; the release is token-scoped.
+        $this->shutdownHooks->registerHook(static function () use ($lock): void {
+            try {
+                $lock->release();
+            } catch (\Throwable) {
+                // A failed release during shutdown must not raise a second fatal; the TTL still bounds the stall.
+            }
+        });
 
         return $lock;
     }

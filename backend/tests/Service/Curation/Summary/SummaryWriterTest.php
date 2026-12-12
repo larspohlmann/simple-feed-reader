@@ -24,6 +24,7 @@ use App\Service\Curation\Summary\SummaryTextListener\SummaryTextListenerInterfac
 use App\Service\Curation\Summary\SummaryWriter;
 use App\Tests\DbTestCase;
 use App\Tests\Support\RecommendationRunFixtures;
+use App\Tests\Support\RecordingShutdownHooks;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\StubChatClient;
@@ -97,8 +98,8 @@ final class SummaryWriterTest extends DbTestCase
         $this->chat()->queueContent('First link summary.');
         $this->chat()->queueContent('Second link summary.');
 
-        $this->writer()->write($request, $this->ignoringListener());
-        $summary = $this->writer()->write($request, $this->ignoringListener());
+        $this->writer()->begin($request)($this->ignoringListener());
+        $summary = $this->writer()->begin($request)($this->ignoringListener());
 
         self::assertSame('Second link summary.', $summary->getText());
         self::assertNull($summary->getSource());
@@ -122,7 +123,7 @@ final class SummaryWriterTest extends DbTestCase
             }
         };
 
-        $this->writer()->write($this->request(self::words(200)), $listener);
+        $this->writer()->begin($this->request(self::words(200)))($listener);
 
         self::assertSame(['One.', 'One. Two.'], $listener->texts);
     }
@@ -144,7 +145,7 @@ final class SummaryWriterTest extends DbTestCase
             }
         };
 
-        $summary = $this->writer()->write($this->request(self::words(200)), $listener);
+        $summary = $this->writer()->begin($this->request(self::words(200)))($listener);
 
         self::assertSame('One. Two.', $summary->getText());
         self::assertSame(1, $listener->calls);
@@ -224,6 +225,32 @@ final class SummaryWriterTest extends DbTestCase
         self::assertSame('Written after all.', $this->write(self::words(200))->getText());
     }
 
+    public function testBeginningHoldsTheLockBeforeAnyTextIsWritten(): void
+    {
+        $pendingWrite = $this->writer()->begin($this->request(self::words(200)));
+
+        try {
+            $this->writer()->begin($this->request(self::words(200)));
+            self::fail('The first begin holds the lock until its write ends.');
+        } catch (SummaryInProgressException) {
+            $this->chat()->queueContent('Written by the first.');
+            self::assertSame('Written by the first.', $pendingWrite($this->ignoringListener())->getText());
+        }
+    }
+
+    public function testAKilledRequestsShutdownHookFreesTheLock(): void
+    {
+        $shutdownHooks = self::getContainer()->get(RecordingShutdownHooks::class);
+        self::assertInstanceOf(RecordingShutdownHooks::class, $shutdownHooks);
+        $shutdownHooks->hooks = [];
+        $abandonedWrite = $this->writer()->begin($this->request(self::words(200)));
+
+        $shutdownHooks->runHooks();
+
+        $this->chat()->queueContent('Written after the kill.');
+        self::assertSame('Written after the kill.', $this->write(self::words(200))->getText());
+    }
+
     public function testRequiringAConnectionAnswersTheWritingOne(): void
     {
         self::assertSame($this->connection, $this->writer()->requireConnection($this->owner));
@@ -231,7 +258,7 @@ final class SummaryWriterTest extends DbTestCase
 
     private function write(string $sourceText): ArticleSummary
     {
-        return $this->writer()->write($this->request($sourceText), $this->ignoringListener());
+        return $this->writer()->begin($this->request($sourceText))($this->ignoringListener());
     }
 
     private function request(string $sourceText): SummaryRequestModel

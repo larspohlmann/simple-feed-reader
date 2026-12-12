@@ -214,6 +214,13 @@ framework:
             interval: '5 minutes'
             cache_pool: 'cache.rate_limiter'
 
+        # Per user: each summary is one paid provider call on the account's own connection.
+        summary:
+            policy: 'sliding_window'
+            limit: 30
+            interval: '1 hour'
+            cache_pool: cache.rate_limiter
+
         # Per user: each accepted "send a test digest" hands one mail to the relay.
         digest_test:
             policy: 'sliding_window'
