@@ -10,7 +10,7 @@
 
   <ng-content select="[frameLead]" />
 
-  @if (problem(); as problem) {
+  @if (shownProblem(); as problem) {
     <app-error-banner
       class="list-error text-scaled"
       [message]="
@@ -19,7 +19,7 @@
           : ('reader.errorServer' | transloco: { status: problem.status })
       "
       [secondaryActionLabel]="
-        problem.status === 0 && !connectivity.offline() && connectivity.mode() === 'automatic'
+        problem.status === 0 && connectivity.mode() === 'automatic'
           ? ('reader.switchToOffline' | transloco)
           : null
       "

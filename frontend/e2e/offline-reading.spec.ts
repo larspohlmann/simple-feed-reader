@@ -217,6 +217,22 @@ test('the failure banner keeps its message readable on a phone', async ({ page }
   expect(textBox!.width).toBeGreaterThan(bannerBox!.width / 2);
 });
 
+test('switching to offline mode from the failure banner leaves no banner behind', async ({
+  page,
+}) => {
+  await stubReader(page);
+  await page.route(
+    (url) => url.pathname === '/api/entries',
+    (route) => route.abort('internetdisconnected'),
+  );
+  await page.goto('/?view=all');
+  const banner = page.locator('app-error-banner');
+  await banner.getByRole('button', { name: 'Switch to offline mode' }).click();
+
+  await expect(pill(page)).toBeVisible();
+  await expect(banner).toHaveCount(0);
+});
+
 test('starts offline on Kept with the stored items', async ({ page }) => {
   const connection = await stubReader(page);
   await page.goto('/?view=kept');

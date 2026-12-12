@@ -125,9 +125,9 @@ describe('ListFrameComponent', () => {
       expect(switchButton(element)).toBeNull();
     });
 
-    it('greys out Retry once offline', () => {
+    it('greys out Retry of a server problem once offline', () => {
       const { fixture, element, host } = mount();
-      host.problem.set(problemWith(0));
+      host.problem.set(problemWith(502));
       fixture.detectChanges();
       const retry = element.querySelector<HTMLButtonElement>('app-error-banner .action')!;
       expect(retry.disabled).toBe(false);
@@ -146,14 +146,19 @@ describe('ListFrameComponent', () => {
       expect(switchButton(element)).toBeNull();
     });
 
-    it('drops the switch once offline', () => {
+    it('drops the connection banner once offline, the badge says it, and shows it back online', () => {
       const { fixture, element, host } = mount();
       host.problem.set(problemWith(0));
       fixture.detectChanges();
+      switchButton(element)!.click();
       connectivity.offline.set(true);
       fixture.detectChanges();
 
-      expect(switchButton(element)).toBeNull();
+      expect(element.querySelector('app-error-banner')).toBeNull();
+
+      connectivity.offline.set(false);
+      fixture.detectChanges();
+      expect(element.querySelector('app-error-banner .action')?.textContent?.trim()).toBe('Retry');
     });
   });
 
