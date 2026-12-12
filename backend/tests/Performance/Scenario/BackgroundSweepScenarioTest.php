@@ -25,7 +25,6 @@ use App\Service\Curation\YourStream\InterestArticles;
 use App\Service\Curation\YourStream\YourStreamBackground;
 use App\Service\Curation\YourStream\YourStreamSweep;
 use App\Service\Curation\YourStream\YourStreamWordBuilder\YourStreamWordBuilder;
-use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
@@ -55,7 +54,7 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
     {
         $task = $this->service(StoryTitleTask::class);
         $user = $this->mainUser();
-        $now = $this->service(NaiveUtcClock::class)->now();
+        $now = $this->now();
         $due = $this->service(TrendingStoryRepository::class)->findStoriesDueForTitle(
             $user->requireId(),
             new StoryTitleCutoffsModel($now->modify('-1 hour'), $now->modify('-6 hours')),
@@ -82,7 +81,7 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
     {
         $candidates = $this->service(RecommendationCandidateRepository::class);
         $userId = $this->mainUser()->requireId();
-        $since = $this->service(NaiveUtcClock::class)->now()
+        $since = $this->now()
             ->modify('-' . RecommendationSettings::DEFAULT_LOOKBACK_DAYS . ' days');
         $poolSize = RecommendationSettings::DEFAULT_CANDIDATE_POOL_SIZE;
 
@@ -102,7 +101,7 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
         if ([] === $chunk) {
             self::fail('The dataset holds no unread entry to sweep.');
         }
-        $publishedSince = $this->service(NaiveUtcClock::class)->now()
+        $publishedSince = $this->now()
             ->modify('-' . YourStreamSweep::PUBLISHED_WINDOW_HOURS . ' hours');
 
         $this->assertScenario(
@@ -120,7 +119,7 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
     {
         $ceiling = $this->service(SettledCeiling::class);
         $sweep = $this->service(SavedSearchMembershipsTickSweep::class);
-        $deadline = $this->service(NaiveUtcClock::class)->now()->modify('+' . self::SWEEP_WINDOW_SECONDS . ' seconds');
+        $deadline = $this->now()->modify('+' . self::SWEEP_WINDOW_SECONDS . ' seconds');
 
         $this->assertScenario(ScenarioKind::Background, static function () use ($ceiling, $sweep, $deadline): void {
             $ceiling->readSettledCeiling();

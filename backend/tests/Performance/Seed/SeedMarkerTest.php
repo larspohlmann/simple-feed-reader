@@ -77,6 +77,27 @@ final class SeedMarkerTest extends DbTestCase
         self::assertSame(3, SeedMarker::readSeededEntries($this->connection));
     }
 
+    public function testTheMarkerRemembersTheSeedDateAsUtcMidnight(): void
+    {
+        $evening = new \DateTimeImmutable('2026-12-06 17:45:00', new \DateTimeZone('UTC'));
+        SeedMarker::record($this->connection, self::HASH, $evening);
+
+        self::assertSame(
+            '2026-12-06T00:00:00+00:00',
+            SeedMarker::readSeededOn($this->connection)->format(\DATE_ATOM),
+        );
+    }
+
+    public function testAMissingMarkerHasNoSeedDate(): void
+    {
+        SeedMarker::record($this->connection, self::HASH, $this->today);
+        $this->connection->executeStatement('DELETE FROM perf_seed_marker');
+
+        $this->expectException(\RuntimeException::class);
+
+        SeedMarker::readSeededOn($this->connection);
+    }
+
     private function insertEntriesWithStates(): void
     {
         $inserter = new BulkInserter($this->connection);

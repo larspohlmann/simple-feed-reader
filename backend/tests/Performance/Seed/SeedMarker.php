@@ -59,6 +59,17 @@ final readonly class SeedMarker
         return self::readCount($connection, 'entry_rows');
     }
 
+    /** The instant every seeded age counts back from: midnight UTC of the seed day. */
+    public static function readSeededOn(Connection $connection): \DateTimeImmutable
+    {
+        $seededOn = self::findMarker($connection)['seeded_on'] ?? null;
+        if ($seededOn === null) {
+            throw new \RuntimeException('The perf dataset carries no seed marker; reseed it.');
+        }
+
+        return new \DateTimeImmutable($seededOn, new \DateTimeZone('UTC'));
+    }
+
     /** @return array{source_hash: string, seeded_on: string}|null */
     private static function findMarker(Connection $connection): ?array
     {
