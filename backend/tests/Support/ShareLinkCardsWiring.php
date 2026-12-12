@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Service\Content\LinkCard\EntryCardWriter;
+use App\Service\Content\LinkCard\FederatedLinkSource\FederatedLinkSourceInterface;
 use App\Service\Content\LinkCard\PageCardReader\PageCardReader;
 use App\Service\Content\LinkCard\PageCardReader\PageCardReaderInterface;
 use App\Service\Content\LinkCard\PostedUrlCheck;
@@ -58,9 +59,16 @@ final class ShareLinkCardsWiring
         LoggerInterface $logger = new NullLogger(),
         SearchIndexWriterInterface $indexWriter = new RecordingSearchIndexWriter(),
         QuotedPostSourceInterface $quotedPosts = new StubQuotedPostSource(),
+        FederatedLinkSourceInterface $federatedLinks = new StubFederatedLinkSource(),
     ): ShareLinkCards {
         return new ShareLinkCards(
-            new ShareTargetReader($reader, $quotedPosts, new PostedUrlCheck($reader, $logger), $logger),
+            new ShareTargetReader(
+                $reader,
+                $quotedPosts,
+                new PostedUrlCheck($reader, $logger),
+                $federatedLinks,
+                $logger,
+            ),
             self::cardWriter($entityManager),
             PostEnrichers::enrichments($entityManager),
             PostEnrichers::linkCards($entityManager),

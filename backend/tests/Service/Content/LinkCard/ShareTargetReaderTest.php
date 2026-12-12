@@ -11,6 +11,7 @@ use App\Service\Content\LinkCard\PostedUrlCheck;
 use App\Service\Content\LinkCard\ShareTargetReader;
 use App\Service\Social\Share\Model\ShareFetchPlanModel;
 use App\Tests\Support\RecordingLogger;
+use App\Tests\Support\StubFederatedLinkSource;
 use App\Tests\Support\StubPageCardReader;
 use App\Tests\Support\StubQuotedPostSource;
 use PHPUnit\Framework\TestCase;
@@ -19,6 +20,8 @@ final class ShareTargetReaderTest extends TestCase
 {
     private const string QUOTED = 'https://m.example/@b/9';
     private const string PAGE = 'https://news.example/a';
+    private const string OBJECT = 'https://lemmy.example/post/1';
+    private const string LINKED = 'https://github.com/a/b';
 
     private StubPageCardReader $pages;
 
@@ -88,6 +91,7 @@ final class ShareTargetReaderTest extends TestCase
             $this->pages,
             new StubQuotedPostSource(),
             new PostedUrlCheck($this->pages, $logger),
+            new StubFederatedLinkSource(),
             $logger,
         );
 
@@ -129,14 +133,58 @@ final class ShareTargetReaderTest extends TestCase
         self::assertSame([], $source->asked);
     }
 
-    private function reader(StubQuotedPostSource $source): ShareTargetReader
-    {
+    private function reader(
+        StubQuotedPostSource $source,
+        StubFederatedLinkSource $federatedLinks = new StubFederatedLinkSource(),
+    ): ShareTargetReader {
         return new ShareTargetReader(
             $this->pages,
             $source,
             new PostedUrlCheck($this->pages, new RecordingLogger()),
+            $federatedLinks,
             new RecordingLogger(),
         );
+    }
+
+    public function testASelfLinkIsCardedByThePageItsObjectLinksTo(): void
+    {
+        $cards = $this->reader(
+            new StubQuotedPostSource(),
+            new StubFederatedLinkSource([self::OBJECT => self::LINKED]),
+        )->findEntryCards(
+            self::entry('<p>Look</p>'),
+            [],
+            new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT]),
+        );
+
+        self::assertSame([self::LINKED], $this->pages->readUrls());
+        self::assertCount(1, $cards->pageCards);
+        self::assertSame(self::LINKED, $cards->pageCards[0]->card?->url);
+    }
+
+    public function testASelfLinkWhoseObjectNamesNoLinkIsReadAsAPage(): void
+    {
+        $this->reader(new StubQuotedPostSource())->findEntryCards(
+            self::entry('<p>Look</p>'),
+            [],
+            new ShareFetchPlanModel([self::OBJECT], [], [], [self::OBJECT]),
+        );
+
+        self::assertSame([self::OBJECT], $this->pages->readUrls());
+    }
+
+    public function testAnOrdinaryLinkNeverAsksForAnObject(): void
+    {
+        $federatedLinks = new StubFederatedLinkSource([self::PAGE => self::LINKED]);
+
+        $this->reader(new StubQuotedPostSource(), $federatedLinks)->findEntryCards(
+            self::entry('<p>Look</p>'),
+            [],
+            new ShareFetchPlanModel([self::PAGE]),
+        );
+
+        self::assertSame([], $federatedLinks->askedUrls());
+        self::assertSame([self::PAGE], $this->pages->readUrls());
     }
 
     private static function bodyQuoting(string $target): string

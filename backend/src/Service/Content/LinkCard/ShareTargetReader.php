@@ -7,6 +7,7 @@ namespace App\Service\Content\LinkCard;
 use App\Entity\Entry;
 use App\Entity\LinkCardContent;
 use App\Service\Content\LinkCard\Exception\QuotedPostUnavailableException;
+use App\Service\Content\LinkCard\FederatedLinkSource\FederatedLinkSourceInterface;
 use App\Service\Content\LinkCard\Model\EntryCardsModel;
 use App\Service\Content\LinkCard\Model\PageCardModel;
 use App\Service\Content\LinkCard\Model\QuotedTargetModel;
@@ -24,6 +25,7 @@ final readonly class ShareTargetReader
         private PageCardReaderInterface $pageCards,
         private QuotedPostSourceInterface $quotedPosts,
         private PostedUrlCheck $postedUrls,
+        private FederatedLinkSourceInterface $federatedLinks,
         private LoggerInterface $logger,
     ) {
     }
@@ -84,8 +86,19 @@ final readonly class ShareTargetReader
             return PageCardModel::known($plan->known[$url]);
         }
 
-        return isset($plan->postedForms[$url])
-            ? $this->postedUrls->resolveCard($url, $plan->postedForms[$url])
-            : $this->pageCards->read($url);
+        if (isset($plan->postedForms[$url])) {
+            return $this->postedUrls->resolveCard($url, $plan->postedForms[$url]);
+        }
+
+        return $this->pageCards->read($this->pickPageUrl($url, $plan));
+    }
+
+    private function pickPageUrl(string $url, ShareFetchPlanModel $plan): string
+    {
+        if (!\in_array($url, $plan->selfLinks, true)) {
+            return $url;
+        }
+
+        return $this->federatedLinks->findLinkedUrl($url) ?? $url;
     }
 }

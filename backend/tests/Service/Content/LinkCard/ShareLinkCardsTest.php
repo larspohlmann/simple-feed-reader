@@ -28,6 +28,7 @@ use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\ShareLinkCardsWiring;
+use App\Tests\Support\StubFederatedLinkSource;
 use App\Tests\Support\StubPageCardReader;
 use App\Tests\Support\StubQuotedPostSource;
 use Doctrine\ORM\Decorator\EntityManagerDecorator;
@@ -214,6 +215,40 @@ final class ShareLinkCardsTest extends DbTestCase
         self::assertSame(0, $completed);
         self::assertSame([], $this->cardTitles($post));
         self::assertSame([$post->requireId()], $this->enrichments()->findPendingEntryIds([$post->requireId()]));
+    }
+
+    public function testAFederatedLinkPostIsCardedAndKeyedByTheLinkedPage(): void
+    {
+        $object = 'https://lemmy.example/post/1';
+        $linked = 'https://github.com/a/b';
+        $shareLinkCards = ShareLinkCardsWiring::reading(
+            $this->pages,
+            $this->entityManager,
+            $this->clock,
+            $this->logger,
+            $this->indexWriter,
+            federatedLinks: new StubFederatedLinkSource([$object => $linked]),
+        );
+        $post = new Entry($this->feed, $object, $object, 'Post', $this->clock->now(), $this->clock->now());
+        $post->recordText($post->getText()->withContentHtml('<p><a href="' . $object . '">' . $object . '</a></p>'));
+        $post->setHeadline(Headline::derived('Post'));
+        $post->getImage()->storePending(null, null, null);
+        $this->entityManager->persist($post);
+        $this->entityManager->persist(
+            new ShareEnrichment($post, ShareEnrichmentKind::LinkCards, $this->clock->now()->modify('-1 minute')),
+        );
+        $this->entityManager->flush();
+
+        $shareLinkCards->complete($this->claimable(), self::fiveFetches());
+
+        self::assertSame(['Card for ' . $linked], $this->cardTitles($post));
+        self::assertSame(
+            $this->entityManager->getConnection()->fetchOne(
+                'SELECT url_hash FROM shared_link WHERE url = ?',
+                [$linked],
+            ),
+            $post->getLocation()->getArticleHash(),
+        );
     }
 
     public function testAKnownPostLinkIsNotRead(): void
