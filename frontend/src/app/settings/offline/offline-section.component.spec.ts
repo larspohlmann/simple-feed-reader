@@ -30,6 +30,7 @@ describe('OfflineSectionComponent', () => {
   const wipe = jest.fn(() => Promise.resolve());
   const ensureOpen = jest.fn(() => Promise.resolve());
   const requestPass = jest.fn();
+  const syncNowCall = jest.fn();
   const shrinkImagesTo = jest.fn(() => Promise.resolve());
   const running = signal(false);
   const lastSyncAt = signal<number | null>(null);
@@ -62,7 +63,7 @@ describe('OfflineSectionComponent', () => {
         { provide: OfflineLibrary, useValue: { stats, wipe, ensureOpen } },
         {
           provide: OfflineSync,
-          useValue: { requestPass, shrinkImagesTo, running, lastSyncAt },
+          useValue: { requestPass, syncNow: syncNowCall, shrinkImagesTo, running, lastSyncAt },
         },
         { provide: SyncProgress, useValue: { view: progressView } },
         { provide: OfflineSettings, useValue: offlineSettings },
@@ -161,40 +162,55 @@ describe('OfflineSectionComponent', () => {
     expect(element.querySelector('#offline-unused')).toBeNull();
   });
 
-  it('disables images, cache size and threshold in off', () => {
+  it('enables Sync now and the storing controls in off, and greys only offline-after out', () => {
     mode.set('off');
+    const element = mount().nativeElement as HTMLElement;
+    expect(imagesToggle(element).disabled).toBe(false);
+    expect(imagesToggle(element).hasAttribute('aria-describedby')).toBe(false);
+    expect(option(element, 'cap-choice', '100').disabled).toBe(false);
+    expect(option(element, 'cap-choice', '300').disabled).toBe(false);
+    expect(option(element, 'after-choice', '5 min').disabled).toBe(true);
+    expect(
+      element.querySelector('.cap-choice [role="group"]')?.getAttribute('aria-describedby'),
+    ).toBeNull();
+    expect(
+      element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
+    ).toBe('offline-unused');
+    expect(syncNow(element).disabled).toBe(false);
+    expect(syncNow(element).hasAttribute('aria-describedby')).toBe(false);
+    expect(element.querySelector<HTMLButtonElement>('.delete button')!.disabled).toBe(false);
+  });
+
+  it('clicking Sync now in off syncs by hand', () => {
+    mode.set('off');
+    const element = mount().nativeElement as HTMLElement;
+    syncNow(element).click();
+    expect(syncNowCall).toHaveBeenCalledTimes(1);
+    expect(requestPass).not.toHaveBeenCalled();
+  });
+
+  it('greys the storing controls, offline-after and Sync now out in on', () => {
+    mode.set('on');
     const element = mount().nativeElement as HTMLElement;
     expect(imagesToggle(element).disabled).toBe(true);
     expect(imagesToggle(element).getAttribute('aria-describedby')).toBe('offline-unused');
     expect(option(element, 'cap-choice', '100').disabled).toBe(true);
-    expect(option(element, 'cap-choice', '300').disabled).toBe(true);
-    expect(option(element, 'after-choice', '5 min').disabled).toBe(true);
-    expect(syncNow(element).disabled).toBe(true);
-    expect(
-      element.querySelector('.cap-choice [role="group"]')?.getAttribute('aria-describedby'),
-    ).toBe('offline-unused');
-    expect(
-      element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
-    ).toBe('offline-unused');
-    expect(syncNow(element).getAttribute('aria-describedby')).toBe('offline-unused');
-    expect(element.querySelector<HTMLButtonElement>('.delete button')!.disabled).toBe(false);
-  });
-
-  it('disables only the threshold and sync now in on', () => {
-    mode.set('on');
-    const element = mount().nativeElement as HTMLElement;
-    expect(imagesToggle(element).disabled).toBe(false);
-    expect(option(element, 'cap-choice', '100').disabled).toBe(false);
     expect(option(element, 'after-choice', '15 s').disabled).toBe(true);
     expect(
-      element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
+      element.querySelector('.cap-choice [role="group"]')?.getAttribute('aria-describedby'),
     ).toBe('offline-unused');
     expect(
-      element.querySelector('.cap-choice [role="group"]')?.getAttribute('aria-describedby'),
-    ).toBeNull();
-    expect(imagesToggle(element).hasAttribute('aria-describedby')).toBe(false);
+      element.querySelector('.after-choice [role="group"]')?.getAttribute('aria-describedby'),
+    ).toBe('offline-unused');
     expect(syncNow(element).disabled).toBe(true);
     expect(syncNow(element).getAttribute('aria-describedby')).toBe('offline-unused');
+  });
+
+  it('shows the new off explanation', () => {
+    const element = mount().nativeElement as HTMLElement;
+    expect(element.textContent).toContain(
+      'The app never switches to offline mode and syncs only when you tap Sync now. What is already saved stays until you delete it.',
+    );
   });
 
   it('says once, under the mode, why greyed-out settings are unused', () => {
@@ -250,11 +266,11 @@ describe('OfflineSectionComponent', () => {
     expect(shrinkImagesTo).not.toHaveBeenCalled();
   });
 
-  it('sync now requests a pass and is disabled while one runs', () => {
+  it('sync now syncs by hand and is disabled while one runs', () => {
     const fixture = mount();
     const element = fixture.nativeElement as HTMLElement;
     syncNow(element).click();
-    expect(requestPass).toHaveBeenCalledTimes(1);
+    expect(syncNowCall).toHaveBeenCalledTimes(1);
 
     running.set(true);
     fixture.detectChanges();
@@ -583,8 +599,8 @@ describe('OfflineSectionComponent', () => {
       expect(offlineSettings.setCompressImages).toHaveBeenLastCalledWith(true);
     });
 
-    it('greys the toggle out in Off mode', () => {
-      mode.set('off');
+    it('greys the toggle out in On mode', () => {
+      mode.set('on');
       const element = mount().nativeElement as HTMLElement;
       expect(compressToggle(element).disabled).toBe(true);
       expect(compressToggle(element).getAttribute('aria-describedby')).toBe('offline-unused');

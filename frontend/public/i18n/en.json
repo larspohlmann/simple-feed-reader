@@ -255,7 +255,7 @@
       "explainLonger": "A longer time rides out dropouts, but you wait longer.",
       "explainSkipWait": "Switch to offline mode skips the wait.",
       "explainOn": "The app stays in offline mode and does not sync until you tap the Offline label to go online or pick another mode.",
-      "explainOff": "The app never switches to offline mode and saves nothing new. What is already saved stays until you delete it.",
+      "explainOff": "The app never switches to offline mode and syncs only when you tap Sync now. What is already saved stays until you delete it.",
       "secureHeading": "Secure connection",
       "explainSecure": "Offline reading needs a secure connection (HTTPS). Over plain http — as with many Tailscale setups — this device can't open the app without a connection.",
       "explainTailscale": "Tailscale can give your tailnet HTTPS:",

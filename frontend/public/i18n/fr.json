@@ -255,7 +255,7 @@
       "explainLonger": "Une durée plus longue absorbe les coupures, mais vous attendez plus longtemps.",
       "explainSkipWait": "« Passer en mode hors ligne » évite l'attente.",
       "explainOn": "L'app reste en mode hors ligne et ne synchronise pas, jusqu'à ce que vous touchiez le libellé Hors ligne pour vous reconnecter ou choisissiez un autre mode.",
-      "explainOff": "L'app ne passe jamais en mode hors ligne et n'enregistre rien de nouveau. Ce qui est déjà enregistré reste jusqu'à ce que vous le supprimiez.",
+      "explainOff": "L'application ne passe jamais en mode hors ligne et ne synchronise que lorsque vous touchez « Synchroniser ». Ce qui est déjà enregistré reste jusqu'à ce que vous le supprimiez.",
       "secureHeading": "Connexion sécurisée",
       "explainSecure": "La lecture hors ligne nécessite une connexion sécurisée (HTTPS). En simple http — comme dans beaucoup d'installations Tailscale — cet appareil ne peut pas ouvrir l'app sans connexion.",
       "explainTailscale": "Tailscale peut fournir le HTTPS à votre tailnet :",

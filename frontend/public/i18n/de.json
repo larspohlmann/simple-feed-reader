@@ -255,7 +255,7 @@
       "explainLonger": "Eine längere Zeit übersteht Aussetzer, aber du wartest länger.",
       "explainSkipWait": "„In den Offline-Modus wechseln“ überspringt das Warten.",
       "explainOn": "Die App bleibt im Offline-Modus und synchronisiert nicht, bis du auf das Offline-Label tippst, um online zu gehen, oder einen anderen Modus wählst.",
-      "explainOff": "Die App wechselt nie in den Offline-Modus und speichert nichts Neues. Was schon gespeichert ist, bleibt, bis du es löschst.",
+      "explainOff": "Die App wechselt nie in den Offline-Modus und synchronisiert nur, wenn du auf „Jetzt synchronisieren“ tippst. Bereits Gespeichertes bleibt, bis du es löschst.",
       "secureHeading": "Sichere Verbindung",
       "explainSecure": "Offline lesen braucht eine sichere Verbindung (HTTPS). Über einfaches http – wie bei vielen Tailscale-Setups – kann dieses Gerät die App ohne Verbindung nicht öffnen.",
       "explainTailscale": "Tailscale kann deinem Tailnet HTTPS geben:",

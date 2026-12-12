@@ -255,7 +255,7 @@
       "explainLonger": "Un tiempo más largo aguanta los cortes, pero esperas más.",
       "explainSkipWait": "«Cambiar al modo sin conexión» se salta la espera.",
       "explainOn": "La app se queda en el modo sin conexión y no sincroniza hasta que toques la etiqueta Sin conexión para volver a conectarte o elijas otro modo.",
-      "explainOff": "La app nunca cambia al modo sin conexión y no almacena nada nuevo. Lo que ya está almacenado se queda hasta que lo elimines.",
+      "explainOff": "La app nunca pasa al modo sin conexión y solo sincroniza cuando tocas «Sincronizar ahora». Lo ya guardado se queda hasta que lo borres.",
       "secureHeading": "Conexión segura",
       "explainSecure": "La lectura sin conexión necesita una conexión segura (HTTPS). Con http simple — como en muchas instalaciones de Tailscale — este dispositivo no puede abrir la app sin conexión.",
       "explainTailscale": "Tailscale puede darle HTTPS a tu tailnet:",
