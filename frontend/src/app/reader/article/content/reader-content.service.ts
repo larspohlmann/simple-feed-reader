@@ -33,9 +33,7 @@ export class ReaderContentService {
     return from(this.cache.delete(readerCacheKey(target))).pipe(
       switchMap(() => this.fetchAndCache(target)),
       tap((content) => {
-        if (content.status === 'ok' && typeof target === 'number') {
-          void this.offlineReading.updateArticle(target, content);
-        }
+        if (content.status === 'ok') void this.updateStored(target, content);
       }),
     );
   }
@@ -43,9 +41,20 @@ export class ReaderContentService {
   /** The stored Kept copy, else the cached one; both are asked at once, under one wait bound (#814). */
   private async findLocal(target: ReaderTarget): Promise<ReaderArticle | null> {
     const cached = this.cache.get(readerCacheKey(target));
-    const stored =
-      typeof target === 'number' ? await this.offlineReading.findArticle(target) : null;
+    const stored = await this.findStored(target);
     return stored ?? (await cached);
+  }
+
+  private findStored(target: ReaderTarget): Promise<ReaderArticle | null> {
+    return typeof target === 'number'
+      ? this.offlineReading.findArticle(target)
+      : this.offlineReading.findLinkArticle(target.url);
+  }
+
+  private updateStored(target: ReaderTarget, content: ReaderArticle): Promise<void> {
+    return typeof target === 'number'
+      ? this.offlineReading.updateArticle(target, content)
+      : this.offlineReading.updateLinkArticle(target.url, content);
   }
 
   private fetchAndCache(target: ReaderTarget): Observable<ReaderContent> {

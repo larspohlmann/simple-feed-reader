@@ -1,9 +1,13 @@
 import { countValueReads, useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
 import { TestBed } from '@angular/core/testing';
 import { forceCloseDatabase } from 'fake-indexeddb';
+import { aReaderArticle } from '../../../testing/reader-content-testing';
 import { TokenStore } from '../../core/auth/token.store';
+import { ReaderArticle } from '../../reader/models';
 import { OfflineLibrary } from './offline-library.service';
-import { OfflineImage, OfflineItem } from './offline-records';
+import { OfflineImage, OfflineItem, OfflineLinkArticle } from './offline-records';
+
+const ARTICLE: ReaderArticle = aReaderArticle({ url: 'https://a.test', title: 'stored' });
 
 function item(entryId: number): OfflineItem {
   return { entryId, entry: { id: entryId, isKept: true } as never, enteredAt: entryId * 10 };
@@ -42,6 +46,38 @@ async function writeV1Library(): Promise<void> {
     size: 4,
     entryIds: [1],
   });
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  database.close();
+}
+
+function linkArticle(url: string, entryIds: number[]): OfflineLinkArticle {
+  return {
+    url,
+    content: ARTICLE,
+    readerVersion: 'v1',
+    entryIds,
+  };
+}
+
+async function writeV2Library(): Promise<void> {
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('sfr-offline', 2);
+    request.onupgradeneeded = () => {
+      const created = request.result;
+      for (const name of ['meta', 'items', 'bodies', 'articles']) {
+        created.createObjectStore(name, { keyPath: name === 'meta' ? 'key' : 'entryId' });
+      }
+      created.createObjectStore('images', { keyPath: 'url' });
+      created.createObjectStore('imageSummaries', { keyPath: 'url' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const tx = database.transaction('items', 'readwrite');
+  tx.objectStore('items').put(item(1));
   await new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
@@ -104,9 +140,12 @@ describe('OfflineLibrary', () => {
     expect(await library.findBody(1)).toEqual({ entryId: 1, detail });
     expect(await library.findBody(2)).toBeNull();
 
-    const content = { status: 'ok', url: 'https://a.test' } as never;
-    await library.putArticle({ entryId: 1, content, readerVersion: 'v1' });
-    expect(await library.findArticle(1)).toEqual({ entryId: 1, content, readerVersion: 'v1' });
+    await library.putArticle({ entryId: 1, content: ARTICLE, readerVersion: 'v1' });
+    expect(await library.findArticle(1)).toEqual({
+      entryId: 1,
+      content: ARTICLE,
+      readerVersion: 'v1',
+    });
     expect(await library.findArticle(2)).toBeNull();
   });
 
@@ -125,7 +164,7 @@ describe('OfflineLibrary', () => {
       entryId: 1,
       detail: { contentHtml: null, chapters: [], transcript: null },
     });
-    await library.putArticle({ entryId: 1, content: {} as never, readerVersion: null });
+    await library.putArticle({ entryId: 1, content: ARTICLE, readerVersion: null });
     await library.removeEntry(1);
     expect(await library.findItem(1)).toBeNull();
     expect(await library.findBody(1)).toBeNull();
@@ -478,5 +517,130 @@ describe('OfflineLibrary', () => {
 
     expect(wipe).toHaveBeenCalledTimes(1);
     expect(await library.findOwner()).toBe(8);
+  });
+
+  describe('link articles', () => {
+    it('stores and finds a link article', async () => {
+      await library.putLinkArticle(linkArticle('https://l.test/a', [1]));
+
+      expect(await library.findLinkArticle('https://l.test/a')).toEqual(
+        linkArticle('https://l.test/a', [1]),
+      );
+      expect(await library.findLinkArticle('https://l.test/missing')).toBeNull();
+    });
+
+    it('merges owners when a second entry stores the same url', async () => {
+      await library.putLinkArticle(linkArticle('https://l.test/a', [1]));
+      await library.putLinkArticle(linkArticle('https://l.test/a', [2, 1]));
+
+      expect((await library.findLinkArticle('https://l.test/a'))?.entryIds).toEqual([1, 2]);
+    });
+
+    it('adds owners in one call, once each', async () => {
+      await library.putLinkArticle(linkArticle('https://l.test/a', [1]));
+
+      await library.addLinkArticleOwners('https://l.test/a', [2, 3, 2, 1]);
+      await library.addLinkArticleOwners('https://l.test/gone', [2]);
+
+      expect((await library.findLinkArticle('https://l.test/a'))?.entryIds).toEqual([1, 2, 3]);
+      expect(await library.findLinkArticle('https://l.test/gone')).toBeNull();
+    });
+
+    it('replaces the content and reader version of a stored link article, keeping its owners', async () => {
+      await library.putLinkArticle(linkArticle('https://l.test/a', [1, 2]));
+      const fresh = aReaderArticle({ url: 'https://l.test/a', title: 'fresh' });
+
+      await library.replaceLinkArticleContent('https://l.test/a', {
+        content: fresh,
+        readerVersion: 'v2',
+      });
+
+      expect(await library.findLinkArticle('https://l.test/a')).toEqual({
+        url: 'https://l.test/a',
+        content: fresh,
+        readerVersion: 'v2',
+        entryIds: [1, 2],
+      });
+    });
+
+    it('replaces no content where no link article is stored', async () => {
+      await library.replaceLinkArticleContent('https://l.test/none', {
+        content: ARTICLE,
+        readerVersion: 'v2',
+      });
+
+      expect(await library.findLinkArticle('https://l.test/none')).toBeNull();
+    });
+
+    it('removing one owner keeps a shared link article', async () => {
+      await library.putLinkArticle(linkArticle('https://l.test/a', [1, 2]));
+
+      await library.removeEntry(1);
+
+      expect((await library.findLinkArticle('https://l.test/a'))?.entryIds).toEqual([2]);
+    });
+
+    it('removing the last owner deletes it', async () => {
+      await library.putLinkArticle(linkArticle('https://l.test/a', [1]));
+      await library.putLinkArticle(linkArticle('https://l.test/b', [2]));
+
+      await library.removeEntry(1);
+
+      expect(await library.findLinkArticle('https://l.test/a')).toBeNull();
+      expect(await library.findLinkArticle('https://l.test/b')).not.toBeNull();
+    });
+
+    it('removes an entry without reading the link articles of other entries', async () => {
+      await library.putLinkArticle(linkArticle('https://l.test/a', [1]));
+      await library.putLinkArticle(linkArticle('https://l.test/b', [2]));
+      const storeReads = countValueReads('linkArticles');
+
+      await library.removeEntry(1);
+
+      expect(storeReads()).toBe(0);
+      expect(await library.findLinkArticle('https://l.test/b')).not.toBeNull();
+    });
+
+    it('drops on open a link article no stored item owns, and keeps one an item still owns beside a stale owner', async () => {
+      await library.putItem(item(1));
+      await library.putLinkArticle(linkArticle('https://l.test/orphan', [5]));
+      await library.putLinkArticle(linkArticle('https://l.test/shared', [1, 5]));
+      TestBed.resetTestingModule();
+
+      const reopened = TestBed.inject(OfflineLibrary);
+      await reopened.ensureOpen();
+
+      expect(await reopened.findLinkArticle('https://l.test/orphan')).toBeNull();
+      expect((await reopened.findLinkArticle('https://l.test/shared'))?.entryIds).toEqual([1, 5]);
+    });
+
+    it('drops on open a link article with no owner at all', async () => {
+      await library.putItem(item(1));
+      await library.putLinkArticle(linkArticle('https://l.test/unowned', []));
+      TestBed.resetTestingModule();
+
+      const reopened = TestBed.inject(OfflineLibrary);
+      await reopened.ensureOpen();
+
+      expect(await reopened.findLinkArticle('https://l.test/unowned')).toBeNull();
+    });
+
+    it('wipe clears link articles', async () => {
+      await library.putLinkArticle(linkArticle('https://l.test/a', [1]));
+
+      await library.wipe();
+
+      expect(await library.findLinkArticle('https://l.test/a')).toBeNull();
+    });
+
+    it('upgrades a version 2 database and keeps its stores', async () => {
+      await writeV2Library();
+      TestBed.resetTestingModule();
+      const upgraded = TestBed.inject(OfflineLibrary);
+
+      expect(await upgraded.listItems()).toEqual([item(1)]);
+      await upgraded.putLinkArticle(linkArticle('https://l.test/a', [1]));
+      expect(await upgraded.findLinkArticle('https://l.test/a')).not.toBeNull();
+    });
   });
 });

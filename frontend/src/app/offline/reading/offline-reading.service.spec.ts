@@ -24,6 +24,8 @@ describe('OfflineReading', () => {
     findArticle: jest.Mock;
     isStored: jest.Mock;
     putArticle: jest.Mock;
+    findLinkArticle: jest.Mock;
+    replaceLinkArticleContent: jest.Mock;
     findOwner: jest.Mock;
   };
   let userId: WritableSignal<number | null>;
@@ -38,6 +40,8 @@ describe('OfflineReading', () => {
       findArticle: jest.fn().mockResolvedValue(null),
       isStored: jest.fn(async (id: number) => id === 1),
       putArticle: jest.fn().mockResolvedValue(undefined),
+      findLinkArticle: jest.fn().mockResolvedValue(null),
+      replaceLinkArticleContent: jest.fn().mockResolvedValue(undefined),
       findOwner: jest.fn().mockResolvedValue(1),
     };
     userId = signal<number | null>(1);
@@ -134,6 +138,53 @@ describe('OfflineReading', () => {
       TestBed.inject(ReaderOutputVersion).current.set('v2');
       unreachable.set(true);
       expect(await reading.findArticle(1)).toEqual(article);
+    });
+  });
+
+  describe('link articles', () => {
+    const URL = 'https://x/story';
+    const article = aReaderArticle({ url: URL });
+    const stored = { url: URL, content: article, readerVersion: 'v1', entryIds: [4, 5] };
+
+    beforeEach(() => library.findLinkArticle.mockResolvedValue(stored));
+
+    it('serves a stored link article', async () => {
+      expect(await reading.findLinkArticle(URL)).toEqual(article);
+      TestBed.inject(ReaderOutputVersion).current.set('v1');
+      expect(await reading.findLinkArticle(URL)).toEqual(article);
+    });
+
+    it('serves a stale link article while unreachable', async () => {
+      TestBed.inject(ReaderOutputVersion).current.set('v2');
+      unreachable.set(true);
+      expect(await reading.findLinkArticle(URL)).toEqual(article);
+    });
+
+    it('does not serve a stale link article while reachable', async () => {
+      TestBed.inject(ReaderOutputVersion).current.set('v2');
+      expect(await reading.findLinkArticle(URL)).toBeNull();
+    });
+
+    it("does not serve another account's link article", async () => {
+      userId.set(2);
+      expect(await reading.findLinkArticle(URL)).toBeNull();
+    });
+
+    it('replaces the stored link article content under the current reader version', async () => {
+      TestBed.inject(ReaderOutputVersion).current.set('v9');
+      const fresh = aReaderArticle({ url: 'https://x/fresh' });
+      await reading.updateLinkArticle(URL, fresh);
+      expect(library.replaceLinkArticleContent).toHaveBeenCalledWith(URL, {
+        content: fresh,
+        readerVersion: 'v9',
+      });
+      expect(library.findLinkArticle).not.toHaveBeenCalled();
+    });
+
+    it("writes no link article to another account's library", async () => {
+      userId.set(2);
+      await reading.updateLinkArticle(URL, article);
+      expect(library.replaceLinkArticleContent).not.toHaveBeenCalled();
     });
   });
 

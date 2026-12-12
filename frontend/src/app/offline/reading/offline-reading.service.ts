@@ -8,7 +8,7 @@ import { entrySortTime } from '../entry-sort-time';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { AccountIdentity } from '../../core/auth/account-identity';
 import { ConnectivityService } from '../connectivity.service';
-import { OfflineArticle, isCurrentArticle } from '../library/offline-records';
+import { ReaderVersioned, isCurrentArticle } from '../library/offline-records';
 
 @Injectable({ providedIn: 'root' })
 export class OfflineReading {
@@ -37,6 +37,12 @@ export class OfflineReading {
     });
   }
 
+  async findLinkArticle(url: string): Promise<ReaderArticle | null> {
+    if (!(await this.isOwnedByAccount())) return null;
+    const stored = await this.library.findLinkArticle(url);
+    return stored && this.isServable(stored) ? stored.content : null;
+  }
+
   findBody(entryId: number): Promise<BodyOfDetail | null> {
     return this.whenReadable(
       entryId,
@@ -61,6 +67,15 @@ export class OfflineReading {
     });
   }
 
+  /** Only a stored link article is replaced; a reload never makes one. */
+  async updateLinkArticle(url: string, content: ReaderArticle): Promise<void> {
+    if (!(await this.isOwnedByAccount())) return;
+    await this.library.replaceLinkArticleContent(url, {
+      content,
+      readerVersion: this.readerVersion.current(),
+    });
+  }
+
   private async whenReadable<T>(entryId: number, read: () => Promise<T | null>): Promise<T | null> {
     return (await this.isReadable(entryId)) ? read() : null;
   }
@@ -76,7 +91,7 @@ export class OfflineReading {
   }
 
   /** A stale copy still beats nothing while the server cannot re-extract it. */
-  private isServable(stored: OfflineArticle): boolean {
+  private isServable(stored: ReaderVersioned): boolean {
     return (
       this.connectivity.unreachable() || isCurrentArticle(stored, this.readerVersion.current())
     );

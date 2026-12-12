@@ -13,10 +13,19 @@ export interface OfflineBody {
   detail: BodyOfDetail;
 }
 
-export interface OfflineArticle {
+export interface ReaderVersioned {
+  readerVersion: string | null;
+}
+
+export interface OfflineArticle extends ReaderVersioned {
   entryId: number;
   content: ReaderArticle;
-  readerVersion: string | null;
+}
+
+export interface OfflineLinkArticle extends ReaderVersioned {
+  url: string;
+  content: ReaderArticle;
+  entryIds: number[];
 }
 
 export interface OfflineImage {
@@ -40,6 +49,6 @@ export interface OfflineStats {
   imageBytes: number;
 }
 
-export function isCurrentArticle(article: OfflineArticle, readerVersion: string | null): boolean {
+export function isCurrentArticle(article: ReaderVersioned, readerVersion: string | null): boolean {
   return readerVersion === null || article.readerVersion === readerVersion;
 }

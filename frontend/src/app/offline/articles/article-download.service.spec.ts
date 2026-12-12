@@ -1,0 +1,242 @@
+import { useFreshIndexedDatabase } from '../../../testing/fake-indexeddb-testing';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { aLinkCard, anEntry } from '../../../testing/entry-testing';
+import { aReaderArticle } from '../../../testing/reader-content-testing';
+import { aThreadPost } from '../../../testing/thread-testing';
+import { API_BASE_URL } from '../../core/api';
+import { ReaderOutputVersion } from '../../core/http/reader-output-version';
+import { EntryDto, ReaderArticle } from '../../reader/models';
+import { OfflineLibrary } from '../library/offline-library.service';
+import { OfflineLinkArticle } from '../library/offline-records';
+import { DownloadPass } from '../sync/download-pass';
+import { SyncProgress } from '../sync/sync-progress.service';
+import { ArticleDownload } from './article-download.service';
+
+const realSetTimeout = globalThis.setTimeout;
+const STORY = 'https://news.test/story';
+const OTHER = 'https://news.test/other';
+const STORED: ReaderArticle = aReaderArticle({ url: STORY, title: 'stored' });
+
+function linking(id: number, ...urls: string[]): EntryDto {
+  return anEntry({ id, linkCards: urls.map((url) => aLinkCard({ url })) });
+}
+
+function storedLink(url: string, readerVersion: string, entryIds: number[]): OfflineLinkArticle {
+  return {
+    url,
+    content: STORED,
+    readerVersion,
+    entryIds,
+  };
+}
+
+describe('ArticleDownload', () => {
+  useFreshIndexedDatabase();
+
+  let http: HttpTestingController;
+  let library: OfflineLibrary;
+  let download: ArticleDownload;
+  let wanted: Set<number>;
+  let interrupted: boolean;
+  let requested: string[];
+  let pass: DownloadPass;
+
+  beforeEach(() => {
+    wanted = new Set([1, 2, 3]);
+    interrupted = false;
+    requested = [];
+    pass = {
+      isStillWanted: (entryId) => wanted.has(entryId),
+      isInterrupted: () => interrupted,
+      waitUntil: () => undefined,
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '' },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    library = TestBed.inject(OfflineLibrary);
+    download = TestBed.inject(ArticleDownload);
+    TestBed.inject(ReaderOutputVersion).current.set('v1');
+  });
+
+  afterEach(() => http.verify());
+
+  function macrotask(): Promise<void> {
+    return new Promise((resolve) => realSetTimeout(resolve, 0));
+  }
+
+  function answer(request: TestRequest, failing: readonly string[]): void {
+    const { url, params } = request.request;
+    if (url === '/api/reader') {
+      const target = params.get('url') ?? '';
+      if (failing.includes(target)) {
+        request.flush({ status: 'failed', url: null, reason: 'fetch', detail: null });
+        return;
+      }
+      request.flush({ status: 'ok', url: target, title: target, contentHtml: `<p>${target}</p>` });
+      return;
+    }
+    if (/^\/api\/entries\/\d+\/reader$/.test(url)) {
+      request.flush({ status: 'ok', url, title: url, contentHtml: '<p>entry</p>' });
+      return;
+    }
+    const detail = /^\/api\/entries\/(\d+)$/.exec(url);
+    if (detail) {
+      request.flush({
+        entry: { id: Number(detail[1]), contentHtml: '', chapters: [], transcript: null },
+        completed: {},
+      });
+      return;
+    }
+    throw new Error(`unexpected request ${url}`);
+  }
+
+  async function run(
+    entries: readonly EntryDto[],
+    options: { failing?: readonly string[]; onLink?: (url: string) => void } = {},
+  ): Promise<void> {
+    let finished = false;
+    const done = download.run(entries, pass, 0).finally(() => (finished = true));
+    for (let attempt = 0; attempt < 500 && !finished; attempt++) {
+      for (const request of http.match(() => true)) {
+        requested.push(request.request.urlWithParams);
+        if (request.request.url === '/api/reader') {
+          options.onLink?.(request.request.params.get('url') ?? '');
+        }
+        answer(request, options.failing ?? []);
+      }
+      await macrotask();
+    }
+    await done;
+  }
+
+  function linkFetches(): string[] {
+    return requested.filter((line) => line.startsWith('/api/reader'));
+  }
+
+  it("stores the article behind a kept post's link card", async () => {
+    await run([linking(1, STORY)]);
+
+    expect(linkFetches()).toHaveLength(1);
+    const sent = new URLSearchParams(linkFetches()[0].split('?')[1]);
+    expect(sent.get('url')).toBe(STORY);
+    expect(sent.get('token')).toBe(aLinkCard().readerToken);
+    expect(sent.get('for')).toBe('offline');
+    expect(await library.findLinkArticle(STORY)).toEqual(
+      expect.objectContaining({ url: STORY, readerVersion: 'v1', entryIds: [1] }),
+    );
+  });
+
+  it('takes the card of a thread reply too', async () => {
+    await run([anEntry({ id: 1, thread: [aThreadPost({ linkCard: aLinkCard({ url: OTHER }) })] })]);
+
+    expect((await library.findLinkArticle(OTHER))?.entryIds).toEqual([1]);
+  });
+
+  it('counts link articles in the articles phase', async () => {
+    const progress = TestBed.inject(SyncProgress);
+    const startPhase = jest.spyOn(progress, 'startPhase');
+    const article = anEntry({ id: 3, url: 'https://site.test/3' });
+
+    await run([linking(1, STORY, OTHER), article]);
+
+    expect(startPhase).toHaveBeenCalledWith('texts', 2, { articles: 3, images: 0 });
+    expect(startPhase).toHaveBeenCalledWith('articles', 3, { images: 0 });
+  });
+
+  it('fetches a url linked by two entries once and owns it for both', async () => {
+    await run([linking(1, STORY), linking(2, STORY)]);
+
+    expect(linkFetches()).toHaveLength(1);
+    expect((await library.findLinkArticle(STORY))?.entryIds).toEqual([1, 2]);
+  });
+
+  it('claims a current stored link article without fetching', async () => {
+    await library.putLinkArticle(storedLink(STORY, 'v1', [9]));
+
+    await run([linking(1, STORY)]);
+
+    expect(linkFetches()).toEqual([]);
+    expect((await library.findLinkArticle(STORY))?.entryIds).toEqual([9, 1]);
+  });
+
+  it('does not claim for an entry unkept while the plan reads the store', async () => {
+    await library.putLinkArticle(storedLink(STORY, 'v1', [9]));
+    const findLinkArticle = library.findLinkArticle.bind(library);
+    jest.spyOn(library, 'findLinkArticle').mockImplementation(async (url) => {
+      const stored = await findLinkArticle(url);
+      wanted.delete(1);
+      return stored;
+    });
+
+    await run([linking(1, STORY), linking(2, STORY)]);
+
+    expect((await findLinkArticle(STORY))?.entryIds).toEqual([9, 2]);
+  });
+
+  it('claims a stale stored link article even when its refetch fails', async () => {
+    await library.putLinkArticle(storedLink(STORY, 'v0', [9]));
+
+    await run([linking(1, STORY)], { failing: [STORY] });
+
+    expect(linkFetches()).toHaveLength(1);
+    expect((await library.findLinkArticle(STORY))?.entryIds).toEqual([9, 1]);
+  });
+
+  it('refetches a link article from an older reader version', async () => {
+    await library.putLinkArticle(storedLink(STORY, 'v0', [1]));
+
+    await run([linking(1, STORY)]);
+
+    expect(linkFetches()).toHaveLength(1);
+    const stored = await library.findLinkArticle(STORY);
+    expect(stored?.readerVersion).toBe('v1');
+    expect(stored?.content.contentHtml).toBe(`<p>${STORY}</p>`);
+  });
+
+  it('does not store for an entry unkept during the fetch', async () => {
+    await run([linking(1, STORY), linking(2, STORY, OTHER)], {
+      onLink: () => wanted.delete(1),
+    });
+
+    expect((await library.findLinkArticle(STORY))?.entryIds).toEqual([2]);
+  });
+
+  it('stores nothing once every owner was unkept during the fetch', async () => {
+    await run([linking(1, STORY)], { onLink: () => wanted.delete(1) });
+
+    expect(linkFetches()).toHaveLength(1);
+    expect(await library.findLinkArticle(STORY)).toBeNull();
+  });
+
+  it('remembers an unextractable link for the session', async () => {
+    await run([linking(1, STORY)], { failing: [STORY] });
+    await run([linking(1, STORY)]);
+
+    expect(linkFetches()).toHaveLength(1);
+    expect(await library.findLinkArticle(STORY)).toBeNull();
+
+    TestBed.inject(ReaderOutputVersion).current.set('v2');
+    await run([linking(1, STORY)]);
+
+    expect(linkFetches()).toHaveLength(2);
+    expect((await library.findLinkArticle(STORY))?.readerVersion).toBe('v2');
+  });
+
+  it('stops when the pass is interrupted', async () => {
+    await run([linking(1, STORY, OTHER)], { onLink: () => (interrupted = true) });
+
+    expect(linkFetches()).toHaveLength(1);
+  });
+});
