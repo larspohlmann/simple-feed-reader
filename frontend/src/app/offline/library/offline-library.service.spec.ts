@@ -536,14 +536,13 @@ describe('OfflineLibrary', () => {
       expect((await library.findLinkArticle('https://l.test/a'))?.entryIds).toEqual([1, 2]);
     });
 
-    it('adds an owner', async () => {
+    it('adds owners in one call, once each', async () => {
       await library.putLinkArticle(linkArticle('https://l.test/a', [1]));
 
-      await library.addLinkArticleOwner('https://l.test/a', 2);
-      await library.addLinkArticleOwner('https://l.test/a', 2);
-      await library.addLinkArticleOwner('https://l.test/gone', 2);
+      await library.addLinkArticleOwners('https://l.test/a', [2, 3, 2, 1]);
+      await library.addLinkArticleOwners('https://l.test/gone', [2]);
 
-      expect((await library.findLinkArticle('https://l.test/a'))?.entryIds).toEqual([1, 2]);
+      expect((await library.findLinkArticle('https://l.test/a'))?.entryIds).toEqual([1, 2, 3]);
       expect(await library.findLinkArticle('https://l.test/gone')).toBeNull();
     });
 
@@ -551,7 +550,10 @@ describe('OfflineLibrary', () => {
       await library.putLinkArticle(linkArticle('https://l.test/a', [1, 2]));
       const fresh = aReaderArticle({ url: 'https://l.test/a', title: 'fresh' });
 
-      await library.replaceLinkArticleContent('https://l.test/a', fresh, 'v2');
+      await library.replaceLinkArticleContent('https://l.test/a', {
+        content: fresh,
+        readerVersion: 'v2',
+      });
 
       expect(await library.findLinkArticle('https://l.test/a')).toEqual({
         url: 'https://l.test/a',
@@ -562,7 +564,10 @@ describe('OfflineLibrary', () => {
     });
 
     it('replaces no content where no link article is stored', async () => {
-      await library.replaceLinkArticleContent('https://l.test/none', ARTICLE, 'v2');
+      await library.replaceLinkArticleContent('https://l.test/none', {
+        content: ARTICLE,
+        readerVersion: 'v2',
+      });
 
       expect(await library.findLinkArticle('https://l.test/none')).toBeNull();
     });

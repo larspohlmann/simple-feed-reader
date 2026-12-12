@@ -174,7 +174,10 @@ describe('OfflineReading', () => {
       TestBed.inject(ReaderOutputVersion).current.set('v9');
       const fresh = aReaderArticle({ url: 'https://x/fresh' });
       await reading.updateLinkArticle(URL, fresh);
-      expect(library.replaceLinkArticleContent).toHaveBeenCalledWith(URL, fresh, 'v9');
+      expect(library.replaceLinkArticleContent).toHaveBeenCalledWith(URL, {
+        content: fresh,
+        readerVersion: 'v9',
+      });
       expect(library.findLinkArticle).not.toHaveBeenCalled();
     });
 

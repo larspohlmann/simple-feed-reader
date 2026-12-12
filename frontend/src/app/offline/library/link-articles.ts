@@ -19,15 +19,13 @@ export function putLinkArticle(
   }));
 }
 
-export function addLinkArticleOwner(
+export function addLinkArticleOwners(
   database: OfflineDatabase,
   url: string,
-  entryId: number,
+  entryIds: readonly number[],
 ): Promise<void> {
   return changeLinkArticle(database, url, (stored) =>
-    stored && !stored.entryIds.includes(entryId)
-      ? { ...stored, entryIds: [...stored.entryIds, entryId] }
-      : null,
+    stored ? { ...stored, entryIds: mergeOwners(stored.entryIds, entryIds) } : null,
   );
 }
 

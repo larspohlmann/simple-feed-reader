@@ -8,7 +8,7 @@ import { entrySortTime } from '../entry-sort-time';
 import { ReaderOutputVersion } from '../../core/http/reader-output-version';
 import { AccountIdentity } from '../../core/auth/account-identity';
 import { ConnectivityService } from '../connectivity.service';
-import { OfflineArticle, isCurrentArticle } from '../library/offline-records';
+import { ReaderVersioned, isCurrentArticle } from '../library/offline-records';
 
 @Injectable({ providedIn: 'root' })
 export class OfflineReading {
@@ -70,7 +70,10 @@ export class OfflineReading {
   /** Only a stored link article is replaced; a reload never makes one. */
   async updateLinkArticle(url: string, content: ReaderArticle): Promise<void> {
     if (!(await this.isOwnedByAccount())) return;
-    await this.library.replaceLinkArticleContent(url, content, this.readerVersion.current());
+    await this.library.replaceLinkArticleContent(url, {
+      content,
+      readerVersion: this.readerVersion.current(),
+    });
   }
 
   private async whenReadable<T>(entryId: number, read: () => Promise<T | null>): Promise<T | null> {
@@ -88,7 +91,7 @@ export class OfflineReading {
   }
 
   /** A stale copy still beats nothing while the server cannot re-extract it. */
-  private isServable(stored: Pick<OfflineArticle, 'readerVersion'>): boolean {
+  private isServable(stored: ReaderVersioned): boolean {
     return (
       this.connectivity.unreachable() || isCurrentArticle(stored, this.readerVersion.current())
     );

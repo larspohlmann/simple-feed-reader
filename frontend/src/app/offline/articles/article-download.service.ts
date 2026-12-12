@@ -8,7 +8,7 @@ import { LinkCardDto } from '../../reader/link-card/link-card';
 import { EntryDto, ReaderContent } from '../../reader/models';
 import { ReaderApi } from '../../reader/reader-api';
 import { OfflineLibrary } from '../library/offline-library.service';
-import { OfflineArticle, OfflineLinkArticle, isCurrentArticle } from '../library/offline-records';
+import { OfflineLinkArticle, ReaderVersioned, isCurrentArticle } from '../library/offline-records';
 import { DownloadPass } from '../sync/download-pass';
 import { PACE_WINDOW_MS, PacedQueue, READER_PER_WINDOW } from '../sync/paced-queue';
 import { sendWhileRateLimited } from '../sync/rate-limited';
@@ -68,15 +68,18 @@ export class ArticleDownload {
 
   private async plan(entries: readonly EntryDto[], pass: DownloadPass): Promise<DownloadPlan> {
     const wanted = entries.filter((entry) => pass.isStillWanted(entry.id));
-    const stored = await Promise.all(
-      wanted.map((entry) =>
-        Promise.all([this.library.findBody(entry.id), this.library.findArticle(entry.id)]),
+    const [stored, links] = await Promise.all([
+      Promise.all(
+        wanted.map((entry) =>
+          Promise.all([this.library.findBody(entry.id), this.library.findArticle(entry.id)]),
+        ),
       ),
-    );
+      this.planLinks(wanted, pass),
+    ]);
     return {
       texts: wanted.filter((_, index) => !stored[index][0]),
       articles: wanted.filter((entry, index) => this.isArticleMissing(entry, stored[index][1])),
-      links: await this.planLinks(wanted, pass),
+      links,
     };
   }
 
@@ -97,15 +100,14 @@ export class ArticleDownload {
     pass: DownloadPass,
   ): Promise<void> {
     if (stored === null) return;
-    const claimants = entryIds.filter(
-      (entryId) => pass.isStillWanted(entryId) && !stored.entryIds.includes(entryId),
+    const claimants = wantedOf(entryIds, pass).filter(
+      (entryId) => !stored.entryIds.includes(entryId),
     );
-    await Promise.all(
-      claimants.map((entryId) => this.library.addLinkArticleOwner(stored.url, entryId)),
-    );
+    if (claimants.length === 0) return;
+    await this.library.addLinkArticleOwners(stored.url, claimants);
   }
 
-  private isArticleMissing(entry: EntryDto, article: OfflineArticle | null): boolean {
+  private isArticleMissing(entry: EntryDto, article: ReaderVersioned | null): boolean {
     if (!entry.url || isPost(entry) || this.isKnownUnextractable(entry.id)) return false;
     return !this.isCurrent(article);
   }
@@ -161,7 +163,7 @@ export class ArticleDownload {
       this.unextractableLinksUnder.set(card.url, this.readerVersion.current());
       return;
     }
-    const owners = entryIds.filter((entryId) => pass.isStillWanted(entryId));
+    const owners = wantedOf(entryIds, pass);
     if (owners.length === 0) return;
     await this.library.putLinkArticle({
       url: card.url,
@@ -196,9 +198,13 @@ export class ArticleDownload {
     return this.unextractableLinksUnder.get(card.url) === this.readerVersion.current();
   }
 
-  private isCurrent(article: OfflineArticle | OfflineLinkArticle | null): boolean {
+  private isCurrent(article: ReaderVersioned | null): boolean {
     return article !== null && isCurrentArticle(article, this.readerVersion.current());
   }
+}
+
+function wantedOf(entryIds: readonly number[], pass: DownloadPass): number[] {
+  return entryIds.filter((entryId) => pass.isStillWanted(entryId));
 }
 
 function groupLinksByUrl(entries: readonly EntryDto[]): LinkToFetch[] {
