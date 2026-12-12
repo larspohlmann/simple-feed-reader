@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Social\Completion;
 
 use App\Entity\Entry;
-use App\Entity\LinkCardContent;
 use App\Entity\QuotedPostContent;
 use App\Entity\ShareEnrichment;
 use App\Enum\ShareEnrichmentKind;
@@ -16,6 +15,7 @@ use App\Service\Social\Completion\Support\PostedLinkCard;
 use App\Service\Social\Share\EntryShareClassifier;
 use App\Service\Social\Share\PendingEmbed\PendingEmbedInterface;
 use App\Service\Social\Share\PendingThread\PendingThreadInterface;
+use App\Service\Social\Share\Support\ShareTargets;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Classifies each new entry and queues the ones whose embed or link cards are still to come. */
@@ -74,27 +74,30 @@ final readonly class ShareEnrichmentQueue
 
             return null;
         }
-        $card = self::findPostedCard($entry, $knownShares);
-        if ($card !== null) {
-            return $this->knownShareSettler->settleCarded($entry, $card);
-        }
 
-        return $this->detectAwaitedKind($entry);
+        return $this->settlePostedCard($entry, $knownShares);
+    }
+
+    private function settlePostedCard(Entry $entry, KnownSharesModel $knownShares): ?ShareEnrichmentKind
+    {
+        $posted = $entry->getShareKind() === ShareKind::Link ? $knownShares->findLinkCard($entry->getGuid()) : null;
+        if ($posted === null) {
+            return $this->detectAwaitedKind($entry);
+        }
+        $plan = ShareTargets::buildPlan($entry, []);
+        if (PostedLinkCard::isSelfLinkCard($plan, $posted)) {
+            $this->knownShareSettler->keepSelfLinkCard($posted);
+        }
+        $card = PostedLinkCard::resolveCard($plan, $posted);
+
+        return $card === null
+            ? $this->detectAwaitedKind($entry)
+            : $this->knownShareSettler->settleCarded($entry, $card);
     }
 
     private static function findPostedQuote(Entry $entry, KnownSharesModel $knownShares): ?QuotedPostContent
     {
         return $entry->getShareKind() === ShareKind::Link ? $knownShares->findQuotedPost($entry->getGuid()) : null;
-    }
-
-    private static function findPostedCard(Entry $entry, KnownSharesModel $knownShares): ?LinkCardContent
-    {
-        $card = $knownShares->findLinkCard($entry->getGuid());
-        if ($card === null || $entry->getShareKind() !== ShareKind::Link) {
-            return null;
-        }
-
-        return PostedLinkCard::resolveCard($entry, $card);
     }
 
     private function detectAwaitedKind(Entry $entry): ?ShareEnrichmentKind

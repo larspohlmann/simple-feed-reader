@@ -12,7 +12,9 @@ use App\Service\Content\LinkCard\EntryCardWriter;
 use App\Service\Content\LinkCard\Model\EntryCardsModel;
 use App\Service\Content\LinkCard\Model\PageCardModel;
 use App\Service\Content\LinkCard\Model\QuotedTargetModel;
+use App\Service\Content\LinkCard\SharedLinkWriter;
 use App\Service\Content\LinkCard\Support\QuoteLine;
+use App\Service\Content\LinkCard\Support\StorableLinkCard;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Social\BlueskyPost\EntryEmbedWriter\EntryEmbedWriterInterface;
 use App\Service\Social\BlueskyPost\Model\FillOutcome;
@@ -25,6 +27,7 @@ final readonly class KnownShareSettler
     public function __construct(
         private EntryEmbedWriterInterface $embedWriter,
         private EntryCardWriter $cardWriter,
+        private SharedLinkWriter $linkWriter,
         private LoggerInterface $logger,
     ) {
     }
@@ -48,6 +51,15 @@ final readonly class KnownShareSettler
         $this->cardWriter->write($entry, new EntryCardsModel([], [new PageCardModel($card, null)]));
 
         return ShareTargets::buildPlan($entry, [$card->url])->urls !== [] ? ShareEnrichmentKind::LinkCards : null;
+    }
+
+    /** Stores a network's card of the post itself, unattached: the link-card pass falls back on it. */
+    public function keepSelfLinkCard(LinkCardContent $card): void
+    {
+        $storable = StorableLinkCard::fromCard($card);
+        if ($storable !== null) {
+            $this->linkWriter->ensureLink($storable, null);
+        }
     }
 
     /** A quoted status the instance already answered: its RE: line leaves the body, and no other link waits for a card. */

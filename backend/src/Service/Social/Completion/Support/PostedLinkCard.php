@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Completion\Support;
 
-use App\Entity\Entry;
 use App\Entity\LinkCardContent;
 use App\Service\Content\LinkCard\Support\StorableLinkCard;
-use App\Service\Social\Share\Support\ShareTargets;
+use App\Service\Foundation\Url\Support\TrackingFreeUrl;
+use App\Service\Social\Share\Model\ShareFetchPlanModel;
 
 /**
  * A network's card filed under the link the entry shares. Mastodon builds it from the status's first link but names
@@ -15,9 +15,17 @@ use App\Service\Social\Share\Support\ShareTargets;
  */
 final class PostedLinkCard
 {
-    public static function resolveCard(Entry $entry, LinkCardContent $card): ?LinkCardContent
+    public static function isSelfLinkCard(ShareFetchPlanModel $plan, LinkCardContent $card): bool
     {
-        $targets = ShareTargets::buildPlan($entry, [])->urls;
+        return \in_array(TrackingFreeUrl::stripTracking($card->url), $plan->selfLinks, true);
+    }
+
+    public static function resolveCard(ShareFetchPlanModel $plan, LinkCardContent $card): ?LinkCardContent
+    {
+        if (self::isSelfLinkCard($plan, $card)) {
+            return null;
+        }
+        $targets = array_values(array_diff($plan->urls, $plan->selfLinks));
         if (\in_array($card->url, $targets, true)) {
             return $card;
         }

@@ -32,8 +32,28 @@ final class ShareTargets
 
         $shared = SharedLinks::fromBodyHtml((string) $entry->getText()->getContentHtml());
         $urls = $shared->uncardedBy($cardedUrls);
+        $selfLinks = self::collectSelfLinks($entry, $urls);
 
-        return new ShareFetchPlanModel($urls, array_intersect_key($shared->postedForms, array_flip($urls)));
+        return new ShareFetchPlanModel(
+            urls: $urls,
+            postedForms: array_intersect_key($shared->postedForms, array_flip(array_diff($urls, $selfLinks))),
+            selfLinks: $selfLinks,
+        );
+    }
+
+    /**
+     * @param list<string> $urls
+     *
+     * @return list<string>
+     */
+    private static function collectSelfLinks(Entry $entry, array $urls): array
+    {
+        $ownAddresses = array_map(
+            TrackingFreeUrl::stripTracking(...),
+            array_filter([$entry->getGuid(), $entry->getUrl()]),
+        );
+
+        return array_values(array_filter($urls, static fn (string $url): bool => \in_array($url, $ownAddresses, true)));
     }
 
     public static function isCardableShare(Entry $entry): bool

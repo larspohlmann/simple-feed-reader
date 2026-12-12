@@ -90,6 +90,7 @@ final class PostEnrichers
             new KnownShareSettler(
                 self::embedWriter($entityManager),
                 ShareLinkCardsWiring::cardWriter($entityManager),
+                self::sharedLinkWriter($entityManager),
                 new NullLogger(),
             ),
         );

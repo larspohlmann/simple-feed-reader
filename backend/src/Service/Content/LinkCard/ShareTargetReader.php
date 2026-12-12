@@ -7,6 +7,7 @@ namespace App\Service\Content\LinkCard;
 use App\Entity\Entry;
 use App\Entity\LinkCardContent;
 use App\Service\Content\LinkCard\Exception\QuotedPostUnavailableException;
+use App\Service\Content\LinkCard\FederatedLinkSource\FederatedLinkSourceInterface;
 use App\Service\Content\LinkCard\Model\EntryCardsModel;
 use App\Service\Content\LinkCard\Model\PageCardModel;
 use App\Service\Content\LinkCard\Model\QuotedTargetModel;
@@ -14,6 +15,7 @@ use App\Service\Content\LinkCard\PageCardReader\PageCardReaderInterface;
 use App\Service\Content\LinkCard\QuotedPostSource\QuotedPostSourceInterface;
 use App\Service\Content\LinkCard\Support\QuoteLine;
 use App\Service\Content\Reader\Exception\PageFetchException;
+use App\Service\Foundation\Url\Support\TrackingFreeUrl;
 use App\Service\Social\Share\Model\ShareFetchPlanModel;
 use Psr\Log\LoggerInterface;
 
@@ -24,6 +26,7 @@ final readonly class ShareTargetReader
         private PageCardReaderInterface $pageCards,
         private QuotedPostSourceInterface $quotedPosts,
         private PostedUrlCheck $postedUrls,
+        private FederatedLinkSourceInterface $federatedLinks,
         private LoggerInterface $logger,
     ) {
     }
@@ -36,7 +39,11 @@ final readonly class ShareTargetReader
             ? $plan->urls
             : array_values(array_filter($plan->urls, static fn (string $url): bool => $url !== $quoted->address));
 
-        return new EntryCardsModel($stored, $this->findPageCards($pageUrls, $plan), $quoted);
+        $sharedUrls = $plan->selfLinks === []
+            ? []
+            : [...$plan->urls, ...array_map(static fn (LinkCardContent $card): string => $card->url, $stored)];
+
+        return new EntryCardsModel($stored, $this->findPageCards($pageUrls, $plan, $sharedUrls), $quoted);
     }
 
     /** @param list<string> $uncardedUrls */
@@ -57,35 +64,65 @@ final readonly class ShareTargetReader
 
     /**
      * @param list<string> $uncardedUrls
+     * @param list<string> $sharedUrls   every link the entry shares or has a card for
      *
      * @return list<PageCardModel>
      */
-    private function findPageCards(array $uncardedUrls, ShareFetchPlanModel $plan): array
+    private function findPageCards(array $uncardedUrls, ShareFetchPlanModel $plan, array $sharedUrls): array
     {
-        $pageCards = [];
-        foreach ($uncardedUrls as $uncardedUrl) {
-            try {
-                $pageCards[] = $this->resolvePageCard($uncardedUrl, $plan);
-            } catch (PageFetchException $exception) {
-                $this->logger->warning(
-                    'No link card for {url}',
-                    ['url' => $uncardedUrl, 'exception' => $exception::class],
-                );
-            }
-        }
-
-        return $pageCards;
+        return array_values(array_filter(array_map(
+            fn (string $uncardedUrl): ?PageCardModel => $this->findPageCard($uncardedUrl, $plan, $sharedUrls),
+            $uncardedUrls,
+        )));
     }
 
-    /** @throws PageFetchException */
-    private function resolvePageCard(string $url, ShareFetchPlanModel $plan): PageCardModel
+    /** @param list<string> $sharedUrls */
+    private function findPageCard(string $url, ShareFetchPlanModel $plan, array $sharedUrls): ?PageCardModel
     {
         if (isset($plan->known[$url])) {
             return PageCardModel::known($plan->known[$url]);
         }
+        if (\in_array($url, $plan->selfLinks, true)) {
+            return $this->findSelfLinkCard($url, $plan, $sharedUrls);
+        }
+        if (isset($plan->postedForms[$url])) {
+            return $this->readPage($url, $plan->postedForms[$url]);
+        }
 
-        return isset($plan->postedForms[$url])
-            ? $this->postedUrls->resolveCard($url, $plan->postedForms[$url])
-            : $this->pageCards->read($url);
+        return $this->readPage($url);
+    }
+
+    /**
+     * The page the post's object links to, unless the entry already shares it; else the network's card of the post;
+     * else the post's own page.
+     *
+     * @param list<string> $sharedUrls
+     */
+    private function findSelfLinkCard(string $selfLink, ShareFetchPlanModel $plan, array $sharedUrls): ?PageCardModel
+    {
+        $linkedUrl = $this->federatedLinks->findLinkedUrl($selfLink);
+        if ($linkedUrl !== null) {
+            $linkedUrl = TrackingFreeUrl::stripTracking($linkedUrl);
+
+            return \in_array($linkedUrl, $sharedUrls, true) ? null : $this->readPage($linkedUrl);
+        }
+        if (isset($plan->fallbacks[$selfLink])) {
+            return PageCardModel::known($plan->fallbacks[$selfLink]);
+        }
+
+        return $this->readPage($selfLink);
+    }
+
+    private function readPage(string $url, ?string $postedForm = null): ?PageCardModel
+    {
+        try {
+            return $postedForm === null
+                ? $this->pageCards->read($url)
+                : $this->postedUrls->resolveCard($url, $postedForm);
+        } catch (PageFetchException $exception) {
+            $this->logger->warning('No link card for {url}', ['url' => $url, 'exception' => $exception::class]);
+
+            return null;
+        }
     }
 }

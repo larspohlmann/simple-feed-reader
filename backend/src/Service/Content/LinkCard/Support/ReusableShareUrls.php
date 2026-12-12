@@ -22,7 +22,9 @@ final class ReusableShareUrls
         }
         $quoted = QuoteLine::parseTrackingFreeTarget((string) $entry->getText()->getContentHtml());
 
-        return array_values(array_filter($plan->urls, static fn (string $url): bool => $url !== $quoted));
+        $reusable = array_diff($plan->urls, $plan->selfLinks);
+
+        return array_values(array_filter($reusable, static fn (string $url): bool => $url !== $quoted));
     }
 
     private function __construct()

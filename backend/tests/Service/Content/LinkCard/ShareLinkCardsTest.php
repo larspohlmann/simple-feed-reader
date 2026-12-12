@@ -28,6 +28,7 @@ use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\ShareLinkCardsWiring;
+use App\Tests\Support\StubFederatedLinkSource;
 use App\Tests\Support\StubPageCardReader;
 use App\Tests\Support\StubQuotedPostSource;
 use Doctrine\ORM\Decorator\EntityManagerDecorator;
@@ -214,6 +215,53 @@ final class ShareLinkCardsTest extends DbTestCase
         self::assertSame(0, $completed);
         self::assertSame([], $this->cardTitles($post));
         self::assertSame([$post->requireId()], $this->enrichments()->findPendingEntryIds([$post->requireId()]));
+    }
+
+    public function testAFederatedLinkPostIsCardedAndKeyedByTheLinkedPage(): void
+    {
+        $object = 'https://lemmy.example/post/1';
+        $linked = 'https://github.com/a/b';
+        $shareLinkCards = $this->readingLinks([$object => $linked]);
+        $post = $this->queuedSelfLinkPost($object, '<p><a href="' . $object . '">' . $object . '</a></p>');
+
+        $shareLinkCards->complete($this->claimable(), self::fiveFetches());
+
+        self::assertSame(['Card for ' . $linked], $this->cardTitles($post));
+        self::assertSame(
+            $this->entityManager->getConnection()->fetchOne(
+                'SELECT url_hash FROM shared_link WHERE url = ?',
+                [$linked],
+            ),
+            $post->getLocation()->getArticleHash(),
+        );
+    }
+
+    public function testASelfLinkWhoseObjectNamesNoLinkGetsItsStoredNetworkCardWithoutARead(): void
+    {
+        $object = 'https://lemmy.example/post/1';
+        $this->knownLink($object);
+        $post = $this->queuedSelfLinkPost($object, '<p><a href="' . $object . '">' . $object . '</a></p>');
+
+        $this->shareLinkCards->complete($this->claimable(), self::fiveFetches());
+
+        self::assertSame(0, $this->pages->reads());
+        self::assertSame(['Stored ' . $object], $this->cardTitles($post));
+    }
+
+    public function testASelfLinkWhoseObjectLinksAnotherLinkOfThePostAddsNoSecondCard(): void
+    {
+        $object = 'https://lemmy.example/post/1';
+        $shareLinkCards = $this->readingLinks([$object => 'https://b.example/2']);
+        $post = $this->queuedSelfLinkPost(
+            $object,
+            '<p><a href="' . $object . '">' . $object . '</a>'
+            . ' <a href="https://b.example/2">https://b.example/2</a></p>',
+        );
+
+        $shareLinkCards->complete($this->claimable(), self::fiveFetches());
+
+        self::assertSame(['Card for https://b.example/2'], $this->cardTitles($post));
+        self::assertSame(['https://b.example/2'], $this->pages->readUrls());
     }
 
     public function testAKnownPostLinkIsNotRead(): void
@@ -536,6 +584,34 @@ final class ShareLinkCardsTest extends DbTestCase
         $this->entityManager->flush();
 
         return $entry;
+    }
+
+    /** @param array<string, string> $linkedUrlsByObject */
+    private function readingLinks(array $linkedUrlsByObject): ShareLinkCards
+    {
+        return ShareLinkCardsWiring::reading(
+            $this->pages,
+            $this->entityManager,
+            $this->clock,
+            $this->logger,
+            $this->indexWriter,
+            federatedLinks: new StubFederatedLinkSource($linkedUrlsByObject),
+        );
+    }
+
+    private function queuedSelfLinkPost(string $object, string $contentHtml): Entry
+    {
+        $post = new Entry($this->feed, $object, $object, 'Post', $this->clock->now(), $this->clock->now());
+        $post->recordText($post->getText()->withContentHtml($contentHtml));
+        $post->setHeadline(Headline::derived('Post'));
+        $post->getImage()->storePending(null, null, null);
+        $this->entityManager->persist($post);
+        $this->entityManager->persist(
+            new ShareEnrichment($post, ShareEnrichmentKind::LinkCards, $this->clock->now()->modify('-1 minute')),
+        );
+        $this->entityManager->flush();
+
+        return $post;
     }
 
     private function queuedTitledShare(int $number, string $target): Entry
