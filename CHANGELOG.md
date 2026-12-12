@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.12.0] - 2026-12-12
+
 ### Highlights
 
 This release adds offline reading for the Kept list and makes the reader installable as an app on your home screen.
@@ -19,6 +21,36 @@ This release adds offline reading for the Kept list and makes the reader install
 **Images offline.** Images can be saved too, as small compressed copies in a cache of up to 1 GB. Online, the app still shows the originals. Settings shows the sync's progress and the time left.
 
 **Install as an app.** The reader can be added to the home screen and opens without a connection. Updates install at a quiet moment, never while an article is open.
+
+## What's Changed
+* Offline reading of the Kept list (#2830) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2835
+* Offline library: keep image summaries in their own store so startup reads no image bytes by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2837
+* Offline settings: mode, image cache size, threshold and explanations (#2836) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2839
+* Derive the offline mode in ConnectivityService (#2838) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2840
+* Offline sync: progress and ETA, own budgets, smaller image caches by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2844
+* Offline images: store compressed copies (#2842) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2846
+* Offline mode defaults to Off; Sync now works in Off (#2845) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2847
+* Offline: store the articles behind link cards (#2843) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2848
+* fix(#2849): Sync now stays usable after a dropped request by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2850
+* fix(#2851): grey out All items and Favorites in offline mode by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2852
+* fix(#2853): leaving settings offline opens Kept by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2854
+* fix(#2855): space between the On this device row and the tiles by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2856
+* fix(#2857): a dead connection no longer reads as a 504 from the server by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2858
+* fix(#2859): offline sync stops re-downloading images the proxy has none of by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2860
+* feat(#2861): offline sync backs off from images and articles that fail by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2862
+* fix(#2863): a deploy no longer moves the reader version or the list cache release by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2864
+* fix(#2865): the error banner keeps its message readable on a phone by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2866
+* feat(#2867): offline sync downloads several texts, articles and images at once by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2868
+* fix(#2869): every offline setting stays changeable in every mode by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2870
+* feat(#2871): offer 1 GB as an offline image cache size by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2872
+* fix(#2873): offline, a list shows no banner for a lost connection by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2874
+* fix(#2875): the offline pill takes the signal colour, an icon and the header chips' size by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2876
+* fix(#2878): the home-screen icon is rendered at 1024 px by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2879
+* fix(#2880): Switch to offline mode opens Kept, and is offered in off mode with synced posts by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2881
+* docs(#2882): highlights for v1.12.0 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2883
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.11.9...v1.12.0
 
 ## [v1.11.9] - 2026-12-11
 
