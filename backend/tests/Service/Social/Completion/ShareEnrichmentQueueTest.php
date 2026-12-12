@@ -290,6 +290,22 @@ final class ShareEnrichmentQueueTest extends DbTestCase
         self::assertSame([$guid => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
     }
 
+    public function testASelfLinkCardIsDroppedEvenWhenThePostHasOtherLinks(): void
+    {
+        $guid = 'https://lemmy.example/post/1';
+        $post = $this->post(
+            $guid,
+            '<p><a href="' . $guid . '">' . $guid . '</a> <a href="https://b.example/2">https://b.example/2</a></p>',
+        );
+        $card = new LinkCardContent($guid . '?utm_source=mastodon', 'Copied', null, null, 'Lemmy');
+
+        $this->queue->queueWithKnownShares([$post], KnownSharesModel::fromMastodonShares(([$guid => $card]), []));
+        $this->entityManager->flush();
+
+        self::assertSame([], $this->storedCards($this->reload($post)));
+        self::assertSame([$guid => ShareEnrichmentKind::LinkCards], $this->queuedKinds());
+    }
+
     public function testACardedMastodonQuoteLosesItsQuoteLine(): void
     {
         $guid = 'https://mastodon.example/@someone/4';

@@ -48,11 +48,10 @@ final class ShareTargets
      */
     private static function selectSelfLinks(Entry $entry, array $urls): array
     {
-        $addresses = array_filter(
-            [$entry->getGuid(), $entry->getUrl()],
-            static fn (?string $address): bool => $address !== null,
+        $ownAddresses = array_map(
+            TrackingFreeUrl::stripTracking(...),
+            array_filter([$entry->getGuid(), $entry->getUrl()]),
         );
-        $ownAddresses = array_map(TrackingFreeUrl::stripTracking(...), $addresses);
 
         return array_values(array_filter($urls, static fn (string $url): bool => \in_array($url, $ownAddresses, true)));
     }

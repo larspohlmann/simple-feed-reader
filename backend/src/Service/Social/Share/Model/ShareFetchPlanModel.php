@@ -16,7 +16,7 @@ final readonly class ShareFetchPlanModel
      * @param list<string>              $urls        tracking-free, in post order
      * @param array<string, string>     $postedForms the href to compare against, by URL
      * @param array<string, SharedLink> $known       the stored link of a URL that needs no read, by URL
-     * @param list<string>              $selfLinks   the urls that are the post's own address, each read as an object
+     * @param list<string>              $selfLinks   the post's own addresses; each costs an object read and a page read
      */
     public function __construct(
         public array $urls,

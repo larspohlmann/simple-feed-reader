@@ -7,6 +7,7 @@ namespace App\Service\Social\Completion\Support;
 use App\Entity\Entry;
 use App\Entity\LinkCardContent;
 use App\Service\Content\LinkCard\Support\StorableLinkCard;
+use App\Service\Foundation\Url\Support\TrackingFreeUrl;
 use App\Service\Social\Share\Support\ShareTargets;
 
 /**
@@ -18,6 +19,9 @@ final class PostedLinkCard
     public static function resolveCard(Entry $entry, LinkCardContent $card): ?LinkCardContent
     {
         $plan = ShareTargets::buildPlan($entry, []);
+        if (\in_array(TrackingFreeUrl::stripTracking($card->url), $plan->selfLinks, true)) {
+            return null;
+        }
         $targets = array_values(array_diff($plan->urls, $plan->selfLinks));
         if (\in_array($card->url, $targets, true)) {
             return $card;
