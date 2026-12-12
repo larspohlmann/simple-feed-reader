@@ -47,8 +47,14 @@ interface Connection {
   disconnect(): Promise<void>;
 }
 
-/** Everything the reader and the offline sync ask for, owned by the spec. */
+/** The stubbed server in Automatic, the mode that syncs and switches on its own. */
 async function stubReader(page: Page): Promise<Connection> {
+  await presetLocalStorage(page, { 'sfr.user.1.offlineMode': 'automatic' });
+  return stubServer(page);
+}
+
+/** Everything the reader and the offline sync ask for, owned by the spec. */
+async function stubServer(page: Page): Promise<Connection> {
   await stubOneFeedReader(page, 'Fixture feed');
   await stubFixtureImages(page);
   await stubEntryStates(page, [...KEPT, ...ALL]);
@@ -224,6 +230,19 @@ test('switching to on in settings, then back, shows the kept list offline', asyn
   await page.clock.fastForward('02:00');
   await page.evaluate(() => undefined);
   expect(healthRequests).toEqual([]);
+});
+
+test('stores the kept list by hand in the default mode', async ({ page }) => {
+  await stubServer(page);
+  await page.goto('/settings/offline');
+  const syncNow = page.getByRole('button', { name: 'Sync now', exact: true });
+  await expect(syncNow).toBeEnabled();
+  await page.clock.fastForward('00:05');
+  expect(await countStored(page)).toEqual({ items: 0, images: 0 });
+
+  await syncNow.click();
+
+  await expect.poll(() => countStored(page), { timeout: 15_000 }).toEqual({ items: 2, images: 1 });
 });
 
 test('the pill leaves on mode when the server answers', async ({ page }) => {
