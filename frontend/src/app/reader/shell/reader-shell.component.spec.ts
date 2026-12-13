@@ -274,6 +274,13 @@ describe('ReaderShellComponent', () => {
       .forEach((request) => request.flush({ states: entries.map(pickEntryState) }));
   }
 
+  /** The followed stories load only while Trending is on (#2913). */
+  function answerFollowedStories(expected: number): void {
+    const followed = ctrl.match('https://api.test/api/trending/followed');
+    expect(followed).toHaveLength(expected);
+    followed.forEach((request) => request.flush({ stories: [] }));
+  }
+
   function boot(entryOverride: Partial<typeof entry> = {}, forYouUnread = 0) {
     const fixture = TestBed.createComponent(ReaderShellComponent);
     fixture.detectChanges(); // ngOnInit + initial effects
@@ -287,7 +294,7 @@ describe('ReaderShellComponent', () => {
     );
     ctrl.expectOne('https://api.test/api/tags').flush({ tags: [] });
     ctrl.expectOne('https://api.test/api/saved-searches').flush({ savedSearches: [] });
-    ctrl.expectOne('https://api.test/api/trending/followed').flush({ stories: [] });
+    answerFollowedStories(TestBed.inject(PreferencesService).trendingEnabled() ? 1 : 0);
     ctrl
       .expectOne('https://api.test/api/labels')
       .flush({ labels: [], unlabeled: { favoriteCount: 0, keptCount: 0 } });

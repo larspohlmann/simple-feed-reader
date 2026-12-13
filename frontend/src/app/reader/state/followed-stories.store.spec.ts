@@ -1,8 +1,9 @@
-import { computed } from '@angular/core';
+import { WritableSignal, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { FollowedStoriesResponseDto, FollowedStoryDto } from '../trending/trending.models';
 import { TrendingApi } from '../trending/trending-api';
+import { PreferencesService } from '../../core/preferences/preferences.service';
 import { aStory } from '../../../testing/entry-testing';
 import { FollowedStoriesStore } from './followed-stories.store';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from './sidebar-freshness';
@@ -21,16 +22,25 @@ describe('FollowedStoriesStore (#2128)', () => {
     nextBuildDueAt: null,
   });
 
+  let trendingEnabled: WritableSignal<boolean>;
+
   function setup(api: Partial<TrendingApi>): FollowedStoriesStore {
     TestBed.configureTestingModule({
-      providers: [FollowedStoriesStore, { provide: TrendingApi, useValue: api }],
+      providers: [
+        FollowedStoriesStore,
+        { provide: TrendingApi, useValue: api },
+        { provide: PreferencesService, useValue: { trendingEnabled } },
+      ],
     });
     return TestBed.inject(FollowedStoriesStore);
   }
 
   const answering = (stories: FollowedStoryDto[] = rows) => jest.fn(() => of(reply(stories)));
 
-  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-11-16T12:00:00Z') }));
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-11-16T12:00:00Z') });
+    trendingEnabled = signal(true);
+  });
   afterEach(() => jest.useRealTimers());
 
   it('load() adopts the response in server order', () => {
@@ -39,6 +49,51 @@ describe('FollowedStoriesStore (#2128)', () => {
     store.load();
 
     expect(store.stories()).toEqual(rows);
+  });
+
+  describe('with Trending switched off (#2913)', () => {
+    it('asks nothing, by load or by a poll tick', () => {
+      const followed = answering();
+      trendingEnabled.set(false);
+      const store = setup({ followed });
+
+      store.load();
+      store.reloadIfStale();
+
+      expect(followed).not.toHaveBeenCalled();
+      expect(store.stories()).toEqual([]);
+    });
+
+    it('loads once the reader switches Trending on', () => {
+      const followed = answering();
+      trendingEnabled.set(false);
+      const store = setup({ followed });
+      TestBed.tick();
+
+      trendingEnabled.set(true);
+      TestBed.tick();
+
+      expect(followed).toHaveBeenCalledTimes(1);
+      expect(store.stories()).toEqual(rows);
+    });
+
+    it('drops the stories and the load on the wire once the reader switches Trending off', () => {
+      const answer = new Subject<FollowedStoriesResponseDto>();
+      const followed = jest
+        .fn()
+        .mockReturnValueOnce(of(reply(rows)))
+        .mockReturnValue(answer);
+      const store = setup({ followed });
+      store.load();
+      TestBed.tick();
+      store.load();
+
+      trendingEnabled.set(false);
+      TestBed.tick();
+      answer.next(reply([story(9)]));
+
+      expect(store.stories()).toEqual([]);
+    });
   });
 
   it('byId() finds a story, and answers null for one that is not followed', () => {

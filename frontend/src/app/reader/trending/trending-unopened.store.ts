@@ -6,6 +6,7 @@ import { TrendingApi } from './trending-api';
 import { TrendingUnopened } from './trending.models';
 import { NO_TRENDING_UNOPENED, sameTrendingUnopened } from './trending-window';
 import { TrendingWindowService } from './trending-window.service';
+import { onTrendingSwitch } from './trending-switch';
 
 /** The sidebar's Trending badge: unopened stories in the window the sidebar links to (#2017, #2913). Asks nothing
  *  while the reader has Trending switched off. */
@@ -29,13 +30,10 @@ export class TrendingUnopenedStore {
       if (this.trendingWindow.window() === this.unopened().window) return;
       untracked(() => this.load());
     });
-    let wasEnabled = untracked(this.preferences.trendingEnabled);
-    effect(() => {
-      const enabled = this.preferences.trendingEnabled();
-      if (enabled === wasEnabled) return;
-      wasEnabled = enabled;
-      untracked(() => (enabled ? this.load() : this.clear()));
-    });
+    onTrendingSwitch(
+      () => this.load(),
+      () => this.clear(),
+    );
   }
 
   load(): void {
