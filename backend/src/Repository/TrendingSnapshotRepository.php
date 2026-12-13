@@ -63,7 +63,7 @@ final class TrendingSnapshotRepository extends ServiceEntityRepository
         $this->getEntityManager()->getConnection()->executeStatement(
             'UPDATE trending_snapshot SET ticked_at = ?, tick_duration_ms = ? WHERE user_id = ? AND time_window = ?',
             [
-                $report->tickedAt->format('Y-m-d H:i:s'),
+                NaiveUtc::format($report->tickedAt),
                 $report->durationMilliseconds,
                 $report->userId,
                 TrendingWindow::Day->value,
@@ -85,7 +85,7 @@ final class TrendingSnapshotRepository extends ServiceEntityRepository
         $connection->insert('trending_snapshot', [
             'user_id' => $report->userId,
             'time_window' => $report->window->value,
-            'built_at' => $report->builtAt->format('Y-m-d H:i:s'),
+            'built_at' => NaiveUtc::format($report->builtAt),
             'entry_count' => $report->entryCount,
             'active_feed_count' => $report->activeFeedCount,
             'story_count' => $report->storyCount,

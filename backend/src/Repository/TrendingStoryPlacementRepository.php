@@ -84,7 +84,7 @@ final class TrendingStoryPlacementRepository extends ServiceEntityRepository
         return (int) $this->getEntityManager()->getConnection()->executeStatement(
             'DELETE FROM trending_story_placement WHERE user_id = ? AND time_window = ? AND EXISTS ('
             . 'SELECT 1 FROM entry WHERE entry.id = trending_story_placement.entry_id AND entry.effective_date < ?)',
-            [$build->userId, $build->window->value, self::stored($build->since)],
+            [$build->userId, $build->window->value, NaiveUtc::format($build->since)],
         );
     }
 
@@ -107,10 +107,5 @@ final class TrendingStoryPlacementRepository extends ServiceEntityRepository
                 $storyIdByEntry,
             ),
         );
-    }
-
-    private static function stored(\DateTimeImmutable $moment): string
-    {
-        return $moment->format('Y-m-d H:i:s');
     }
 }

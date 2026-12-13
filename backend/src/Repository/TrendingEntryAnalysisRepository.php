@@ -56,7 +56,7 @@ final class TrendingEntryAnalysisRepository extends ServiceEntityRepository
                 $entryId,
                 $analysis->inputHash,
                 $analysis->payload,
-                $analysis->analysedAt->format('Y-m-d H:i:s'),
+                NaiveUtc::format($analysis->analysedAt),
             );
         }
         $connection->executeStatement(

@@ -59,7 +59,7 @@ final readonly class TrendingStoryHistoryRepository
             . ' JOIN trending_story story ON story.id = member.story_id'
             . ' JOIN entry recent ON recent.id = member.entry_id WHERE story.user_id = ? AND recent.effective_date >= ?'
             . ' ORDER BY member.story_id, member.entry_id',
-            [$userId, self::stored($since)],
+            [$userId, NaiveUtc::format($since)],
         );
         $entryIdsByStory = [];
         $storyRows = [];
@@ -119,7 +119,7 @@ final readonly class TrendingStoryHistoryRepository
             . ' AND NOT EXISTS (SELECT 1 FROM trending_story_entry member'
             . ' JOIN entry recent ON recent.id = member.entry_id'
             . ' WHERE member.story_id = trending_story.id AND recent.effective_date >= ?)',
-            [$build->userId, self::stored($build->since)],
+            [$build->userId, NaiveUtc::format($build->since)],
         );
     }
 
@@ -264,12 +264,12 @@ final readonly class TrendingStoryHistoryRepository
     {
         $connection = $this->connection();
         [$firstJoinedAt, $lastJoinedAt] = $joinedAts === []
-            ? [self::stored($build->builtAt), self::stored($build->builtAt)]
+            ? [NaiveUtc::format($build->builtAt), NaiveUtc::format($build->builtAt)]
             : [min($joinedAts), max($joinedAts)];
         $connection->insert('trending_story', [
             'user_id' => $build->userId,
-            'first_seen' => self::stored($assignment->group->firstSeen),
-            'last_seen' => self::stored($assignment->group->lastSeen),
+            'first_seen' => NaiveUtc::format($assignment->group->firstSeen),
+            'last_seen' => NaiveUtc::format($assignment->group->lastSeen),
             'first_joined_at' => $firstJoinedAt,
             'last_joined_at' => $lastJoinedAt,
             ...self::buildFallbackColumns($assignment->fallbackTitle),
@@ -296,8 +296,8 @@ final readonly class TrendingStoryHistoryRepository
             . ' = CASE WHEN :fallback_title IS NULL THEN fallback_entry_id ELSE :fallback_entry_id END'
             . ' WHERE id = :story',
             [
-                'firstSeen' => self::stored($assignment->group->firstSeen),
-                'lastSeen' => self::stored($assignment->group->lastSeen),
+                'firstSeen' => NaiveUtc::format($assignment->group->firstSeen),
+                'lastSeen' => NaiveUtc::format($assignment->group->lastSeen),
                 'firstJoinedAt' => $firstJoinedAt,
                 'lastJoinedAt' => $lastJoinedAt,
                 'story' => $storyId,
@@ -378,7 +378,7 @@ final readonly class TrendingStoryHistoryRepository
     {
         $joinedAts = [];
         foreach ($members as $member) {
-            $joinedAts[$member->entryId] = $earliestJoins[$member->entryId] ?? self::stored($builtAt);
+            $joinedAts[$member->entryId] = $earliestJoins[$member->entryId] ?? NaiveUtc::format($builtAt);
         }
 
         return $joinedAts;
@@ -410,10 +410,5 @@ final readonly class TrendingStoryHistoryRepository
     private static function buildReaderCondition(int $userId): string
     {
         return \sprintf('story_id IN (SELECT id FROM trending_story WHERE user_id = %d)', $userId);
-    }
-
-    private static function stored(\DateTimeImmutable $moment): string
-    {
-        return $moment->format('Y-m-d H:i:s');
     }
 }
