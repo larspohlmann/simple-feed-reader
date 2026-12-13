@@ -7,12 +7,14 @@ import { NetworkSurfaceSwitches } from '../state/network-surface-switches.servic
 import { RecommendationsService } from '../state/recommendations.service';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { TagsStore } from '../state/tags.store';
+import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
 
 /** What the reader fetches once as it opens; the counts poll keeps it moving after that. */
 @Injectable()
 export class ReaderBootLoads {
   private readonly savedSearches = inject(SavedSearchesStore);
   private readonly followedStories = inject(FollowedStoriesStore);
+  private readonly trendingUnopened = inject(TrendingUnopenedStore);
   private readonly labels = inject(LabelsStore);
   private readonly networkSwitches = inject(NetworkSurfaceSwitches);
   private readonly tags = inject(TagsStore);
@@ -23,6 +25,7 @@ export class ReaderBootLoads {
   start(): void {
     this.savedSearches.load();
     this.followedStories.load();
+    this.trendingUnopened.load();
     this.labels.reload();
     this.networkSwitches.loadExclusions();
     this.tags.load();

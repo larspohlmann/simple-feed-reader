@@ -122,7 +122,7 @@ and read like this (`CountsScenarioTest`):
 ```php
 $this->assertScenario(
     ScenarioKind::Request,
-    static fn () => $tallies->buildTallies($user, TrendingWindow::Day),
+    static fn () => $tallies->countTallies($user),
     new PlanPin('UnreadCountRepository::perSubscription', 'entry', 'idx_entry_feed_root'),
 );
 ```

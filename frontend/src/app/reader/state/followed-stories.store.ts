@@ -1,14 +1,18 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { EMPTY, Observable, defer, finalize, tap } from 'rxjs';
 import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
+import { PreferencesService } from '../../core/preferences/preferences.service';
 import { FollowedStoryDto, TrendingStoryDto } from '../trending/trending.models';
 import { TrendingApi } from '../trending/trending-api';
+import { onTrendingSwitch } from '../trending/trending-switch';
 import { StaleGatedLoad } from './stale-gated-load';
 
-/** The Trending stories the reader follows (#2128), in the order the server ranks them. */
+/** The Trending stories the reader follows (#2128), in the order the server ranks them. Asks nothing while the
+ *  reader has Trending switched off (#2913). */
 @Injectable({ providedIn: 'root' })
 export class FollowedStoriesStore {
   private readonly api = inject(TrendingApi);
+  private readonly preferences = inject(PreferencesService);
 
   private readonly followed = accountSignal<FollowedStoryDto[]>([], { equal: sameFollowedStories });
   readonly stories = this.followed.asReadonly();
@@ -32,6 +36,10 @@ export class FollowedStoriesStore {
       this.sending.clear();
       this.nextBuildDueAt = null;
     });
+    onTrendingSwitch(
+      () => this.load(),
+      () => this.clear(),
+    );
   }
 
   byId(id: number): FollowedStoryDto | null {
@@ -40,6 +48,7 @@ export class FollowedStoriesStore {
 
   /** An answer overtaken by a change made here asks again, so the list never waits a poll for the server's word. */
   load(): void {
+    if (!this.preferences.trendingEnabled()) return;
     const changesWhenSent = this.localChanges;
     this.loads.run(this.api.followed(), (response) => {
       if (this.localChanges !== changesWhenSent) {
@@ -59,6 +68,13 @@ export class FollowedStoriesStore {
 
   reloadIfStale(): void {
     if (this.loads.isStale() && this.buildIsDue()) this.load();
+  }
+
+  private clear(): void {
+    this.loads.forget();
+    this.followed.set([]);
+    this.answered.set(false);
+    this.nextBuildDueAt = null;
   }
 
   private buildIsDue(): boolean {

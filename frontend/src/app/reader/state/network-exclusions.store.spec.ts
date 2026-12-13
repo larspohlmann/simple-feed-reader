@@ -10,9 +10,17 @@ import { SubscriptionsStore } from './subscriptions.store';
 import { EntriesStore } from './entries.store';
 import { FollowedStoriesStore } from './followed-stories.store';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from './sidebar-freshness';
+import {
+  provideTrendingUnopenedStub,
+  stubTrendingUnopened,
+} from '../../../testing/trending-unopened-testing';
 
 const followedStories = { load: jest.fn() };
-beforeEach(() => followedStories.load.mockClear());
+let badge = stubTrendingUnopened();
+beforeEach(() => {
+  followedStories.load.mockClear();
+  badge = stubTrendingUnopened();
+});
 
 describe.each<{ store: NetworkExcludingSurface; surface: NetworkExclusionSurface }>([
   { store: 'allItems', surface: 'all-items' },
@@ -29,6 +37,7 @@ describe.each<{ store: NetworkExcludingSurface; surface: NetworkExclusionSurface
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
         { provide: EntriesStore, useValue: { reloadIfShowing: jest.fn() } },
         { provide: FollowedStoriesStore, useValue: followedStories },
+        provideTrendingUnopenedStub(badge),
       ],
     });
     return TestBed.inject(NETWORK_EXCLUSION_STORES)[storeSurface];
@@ -128,6 +137,7 @@ describe('the Trending network switches', () => {
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly: jest.fn() } },
         { provide: EntriesStore, useValue: { reloadIfShowing } },
         { provide: FollowedStoriesStore, useValue: followedStories },
+        provideTrendingUnopenedStub(badge),
       ],
     });
     const store = TestBed.inject(NETWORK_EXCLUSION_STORES).trending;
@@ -140,7 +150,7 @@ describe('the Trending network switches', () => {
     expect(reloadIfShowing).toHaveBeenCalledWith('trending');
   });
 
-  it('reload the followed stories once a switch lands', () => {
+  it('reload the followed stories and the Trending badge once a switch lands', () => {
     const write = new Subject<undefined>();
     TestBed.configureTestingModule({
       providers: [
@@ -154,6 +164,7 @@ describe('the Trending network switches', () => {
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly: jest.fn() } },
         { provide: EntriesStore, useValue: { reloadIfShowing: jest.fn() } },
         { provide: FollowedStoriesStore, useValue: followedStories },
+        provideTrendingUnopenedStub(badge),
       ],
     });
 
@@ -162,6 +173,7 @@ describe('the Trending network switches', () => {
     write.next(undefined);
 
     expect(followedStories.load).toHaveBeenCalledTimes(1);
+    expect(badge.load).toHaveBeenCalledTimes(1);
   });
 
   it('leave the other surfaces’ lists alone', () => {
@@ -178,6 +190,7 @@ describe('the Trending network switches', () => {
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly: jest.fn() } },
         { provide: EntriesStore, useValue: { reloadIfShowing } },
         { provide: FollowedStoriesStore, useValue: followedStories },
+        provideTrendingUnopenedStub(badge),
       ],
     });
 
@@ -185,5 +198,6 @@ describe('the Trending network switches', () => {
 
     expect(reloadIfShowing).not.toHaveBeenCalledWith('trending');
     expect(followedStories.load).not.toHaveBeenCalled();
+    expect(badge.load).not.toHaveBeenCalled();
   });
 });

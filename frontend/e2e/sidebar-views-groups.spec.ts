@@ -65,7 +65,6 @@ async function stubViews(page: Page, style: SidebarStyle, { everyView }: Views):
     sharedCount: 2,
     likedCount: 3,
     viewedCount: 788,
-    trending: { window: 'day', unopened: everyView ? 8 : 0 },
     yourStream: { available: everyView, unreadCount: 18, entryCount: 18 },
     unreadTotals: { ...base.unreadTotals, forYou: 46 },
   });
@@ -74,6 +73,10 @@ async function stubViews(page: Page, style: SidebarStyle, { everyView }: Views):
   );
   await page.route(/\/api\/tags(?:[?#]|$)/, (route) => route.fulfill({ json: { tags: [NEWS] } }));
   await page.route(/\/api\/labels(?:[?#]|$)/, (route) => route.fulfill({ json: LABELS }));
+  await page.route(
+    (url) => url.pathname === '/api/trending/unopened',
+    (route) => route.fulfill({ json: { window: 'day', unopened: everyView ? 8 : 0 } }),
+  );
   await page.route(
     (url) => url.pathname === '/api/trending/followed',
     (route) =>

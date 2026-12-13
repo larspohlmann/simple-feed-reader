@@ -6,6 +6,7 @@ import { filter } from 'rxjs';
 import { ListPreferences } from '../list/list-preferences.service';
 import { SelectionOf, sameSelection, trendingStorySelection } from '../query/query';
 import { FollowedStoriesStore } from '../state/followed-stories.store';
+import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
 import { parseRootStory } from '../trending/story';
 import { ReaderRouteState } from './reader-route-state.service';
 
@@ -17,6 +18,7 @@ const ONTO_THE_LIST: NavigationExtras = { queryParamsHandling: 'preserve' };
 export class StoryOverlay {
   private readonly router = inject(Router);
   private readonly followedStories = inject(FollowedStoriesStore);
+  private readonly trendingUnopened = inject(TrendingUnopenedStore);
   private readonly listPreferences = inject(ListPreferences);
   private readonly location = inject(Location);
 
@@ -51,6 +53,7 @@ export class StoryOverlay {
   /** The story is gone from the server: the list beneath takes its place, and the sidebar drops it. */
   leaveStoryThatIsGone(): void {
     this.followedStories.load();
+    this.trendingUnopened.load();
     void this.router.navigate(['/'], { ...ONTO_THE_LIST, replaceUrl: true });
   }
 

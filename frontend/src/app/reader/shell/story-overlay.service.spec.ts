@@ -9,12 +9,17 @@ import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { storyRootState } from '../trending/story';
 import { ReaderRouteState } from './reader-route-state.service';
 import { StoryOverlay } from './story-overlay.service';
+import {
+  provideTrendingUnopenedStub,
+  stubTrendingUnopened,
+} from '../../../testing/trending-unopened-testing';
 
 describe('StoryOverlay (#2329)', () => {
   let storyId: ReturnType<typeof signal<number | null>>;
   let order: ReturnType<typeof signal<'newest' | 'oldest'>>;
   let navigate: jest.Mock;
   let reloadFollowed: jest.Mock;
+  let badge: ReturnType<typeof stubTrendingUnopened>;
   let routerEvents: Subject<Event>;
   let historyState: unknown;
 
@@ -23,6 +28,7 @@ describe('StoryOverlay (#2329)', () => {
     order = signal<'newest' | 'oldest'>('newest');
     navigate = jest.fn(() => Promise.resolve(true));
     reloadFollowed = jest.fn();
+    badge = stubTrendingUnopened();
     routerEvents = new Subject<Event>();
     historyState = state;
     TestBed.configureTestingModule({
@@ -32,6 +38,7 @@ describe('StoryOverlay (#2329)', () => {
         { provide: Location, useValue: { getState: () => historyState } },
         { provide: ReaderRouteState, useValue: { storyId } },
         { provide: FollowedStoriesStore, useValue: { load: reloadFollowed } },
+        provideTrendingUnopenedStub(badge),
         {
           provide: ListPreferences,
           useValue: {
@@ -77,6 +84,7 @@ describe('StoryOverlay (#2329)', () => {
     setup(42).leaveStoryThatIsGone();
 
     expect(reloadFollowed).toHaveBeenCalled();
+    expect(badge.load).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/'], {
       queryParamsHandling: 'preserve',
       replaceUrl: true,

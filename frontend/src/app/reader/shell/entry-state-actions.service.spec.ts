@@ -35,6 +35,10 @@ import { ListCover } from './list-cover';
 import type { ListHeading } from './list-heading.service';
 import { Mark } from '../state/marks';
 import { Problem } from '../../core/problem';
+import {
+  provideTrendingUnopenedStub,
+  stubTrendingUnopened,
+} from '../../../testing/trending-unopened-testing';
 
 const aProblem: Problem = { title: 'Nope', status: 500, type: 'about:blank' };
 
@@ -56,6 +60,9 @@ function selectionOf(routeState: object): Signal<Selection> {
   return (selection ?? (() => ({ kind: 'all', unread: false }))) as Signal<Selection>;
 }
 
+const badge = stubTrendingUnopened();
+beforeEach(() => jest.mocked(badge.load).mockClear());
+
 function createActions(collaborators: Collaborators): EntryStateActions {
   TestBed.configureTestingModule({
     imports: [provideTranslocoTesting()],
@@ -68,6 +75,7 @@ function createActions(collaborators: Collaborators): EntryStateActions {
       provideRouter([]),
       ...provideRouteListForTest(collaborators.entries, selectionOf(collaborators.routeState)),
       { provide: SubscriptionsStore, useValue: collaborators.subscriptions },
+      provideTrendingUnopenedStub(badge),
       { provide: SavedSearchesStore, useValue: collaborators.savedSearches ?? {} },
       { provide: ReaderRouteState, useValue: collaborators.routeState },
       { provide: ToastService, useValue: collaborators.toast ?? { show: jest.fn() } },
@@ -108,6 +116,7 @@ describe('EntryStateActions liking (#1600)', () => {
         { provide: EntryRowCache, useValue: {} },
         { provide: EntrySocialActs, useValue: { setLiked } },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
+        provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
@@ -219,6 +228,7 @@ describe('EntryStateActions opening', () => {
         provideRouter([]),
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: {} },
+        provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
@@ -297,10 +307,11 @@ describe('EntryStateActions reading counts (#1679)', () => {
     expect(reloadCountsQuietly).not.toHaveBeenCalled();
   });
 
-  it('recounts the scope totals once a read is saved, by ticking or by opening', () => {
+  it('recounts the scope totals and the Trending badge once a view is saved, by ticking or by opening', () => {
     actions.toggleRead(anEntry({ id: 1 }));
     outcome().onSaved?.();
     expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(badge.load).toHaveBeenCalledTimes(1);
 
     const opened = anEntry({ id: 2 });
     openEntry.set(opened);
@@ -309,6 +320,7 @@ describe('EntryStateActions reading counts (#1679)', () => {
     outcome(1).onSaved?.();
 
     expect(reloadCountsQuietly).toHaveBeenCalledTimes(2);
+    expect(badge.load).toHaveBeenCalledTimes(2);
   });
 
   it('reads and recounts when following the original link reads the entry, but not for a hidden one', () => {
@@ -326,6 +338,7 @@ describe('EntryStateActions reading counts (#1679)', () => {
     outcome().onSaved?.();
 
     expect(reloadCountsQuietly).not.toHaveBeenCalled();
+    expect(badge.load).not.toHaveBeenCalled();
   });
 });
 
@@ -614,6 +627,7 @@ describe('EntryStateActions deleting my own post (#1972)', () => {
         provideRouter([]),
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
+        provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
@@ -678,6 +692,7 @@ describe('EntryStateActions on a post deleted on its network (#1975)', () => {
         provideRouter([]),
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
+        provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
@@ -743,6 +758,7 @@ describe('EntryStateActions voting (#2218)', () => {
         { provide: EntryRowCache, useValue: {} },
         { provide: EntrySocialActs, useValue: { setVote, refreshVote } },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
+        provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: LabelsStore, useValue: {} },
         {
@@ -1086,6 +1102,7 @@ describe('EntryStateActions toggling several labels on one row (#2581)', () => {
         provideRouter([]),
         ...provideRouteListForTest({}),
         { provide: SubscriptionsStore, useValue: {} },
+        provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         {
           provide: ReaderRouteState,
@@ -1313,6 +1330,7 @@ describe('EntryStateActions retrying a failed favorite from the banner (#2587)',
         ListCover,
         { provide: ListContext, useFactory: () => new TestListContext(inject(EntriesStore)) },
         { provide: SubscriptionsStore, useValue: { bumpCount } },
+        provideTrendingUnopenedStub(badge),
         { provide: SavedSearchesStore, useValue: {} },
         { provide: LabelsStore, useValue: { reload: jest.fn() } },
         {

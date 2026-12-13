@@ -11,9 +11,9 @@ use App\Enum\InclusionSurface;
 use App\Enum\SocialFeedKind;
 use App\Enum\SourceFormat;
 use App\Repository\SubscriptionDisplayTitle;
-use App\Service\Curation\Trending\Model\SurfaceTalliesModel;
 use App\Service\Foundation\Text\Support\PlainText;
 use App\Service\Foundation\Url\Support\FeedWebsite;
+use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 use App\Service\Social\Social\Support\SocialFeedClassifier;
 
 final class SubscriptionJson
@@ -38,7 +38,7 @@ final class SubscriptionJson
      */
     public static function list(
         array $subscriptions,
-        SurfaceTalliesModel $tallies,
+        SubscriptionTalliesModel $tallies,
         array $socialAccounts,
         array $lemmyHosts,
     ): array {
@@ -46,12 +46,12 @@ final class SubscriptionJson
             'subscriptions' => array_map(
                 static fn (Subscription $subscription): array => self::one(
                     $subscription,
-                    $tallies->subscriptions->unreadCounts[$subscription->requireId()] ?? 0,
-                    $tallies->subscriptions->entryCounts[$subscription->requireId()] ?? 0,
+                    $tallies->unreadCounts[$subscription->requireId()] ?? 0,
+                    $tallies->entryCounts[$subscription->requireId()] ?? 0,
                 ),
                 $subscriptions,
             ),
-            ...SubscriptionCountsJson::surfaceTotals($tallies),
+            ...SubscriptionCountsJson::sidebarTotals($tallies),
             'socialAccounts' => array_map(self::socialAccount(...), $socialAccounts),
             'lemmyHosts' => $lemmyHosts,
         ];

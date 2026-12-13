@@ -9,6 +9,10 @@ import { EntriesStore } from '../../reader/state/entries.store';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
 import { MutedTermDto } from './muted-terms-api';
 import { BACKFILL_POLL_MS, MutedTermsSectionComponent } from './muted-terms-section.component';
+import {
+  provideTrendingUnopenedStub,
+  stubTrendingUnopened,
+} from '../../../testing/trending-unopened-testing';
 
 const URL = '/api/me/muted-terms';
 
@@ -21,6 +25,7 @@ describe('MutedTermsSectionComponent', () => {
   let fixture: ComponentFixture<MutedTermsSectionComponent>;
   const entries = { reload: jest.fn() };
   const subscriptions = { reloadCountsQuietly: jest.fn() };
+  const badge = stubTrendingUnopened();
 
   function mount(terms: MutedTermDto[]): void {
     TestBed.configureTestingModule({
@@ -32,6 +37,7 @@ describe('MutedTermsSectionComponent', () => {
         { provide: API_BASE_URL, useValue: '' },
         { provide: EntriesStore, useValue: entries },
         { provide: SubscriptionsStore, useValue: subscriptions },
+        provideTrendingUnopenedStub(badge),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -183,6 +189,7 @@ describe('MutedTermsSectionComponent', () => {
     expect(input().value).toBe('');
     expect(entries.reload).toHaveBeenCalledTimes(1);
     expect(subscriptions.reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(badge.load).toHaveBeenCalledTimes(1);
   });
 
   it('appends a new term, as the server lists them oldest first', () => {

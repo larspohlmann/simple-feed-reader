@@ -148,7 +148,6 @@ export function subscriptionsJson(
     sharedCount: 0,
     likedCount: 0,
     viewedCount: 0,
-    trending: { window: 'day', unopened: 0 },
     socialAccounts: [],
     lemmyHosts: [],
     unreadTotals: unreadTotalsOf(subscriptions),

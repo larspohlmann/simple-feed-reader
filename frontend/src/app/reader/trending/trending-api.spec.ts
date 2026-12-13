@@ -36,6 +36,16 @@ describe('TrendingApi (#2017)', () => {
     expect(page).toEqual({ items: [aStory({ id: 9 })], nextCursor: null });
   });
 
+  it("reads a window's unopened stories from their own endpoint (#2913)", () => {
+    let unopened: unknown;
+    api.unopened('week').subscribe((answer) => (unopened = answer));
+    const request = ctrl.expectOne((each) => each.url === 'https://api.test/api/trending/unopened');
+    expect(request.request.params.get('window')).toBe('week');
+    request.flush({ window: 'week', unopened: 4 });
+
+    expect(unopened).toEqual({ window: 'week', unopened: 4 });
+  });
+
   it("records when the window's stories were built (#2264)", () => {
     api.page('week').subscribe();
     ctrl

@@ -131,9 +131,10 @@ final class SubscriptionControllerTest extends ApiTestCase
         self::assertIsArray($list['unreadTotals']);
         self::assertSame(2, $list['unreadTotals']['allItems']);
         self::assertSame(0, $list['unreadTotals']['forYou']);
+        self::assertArrayNotHasKey('trending', $list);
     }
 
-    public function testCountsReturnsUnreadPerFeedAndSurfaceTotals(): void
+    public function testCountsReturnsUnreadPerFeedAndSidebarTotals(): void
     {
         $client = self::createClient();
         $headers = $this->bearerFor($this->factory()->create('counter@example.com'));
@@ -173,6 +174,7 @@ final class SubscriptionControllerTest extends ApiTestCase
         self::assertSame([['id' => $subscriptionId, 'unreadCount' => 2, 'entryCount' => 2]], $counts['subscriptions']);
         self::assertSame(0, $counts['favoritesCount']);
         self::assertSame(0, $counts['keptCount']);
+        self::assertArrayNotHasKey('trending', $counts);
         self::assertSame(0, $counts['viewedCount']);
         self::assertIsArray($counts['unreadTotals']);
         self::assertSame(2, $counts['unreadTotals']['allItems']);
