@@ -813,6 +813,26 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         self::assertSame('{"comment_id":34,"deleted":true}', $this->http->requests[1]['body']);
     }
 
+    public function testRefusesToDeleteALemmyPostThroughTheReplyPath(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, []);
+        $user = $this->signIn($client, 'lemmy-post-as-reply@example.test');
+        $this->lemmyAccountOf($user, name: 'alice');
+        $entryId = $this->persistAuthoredLemmyPost($user, 'https://lemmy.example/u/alice');
+
+        $client->request('DELETE', sprintf(
+            '/api/entries/%d/comments/reply?address=%s',
+            $entryId,
+            rawurlencode(self::OWN_LEMMY_POST),
+        ));
+
+        $this->assertRejected($client, Response::HTTP_CONFLICT);
+        self::assertSame('social_post_unsupported', $this->payload($client)['type']);
+        self::assertSame([], $this->http->requests);
+        $this->entityManager()->clear();
+        self::assertNotNull($this->entityManager()->find(Entry::class, $entryId));
+    }
+
     private function persistAuthoredLemmyPost(User $user, string $authorUrl): int
     {
         $fixtures = new NetworkFeedSubscriptions($this->entityManager());

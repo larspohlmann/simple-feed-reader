@@ -214,10 +214,11 @@ final class OwnReplyDeletionTest extends DbTestCase
         $accounts = $this->entityManager->getRepository(SocialAccount::class);
         $guard = new ActingAccountGuard($this->entityManager);
         $mastodon = $this->mastodon;
-        $network = new ServiceLocator([
-            'mastodon' => static fn (): FakeMastodonNetwork => $mastodon,
-            'lemmy' => static fn (): ?RecordingLemmyNetwork => $lemmy,
-        ]);
+        $factories = ['mastodon' => static fn (): FakeMastodonNetwork => $mastodon];
+        if (null !== $lemmy) {
+            $factories['lemmy'] = static fn (): RecordingLemmyNetwork => $lemmy;
+        }
+        $network = new ServiceLocator($factories);
         $chooser = SocialFeeds::actingAccountChooser($this->entityManager, $accounts);
 
         return new OwnReplyDeletion(

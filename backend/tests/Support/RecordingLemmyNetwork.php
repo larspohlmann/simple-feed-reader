@@ -10,7 +10,6 @@ use App\Service\Social\Social\Model\SocialPostModel;
 use App\Service\Social\Social\PostDeleter\PostDeleterInterface;
 use App\Service\Social\Social\PostResolver\PostResolverInterface;
 
-/** A Lemmy that resolves every address to one post or comment and records the id each delete names. */
 final class RecordingLemmyNetwork implements PostResolverInterface, PostDeleterInterface
 {
     /** @var list<string> */

@@ -75,6 +75,19 @@ final class LemmyPostAddressRuleTest extends TestCase
         );
     }
 
+    public function testACommentAddressIsAReply(): void
+    {
+        self::assertEquals(
+            self::post('https://lemmy.example/comment/34'),
+            new LemmyPostAddressRule()->parseReply('https://lemmy.example/comment/34'),
+        );
+    }
+
+    public function testAPostPageIsNoReply(): void
+    {
+        self::assertNull(new LemmyPostAddressRule()->parseReply('https://lemmy.example/post/12'));
+    }
+
     private static function post(string $address): SocialPostAddressModel
     {
         return new SocialPostAddressModel(SocialNetwork::Lemmy, $address);

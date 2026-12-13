@@ -35,7 +35,7 @@ final readonly class LemmyPostAddressRule implements PostAddressRuleInterface
 
     public function parseReply(string $address): ?SocialPostAddressModel
     {
-        $comment = AbsoluteHttpUrl::keepIfHttps($address);
+        $comment = null === LemmyPostUrl::parse($address) ? AbsoluteHttpUrl::keepIfHttps($address) : null;
 
         return SocialPostAddressModel::fromNullable(SocialNetwork::Lemmy, $comment);
     }
