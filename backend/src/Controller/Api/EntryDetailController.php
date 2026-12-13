@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Entity\User;
+use App\Http\ArticleSiteJson;
 use App\Http\ArticleSummaryJson;
 use App\Http\EntryJson;
 use App\Repository\EntryListRepository;
+use App\Service\Content\ArticleSite\ArticleSites;
 use App\Service\Content\Chapter\ChaptersOnOpen;
 use App\Service\Content\Transcript\TranscriptOnOpen;
 use App\Service\Curation\Summary\SavedSummaries;
@@ -26,6 +28,7 @@ final readonly class EntryDetailController
         private ChaptersOnOpen $chapters,
         private TranscriptOnOpen $transcripts,
         private SavedSummaries $savedSummaries,
+        private ArticleSites $articleSites,
     ) {
     }
 
@@ -40,7 +43,7 @@ final readonly class EntryDetailController
                 $row,
                 $this->chapters->serve($row->entry),
                 $this->transcripts->serve($row->entry),
-            ),
+            ) + ['articleSite' => ArticleSiteJson::from($this->articleSites->findSite($row->entry))],
             'completed' => $this->entryJson->completed($row),
             'aiSummary' => ArticleSummaryJson::saved($this->savedSummaries->findForEntry($user, $row->entry)),
         ]);
