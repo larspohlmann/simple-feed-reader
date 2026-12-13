@@ -29,7 +29,7 @@ final readonly class RelatedStoryEntries
             return RelatedStoryEntriesModel::none();
         }
         $userId = $user->requireId();
-        $storyIds = $this->related->findStoryIdsOfEntry($userId, $entryId);
+        $storyIds = $this->related->findEntryStoryIds($userId, $entryId);
         if ($storyIds === []) {
             return RelatedStoryEntriesModel::none();
         }
@@ -46,7 +46,7 @@ final readonly class RelatedStoryEntries
             return RelatedStoryEntriesModel::none();
         }
         $userId = $user->requireId();
-        $storyIds = $this->related->findStoryIdsOfLink($userId, $urlHash);
+        $storyIds = $this->related->findLinkStoryIds($userId, $urlHash);
         if ($storyIds === []) {
             return RelatedStoryEntriesModel::none();
         }

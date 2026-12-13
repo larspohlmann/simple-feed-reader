@@ -29,9 +29,9 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
     }
 
     /** @return list<int> */
-    public function findStoryIdsOfEntry(int $userId, int $entryId): array
+    public function findEntryStoryIds(int $userId, int $entryId): array
     {
-        return $this->fetchStoryIds(
+        return $this->findStoryIds(
             'SELECT DISTINCT story.id FROM trending_story story'
             . ' JOIN trending_story_entry member ON member.story_id = story.id'
             . ' WHERE story.user_id = ? AND member.entry_id = ?',
@@ -41,9 +41,9 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
     }
 
     /** @return list<int> */
-    public function findStoryIdsOfLink(int $userId, string $urlHash): array
+    public function findLinkStoryIds(int $userId, string $urlHash): array
     {
-        return $this->fetchStoryIds(
+        return $this->findStoryIds(
             'SELECT DISTINCT story.id FROM trending_story story'
             . ' JOIN trending_story_entry member ON member.story_id = story.id'
             . ' LEFT JOIN shared_link link ON link.id = member.shared_link_id'
@@ -184,7 +184,7 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
      *
      * @return list<int>
      */
-    private function fetchStoryIds(string $sql, array $parameters, array $types): array
+    private function findStoryIds(string $sql, array $parameters, array $types): array
     {
         /** @var list<int|string> $ids */
         $ids = $this->getEntityManager()->getConnection()->fetchFirstColumn($sql, $parameters, $types);

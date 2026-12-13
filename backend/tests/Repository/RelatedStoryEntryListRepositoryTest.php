@@ -35,7 +35,7 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
         $this->normalizer = self::getContainer()->get(UrlNormalizer::class);
     }
 
-    public function testFindStoryIdsOfEntryReadsEveryStoryOfTheReader(): void
+    public function testFindEntryStoryIdsReadsEveryStoryOfTheReader(): void
     {
         $reader = $this->fixtures->reader('related-story-ids@example.com');
         $fixtures = $this->fixtures->ownedBy($reader);
@@ -46,7 +46,7 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
 
         self::assertEqualsCanonicalizing(
             [$first->requireId(), $second->requireId()],
-            $this->related->findStoryIdsOfEntry($reader->requireId(), $entry->requireId()),
+            $this->related->findEntryStoryIds($reader->requireId(), $entry->requireId()),
         );
     }
 
@@ -59,13 +59,13 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
         $mine = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $entry);
         $theirs = $fixtures->storyOf($other, TrendingWindow::Day, '2031-05-14 09:00:00', $entry);
 
-        $ids = $this->related->findStoryIdsOfEntry($reader->requireId(), $entry->requireId());
+        $ids = $this->related->findEntryStoryIds($reader->requireId(), $entry->requireId());
 
         self::assertSame([$mine->requireId()], $ids);
         self::assertNotContains($theirs->requireId(), $ids);
     }
 
-    public function testFindStoryIdsOfLinkMatchesASharedLinkAndAnArticleUrl(): void
+    public function testFindLinkStoryIdsMatchesASharedLinkAndAnArticleUrl(): void
     {
         $reader = $this->fixtures->reader('related-link-ids@example.com');
         $fixtures = $this->fixtures->ownedBy($reader);
@@ -79,7 +79,7 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
 
         self::assertEqualsCanonicalizing(
             [$first->requireId(), $second->requireId()],
-            $this->related->findStoryIdsOfLink($reader->requireId(), $this->linkHash()),
+            $this->related->findLinkStoryIds($reader->requireId(), $this->linkHash()),
         );
     }
 
@@ -99,7 +99,7 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
         $shared = $fixtures->entry($fixtures->feed('alpha'), 'Shared', '2031-05-14 08:00:00');
         $first = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $shared);
         $second = $fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', $shared);
-        $query = $this->queryOf($reader, [$first->requireId(), $second->requireId()]);
+        $query = $this->buildQuery($reader, [$first->requireId(), $second->requireId()]);
 
         self::assertSame(['Shared'], $this->titles($this->related->listMembers($query)));
         self::assertSame(1, $this->related->countMembers($query));
@@ -278,11 +278,11 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
             $fixtures->entry($feed, 'Three', '2031-05-14 10:00:00'),
         );
 
-        return [$reader, $this->queryOf($reader, [$first->requireId(), $second->requireId()])];
+        return [$reader, $this->buildQuery($reader, [$first->requireId(), $second->requireId()])];
     }
 
     /** @param non-empty-list<int> $storyIds */
-    private function queryOf(User $reader, array $storyIds): RelatedStoryListQuery
+    private function buildQuery(User $reader, array $storyIds): RelatedStoryListQuery
     {
         return new RelatedStoryListQuery(
             $reader->requireId(),
