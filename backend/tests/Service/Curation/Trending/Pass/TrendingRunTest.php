@@ -53,34 +53,28 @@ final class TrendingRunTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $moment = new \DateTimeImmutable('2031-05-14 09:00:00', new \DateTimeZone('UTC'));
-        $run->add(
-            new WindowEntryModel(
-                1,
-                10,
-                FeedLanguage::German,
-                'Hafenstreik in Hamburg',
-                false,
-                null,
-                $moment,
-                new EntryLinksModel('article-hash', 'https://outlet.example/hafenstreik', null),
-            ),
-            ['article-hash'],
+        $entry = new WindowEntryModel(
+            1,
+            10,
+            FeedLanguage::German,
+            'Hafenstreik in Hamburg',
+            false,
             null,
+            $moment,
+            new EntryLinksModel('article-hash', 'https://outlet.example/hafenstreik', null),
         );
-        $run->add(
-            new WindowEntryModel(
-                2,
-                20,
-                null,
-                'Hafenstreik',
-                false,
-                null,
-                $moment,
-                new EntryLinksModel('post-hash', null, null),
-            ),
-            ['post-hash'],
+        $run->add($entry, ['article-hash'], TrendingRuns::analyse($entry));
+        $entry = new WindowEntryModel(
+            2,
+            20,
             null,
+            'Hafenstreik',
+            false,
+            null,
+            $moment,
+            new EntryLinksModel('post-hash', null, null),
         );
+        $run->add($entry, ['post-hash'], TrendingRuns::analyse($entry));
 
         $article = $run->readMember(1);
         $post = $run->readMember(2);
@@ -97,21 +91,18 @@ final class TrendingRunTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         foreach ([[1, 10, 7], [2, 20, 7], [3, 30, null]] as [$entryId, $feedId, $canonicalItemId]) {
-            $run->add(
-                new WindowEntryModel(
-                    $entryId,
-                    $feedId,
-                    null,
-                    'Hafenstreik',
-                    false,
-                    null,
-                    self::later(),
-                    new EntryLinksModel(null, null, null),
-                    $canonicalItemId,
-                ),
-                [],
+            $entry = new WindowEntryModel(
+                $entryId,
+                $feedId,
                 null,
+                'Hafenstreik',
+                false,
+                null,
+                self::later(),
+                new EntryLinksModel(null, null, null),
+                $canonicalItemId,
             );
+            $run->add($entry, [], TrendingRuns::analyse($entry));
         }
 
         self::assertSame([[1, 2]], $run->collectEntriesSharingAKey());
@@ -121,22 +112,19 @@ final class TrendingRunTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         foreach ([[1, 10, 7], [2, 20, 8]] as [$entryId, $feedId, $canonicalItemId]) {
-            $run->add(
-                new WindowEntryModel(
-                    $entryId,
-                    $feedId,
-                    null,
-                    'Before Rainbow Six',
-                    false,
-                    null,
-                    self::later(),
-                    new EntryLinksModel(null, null, null),
-                    $canonicalItemId,
-                    'cross-post-hash',
-                ),
-                [],
+            $entry = new WindowEntryModel(
+                $entryId,
+                $feedId,
                 null,
+                'Before Rainbow Six',
+                false,
+                null,
+                self::later(),
+                new EntryLinksModel(null, null, null),
+                $canonicalItemId,
+                'cross-post-hash',
             );
+            $run->add($entry, [], TrendingRuns::analyse($entry));
         }
 
         self::assertContains([1, 2], $run->collectEntriesSharingAKey());
@@ -145,8 +133,9 @@ final class TrendingRunTest extends TestCase
     private function weightSharedWith(WindowEntryModel $later): float
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
-        $run->add(TrendingRuns::entry(1, 10, 'Storm Hamburg harbour', '2031-05-14 09:00:00'), [], null);
-        $run->add($later, [], null);
+        $entry = TrendingRuns::entry(1, 10, 'Storm Hamburg harbour', '2031-05-14 09:00:00');
+        $run->add($entry, [], TrendingRuns::analyse($entry));
+        $run->add($later, [], TrendingRuns::analyse($later));
 
         return $run->headlines->sharedWeightsWithEarlier($later->id)[1];
     }

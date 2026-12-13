@@ -151,7 +151,8 @@ final class ProfileMergesTest extends TestCase
         $run = TrendingRuns::of(TrendingWindow::Week);
         foreach (self::ALIKE_HEADLINES as $index => $headline) {
             $publishedAt = $index < 3 ? '2031-05-01 08:00:00' : '2031-05-04 08:00:00';
-            $run->add(TrendingRuns::entry($index + 1, $index + 1, $headline, $publishedAt), [], null);
+            $entry = TrendingRuns::entry($index + 1, $index + 1, $headline, $publishedAt);
+            $run->add($entry, [], TrendingRuns::analyse($entry));
         }
 
         self::assertSame([[1, 2, 3], [4, 5, 6]], $this->merged($run, [[1, 2, 3], [4, 5, 6]]));

@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Service\Curation\Trending\Pass;
 
 use App\Enum\FeedLanguage;
+use App\Service\Curation\Trending\Model\EntryAnalysisModel;
 use App\Service\Curation\Trending\Model\EntryLinksModel;
 use App\Service\Curation\Trending\Model\SharedArticleModel;
 use App\Service\Curation\Trending\Model\WindowEntryModel;
 use App\Service\Curation\Trending\Pass\HeadlineWindow;
-use App\Tests\Support\StemmingWiring;
+use App\Tests\Support\TrendingRuns;
 use App\Tests\Support\TrendingWiring;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +27,7 @@ final class HeadlineWindowTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->window = new HeadlineWindow(TrendingWiring::filler(), StemmingWiring::equivalents());
+        $this->window = new HeadlineWindow(TrendingWiring::filler());
     }
 
     public function testSeedWordsAreNeverWeighed(): void
@@ -309,7 +310,7 @@ final class HeadlineWindowTest extends TestCase
     public function testPartsBothEntriesHoldOnlyAsPartsAreCappedByBothCompoundsWhenTheEarlierIsLighter(): void
     {
         $this->addIn(FeedLanguage::German, 1, 10, 'Kinderarzt Bett');
-        $this->window->add(self::entry(2, 20, FeedLanguage::German, 'Bett'), 'Kinderarztpraxis Russland Schule', null);
+        $this->addEntry(self::entry(2, 20, FeedLanguage::German, 'Bett', 'Kinderarztpraxis Russland Schule'));
 
         self::assertEqualsWithDelta(
             self::TWICE + self::ONCE / 2,
@@ -322,7 +323,7 @@ final class HeadlineWindowTest extends TestCase
     public function testPartsBothEntriesHoldOnlyAsPartsAreCappedByBothCompoundsWhenTheLaterIsLighter(): void
     {
         $this->addIn(FeedLanguage::German, 1, 10, 'Kinderarzt Bett Schule');
-        $this->window->add(self::entry(2, 20, FeedLanguage::German, 'Bett'), 'Kinderarztpraxis Russland', null);
+        $this->addEntry(self::entry(2, 20, FeedLanguage::German, 'Bett', 'Kinderarztpraxis Russland'));
 
         self::assertEqualsWithDelta(
             self::TWICE + self::ONCE / 2,
@@ -336,7 +337,7 @@ final class HeadlineWindowTest extends TestCase
     {
         $this->addIn(FeedLanguage::German, 1, 10, 'Kinder Arzt Bett');
         $body = 'Kinderarztpraxis Russland Schule Polizei';
-        $this->window->add(self::entry(2, 20, FeedLanguage::German, 'Bett'), $body, null);
+        $this->addEntry(self::entry(2, 20, FeedLanguage::German, 'Bett', $body));
 
         self::assertGreaterThan($this->window->totalWeight(1), $this->window->totalWeight(2));
         self::assertEqualsWithDelta(
@@ -349,8 +350,8 @@ final class HeadlineWindowTest extends TestCase
 
     public function testPartsOfEntriesOfEqualWeightAreCappedByBothEntriesCompounds(): void
     {
-        $this->window->add(self::entry(1, 10, FeedLanguage::German, 'Bett'), 'Kinder Arzt Polizeieinsatz', null);
-        $this->window->add(self::entry(2, 20, FeedLanguage::German, 'Bett'), 'Kinderarztpraxis Polizei Einsatz', null);
+        $this->addEntry(self::entry(1, 10, FeedLanguage::German, 'Bett', 'Kinder Arzt Polizeieinsatz'));
+        $this->addEntry(self::entry(2, 20, FeedLanguage::German, 'Bett', 'Kinderarztpraxis Polizei Einsatz'));
 
         self::assertSame($this->window->totalWeight(1), $this->window->totalWeight(2));
         self::assertEqualsWithDelta(
@@ -363,7 +364,7 @@ final class HeadlineWindowTest extends TestCase
 
     public function testACompoundInTheBodyCapsItsPartsAtItsBodyWeight(): void
     {
-        $this->window->add(self::entry(1, 10, FeedLanguage::German, 'Bahnhof'), 'Polizeieinsatz', null);
+        $this->addEntry(self::entry(1, 10, FeedLanguage::German, 'Bahnhof', 'Polizeieinsatz'));
         $this->addIn(FeedLanguage::German, 2, 20, 'Bahnhof: Einsatz der Polizei');
 
         self::assertEqualsWithDelta(
@@ -549,14 +550,52 @@ final class HeadlineWindowTest extends TestCase
         self::assertEqualsWithDelta(self::TWICE, $this->window->computeRarity($stemId), 0.0001);
     }
 
+    public function testAWindowFedStoredPayloadsMatchesOneFedFreshAnalyses(): void
+    {
+        $fresh = new HeadlineWindow(TrendingWiring::filler());
+        $replayed = new HeadlineWindow(TrendingWiring::filler());
+        $entries = [
+            [self::entry(1, 10, FeedLanguage::German, 'Der Polizeieinsatz am Bahnhof', 'Kinderarztpraxis 2024'), null],
+            [self::entry(2, 20, FeedLanguage::German, 'Polizei: Einsatz am Bahnhof', 'Kinder Arzt'), null],
+            [self::entry(3, 30, null, 'Storm Hamburg 2024', 'Storm surge'), null],
+            [self::post(4, FeedLanguage::German, 'Lesenswert'), new SharedArticleModel(
+                self::CARD_HEADLINE,
+                'Storm surge in Hamburg',
+                FeedLanguage::English,
+            )],
+            [self::entry(5, 10, FeedLanguage::English, self::CARD_HEADLINE, 'The storm and the flood'), null],
+        ];
+        foreach ($entries as [$entry, $article]) {
+            $analysis = TrendingRuns::analyse($entry, $article);
+            $fresh->add($entry, $analysis);
+            $replayed->add(
+                $entry,
+                EntryAnalysisModel::fromStoredPayload($analysis->toStoredPayload(), $analysis->analysedAt),
+            );
+        }
+
+        foreach ($entries as [$entry]) {
+            self::assertSame(
+                $fresh->sharedWeightsWithEarlier($entry->id),
+                $replayed->sharedWeightsWithEarlier($entry->id),
+            );
+            self::assertSame($fresh->totalWeight($entry->id), $replayed->totalWeight($entry->id));
+            self::assertSame(
+                $fresh->collectHeadlineStemIds($entry->id),
+                $replayed->collectHeadlineStemIds($entry->id),
+            );
+        }
+        self::assertNotSame([], $fresh->sharedWeightsWithEarlier(2), 'the entries link, so the weights are compared');
+    }
+
     private function add(int $entryId, int $feedId, string $headline, string $body): void
     {
-        $this->window->add(self::entry($entryId, $feedId, null, $headline), $body, null);
+        $this->addEntry(self::entry($entryId, $feedId, null, $headline, $body));
     }
 
     private function addSharing(WindowEntryModel $post, SharedArticleModel $article): void
     {
-        $this->window->add($post, '', $article);
+        $this->addEntry($post, $article);
     }
 
     private static function post(int $entryId, ?FeedLanguage $language, string $headline): WindowEntryModel
@@ -566,7 +605,12 @@ final class HeadlineWindowTest extends TestCase
 
     private function addIn(FeedLanguage $language, int $entryId, int $feedId, string $headline): void
     {
-        $this->window->add(self::entry($entryId, $feedId, $language, $headline), '', null);
+        $this->addEntry(self::entry($entryId, $feedId, $language, $headline));
+    }
+
+    private function addEntry(WindowEntryModel $entry, ?SharedArticleModel $article = null): void
+    {
+        $this->window->add($entry, TrendingRuns::analyse($entry, $article));
     }
 
     private static function entry(
@@ -574,11 +618,12 @@ final class HeadlineWindowTest extends TestCase
         int $feedId,
         ?FeedLanguage $language,
         string $headline,
+        string $body = '',
     ): WindowEntryModel {
         $effectiveDate = new \DateTimeImmutable('2031-05-14 09:00:00', new \DateTimeZone('UTC'));
         $links = new EntryLinksModel(null, null, null);
 
-        return new WindowEntryModel($entryId, $feedId, $language, $headline, false, null, $effectiveDate, $links);
+        return new WindowEntryModel($entryId, $feedId, $language, $headline, false, $body, $effectiveDate, $links);
     }
 
     private function addCommonHeadlines(int $holders): void

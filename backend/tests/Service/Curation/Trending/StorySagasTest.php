@@ -137,11 +137,8 @@ final class StorySagasTest extends TestCase
         foreach ($feedIds ?? range($firstEntryId, $firstEntryId + 2) as $offset => $feedId) {
             $entryId = $firstEntryId + $offset;
             $minutesLater = (new \DateTimeImmutable($publishedAt))->modify(\sprintf('+%d minutes', $offset));
-            $this->run->add(
-                TrendingRuns::entry($entryId, $feedId, $headline, $minutesLater->format('Y-m-d H:i:s')),
-                [],
-                null,
-            );
+            $entry = TrendingRuns::entry($entryId, $feedId, $headline, $minutesLater->format('Y-m-d H:i:s'));
+            $this->run->add($entry, [], TrendingRuns::analyse($entry));
             $entryIds[] = $entryId;
         }
 

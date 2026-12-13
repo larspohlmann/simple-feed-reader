@@ -9,6 +9,7 @@ use App\Enum\TrendingWindow;
 use App\Repository\TrendingEntryRepository;
 use App\Repository\UserRepository;
 use App\Service\Curation\Trending\Model\TrendingStoryModel;
+use App\Service\Curation\Trending\Pass\HeadlineAnalyser;
 use App\Service\Curation\Trending\Pass\HeadlineWindow;
 use App\Service\Curation\Trending\Pass\SharedArticles;
 use App\Service\Curation\Trending\Pass\TrendingRun;
@@ -32,16 +33,19 @@ final readonly class TrendingGrouping
 
     public function collect(int $userId, TrendingWindow $window): TrendingRun
     {
-        $since = $window->startBefore($this->clock->now());
+        $now = $this->clock->now();
+        $since = $window->startBefore($now);
         $run = new TrendingRun(
             $window,
             $since,
-            new HeadlineWindow($this->filler, $this->equivalents),
+            new HeadlineWindow($this->filler),
             FeedLanguage::tryFrom($this->users->find($userId)?->getLocale() ?? ''),
         );
         $sharedArticles = new SharedArticles($this->cardLanguage);
+        $analyser = new HeadlineAnalyser($this->equivalents, $now);
         foreach ($this->windowEntries->windowEntries($userId, $since) as $entry) {
-            $run->add($entry, $entry->links->urlHashes(), $sharedArticles->buildArticle($entry));
+            $analysis = $analyser->analyse($entry, $sharedArticles->buildArticle($entry));
+            $run->add($entry, $entry->links->urlHashes(), $analysis);
         }
 
         return $run;

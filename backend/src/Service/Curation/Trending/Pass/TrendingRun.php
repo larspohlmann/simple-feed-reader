@@ -6,10 +6,9 @@ namespace App\Service\Curation\Trending\Pass;
 
 use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
-use App\Service\Curation\Trending\Model\SharedArticleModel;
+use App\Service\Curation\Trending\Model\EntryAnalysisModel;
 use App\Service\Curation\Trending\Model\StoryMemberModel;
 use App\Service\Curation\Trending\Model\WindowEntryModel;
-use App\Service\Curation\Trending\Support\HeadlineBody;
 
 /** One rebuild of one window: who published each entry when, which URLs it carries, and the headline index. */
 final class TrendingRun
@@ -38,7 +37,7 @@ final class TrendingRun
     }
 
     /** @param list<string> $urlHashes the entry's own and its shared article's, distinct */
-    public function add(WindowEntryModel $entry, array $urlHashes, ?SharedArticleModel $article): void
+    public function add(WindowEntryModel $entry, array $urlHashes, EntryAnalysisModel $analysis): void
     {
         $this->feedOfEntry[$entry->id] = $entry->feedId;
         $this->effectiveTimes[$entry->id] = $entry->effectiveDate->getTimestamp();
@@ -57,13 +56,7 @@ final class TrendingRun
             $entry->links->articleUrl !== null,
             $entry->links->urlHash,
         );
-        $this->headlines->add(
-            $entry,
-            $entry->titleDerived
-                ? HeadlineBody::bodyAfterTitle($entry->title, $entry->summary, HeadlineBody::BODY_LENGTH)
-                : HeadlineBody::body($entry->summary, HeadlineBody::BODY_LENGTH),
-            $article,
-        );
+        $this->headlines->add($entry, $analysis);
     }
 
     /** @return list<int> */

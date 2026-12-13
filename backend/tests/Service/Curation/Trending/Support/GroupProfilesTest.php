@@ -70,7 +70,8 @@ final class GroupProfilesTest extends TestCase
         $run = TrendingRuns::of(TrendingWindow::Day);
         $times = ['2031-05-07 08:00:00', '2031-05-07 11:00:00', '2031-05-07 09:00:00'];
         foreach ($times as $index => $time) {
-            $run->add(TrendingRuns::entry($index + 1, $index + 1, 'Zorbel Plimth ankert', $time), [], null);
+            $entry = TrendingRuns::entry($index + 1, $index + 1, 'Zorbel Plimth ankert', $time);
+            $run->add($entry, [], TrendingRuns::analyse($entry));
         }
 
         $profile = GroupProfiles::build($run, [1, 2, 3]);

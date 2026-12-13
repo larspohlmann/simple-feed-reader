@@ -16,7 +16,6 @@ use App\Service\Curation\Trending\StoryBuildPolicy\WeekStoryBuildPolicy;
 use App\Service\Curation\Trending\StoryMatching;
 use App\Service\Curation\Trending\StorySagas;
 use App\Tests\DbTestCase;
-use App\Tests\Support\StemmingWiring;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
 use Symfony\Component\Clock\MockClock;
@@ -110,7 +109,7 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
         return new TrendingRun(
             TrendingWindow::Week,
             new \DateTimeImmutable('2031-05-13 12:00:00', new \DateTimeZone('UTC')),
-            new HeadlineWindow(TrendingWiring::filler(), StemmingWiring::equivalents()),
+            new HeadlineWindow(TrendingWiring::filler()),
         );
     }
 }
