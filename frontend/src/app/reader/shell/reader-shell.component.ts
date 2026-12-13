@@ -58,6 +58,7 @@ import { NotificationListComponent } from '../notifications/notification-list/no
 import { ReaderViewComponent } from '../article/reader-view/reader-view.component';
 import { LinkReaderComponent } from '../article/link-reader/link-reader.component';
 import { LinkArticleSource } from '../article/link-reader/link-article-source.service';
+import { RelatedTrail } from '../article/related-articles/related-trail';
 import { AudioPlayerBarComponent } from './audio-player-bar/audio-player-bar.component';
 import { ManageActions } from '../feeds/manage/manage-actions.service';
 import { TagActions } from '../feeds/manage/tag-actions.service';
@@ -134,6 +135,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     ListReload,
     LinkArticleSource,
     ReaderTabTitle,
+    RelatedTrail,
     { provide: EntryActionHandler, useExisting: EntryStateActions },
   ],
 })
@@ -183,6 +185,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly linkTarget = this.routeState.linkTarget;
   readonly linkReturnsTo = computed(() => (this.entryId() === null ? 'list' : 'article'));
   protected readonly linkNavigation = inject(LinkReaderNavigation);
+  protected readonly trail = inject(RelatedTrail);
   readonly heading = inject(ListHeading);
   readonly entryActions = inject(EntryStateActions);
   readonly markRead = inject(MarkReadActions);

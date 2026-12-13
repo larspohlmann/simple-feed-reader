@@ -5,7 +5,9 @@ import { MagazineBlockComponent } from '../../list/magazine/magazine-block.compo
 import { planMagazine } from '../../list/magazine/magazine-planner';
 import { listBlockKey } from '../../list/entry-list/hidden-overlay';
 import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
+import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
 import { RelatedArticles } from './related-articles';
+import { RelatedEntryActions } from './related-entry-actions';
 
 /** The article footer's collapsed magazine of the other articles in the reader's stories. */
 @Component({
@@ -14,6 +16,7 @@ import { RelatedArticles } from './related-articles';
   templateUrl: './related-articles.component.html',
   styleUrl: './related-articles.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [{ provide: EntryActionHandler, useClass: RelatedEntryActions }],
 })
 export class RelatedArticlesComponent {
   readonly element: ElementRef<HTMLElement> = inject(ElementRef);

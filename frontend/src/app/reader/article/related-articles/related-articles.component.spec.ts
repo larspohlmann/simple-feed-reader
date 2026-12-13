@@ -16,6 +16,8 @@ import { MagazineStyleService } from '../../../core/preferences/magazine-style.s
 import { MagazineStyle } from '../../../core/preferences/magazine-style';
 import { RelatedArticles } from './related-articles';
 import { RelatedArticlesComponent } from './related-articles.component';
+import { RelatedEntryActions } from './related-entry-actions';
+import { RelatedTrail } from './related-trail';
 
 describe('RelatedArticlesComponent', () => {
   let related: FakeRelatedArticles;
@@ -35,6 +37,7 @@ describe('RelatedArticlesComponent', () => {
         { provide: LinkReaderNavigation, useValue: { openAlone: jest.fn() } },
         provideRouter([]),
         { provide: RelatedArticles, useValue: related },
+        { provide: RelatedTrail, useValue: { record: jest.fn() } },
         { provide: MagazineStyleService, useValue: { style: magazineStyle } },
       ],
     });
@@ -51,6 +54,14 @@ describe('RelatedArticlesComponent', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('opens its cards through the actions that remember the trail (#2919)', () => {
+    const fixture = mount();
+
+    expect(fixture.debugElement.injector.get(EntryActionHandler)).toBeInstanceOf(
+      RelatedEntryActions,
+    );
+  });
 
   it('renders nothing without related articles', () => {
     const fixture = mount();

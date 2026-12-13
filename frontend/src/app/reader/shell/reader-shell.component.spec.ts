@@ -74,6 +74,8 @@ import {
   installMockResizeObserver,
 } from '../../../testing/resize-observer-testing';
 import { LinkReaderComponent } from '../article/link-reader/link-reader.component';
+import { ReaderViewComponent } from '../article/reader-view/reader-view.component';
+import { RelatedTrail } from '../article/related-articles/related-trail';
 import {
   A_READER_TOKEN,
   aLinkCard,
@@ -1246,6 +1248,66 @@ describe('ReaderShellComponent', () => {
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
     answerRelatedArticles(1);
     ctrl.verify();
+  });
+
+  describe('stepping back through related articles (#2919)', () => {
+    function openViewedArticle() {
+      const fixture = boot({ isHidden: true, isViewed: true });
+      qp.next(convertToParamMap({ entry: '1' }));
+      fixture.detectChanges();
+      answerRelatedArticles(1);
+      return fixture;
+    }
+
+    const trailOf = (fixture: ComponentFixture<ReaderShellComponent>) =>
+      fixture.debugElement.injector.get(RelatedTrail);
+
+    const triggerBack = (fixture: ComponentFixture<ReaderShellComponent>) =>
+      fixture.debugElement.query(By.directive(ReaderViewComponent)).triggerEventHandler('back');
+
+    it('steps back to the previous article instead of closing', () => {
+      const fixture = openViewedArticle();
+      trailOf(fixture).record();
+      const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
+      const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
+
+      triggerBack(fixture);
+
+      expect(closeEntry).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: { entry: '1', link: null },
+          queryParamsHandling: 'merge',
+        }),
+      );
+    });
+
+    it('closes to the list on the chain’s first article', () => {
+      const fixture = openViewedArticle();
+      const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
+
+      triggerBack(fixture);
+
+      expect(closeEntry).toHaveBeenCalled();
+    });
+
+    it('lets the show-sidebar button open the sidebar and keeps the trail', () => {
+      const fixture = openViewedArticle();
+      TestBed.inject(SidebarVisibilityService).hide();
+      fixture.detectChanges();
+      trailOf(fixture).record();
+
+      (
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[aria-label="Show sidebar"]',
+        ) as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(TestBed.inject(SidebarVisibilityService).hidden()).toBe(false);
+      expect(trailOf(fixture).depth()).toBe(1);
+    });
   });
 
   it('lowers the For You badge when a single read happens on another list (#1700)', () => {

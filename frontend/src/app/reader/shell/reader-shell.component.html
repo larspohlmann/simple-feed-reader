@@ -260,7 +260,7 @@
         [tags]="openEntryTags()"
         [fullscreen]="fullscreen"
         (openOriginal)="withOpen(entryActions.openOriginal)"
-        (back)="entryActions.closeEntry()"
+        (back)="trail.stepBack() || entryActions.closeEntry()"
       />
     } @else {
       <div class="placeholder text-scaled">
@@ -273,7 +273,7 @@
       <app-link-reader
         [fullscreen]="fullscreen"
         [returnsTo]="linkReturnsTo()"
-        (back)="linkNavigation.close()"
+        (back)="trail.stepBack() || linkNavigation.close()"
       />
     }
   </ng-template>
