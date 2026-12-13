@@ -34,7 +34,7 @@ final readonly class TrendingSnapshotBuilder implements SnapshotBuilderInterface
 {
     public const string LOCK_NAME = 'trending-build';
 
-    private const float LOCK_TTL_SECONDS = 600.0;
+    public const float LOCK_TTL_SECONDS = 600.0;
 
     public function __construct(
         private TrendingGrouping $grouping,

@@ -9,6 +9,7 @@ use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Curation\Trending\StoryBuildPolicy\DayStoryBuildPolicy;
 use App\Service\Curation\Trending\StoryBuildPolicy\WeekStoryBuildPolicy;
+use App\Service\Curation\Trending\TrendingDayTick;
 use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Stemming\GermanLexicon\BundledGermanLexicon;
 use App\Service\Foundation\Stemming\GermanLexicon\GermanLexiconInterface;
@@ -54,6 +55,11 @@ final class TrendingContainerWiringTest extends DbTestCase
 
         self::assertInstanceOf(DayStoryBuildPolicy::class, $selectPolicy->invoke($builder, TrendingWindow::Day));
         self::assertInstanceOf(WeekStoryBuildPolicy::class, $selectPolicy->invoke($builder, TrendingWindow::Week));
+    }
+
+    public function testTheContainerWiresTheDayTick(): void
+    {
+        self::assertInstanceOf(TrendingDayTick::class, self::getContainer()->get(TrendingDayTick::class));
     }
 
     public function testTheContainersGermanLexiconIsTheBundledOne(): void

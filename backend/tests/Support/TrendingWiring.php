@@ -30,6 +30,8 @@ use App\Service\Curation\Trending\StoryLinkSource\HeadlineLinks;
 use App\Service\Curation\Trending\StoryLinkSource\SharedUrlLinks;
 use App\Service\Curation\Trending\StoryMatching;
 use App\Service\Curation\Trending\StorySagas;
+use App\Service\Curation\Trending\StoryTickGrouping;
+use App\Service\Curation\Trending\TrendingDayTick;
 use App\Service\Curation\Trending\TrendingGrouping;
 use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -77,6 +79,24 @@ final class TrendingWiring
             $naiveClock,
             new NullLogger(),
             new ManagerReopener($registry),
+        );
+    }
+
+    public static function dayTick(
+        EntityManagerInterface $entityManager,
+        ClockInterface $clock,
+        LockFactory $locks = new LockFactory(new InMemoryStore()),
+    ): TrendingDayTick {
+        return new TrendingDayTick(
+            self::grouping($entityManager),
+            new StoryTickGrouping(self::storyLinks()),
+            self::fallbackTitles($entityManager),
+            self::history($entityManager),
+            self::placements($entityManager),
+            self::snapshots($entityManager),
+            $entityManager,
+            new NaiveUtcClock($clock),
+            $locks,
         );
     }
 

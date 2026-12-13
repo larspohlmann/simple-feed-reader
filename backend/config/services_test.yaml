@@ -17,6 +17,11 @@ services:
     App\Tests\Support\StubChatClient:
         autowire: true
 
+    # Nothing in the app runs the tick until the rebuild schedules it (#2906): drop this entry then.
+    App\Service\Curation\Trending\TrendingDayTick:
+        autowire: true
+        public: true
+
     App\Service\Curation\YourStream\YourStreamSweep:
         autowire: true
         public: true
