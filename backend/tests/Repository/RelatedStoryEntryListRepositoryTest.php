@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Repository;
+
+use App\Entity\Entry;
+use App\Entity\User;
+use App\Enum\TrendingWindow;
+use App\Pagination\EntryCursor;
+use App\Repository\EntryListPage;
+use App\Repository\EntryListRow;
+use App\Repository\RelatedStoryEntryListRepository;
+use App\Repository\RelatedStoryExclusion;
+use App\Repository\RelatedStoryListQuery;
+use App\Service\Foundation\Url\UrlNormalizer;
+use App\Tests\DbTestCase;
+use App\Tests\Support\TrendingFixtures;
+
+final class RelatedStoryEntryListRepositoryTest extends DbTestCase
+{
+    private const string LINK = 'https://news.example/a';
+
+    private TrendingFixtures $fixtures;
+    private RelatedStoryEntryListRepository $related;
+    private UrlNormalizer $normalizer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fixtures = new TrendingFixtures($this->entityManager);
+        $this->related = self::getContainer()->get(RelatedStoryEntryListRepository::class);
+        $this->normalizer = self::getContainer()->get(UrlNormalizer::class);
+    }
+
+    public function testFindStoryIdsOfEntryReadsEveryStoryOfTheReader(): void
+    {
+        $reader = $this->fixtures->reader('related-story-ids@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $feed = $fixtures->feed('alpha');
+        $entry = $fixtures->entry($feed, 'Entry', '2031-05-14 08:00:00');
+        $first = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $entry);
+        $second = $fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', $entry);
+
+        self::assertEqualsCanonicalizing(
+            [$first->requireId(), $second->requireId()],
+            $this->related->findStoryIdsOfEntry($reader->requireId(), $entry->requireId()),
+        );
+    }
+
+    public function testAnotherReadersStoryIsIgnored(): void
+    {
+        $reader = $this->fixtures->reader('related-mine@example.com');
+        $other = $this->fixtures->reader('related-other@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $entry = $fixtures->entry($fixtures->feed('alpha'), 'Entry', '2031-05-14 08:00:00');
+        $mine = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $entry);
+        $theirs = $fixtures->storyOf($other, TrendingWindow::Day, '2031-05-14 09:00:00', $entry);
+
+        $ids = $this->related->findStoryIdsOfEntry($reader->requireId(), $entry->requireId());
+
+        self::assertSame([$mine->requireId()], $ids);
+        self::assertNotContains($theirs->requireId(), $ids);
+    }
+
+    public function testFindStoryIdsOfLinkMatchesASharedLinkAndAnArticleUrl(): void
+    {
+        $reader = $this->fixtures->reader('related-link-ids@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $feed = $fixtures->feed('alpha');
+        $post = $fixtures->postSharing($feed, 'Post', '2031-05-14 08:00:00', self::LINK);
+        $article = $fixtures->article($feed, 'Article', '2031-05-14 08:30:00', self::LINK);
+        $unrelated = $fixtures->entry($feed, 'Unrelated', '2031-05-14 08:40:00');
+        $first = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $post);
+        $second = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $article);
+        $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $unrelated);
+
+        self::assertEqualsCanonicalizing(
+            [$first->requireId(), $second->requireId()],
+            $this->related->findStoryIdsOfLink($reader->requireId(), $this->linkHash()),
+        );
+    }
+
+    public function testListMembersIsTheUnionNewestFirst(): void
+    {
+        [$reader, $query] = $this->twoStories();
+
+        self::assertSame(['Three', 'Two', 'One'], $this->titles($this->related->listMembers($query)));
+        self::assertSame(3, $this->related->countMembers($query));
+        self::assertNotNull($reader->getId());
+    }
+
+    public function testAMemberOfTwoStoriesListsOnce(): void
+    {
+        $reader = $this->fixtures->reader('related-once@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $shared = $fixtures->entry($fixtures->feed('alpha'), 'Shared', '2031-05-14 08:00:00');
+        $first = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $shared);
+        $second = $fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', $shared);
+        $query = $this->queryOf($reader, [$first->requireId(), $second->requireId()]);
+
+        self::assertSame(['Shared'], $this->titles($this->related->listMembers($query)));
+        self::assertSame(1, $this->related->countMembers($query));
+    }
+
+    public function testTheArticlesOwnCopiesAreExcluded(): void
+    {
+        $reader = $this->fixtures->reader('related-copies@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $url = 'https://news.example/read';
+        $read = $fixtures->article($fixtures->feed('alpha'), 'Read', '2031-05-14 08:00:00', $url);
+        $copy = $fixtures->article($fixtures->feed('beta'), 'Read copy', '2031-05-14 08:10:00', $url);
+        $other = $fixtures->article($fixtures->feed('gamma'), 'Other', '2031-05-14 08:20:00', 'https://news.example/o');
+        $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $read, $copy, $other);
+        $exclusion = $this->related->readEntryExclusion($read->requireId());
+        $query = new RelatedStoryListQuery($reader->requireId(), [$story->requireId()], $exclusion);
+
+        self::assertSame(['Other'], $this->titles($this->related->listMembers($query)));
+        self::assertSame(1, $this->related->countMembers($query));
+    }
+
+    public function testReadEntryExclusionOfAnUnknownIdIsEmpty(): void
+    {
+        $exclusion = $this->related->readEntryExclusion(999_999);
+
+        self::assertSame(999_999, $exclusion->entryId);
+        self::assertNull($exclusion->urlHash);
+        self::assertNull($exclusion->itemId);
+        self::assertNull($exclusion->crossPostHash);
+    }
+
+    public function testALinksPostsAndArticleAreExcluded(): void
+    {
+        $reader = $this->fixtures->reader('related-link@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $feed = $fixtures->feed('alpha');
+        $post = $fixtures->postSharing($feed, 'Post', '2031-05-14 08:00:00', self::LINK);
+        $article = $fixtures->article($feed, 'Article', '2031-05-14 08:10:00', self::LINK);
+        $third = $fixtures->article($feed, 'Third', '2031-05-14 08:20:00', 'https://news.example/third');
+        $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $post, $article, $third);
+        $exclusion = $this->related->readLinkExclusion($this->linkHash());
+        $query = new RelatedStoryListQuery($reader->requireId(), [$story->requireId()], $exclusion);
+
+        self::assertNotNull($exclusion->sharedLinkId);
+        self::assertSame(['Third'], $this->titles($this->related->listMembers($query)));
+        self::assertSame(1, $this->related->countMembers($query));
+    }
+
+    public function testListMembersPagesWithTheCursor(): void
+    {
+        [, $all] = $this->twoStories();
+        $first = $this->related->listMembers($this->withPage($all, new EntryListPage(limit: 2)));
+        $last = $first[1];
+        $cursor = new EntryCursor($all->page->ordering()->sort->requireInstant($last), $last->entry->requireId());
+        $second = $this->related->listMembers($this->withPage($all, new EntryListPage($cursor, 2)));
+
+        self::assertSame(['Three', 'Two'], $this->titles($first));
+        self::assertSame(['One'], $this->titles($second));
+    }
+
+    private function linkHash(): string
+    {
+        return $this->normalizer->hash(self::LINK) ?? self::fail('The link has no URL hash.');
+    }
+
+    /** @return array{User, RelatedStoryListQuery} */
+    private function twoStories(): array
+    {
+        $reader = $this->fixtures->reader('related-union@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $feed = $fixtures->feed('alpha');
+        $first = $fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 11:00:00',
+            $fixtures->entry($feed, 'One', '2031-05-14 08:00:00'),
+            $fixtures->entry($feed, 'Two', '2031-05-14 09:00:00'),
+        );
+        $second = $fixtures->story(
+            TrendingWindow::Week,
+            '2031-05-14 11:00:00',
+            $fixtures->entry($feed, 'Three', '2031-05-14 10:00:00'),
+        );
+
+        return [$reader, $this->queryOf($reader, [$first->requireId(), $second->requireId()])];
+    }
+
+    /** @param non-empty-list<int> $storyIds */
+    private function queryOf(User $reader, array $storyIds): RelatedStoryListQuery
+    {
+        return new RelatedStoryListQuery(
+            $reader->requireId(),
+            $storyIds,
+            new RelatedStoryExclusion(null, null, null, null, null),
+        );
+    }
+
+    private function withPage(RelatedStoryListQuery $query, EntryListPage $page): RelatedStoryListQuery
+    {
+        return new RelatedStoryListQuery($query->userId, $query->storyIds, $query->exclusion, $page);
+    }
+
+    /**
+     * @param list<EntryListRow> $rows
+     *
+     * @return list<string>
+     */
+    private function titles(array $rows): array
+    {
+        return array_map(static fn (EntryListRow $row): string => $row->entry->getTitle(), $rows);
+    }
+}

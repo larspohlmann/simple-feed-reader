@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Entity\CanonicalItem;
+use App\Entity\Entry;
+use App\Entity\Subscription;
+use App\Entity\TrendingStoryEntry;
+use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
+use Doctrine\ORM\QueryBuilder;
+use Doctrine\Persistence\ManagerRegistry;
+
+/**
+ * @extends ServiceEntityRepository<Entry>
+ */
+final class RelatedStoryEntryListRepository extends ServiceEntityRepository
+{
+    public function __construct(
+        ManagerRegistry $registry,
+        private readonly EntryListRowHydrator $rowHydrator,
+        private readonly DuplicateCollapseDql $collapse,
+        private readonly EntryProjection $projection,
+    ) {
+        parent::__construct($registry, Entry::class);
+    }
+
+    /** @return list<int> */
+    public function findStoryIdsOfEntry(int $userId, int $entryId): array
+    {
+        return $this->fetchStoryIds(
+            'SELECT DISTINCT story.id FROM trending_story story'
+            . ' JOIN trending_story_entry member ON member.story_id = story.id'
+            . ' WHERE story.user_id = ? AND member.entry_id = ?',
+            [$userId, $entryId],
+            [ParameterType::INTEGER, ParameterType::INTEGER],
+        );
+    }
+
+    /** @return list<int> */
+    public function findStoryIdsOfLink(int $userId, string $urlHash): array
+    {
+        return $this->fetchStoryIds(
+            'SELECT DISTINCT story.id FROM trending_story story'
+            . ' JOIN trending_story_entry member ON member.story_id = story.id'
+            . ' LEFT JOIN shared_link link ON link.id = member.shared_link_id'
+            . ' LEFT JOIN entry member_entry ON member_entry.id = member.entry_id'
+            . ' WHERE story.user_id = ? AND (link.url_hash = ? OR member_entry.url_hash = ?)',
+            [$userId, $urlHash, $urlHash],
+            [ParameterType::INTEGER, ParameterType::STRING, ParameterType::STRING],
+        );
+    }
+
+    public function readEntryExclusion(int $entryId): RelatedStoryExclusion
+    {
+        /** @var array{urlHash: ?string, itemId: int|string|null, crossPostHash: ?string}|null $row */
+        $row = $this->createQueryBuilder('e')
+            ->select('e.location.urlHash AS urlHash', 'IDENTITY(e.canonicalItem) AS itemId')
+            ->addSelect('item.crossPostHash AS crossPostHash')
+            ->leftJoin('e.canonicalItem', 'item')
+            ->andWhere('e.id = :entryId')
+            ->setParameter('entryId', $entryId)
+            ->getQuery()
+            ->getOneOrNullResult();
+        if ($row === null) {
+            return RelatedStoryExclusion::forEntry($entryId, null, null, null);
+        }
+
+        return RelatedStoryExclusion::forEntry(
+            $entryId,
+            $row['urlHash'],
+            $row['itemId'] === null ? null : (int) $row['itemId'],
+            $row['crossPostHash'],
+        );
+    }
+
+    public function readLinkExclusion(string $urlHash): RelatedStoryExclusion
+    {
+        /** @var int|string|false $sharedLinkId */
+        $sharedLinkId = $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT id FROM shared_link WHERE url_hash = ?',
+            [$urlHash],
+            [ParameterType::STRING],
+        );
+
+        return RelatedStoryExclusion::forLink($urlHash, $sharedLinkId === false ? null : (int) $sharedLinkId);
+    }
+
+    /** @return list<EntryListRow> */
+    public function listMembers(RelatedStoryListQuery $query): array
+    {
+        $ordering = $query->page->ordering();
+        $qb = $this->projection->orderedBy($this->projection->rowQueryBuilder($query->userId), $ordering)
+            ->setMaxResults($query->page->limit);
+        $this->restrictToRelated($qb, $query);
+        $this->projection->applyCursor($qb, $query->page->cursor, $ordering);
+
+        /** @var list<array<array-key, mixed>> $rows */
+        $rows = $qb->getQuery()->getResult();
+
+        return array_map(fn (array $row): EntryListRow => $this->rowHydrator->hydrate($row), $rows);
+    }
+
+    public function countMembers(RelatedStoryListQuery $query): int
+    {
+        $qb = $this->createQueryBuilder('e')
+            ->select('COUNT(e.id)')
+            ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user');
+        $this->restrictToRelated($qb, $query);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    private function restrictToRelated(QueryBuilder $qb, RelatedStoryListQuery $query): void
+    {
+        $this->applyRelated($qb, EntryAliases::primary(), $query);
+        ThreadRootDql::restrict($qb, EntryAliases::primary());
+        $this->collapse->apply(
+            $qb,
+            CollapseScope::fromScope(fn (QueryBuilder $scoped, EntryAliases $aliases) => $this->applyRelated(
+                $scoped,
+                $aliases,
+                $query,
+            )),
+            $query->userId,
+        );
+    }
+
+    /** On the primary alias and inside the collapse subquery alike, or a collapsed copy punches a hole in the page. */
+    private function applyRelated(QueryBuilder $qb, EntryAliases $aliases, RelatedStoryListQuery $query): void
+    {
+        $exclusion = $query->exclusion;
+        $entry = $aliases->entry;
+        $member = 'relatedMember' . ucfirst($entry);
+        $linkClause = $exclusion->sharedLinkId === null ? '' : \sprintf(
+            ' AND (%1$s.link IS NULL OR %1$s.link <> :excludedLink)',
+            $member,
+        );
+        $qb->andWhere(\sprintf(
+            'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.story IN (:relatedStories)%4$s)',
+            TrendingStoryEntry::class,
+            $member,
+            $entry,
+            $linkClause,
+        ))->setParameter('relatedStories', $query->storyIds, ArrayParameterType::INTEGER);
+        if ($exclusion->sharedLinkId !== null) {
+            $qb->setParameter('excludedLink', $exclusion->sharedLinkId);
+        }
+        $this->excludeCopies($qb, $entry, $exclusion);
+        MutedEntryDql::restrict($qb, $aliases);
+    }
+
+    private function excludeCopies(QueryBuilder $qb, string $entry, RelatedStoryExclusion $exclusion): void
+    {
+        if ($exclusion->entryId !== null) {
+            $qb->andWhere($entry . '.id <> :excludedEntry')->setParameter('excludedEntry', $exclusion->entryId);
+        }
+        if ($exclusion->urlHash !== null) {
+            $qb->andWhere(\sprintf('(%1$s.location.urlHash IS NULL OR %1$s.location.urlHash <> :excludedUrl)', $entry))
+                ->setParameter('excludedUrl', $exclusion->urlHash);
+        }
+        if ($exclusion->itemId !== null) {
+            $qb->andWhere(\sprintf(
+                '(IDENTITY(%1$s.canonicalItem) IS NULL OR IDENTITY(%1$s.canonicalItem) <> :excludedItem)',
+                $entry,
+            ))->setParameter('excludedItem', $exclusion->itemId);
+        }
+        if ($exclusion->crossPostHash !== null) {
+            $qb->andWhere(\sprintf(
+                'NOT EXISTS (SELECT 1 FROM %1$s excludedItem%2$s WHERE excludedItem%2$s = %2$s.canonicalItem'
+                . ' AND excludedItem%2$s.crossPostHash = :excludedCrossPost)',
+                CanonicalItem::class,
+                $entry,
+            ))->setParameter('excludedCrossPost', $exclusion->crossPostHash);
+        }
+    }
+
+    /**
+     * @param list<mixed> $parameters
+     * @param list<ParameterType> $types
+     *
+     * @return list<int>
+     */
+    private function fetchStoryIds(string $sql, array $parameters, array $types): array
+    {
+        /** @var list<int|string> $ids */
+        $ids = $this->getEntityManager()->getConnection()->fetchFirstColumn($sql, $parameters, $types);
+
+        return array_map(intval(...), $ids);
+    }
+}
