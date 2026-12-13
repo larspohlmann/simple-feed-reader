@@ -15,7 +15,7 @@ use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Service\Curation\Trending\SnapshotBuilder\SnapshotBuilderInterface;
-use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
+use App\Service\Curation\Trending\TrendingBuildLock;
 use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Persistence\ManagerReopener;
@@ -45,7 +45,7 @@ final class TrendingRebuildTest extends DbTestCase
     public function testABuildRunningElsewhereLeavesEveryWindowDueAndThrowsNothing(): void
     {
         $locks = new LockFactory(new InMemoryStore());
-        $running = $locks->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->activeOwner()->requireId());
+        $running = $locks->createLock(TrendingBuildLock::buildName($this->activeOwner()->requireId()));
         $running->acquire();
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
         $rebuild = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock, $locks);
@@ -513,7 +513,7 @@ final class TrendingRebuildTest extends DbTestCase
             $this->newsFor($user, '2031-05-14 11:59:00');
         }
         $locks = new LockFactory(new InMemoryStore());
-        $running = $locks->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $busy->requireId());
+        $running = $locks->createLock(TrendingBuildLock::buildName($busy->requireId()));
         $running->acquire();
         $logger = new RecordingLogger();
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');

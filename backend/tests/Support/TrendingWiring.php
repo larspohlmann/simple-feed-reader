@@ -31,6 +31,7 @@ use App\Service\Curation\Trending\StoryLinkSource\SharedUrlLinks;
 use App\Service\Curation\Trending\StoryMatching;
 use App\Service\Curation\Trending\StorySagas;
 use App\Service\Curation\Trending\StoryTickGrouping;
+use App\Service\Curation\Trending\TrendingBuildLock;
 use App\Service\Curation\Trending\TrendingDayTick;
 use App\Service\Curation\Trending\TrendingGrouping;
 use App\Service\Curation\Trending\TrendingRebuild;
@@ -84,7 +85,7 @@ final class TrendingWiring
             self::snapshots($entityManager),
             $entityManager,
             new NaiveUtcClock($clock),
-            $lockFactory,
+            new TrendingBuildLock($lockFactory),
         );
     }
 
@@ -102,7 +103,7 @@ final class TrendingWiring
             self::snapshots($entityManager),
             $entityManager,
             new NaiveUtcClock($clock),
-            $lockFactory,
+            new TrendingBuildLock($lockFactory),
         );
     }
 

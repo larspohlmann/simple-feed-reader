@@ -15,27 +15,20 @@ use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
 use App\Service\Curation\Trending\Pass\BuildStopwatch;
 use App\Service\Curation\Trending\StoryBuildPolicy\StoryBuildPolicyInterface;
+use App\Service\Curation\Trending\TrendingBuildLock;
 use App\Service\Curation\Trending\TrendingGrouping;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
-use Symfony\Component\Lock\Exception\ExceptionInterface as LockExceptionInterface;
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\LockInterface;
 
 /**
  * Groups one window of one user's feeds and matches the groups to that user's stored stories, updating them in place in
  * one transaction: the reader sees the old stories until the commit. Only the week build merges and prunes (#2128).
- * One build at a time per user across both windows: overlapping in-place updates collide.
  */
 final readonly class TrendingSnapshotBuilder implements SnapshotBuilderInterface
 {
-    public const string LOCK_NAME = 'trending-build';
-
-    public const float LOCK_TTL_SECONDS = 600.0;
-
     public function __construct(
         private TrendingGrouping $grouping,
         private TrendingEntryRepository $windowEntries,
@@ -46,26 +39,21 @@ final readonly class TrendingSnapshotBuilder implements SnapshotBuilderInterface
         private TrendingSnapshotRepository $snapshots,
         private EntityManagerInterface $entityManager,
         private NaiveUtcClock $clock,
-        private LockFactory $lockFactory,
+        private TrendingBuildLock $buildLock,
     ) {
     }
 
     /** @throws TrendingBuildBusyException while another build holds the lock */
     public function build(int $userId, TrendingWindow $window): TrendingBuildReportModel
     {
-        $lock = $this->lockFactory->createLock(self::LOCK_NAME . '-' . $userId, self::LOCK_TTL_SECONDS);
-        if (!$lock->acquire()) {
-            throw new TrendingBuildBusyException();
-        }
-
-        try {
-            return $this->buildLocked($userId, $window, $lock);
-        } finally {
-            $lock->release();
-        }
+        return $this->buildLock->run(
+            $userId,
+            fn (\Closure $refreshLock): TrendingBuildReportModel => $this->buildLocked($userId, $window, $refreshLock),
+        );
     }
 
-    private function buildLocked(int $userId, TrendingWindow $window, LockInterface $lock): TrendingBuildReportModel
+    /** @param \Closure(): void $refreshLock */
+    private function buildLocked(int $userId, TrendingWindow $window, \Closure $refreshLock): TrendingBuildReportModel
     {
         $stopwatch = BuildStopwatch::start();
         $build = StoryBuildModel::fromBuiltAt($userId, $window, $this->clock->now());
@@ -78,7 +66,7 @@ final readonly class TrendingSnapshotBuilder implements SnapshotBuilderInterface
         $match = $policy->match($run, $groups, $stored);
         unset($run, $stored);
 
-        $this->refreshLock($lock);
+        $refreshLock();
 
         return $this->entityManager->wrapInTransaction(function () use (
             $build,
@@ -105,15 +93,6 @@ final readonly class TrendingSnapshotBuilder implements SnapshotBuilderInterface
 
             return $report;
         });
-    }
-
-    private function refreshLock(LockInterface $lock): void
-    {
-        try {
-            $lock->refresh();
-        } catch (LockExceptionInterface $exception) {
-            throw new TrendingBuildBusyException(previous: $exception);
-        }
     }
 
     /** @return int the stories pruned */

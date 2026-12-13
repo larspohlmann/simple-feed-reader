@@ -15,16 +15,12 @@ use App\Service\Curation\Trending\Model\StoryBuildModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Service\Curation\Trending\Pass\BuildStopwatch;
-use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\Lock\Exception\ExceptionInterface as LockExceptionInterface;
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\LockInterface;
 
 /**
  * Adds the entries that arrived since the day window's last update to its stored stories, between full builds, under
- * the builder's lock and in one transaction (#2906). The full build stays the window's correction.
+ * the build lock and in one transaction (#2906). The full build stays the window's correction.
  */
 final readonly class TrendingDayTick
 {
@@ -37,29 +33,21 @@ final readonly class TrendingDayTick
         private TrendingSnapshotRepository $snapshots,
         private EntityManagerInterface $entityManager,
         private NaiveUtcClock $clock,
-        private LockFactory $lockFactory,
+        private TrendingBuildLock $buildLock,
     ) {
     }
 
     /** @throws TrendingBuildBusyException while a build or another tick of the user holds the lock */
     public function tick(int $userId): TrendingTickReportModel
     {
-        $lock = $this->lockFactory->createLock(
-            TrendingSnapshotBuilder::LOCK_NAME . '-' . $userId,
-            TrendingSnapshotBuilder::LOCK_TTL_SECONDS,
+        return $this->buildLock->run(
+            $userId,
+            fn (\Closure $refreshLock): TrendingTickReportModel => $this->tickLocked($userId, $refreshLock),
         );
-        if (!$lock->acquire()) {
-            throw new TrendingBuildBusyException();
-        }
-
-        try {
-            return $this->tickLocked($userId, $lock);
-        } finally {
-            $lock->release();
-        }
     }
 
-    private function tickLocked(int $userId, LockInterface $lock): TrendingTickReportModel
+    /** @param \Closure(): void $refreshLock */
+    private function tickLocked(int $userId, \Closure $refreshLock): TrendingTickReportModel
     {
         $stopwatch = BuildStopwatch::start();
         $tickedAt = $this->clock->now();
@@ -79,7 +67,7 @@ final readonly class TrendingDayTick
         );
         unset($run);
 
-        $this->refreshLock($lock);
+        $refreshLock();
 
         return $this->entityManager->wrapInTransaction(function () use ($build, $match, $arrived, $stopwatch) {
             $this->write($build, $match);
@@ -95,15 +83,6 @@ final readonly class TrendingDayTick
 
             return $report;
         });
-    }
-
-    private function refreshLock(LockInterface $lock): void
-    {
-        try {
-            $lock->refresh();
-        } catch (LockExceptionInterface $exception) {
-            throw new TrendingBuildBusyException(previous: $exception);
-        }
     }
 
     private function write(StoryBuildModel $build, StoryMatchModel $match): void

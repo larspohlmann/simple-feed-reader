@@ -30,6 +30,7 @@ use App\Service\Curation\Trending\Model\TrendingStoryModel;
 use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Curation\Trending\Support\CentroidScores;
+use App\Service\Curation\Trending\TrendingBuildLock;
 use App\Service\Curation\Trending\TrendingStoryFollowing;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\DbTestCase;
@@ -97,7 +98,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             TrendingWiring::snapshots($this->entityManager),
             $this->entityManager,
             new NaiveUtcClock($collectingTakesAMinute),
-            $this->locks,
+            new TrendingBuildLock($this->locks),
         );
 
         $report = $builder->build($this->ownerId(), TrendingWindow::Day);
@@ -108,7 +109,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     public function testABuildWhileAnotherHoldsTheLockWritesNothing(): void
     {
         $this->weekSizedHafenstreik();
-        $running = $this->locks->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->ownerId());
+        $running = $this->locks->createLock(TrendingBuildLock::buildName($this->ownerId()));
         $running->acquire();
 
         try {
@@ -135,7 +136,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             TrendingWiring::snapshots($this->entityManager),
             $this->entityManager,
             new NaiveUtcClock($this->clock),
-            $this->locks,
+            new TrendingBuildLock($this->locks),
         );
 
         $this->expectException(\LogicException::class);
@@ -185,7 +186,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         } catch (SimulatedFailure) {
         }
 
-        $lockName = TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->ownerId();
+        $lockName = TrendingBuildLock::buildName($this->ownerId());
         self::assertTrue($this->locks->createLock($lockName)->acquire());
     }
 
@@ -1254,7 +1255,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             TrendingWiring::snapshots($this->entityManager),
             $entityManager,
             new NaiveUtcClock($this->clock),
-            $this->locks,
+            new TrendingBuildLock($this->locks),
         );
     }
 

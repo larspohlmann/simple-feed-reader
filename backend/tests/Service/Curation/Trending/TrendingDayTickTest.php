@@ -9,7 +9,7 @@ use App\Entity\TrendingStory;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\TrendingTickReportModel;
-use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
+use App\Service\Curation\Trending\TrendingBuildLock;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingRuns;
@@ -281,7 +281,7 @@ final class TrendingDayTickTest extends DbTestCase
         $members = $this->countRows('trending_story_entry');
         $this->fixtures->hafenstreik($this->fixtures->feed('delta'), 3, '2031-05-14 12:03:00');
         $this->fixtures->flush();
-        $building = $this->lockFactory->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->ownerId());
+        $building = $this->lockFactory->createLock(TrendingBuildLock::buildName($this->ownerId()));
         $building->acquire();
 
         try {
@@ -321,7 +321,7 @@ final class TrendingDayTickTest extends DbTestCase
 
         self::assertCount(1, $keepingLocks->created);
         self::assertTrue(
-            $keepingLocks->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->ownerId())->acquire(),
+            $keepingLocks->createLock(TrendingBuildLock::buildName($this->ownerId()))->acquire(),
         );
     }
 
