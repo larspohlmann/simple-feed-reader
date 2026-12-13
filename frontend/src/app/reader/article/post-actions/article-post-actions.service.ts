@@ -62,7 +62,7 @@ export class ArticlePostActions {
   }
 
   delete(item: ItemRef, network: SocialNetworkName, comment: EntryCommentDto): void {
-    const address = comment.post?.address;
+    const address = comment.post?.address ?? comment.vote?.address;
     if (address === undefined) return;
     this.confirmedDelete(
       {
@@ -82,7 +82,7 @@ export class ArticlePostActions {
 
   /** Deletes the reader's own post after a confirm; emits once the post is gone here, nothing otherwise. */
   deletePost(entry: EntryDto): Observable<void> {
-    const network = entry.social?.network;
+    const network = entry.social?.network ?? (entry.isOwnLemmyPost ? 'lemmy' : undefined);
     if (network === undefined) return EMPTY;
     const params = { network: SOCIAL_NETWORK_NAMES[network] };
     return this.confirmedDelete(

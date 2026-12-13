@@ -126,7 +126,12 @@ describe('CommentsService', () => {
       api.comments.mockReturnValue(
         of({
           ...ok,
-          comments: [anEntryComment({ score: 3, vote: { address, myVote: -1, canReply: true } })],
+          comments: [
+            anEntryComment({
+              score: 3,
+              vote: { address, myVote: -1, canReply: true, isOwn: false },
+            }),
+          ],
         }),
       );
       service.load(buildItemRef(1));

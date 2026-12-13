@@ -495,7 +495,7 @@ describe('EntryCommentsComponent', () => {
   describe('a Lemmy comment with a connected account', () => {
     const address = 'https://origin.example/comment/5';
     const lemmy = (canReply: boolean) =>
-      anEntryComment({ score: 4, vote: { address, myVote: 0, canReply } });
+      anEntryComment({ score: 4, vote: { address, myVote: 0, canReply, isOwn: false } });
 
     it('showsAnInteractivePillWithAVote', () => {
       show('auto');
@@ -521,6 +521,22 @@ describe('EntryCommentsComponent', () => {
         expect.objectContaining({ id: 5 }),
         'lemmy',
         address,
+      );
+    });
+
+    it('offersDeleteOnlyOnTheReadersOwnComment', () => {
+      show('auto');
+      const own = anEntryComment({
+        vote: { address, myVote: 0, canReply: true, isOwn: true },
+      });
+      const deletes = settleComments([own, lemmy(true)]).querySelectorAll('.comment button.delete');
+
+      expect(deletes).toHaveLength(1);
+      (deletes[0] as HTMLButtonElement).click();
+      expect(responses.delete).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 5 }),
+        'lemmy',
+        own,
       );
     });
 

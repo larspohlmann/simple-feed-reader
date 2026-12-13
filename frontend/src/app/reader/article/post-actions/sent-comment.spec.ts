@@ -37,6 +37,7 @@ describe('sentComment', () => {
       address: 'https://origin.example/comment/9',
       myVote: 1,
       canReply: true,
+      isOwn: true,
     });
   });
 });

@@ -23,7 +23,7 @@ export function sentComment(sent: SentPost, publishedAt: Date): EntryCommentDto 
       ...shared,
       score: 1,
       post: null,
-      vote: { address: sent.address, myVote: 1, canReply: true },
+      vote: { address: sent.address, myVote: 1, canReply: true, isOwn: true },
     };
   }
   return { ...shared, score: null, post: sentPost(sent), vote: null };

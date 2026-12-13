@@ -18,6 +18,7 @@ const NEUTRAL_STATE: HeldState = {
   labels: [],
   social: null,
   myVote: null,
+  isOwnLemmyPost: false,
   score: null,
   likeCount: null,
   commentCount: null,

@@ -230,6 +230,22 @@ describe('ArticlePostActions', () => {
     expect(counts.stepReplies).toHaveBeenCalledWith(item, false);
   });
 
+  it('deletes an own Lemmy comment by its vote address', () => {
+    const lemmyAddress = 'https://origin.example/comment/5';
+    const lemmyComment = anEntryComment({
+      post: null,
+      vote: { address: lemmyAddress, myVote: 0, canReply: true, isOwn: true },
+    });
+
+    actions.delete(item, 'lemmy', lemmyComment);
+
+    expect(confirm.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'It is deleted on Lemmy as well.' }),
+    );
+    expect(api.deleteReply).toHaveBeenCalledWith(7, lemmyAddress);
+    expect(comments.removeReply).toHaveBeenCalledWith(item, lemmyAddress);
+  });
+
   it('leaves the post count alone when the deleted reply answered a comment', () => {
     actions.delete(item, 'mastodon', comment(1));
 
@@ -273,6 +289,23 @@ describe('ArticlePostActions', () => {
       social: { network: 'bluesky', isLiked: false, canLike: true, isOwn: true },
       thread: Array.from({ length: replies }, () => aThreadPost()),
     });
+
+  it('deletes an own Lemmy post on Lemmy', () => {
+    actions
+      .deletePost(anEntry({ id: 9, social: null, isOwnLemmyPost: true }))
+      .subscribe(() => undefined);
+
+    expect(confirm.ask).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'It is deleted on Lemmy as well.' }),
+    );
+    expect(api.deletePost).toHaveBeenCalledWith(9);
+  });
+
+  it('asks nothing for a post that is not the reader’s own', () => {
+    actions.deletePost(anEntry({ social: null })).subscribe(() => undefined);
+
+    expect(confirm.ask).not.toHaveBeenCalled();
+  });
 
   it.each([
     [0, 'Delete this post?'],

@@ -10,6 +10,7 @@ export const ENTRY_STATE_KEYS = [
   'labels',
   'social',
   'myVote',
+  'isOwnLemmyPost',
   'score',
   'likeCount',
   'commentCount',
