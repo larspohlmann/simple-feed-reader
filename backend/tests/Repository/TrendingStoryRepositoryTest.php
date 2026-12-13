@@ -182,6 +182,49 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         self::assertFalse($this->ranked()[0]->rising);
     }
 
+    public function testASharingAccountFirstSeenSinceTheCutoffIsANewSource(): void
+    {
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 11:00:00', [
+            ...$this->twoArticleSitesSinceTheRise(),
+            ...$this->copiesAt(self::SINCE_THE_RISE, self::POST, 'shared.example', 'home'),
+        ]);
+
+        self::assertTrue($this->ranked()[0]->rising);
+    }
+
+    public function testAnAccountPostingAgainSinceTheCutoffIsNoNewSource(): void
+    {
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 11:00:00', [
+            ...$this->twoArticleSitesSinceTheRise(),
+            ...$this->copiesAt(self::BEFORE_THE_RISE, self::POST, 'shared.example', 'home'),
+            ...$this->copiesAt(self::SINCE_THE_RISE, self::SAME_POSTERS_OTHER_POST, 'shared.example', 'discover'),
+        ]);
+
+        self::assertFalse($this->ranked()[0]->rising);
+    }
+
+    public function testAFeedWhosePostsNameNoAuthorFirstSeenSinceTheCutoffIsANewSource(): void
+    {
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 11:00:00', [
+            ...$this->twoArticleSitesSinceTheRise(),
+            [$this->member($this->socialFeed('home'), self::SINCE_THE_RISE), 'shared.example'],
+        ]);
+
+        self::assertTrue($this->ranked()[0]->rising);
+    }
+
+    public function testAFeedWhosePostsNameNoAuthorPostingAgainIsNoNewSource(): void
+    {
+        $home = $this->socialFeed('home');
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 11:00:00', [
+            ...$this->twoArticleSitesSinceTheRise(),
+            [$this->member($home, self::BEFORE_THE_RISE), 'shared.example'],
+            [$this->member($home, self::SINCE_THE_RISE), 'shared.example'],
+        ]);
+
+        self::assertFalse($this->ranked()[0]->rising);
+    }
+
     public function testARisingStoryRanksAboveAWiderOne(): void
     {
         $wide = $this->storyOf([
@@ -1083,6 +1126,15 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             },
             $communities,
         ));
+    }
+
+    /** @return list<array{Entry, string}> */
+    private function twoArticleSitesSinceTheRise(): array
+    {
+        return [
+            [$this->member($this->articleFeed('alpha'), self::SINCE_THE_RISE), 'alpha.example'],
+            [$this->member($this->articleFeed('beta'), self::SINCE_THE_RISE), 'beta.example'],
+        ];
     }
 
     private function fiveStoriesOfThreeArticleFeeds(): void
