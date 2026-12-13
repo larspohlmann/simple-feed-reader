@@ -102,7 +102,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
     private function deleteComment(SocialAccount $account, string $deletionId): PostDeletion
     {
         $commentId = substr($deletionId, strlen(SocialPostModel::COMMENT_DELETION_PREFIX));
-        if (1 !== preg_match('/^\d+$/', $commentId)) {
+        if (!ctype_digit($commentId)) {
             throw new SocialPostRefusedException(self::UNREADABLE_DELETION);
         }
         $this->lemmy->delete($account, '/api/v3/comment/delete', ['comment_id' => (int) $commentId, 'deleted' => true]);

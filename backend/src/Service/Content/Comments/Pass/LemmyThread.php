@@ -17,11 +17,14 @@ use App\Service\Ingestion\Parser\Support\DateParser;
 
 final readonly class LemmyThread
 {
+    private ?string $readerHandle;
+
     public function __construct(
         private ?string $entryAuthorUrl,
         private CommentBodyRenderer $bodies,
-        private ?SocialAccount $reader,
+        ?SocialAccount $reader,
     ) {
+        $this->readerHandle = null === $reader ? null : '@' . mb_strtolower($reader->getIdentity());
     }
 
     /**
@@ -161,8 +164,9 @@ final readonly class LemmyThread
         $profileUrl = $creator->string('actor_id');
 
         $address = $comment->string('ap_id');
+        $author = self::author($creator, $profileUrl);
         $entryComment = new EntryCommentModel(
-            self::author($creator, $profileUrl),
+            $author,
             $address,
             DateParser::parse($comment->string('published')),
             $html,
@@ -170,26 +174,19 @@ final readonly class LemmyThread
             score: $node->node('counts')->int('score'),
         );
 
-        return null !== $this->reader && null !== $address
-            ? $entryComment->withVote(self::vote($node, $address, $this->reader))
+        return null !== $this->readerHandle && null !== $address
+            ? $entryComment->withVote($this->vote($node, $address, $author))
             : $entryComment;
     }
 
-    private static function vote(JsonNodeModel $node, string $address, SocialAccount $reader): CommentVoteModel
+    private function vote(JsonNodeModel $node, string $address, CommentAuthorModel $author): CommentVoteModel
     {
         return new CommentVoteModel(
             $address,
             VoteScore::fromNetworkValue($node->int('my_vote')),
             !$node->node('post')->isTrue('locked'),
-            self::isWrittenBy($node->node('creator'), $reader),
+            null !== $author->handle && mb_strtolower($author->handle) === $this->readerHandle,
         );
-    }
-
-    private static function isWrittenBy(JsonNodeModel $creator, SocialAccount $reader): bool
-    {
-        $identity = LemmyAuthor::identity($creator->string('name'), $creator->string('actor_id'));
-
-        return null !== $identity && $identity === mb_strtolower($reader->getIdentity());
     }
 
     private static function author(JsonNodeModel $creator, ?string $profileUrl): CommentAuthorModel

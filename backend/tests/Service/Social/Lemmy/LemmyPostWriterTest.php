@@ -114,26 +114,27 @@ final class LemmyPostWriterTest extends TestCase
         self::assertNull($published->comment);
     }
 
-    public function testDeletesACommentByItsHomeId(): void
+    #[DataProvider('deletionsOnTheHomeInstance')]
+    public function testDeletesByTheHomeId(string $postId, string $route, string $expectedBody): void
     {
-        $http = new RoutedHttpClient([self::COMMENT_DELETE => new MockResponse('{}')]);
+        $http = new RoutedHttpClient([$route => new MockResponse('{}')]);
 
-        $deletion = $this->writer($http)->delete($this->account(), 'comment:34');
+        $deletion = $this->writer($http)->delete($this->account(), $postId);
 
         self::assertSame(PostDeletion::Deleted, $deletion);
-        self::assertSame([self::COMMENT_DELETE], $http->requestLines());
-        self::assertSame('{"comment_id":34,"deleted":true}', $http->requests[0]['body']);
+        self::assertSame([$route], $http->requestLines());
+        self::assertSame($expectedBody, $http->requests[0]['body']);
     }
 
-    public function testDeletesAPostOnTheHomeInstanceWithoutALookup(): void
+    /** @return iterable<string, array{string, string, string}> */
+    public static function deletionsOnTheHomeInstance(): iterable
     {
-        $http = new RoutedHttpClient([self::POST_DELETE => new MockResponse('{}')]);
-
-        $deletion = $this->writer($http)->delete($this->account(), 'https://lemmy.example/post/12');
-
-        self::assertSame(PostDeletion::Deleted, $deletion);
-        self::assertSame([self::POST_DELETE], $http->requestLines());
-        self::assertSame('{"post_id":12,"deleted":true}', $http->requests[0]['body']);
+        yield 'a comment' => ['comment:34', self::COMMENT_DELETE, '{"comment_id":34,"deleted":true}'];
+        yield 'a post without a lookup' => [
+            'https://lemmy.example/post/12',
+            self::POST_DELETE,
+            '{"post_id":12,"deleted":true}',
+        ];
     }
 
     public function testDeletesAPostFromAnotherInstanceByItsHomeId(): void
@@ -153,58 +154,39 @@ final class LemmyPostWriterTest extends TestCase
         self::assertSame('{"post_id":99,"deleted":true}', $http->requests[2]['body']);
     }
 
-    public function testAPostTheHomeInstanceNoLongerFindsIsAlreadyGone(): void
+    /** @param array<string, MockResponse> $routes */
+    #[DataProvider('alreadyGoneDeletions')]
+    public function testADeletionThatFindsNothingToDeleteIsAlreadyGone(string $postId, array $routes): void
     {
-        $http = new RoutedHttpClient([
+        $http = new RoutedHttpClient($routes);
+
+        self::assertSame(PostDeletion::AlreadyGone, $this->writer($http)->delete($this->account(), $postId));
+    }
+
+    /** @return iterable<string, array{string, array<string, MockResponse>}> */
+    public static function alreadyGoneDeletions(): iterable
+    {
+        yield 'a post the home instance no longer finds' => ['https://other.example/post/7', [
             'GET https://other.example/api/v3/post?id=7' => new MockResponse(
                 '{"post_view":{"post":{"id":7,"ap_id":"https://other.example/post/7"}}}',
             ),
             'GET https://lemmy.example/api/v3/resolve_object?q=https%3A%2F%2Fother.example%2Fpost%2F7'
                 => new MockResponse('{"error":"couldnt_find_object"}', ['http_code' => Response::HTTP_BAD_REQUEST]),
-        ]);
-
-        $deletion = $this->writer($http)->delete($this->account(), 'https://other.example/post/7');
-
-        self::assertSame(PostDeletion::AlreadyGone, $deletion);
-        self::assertNotContains(self::POST_DELETE, $http->requestLines());
+        ]];
+        yield 'a gone comment' => ['comment:34', [
+            self::COMMENT_DELETE => self::badRequest('couldnt_find_comment'),
+        ]];
+        yield 'a post already deleted on the home instance' => ['https://lemmy.example/post/12', [
+            self::POST_DELETE => self::badRequest('couldnt_update_post'),
+        ]];
+        yield 'a comment already deleted' => ['comment:34', [
+            self::COMMENT_DELETE => self::badRequest('couldnt_update_comment'),
+        ]];
     }
 
-    public function testAGoneCommentIsAlreadyGone(): void
+    private static function badRequest(string $error): MockResponse
     {
-        $http = new RoutedHttpClient([
-            self::COMMENT_DELETE => new MockResponse(
-                '{"error":"couldnt_find_comment"}',
-                ['http_code' => Response::HTTP_BAD_REQUEST],
-            ),
-        ]);
-
-        self::assertSame(PostDeletion::AlreadyGone, $this->writer($http)->delete($this->account(), 'comment:34'));
-    }
-
-    public function testAPostAlreadyDeletedOnTheHomeInstanceIsAlreadyGone(): void
-    {
-        $http = new RoutedHttpClient([
-            self::POST_DELETE => new MockResponse(
-                '{"error":"couldnt_update_post"}',
-                ['http_code' => Response::HTTP_BAD_REQUEST],
-            ),
-        ]);
-
-        $deletion = $this->writer($http)->delete($this->account(), 'https://lemmy.example/post/12');
-
-        self::assertSame(PostDeletion::AlreadyGone, $deletion);
-    }
-
-    public function testACommentAlreadyDeletedIsAlreadyGone(): void
-    {
-        $http = new RoutedHttpClient([
-            self::COMMENT_DELETE => new MockResponse(
-                '{"error":"couldnt_update_comment"}',
-                ['http_code' => Response::HTTP_BAD_REQUEST],
-            ),
-        ]);
-
-        self::assertSame(PostDeletion::AlreadyGone, $this->writer($http)->delete($this->account(), 'comment:34'));
+        return new MockResponse('{"error":"' . $error . '"}', ['http_code' => Response::HTTP_BAD_REQUEST]);
     }
 
     #[DataProvider('unreadableDeletionIds')]
@@ -226,6 +208,7 @@ final class LemmyPostWriterTest extends TestCase
         yield 'a bare word' => ['abc'];
         yield 'a comment without digits' => ['comment:abc'];
         yield 'a comment with trailing text' => ['comment:34x'];
+        yield 'a comment with a trailing newline' => ["comment:34\n"];
         yield 'an empty comment id' => ['comment:'];
         yield 'a bare post id' => ['12'];
     }
