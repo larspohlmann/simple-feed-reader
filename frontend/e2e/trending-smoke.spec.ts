@@ -33,6 +33,7 @@ const story = (
   outletCount,
   viewed,
   shareCount: 0,
+  rising: false,
   createdAt: '2026-11-03T08:00:00Z',
   lastAddedAt: '2026-11-04T07:00:00Z',
   leadEntryId,

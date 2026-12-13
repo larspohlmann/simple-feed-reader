@@ -43,6 +43,7 @@ function trendingWith(followed: boolean): TrendingResponseDto {
       outletCount: 1,
       viewed: false,
       shareCount: 0,
+      rising: false,
       createdAt: '2026-11-17T08:00:00Z',
       lastAddedAt: '2026-11-18T07:00:00Z',
       leadEntryId: leadOf(id).id,
