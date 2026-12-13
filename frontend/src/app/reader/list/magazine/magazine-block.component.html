@@ -3,6 +3,7 @@
 @if (story(); as titled) {
   <app-story-title
     [story]="titled"
+    [rising]="titled.rising"
     collapsibleSynopsis
     [class.tucked]="current.kind !== 'compact'"
   />

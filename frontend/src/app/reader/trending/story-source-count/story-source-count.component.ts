@@ -14,5 +14,6 @@ import { StorySources } from '../trending.models';
 })
 export class StorySourceCountComponent {
   readonly story = input.required<StorySources>();
+  readonly rising = input(false);
   protected readonly storyIcon = STORY_ICON;
 }

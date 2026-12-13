@@ -33,6 +33,8 @@ export interface TrendingStoryDto extends StoryCard {
   /** The server's verdict: some entry of the story, a social one included, was opened. */
   viewed: boolean;
   leadEntryId: number;
+  /** Three or more sources first covered it within the last two hours (#2906); the list orders it first. */
+  rising: boolean;
   articles: StoryArticleDto[];
 }
 
