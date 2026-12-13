@@ -188,11 +188,12 @@ final class EntrySocialPostControllerTest extends ApiTestCase
 
     public function testRepliesToALemmyPost(): void
     {
-        $created = (string) file_get_contents(self::LEMMY_FIXTURES . 'comment-create.json');
-        $created = str_replace('https://origin.example/u/ada', 'https://lemmy.example/u/ada', $created);
         $client = $this->clientRouting(self::ROUTED_HOSTS, [
             self::LEMMY_POST => self::lemmyFixture('post-as-account.json'),
-            self::LEMMY_COMMENT => new MockResponse($created),
+            self::LEMMY_COMMENT => self::lemmyFixture(
+                'comment-create.json',
+                ['https://origin.example/u/ada' => 'https://lemmy.example/u/ada'],
+            ),
         ]);
         $user = $this->signIn($client, 'reply-lemmy-post@example.test');
         $this->lemmyAccountOf($user, name: 'ada');
@@ -334,9 +335,12 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         return $parent[$key];
     }
 
-    private static function lemmyFixture(string $name): MockResponse
+    /** @param array<string, string> $replacements */
+    private static function lemmyFixture(string $name, array $replacements = []): MockResponse
     {
-        return new MockResponse((string) file_get_contents(self::LEMMY_FIXTURES . $name));
+        $body = (string) file_get_contents(self::LEMMY_FIXTURES . $name);
+
+        return new MockResponse(str_replace(array_keys($replacements), array_values($replacements), $body));
     }
 
     public function testAReplyIsPublishedOnceWithTheComposersKey(): void
@@ -745,8 +749,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         self::assertSame(['outcome' => 'deleted'], $this->payload($client));
         self::assertSame([self::LEMMY_DELETE_POST], $this->routesAsked());
         self::assertSame('{"post_id":12,"deleted":true}', $this->http->requests[0]['body']);
-        $this->entityManager()->clear();
-        self::assertNull($this->entityManager()->find(Entry::class, $entryId));
+        $this->assertEntryRemoved($entryId);
     }
 
     public function testALemmyPostAlreadyDeletedThereIsRemovedHereAndSaysSo(): void
@@ -765,8 +768,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame(['outcome' => 'alreadyGone'], $this->payload($client));
-        $this->entityManager()->clear();
-        self::assertNull($this->entityManager()->find(Entry::class, $entryId));
+        $this->assertEntryRemoved($entryId);
     }
 
     public function testRefusesToDeleteSomeoneElsesLemmyPost(): void
@@ -781,8 +783,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         $this->assertRejected($client, Response::HTTP_CONFLICT);
         self::assertSame('No connected account wrote this post.', $this->payload($client)['detail']);
         self::assertSame([], $this->http->requests);
-        $this->entityManager()->clear();
-        self::assertNotNull($this->entityManager()->find(Entry::class, $entryId));
+        $this->assertEntryKept($entryId);
     }
 
     public function testRefusesToDeleteAnArticleDiscussedOnLemmy(): void
@@ -803,30 +804,20 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         $this->assertRejected($client, Response::HTTP_CONFLICT);
         self::assertSame('No connected account wrote this post.', $this->payload($client)['detail']);
         self::assertSame([], $this->http->requests);
-        $this->entityManager()->clear();
-        self::assertNotNull($this->entityManager()->find(Entry::class, $entryId));
+        $this->assertEntryKept($entryId);
     }
 
     public function testDeletesTheReadersOwnLemmyComment(): void
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, [
-            self::LEMMY_RESOLVE_OWN_COMMENT => new MockResponse((string) json_encode(['comment' => [
-                'comment' => ['id' => 34, 'post_id' => 12, 'ap_id' => self::OWN_LEMMY_COMMENT, 'content' => 'Mine'],
-                'creator' => ['name' => 'alice', 'actor_id' => 'https://lemmy.example/u/alice'],
-                'post' => ['id' => 12, 'ap_id' => self::OWN_LEMMY_POST, 'locked' => false],
-                'counts' => ['score' => 1],
-            ]])),
+            self::LEMMY_RESOLVE_OWN_COMMENT => self::resolvedLemmyComment('alice'),
             self::LEMMY_DELETE_COMMENT => new MockResponse('{}'),
         ]);
         $user = $this->signIn($client, 'own-lemmy-comment-delete@example.test');
         $this->lemmyAccountOf($user, name: 'alice');
         $entryId = $this->persistLemmyPost($user, self::OWN_LEMMY_POST);
 
-        $client->request('DELETE', sprintf(
-            '/api/entries/%d/comments/reply?address=%s',
-            $entryId,
-            rawurlencode(self::OWN_LEMMY_COMMENT),
-        ));
+        $this->deleteReply($client, $entryId, self::OWN_LEMMY_COMMENT);
 
         self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         self::assertSame([self::LEMMY_RESOLVE_OWN_COMMENT, self::LEMMY_DELETE_COMMENT], $this->routesAsked());
@@ -836,22 +827,13 @@ final class EntrySocialPostControllerTest extends ApiTestCase
     public function testRefusesToDeleteALemmyCommentSomeoneElseWrote(): void
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, [
-            self::LEMMY_RESOLVE_OWN_COMMENT => new MockResponse((string) json_encode(['comment' => [
-                'comment' => ['id' => 34, 'post_id' => 12, 'ap_id' => self::OWN_LEMMY_COMMENT, 'content' => 'Not mine'],
-                'creator' => ['name' => 'bob', 'actor_id' => 'https://lemmy.example/u/bob'],
-                'post' => ['id' => 12, 'ap_id' => self::OWN_LEMMY_POST, 'locked' => false],
-                'counts' => ['score' => 1],
-            ]])),
+            self::LEMMY_RESOLVE_OWN_COMMENT => self::resolvedLemmyComment('bob'),
         ]);
         $user = $this->signIn($client, 'foreign-lemmy-comment-delete@example.test');
         $this->lemmyAccountOf($user, name: 'alice');
         $entryId = $this->persistLemmyPost($user, self::OWN_LEMMY_POST);
 
-        $client->request('DELETE', sprintf(
-            '/api/entries/%d/comments/reply?address=%s',
-            $entryId,
-            rawurlencode(self::OWN_LEMMY_COMMENT),
-        ));
+        $this->deleteReply($client, $entryId, self::OWN_LEMMY_COMMENT);
 
         $this->assertRejected($client, Response::HTTP_CONFLICT);
         self::assertSame('No connected account wrote this reply.', $this->payload($client)['detail']);
@@ -865,17 +847,43 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         $this->lemmyAccountOf($user, name: 'alice');
         $entryId = $this->persistAuthoredLemmyPost($user, 'https://lemmy.example/u/alice');
 
-        $client->request('DELETE', sprintf(
-            '/api/entries/%d/comments/reply?address=%s',
-            $entryId,
-            rawurlencode(self::OWN_LEMMY_POST),
-        ));
+        $this->deleteReply($client, $entryId, self::OWN_LEMMY_POST);
 
         $this->assertRejected($client, Response::HTTP_CONFLICT);
         self::assertSame('social_post_unsupported', $this->payload($client)['type']);
         self::assertSame([], $this->http->requests);
+        $this->assertEntryKept($entryId);
+    }
+
+    private static function resolvedLemmyComment(string $creator): MockResponse
+    {
+        return new MockResponse((string) json_encode(['comment' => [
+            'comment' => ['id' => 34, 'post_id' => 12, 'ap_id' => self::OWN_LEMMY_COMMENT, 'content' => 'A comment'],
+            'creator' => ['name' => $creator, 'actor_id' => 'https://lemmy.example/u/' . $creator],
+            'post' => ['id' => 12, 'ap_id' => self::OWN_LEMMY_POST, 'locked' => false],
+            'counts' => ['score' => 1],
+        ]]));
+    }
+
+    private function deleteReply(KernelBrowser $client, int $entryId, string $address): void
+    {
+        $client->request('DELETE', sprintf(
+            '/api/entries/%d/comments/reply?address=%s',
+            $entryId,
+            rawurlencode($address),
+        ));
+    }
+
+    private function assertEntryKept(int $entryId): void
+    {
         $this->entityManager()->clear();
         self::assertNotNull($this->entityManager()->find(Entry::class, $entryId));
+    }
+
+    private function assertEntryRemoved(int $entryId): void
+    {
+        $this->entityManager()->clear();
+        self::assertNull($this->entityManager()->find(Entry::class, $entryId));
     }
 
     private function persistAuthoredLemmyPost(User $user, string $authorUrl): int

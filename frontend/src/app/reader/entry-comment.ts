@@ -29,7 +29,6 @@ export interface EntryCommentVoteDto {
   address: string;
   myVote: VoteValue;
   canReply: boolean;
-  /** Written by the reader's linked Lemmy account, so it can be deleted. */
   isOwn: boolean;
 }
 

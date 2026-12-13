@@ -106,7 +106,6 @@ final class SocialAccounts
         return self::lemmyAs($owner, 'lars@' . $host);
     }
 
-    /** A Lemmy account named `name@host`, on the instance at that host. */
     public static function lemmyAs(User $owner, string $identity): SocialAccount
     {
         return new SocialAccount(
