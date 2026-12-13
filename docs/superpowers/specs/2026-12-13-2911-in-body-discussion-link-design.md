@@ -40,12 +40,19 @@ still read the full article, and wants the fix to be general, not limited to Bub
      names no site, the entry's author when the author URL's host is the article's host (Bubbles sends
      `<author><name>Models and Risk - Blog</name><uri>https://modelsandrisk.org</uri>`), otherwise the article's
      host without `www.`. The byline's separate "· author" part is dropped when it equals the name.
-   - **Icon (Lars chose a favicon, not stored in the database):** the reader pipeline already fetches the article
-     page for article view. It reads the page's icon from that same HTML (`<link rel="icon">` and its variants,
-     resolved against the page URL, https only, else `<origin>/favicon.ico`) and returns it as `siteIconUrl` beside
-     `siteName` in the `/api/entries/{id}/reader` response. No extra request, no table, no server-side cache: the
-     frontend's article cache keeps it with the rest of the response. While the reader content has not arrived, or
-     when extraction fails, the byline shows the name alone.
+   - **Icon (Lars: store it, but not in the database):** the reader pipeline already fetches the article page for
+     article view. It reads the page's icon from that same HTML (`<link rel="icon">` and its variants, resolved
+     against the page URL, https only, else `<origin>/favicon.ico`), so no extra request is made. The icon is kept
+     per host (case, port and a leading `www.` folded) in a filesystem `symfony/cache` pool with a 30-day lifetime.
+     Its directory is `CACHE_DIRECTORY`: on Strato that is `shared/var/cache-pools`, which survives deploys, and in
+     Docker `%kernel.share_dir%`, which survives `cache:clear`.
+   - **Where it shows:** `/api/entries/{id}/reader` returns `siteIconUrl` beside `siteName`. The single-entry
+     response article view loads first carries the stored icon for the entry's host when the pool has one (a read,
+     never a fetch), so a second article from the same site shows its icon at once. Until either arrives, or when
+     extraction fails, the byline shows the name alone.
+   - **Cache shape:** per the house rule, the store is a decorator. The consumer depends on an interface; the plain
+     implementation picks the icon from the page and knows no stored icons; a `Cached…` decorator holds every pool
+     read and write. With the null cache, the reader still returns the page's icon.
    - **No third-party favicon service:** it would tell a third party what Lars reads.
 
 ## Non-goals
@@ -53,7 +60,7 @@ still read the full article, and wants the fix to be general, not limited to Bub
 - Frontend changes for the Discussion link: it already renders whenever `discussionUrl` is set and differs from
   `url`.
 - The article site in list rows, magazine cards or the two-pane list: article view only.
-- Storing site icons anywhere on the server.
+- Storing site icons in the database.
 - Comment threads or vote counts from Bubbles.
 - Changing entries that already have a discussion link, Hacker News among them.
 
@@ -90,9 +97,9 @@ already has `<comments>` and stays unchanged.
 **Installed:** PHP's `\Dom\HTMLDocument` through the project's `HtmlDocumentParser` for reading and pruning the body;
 Symfony HtmlSanitizer (behind `EntrySanitizer`) still cleans the result, but it cannot remove a block based on its
 content, so it does not fit the pruning itself. `HostKey` and `FeedWebsite` cover host folding and the feed's site.
-The reader pipeline's page fetch and parsed document carry the icon; `FaviconResolver` was considered and does
-not fit, as it fetches the homepage again. A `symfony/cache` pool or a table was considered and dropped: Lars wants
-no stored favicon, and the frontend's article cache already keeps the reader response.
+The reader pipeline's page fetch and parsed document carry the icon. `symfony/cache` keeps it: a filesystem pool
+under `CACHE_DIRECTORY`, wrapped in a decorator. `FaviconResolver` was considered and does not fit, because it fetches
+the homepage a second time. A table was ruled out by Lars.
 **Not installed:** nothing applies. Finding one link and removing one node needs no new library, and a third-party
 favicon service is ruled out for privacy.
 
@@ -104,6 +111,8 @@ favicon service is ruled out for privacy.
 - Which reader stage reads the icon (the fetched page's head, before readability strips it) and how
   `ExtractionResultModel` carries it; whether the icon pick reuses `FaviconResolver`'s HTML parsing through a shared
   helper rather than a second copy.
-- Whether the Reader-Version header has to move so cached articles pick up `siteIconUrl` (#1561 derives it).
+- Whether the Reader-Version header has to move so articles in the frontend's cache pick up `siteIconUrl` (#1561
+  derives it).
+- The pool's name and its entry in `config/packages/cache.yaml`, and the interface and decorator names.
 - Test fixtures: the Bubbles Atom entry above, an ordinary blog post linking its own archive (untouched), an entry
   with `<comments>` (untouched), and a link inside a sentence (link taken, text kept).
