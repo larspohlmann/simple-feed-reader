@@ -2,7 +2,7 @@ export const HOMEPAGE_URL = 'https://lars-pohlmann.de/simplefeedreader/';
 export const HOMEPAGE_TITLE = 'simple feed reader — an RSS reader that lays feeds out like a magazine';
 export const HOMEPAGE_DESCRIPTION =
   'A self-hosted RSS/Atom reader for one or several users. Magazine, list and two-pane layouts, '
-  + 'Trending stories, podcasts, YouTube, Bluesky, Mastodon and Lemmy, optional AI recommendations. '
+  + 'Trending stories, podcasts, YouTube, Bluesky, Mastodon and Lemmy, optional AI recommendations and summaries. '
   + 'Free and open source.';
 
 const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
