@@ -13,8 +13,8 @@ word lists tied to the current news cycle.
    7-day window's drift toward topics is answered by threads in step 2, deployed together).
 2. **Created date follows the members (#2905).** Saving a story sets its join times from its members' joins: a new
    story gets `first_joined_at = MIN(joined_at)` and `last_joined_at = MAX(joined_at)` of its members; a stored story
-   that gained or claimed members only ever moves `first_joined_at` earlier. A data migration moves stored stories'
-   `first_joined_at` back to their earliest member join. Detailed in the #2905 plan, kept as written.
+   that gained or claimed members only ever moves `first_joined_at` earlier. Stored stories are not repaired
+   (Lars: not necessary). Task 1 of the #2905 plan, kept as written.
 3. **Fresher fallback titles** (the title a story shows without an LLM title):
    - Candidates: outlet members whose effective time lies within 12 h of the story's newest member, in the reader's
      UI language when at least 2 of the story's outlet members use it, otherwise in today's majority language. When
@@ -50,7 +50,7 @@ word lists tied to the current news cycle.
 ## Framework check
 
 **Installed:** nothing in Symfony or Doctrine covers headline grouping, title choice or the explain output; the
-created-date fix is native DBAL SQL in the existing repository, the repair a Doctrine migration.
+created-date fix is native DBAL SQL in the existing repository.
 **Not installed:** nothing applies; no package offers this domain logic.
 
 ## Left to the builder

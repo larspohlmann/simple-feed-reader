@@ -4,11 +4,11 @@
 
 **Goal:** Trending merges more (share threshold 0.30), a story's created date follows its members' joins, fallback titles stay fresh and prefer the reader's language, and the explain output stops printing "0.40 < 0.4".
 
-**Architecture:** One constant and one format string in `HeadlineLinks`; the #2905 created-date fix in `TrendingStoryHistoryRepository::save()` plus a repair migration; `FallbackTitles` narrows its candidates to the last 12 h (in the reader's language when the story has 2+ outlets in it) and re-picks a stored title whose entry falls outside them, for both windows.
+**Architecture:** One constant and one format string in `HeadlineLinks`; the #2905 created-date fix in `TrendingStoryHistoryRepository::save()` ; `FallbackTitles` narrows its candidates to the last 12 h (in the reader's language when the story has 2+ outlets in it) and re-picks a stored title whose entry falls outside them, for both windows.
 
 **Tech Stack:** PHP 8.5, Symfony 8.1, Doctrine DBAL native SQL (SQLite and MySQL), PHPUnit 12.
 
-**Spec:** `docs/superpowers/specs/2026-12-13-2906-trending-quick-wins-design.md` (and, for Tasks 2–3, the #2905 plan kept at `.superpowers/trending-lab/2905-plan.md`, reproduced here where it binds).
+**Spec:** `docs/superpowers/specs/2026-12-13-2906-trending-quick-wins-design.md` (and, for Task 2, the #2905 plan kept at `.superpowers/trending-lab/2905-plan.md`, reproduced here where it binds).
 
 ## Global Constraints
 
@@ -24,11 +24,11 @@
 
 ## Review Focus
 
-1. A stable titled story whose title entry is still within 12 h keeps its title across builds (no flicker) — Task 4 pins it.
-2. A story whose members are all older than 12 h before its newest member except the newest social post: the pool falls back to every outlet member in the language, never to no title — Task 4 pins it.
-3. A reader whose locale has no `FeedLanguage` case, or a story with exactly 1 outlet in the reader's language, gets the majority-language title — Task 5 pins both.
+1. A stable titled story whose title entry is still within 12 h keeps its title across builds (no flicker) — Task 3 pins it.
+2. A story whose members are all older than 12 h before its newest member except the newest social post: the pool falls back to every outlet member in the language, never to no title — Task 3 pins it.
+3. A reader whose locale has no `FeedLanguage` case, or a story with exactly 1 outlet in the reader's language, gets the majority-language title — Task 4 pins both.
 4. A stored story that claims nothing and has nothing joining runs no extra statement (~1,000 stories per Strato build) — Task 2 pins it.
-5. The migration never moves a `first_joined_at` later and leaves memberless stories alone — Task 3 pins it.
+5. A stored story never moves its `first_joined_at` later — Task 2 pins it.
 
 ---
 
@@ -73,29 +73,7 @@
 - [ ] **Step 4: Run** `php bin/phpunit tests/Repository/TrendingStoryHistoryRepositoryTest.php tests/Service/Curation/Trending/SnapshotBuilder/TrendingSnapshotBuilderTest.php` — PASS.
 - [ ] **Step 5: Commit** — `fix(#2906): a saved story's join times follow its members' joins`
 
-### Task 3: Repair stored stories' created dates
-
-**Files:**
-- Create: `backend/migrations/Version20261213100000.php`
-- Test: `backend/tests/Migrations/Version20261213100000Test.php` (in-memory SQLite, pattern of `tests/Migrations/Version20261116220000Test.php`, minimal `trending_story` and `trending_story_entry`)
-
-- [ ] **Step 1: Write the failing tests**
-  - `testAStoryCreatedAfterItsEarliestMemberJoinedMovesBack` — first `'2026-12-13 02:22:13'`, members `'2026-12-06 09:12:26'`, `'2026-12-12 10:32:17'` → first `'2026-12-06 09:12:26'`, last unchanged.
-  - `testAStoryCreatedBeforeItsMembersKeepsItsDate` — first `'2026-12-01 00:00:00'`, member `'2026-12-05 00:00:00'` → unchanged.
-  - `testAStoryWithoutMembersIsLeftAlone` → unchanged.
-- [ ] **Step 2: Run, expect FAIL** (class missing) — `php bin/phpunit tests/Migrations/Version20261213100000Test.php`
-- [ ] **Step 3: Implement.** Description `'Created dates of Trending stories follow their earliest member join (#2906).'`. `up()` aborts on platforms other than MySQL and SQLite (as `Version20261209110000::assertSupportedPlatform()`), then for both engines:
-
-```sql
-UPDATE trending_story SET first_joined_at = (SELECT MIN(member.joined_at) FROM trending_story_entry member WHERE member.story_id = trending_story.id)
-WHERE first_joined_at > (SELECT MIN(member.joined_at) FROM trending_story_entry member WHERE member.story_id = trending_story.id)
-```
-
-  `down()`: the platform check, no statement (a data repair).
-- [ ] **Step 4: Verify** — the test passes; `docker compose exec php bin/console doctrine:migrations:migrate --no-interaction` (dev MySQL, always migrate) and the same against a scratch SQLite copy; `doctrine:schema:validate` on both.
-- [ ] **Step 5: Commit** — `fix(#2906): stored stories take their earliest member join as created date`
-
-### Task 4: Fallback titles come from the last 12 hours and go stale
+### Task 3: Fallback titles come from the last 12 hours and go stale
 
 **Files:**
 - Modify: `backend/src/Service/Curation/Trending/FallbackTitles.php`
@@ -103,7 +81,7 @@ WHERE first_joined_at > (SELECT MIN(member.joined_at) FROM trending_story_entry 
 - Test: `backend/tests/Service/Curation/Trending/FallbackTitlesTest.php`, the two policy tests
 
 **Interfaces:**
-- Produces, in `FallbackTitles`: `private const int RECENT_SECONDS = 12 * 3600;` and `private static function filterCandidates(TrendingRun $run, TrendingStoryModel $group): list<StoryMemberModel>` now returning the recent pool (Task 5 extends its language choice).
+- Produces, in `FallbackTitles`: `private const int RECENT_SECONDS = 12 * 3600;` and `private static function filterCandidates(TrendingRun $run, TrendingStoryModel $group): list<StoryMemberModel>` now returning the recent pool (Task 4 extends its language choice).
 - A stored story is due for a title when, besides today's conditions, its `fallbackEntryId` is not null and not among `filterCandidates()`'s entry ids. This check lives in `FallbackTitles::titled()`, so both windows share it; the day policy's closure stays `$story->titled`, the week's stays `keepsItsFallbackAgainst()`.
 
 - [ ] **Step 1: Write the failing tests** (in `FallbackTitlesTest`, building entries with explicit times like `portStrike()`; the run's window and the story's newest member set "now")
@@ -117,7 +95,7 @@ WHERE first_joined_at > (SELECT MIN(member.joined_at) FROM trending_story_entry 
 - [ ] **Step 4: Run** the Step 2 command plus `tests/Service/Curation/Trending/SnapshotBuilder` — PASS.
 - [ ] **Step 5: Commit** — `feat(#2906): Trending fallback titles come from the last 12 hours`
 
-### Task 5: Fallback titles prefer the reader's language
+### Task 4: Fallback titles prefer the reader's language
 
 **Files:**
 - Modify: `backend/src/Service/Curation/Trending/Pass/TrendingRun.php` (new promoted `public readonly ?FeedLanguage $readerLanguage = null`, last constructor parameter)
@@ -127,7 +105,7 @@ WHERE first_joined_at > (SELECT MIN(member.joined_at) FROM trending_story_entry 
 - Test: `backend/tests/Service/Curation/Trending/FallbackTitlesTest.php`, `backend/tests/Service/Curation/Trending/TrendingGroupingTest.php`
 
 **Interfaces:**
-- Consumes: Task 4's `filterCandidates()`.
+- Consumes: Task 3's `filterCandidates()`.
 - `TrendingGrouping::collect(int $userId, TrendingWindow $window): TrendingRun` (unchanged signature) sets `readerLanguage` from `FeedLanguage::tryFrom($this->users->find($userId)?->getLocale() ?? '')`.
 - `FallbackTitles`: `private const int READER_LANGUAGE_MIN_OUTLETS = 2;` — the reader's language replaces the majority language when at least that many outlet members carry it.
 
@@ -135,7 +113,7 @@ WHERE first_joined_at > (SELECT MIN(member.joined_at) FROM trending_story_entry 
   - `TrendingGroupingTest::testTheRunCarriesTheReadersLanguage` — owner locale `'fr'` → `FeedLanguage::French`; `testAnUnknownLocaleCarriesNoReaderLanguage` — locale `'pt'` → `null`.
   - `FallbackTitlesTest::testTwoOutletsInTheReadersLanguageOutweighAGermanMajority` — 3 German + 2 English outlets on one story, owner locale `'en'` → an English title.
   - `testOneOutletInTheReadersLanguageLeavesTheMajorityTitle` — 3 German + 1 English, locale `'en'` → a German title.
-  - `testATitledStoryInTheMajorityLanguageIsRetitledForTheReader` — stored story titled from a recent German entry, 2 English outlets, locale `'en'` → retitled in English (Task 4's staleness check covers it once the pool is English).
+  - `testATitledStoryInTheMajorityLanguageIsRetitledForTheReader` — stored story titled from a recent German entry, 2 English outlets, locale `'en'` → retitled in English (Task 3's staleness check covers it once the pool is English).
 - [ ] **Step 2: Run, expect FAIL** — `php bin/phpunit tests/Service/Curation/Trending/FallbackTitlesTest.php tests/Service/Curation/Trending/TrendingGroupingTest.php`
 - [ ] **Step 3: Implement** the run property, the lookup in `collect()`, and the language choice in `filterCandidates()`.
 - [ ] **Step 4: Run** `php bin/phpunit tests/Service/Curation/Trending tests/Command` — PASS; `bin/console debug:container TrendingGrouping` shows the autowired repository.
