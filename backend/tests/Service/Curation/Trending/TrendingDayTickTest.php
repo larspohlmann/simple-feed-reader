@@ -17,6 +17,7 @@ use App\Tests\Support\TrendingWiring;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\SharedLockInterface;
 use Symfony\Component\Lock\Store\InMemoryStore;
 
 final class TrendingDayTickTest extends DbTestCase
@@ -222,6 +223,35 @@ final class TrendingDayTickTest extends DbTestCase
         self::assertSame([null], $this->connection()->fetchFirstColumn(
             "SELECT ticked_at FROM trending_snapshot WHERE time_window = 'day'",
         ));
+    }
+
+    public function testTheTickReleasesItsLock(): void
+    {
+        $this->hafenstreikBuilt();
+        $keepingLocks = new class (new InMemoryStore()) extends LockFactory {
+            /** @var list<SharedLockInterface> held here, so no destructor releases one */
+            public array $created = [];
+
+            #[\Override]
+            public function createLock(
+                string $resource,
+                ?float $ttl = 300.0,
+                bool $autoRelease = true,
+            ): SharedLockInterface {
+                $lock = parent::createLock($resource, $ttl, $autoRelease);
+                $this->created[] = $lock;
+
+                return $lock;
+            }
+        };
+        $this->clock->modify(self::TICKED_AT);
+
+        TrendingWiring::dayTick($this->entityManager, $this->clock, $keepingLocks)->tick($this->ownerId());
+
+        self::assertCount(1, $keepingLocks->created);
+        self::assertTrue(
+            $keepingLocks->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->ownerId())->acquire(),
+        );
     }
 
     public function testAWindowNeverBuiltIsLeftToTheFullBuild(): void

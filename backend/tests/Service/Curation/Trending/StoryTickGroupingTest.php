@@ -7,13 +7,17 @@ namespace App\Tests\Service\Curation\Trending;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
+use App\Service\Curation\Trending\Model\StoryLinkModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\StoryMemberModel;
 use App\Service\Curation\Trending\Model\StoryMergeModel;
+use App\Service\Curation\Trending\StoryLinks;
+use App\Service\Curation\Trending\StoryLinkSource\StoryLinkSourceInterface;
 use App\Service\Curation\Trending\StoryTickGrouping;
 use App\Tests\Support\TrendingRuns;
 use App\Tests\Support\TrendingWiring;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 
 final class StoryTickGroupingTest extends TestCase
 {
@@ -181,6 +185,25 @@ final class StoryTickGroupingTest extends TestCase
         self::assertCount(1, $match->assignments);
         self::assertSame([1, 2, 3], $match->assignments[0]->storedEntryIds);
         self::assertSame([1, 2, 3, 4], $match->assignments[0]->group->entryIds());
+    }
+
+    public function testALinkBetweenTwoArrivedEntriesOfOneFeedStartsNoStory(): void
+    {
+        $run = TrendingRuns::of(TrendingWindow::Day);
+        foreach ([1 => self::VOLCANO, 2 => self::VOLCANO_TODAY] as $entryId => $headline) {
+            $entry = TrendingRuns::entry($entryId, 1, $headline, '2031-05-07 08:00:00');
+            $run->add($entry, [], TrendingRuns::analyse($entry));
+        }
+        $sameFeedLinks = self::createStub(StoryLinkSourceInterface::class);
+        $sameFeedLinks->method('linksTouching')->willReturn([new StoryLinkModel(1, 2, 1.0)]);
+        $storyLinks = new StoryLinks(new ServiceLocator([
+            'same_feed' => static fn (): StoryLinkSourceInterface => $sameFeedLinks,
+        ]));
+
+        self::assertEquals(
+            new StoryMatchModel([], [], 0),
+            new StoryTickGrouping($storyLinks)->group($run, [1, 2], [], []),
+        );
     }
 
     public function testNothingArrivedChangesNothing(): void
