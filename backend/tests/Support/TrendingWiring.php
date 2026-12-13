@@ -56,6 +56,7 @@ final class TrendingWiring
         ManagerRegistry $registry,
         ClockInterface $clock,
         LockFactory $locks = new LockFactory(new InMemoryStore()),
+        LoggerInterface $logger = new NullLogger(),
     ): TrendingRebuild {
         $naiveClock = new NaiveUtcClock($clock);
         $snapshots = self::snapshots($entityManager);
@@ -73,11 +74,12 @@ final class TrendingWiring
 
         return new TrendingRebuild(
             $builder,
+            self::dayTick($entityManager, $clock, $locks),
             $snapshots,
             new TrendingEntryRepository($entityManager),
             $entityManager->getRepository(User::class),
             $naiveClock,
-            new NullLogger(),
+            $logger,
             new ManagerReopener($registry),
         );
     }

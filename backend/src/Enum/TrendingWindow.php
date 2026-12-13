@@ -65,8 +65,8 @@ enum TrendingWindow: string
     public function rebuildIntervalSeconds(): int
     {
         return match ($this) {
-            self::Day => 10 * 60,
-            self::Week => self::HOUR,
+            self::Day => self::HOUR,
+            self::Week => 3 * self::HOUR,
         };
     }
 

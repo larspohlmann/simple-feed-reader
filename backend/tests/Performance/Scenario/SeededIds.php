@@ -171,6 +171,24 @@ final readonly class SeededIds
         return $ids;
     }
 
+    /** @return list<int> the newest subscribed thread roots dated at or after $since */
+    public function findNewestRootEntryIds(int $userId, \DateTimeImmutable $since, int $count): array
+    {
+        $ids = array_map(self::toId(...), $this->connection->fetchFirstColumn(
+            'SELECT entry.id FROM entry JOIN subscription ON subscription.feed_id = entry.feed_id'
+            . ' WHERE subscription.user_id = :userId AND entry.parent_id IS NULL AND entry.effective_date >= :since'
+            . ' ORDER BY entry.id DESC LIMIT ' . $count,
+            ['userId' => $userId, 'since' => $since->format('Y-m-d H:i:s')],
+        ));
+        if (count($ids) < $count) {
+            throw new \LogicException(
+                'The dataset holds fewer than ' . $count . ' thread roots since ' . $since->format('c') . '.',
+            );
+        }
+
+        return $ids;
+    }
+
     /** @param array<string, int> $parameters */
     private function requireId(string $sql, array $parameters, string $description): int
     {

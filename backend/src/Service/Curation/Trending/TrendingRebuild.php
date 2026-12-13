@@ -10,7 +10,7 @@ use App\Repository\TrendingSnapshotRepository;
 use App\Repository\UserRepository;
 use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\DueTrendingBuildModel;
-use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
+use App\Service\Curation\Trending\Model\DueTrendingWorkModel;
 use App\Service\Curation\Trending\Model\TrendingLastBuildsModel;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Curation\Trending\SnapshotBuilder\SnapshotBuilderInterface;
@@ -20,14 +20,16 @@ use Doctrine\DBAL\Exception\RetryableException;
 use Psr\Log\LoggerInterface;
 
 /**
- * Rebuilds, for every active Trending reader, each window whose snapshot is missing or as old as its interval and
- * whose feeds have news since, stalest first across readers; the worker and the tick call it.
- * A build that finds another running, or loses a lock wait or a deadlock, is skipped and stays due for the next sweep.
+ * Ticks, for every active Trending reader, a day window with news since its last update whose full build is not due,
+ * then rebuilds each window whose snapshot is missing or as old as its interval and whose feeds have news since,
+ * stalest first across readers; the worker and the tick call it.
+ * A tick or build that finds another running, or loses a lock wait or a deadlock, is skipped and stays due.
  */
 final readonly class TrendingRebuild
 {
     public function __construct(
         private SnapshotBuilderInterface $builder,
+        private TrendingDayTick $dayTick,
         private TrendingSnapshotRepository $snapshots,
         private TrendingEntryRepository $entries,
         private UserRepository $users,
@@ -42,78 +44,99 @@ final readonly class TrendingRebuild
         return $this->rebuildDueWhere(static fn (): bool => true);
     }
 
-    /** Starts a due build only while time is left for it: at least as much as its last build took, or its estimate. */
+    /** Starts due work only while time is left for it: at least as much as its last run took, or its estimate. */
     public function rebuildDueBefore(\DateTimeImmutable $deadline): TrendingRebuildReportModel
     {
-        return $this->rebuildDueWhere(
-            function (TrendingLastBuildsModel $lastBuilds, TrendingWindow $window) use ($deadline): bool {
-                $remaining = $this->remainingMilliseconds($deadline);
+        return $this->rebuildDueWhere(function (int $expectedMilliseconds) use ($deadline): bool {
+            $remaining = $this->remainingMilliseconds($deadline);
 
-                return $remaining > 0 && $remaining >= $lastBuilds->expectedDurationMilliseconds($window);
-            },
-        );
+            return $remaining > 0 && $remaining >= $expectedMilliseconds;
+        });
     }
 
-    /** @param \Closure(TrendingLastBuildsModel, TrendingWindow): bool $mayStart asked just before each due build */
+    /** @param \Closure(int $expectedMilliseconds): bool $mayStart asked just before each due tick or build */
     private function rebuildDueWhere(\Closure $mayStart): TrendingRebuildReportModel
     {
-        $builds = [];
-        foreach ($this->dueStalestFirst() as $due) {
-            if (!$mayStart($due->lastBuilds, $due->window)) {
-                continue;
+        $work = $this->findDueWork();
+        $ticks = [];
+        foreach ($work->ticks as $due) {
+            if ($mayStart($due->lastBuilds->expectedTickMilliseconds())) {
+                $ticks[] = $this->runUnlessBusy('tick', $due, fn () => $this->dayTick->tick($due->userId));
             }
-            $build = $this->buildUnlessBusy($due->userId, $due->window);
-            if ($build !== null) {
-                $builds[] = $build;
+        }
+        $builds = [];
+        foreach ($work->builds as $due) {
+            if ($mayStart($due->lastBuilds->expectedDurationMilliseconds($due->window))) {
+                $builds[] = $this->runUnlessBusy(
+                    'build',
+                    $due,
+                    fn () => $this->builder->build($due->userId, $due->window),
+                );
             }
         }
 
-        return new TrendingRebuildReportModel($builds);
+        return new TrendingRebuildReportModel(array_values(array_filter($builds)), array_values(array_filter($ticks)));
     }
 
-    /** @return list<DueTrendingBuildModel> */
-    private function dueStalestFirst(): array
+    private function findDueWork(): DueTrendingWorkModel
     {
-        $due = [];
+        $ticks = [];
+        $builds = [];
         foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
             $userId = $reader->requireId();
             $lastBuilds = $this->snapshots->lastBuilds($userId);
-            foreach (TrendingWindow::cases() as $window) {
-                if ($this->isDue($userId, $lastBuilds, $window)) {
-                    $due[] = new DueTrendingBuildModel($userId, $window, $lastBuilds);
-                }
+            $dueWindows = array_filter(
+                TrendingWindow::cases(),
+                fn (TrendingWindow $window): bool => $this->isDue($userId, $lastBuilds, $window),
+            );
+            foreach ($dueWindows as $window) {
+                $builds[] = new DueTrendingBuildModel($userId, $window, $lastBuilds);
+            }
+            // A day built long ago makes its whole window "arrive": the full build regroups it, never a tick.
+            if (!\in_array(TrendingWindow::Day, $dueWindows, true) && $this->hasDayNews($userId, $lastBuilds)) {
+                $ticks[] = new DueTrendingBuildModel($userId, TrendingWindow::Day, $lastBuilds);
             }
         }
         usort(
-            $due,
+            $builds,
             static fn (DueTrendingBuildModel $left, DueTrendingBuildModel $right): int => $left->lastBuiltTimestamp()
                 <=> $right->lastBuiltTimestamp(),
         );
 
-        return $due;
+        return new DueTrendingWorkModel($ticks, $builds);
     }
 
-    private function buildUnlessBusy(int $userId, TrendingWindow $window): ?TrendingBuildReportModel
+    /**
+     * @template T of object
+     * @param \Closure(): T $run
+     * @return T|null null when it was skipped
+     */
+    private function runUnlessBusy(string $kind, DueTrendingBuildModel $due, \Closure $run): ?object
     {
+        $context = ['user' => $due->userId, 'window' => $due->window->value];
         try {
-            return $this->builder->build($userId, $window);
+            return $run();
         } catch (TrendingBuildBusyException) {
-            $this->logger->debug(
-                'Trending build skipped: another build is running.',
-                ['user' => $userId, 'window' => $window->value],
-            );
+            $this->logger->debug(\sprintf('Trending %s skipped: another build is running.', $kind), $context);
 
             return null;
         } catch (RetryableException $exception) {
             $this->logger->warning(
-                'Trending build skipped: the database gave up a lock.',
-                ['user' => $userId, 'window' => $window->value, 'exception' => $exception],
+                \sprintf('Trending %s skipped: the database gave up a lock.', $kind),
+                [...$context, 'exception' => $exception],
             );
             // The failed transaction closed the entity manager; every later build would fail on it.
             $this->managerReopener->ensureManagerOpen();
 
             return null;
         }
+    }
+
+    private function hasDayNews(int $userId, TrendingLastBuildsModel $lastBuilds): bool
+    {
+        $updatedAt = $lastBuilds->findUpdatedAt(TrendingWindow::Day);
+
+        return $updatedAt !== null && $this->entries->hasEntriesCreatedAfter($userId, $updatedAt);
     }
 
     private function isDue(int $userId, TrendingLastBuildsModel $lastBuilds, TrendingWindow $window): bool

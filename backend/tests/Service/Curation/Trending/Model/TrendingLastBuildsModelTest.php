@@ -129,7 +129,7 @@ final class TrendingLastBuildsModelTest extends TestCase
     {
         $builds = new TrendingLastBuildsModel(['day' => self::utc('2031-05-14 10:00:00')], [], []);
 
-        self::assertEquals(self::utc('2031-05-14 10:10:00'), $builds->computeDueAt(TrendingWindow::Day));
+        self::assertEquals(self::utc('2031-05-14 11:00:00'), $builds->computeDueAt(TrendingWindow::Day));
     }
 
     public function testAWindowNeverBuiltHasNoDueTime(): void
