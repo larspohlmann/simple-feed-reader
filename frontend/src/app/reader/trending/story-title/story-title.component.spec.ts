@@ -115,13 +115,13 @@ describe("the card's counts and actions (#2435)", () => {
   it('says a rising story is rising, beside its counts (#2906)', () => {
     const element = mountStory(aStory(), 'trending', { rising: true });
 
-    expect(element.querySelector('app-story-source-count span.rising')?.textContent?.trim()).toBe(
+    expect(element.querySelector('app-story-source-count .rising-label')?.textContent?.trim()).toBe(
       'Rising',
     );
   });
 
   it('says nothing of rising when the card is not given it, as on the story page (#2906)', () => {
-    expect(mountStory(aStory()).querySelector('.rising')).toBeNull();
+    expect(mountStory(aStory()).querySelector('.rising-icon, .rising-label')).toBeNull();
   });
 
   it('names how many feeds covered the story and how often it was shared', () => {
