@@ -74,7 +74,7 @@ test('the counts sit right-aligned below the post, the like last and live', asyn
   const rowBox = (await row.boundingBox())!;
   const likeBox = (await like.boundingBox())!;
   expect(Math.abs(rowBox.x + rowBox.width - (likeBox.x + likeBox.width))).toBeLessThanOrEqual(1);
-  await expect(view.locator('app-entry-actions.actions')).not.toContainText('thumb_up');
+  await expect(view.locator('.actions app-entry-actions')).not.toContainText('thumb_up');
 
   await like.click();
 

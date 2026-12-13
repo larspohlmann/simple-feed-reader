@@ -73,14 +73,16 @@
         [labelled]="e"
       />
     </div>
-    <app-entry-actions
-      class="actions"
-      size="md"
-      labelMenu="article"
-      [entry]="e"
-      [audio]="false"
-      [like]="e.social === null ? 'after-favorite' : 'none'"
-    />
+    <div class="actions">
+      <app-entry-actions
+        size="md"
+        labelMenu="article"
+        [entry]="e"
+        [audio]="false"
+        [like]="e.social === null ? 'after-favorite' : 'none'"
+      />
+      <app-summary-link />
+    </div>
     @if (audio.attachment()) {
       <app-listen-row [audio]="audio" />
     }

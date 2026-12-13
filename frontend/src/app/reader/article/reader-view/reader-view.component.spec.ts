@@ -254,6 +254,43 @@ describe('ReaderViewComponent', () => {
     });
   });
 
+  describe('the summary link (#2894)', () => {
+    const LONG_BODY = `<p>${Array.from({ length: 250 }, (_, index) => `word${index}`).join(' ')}</p>`;
+
+    beforeEach(() =>
+      TestBed.overrideProvider(SummaryAvailabilityService, {
+        useValue: {
+          summaries: signal({ available: true, model: 'Mistral Small' }).asReadonly(),
+          apply: jest.fn(),
+        },
+      }),
+    );
+
+    it('puts the summary link in the action row after the entry actions', () => {
+      const element = mount(entryWithBody(LONG_BODY)).nativeElement as HTMLElement;
+
+      const actions = element.querySelector('.actions app-entry-actions')!;
+      const link = element.querySelector('.actions app-summary-link')!;
+      expect(link.querySelector('.summary-link')).not.toBeNull();
+      expect(actions.parentElement).toBe(link.parentElement);
+      expect(actions.nextElementSibling).toBe(link);
+    });
+
+    it('starts the summary in the card of the same page', () => {
+      TestBed.overrideProvider(ArticleSummaryApi, {
+        useValue: { generate: jest.fn(() => new Subject()) },
+      });
+      const fixture = mount(entryWithBody(LONG_BODY));
+      const element = fixture.nativeElement as HTMLElement;
+
+      element.querySelector<HTMLButtonElement>('.actions .summary-link')!.click();
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-article-summary .card[aria-busy="true"]')).not.toBeNull();
+      expect(element.querySelector('.summary-link')).toBeNull();
+    });
+  });
+
   describe('the vote pill in the head line (#2217)', () => {
     it('movesAVotablePillIntoTheActionRow', () => {
       const fixture = mount(entryWithBody('<p>x</p>', { score: 5, myVote: 1 }));
@@ -1201,7 +1238,7 @@ describe('ReaderViewComponent', () => {
 
   it('renders the article’s action row through the shared entry actions', () => {
     const element = mount(entry()).nativeElement as HTMLElement;
-    const row = element.querySelector('app-entry-actions.actions');
+    const row = element.querySelector('.actions app-entry-actions');
     expect(row).not.toBeNull();
     expect(row!.classList).toContain('glyph-md');
   });

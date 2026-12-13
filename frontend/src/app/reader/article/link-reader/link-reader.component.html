@@ -4,4 +4,7 @@
   (back)="back.emit()"
 >
   <span pageByline>{{ source.nameplate() }}</span>
+  @if (summary.linkShown()) {
+    <div pageHead class="summary-row"><app-summary-link /></div>
+  }
 </app-article-page>

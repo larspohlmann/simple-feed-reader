@@ -28,7 +28,7 @@ function serverEvents(): string {
   ].join('');
 }
 
-/** `/api/me` with summaries on, so the strip is offered whatever the account's own settings say. */
+/** `/api/me` with summaries on, so the link is offered whatever the account's own settings say. */
 async function stubSummariesAvailable(page: Page): Promise<void> {
   await page.route(
     (url) => url.pathname === '/api/me',
@@ -58,7 +58,7 @@ async function openArticle(page: Page) {
   await page.getByText(TITLE.slice(0, 30)).first().click();
   const pane = page.locator('app-reader-view');
   await expect(pane.locator('.content p').first()).toBeVisible();
-  return pane.locator('app-article-summary');
+  return pane;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -66,7 +66,7 @@ test.beforeEach(async ({ page }) => {
   await stubOneArticle(page, ENTRY, BODY);
 });
 
-test('the strip writes a summary that streams into the card', async ({ page }) => {
+test('the action row link writes a summary that streams into the card', async ({ page }) => {
   const signedIn = await signInWithLayout(page, 'list');
   test.skip(!signedIn, 'seeded admin login unavailable (run app:e2e:seed-admin)');
   let release: () => void = () => undefined;
@@ -81,8 +81,10 @@ test('the strip writes a summary that streams into the card', async ({ page }) =
     });
   });
 
-  const summary = await openArticle(page);
-  await summary.getByRole('button', { name: 'Summarize this article' }).click();
+  const pane = await openArticle(page);
+  const link = pane.locator('.actions').getByRole('button', { name: 'Summary', exact: true });
+  await link.click();
+  const summary = pane.locator('app-article-summary');
 
   await expect(summary.getByText('Writing summary…')).toBeVisible();
   expect(posted).toEqual({ text: expect.stringContaining('old harbour'), source: 'original' });
@@ -92,6 +94,7 @@ test('the strip writes a summary that streams into the card', async ({ page }) =
   await expect(head).toHaveAttribute('aria-expanded', 'true');
   await expect(summary.locator('.text')).toHaveText(WRITTEN.text);
   await expect(summary.getByRole('button', { name: 'Regenerate' })).toBeVisible();
+  await expect(link).toHaveCount(0);
 });
 
 test('a saved summary opens collapsed and expands without a request', async ({ page }) => {
@@ -104,7 +107,7 @@ test('a saved summary opens collapsed and expands without a request', async ({ p
     return route.abort();
   });
 
-  const summary = await openArticle(page);
+  const summary = (await openArticle(page)).locator('app-article-summary');
   const head = summary.getByRole('button', { name: /AI summary/ });
   await expect(head).toHaveAttribute('aria-expanded', 'false');
   await expect(summary.locator('.text')).toHaveCount(0);

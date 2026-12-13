@@ -1,16 +1,7 @@
 @let state = view();
 @switch (state.kind) {
-  @case ('idle') {
-    <button type="button" class="strip" (click)="generate()">
-      <app-icon class="spark" name="auto_awesome" size="md" />
-      <span class="label">{{ 'reader.summary.summarize' | transloco }}</span>
-      @if (model(); as model) {
-        <span class="model wide-only">{{ model }}</span>
-      }
-    </button>
-  }
   @case ('writing') {
-    <section class="card" aria-busy="true">
+    <section #writingCard class="card" aria-busy="true" tabindex="-1">
       <div class="head">
         <span class="dot" aria-hidden="true"></span>
         <span class="title">{{ 'reader.summary.writing' | transloco }}</span>
@@ -53,8 +44,8 @@
     class="failure"
     [message]="messageKey | transloco"
     [actionLabel]="'reader.summary.retry' | transloco"
-    [actionDisabled]="!canGenerate()"
-    (action)="generate()"
+    [actionDisabled]="!actions.canGenerate()"
+    (action)="actions.generate()"
   />
 </ng-template>
 
@@ -80,8 +71,8 @@
         @if (summary.model) {
           <span class="model">{{ summary.model }}</span>
         }
-        @if (canGenerate()) {
-          <button type="button" (click)="generate()">
+        @if (actions.canGenerate()) {
+          <button type="button" (click)="actions.generate()">
             {{ 'reader.summary.regenerate' | transloco }}
           </button>
         }
