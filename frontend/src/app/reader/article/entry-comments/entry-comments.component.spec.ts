@@ -540,6 +540,21 @@ describe('EntryCommentsComponent', () => {
       );
     });
 
+    it('deletesTheReadersOwnLemmyCommentOnLemmyUnderALikeableEntry', () => {
+      showEntry({ id: 5, comments: 'auto', discussionUrl: DISCUSSION, social: BLUESKY });
+      const own = anEntryComment({
+        vote: { address, myVote: 0, canReply: true, isOwn: true },
+      });
+
+      settleComments([own]).querySelector<HTMLButtonElement>('.comment button.delete')!.click();
+
+      expect(responses.delete).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 5 }),
+        'lemmy',
+        own,
+      );
+    });
+
     it('refusesReplyOnALockedPostWithItsReason', () => {
       show('auto');
       const button = settleComments([lemmy(false)]).querySelector<HTMLButtonElement>(

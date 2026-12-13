@@ -176,7 +176,7 @@ export class EntryCommentsComponent {
   }
 
   deleteReply(comment: EntryCommentDto): void {
-    const network = likeableSocial(this.entry())?.network ?? (comment.vote?.isOwn ? 'lemmy' : null);
+    const network = comment.vote?.isOwn ? 'lemmy' : (likeableSocial(this.entry())?.network ?? null);
     if (network !== null) {
       this.responses.delete(this.entry(), network, comment);
     }
