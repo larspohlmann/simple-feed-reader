@@ -6,7 +6,6 @@ namespace App\Tests\Service\Curation\Trending\StoryBuildPolicy;
 
 use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
-use App\Repository\TrendingStoryHistoryRepository;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryBuildModel;
 use App\Service\Curation\Trending\Model\StoryMemberModel;
@@ -15,6 +14,7 @@ use App\Service\Curation\Trending\Pass\HeadlineWindow;
 use App\Service\Curation\Trending\Pass\TrendingRun;
 use App\Service\Curation\Trending\StoryBuildPolicy\WeekStoryBuildPolicy;
 use App\Service\Curation\Trending\StoryMatching;
+use App\Service\Curation\Trending\StorySagas;
 use App\Tests\DbTestCase;
 use App\Tests\Support\StemmingWiring;
 use App\Tests\Support\TrendingFixtures;
@@ -25,11 +25,7 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
 {
     public function testReshapesAndPrunesOutsideTheWeek(): void
     {
-        $policy = new WeekStoryBuildPolicy(
-            new StoryMatching(),
-            new TrendingStoryHistoryRepository($this->entityManager),
-            TrendingWiring::fallbackTitles($this->entityManager),
-        );
+        $policy = $this->policy();
         $group = new TrendingStoryModel(
             [new StoryMemberModel(1, 101, null), new StoryMemberModel(2, 101, null)],
             new \DateTimeImmutable('2031-05-14 08:00:00', new \DateTimeZone('UTC')),
@@ -68,17 +64,45 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
         ]));
         $grouping = TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
         $run = $grouping->collect($fixtures->owner()->requireId(), TrendingWindow::Week);
-        $policy = new WeekStoryBuildPolicy(
-            new StoryMatching(),
-            new TrendingStoryHistoryRepository($this->entityManager),
-            TrendingWiring::fallbackTitles($this->entityManager),
-        );
+        $policy = $this->policy();
 
         $match = $policy->match($run, $grouping->stories($run), [new StoredStoryModel(7, $ids, $ids[0], true)]);
 
         self::assertCount(1, $match->assignments);
         self::assertNotNull($match->assignments[0]->fallbackTitle);
         self::assertNotSame($ids[0], $match->assignments[0]->fallbackTitle->entryId);
+    }
+
+    public function testTwoEventsOfOneSagaBecomeOneWeekStory(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $fixtures->outlets(FeedLanguage::German, [
+            '2031-05-10 08:00:00' => 'Kalbo Paskel Gimbor Hodrin',
+            '2031-05-10 08:10:00' => 'Kalbo Paskel Gimbor Hodrin',
+            '2031-05-10 08:20:00' => 'Kalbo Paskel Gimbor Hodrin',
+            '2031-05-13 08:00:00' => 'Kalbo Paskel Gimbor Lumpo',
+            '2031-05-13 08:10:00' => 'Kalbo Paskel Gimbor Lumpo',
+            '2031-05-13 08:20:00' => 'Kalbo Paskel Gimbor Lumpo',
+        ]);
+        $grouping = TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
+        $run = $grouping->collect($fixtures->owner()->requireId(), TrendingWindow::Week);
+        $events = $grouping->stories($run);
+        self::assertCount(2, $events);
+
+        $match = $this->policy()->match($run, $events, []);
+
+        self::assertCount(1, $match->assignments);
+        self::assertCount(6, $match->assignments[0]->group->members);
+    }
+
+    private function policy(): WeekStoryBuildPolicy
+    {
+        return new WeekStoryBuildPolicy(
+            new StoryMatching(),
+            TrendingWiring::history($this->entityManager),
+            TrendingWiring::fallbackTitles($this->entityManager),
+            new StorySagas(),
+        );
     }
 
     private static function emptyRun(): TrendingRun

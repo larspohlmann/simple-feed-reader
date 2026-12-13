@@ -276,7 +276,7 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
         return array_map(
             static fn (RankedStoryModel $story): array => [$story->storyId, $story->outletCount],
             $stories->rankedForUser(
-                new ReaderWindowModel($this->reader->requireId(), TrendingWindow::Day, 2, []),
+                new ReaderWindowModel($this->reader->requireId(), TrendingWindow::Day, 2, null),
                 TrendingStories::MAX_STORIES,
             ),
         );

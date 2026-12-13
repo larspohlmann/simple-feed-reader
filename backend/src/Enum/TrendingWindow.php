@@ -46,16 +46,12 @@ enum TrendingWindow: string
         };
     }
 
-    /**
-     * A story sharing an entry with one the reader is shown in these windows is left out of this one (D41).
-     *
-     * @return list<self>
-     */
-    public function excludedStoryWindows(): array
+    /** A story the reader is shown in the returned window is left out of this one unless it adds older members (D41). */
+    public function shorterWindow(): ?self
     {
         return match ($this) {
-            self::Day => [],
-            self::Week => [self::Day],
+            self::Day => null,
+            self::Week => self::Day,
         };
     }
 

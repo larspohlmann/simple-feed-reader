@@ -13,7 +13,6 @@ use App\Entity\InclusionChange;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\Subscription;
-use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
@@ -24,10 +23,11 @@ use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
+use App\Service\Curation\Trending\Model\ShorterWindowStoriesModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryHeadlineModel;
+use App\Service\Curation\Trending\Model\StoryMergeModel;
 use App\Service\Curation\Trending\Model\StoryTitleCutoffsModel;
-use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Tests\DbTestCase;
@@ -35,6 +35,8 @@ use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\TrendingFixtures;
+use App\Tests\Support\TrendingWiring;
+use Symfony\Component\Clock\MockClock;
 
 final class TrendingStoryRepositoryTest extends DbTestCase
 {
@@ -254,8 +256,8 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         $story = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', ...$members);
         $this->fixtures->place(TrendingWindow::Day, $story, ...$inBoth);
 
-        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Day, []));
-        self::assertSame([[$story->requireId(), 3]], $this->rankedIn(TrendingWindow::Week, []));
+        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Day, null));
+        self::assertSame([[$story->requireId(), 3]], $this->rankedIn(TrendingWindow::Week, null));
     }
 
     public function testAMemberPlacedInNeitherWindowCountsInNeither(): void
@@ -268,8 +270,8 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         );
         $this->fixtures->join($story, '2031-05-14 11:00:00', $this->member($this->articleFeed('gamma')));
 
-        self::assertSame([], $this->rankedIn(TrendingWindow::Day, []));
-        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Week, []));
+        self::assertSame([], $this->rankedIn(TrendingWindow::Day, null));
+        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Week, null));
     }
 
     public function testAnEarlierCopyInAnotherStoryLeavesThisStorysCopyCounted(): void
@@ -287,7 +289,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             $this->member($this->articleFeed('gamma')),
         );
 
-        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Week, []));
+        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Week, null));
     }
 
     public function testAnEarlierCopyPlacedOnlyInTheWeekLeavesTheDaysCopyCounted(): void
@@ -301,7 +303,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         $story = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $weekOnly, ...$inBoth);
         $this->fixtures->place(TrendingWindow::Day, $story, ...$inBoth);
 
-        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Day, []));
+        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Day, null));
     }
 
     public function testCopiesOfOneItemInTwoArticleFeedsAreOneSource(): void
@@ -319,7 +321,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             $this->member($this->articleFeed('gamma')),
         );
 
-        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Day, []));
+        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Day, null));
     }
 
     public function testTimelineCopiesOfOneItemWithAndWithoutAnAuthorAreOneSource(): void
@@ -388,7 +390,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             [$this->member($this->articleFeed('beta')), null],
         ]);
 
-        self::assertSame([[$story->requireId(), 3]], $this->rankedIn(TrendingWindow::Day, []));
+        self::assertSame([[$story->requireId(), 3]], $this->rankedIn(TrendingWindow::Day, null));
     }
 
     public function testTheWeekLeavesOutAStoryIdShownInTheDay(): void
@@ -396,14 +398,17 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         $story = $this->twoFeedWeekStory();
         $other = $this->twoFeedWeekStory();
 
-        self::assertSame([[$other->requireId(), 2]], $this->rankedIn(TrendingWindow::Week, [$story->requireId()]));
+        self::assertSame([[$other->requireId(), 2]], $this->rankedIn(
+            TrendingWindow::Week,
+            new ShorterWindowStoriesModel([$story->requireId()], new \DateTimeImmutable('2031-05-13 12:00:00')),
+        ));
     }
 
     public function testAnEmptyDayLeavesNothingOutOfTheWeek(): void
     {
         $story = $this->twoFeedWeekStory();
 
-        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Week, []));
+        self::assertSame([[$story->requireId(), 2]], $this->rankedIn(TrendingWindow::Week, null));
     }
 
     public function testAHiddenStoryIsLeftOutAndAnotherUsersHideRowIsIgnored(): void
@@ -414,7 +419,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         $this->fixtures->hide($this->reader, $story);
         $this->fixtures->hide($this->fixtures->reader('sites-other@example.com'), $kept);
 
-        self::assertSame([[$kept->requireId(), 2]], $this->rankedIn(TrendingWindow::Week, []));
+        self::assertSame([[$kept->requireId(), 2]], $this->rankedIn(TrendingWindow::Week, null));
     }
 
     public function testShownEntriesAndViewedReadOnlyTheWindowsMembers(): void
@@ -451,7 +456,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         $own = $this->fixtures->storyOf($this->reader, TrendingWindow::Day, '2031-05-14 10:00:00', ...$members);
         $this->fixtures->storyOf($other, TrendingWindow::Day, '2031-05-14 11:00:00', ...$members);
 
-        self::assertSame([[$own->requireId(), 2]], $this->rankedIn(TrendingWindow::Day, []));
+        self::assertSame([[$own->requireId(), 2]], $this->rankedIn(TrendingWindow::Day, null));
     }
 
     public function testAMemberFromASwitchedOffFeedStillCounts(): void
@@ -472,7 +477,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         $subscription->changeInclusions(new InclusionChange(trending: false));
         $this->entityManager->flush();
 
-        self::assertSame([[$story->requireId(), 3]], $this->rankedIn(TrendingWindow::Day, []));
+        self::assertSame([[$story->requireId(), 3]], $this->rankedIn(TrendingWindow::Day, null));
     }
 
     public function testRequireOwnedByRefusesAStoryThatIsGone(): void
@@ -508,18 +513,19 @@ final class TrendingStoryRepositoryTest extends DbTestCase
     }
 
     /**
-     * @param list<int> $shorterWindowStoryIds
-     *
      * @return list<array{int, int}> each ranked story with its source count
      */
-    private function rankedIn(TrendingWindow $window, array $shorterWindowStoryIds, ?User $reader = null): array
-    {
+    private function rankedIn(
+        TrendingWindow $window,
+        ?ShorterWindowStoriesModel $shorterWindow,
+        ?User $reader = null,
+    ): array {
         $ranked = $this->stories()->rankedForUser(
             new ReaderWindowModel(
                 ($reader ?? $this->reader)->requireId(),
                 $window,
                 TrendingWindow::MULTIPLE_SOURCES,
-                $shorterWindowStoryIds,
+                $shorterWindow,
             ),
             TrendingStories::MAX_STORIES,
         );
@@ -846,6 +852,20 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         self::assertSame([$story->requireId()], $this->findDueAtNoon());
     }
 
+    public function testATitledStoryAbsorbingAnotherIsDueSixHoursAfterItsTitle(): void
+    {
+        $survivor = $this->titledStoryAbsorbingAnother('2031-05-14 05:00:00');
+
+        self::assertSame([$survivor->requireId()], $this->findDueAtNoon());
+    }
+
+    public function testATitledStoryAbsorbingAnotherWaitsSixHours(): void
+    {
+        $this->titledStoryAbsorbingAnother('2031-05-14 07:00:00');
+
+        self::assertSame([], $this->findDueAtNoon());
+    }
+
     public function testAnUntitledStoryIsRetriedAfterAnHour(): void
     {
         $story = $this->storyOf([[$this->articleFeed('first'), 'first.example']]);
@@ -862,6 +882,23 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             . ' WHERE id = ?',
             [$title, $memberCount, $attemptedAt, $story->requireId()],
         );
+    }
+
+    /** A titled story of three sources absorbs one of a single source: far from doubled, yet a new event. */
+    private function titledStoryAbsorbingAnother(string $titledAt): TrendingStory
+    {
+        $survivor = $this->storyOf([
+            [$this->articleFeed('first'), 'first.example'],
+            [$this->articleFeed('second'), 'second.example'],
+            [$this->articleFeed('third'), 'third.example'],
+        ]);
+        $this->recordTitle($survivor, 'Hafenstreik', 3, $titledAt);
+        $merged = $this->storyOf([[$this->articleFeed('fourth'), 'fourth.example']]);
+
+        TrendingWiring::history($this->entityManager)
+            ->merge(new StoryMergeModel($survivor->requireId(), $merged->requireId()));
+
+        return $survivor;
     }
 
     /** @return list<int> */
@@ -984,10 +1021,8 @@ final class TrendingStoryRepositoryTest extends DbTestCase
     /** @return list<RankedStoryModel> */
     private function ranked(): array
     {
-        $readerWindows = new ReaderWindows(
-            $this->entityManager->getRepository(TrendingSnapshot::class),
-            $this->stories(),
-        );
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+        $readerWindows = TrendingWiring::readerWindows($this->entityManager, $clock);
 
         return $this->stories()->rankedForUser(
             $readerWindows->loadWindow($this->reader->requireId(), TrendingWindow::Day),

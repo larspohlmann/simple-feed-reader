@@ -7,14 +7,13 @@ namespace App\Tests\Service\Curation\Trending;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\TrendingSnapshot;
-use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\TrendingWindow;
-use App\Repository\TrendingSnapshotRepository;
-use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\ReaderWindows;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
+use App\Tests\Support\TrendingWiring;
+use Symfony\Component\Clock\MockClock;
 
 final class ReaderWindowsTest extends DbTestCase
 {
@@ -62,11 +61,6 @@ final class ReaderWindowsTest extends DbTestCase
 
     private function readerWindows(): ReaderWindows
     {
-        $snapshots = $this->entityManager->getRepository(TrendingSnapshot::class);
-        self::assertInstanceOf(TrendingSnapshotRepository::class, $snapshots);
-        $stories = $this->entityManager->getRepository(TrendingStory::class);
-        self::assertInstanceOf(TrendingStoryRepository::class, $stories);
-
-        return new ReaderWindows($snapshots, $stories);
+        return TrendingWiring::readerWindows($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
     }
 }

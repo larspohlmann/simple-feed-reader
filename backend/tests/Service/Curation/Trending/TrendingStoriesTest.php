@@ -12,6 +12,7 @@ use App\Entity\LinkCardContent;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\User;
+use App\Enum\MutedTermKind;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Repository\EntryListRepository;
@@ -27,12 +28,16 @@ use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Tests\DbTestCase;
+use App\Tests\Support\MutesEntries;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
+use Symfony\Component\Clock\MockClock;
 
 final class TrendingStoriesTest extends DbTestCase
 {
+    use MutesEntries;
+
     private TrendingFixtures $fixtures;
     private User $reader;
 
@@ -468,6 +473,41 @@ final class TrendingStoriesTest extends DbTestCase
         self::assertSame(1, $this->stories()->tallyUnopened($this->reader, TrendingWindow::Week)->unopened);
     }
 
+    public function testASagaTheDayShowsStaysInTheWeekWithItsEarlierEvents(): void
+    {
+        $feeds = $this->subscribedFiveFeeds();
+        $latestEvent = array_map(
+            fn (Feed $feed): Entry => $this->fixtures->entry($feed, 'Latest event', '2031-05-14 10:00:00'),
+            \array_slice($feeds, 0, 3),
+        );
+        $earlierEvent = array_map(
+            fn (Feed $feed): Entry => $this->fixtures->entry($feed, 'Earlier event', '2031-05-11 10:00:00'),
+            \array_slice($feeds, 3),
+        );
+        $saga = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', ...$latestEvent, ...$earlierEvent);
+        $this->fixtures->place(TrendingWindow::Day, $saga, ...$latestEvent);
+
+        self::assertSame([$saga->requireId()], $this->storyIdsFor(TrendingWindow::Day));
+        self::assertSame([$saga->requireId()], $this->storyIdsFor(TrendingWindow::Week));
+    }
+
+    public function testAnOlderMemberTheReaderMutedKeepsADayStoryOutOfTheWeek(): void
+    {
+        $older = $this->olderMemberOfAShownDayStory();
+        $this->muteEntry($this->reader, $older, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'older'));
+
+        self::assertSame([], $this->storyIdsFor(TrendingWindow::Week));
+    }
+
+    public function testAnOlderReplyKeepsADayStoryOutOfTheWeek(): void
+    {
+        $older = $this->olderMemberOfAShownDayStory();
+        $older->setParent($this->fixtures->entry($older->getFeed(), 'Thread start', '2031-05-11 09:00:00'));
+        $this->fixtures->flush();
+
+        self::assertSame([], $this->storyIdsFor(TrendingWindow::Week));
+    }
+
     public function testADayStoryTheReaderIsNotShownLeavesTheWeekAlone(): void
     {
         $feeds = $this->articleFeeds('alpha', 'beta', 'gamma', 'delta', 'omega');
@@ -771,6 +811,33 @@ final class TrendingStoriesTest extends DbTestCase
         return $story;
     }
 
+    /** An older member, placed in the week only, of a five-feed story the day shows; the reader follows the feeds. */
+    private function olderMemberOfAShownDayStory(): Entry
+    {
+        $feeds = $this->subscribedFiveFeeds();
+
+        return $this->olderWeekMember($this->storyInTheDayAndTheWeek($feeds), $feeds[0]);
+    }
+
+    /** @return list<Feed> */
+    private function subscribedFiveFeeds(): array
+    {
+        $feeds = $this->articleFeeds('alpha', 'beta', 'gamma', 'delta', 'omega');
+        $this->fixtures->subscribe($this->reader, ...$feeds);
+
+        return $feeds;
+    }
+
+    /** A member from three days before the clock, placed in the story's week only. */
+    private function olderWeekMember(TrendingStory $story, Feed $feed): Entry
+    {
+        $older = $this->fixtures->entry($feed, 'Older', '2031-05-11 10:00:00');
+        $this->fixtures->join($story, '2031-05-11 10:00:00', $older);
+        $this->fixtures->place(TrendingWindow::Week, $story, $older);
+
+        return $older;
+    }
+
     /**
      * @return list<int>
      *
@@ -868,10 +935,7 @@ final class TrendingStoriesTest extends DbTestCase
 
     private function readerWindows(): ReaderWindows
     {
-        return new ReaderWindows(
-            $this->entityManager->getRepository(TrendingSnapshot::class),
-            $this->storyRepository(),
-        );
+        return TrendingWiring::readerWindows($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
     }
 
     private function storyRepository(): TrendingStoryRepository

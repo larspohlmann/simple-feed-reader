@@ -215,7 +215,7 @@ final readonly class TrendingStoryHistoryRepository
         $connection->executeStatement('DELETE FROM trending_story_entry WHERE ' . $sourceRows);
     }
 
-    /** A follower of the merged story finds its last join on the survivor, so the survivor does not turn quiet. */
+    /** A follower of the merged story finds its last join on the survivor, which is due a new title. */
     private function widenToCover(StoryMergeModel $merge): void
     {
         /** @var array{first_seen: string, last_seen: string, first_joined_at: string, last_joined_at: string} $merged */
@@ -227,7 +227,7 @@ final readonly class TrendingStoryHistoryRepository
             'UPDATE trending_story SET '
             . self::earliest('first_seen', 'firstSeen') . ', ' . self::latest('last_seen', 'lastSeen') . ', '
             . self::earliest('first_joined_at', 'firstJoinedAt') . ', ' . self::latest('last_joined_at', 'lastJoinedAt')
-            . ' WHERE id = :story',
+            . ', llm_title_member_count = 0 WHERE id = :story',
             [
                 'firstSeen' => $merged['first_seen'],
                 'lastSeen' => $merged['last_seen'],

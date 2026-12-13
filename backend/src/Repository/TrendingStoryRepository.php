@@ -37,6 +37,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         'minimum' => ParameterType::INTEGER,
         'minimumArticleSources' => ParameterType::INTEGER,
         'shorterWindowStoryIds' => ArrayParameterType::INTEGER,
+        'shorterWindowStart' => Types::DATETIME_IMMUTABLE,
     ];
 
     public function __construct(ManagerRegistry $registry)
@@ -340,7 +341,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
 
     /**
      * The reader's stories of the window, counting their members in it, an article once and a post by its account,
-     * leaving out those they hid or are shown in a shorter window; an `AND` on `story`, then visibleCoverage().
+     * leaving out those they hid or a shorter window shows them in full; an `AND` on `story`, then visibleCoverage().
      * MySQL 8.4 drops rows when the hide test is a NOT EXISTS beside the placement semijoin: keep the LEFT JOIN.
      */
     private static function visibleStories(ReaderWindowModel $reader): string
@@ -352,8 +353,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             . ' WHERE ' . implode(' AND ', [
                 'story.user_id = :user',
                 'hidden.story_id IS NULL',
-                MutedEntrySql::buildNotMuted('member_entry', 'story.user_id'),
-                ThreadRootSql::buildRootOnly('member_entry'),
+                ...self::visibleMember('member_entry'),
                 TrendingPlacementSql::buildPlacedCondition($reader->window, 'story_member'),
                 ...TrendingSourcesSql::noEarlierCopies($reader->window),
                 ...self::notShownInAShorterWindow($reader),
@@ -361,13 +361,48 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     }
 
     /**
-     * Without this guard an empty list would expand to `NOT IN (NULL)`, which leaves every story out.
+     * A story a shorter window shows stays when one of its members here predates that window, as a saga's earlier
+     * events do (D41). Without the null guard an empty list would expand to `NOT IN (NULL)`, leaving every story out.
      *
      * @return list<string>
      */
     private static function notShownInAShorterWindow(ReaderWindowModel $reader): array
     {
-        return $reader->shorterWindowStoryIds === [] ? [] : ['story.id NOT IN (:shorterWindowStoryIds)'];
+        if ($reader->shorterWindowStories === null) {
+            return [];
+        }
+
+        return ['(story.id NOT IN (:shorterWindowStoryIds) OR EXISTS (SELECT 1 FROM trending_story_placement earlier'
+            . ' JOIN entry earlier_entry ON earlier_entry.id = earlier.entry_id'
+            . \sprintf(' WHERE earlier.story_id = story.id AND earlier.time_window = \'%s\'', $reader->window->value)
+            . ' AND earlier_entry.effective_date < :shorterWindowStart'
+            . ' AND ' . implode(' AND ', self::visibleMember('earlier_entry')) . '))'];
+    }
+
+    /**
+     * @return array{shorterWindowStoryIds: list<int>, shorterWindowStart: \DateTimeImmutable}|array{}
+     */
+    private static function shorterWindowParameters(ReaderWindowModel $reader): array
+    {
+        if ($reader->shorterWindowStories === null) {
+            return [];
+        }
+
+        return [
+            'shorterWindowStoryIds' => $reader->shorterWindowStories->storyIds,
+            'shorterWindowStart' => $reader->shorterWindowStories->windowStart,
+        ];
+    }
+
+    /**
+     * @return list<string> what lets an entry of a story count for its reader
+     */
+    private static function visibleMember(string $entryAlias): array
+    {
+        return [
+            MutedEntrySql::buildNotMuted($entryAlias, 'story.user_id'),
+            ThreadRootSql::buildRootOnly($entryAlias),
+        ];
     }
 
     /** At least the reader's threshold of sources (the select's `outlet_count`), and two article feeds or two sites. */
@@ -380,7 +415,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return array{user: int, minimum: int, minimumArticleSources: int, shorterWindowStoryIds: list<int>}
+     * @return array<string, mixed>
      */
     private static function visibilityParameters(ReaderWindowModel $reader): array
     {
@@ -388,7 +423,6 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             'user' => $reader->userId,
             'minimum' => $reader->minimumOutlets,
             'minimumArticleSources' => self::MINIMUM_ARTICLE_SOURCES,
-            'shorterWindowStoryIds' => $reader->shorterWindowStoryIds,
-        ];
+        ] + self::shorterWindowParameters($reader);
     }
 }

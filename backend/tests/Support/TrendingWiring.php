@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Entity\TrendingSnapshot;
+use App\Entity\TrendingStory;
 use App\Entity\TrendingStoryFollow;
 use App\Entity\User;
 use App\Repository\TrendingEntryRepository;
@@ -16,6 +17,7 @@ use App\Service\Curation\Trending\FallbackChoice;
 use App\Service\Curation\Trending\FallbackTitles;
 use App\Service\Curation\Trending\HeadlineFiller;
 use App\Service\Curation\Trending\HeadlineMarkers;
+use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Curation\Trending\StoryBuildPolicy\DayStoryBuildPolicy;
 use App\Service\Curation\Trending\StoryBuildPolicy\WeekStoryBuildPolicy;
@@ -24,6 +26,7 @@ use App\Service\Curation\Trending\StoryLinks;
 use App\Service\Curation\Trending\StoryLinkSource\HeadlineLinks;
 use App\Service\Curation\Trending\StoryLinkSource\SharedUrlLinks;
 use App\Service\Curation\Trending\StoryMatching;
+use App\Service\Curation\Trending\StorySagas;
 use App\Service\Curation\Trending\TrendingGrouping;
 use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -54,7 +57,7 @@ final class TrendingWiring
             self::grouping($entityManager, $clock),
             new TrendingEntryRepository($entityManager),
             self::policies($entityManager),
-            new TrendingStoryHistoryRepository($entityManager),
+            self::history($entityManager),
             $snapshots,
             $entityManager,
             $naiveClock,
@@ -72,6 +75,11 @@ final class TrendingWiring
         );
     }
 
+    public static function history(EntityManagerInterface $entityManager): TrendingStoryHistoryRepository
+    {
+        return new TrendingStoryHistoryRepository($entityManager);
+    }
+
     public static function policies(EntityManagerInterface $entityManager): ContainerInterface
     {
         $matching = new StoryMatching();
@@ -81,8 +89,9 @@ final class TrendingWiring
             'day' => static fn (): DayStoryBuildPolicy => new DayStoryBuildPolicy($matching, $fallbackTitles),
             'week' => static fn (): WeekStoryBuildPolicy => new WeekStoryBuildPolicy(
                 $matching,
-                new TrendingStoryHistoryRepository($entityManager),
+                self::history($entityManager),
                 $fallbackTitles,
+                new StorySagas(),
             ),
         ]);
     }
@@ -131,6 +140,15 @@ final class TrendingWiring
     public static function snapshots(EntityManagerInterface $entityManager): TrendingSnapshotRepository
     {
         return $entityManager->getRepository(TrendingSnapshot::class);
+    }
+
+    public static function readerWindows(EntityManagerInterface $entityManager, ClockInterface $clock): ReaderWindows
+    {
+        return new ReaderWindows(
+            self::snapshots($entityManager),
+            $entityManager->getRepository(TrendingStory::class),
+            new NaiveUtcClock($clock),
+        );
     }
 
     public static function follows(EntityManagerInterface $entityManager): TrendingStoryFollowRepository

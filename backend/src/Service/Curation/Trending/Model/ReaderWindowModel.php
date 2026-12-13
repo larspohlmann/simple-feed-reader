@@ -13,8 +13,8 @@ final readonly class ReaderWindowModel
         public int $userId,
         public TrendingWindow $window,
         public int $minimumOutlets,
-        /** @var list<int> the stories the reader is shown in a shorter window, which this one leaves out (D41) */
-        public array $shorterWindowStoryIds,
+        /** null while no shorter window shows the reader a story */
+        public ?ShorterWindowStoriesModel $shorterWindowStories,
     ) {
     }
 }
