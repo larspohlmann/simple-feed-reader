@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** In every article view (reader view and link reader), a collapsed "Related articles · N" section lists every other article of all the reader's Trending stories that contain the article, newest first, as magazine blocks; a meta-line link expands it and scrolls to it.
+**Goal:** In every article view (reader view and link reader), a collapsed "Related articles · N" section lists every other article of all the reader's Trending stories that contain the article, newest first, as magazine blocks; a meta-line link expands it and scrolls to it; back (swipe or arrow) steps back through a chain of related jumps.
 
 **Architecture:** A new backend list (`RelatedStoryEntryListRepository`, `RelatedStoryEntries`, `RelatedStoryEntriesController`) answers `GET /api/entries/{id}/story-related` and `GET /api/entries/story-related?url=` with an entries page plus `memberCount`, reusing the story list's projection, collapse and cursor. The frontend holds one `RelatedArticles` state per article view, renders the section with the existing magazine planner and `app-magazine-block`, and adds a meta-line link component.
 
@@ -218,6 +218,45 @@ git add frontend/src/app/reader/article frontend/public/i18n
 git commit -m "feat(#2919): show an article's related story articles in a collapsed magazine section"
 ```
 
-### Task 5: Pre-PR gates (once)
+### Task 5: Stepping back through a chain of related articles
+
+**Files:**
+- Create: `frontend/src/app/reader/article/related-articles/related-trail.ts`
+- Create: `frontend/src/app/reader/article/related-articles/related-entry-actions.ts`
+- Modify: `frontend/src/app/reader/article/related-articles/related-articles.component.ts` (providers)
+- Modify: `frontend/src/app/reader/shell/reader-shell.component.{ts,html}` (provide the trail; the two `(back)` bindings)
+- Test: `related-trail.spec.ts`, `related-entry-actions.spec.ts`, a case in `reader-shell.component.spec.ts`
+
+**Interfaces:**
+- Consumes: `EntryStateActions` (the shell's `EntryActionHandler`, whose `open` merges `entryChangeParams(...)` into the route), `ReaderRouteState` (current `entry` and `link` params), Task 4's section.
+- Produces:
+  - `@Injectable() class RelatedTrail` (provided in `ReaderShellComponent`'s `providers`, never root): `record(): void` pushes the current route's `{ entry: string | null; link: string | null }` (the raw query-param values) and remembers the route it expects next; `stepBack(): boolean` pops and navigates to the popped params (`queryParamsHandling: 'merge'`), returning false with nothing to pop; `depth: Signal<number>`. An effect clears the trail whenever the route's `entry`/`link` change to anything other than the expected next route or a popped one.
+  - `@Injectable() class RelatedEntryActions extends EntryActionHandler`, provided by `RelatedArticlesComponent` (`{ provide: EntryActionHandler, useClass: RelatedEntryActions }`, the way `EntryDuplicatesComponent` provides its own): `open(entry)` calls `trail.record()` then the shell handler's `open(entry)`; every other action delegates unchanged to the shell's handler (inject it with `{ skipSelf: true }`).
+  - Shell bindings: reader view `(back)="trail.stepBack() || entryActions.closeEntry()"`, link reader `(back)="trail.stepBack() || linkNavigation.close()"`. The back swipe and the full-screen back arrow both end in that `back` output already (`ArticleGestures.leave()` / `slideBack()`), so neither needs its own change.
+
+- [ ] **Step 1: Write the failing Jest tests.**
+  - `related-trail.spec.ts`: from `entry=A`, `record()` then the route moving to `entry=B` → `depth()` 1; `record()` and `entry=C` → 2; `stepBack()` returns true and navigates to `entry=B` with `link` null, then to `entry=A`; a third `stepBack()` returns false and does not navigate. From `entry=A&link=L` (link reader), `record()` then `entry=B` → `stepBack()` navigates to `entry=A&link=L`. Moving to `entry=X` by anything but the recorded jump (simulate a list click) → `depth()` 0. Closing to the list (`entry` null) → `depth()` 0.
+  - `related-entry-actions.spec.ts`: `open(entry)` calls `record()` before the shell handler's `open`; `favorite(entry)` delegates and records nothing.
+  - `reader-shell.component.spec.ts`: with a recorded trail, the reader view's `back` navigates to the previous entry and does not call `closeEntry`; with an empty trail, it calls `closeEntry`; the sidebar-show button opens the sidebar and leaves `depth()` unchanged.
+
+- [ ] **Step 2: Run them to see them fail**
+
+Run: `docker compose exec -T frontend npx jest src/app/reader/article/related-articles src/app/reader/shell/reader-shell.component.spec.ts`
+Expected: FAIL.
+
+- [ ] **Step 3: Implement** per the Interfaces block.
+
+- [ ] **Step 4: Run the tests to see them pass.** Same command, expected PASS.
+
+- [ ] **Step 5: Live check**, as Task 4's Step 5: on phone (375×812) jump A → B → C through related cards, then back-swipe three times (C, B, A, then the list); repeat with the back arrow; repeat starting from a link card's article; tap a sidebar button mid-chain and confirm it opens the sidebar. Screenshots go to Lars with Task 4's.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add frontend/src/app/reader/article/related-articles frontend/src/app/reader/shell
+git commit -m "feat(#2919): step back through a chain of related articles"
+```
+
+### Task 6: Pre-PR gates (once)
 
 - [ ] After the final whole-branch review and `/simplify`, run the full set once, concurrently, foreground: `composer cs`, `composer stan`, `composer md`, `composer tramp`, `php bin/phpunit`, `docker compose exec php composer test:parallel`, `composer infection:diff`, `composer perf` (a new query, so it runs), PhpStorm lint on the changed PHP, and then, not alongside the test legs, `docker compose exec -T frontend npm run check` and `npm run build`. Expected: all green, `infection:diff` at or above `minMsi`.

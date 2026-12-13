@@ -17,6 +17,9 @@ stories, the reader can see every other article of those stories, newest first, 
 - A section at the end of the article, **collapsed by default**, drawn as a **magazine list**.
 - When there is at least one related article, a **link at the top** of the article scrolls to the section's start and
   expands it.
+- **Stepping back through a chain** (added 2026-12-13): after jumping A → B → C through related articles, the back
+  swipe **and** the back arrow step back one article (C → B → A); on the chain's first article they return to the list
+  as today. The sidebar buttons keep opening the sidebar and never step back.
 
 ## Approaches
 
@@ -48,6 +51,10 @@ stories, the reader can see every other article of those stories, newest first, 
 - **Loading.** The first page loads with the article (the link and N need it); no section, no link while loading or
   when N is 0. A failed load shows nothing rather than an error banner. *(Builder's call.)*
 - Opening or expanding the section marks nothing read.
+- **Chain.** A shell-scoped trail records the route (`entry`, `link`) the reader left each time a related card opens
+  an article. Back (swipe or arrow, entry view and link reader alike) pops the trail and returns to that route; with an
+  empty trail it closes as today. Any navigation that is not a related jump or a step back (a list click, a sidebar
+  view, closing to the list) clears the trail. The trail lives in memory only. The browser's own history is unchanged.
 - Translations: en, de, fr, es.
 
 ## Framework check
