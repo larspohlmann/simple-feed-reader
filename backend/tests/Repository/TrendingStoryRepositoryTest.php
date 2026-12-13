@@ -104,12 +104,12 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             [$this->articleFeed('plain-one'), 'one.example'],
             [$this->articleFeed('plain-two'), 'two.example'],
         ]);
-        $shared = $this->olderStoryOf([
+        $shared = $this->storyOf([
             [$this->articleFeed('shared-one'), 'one.example'],
             [$this->articleFeed('shared-two'), 'two.example'],
             [$this->socialFeed('ann'), 'one.example'],
             [$this->socialFeed('ben'), 'two.example'],
-        ]);
+        ], '2031-05-14 08:00:00');
 
         self::assertSame([$shared->requireId(), $plain->requireId()], $this->shownStoryIds());
     }
@@ -123,11 +123,11 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             [$this->socialFeed('ben'), 'two.example'],
             [$this->socialFeed('cat'), 'one.example'],
         ]);
-        $wide = $this->olderStoryOf([
+        $wide = $this->storyOf([
             [$this->articleFeed('wide-one'), 'one.example'],
             [$this->articleFeed('wide-two'), 'two.example'],
             [$this->articleFeed('wide-three'), 'three.example'],
-        ]);
+        ], '2031-05-14 08:00:00');
 
         self::assertSame([$wide->requireId(), $shared->requireId()], $this->shownStoryIds());
     }
@@ -961,18 +961,9 @@ final class TrendingStoryRepositoryTest extends DbTestCase
     }
 
     /** @param list<array{Feed, ?string}> $feedsAndSites */
-    private function storyOf(array $feedsAndSites): TrendingStory
+    private function storyOf(array $feedsAndSites, string $lastSeen = '2031-05-14 10:00:00'): TrendingStory
     {
-        return $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 10:00:00', array_map(
-            fn (array $feedAndSite): array => [$this->member($feedAndSite[0]), $feedAndSite[1]],
-            $feedsAndSites,
-        ));
-    }
-
-    /** @param list<array{Feed, ?string}> $feedsAndSites */
-    private function olderStoryOf(array $feedsAndSites): TrendingStory
-    {
-        return $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 08:00:00', array_map(
+        return $this->fixtures->storyOfSites(TrendingWindow::Day, $lastSeen, array_map(
             fn (array $feedAndSite): array => [$this->member($feedAndSite[0]), $feedAndSite[1]],
             $feedsAndSites,
         ));

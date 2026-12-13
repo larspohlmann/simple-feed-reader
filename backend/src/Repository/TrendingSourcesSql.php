@@ -23,6 +23,12 @@ final class TrendingSourcesSql
     public const string SHARES = 'COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD
         . " THEN COALESCE(member_entry.url_hash, CONCAT('e', member_entry.id)) END)";
 
+    /** Each account whose post shares a story card: the post's author, else its feed when it names none. */
+    public const string SHARING_ACCOUNTS = 'COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD
+        . ' THEN member_entry.author_url END)'
+        . ' + COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD . ' AND member_entry.author_url IS NULL'
+        . ' THEN story_member.feed_id END)';
+
     private const string SHARES_A_CARD = 'member_feed.network IS NOT NULL AND story_member.article_site IS NOT NULL';
 
     private function __construct()
@@ -36,10 +42,7 @@ final class TrendingSourcesSql
      */
     public static function sources(): string
     {
-        return '(' . self::ARTICLE_SITES
-            . ' + COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD . ' THEN member_entry.author_url END)'
-            . ' + COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD . ' AND member_entry.author_url IS NULL'
-            . ' THEN story_member.feed_id END))';
+        return '(' . self::ARTICLE_SITES . ' + ' . self::SHARING_ACCOUNTS . ')';
     }
 
     /**

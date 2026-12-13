@@ -56,7 +56,8 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         /**
          * @var list<array{
          *     story_id: int|string,
-         *     outlet_count: int|string,
+         *     coverage: int|string,
+         *     sharing_accounts: int|string,
          *     last_seen: string,
          *     first_joined_at: string,
          *     last_joined_at: string,
@@ -66,7 +67,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             self::visibleStories($reader)
             . self::visibleCoverage()
             . \sprintf(
-                ' ORDER BY coverage DESC, outlet_count DESC, story.last_seen DESC, story.id DESC LIMIT %d',
+                ' ORDER BY coverage DESC, sharing_accounts DESC, story.last_seen DESC, story.id DESC LIMIT %d',
                 $limit,
             ),
             self::visibilityParameters($reader),
@@ -76,7 +77,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         return array_map(
             static fn (array $row): RankedStoryModel => new RankedStoryModel(
                 (int) $row['story_id'],
-                (int) $row['outlet_count'],
+                (int) $row['coverage'] + (int) $row['sharing_accounts'],
                 NaiveUtc::parse($row['last_seen']),
                 new StoryLifespanModel(
                     NaiveUtc::parse($row['first_joined_at']),
@@ -352,7 +353,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     {
         return 'SELECT story.id AS story_id, story.last_seen, story.first_joined_at, story.last_joined_at,'
             . ' ' . TrendingSourcesSql::ARTICLE_SITES . ' AS coverage,'
-            . ' ' . TrendingSourcesSql::sources() . ' AS outlet_count'
+            . ' ' . TrendingSourcesSql::SHARING_ACCOUNTS . ' AS sharing_accounts'
             . TrendingSourcesSql::MEMBERS
             . ' LEFT JOIN trending_story_hide hidden ON hidden.story_id = story.id AND hidden.user_id = :user'
             . ' WHERE ' . implode(' AND ', [
@@ -411,13 +412,13 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     }
 
     /**
-     * At least the reader's threshold of sources (`outlet_count`), and two article sources (`coverage`: sites, or
-     * feeds for members without one) or two sites in all.
+     * At least the reader's threshold of sources (`coverage` + `sharing_accounts`), and two article sources
+     * (`coverage`: sites, or feeds for members without one) or two sites in all.
      */
     private static function visibleCoverage(): string
     {
         return ' GROUP BY story.id, story.last_seen, story.first_joined_at, story.last_joined_at'
-            . ' HAVING outlet_count >= :minimum'
+            . ' HAVING (coverage + sharing_accounts) >= :minimum'
             . ' AND (coverage >= :minimumArticleSources'
             . ' OR COUNT(DISTINCT story_member.article_site) >= :minimumArticleSources)';
     }
