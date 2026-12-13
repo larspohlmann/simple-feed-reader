@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Curation\Trending;
 
 use App\Enum\TrendingWindow;
+use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\StoryMemberModel;
@@ -39,6 +40,46 @@ final class StoryTickGroupingTest extends TestCase
         self::assertSame([], $match->merges);
         self::assertCount(1, $match->assignments);
         self::assertSame(7, $match->assignments[0]->storyId);
+        self::assertSame([1, 2, 3], $match->assignments[0]->storedEntryIds);
+        self::assertSame([4], self::readJoining($match->assignments[0]));
+    }
+
+    public function testAnArrivedEntryTheStoryAlreadyHoldsUnplacedIsStoredNotJoining(): void
+    {
+        $match = self::group(
+            [self::VOLCANO, self::VOLCANO_TODAY, self::ELECTION, self::VOLCANO_LIVE],
+            [4],
+            [1 => 7, 2 => 7, 3 => 7],
+            [7 => [4]],
+        );
+
+        self::assertSame([1, 2, 3, 4], $match->assignments[0]->storedEntryIds);
+        self::assertSame([], self::readJoining($match->assignments[0]));
+    }
+
+    public function testAnArrivedEntryTheMergedStoryHoldsUnplacedIsStoredNotJoining(): void
+    {
+        $match = self::group(
+            [self::VOLCANO, self::VOLCANO_TODAY, self::VOLCANO_LIVE, self::VOLCANO_AIRPORT, self::VOLCANO_STILL_TODAY],
+            [5],
+            [1 => 7, 2 => 7, 3 => 9, 4 => 9],
+            [9 => [5]],
+        );
+
+        self::assertEquals([new StoryMergeModel(7, 9)], $match->merges);
+        self::assertSame([1, 2, 3, 4, 5], $match->assignments[0]->storedEntryIds);
+        self::assertSame([], self::readJoining($match->assignments[0]));
+    }
+
+    public function testAnArrivedEntryAnotherStoryHoldsStillJoinsTheStoryItGroupsWith(): void
+    {
+        $match = self::group(
+            [self::VOLCANO, self::VOLCANO_TODAY, self::ELECTION, self::VOLCANO_LIVE],
+            [4],
+            [1 => 7, 2 => 7, 3 => 7],
+            [11 => [4]],
+        );
+
         self::assertSame([1, 2, 3], $match->assignments[0]->storedEntryIds);
         self::assertSame([4], self::readJoining($match->assignments[0]));
     }
@@ -150,15 +191,30 @@ final class StoryTickGroupingTest extends TestCase
     }
 
     /**
-     * @param list<string>    $headlines          one entry per headline, ids from 1, each in its own feed
-     * @param list<int>       $arrivedEntryIds
-     * @param array<int, int> $placedStoryByEntry
+     * @param list<string>          $headlines          one entry per headline, ids from 1, each in its own feed
+     * @param list<int>             $arrivedEntryIds
+     * @param array<int, int>       $placedStoryByEntry
+     * @param array<int, list<int>> $unplacedMembers    story id => members the day window does not place
      */
-    private static function group(array $headlines, array $arrivedEntryIds, array $placedStoryByEntry): StoryMatchModel
-    {
+    private static function group(
+        array $headlines,
+        array $arrivedEntryIds,
+        array $placedStoryByEntry,
+        array $unplacedMembers = [],
+    ): StoryMatchModel {
         $run = TrendingRuns::buildHeadlineRun(TrendingWindow::Day, $headlines, '2031-05-14 08:00:00');
+        $membersByStory = $unplacedMembers;
+        foreach ($placedStoryByEntry as $entryId => $storyId) {
+            $membersByStory[$storyId][] = $entryId;
+        }
+        $stored = array_map(
+            static fn (int $storyId, array $entryIds): StoredStoryModel => new StoredStoryModel($storyId, $entryIds),
+            array_keys($membersByStory),
+            array_values($membersByStory),
+        );
 
-        return new StoryTickGrouping(TrendingWiring::storyLinks())->group($run, $arrivedEntryIds, $placedStoryByEntry);
+        return new StoryTickGrouping(TrendingWiring::storyLinks())
+            ->group($run, $arrivedEntryIds, $placedStoryByEntry, $stored);
     }
 
     /** @return list<int> */

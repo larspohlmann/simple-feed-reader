@@ -55,39 +55,43 @@ final class TrendingWiring
         EntityManagerInterface $entityManager,
         ManagerRegistry $registry,
         ClockInterface $clock,
-        LockFactory $locks = new LockFactory(new InMemoryStore()),
+        LockFactory $lockFactory = new LockFactory(new InMemoryStore()),
         LoggerInterface $logger = new NullLogger(),
     ): TrendingRebuild {
-        $naiveClock = new NaiveUtcClock($clock);
-        $snapshots = self::snapshots($entityManager);
-        $builder = new TrendingSnapshotBuilder(
+        return new TrendingRebuild(
+            self::snapshotBuilder($entityManager, $clock, $lockFactory),
+            self::dayTick($entityManager, $clock, $lockFactory),
+            self::snapshots($entityManager),
+            new TrendingEntryRepository($entityManager),
+            $entityManager->getRepository(User::class),
+            new NaiveUtcClock($clock),
+            $logger,
+            new ManagerReopener($registry),
+        );
+    }
+
+    public static function snapshotBuilder(
+        EntityManagerInterface $entityManager,
+        ClockInterface $clock,
+        LockFactory $lockFactory = new LockFactory(new InMemoryStore()),
+    ): TrendingSnapshotBuilder {
+        return new TrendingSnapshotBuilder(
             self::grouping($entityManager),
             new TrendingEntryRepository($entityManager),
             self::policies($entityManager),
             self::history($entityManager),
             self::placements($entityManager),
-            $snapshots,
+            self::snapshots($entityManager),
             $entityManager,
-            $naiveClock,
-            $locks,
-        );
-
-        return new TrendingRebuild(
-            $builder,
-            self::dayTick($entityManager, $clock, $locks),
-            $snapshots,
-            new TrendingEntryRepository($entityManager),
-            $entityManager->getRepository(User::class),
-            $naiveClock,
-            $logger,
-            new ManagerReopener($registry),
+            new NaiveUtcClock($clock),
+            $lockFactory,
         );
     }
 
     public static function dayTick(
         EntityManagerInterface $entityManager,
         ClockInterface $clock,
-        LockFactory $locks = new LockFactory(new InMemoryStore()),
+        LockFactory $lockFactory = new LockFactory(new InMemoryStore()),
     ): TrendingDayTick {
         return new TrendingDayTick(
             self::grouping($entityManager),
@@ -98,7 +102,7 @@ final class TrendingWiring
             self::snapshots($entityManager),
             $entityManager,
             new NaiveUtcClock($clock),
-            $locks,
+            $lockFactory,
         );
     }
 

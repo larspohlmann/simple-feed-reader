@@ -70,10 +70,11 @@ final readonly class TrendingDayTick
         $build = StoryBuildModel::fromBuiltAt($userId, TrendingWindow::Day, $tickedAt);
         $run = $this->grouping->collect($build);
         $arrived = $run->timeline->collectArrivedAfter($lastUpdate);
+        $stored = $this->history->storedInWindow($userId, $build->since);
         $match = $this->fallbackTitles->titled(
             $run,
-            $this->tickGrouping->group($run, $arrived, $this->placements->findPlacedStories($build)),
-            $this->history->storedInWindow($userId, $build->since),
+            $this->tickGrouping->group($run, $arrived, $this->placements->findPlacedStories($build), $stored),
+            $stored,
             static fn (StoryAssignmentModel $assignment, StoredStoryModel $story): bool => $story->titled,
         );
         unset($run);

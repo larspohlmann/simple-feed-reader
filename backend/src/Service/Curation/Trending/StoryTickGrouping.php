@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Service\Curation\Trending;
 
 use App\Enum\TrendingWindow;
+use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
 use App\Service\Curation\Trending\Model\StoryLinkModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\StoryMergeModel;
+use App\Service\Curation\Trending\Model\TrendingStoryModel;
 use App\Service\Curation\Trending\Pass\LinkedPairs;
 use App\Service\Curation\Trending\Pass\StoryGroups;
 use App\Service\Curation\Trending\Pass\TrendingRun;
@@ -24,11 +26,16 @@ final readonly class StoryTickGrouping
     }
 
     /**
-     * @param list<int>       $arrivedEntryIds
-     * @param array<int, int> $placedStoryByEntry entry id => the stored story the day window places it in
+     * @param list<int>              $arrivedEntryIds
+     * @param array<int, int>        $placedStoryByEntry entry id => the stored story the day window places it in
+     * @param list<StoredStoryModel> $stored             with their members, placed in the day window or not
      */
-    public function group(TrendingRun $run, array $arrivedEntryIds, array $placedStoryByEntry): StoryMatchModel
-    {
+    public function group(
+        TrendingRun $run,
+        array $arrivedEntryIds,
+        array $placedStoryByEntry,
+        array $stored,
+    ): StoryMatchModel {
         $placedStoryByEntry = array_intersect_key($placedStoryByEntry, array_flip($run->entryIds()));
         $arrived = array_values(array_filter(
             $arrivedEntryIds,
@@ -45,7 +52,28 @@ final readonly class StoryTickGrouping
             static fn (array $members): bool => array_intersect_key(array_flip($members), $arrivedSet) !== [],
         ));
 
-        return self::buildMatch($run, $touchedGroups, $placedStoryByEntry);
+        return self::buildMatch(
+            array_map($run->buildStory(...), $touchedGroups),
+            $placedStoryByEntry,
+            self::collectStoriesByMember($stored),
+        );
+    }
+
+    /**
+     * @param list<StoredStoryModel> $stored
+     *
+     * @return array<int, list<int>> entry id => the stored stories holding it
+     */
+    private static function collectStoriesByMember(array $stored): array
+    {
+        $storiesByMember = [];
+        foreach ($stored as $story) {
+            foreach ($story->entryIds as $entryId) {
+                $storiesByMember[$entryId][] = $story->id;
+            }
+        }
+
+        return $storiesByMember;
     }
 
     /**
@@ -100,19 +128,22 @@ final readonly class StoryTickGrouping
     }
 
     /**
-     * @param list<non-empty-list<int>> $groups every group holding an arrived entry
-     * @param array<int, int>           $placedStoryByEntry
+     * @param list<TrendingStoryModel> $groups every group holding an arrived entry
+     * @param array<int, int>          $placedStoryByEntry
+     * @param array<int, list<int>>    $storiesByMember
      */
-    private static function buildMatch(TrendingRun $run, array $groups, array $placedStoryByEntry): StoryMatchModel
-    {
+    private static function buildMatch(
+        array $groups,
+        array $placedStoryByEntry,
+        array $storiesByMember,
+    ): StoryMatchModel {
         $assignments = [];
         $merges = [];
-        foreach ($groups as $members) {
+        foreach ($groups as $story) {
             $placedMembers = array_values(array_filter(
-                $members,
+                $story->entryIds(),
                 static fn (int $entryId): bool => isset($placedStoryByEntry[$entryId]),
             ));
-            $story = $run->buildStory($members);
             if ($placedMembers === [] && $story->outletCount() < TrendingWindow::MULTIPLE_SOURCES) {
                 continue;
             }
@@ -122,10 +153,30 @@ final readonly class StoryTickGrouping
             )));
             sort($storyIds);
             $merges = [...$merges, ...self::buildMerges($storyIds)];
-            $assignments[] = new StoryAssignmentModel($story, $storyIds[0] ?? null, $placedMembers);
+            $assignments[] = new StoryAssignmentModel(
+                $story,
+                $storyIds[0] ?? null,
+                self::pickStoredMembers($story, $storyIds, $storiesByMember),
+            );
         }
 
         return new StoryMatchModel($assignments, $merges, 0);
+    }
+
+    /**
+     * A member the day window does not place yet, such as one a week build added, is held all the same.
+     *
+     * @param list<int>             $storyIds the survivor and the stories merged into it
+     * @param array<int, list<int>> $storiesByMember
+     *
+     * @return list<int>
+     */
+    private static function pickStoredMembers(TrendingStoryModel $group, array $storyIds, array $storiesByMember): array
+    {
+        return array_values(array_filter(
+            $group->entryIds(),
+            static fn (int $entryId): bool => array_intersect($storiesByMember[$entryId] ?? [], $storyIds) !== [],
+        ));
     }
 
     /**

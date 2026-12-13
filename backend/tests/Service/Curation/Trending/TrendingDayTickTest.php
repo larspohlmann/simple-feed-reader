@@ -37,14 +37,14 @@ final class TrendingDayTickTest extends DbTestCase
 
     private MockClock $clock;
 
-    private LockFactory $locks;
+    private LockFactory $lockFactory;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->fixtures = new TrendingFixtures($this->entityManager);
         $this->clock = new MockClock(self::BUILT_AT, 'UTC');
-        $this->locks = new LockFactory(new InMemoryStore());
+        $this->lockFactory = new LockFactory(new InMemoryStore());
     }
 
     public function testAnArticleArrivingAfterTheBuildJoinsItsStoryAndIsPlacedInTheDay(): void
@@ -61,6 +61,41 @@ final class TrendingDayTickTest extends DbTestCase
         self::assertSame(self::TICKED_AT, $this->joinedAt($storyId, $arrived));
         self::assertSame($storyId, $this->placements(TrendingWindow::Day)[$arrived->requireId()] ?? null);
         self::assertSame($weekPlacements, $this->placements(TrendingWindow::Week));
+    }
+
+    public function testAnArticleAWeekBuildMadeAMemberSinceIsPlacedInTheDayWithoutJoiningTwice(): void
+    {
+        $this->hafenstreikBuilt();
+        [$storyId] = $this->storyIds();
+        $arrived = $this->fixtures->hafenstreik($this->fixtures->feed('delta'), 3, '2031-05-14 12:03:00');
+        $this->fixtures->flush();
+        $this->clock->modify('2031-05-14 12:04:00');
+        TrendingWiring::snapshotBuilder($this->entityManager, $this->clock)
+            ->build($this->ownerId(), TrendingWindow::Week);
+        self::assertSame('2031-05-14 12:04:00', $this->joinedAt($storyId, $arrived));
+        self::assertArrayNotHasKey($arrived->requireId(), $this->placements(TrendingWindow::Day));
+
+        $this->tick();
+
+        self::assertSame([$storyId], $this->storyIds());
+        self::assertSame('2031-05-14 12:04:00', $this->joinedAt($storyId, $arrived));
+        self::assertSame($storyId, $this->placements(TrendingWindow::Day)[$arrived->requireId()] ?? null);
+    }
+
+    public function testAnArticleTheMergedStoryAlreadyHoldsMovesToTheSurvivorWithoutJoiningTwice(): void
+    {
+        $volcano = $this->entries([self::VOLCANO, self::VOLCANO_TODAY, self::VOLCANO_LIVE, self::VOLCANO_AIRPORT]);
+        $this->buildDay();
+        [$survivorId] = $this->storyIds();
+        $younger = $this->splitOff($survivorId, $volcano[2], $volcano[3]);
+        $bridge = $this->arrive(self::VOLCANO_STILL_TODAY);
+        $this->fixtures->join($younger, '2031-05-14 12:04:00', $bridge);
+
+        $this->tick();
+
+        self::assertSame([$survivorId], $this->storyIds());
+        self::assertSame('2031-05-14 12:04:00', $this->joinedAt($survivorId, $bridge));
+        self::assertSame($survivorId, $this->placements(TrendingWindow::Day)[$bridge->requireId()] ?? null);
     }
 
     public function testTwoArrivingArticlesFromTwoFeedsBecomeANewStoryWithAFallbackTitle(): void
@@ -174,7 +209,7 @@ final class TrendingDayTickTest extends DbTestCase
         $members = $this->countRows('trending_story_entry');
         $this->fixtures->hafenstreik($this->fixtures->feed('delta'), 3, '2031-05-14 12:03:00');
         $this->fixtures->flush();
-        $building = $this->locks->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->ownerId());
+        $building = $this->lockFactory->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->ownerId());
         $building->acquire();
 
         try {
@@ -256,14 +291,15 @@ final class TrendingDayTickTest extends DbTestCase
     {
         $this->fixtures->owner()->setLastLoginAt(new \DateTimeImmutable('2031-05-14 11:00:00'));
         $this->fixtures->flush();
-        TrendingWiring::rebuild($this->entityManager, $this->registry(), $this->clock, $this->locks)->rebuildDue();
+        TrendingWiring::rebuild($this->entityManager, $this->registry(), $this->clock, $this->lockFactory)
+            ->rebuildDue();
     }
 
     private function tick(): TrendingTickReportModel
     {
         $this->clock->modify(self::TICKED_AT);
 
-        return TrendingWiring::dayTick($this->entityManager, $this->clock, $this->locks)->tick($this->ownerId());
+        return TrendingWiring::dayTick($this->entityManager, $this->clock, $this->lockFactory)->tick($this->ownerId());
     }
 
     /** A younger story holding $members on its own, as a week build's split leaves the day window. */
