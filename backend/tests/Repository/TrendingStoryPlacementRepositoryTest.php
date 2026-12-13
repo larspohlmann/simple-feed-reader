@@ -133,6 +133,7 @@ final class TrendingStoryPlacementRepositoryTest extends DbTestCase
         $inserted = $this->placements()->placeUnplaced(
             $this->build(TrendingWindow::Day),
             [$placed->requireId() => $second->requireId(), $unplaced->requireId() => $second->requireId()],
+            $this->placements()->findPlacedStories($this->build(TrendingWindow::Day)),
         );
 
         self::assertSame(1, $inserted);

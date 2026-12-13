@@ -67,12 +67,13 @@ final class TrendingStoryPlacementRepository extends ServiceEntityRepository
      * Adds the placements the window lacks and never moves or deletes one.
      *
      * @param array<int, int> $storyIdByEntry
+     * @param array<int, int> $placed         what findPlacedStories() read for the window, under the same build lock
      *
      * @return int the placements inserted
      */
-    public function placeUnplaced(StoryBuildModel $build, array $storyIdByEntry): int
+    public function placeUnplaced(StoryBuildModel $build, array $storyIdByEntry, array $placed): int
     {
-        $arriving = array_diff_key($storyIdByEntry, $this->findPlacedStories($build));
+        $arriving = array_diff_key($storyIdByEntry, $placed);
         $this->insertPlacements($build, $arriving);
 
         return \count($arriving);

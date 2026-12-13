@@ -246,6 +246,27 @@ final class TrendingDayTickTest extends DbTestCase
         );
     }
 
+    public function testAnEntryTheDayAlreadyPlacesArrivingAgainCountsAsNoArrival(): void
+    {
+        $this->hafenstreikBuilt();
+        $storyIds = $this->storyIds();
+        $placements = $this->placements(TrendingWindow::Day);
+        $this->connection()->executeStatement(
+            "UPDATE trending_entry_analysis SET analysed_at = '2031-05-14 12:03:00' WHERE entry_id = ?",
+            [array_key_first($placements)],
+        );
+
+        $report = $this->tick();
+
+        self::assertSame(0, $report->arrivedCount);
+        self::assertSame($storyIds, $this->storyIds());
+        self::assertSame($placements, $this->placements(TrendingWindow::Day));
+        self::assertSame(
+            [self::TICKED_AT],
+            $this->connection()->fetchFirstColumn("SELECT ticked_at FROM trending_snapshot WHERE time_window = 'day'"),
+        );
+    }
+
     public function testADayPlacementWhoseEntryLeftTheWindowIsRemoved(): void
     {
         $leaving = $this->fixtures->hafenstreik($this->fixtures->feed('alpha'), 0, '2031-05-13 12:02:00');

@@ -57,20 +57,27 @@ final readonly class TrendingDayTick
         }
         $build = StoryBuildModel::fromBuiltAt($userId, TrendingWindow::Day, $tickedAt);
         $run = $this->grouping->collect($build);
-        $arrived = $run->timeline->collectArrivedAfter($lastUpdate);
-        $stored = $this->history->storedInWindow($userId, $build->since);
-        $match = $this->fallbackTitles->titled(
-            $run,
-            $this->tickGrouping->group($run, $arrived, $this->placements->findPlacedStories($build), $stored),
-            $stored,
-            static fn (StoryAssignmentModel $assignment, StoredStoryModel $story): bool => $story->titled,
-        );
+        $placed = $this->placements->findPlacedStories($build);
+        $arrived = array_values(array_filter(
+            $run->timeline->collectArrivedAfter($lastUpdate),
+            static fn (int $entryId): bool => !isset($placed[$entryId]),
+        ));
+        $match = new StoryMatchModel([], [], 0);
+        if ($arrived !== []) {
+            $stored = $this->history->storedInWindow($userId, $build->since);
+            $match = $this->fallbackTitles->titled(
+                $run,
+                $this->tickGrouping->group($run, $arrived, $placed, $stored),
+                $stored,
+                static fn (StoryAssignmentModel $assignment, StoredStoryModel $story): bool => $story->titled,
+            );
+        }
         unset($run);
 
         $refreshLock();
 
-        return $this->entityManager->wrapInTransaction(function () use ($build, $match, $arrived, $stopwatch) {
-            $this->write($build, $match);
+        return $this->entityManager->wrapInTransaction(function () use ($build, $match, $placed, $arrived, $stopwatch) {
+            $this->write($build, $match, $placed);
             $report = new TrendingTickReportModel(
                 $build->userId,
                 $build->builtAt,
@@ -85,12 +92,15 @@ final readonly class TrendingDayTick
         });
     }
 
-    private function write(StoryBuildModel $build, StoryMatchModel $match): void
+    /** @param array<int, int> $placed the day window's placements read before grouping, under the same lock */
+    private function write(StoryBuildModel $build, StoryMatchModel $match, array $placed): void
     {
         foreach ($match->merges as $merge) {
             $this->history->merge($merge);
         }
-        $this->placements->placeUnplaced($build, $this->history->saveAll($build, $match->assignments));
+        if ($match->assignments !== []) {
+            $this->placements->placeUnplaced($build, $this->history->saveAll($build, $match->assignments), $placed);
+        }
         $this->placements->unplaceOutside($build);
     }
 }
