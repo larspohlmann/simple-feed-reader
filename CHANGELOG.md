@@ -10,11 +10,25 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.12.1] - 2026-12-13
+
 ### Highlights
 
 This release adds AI summaries of articles.
 
 **AI article summaries.** Tap "✦ Summary" in an article, and your AI connection writes a short summary in the article's language. It is saved for your next visit. Turn it on in the AI settings under Summaries.
+
+## What's Changed
+* docs(#2884): publish main and the release tag in one atomic push by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2885
+* fix(#2887): grey out the sidebar network sections offline by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2888
+* Card a federated link post by the page it links to by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2890
+* AI article summaries (#2886) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2892
+* fix(#2891): run the perf scenarios at the dataset's seed date by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2893
+* AI summary: Summary link in the article action row (#2894) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2895
+* docs(#2896): highlights for v1.12.1 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2897
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.12.0...v1.12.1
 
 ## [v1.12.0] - 2026-12-12
 
