@@ -11,7 +11,7 @@ use App\Service\Curation\Trending\Model\WindowEntryModel;
 use App\Service\Curation\Trending\Support\HeadlineBody;
 use App\Service\Foundation\Stemming\WordEquivalents;
 
-/** One pass's analyses: a word is stemmed once per language, the first spelling seen deciding its stems. */
+/** One pass's analyses: a canonical word's stems are worked out once per language and reused. */
 final class HeadlineAnalyser
 {
     /** @var array<string, list<string>> language value and word => its stem, then its parts' stems */

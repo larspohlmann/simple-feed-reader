@@ -9,7 +9,9 @@ use App\Service\Curation\Trending\Model\EntryAnalysisModel;
 use App\Service\Curation\Trending\Model\EntryLinksModel;
 use App\Service\Curation\Trending\Model\SharedArticleModel;
 use App\Service\Curation\Trending\Model\WindowEntryModel;
+use App\Service\Curation\Trending\Pass\HeadlineAnalyser;
 use App\Service\Curation\Trending\Pass\HeadlineWindow;
+use App\Tests\Support\StemmingWiring;
 use App\Tests\Support\TrendingRuns;
 use App\Tests\Support\TrendingWiring;
 use PHPUnit\Framework\TestCase;
@@ -550,11 +552,38 @@ final class HeadlineWindowTest extends TestCase
         self::assertEqualsWithDelta(self::TWICE, $this->window->computeRarity($stemId), 0.0001);
     }
 
-    public function testAWindowFedStoredPayloadsMatchesOneFedFreshAnalyses(): void
+    public function testStoredAnalysesReplayToTheWindowASharedAnalyserBuilds(): void
     {
-        $fresh = new HeadlineWindow(TrendingWiring::filler());
+        $shared = new HeadlineWindow(TrendingWiring::filler());
         $replayed = new HeadlineWindow(TrendingWiring::filler());
-        $entries = [
+        $sharedAnalyser = new HeadlineAnalyser(StemmingWiring::equivalents(), self::analysedAt());
+        $entries = self::replayFixtures();
+        foreach ($entries as [$entry, $article]) {
+            $shared->add($entry, $sharedAnalyser->analyse($entry, $article));
+            $ownAnalysis = TrendingRuns::analyse($entry, $article);
+            $stored = $ownAnalysis->toStoredPayload();
+            $replayed->add($entry, EntryAnalysisModel::fromStoredPayload($stored, self::analysedAt()));
+        }
+
+        foreach ($entries as [$entry]) {
+            self::assertSame(
+                $shared->sharedWeightsWithEarlier($entry->id),
+                $replayed->sharedWeightsWithEarlier($entry->id),
+            );
+            self::assertSame($shared->totalWeight($entry->id), $replayed->totalWeight($entry->id));
+            self::assertSame(
+                $shared->collectHeadlineStemIds($entry->id),
+                $replayed->collectHeadlineStemIds($entry->id),
+            );
+        }
+        self::assertSame([0, 1, 2, 3], $replayed->collectHeadlineStemIds(1), 'polizeieinsatz, its parts, bahnhof');
+        self::assertArrayHasKey(1, $replayed->sharedWeightsWithEarlier(2), 'polizei and einsatz link the compound');
+    }
+
+    /** @return list<array{WindowEntryModel, ?SharedArticleModel}> */
+    private static function replayFixtures(): array
+    {
+        return [
             [self::entry(1, 10, FeedLanguage::German, 'Der Polizeieinsatz am Bahnhof', 'Kinderarztpraxis 2024'), null],
             [self::entry(2, 20, FeedLanguage::German, 'Polizei: Einsatz am Bahnhof', 'Kinder Arzt'), null],
             [self::entry(3, 30, null, 'Storm Hamburg 2024', 'Storm surge'), null],
@@ -565,27 +594,11 @@ final class HeadlineWindowTest extends TestCase
             )],
             [self::entry(5, 10, FeedLanguage::English, self::CARD_HEADLINE, 'The storm and the flood'), null],
         ];
-        foreach ($entries as [$entry, $article]) {
-            $analysis = TrendingRuns::analyse($entry, $article);
-            $fresh->add($entry, $analysis);
-            $replayed->add(
-                $entry,
-                EntryAnalysisModel::fromStoredPayload($analysis->toStoredPayload(), $analysis->analysedAt),
-            );
-        }
+    }
 
-        foreach ($entries as [$entry]) {
-            self::assertSame(
-                $fresh->sharedWeightsWithEarlier($entry->id),
-                $replayed->sharedWeightsWithEarlier($entry->id),
-            );
-            self::assertSame($fresh->totalWeight($entry->id), $replayed->totalWeight($entry->id));
-            self::assertSame(
-                $fresh->collectHeadlineStemIds($entry->id),
-                $replayed->collectHeadlineStemIds($entry->id),
-            );
-        }
-        self::assertNotSame([], $fresh->sharedWeightsWithEarlier(2), 'the entries link, so the weights are compared');
+    private static function analysedAt(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('2031-05-14 12:00:00', new \DateTimeZone('UTC'));
     }
 
     private function add(int $entryId, int $feedId, string $headline, string $body): void
