@@ -1,10 +1,10 @@
 <app-article-page
   [fullscreen]="fullscreen()"
-  [backLabel]="backLabelKey() | transloco"
+  [backLabel]="backLabelKeys[returnsTo()] | transloco"
   (back)="back.emit()"
 >
   <span pageByline>{{ source.nameplate() }}</span>
-  <app-related-articles-link pageMetaTail (jump)="scrollToRelated()" />
+  <app-related-articles-link pageMetaTail />
   @if (summary.linkShown()) {
     <div pageHead class="summary-row"><app-summary-link /></div>
   }

@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { anEntry } from '../../../../testing/entry-testing';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
+import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { ReaderApi } from '../../reader-api';
 import { EntryRowCache } from '../../state/entry-row-cache';
 import { RelatedArticlesPage } from './related-articles.models';
@@ -17,15 +19,18 @@ describe('RelatedArticles', () => {
   const entryStates = jest.fn();
   const updateState = jest.fn();
   let related: RelatedArticles;
+  let trendingEnabled: WritableSignal<boolean>;
 
   beforeEach(() => {
     relatedArticles.mockReset();
     entryStates.mockReset().mockReturnValue(of([]));
     updateState.mockReset();
+    trendingEnabled = signal(true);
     TestBed.configureTestingModule({
       providers: [
         RelatedArticles,
         { provide: ReaderApi, useValue: { relatedArticles, entryStates, updateState } },
+        { provide: PreferencesService, useValue: { trendingEnabled } },
         provideConnectivityForTest(),
       ],
     });
@@ -151,5 +156,51 @@ describe('RelatedArticles', () => {
     related.show({ kind: 'entry', id: 8 });
 
     expect(TestBed.inject(EntryRowCache).entry(1)).toBeNull();
+  });
+
+  it('keeps what it shows when the same target is shown again', () => {
+    relatedArticles.mockReturnValue(of(aPage([1], null)));
+    related.show({ kind: 'link', url: 'https://x.test/a' });
+    related.expand();
+
+    related.show({ kind: 'link', url: 'https://x.test/a' });
+
+    expect(relatedArticles).toHaveBeenCalledTimes(1);
+    expect(related.expanded()).toBe(true);
+    expect(related.items().map((entry) => entry.id)).toEqual([1]);
+  });
+
+  it('asks for nothing while Trending is off', () => {
+    trendingEnabled.set(false);
+
+    related.show({ kind: 'entry', id: 7 });
+
+    expect(relatedArticles).not.toHaveBeenCalled();
+    expect(related.shown()).toBe(false);
+  });
+
+  it('follows Trending being switched on and off', () => {
+    relatedArticles.mockReturnValue(of(aPage([1], null)));
+    trendingEnabled.set(false);
+    related.show({ kind: 'entry', id: 7 });
+
+    trendingEnabled.set(true);
+    TestBed.tick();
+    expect(relatedArticles).toHaveBeenCalledWith({ kind: 'entry', id: 7 }, null);
+    expect(related.shown()).toBe(true);
+
+    trendingEnabled.set(false);
+    TestBed.tick();
+    expect(related.shown()).toBe(false);
+  });
+
+  it('reveals itself expanded', () => {
+    const reveals = jest.fn();
+    related.revealed.subscribe(reveals);
+
+    related.reveal();
+
+    expect(related.expanded()).toBe(true);
+    expect(reveals).toHaveBeenCalledTimes(1);
   });
 });

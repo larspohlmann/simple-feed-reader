@@ -1,8 +1,6 @@
 import {
   Component,
   ElementRef,
-  Injector,
-  afterNextRender,
   OnChanges,
   computed,
   effect,
@@ -51,7 +49,11 @@ import { entryRelativeTime } from '../../format';
 import { EntryDiscussionLinkComponent } from '../entry-comments/entry-discussion-link.component';
 import { EntryCornerFlagsComponent } from '../../entry/entry-corner-flags/entry-corner-flags.component';
 import { VotePillComponent } from '../../vote-pill/vote-pill.component';
-import { ArticlePageComponent, ArticleReturn } from '../article-page/article-page.component';
+import {
+  ARTICLE_BACK_LABEL_KEYS,
+  ArticlePageComponent,
+  ArticleReturn,
+} from '../article-page/article-page.component';
 import { ArticlePageSlotDirective } from '../article-page/article-page-slot.directive';
 import { provideArticlePage } from '../article-page/provide-article-page';
 import { EntryArticlePage } from './entry-article-page';
@@ -59,7 +61,6 @@ import { SummaryLinkComponent } from '../summary/summary-link.component';
 import { VoteValue } from '../../vote-pill/vote';
 import { Observable } from 'rxjs';
 import { RelatedArticles } from '../related-articles/related-articles';
-import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { RelatedArticlesComponent } from '../related-articles/related-articles.component';
 import { RelatedArticlesLinkComponent } from '../related-articles/related-articles-link.component';
 
@@ -118,9 +119,7 @@ export class ReaderViewComponent implements OnChanges {
   readonly tags = input<SubscriptionTagDto[]>([]);
   readonly fullscreen = input(false);
   readonly returnsTo = input<ArticleReturn>('list');
-  protected readonly backLabelKey = computed(() =>
-    this.returnsTo() === 'article' ? 'reader.backToArticle' : 'reader.backToList',
-  );
+  protected readonly backLabelKeys = ARTICLE_BACK_LABEL_KEYS;
   protected readonly actions = inject(EntryActionHandler);
   protected readonly voteOnEntry = (to: VoteValue): Observable<void> =>
     this.actions.vote(this.entry(), to);
@@ -129,7 +128,6 @@ export class ReaderViewComponent implements OnChanges {
   readonly back = output<void>();
 
   private readonly page = viewChild(ArticlePageComponent);
-  private readonly relatedSection = viewChild(RelatedArticlesComponent);
   private readonly commentsSection = viewChild(EntryCommentsComponent, {
     read: ElementRef<HTMLElement>,
   });
@@ -178,8 +176,6 @@ export class ReaderViewComponent implements OnChanges {
   protected readonly audio = this.entryPage.audio;
   private readonly autoplay = inject(ListAutoplayCoordinator);
   private readonly related = inject(RelatedArticles);
-  private readonly trendingEnabled = inject(PreferencesService).trendingEnabled;
-  private readonly injector = inject(Injector);
 
   readonly mode = this.readerMode.mode;
   private readonly openId = computed(() => this.entry().id);
@@ -191,8 +187,8 @@ export class ReaderViewComponent implements OnChanges {
       untracked(() => this.autoplay.soundChanged(false));
     });
     effect(() => {
-      const target = this.trendingEnabled() ? { kind: 'entry' as const, id: this.openId() } : null;
-      untracked(() => this.related.show(target));
+      const id = this.openId();
+      untracked(() => this.related.show({ kind: 'entry', id }));
     });
   }
 
@@ -206,13 +202,6 @@ export class ReaderViewComponent implements OnChanges {
 
   protected scrollToComments(): void {
     this.page()?.scrollToElement(this.commentsSection()?.nativeElement);
-  }
-
-  protected scrollToRelated(): void {
-    afterNextRender(
-      () => this.page()?.scrollToElement(this.relatedSection()?.element.nativeElement),
-      { injector: this.injector },
-    );
   }
 
   protected reloadSocialCounts(): void {

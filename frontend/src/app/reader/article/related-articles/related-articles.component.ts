@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { MagazineBlockComponent } from '../../list/magazine/magazine-block.component';
@@ -6,6 +15,7 @@ import { planMagazine } from '../../list/magazine/magazine-planner';
 import { listBlockKey } from '../../list/entry-list/hidden-overlay';
 import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
+import { ArticlePageComponent } from '../article-page/article-page.component';
 import { RelatedArticles } from './related-articles';
 import { RelatedEntryActions } from './related-entry-actions';
 
@@ -19,8 +29,6 @@ import { RelatedEntryActions } from './related-entry-actions';
   providers: [{ provide: EntryActionHandler, useClass: RelatedEntryActions }],
 })
 export class RelatedArticlesComponent {
-  readonly element: ElementRef<HTMLElement> = inject(ElementRef);
-
   protected readonly related = inject(RelatedArticles);
   protected readonly blockKey = listBlockKey;
   private readonly magazineStyle = inject(MagazineStyleService);
@@ -32,4 +40,13 @@ export class RelatedArticlesComponent {
       complete: !this.related.hasMore(),
     }),
   );
+
+  constructor() {
+    const element: HTMLElement = inject(ElementRef).nativeElement;
+    const page = inject(ArticlePageComponent);
+    const injector = inject(Injector);
+    this.related.revealed
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => afterNextRender(() => page.scrollToElement(element), { injector }));
+  }
 }

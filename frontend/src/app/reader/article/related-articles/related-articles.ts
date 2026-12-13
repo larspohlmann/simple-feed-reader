@@ -1,6 +1,16 @@
-import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
+import {
+  DestroyRef,
+  Injectable,
+  Signal,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Subject, catchError, switchMap, tap } from 'rxjs';
+import { EMPTY, Observable, Subject, catchError, switchMap, tap } from 'rxjs';
+import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { EntryDto } from '../../models';
 import { ReaderApi } from '../../reader-api';
 import { EntryRowCache } from '../../state/entry-row-cache';
@@ -19,7 +29,10 @@ export class RelatedArticles {
   private readonly api = inject(ReaderApi);
   private readonly rows = inject(EntryRowCache);
   private readonly states = inject(EntryStatesLoader);
+  private readonly trendingEnabled = inject(PreferencesService).trendingEnabled;
   private readonly requests = new Subject<PageRequest>();
+  private readonly revealRequests = new Subject<void>();
+  private requested: RelatedTarget | null = null;
   private target: RelatedTarget | null = null;
   private readonly cursor = signal<string | null>(null);
   private readonly heldItems = signal<HeldItem<EntryDto>[]>([]);
@@ -33,6 +46,7 @@ export class RelatedArticles {
   readonly expanded: Signal<boolean> = this.expandedState.asReadonly();
   readonly hasMore = computed(() => this.cursor() !== null);
   readonly shown = computed(() => this.memberCountState() > 0);
+  readonly revealed: Observable<void> = this.revealRequests.asObservable();
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -43,16 +57,16 @@ export class RelatedArticles {
       )
       .subscribe();
     destroyRef.onDestroy(() => this.rows.release(this));
+    effect(() => {
+      const enabled = this.trendingEnabled();
+      untracked(() => this.list(enabled ? this.requested : null));
+    });
   }
 
+  /** Lists the target's related articles while Trending is on; the target already shown keeps its state. */
   show(target: RelatedTarget | null): void {
-    this.target = target;
-    this.keep([]);
-    this.memberCountState.set(0);
-    this.cursor.set(null);
-    this.loadingMoreState.set(false);
-    this.expandedState.set(false);
-    this.requests.next({ target, cursor: null });
+    this.requested = target;
+    this.list(this.trendingEnabled() ? target : null);
   }
 
   loadMore(): void {
@@ -68,6 +82,23 @@ export class RelatedArticles {
 
   toggle(): void {
     this.expandedState.update((expanded) => !expanded);
+  }
+
+  /** Expands the section and asks it to scroll itself into view. */
+  reveal(): void {
+    this.expand();
+    this.revealRequests.next();
+  }
+
+  private list(target: RelatedTarget | null): void {
+    if (sameTarget(target, this.target)) return;
+    this.target = target;
+    this.keep([]);
+    this.memberCountState.set(0);
+    this.cursor.set(null);
+    this.loadingMoreState.set(false);
+    this.expandedState.set(false);
+    this.requests.next({ target, cursor: null });
   }
 
   private fetchPage(request: PageRequest) {
@@ -94,4 +125,10 @@ export class RelatedArticles {
     this.heldItems.set(items);
     this.rows.hold(this, new Set(items.flatMap((item) => item.ids)));
   }
+}
+
+function sameTarget(left: RelatedTarget | null, right: RelatedTarget | null): boolean {
+  if (left === null || right === null) return left === right;
+  if (left.kind === 'entry') return right.kind === 'entry' && left.id === right.id;
+  return right.kind === 'link' && left.url === right.url;
 }

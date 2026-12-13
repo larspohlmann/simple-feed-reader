@@ -30,16 +30,13 @@ describe('RelatedArticlesLinkComponent', () => {
     expect(link.getAttribute('href')).toBe('#related');
   });
 
-  it('expands the section and asks for the jump once', () => {
+  it('reveals the section once', () => {
     const fixture = mount(3);
-    const jumps = jest.fn();
-    fixture.componentInstance.jump.subscribe(jumps);
     const click = new MouseEvent('click', { cancelable: true });
 
     (fixture.nativeElement as HTMLElement).querySelector('a.related-link')!.dispatchEvent(click);
 
     expect(click.defaultPrevented).toBe(true);
-    expect(related.expanded()).toBe(true);
-    expect(jumps).toHaveBeenCalledTimes(1);
+    expect(related.reveal).toHaveBeenCalledTimes(1);
   });
 });

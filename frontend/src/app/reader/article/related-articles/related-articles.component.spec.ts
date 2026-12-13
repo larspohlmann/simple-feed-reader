@@ -14,6 +14,7 @@ import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.ser
 import { planMagazine } from '../../list/magazine/magazine-planner';
 import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
 import { MagazineStyle } from '../../../core/preferences/magazine-style';
+import { ArticlePageComponent } from '../article-page/article-page.component';
 import { RelatedArticles } from './related-articles';
 import { RelatedArticlesComponent } from './related-articles.component';
 import { RelatedEntryActions } from './related-entry-actions';
@@ -22,10 +23,12 @@ import { RelatedTrail } from './related-trail';
 describe('RelatedArticlesComponent', () => {
   let related: FakeRelatedArticles;
   let magazineStyle: WritableSignal<MagazineStyle>;
+  let scrollToElement: jest.Mock;
 
   function mount() {
     magazineStyle = signal<MagazineStyle>('boxed');
     related = new FakeRelatedArticles();
+    scrollToElement = jest.fn();
     TestBed.configureTestingModule({
       imports: [RelatedArticlesComponent, provideTranslocoTesting()],
       providers: [
@@ -39,6 +42,7 @@ describe('RelatedArticlesComponent', () => {
         { provide: RelatedArticles, useValue: related },
         { provide: RelatedTrail, useValue: { record: jest.fn() } },
         { provide: MagazineStyleService, useValue: { style: magazineStyle } },
+        { provide: ArticlePageComponent, useValue: { scrollToElement } },
       ],
     });
     return TestBed.createComponent(RelatedArticlesComponent);
@@ -121,5 +125,21 @@ describe('RelatedArticlesComponent', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('.blocks')!.classList).toContain('airy');
+  });
+
+  it('scrolls the page to itself once a reveal has rendered it expanded', () => {
+    const fixture = mount();
+    const element = withArticles(fixture);
+    let expandedAtScroll = false;
+    scrollToElement.mockImplementation((target: HTMLElement) => {
+      expandedAtScroll = target.querySelector('.blocks') !== null;
+    });
+
+    related.reveal();
+    expect(scrollToElement).not.toHaveBeenCalled();
+    fixture.detectChanges();
+
+    expect(scrollToElement).toHaveBeenCalledWith(element);
+    expect(expandedAtScroll).toBe(true);
   });
 });

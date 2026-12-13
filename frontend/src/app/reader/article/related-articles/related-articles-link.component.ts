@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { RelatedArticles } from './related-articles';
 
@@ -11,13 +11,10 @@ import { RelatedArticles } from './related-articles';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RelatedArticlesLinkComponent {
-  readonly jump = output<void>();
-
   protected readonly related = inject(RelatedArticles);
 
   protected open(event: Event): void {
     event.preventDefault();
-    this.related.expand();
-    this.jump.emit();
+    this.related.reveal();
   }
 }
