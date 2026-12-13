@@ -9,8 +9,6 @@ import { liftTouch, touchDrag } from './support/scroll';
 
 const PHONE = { width: 375, height: 667 };
 const DESKTOP = { width: 1280, height: 900 };
-const SHOTS = process.env['SHOTS'] === '1';
-const SHOTS_DIR = '/private/tmp/claude-501/s/616757905927/scratchpad/shots';
 
 const LAYER = 'app-reader-view app-article-layer';
 
@@ -150,12 +148,6 @@ function relatedSection(page: Page): Locator {
   return page.locator(`${LAYER} app-related-articles section`);
 }
 
-async function shot(page: Page, name: string): Promise<void> {
-  if (!SHOTS) return;
-  await settleAnimations(page.locator('body'));
-  await page.screenshot({ path: `${SHOTS_DIR}/${name}.png` });
-}
-
 async function jumpToRelated(page: Page): Promise<void> {
   await expect(relatedToggle(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(relatedBlocks(page)).toHaveCount(0);
@@ -174,7 +166,7 @@ async function jumpToRelated(page: Page): Promise<void> {
 
 test.describe('Related articles (#2919)', () => {
   test.describe('desktop', () => {
-    test.use({ viewport: DESKTOP, deviceScaleFactor: SHOTS ? 2 : 1 });
+    test.use({ viewport: DESKTOP });
 
     test('the meta link expands the collapsed section and scrolls it to the top', async ({
       page,
@@ -183,14 +175,9 @@ test.describe('Related articles (#2919)', () => {
       await expect(relatedLink(page)).toHaveText('Related articles (2)');
       await expect(relatedToggle(page)).toContainText('Related articles');
       await expect(relatedToggle(page)).toContainText('· 2');
-      await shot(page, 'desktop-collapsed');
-      await relatedToggle(page).scrollIntoViewIfNeeded();
-      await shot(page, 'desktop-collapsed-section');
-      await page.locator(`${LAYER} h1.title`).scrollIntoViewIfNeeded();
 
       await jumpToRelated(page);
       await expect(page.locator(`${LAYER} app-related-articles .blocks`)).not.toHaveClass(/airy/);
-      await shot(page, 'desktop-expanded-boxed');
     });
 
     test('the expanded section follows the airy magazine style', async ({ page }) => {
@@ -199,7 +186,6 @@ test.describe('Related articles (#2919)', () => {
       await jumpToRelated(page);
 
       await expect(page.locator(`${LAYER} app-related-articles .blocks`)).toHaveClass(/airy/);
-      await shot(page, 'desktop-expanded-airy');
     });
 
     test('a sidebar button mid-chain opens the sidebar and keeps the article', async ({ page }) => {
@@ -221,29 +207,15 @@ test.describe('Related articles (#2919)', () => {
   });
 
   test.describe('phone', () => {
-    test.use({
-      viewport: PHONE,
-      hasTouch: true,
-      isMobile: true,
-      deviceScaleFactor: SHOTS ? 2 : 1,
-    });
+    test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
 
     test('the meta link expands the collapsed section and scrolls it to the top', async ({
       page,
     }) => {
       await openArticleA(page);
       await expect(relatedLink(page)).toHaveText('Related articles (2)');
-      await shot(page, 'phone-collapsed');
-      await relatedToggle(page).scrollIntoViewIfNeeded();
-      await shot(page, 'phone-collapsed-section');
-      await page.locator(`${LAYER} h1.title`).scrollIntoViewIfNeeded();
 
       await jumpToRelated(page);
-      await shot(page, 'phone-after-link-jump');
-      await page
-        .locator(`${LAYER} app-related-articles .blocks`)
-        .evaluate((blocks) => blocks.scrollIntoView({ block: 'end', behavior: 'instant' }));
-      await shot(page, 'phone-expanded');
     });
 
     test('back steps through the chain of related jumps, then returns to the list', async ({
