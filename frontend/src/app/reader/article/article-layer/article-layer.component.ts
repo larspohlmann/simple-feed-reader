@@ -136,6 +136,7 @@ export class ArticleLayerComponent {
   }
 
   private reset(): void {
+    this.gestures.settle();
     this.showToTop.set(false);
     this.toolbarHidden.set(false);
     this.lastToolbarScrollTop = 0;

@@ -79,6 +79,16 @@ describe('RelatedTrail', () => {
     expect(trail.depth()).toBe(0);
   });
 
+  it('records a double tap on a card once', () => {
+    setUp({ entry: 'A' });
+
+    trail.record();
+    trail.record();
+    routeTo({ entry: 'B' });
+
+    expect(trail.depth()).toBe(1);
+  });
+
   it('forgets the trail when the article closes to the list', () => {
     setUp({ entry: 'A' });
     trail.record();

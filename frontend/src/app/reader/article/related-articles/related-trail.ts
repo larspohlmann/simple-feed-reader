@@ -37,7 +37,10 @@ export class RelatedTrail {
   }
 
   record(): void {
-    this.stops.update((stops) => [...stops, this.current()]);
+    const current = this.current();
+    const last = this.stops().at(-1);
+    if (last === undefined || !sameStop(last, current))
+      this.stops.update((stops) => [...stops, current]);
     this.expected = 'jump';
   }
 

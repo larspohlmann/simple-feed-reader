@@ -189,6 +189,17 @@ export class ArticleGestures {
     this.leave();
   }
 
+  /** Back in place with no slide-out pending: a layer kept for the next article starts clean (#2919). */
+  settle(): void {
+    clearTimeout(this.leaveTimer);
+    this.leaveTimer = 0;
+    this.leavingState.set(false);
+    this.snapping.set(false);
+    this.dragX.set(0);
+    this.dragY.set(0);
+    this.pull.set(0);
+  }
+
   /** A single-finger touch on a full-screen article that is not already leaving. */
   private tracking(touchEvent: TouchEvent): boolean {
     return this.host.fullscreen() && !this.leaving() && touchEvent.touches.length === 1;

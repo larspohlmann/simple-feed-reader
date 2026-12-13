@@ -1,6 +1,6 @@
 import { HandednessService } from '../../../core/preferences/handedness.service';
 import { Component, inject, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import {
@@ -162,6 +162,23 @@ describe('ArticleLayerComponent', () => {
 
     expect(fixture.componentInstance.closes).toBe(1);
   });
+
+  it('settles a full-screen slide-out once the next article takes the layer (#2919)', fakeAsync(() => {
+    goFullscreen();
+    (element.querySelector('.bar .close') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    tick(220);
+    expect(fixture.componentInstance.closes).toBe(1);
+
+    fixture.componentInstance.page.set('entry:2');
+    fixture.detectChanges();
+
+    const gestures = fixture.debugElement
+      .query(By.directive(ArticleLayerComponent))
+      .injector.get(ArticleGestures);
+    expect(gestures.leaving()).toBe(false);
+    expect((element.querySelector('.frame') as HTMLElement).style.transform).toBe('none');
+  }));
 
   it('labels the back button with the label it is given', () => {
     expect(element.querySelector('.close')!.getAttribute('aria-label')).toBe('Back');
