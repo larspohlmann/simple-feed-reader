@@ -78,6 +78,39 @@ final class TrendingEntryAnalysisRepositoryTest extends DbTestCase
         self::assertSame(1, $this->countRows());
     }
 
+    public function testAnEntryDeletedInTheSecondBatchIsSkippedAndTheFirstBatchSaved(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $feed = $fixtures->feed('analysed');
+        $entries = [];
+        for ($index = 0; $index < 121; ++$index) {
+            $entries[] = $fixtures->entry($feed, 'Hafenstreik Meldung ' . $index, '2031-05-14 09:00:00');
+        }
+        $fixtures->flush();
+        $entryIds = TrendingFixtures::entryIds($entries);
+        $this->entityManager->getConnection()->executeStatement('DELETE FROM entry WHERE id = ?', [$entryIds[120]]);
+
+        $this->analyses()->saveAll(array_fill_keys(
+            $entryIds,
+            new StoredEntryAnalysisModel(str_repeat('a', 32), '{}', self::at('2031-05-14 12:00:00')),
+        ));
+
+        self::assertSame(\array_slice($entryIds, 0, 120), $this->savedEntryIds());
+    }
+
+    public function testSavingOnlyEntriesDeletedSinceSavesNothing(): void
+    {
+        $entryId = $this->buildEntry()->requireId();
+        $this->entityManager->getConnection()->executeStatement('DELETE FROM entry WHERE id = ?', [$entryId]);
+
+        $this->analyses()->saveAll([
+            $entryId => new StoredEntryAnalysisModel(str_repeat('a', 32), '{}', self::at('2031-05-14 12:00:00')),
+            $entryId + 999 => new StoredEntryAnalysisModel(str_repeat('c', 32), '{}', self::at('2031-05-14 12:00:00')),
+        ]);
+
+        self::assertSame(0, $this->countRows());
+    }
+
     public function testDeletingTheEntryDeletesItsAnalysis(): void
     {
         $entryId = $this->buildEntry()->requireId();
@@ -111,6 +144,17 @@ final class TrendingEntryAnalysisRepositoryTest extends DbTestCase
         self::assertCount(1, $rows);
 
         return $rows[0];
+    }
+
+    /** @return list<int> ascending */
+    private function savedEntryIds(): array
+    {
+        /** @var list<int|string> $entryIds */
+        $entryIds = $this->entityManager->getConnection()->fetchFirstColumn(
+            'SELECT entry_id FROM trending_entry_analysis ORDER BY entry_id',
+        );
+
+        return array_map(intval(...), $entryIds);
     }
 
     private function countRows(): int
