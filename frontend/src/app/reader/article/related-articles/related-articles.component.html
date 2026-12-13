@@ -1,0 +1,39 @@
+@if (related.shown()) {
+  <section class="related" id="related">
+    <h2 class="title">
+      <button
+        type="button"
+        class="related-toggle"
+        [attr.aria-expanded]="related.expanded()"
+        (click)="related.toggle()"
+      >
+        {{ 'reader.relatedArticles' | transloco }}
+        <span class="count">· {{ related.memberCount() }}</span>
+        <app-icon [name]="related.expanded() ? 'expand_less' : 'expand_more'" size="sm" />
+      </button>
+    </h2>
+    @if (related.expanded()) {
+      <div class="blocks">
+        @for (block of blocks(); track $index) {
+          <app-magazine-block [block]="block" />
+        }
+      </div>
+      @if (related.hasMore()) {
+        <div class="foot">
+          <button
+            class="load-more"
+            type="button"
+            [disabled]="related.loadingMore()"
+            (click)="related.loadMore()"
+          >
+            {{
+              related.loadingMore()
+                ? ('common.loading' | transloco)
+                : ('reader.loadMore' | transloco)
+            }}
+          </button>
+        </div>
+      }
+    }
+  </section>
+}

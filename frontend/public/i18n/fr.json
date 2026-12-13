@@ -1874,6 +1874,7 @@
     "searchPhraseShort": "E",
     "searchPhraseHint": "Des guillemets autour de la requête recherchent l'expression exacte — les mots ensemble et dans l'ordre. Supprimez-les pour chercher chaque mot n'importe où.",
     "loadMore": "Charger plus",
+    "relatedArticles": "Articles liés",
     "favorite": "Favori",
     "like": {
       "bluesky": "Aimer sur Bluesky",

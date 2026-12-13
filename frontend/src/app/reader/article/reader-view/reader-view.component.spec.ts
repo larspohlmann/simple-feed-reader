@@ -61,6 +61,9 @@ import {
   provideSocialAccounts,
 } from '../../../../testing/social-accounts-testing';
 import { ConnectivityService } from '../../../offline/connectivity.service';
+import { ReaderApi } from '../../reader-api';
+import { ArticlePageComponent } from '../article-page/article-page.component';
+import { RelatedArticlesPage } from '../related-articles/related-articles.models';
 
 const entryActions = {
   favorite: jest.fn(),
@@ -200,6 +203,7 @@ class OpenEntryHost {
 
 let loadMock: jest.Mock;
 let reloadMock: jest.Mock;
+let relatedArticlesMock: jest.Mock;
 let fakeBody: FakeEntryBodyService;
 
 function mount(testEntry: EntryDto) {
@@ -235,6 +239,9 @@ describe('ReaderViewComponent', () => {
     // asserting against the feed's own content. Reader-specific tests override.
     loadMock = jest.fn(() => of<ReaderContent>(aReaderFailure()));
     reloadMock = jest.fn(() => of<ReaderContent>(aReaderArticle()));
+    relatedArticlesMock = jest.fn(() =>
+      of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0 }),
+    );
     fakeBody = new FakeEntryBodyService();
     fakeBody.setDefault(1, DEFAULT_BODY);
     TestBed.configureTestingModule({
@@ -247,6 +254,7 @@ describe('ReaderViewComponent', () => {
         provideRouter([]),
         { provide: LinkReaderNavigation, useValue: { layer: jest.fn() } },
         { provide: ReaderContentService, useValue: { load: loadMock, reload: reloadMock } },
+        { provide: ReaderApi, useValue: { relatedArticles: relatedArticlesMock } },
         { provide: EntryBodyService, useValue: fakeBody },
         { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },
         {
@@ -2936,6 +2944,75 @@ describe('ReaderViewComponent', () => {
       const element = mount(entry()).nativeElement as HTMLElement;
 
       expect(element.querySelector('.body-error')).toBeNull();
+    });
+  });
+
+  describe('related story articles (#2919)', () => {
+    beforeEach(() => {
+      stubComments(signal<CommentsState>({ status: 'idle' }));
+      relatedArticlesMock.mockReturnValue(
+        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 3 }),
+      );
+    });
+
+    const section = (fixture: { nativeElement: HTMLElement }): HTMLElement | null =>
+      fixture.nativeElement.querySelector('article app-related-articles');
+
+    it('asks for the open entry’s related articles', () => {
+      mount(entry({ id: 7 }));
+
+      expect(relatedArticlesMock).toHaveBeenCalledWith({ kind: 'entry', id: 7 }, null);
+    });
+
+    it('asks again when another entry opens', () => {
+      const fixture = mount(entry({ id: 7 }));
+
+      fixture.componentRef.setInput('entry', entry({ id: 8 }));
+      fixture.detectChanges();
+
+      expect(relatedArticlesMock).toHaveBeenLastCalledWith({ kind: 'entry', id: 8 }, null);
+    });
+
+    it('sits after the categories and before the comments', () => {
+      const fixture = mount(entry({ categories: ['Tech'], comments: 'auto' }));
+      const categories = fixture.nativeElement.querySelector('.categories')!;
+      const related = section(fixture)!;
+      const comments = fixture.nativeElement.querySelector('app-entry-comments')!;
+
+      expect(related.querySelector('.related-toggle')).not.toBeNull();
+      expect(
+        categories.compareDocumentPosition(related) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        related.compareDocumentPosition(comments) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('expands the section and jumps to it from the meta line', () => {
+      const fixture = mount(entry());
+      const page = fixture.debugElement.query(By.directive(ArticlePageComponent))
+        .componentInstance as ArticlePageComponent;
+      const scrollToElement = jest
+        .spyOn(page, 'scrollToElement')
+        .mockImplementation(() => undefined);
+
+      fixture.nativeElement.querySelector('.meta a.related-link')!.click();
+      fixture.detectChanges();
+
+      expect(scrollToElement).toHaveBeenCalledWith(section(fixture));
+      expect(
+        section(fixture)!.querySelector('.related-toggle')!.getAttribute('aria-expanded'),
+      ).toBe('true');
+    });
+
+    it('shows neither section nor link without related articles', () => {
+      relatedArticlesMock.mockReturnValue(
+        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0 }),
+      );
+      const fixture = mount(entry());
+
+      expect(fixture.nativeElement.querySelector('.related-toggle')).toBeNull();
+      expect(fixture.nativeElement.querySelector('a.related-link')).toBeNull();
     });
   });
 });

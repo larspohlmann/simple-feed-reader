@@ -56,6 +56,9 @@ import { EntryArticlePage } from './entry-article-page';
 import { SummaryLinkComponent } from '../summary/summary-link.component';
 import { VoteValue } from '../../vote-pill/vote';
 import { Observable } from 'rxjs';
+import { RelatedArticles } from '../related-articles/related-articles';
+import { RelatedArticlesComponent } from '../related-articles/related-articles.component';
+import { RelatedArticlesLinkComponent } from '../related-articles/related-articles-link.component';
 
 const LEMMY_ACTIONS: PostActionsView = {
   isReposted: false,
@@ -89,6 +92,8 @@ const LEMMY_ACTIONS: PostActionsView = {
     SocialCountsRowComponent,
     EntryCornerFlagsComponent,
     EntryDiscussionLinkComponent,
+    RelatedArticlesComponent,
+    RelatedArticlesLinkComponent,
     ArticlePageComponent,
     ArticlePageSlotDirective,
   ],
@@ -97,6 +102,7 @@ const LEMMY_ACTIONS: PostActionsView = {
     { provide: SHARE_RECORDER, useClass: EntryShareRecorder },
     EntryArticlePage,
     HandedAutoplayRegion,
+    RelatedArticles,
     provideArticlePage({ source: EntryArticlePage, autoplayRegion: handedAutoplayRegion }),
   ],
   templateUrl: './reader-view.component.html',
@@ -116,6 +122,7 @@ export class ReaderViewComponent implements OnChanges {
   readonly back = output<void>();
 
   private readonly page = viewChild(ArticlePageComponent);
+  private readonly relatedSection = viewChild(RelatedArticlesComponent);
   private readonly commentsSection = viewChild(EntryCommentsComponent, {
     read: ElementRef<HTMLElement>,
   });
@@ -163,6 +170,7 @@ export class ReaderViewComponent implements OnChanges {
   private readonly entryPage = inject(EntryArticlePage);
   protected readonly audio = this.entryPage.audio;
   private readonly autoplay = inject(ListAutoplayCoordinator);
+  private readonly related = inject(RelatedArticles);
 
   readonly mode = this.readerMode.mode;
   private readonly openId = computed(() => this.entry().id);
@@ -172,6 +180,10 @@ export class ReaderViewComponent implements OnChanges {
     effect(() => {
       this.openId();
       untracked(() => this.autoplay.soundChanged(false));
+    });
+    effect(() => {
+      const id = this.openId();
+      untracked(() => this.related.show({ kind: 'entry', id }));
     });
   }
 
@@ -185,6 +197,10 @@ export class ReaderViewComponent implements OnChanges {
 
   protected scrollToComments(): void {
     this.page()?.scrollToElement(this.commentsSection()?.nativeElement);
+  }
+
+  protected scrollToRelated(): void {
+    this.page()?.scrollToElement(this.relatedSection()?.element.nativeElement);
   }
 
   protected reloadSocialCounts(): void {

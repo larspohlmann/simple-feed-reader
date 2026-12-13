@@ -1874,6 +1874,7 @@
     "searchPhraseShort": "F",
     "searchPhraseHint": "Las comillas dobles alrededor de la búsqueda encuentran la frase exacta: las palabras juntas y en orden. Quítalas para buscar cada palabra en cualquier parte.",
     "loadMore": "Cargar más",
+    "relatedArticles": "Artículos relacionados",
     "favorite": "Favorito",
     "like": {
       "bluesky": "Me gusta en Bluesky",

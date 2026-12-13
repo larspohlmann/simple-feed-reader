@@ -274,6 +274,13 @@ describe('ReaderShellComponent', () => {
       .forEach((request) => request.flush({ states: entries.map(pickEntryState) }));
   }
 
+  /** Answers the open article's related-story request with an empty page (#2919). */
+  function answerRelatedArticles(): void {
+    ctrl
+      .match((request) => request.url.endsWith('/story-related'))
+      .forEach((request) => request.flush({ entries: [], nextCursor: null, memberCount: 0 }));
+  }
+
   /** The followed stories load only while Trending is on (#2913). */
   function answerFollowedStories(expected: number): void {
     const followed = ctrl.match('https://api.test/api/trending/followed');
@@ -1209,6 +1216,7 @@ describe('ReaderShellComponent', () => {
     // The entry is still unread/unviewed (rollback), but the effect must NOT
     // re-fire a PATCH.
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
+    answerRelatedArticles();
     ctrl.verify();
   });
 
@@ -1236,6 +1244,7 @@ describe('ReaderShellComponent', () => {
     qp.next(convertToParamMap({ entry: '1' }));
     fixture.detectChanges();
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
+    answerRelatedArticles();
     ctrl.verify();
   });
 
@@ -1311,6 +1320,7 @@ describe('ReaderShellComponent', () => {
     );
     fixture.detectChanges();
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
+    answerRelatedArticles();
     ctrl.verify();
   });
 
@@ -1433,6 +1443,7 @@ describe('ReaderShellComponent', () => {
         qp.next(convertToParamMap({ entry: '1' }));
         fixture.detectChanges();
         expect(fixture.componentInstance.articleFullscreen()).toBe(layout !== 'pane');
+        answerRelatedArticles();
         ctrl.verify();
       },
     );
@@ -1577,6 +1588,7 @@ describe('ReaderShellComponent', () => {
       }),
       null,
     );
+    answerRelatedArticles();
     ctrl.verify();
   });
 

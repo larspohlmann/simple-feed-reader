@@ -4,7 +4,11 @@
   (back)="back.emit()"
 >
   <span pageByline>{{ source.nameplate() }}</span>
+  <app-related-articles-link pageMetaTail (jump)="scrollToRelated()" />
   @if (summary.linkShown()) {
     <div pageHead class="summary-row"><app-summary-link /></div>
   }
+  <ng-template appArticlePageSlot="footer">
+    <app-related-articles />
+  </ng-template>
 </app-article-page>

@@ -1,0 +1,27 @@
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { IconComponent } from '../../../shared/icon/icon.component';
+import { MagazineBlockComponent } from '../../list/magazine/magazine-block.component';
+import { planMagazine } from '../../list/magazine/magazine-planner';
+import { RelatedArticles } from './related-articles';
+
+/** The article footer's collapsed magazine of the other articles in the reader's stories. */
+@Component({
+  selector: 'app-related-articles',
+  imports: [TranslocoPipe, IconComponent, MagazineBlockComponent],
+  templateUrl: './related-articles.component.html',
+  styleUrl: './related-articles.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RelatedArticlesComponent {
+  readonly element: ElementRef<HTMLElement> = inject(ElementRef);
+
+  protected readonly related = inject(RelatedArticles);
+  protected readonly blocks = computed(() =>
+    planMagazine({
+      items: this.related.items(),
+      grouping: true,
+      complete: !this.related.hasMore(),
+    }),
+  );
+}

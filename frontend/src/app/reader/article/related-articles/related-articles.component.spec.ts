@@ -1,0 +1,96 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { neverRecoveringImageProxy } from '../../../../testing/image-proxy-testing';
+import { anEntry } from '../../../../testing/entry-testing';
+import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
+import { provideEntryActionsContext } from '../../../../testing/entry-actions-testing';
+import { provideSocialAccounts } from '../../../../testing/social-accounts-testing';
+import { FakeRelatedArticles } from '../../../../testing/related-articles-testing';
+import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
+import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
+import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
+import { planMagazine } from '../../list/magazine/magazine-planner';
+import { RelatedArticles } from './related-articles';
+import { RelatedArticlesComponent } from './related-articles.component';
+
+describe('RelatedArticlesComponent', () => {
+  let related: FakeRelatedArticles;
+
+  function mount() {
+    related = new FakeRelatedArticles();
+    TestBed.configureTestingModule({
+      imports: [RelatedArticlesComponent, provideTranslocoTesting()],
+      providers: [
+        provideSocialAccounts(),
+        provideAccountIdentity(),
+        ...provideEntryActionsContext(),
+        { provide: EntryActionHandler, useValue: { open: jest.fn() } },
+        { provide: ImageProxyService, useValue: neverRecoveringImageProxy() },
+        { provide: LinkReaderNavigation, useValue: { openAlone: jest.fn() } },
+        provideRouter([]),
+        { provide: RelatedArticles, useValue: related },
+      ],
+    });
+    return TestBed.createComponent(RelatedArticlesComponent);
+  }
+
+  function withArticles(fixture: ReturnType<typeof mount>, count = 3): HTMLElement {
+    related.items.set(
+      Array.from({ length: count }, (_, index) =>
+        anEntry({ id: index + 1, subscriptionId: index + 1, title: `Story ${index + 1}` }),
+      ),
+    );
+    related.memberCount.set(count);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('renders nothing without related articles', () => {
+    const fixture = mount();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.related-toggle')).toBeNull();
+  });
+
+  it('starts collapsed, naming the count', () => {
+    const element = withArticles(mount());
+
+    const toggle = element.querySelector('button.related-toggle')!;
+    expect(toggle.textContent).toContain('Related articles · 3');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(element.querySelector('app-magazine-block')).toBeNull();
+  });
+
+  it('expands into one magazine block per planned block', () => {
+    const fixture = mount();
+    const element = withArticles(fixture);
+
+    element.querySelector<HTMLButtonElement>('button.related-toggle')!.click();
+    fixture.detectChanges();
+
+    const planned = planMagazine({ items: related.items(), grouping: true, complete: true });
+    expect(element.querySelectorAll('app-magazine-block').length).toBe(planned.length);
+    expect(element.querySelector('.related-toggle')!.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('loads the next page from its foot while there is more', () => {
+    const fixture = mount();
+    related.hasMore.set(true);
+    related.expanded.set(true);
+    const element = withArticles(fixture);
+
+    const button = element.querySelector<HTMLButtonElement>('button.load-more')!;
+    expect(button.textContent).toContain('Load more');
+    button.click();
+
+    expect(related.loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no foot on the last page', () => {
+    const fixture = mount();
+    related.expanded.set(true);
+
+    expect(withArticles(fixture).querySelector('button.load-more')).toBeNull();
+  });
+});

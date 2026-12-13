@@ -2,7 +2,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { NO_EMBED_DETAILS } from '../../../../testing/embed-details-testing';
 import { installMockResizeObserver } from '../../../../testing/resize-observer-testing';
@@ -32,6 +32,8 @@ import {
 } from '../selection-share/article-selection.service';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
+import { ReaderApi } from '../../reader-api';
+import { RelatedArticlesPage } from '../related-articles/related-articles.models';
 
 const FIRST_LINK: SignedUrl = { url: 'https://news.test/story', token: A_READER_TOKEN };
 const SECOND_LINK: SignedUrl = { url: 'https://news.test/second', token: A_READER_TOKEN };
@@ -52,6 +54,7 @@ describe('LinkReaderComponent', () => {
   let replies: Subject<ReaderContent>;
   let loadTarget: jest.Mock;
   let reloadTarget: jest.Mock;
+  let relatedArticles: jest.Mock;
   let routeState: {
     linkTarget: WritableSignal<SignedUrl | null>;
     openLinkCard: WritableSignal<LinkCardDto | null>;
@@ -63,6 +66,9 @@ describe('LinkReaderComponent', () => {
     replies = new Subject<ReaderContent>();
     loadTarget = jest.fn(() => replies);
     reloadTarget = jest.fn(() => replies);
+    relatedArticles = jest.fn(() =>
+      of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0 }),
+    );
     routeState = { linkTarget: signal(null), openLinkCard: signal(null) };
     TestBed.configureTestingModule({
       imports: [LinkReaderComponent, provideTranslocoTesting()],
@@ -76,6 +82,7 @@ describe('LinkReaderComponent', () => {
           useValue: { load: loadTarget, reload: reloadTarget, findKeptSummary: () => null },
         },
         NO_EMBED_DETAILS,
+        { provide: ReaderApi, useValue: { relatedArticles } },
         ...provideArticlePageStubs(),
       ],
     });
@@ -432,6 +439,35 @@ describe('LinkReaderComponent', () => {
 
       expect(quoteOf(fixture)).toBeNull();
       elementOf(fixture).remove();
+    });
+  });
+
+  describe('related story articles (#2919)', () => {
+    beforeEach(() =>
+      relatedArticles.mockReturnValue(
+        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 2 }),
+      ),
+    );
+
+    it('asks for the open link’s related articles', () => {
+      mount(aLinkCard({ url: 'https://news.test/story' }));
+
+      expect(relatedArticles).toHaveBeenCalledWith(
+        { kind: 'link', url: 'https://news.test/story' },
+        null,
+      );
+    });
+
+    it('renders the section in the footer and links it from the meta line', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+
+      const element = elementOf(fixture);
+      const toggle = element.querySelector('article app-related-articles .related-toggle')!;
+      expect(toggle.textContent).toContain('Related articles · 2');
+      expect(element.querySelector('.meta a.related-link')!.textContent).toContain(
+        'Related articles (2)',
+      );
     });
   });
 });
