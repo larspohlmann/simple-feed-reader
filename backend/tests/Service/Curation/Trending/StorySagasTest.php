@@ -56,6 +56,19 @@ final class StorySagasTest extends TestCase
         self::assertSame([$threeOutlets, $twoOutlets], $this->joinSagas([$threeOutlets, $twoOutlets]));
     }
 
+    public function testASmallStoryAheadOfASagaLeavesTheSagaWhole(): void
+    {
+        $twoOutlets = $this->addStory(1, 'Ulmira Sevpot Kandor', self::MONDAY, [1, 2, 2]);
+        $first = $this->addStory(4, 'Zorbel Quintar Pemla', self::MONDAY);
+        $second = $this->addStory(7, 'Zorbel Quintar Pemla', self::FRIDAY);
+
+        $sagas = $this->joinSagas([$twoOutlets, $first, $second]);
+
+        self::assertCount(2, $sagas);
+        self::assertSame($twoOutlets, $sagas[0]);
+        self::assertSame([4, 5, 6, 7, 8, 9], $sagas[1]->entryIds());
+    }
+
     public function testAChainOfSimilarStoriesBecomesOneSaga(): void
     {
         $first = $this->addStory(1, 'Kalbo Paskel Gimbor', self::MONDAY);
