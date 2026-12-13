@@ -15,13 +15,6 @@ final readonly class DueTrendingBuildModel
     ) {
     }
 
-    /** Never-built pairs come before any built one. */
-    public function lastBuiltTimestamp(): int
-    {
-        return $this->lastBuilds->findBuiltAt($this->window)?->getTimestamp() ?? PHP_INT_MIN;
-    }
-
-    /** Never-built windows come before any built one. */
     public function lastUpdatedTimestamp(): int
     {
         return $this->lastBuilds->findUpdatedAt($this->window)?->getTimestamp() ?? PHP_INT_MIN;
