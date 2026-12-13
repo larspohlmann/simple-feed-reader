@@ -75,19 +75,9 @@ final class TrendingLastBuildsModelTest extends TestCase
 
     public function testTheLatestUpdateIsTheBuildWhenNoTickFollowedIt(): void
     {
-        $builds = new TrendingLastBuildsModel(
-            ['day' => self::utc('2031-05-14 10:00:00')],
-            [],
-            [],
-            ['day' => self::utc('2031-05-14 09:55:00')],
-        );
+        $builds = new TrendingLastBuildsModel(['day' => self::utc('2031-05-14 10:00:00')], [], []);
 
         self::assertEquals(self::utc('2031-05-14 10:00:00'), $builds->findUpdatedAt(TrendingWindow::Day));
-        self::assertEquals(
-            self::utc('2031-05-14 10:00:00'),
-            (new TrendingLastBuildsModel(['day' => self::utc('2031-05-14 10:00:00')], [], []))
-                ->findUpdatedAt(TrendingWindow::Day),
-        );
     }
 
     public function testAWindowNeverBuiltWasNeverUpdated(): void

@@ -38,7 +38,7 @@ final readonly class TrendingLastBuildsModel
             return null;
         }
 
-        return max($builtAt, $this->tickedAtByWindow[$window->value] ?? $builtAt);
+        return $this->tickedAtByWindow[$window->value] ?? $builtAt;
     }
 
     /** 0 while the window was never built. */
