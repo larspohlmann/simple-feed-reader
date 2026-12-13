@@ -84,8 +84,7 @@ import {
 } from '../../../testing/entry-testing';
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
-import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
-import { NO_TRENDING_UNOPENED } from '../trending/trending-window';
+import { provideTrendingUnopenedStub } from '../../../testing/trending-unopened-testing';
 
 describe('ReaderShellComponent', () => {
   let screen: {
@@ -240,7 +239,7 @@ describe('ReaderShellComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
+        provideTrendingUnopenedStub(),
         {
           provide: ActivatedRoute,
           useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -3441,7 +3440,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
-          { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
+          provideTrendingUnopenedStub(),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -3503,7 +3502,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
-          { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
+          provideTrendingUnopenedStub(),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -3632,7 +3631,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
-          { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
+          provideTrendingUnopenedStub(),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -5017,7 +5016,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
-          { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
+          provideTrendingUnopenedStub(),
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },

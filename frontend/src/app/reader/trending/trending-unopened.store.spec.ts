@@ -4,33 +4,32 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
-import { SubscriptionsStore } from '../state/subscriptions.store';
+import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { TrendingWindow } from './trending.models';
 import { TrendingUnopenedStore } from './trending-unopened.store';
 import { TrendingWindowService } from './trending-window.service';
 
 describe('TrendingUnopenedStore (#2913)', () => {
   const url = 'https://api.test/api/trending/unopened';
-  let countsAsked: WritableSignal<number>;
+  const toBadge = (each: { url: string }) => each.url === url;
   let window: WritableSignal<TrendingWindow>;
   let ctrl: HttpTestingController;
   let store: TrendingUnopenedStore;
 
   const answer = (window: TrendingWindow, unopened: number) => {
-    const request = ctrl.expectOne((each) => each.url === url);
+    const request = ctrl.expectOne(toBadge);
     expect(request.request.params.get('window')).toBe(window);
     request.flush({ window, unopened });
   };
 
   beforeEach(() => {
-    countsAsked = signal(0);
+    jest.useFakeTimers();
     window = signal<TrendingWindow>('day');
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
-        { provide: SubscriptionsStore, useValue: { countsAsked } },
         { provide: TrendingWindowService, useValue: { window } },
       ],
     });
@@ -39,30 +38,40 @@ describe('TrendingUnopenedStore (#2913)', () => {
     store = TestBed.inject(TrendingUnopenedStore);
   });
 
-  afterEach(() => ctrl.verify());
+  afterEach(() => {
+    ctrl.verify();
+    jest.useRealTimers();
+  });
 
-  it('asks nothing before the sidebar counts are first asked for', () => {
+  it('asks nothing until it is loaded', () => {
     TestBed.tick();
 
-    ctrl.expectNone((each) => each.url === url);
+    ctrl.expectNone(toBadge);
     expect(store.unopened()).toEqual({ window: 'day', unopened: 0 });
   });
 
-  it('asks again each time the sidebar counts are asked for', () => {
-    countsAsked.set(1);
-    TestBed.tick();
+  it("loads the unopened stories of the sidebar's window", () => {
+    store.load();
     answer('day', 3);
-    expect(store.unopened()).toEqual({ window: 'day', unopened: 3 });
 
-    countsAsked.set(2);
-    TestBed.tick();
+    expect(store.unopened()).toEqual({ window: 'day', unopened: 3 });
+  });
+
+  it('asks again on a poll tick only once its answer is stale', () => {
+    store.load();
+    answer('day', 3);
+
+    store.reloadIfStale();
+    ctrl.expectNone(toBadge);
+
+    jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
+    store.reloadIfStale();
     answer('day', 2);
     expect(store.unopened()).toEqual({ window: 'day', unopened: 2 });
   });
 
-  it('asks for the window the sidebar links to, and again when it changes (D40)', () => {
-    countsAsked.set(1);
-    TestBed.tick();
+  it('asks for the window the sidebar links to once it changes (D40)', () => {
+    store.load();
     answer('day', 3);
 
     window.set('week');
@@ -72,48 +81,43 @@ describe('TrendingUnopenedStore (#2913)', () => {
     expect(store.unopened()).toEqual({ window: 'week', unopened: 5 });
   });
 
-  it('keeps the last count when the Trending read fails, and asks again on the next round', () => {
-    countsAsked.set(1);
-    TestBed.tick();
+  it('keeps the last count when the read fails', () => {
+    store.load();
     answer('day', 3);
 
-    countsAsked.set(2);
-    TestBed.tick();
-    ctrl
-      .expectOne((each) => each.url === url)
-      .flush(null, { status: 500, statusText: 'Server Error' });
-    expect(store.unopened()).toEqual({ window: 'day', unopened: 3 });
+    store.load();
+    ctrl.expectOne(toBadge).flush(null, { status: 500, statusText: 'Server Error' });
 
-    countsAsked.set(3);
-    TestBed.tick();
-    answer('day', 1);
-    expect(store.unopened()).toEqual({ window: 'day', unopened: 1 });
+    expect(store.unopened()).toEqual({ window: 'day', unopened: 3 });
   });
 
   it('adopts only the answer to the latest request', () => {
-    countsAsked.set(1);
-    TestBed.tick();
-    const stale = ctrl.expectOne((each) => each.url === url);
-    window.set('week');
-    TestBed.tick();
+    store.load();
+    const stale = ctrl.expectOne(toBadge);
+    store.load();
 
     expect(stale.cancelled).toBe(true);
-    answer('week', 5);
-    expect(store.unopened()).toEqual({ window: 'week', unopened: 5 });
+    answer('day', 4);
+    expect(store.unopened()).toEqual({ window: 'day', unopened: 4 });
   });
 
   it('forgets the count at sign-out and drops the answer still on the wire', () => {
-    countsAsked.set(1);
-    TestBed.tick();
+    store.load();
     answer('day', 3);
-    countsAsked.set(2);
-    TestBed.tick();
-    const inFlight = ctrl.expectOne((each) => each.url === url);
+    store.load();
+    const inFlight = ctrl.expectOne(toBadge);
 
     TestBed.inject(TokenStore).clear();
     TestBed.tick();
 
     expect(inFlight.cancelled).toBe(true);
     expect(store.unopened()).toEqual({ window: 'day', unopened: 0 });
+  });
+
+  it('asks for no other window before its first answer', () => {
+    window.set('week');
+    TestBed.tick();
+
+    ctrl.expectNone(toBadge);
   });
 });

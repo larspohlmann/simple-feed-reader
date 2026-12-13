@@ -1,15 +1,15 @@
 import { inject, Injectable } from '@angular/core';
 import { ListContext } from '../state/list-context';
 import { isStory, leadOf } from '../state/list-item';
-import { SubscriptionsStore } from '../state/subscriptions.store';
 import { StoryRef } from './trending.models';
+import { TrendingUnopenedStore } from './trending-unopened.store';
 
 /** Hide on a Trending story (#2017): its card, when the list holds it, leaves in place (#2066) and comes back if
  *  the hide fails. */
 @Injectable()
 export class TrendingHideAction {
   private readonly list = inject(ListContext);
-  private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly trendingUnopened = inject(TrendingUnopenedStore);
 
   run(story: StoryRef): void {
     const card = this.list.entries.items().find((item) => isStory(item) && item.id === story.id);
@@ -18,7 +18,7 @@ export class TrendingHideAction {
       onStarted: () => {
         if (cardId !== null) this.list.markLeaving(cardId);
       },
-      onSaved: () => this.subscriptions.reloadCountsQuietly(),
+      onSaved: () => this.trendingUnopened.load(),
       onFailed: () => {
         if (cardId !== null) this.list.stayInList(cardId);
       },

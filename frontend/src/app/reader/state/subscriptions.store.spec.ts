@@ -1324,27 +1324,6 @@ describe('SubscriptionsStore counts-only reload', () => {
     expect(store.unseenNotifications()).toEqual([{ network: 'mastodon', unseenCount: 2 }]);
   });
 
-  it('counts each request for the sidebar counts, which the Trending badge follows (#2913)', () => {
-    settleAndAge([sub(1, 2)]);
-    expect(store.countsAsked()).toBe(1);
-
-    store.reloadCountsIfStale();
-
-    expect(store.countsAsked()).toBe(2);
-    ctrl.expectOne(countsUrl).flush(countsBody([{ id: 1, unreadCount: 2 }]));
-  });
-
-  it('counts no request a fresh tick skips (#2913)', () => {
-    settleAndAge([sub(1, 2)]);
-    store.reloadCountsIfStale();
-    ctrl.expectOne(countsUrl).flush(countsBody([{ id: 1, unreadCount: 2 }]));
-
-    store.reloadCountsIfStale();
-
-    ctrl.expectNone(countsUrl);
-    expect(store.countsAsked()).toBe(2);
-  });
-
   it('fetches the cheap counts endpoint, not the full list', () => {
     settleAndAge([sub(1, 2)]);
 

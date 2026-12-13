@@ -1,44 +1,41 @@
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
-import { EMPTY, Subject, catchError, switchMap } from 'rxjs';
-import { onIdentityChange } from '../../core/auth/session-identity';
-import { SubscriptionsStore } from '../state/subscriptions.store';
+import { Injectable, effect, inject, untracked } from '@angular/core';
+import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
+import { StaleGatedLoad } from '../state/stale-gated-load';
 import { TrendingApi } from './trending-api';
-import { TrendingUnopened, TrendingWindow } from './trending.models';
+import { TrendingUnopened } from './trending.models';
 import { NO_TRENDING_UNOPENED, sameTrendingUnopened } from './trending-window';
 import { TrendingWindowService } from './trending-window.service';
 
-/**
- * The sidebar's Trending badge: unopened stories in the window the sidebar links to (#2017). Its own request,
- * so a failing Trending read leaves the sidebar counts standing (#2913); it reloads whenever they do.
- */
+/** The sidebar's Trending badge: unopened stories in the window the sidebar links to (#2017, #2913). */
 @Injectable({ providedIn: 'root' })
 export class TrendingUnopenedStore {
   private readonly api = inject(TrendingApi);
   private readonly trendingWindow = inject(TrendingWindowService);
-  private readonly subscriptions = inject(SubscriptionsStore);
-  /** `null` drops the answer still on the wire, as a sign-out must. */
-  private readonly requests = new Subject<TrendingWindow | null>();
+  private readonly loads = new StaleGatedLoad();
+  private readonly answered = accountSignal(false);
 
-  readonly unopened = signal<TrendingUnopened>(NO_TRENDING_UNOPENED, {
+  readonly unopened = accountSignal<TrendingUnopened>(NO_TRENDING_UNOPENED, {
     equal: sameTrendingUnopened,
   });
 
   constructor() {
-    this.requests
-      .pipe(
-        switchMap((window) =>
-          window === null ? EMPTY : this.api.unopened(window).pipe(catchError(() => EMPTY)),
-        ),
-      )
-      .subscribe((unopened) => this.unopened.set(unopened));
-    onIdentityChange(() => {
-      this.requests.next(null);
-      this.unopened.set(NO_TRENDING_UNOPENED);
-    });
+    onIdentityChange(() => this.loads.forget());
+    // The badge counts another window than the sidebar now links to: ask for that one.
     effect(() => {
-      const window = this.trendingWindow.window();
-      if (this.subscriptions.countsAsked() === 0) return;
-      untracked(() => this.requests.next(window));
+      if (!this.answered()) return;
+      if (this.trendingWindow.window() === this.unopened().window) return;
+      untracked(() => this.load());
     });
+  }
+
+  load(): void {
+    this.loads.run(this.api.unopened(this.trendingWindow.window()), (unopened) => {
+      this.unopened.set(unopened);
+      this.answered.set(true);
+    });
+  }
+
+  reloadIfStale(): void {
+    if (this.loads.isStale()) this.load();
   }
 }

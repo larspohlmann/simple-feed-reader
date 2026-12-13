@@ -128,10 +128,6 @@ export class SubscriptionsStore {
 
   private readonly loads = new StaleGatedLoad();
 
-  private readonly asked = signal(0);
-  /** Counts each request for the sidebar counts, so a badge fetched apart can follow them (#2913). */
-  readonly countsAsked = this.asked.asReadonly();
-
   private readonly edits = new LocalEdits();
 
   constructor() {
@@ -142,12 +138,11 @@ export class SubscriptionsStore {
     this.loading.set(true);
     this.error.set(null);
     this.resolved.set(false);
-    this.asked.update((count) => count + 1);
     this.loads.run(
       this.api.subscriptions(),
       (response) => {
         this.applyCounts(response);
-        this.adoptServerOnlyCounts(response);
+        this.adoptNotificationCounts(response);
         this.adoptUnreadTotals(response);
         this.loading.set(false);
         this.resolved.set(true);
@@ -253,9 +248,8 @@ export class SubscriptionsStore {
     whenOvertaken: () => void,
   ): void {
     const missedEdits = this.edits.since();
-    this.asked.update((count) => count + 1);
     this.loads.run(fetch(), (response) => {
-      this.adoptServerOnlyCounts(response);
+      this.adoptNotificationCounts(response);
       // The server counted before the user's edit, so adopting those counts
       // would put its badge back up.
       const missed = missedEdits();
@@ -266,7 +260,7 @@ export class SubscriptionsStore {
   }
 
   /** Only the server moves the notification counts, so even an overtaken answer carries the latest. */
-  private adoptServerOnlyCounts(response: SidebarTotalsDto): void {
+  private adoptNotificationCounts(response: SidebarTotalsDto): void {
     this.storedNotificationCounts.set(notificationCountsFrom(response.notifications));
   }
 

@@ -15,6 +15,7 @@ import { parseProblem, problemText } from '../../core/problem';
 import { MutedTermKind } from './muted-term';
 import { EntriesStore } from '../../reader/state/entries.store';
 import { SubscriptionsStore } from '../../reader/state/subscriptions.store';
+import { TrendingUnopenedStore } from '../../reader/trending/trending-unopened.store';
 import { ButtonComponent } from '../../shared/button/button.component';
 import { ErrorBannerComponent } from '../../shared/error-banner/error-banner.component';
 import { FieldComponent } from '../../shared/field/field.component';
@@ -51,6 +52,7 @@ export class MutedTermsSectionComponent implements OnInit {
   private readonly api = inject(MutedTermsApi);
   private readonly entries = inject(EntriesStore);
   private readonly subscriptions = inject(SubscriptionsStore);
+  private readonly trendingUnopened = inject(TrendingUnopenedStore);
   private readonly i18n = inject(TranslocoService);
 
   protected readonly kindChoices = KIND_CHOICES;
@@ -189,6 +191,7 @@ export class MutedTermsSectionComponent implements OnInit {
   private reloadLists(): void {
     this.entries.reload();
     this.subscriptions.reloadCountsQuietly();
+    this.trendingUnopened.load();
   }
 
   private errorText(error: HttpErrorResponse): string {
