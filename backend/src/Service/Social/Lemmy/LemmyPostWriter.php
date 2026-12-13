@@ -105,7 +105,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
         if (1 !== preg_match('/^\d+$/', $commentId)) {
             throw new SocialPostRefusedException(self::UNREADABLE_DELETION);
         }
-        $this->lemmy->post($account, '/api/v3/comment/delete', ['comment_id' => (int) $commentId, 'deleted' => true]);
+        $this->lemmy->delete($account, '/api/v3/comment/delete', ['comment_id' => (int) $commentId, 'deleted' => true]);
 
         return PostDeletion::Deleted;
     }
@@ -115,7 +115,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
         $page = LemmyPostUrl::parse($address) ?? throw new SocialPostRefusedException(self::UNREADABLE_DELETION);
         $post = new LemmyPostModel('https://' . $page->host, $page->postId);
         $homePostId = $this->posts->resolveHomePostId($account, $post);
-        $this->lemmy->post($account, '/api/v3/post/delete', ['post_id' => $homePostId, 'deleted' => true]);
+        $this->lemmy->delete($account, '/api/v3/post/delete', ['post_id' => $homePostId, 'deleted' => true]);
 
         return PostDeletion::Deleted;
     }

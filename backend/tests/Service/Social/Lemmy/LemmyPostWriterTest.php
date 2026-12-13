@@ -181,6 +181,32 @@ final class LemmyPostWriterTest extends TestCase
         self::assertSame(PostDeletion::AlreadyGone, $this->writer($http)->delete($this->account(), 'comment:34'));
     }
 
+    public function testAPostAlreadyDeletedOnTheHomeInstanceIsAlreadyGone(): void
+    {
+        $http = new RoutedHttpClient([
+            self::POST_DELETE => new MockResponse(
+                '{"error":"couldnt_update_post"}',
+                ['http_code' => Response::HTTP_BAD_REQUEST],
+            ),
+        ]);
+
+        $deletion = $this->writer($http)->delete($this->account(), 'https://lemmy.example/post/12');
+
+        self::assertSame(PostDeletion::AlreadyGone, $deletion);
+    }
+
+    public function testACommentAlreadyDeletedIsAlreadyGone(): void
+    {
+        $http = new RoutedHttpClient([
+            self::COMMENT_DELETE => new MockResponse(
+                '{"error":"couldnt_update_comment"}',
+                ['http_code' => Response::HTTP_BAD_REQUEST],
+            ),
+        ]);
+
+        self::assertSame(PostDeletion::AlreadyGone, $this->writer($http)->delete($this->account(), 'comment:34'));
+    }
+
     #[DataProvider('unreadableDeletionIds')]
     public function testRefusesAnIdItCannotRead(string $postId): void
     {

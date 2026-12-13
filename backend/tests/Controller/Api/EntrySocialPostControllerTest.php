@@ -749,6 +749,26 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         self::assertNull($this->entityManager()->find(Entry::class, $entryId));
     }
 
+    public function testALemmyPostAlreadyDeletedThereIsRemovedHereAndSaysSo(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, [
+            self::LEMMY_DELETE_POST => new MockResponse(
+                '{"error":"couldnt_update_post"}',
+                ['http_code' => Response::HTTP_BAD_REQUEST],
+            ),
+        ]);
+        $user = $this->signIn($client, 'own-lemmy-gone@example.test');
+        $this->lemmyAccountOf($user, name: 'alice');
+        $entryId = $this->persistAuthoredLemmyPost($user, 'https://lemmy.example/u/alice');
+
+        $client->request('DELETE', sprintf('/api/entries/%d/post', $entryId));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['outcome' => 'alreadyGone'], $this->payload($client));
+        $this->entityManager()->clear();
+        self::assertNull($this->entityManager()->find(Entry::class, $entryId));
+    }
+
     public function testRefusesToDeleteSomeoneElsesLemmyPost(): void
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, []);
