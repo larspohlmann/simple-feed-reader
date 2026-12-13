@@ -63,7 +63,7 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
             ScenarioKind::Background,
             static fn () => self::assertGreaterThanOrEqual(3, $tick->tick($userId)->arrivedCount),
             new PlanPin('TrendingEntryRepository::chunkAfter', 'trending_entry_analysis', 'PRIMARY'),
-            new PlanPin('TrendingStoryPlacementRepository::unplaceOutside', 'trending_story_placement', 'PRIMARY'),
+            new PlanPin('TrendingStoryPlacementRepository::unplaceOutside', 'entry', 'PRIMARY'),
         );
     }
 
