@@ -40,17 +40,25 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
         );
     }
 
-    /** @return list<int> */
+    /**
+     * One branch per way a member carries the link: an OR across both joins starts from no url_hash index.
+     *
+     * @return list<int>
+     */
     public function findLinkStoryIds(int $userId, string $urlHash): array
     {
         return $this->findStoryIds(
-            'SELECT DISTINCT story.id FROM trending_story story'
-            . ' JOIN trending_story_entry member ON member.story_id = story.id'
-            . ' LEFT JOIN shared_link link ON link.id = member.shared_link_id'
-            . ' LEFT JOIN entry member_entry ON member_entry.id = member.entry_id'
-            . ' WHERE story.user_id = ? AND (link.url_hash = ? OR member_entry.url_hash = ?)',
-            [$userId, $urlHash, $urlHash],
-            [ParameterType::INTEGER, ParameterType::STRING, ParameterType::STRING],
+            'SELECT story.id FROM shared_link link'
+            . ' JOIN trending_story_entry member ON member.shared_link_id = link.id'
+            . ' JOIN trending_story story ON story.id = member.story_id'
+            . ' WHERE link.url_hash = ? AND story.user_id = ?'
+            . ' UNION'
+            . ' SELECT story.id FROM entry member_entry'
+            . ' JOIN trending_story_entry member ON member.entry_id = member_entry.id'
+            . ' JOIN trending_story story ON story.id = member.story_id'
+            . ' WHERE member_entry.url_hash = ? AND story.user_id = ?',
+            [$urlHash, $userId, $urlHash, $userId],
+            [ParameterType::STRING, ParameterType::INTEGER, ParameterType::STRING, ParameterType::INTEGER],
         );
     }
 
