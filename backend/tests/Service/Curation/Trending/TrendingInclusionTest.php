@@ -22,7 +22,7 @@ use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\StoryArticleModel;
 use App\Service\Curation\Trending\Model\TrendingStoryCardModel;
-use App\Service\Curation\Trending\Model\WindowEntryModel;
+use App\Service\Curation\Trending\Model\WindowRowModel;
 use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Library\EntryList\EntryListRowEnricher;
@@ -198,7 +198,7 @@ final class TrendingInclusionTest extends DbTestCase
     private function windowEntryIds(): array
     {
         return array_map(
-            static fn (WindowEntryModel $entry): int => $entry->id,
+            static fn (WindowRowModel $row): int => $row->entry->id,
             iterator_to_array(
                 (new TrendingEntryRepository($this->entityManager))->windowEntries(
                     $this->reader->requireId(),

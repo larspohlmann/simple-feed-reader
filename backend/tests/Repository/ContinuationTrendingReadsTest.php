@@ -23,7 +23,7 @@ use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryHeadlineModel;
-use App\Service\Curation\Trending\Model\WindowEntryModel;
+use App\Service\Curation\Trending\Model\WindowRowModel;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
@@ -169,7 +169,7 @@ final class ContinuationTrendingReadsTest extends DbTestCase
 
         self::assertSame(
             $this->sortedIds([$this->alpha, $this->beta, $this->gammaRoot]),
-            array_map(static fn (WindowEntryModel $row): int => $row->id, $rows),
+            array_map(static fn (WindowRowModel $row): int => $row->entry->id, $rows),
         );
         $activeSince = new \DateTimeImmutable('2031-05-14 09:15:00');
         self::assertSame(0, $trendingEntries->activeFeedCount($this->reader->requireId(), $activeSince));

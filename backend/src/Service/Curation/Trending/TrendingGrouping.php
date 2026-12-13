@@ -43,7 +43,8 @@ final readonly class TrendingGrouping
         );
         $sharedArticles = new SharedArticles($this->cardLanguage);
         $analyser = new HeadlineAnalyser($this->equivalents, $now);
-        foreach ($this->windowEntries->windowEntries($userId, $since) as $entry) {
+        foreach ($this->windowEntries->windowEntries($userId, $since) as $windowRow) {
+            $entry = $windowRow->entry;
             $analysis = $analyser->analyse($entry, $sharedArticles->buildArticle($entry));
             $run->add($entry, $entry->links->urlHashes(), $analysis);
         }

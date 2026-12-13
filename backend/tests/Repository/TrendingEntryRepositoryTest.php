@@ -19,6 +19,7 @@ use App\Service\Content\LinkCard\SharedLinkWriter;
 use App\Service\Curation\Trending\Model\MemberHeadlineModel;
 use App\Service\Curation\Trending\Model\WindowEntryModel;
 use App\Service\Curation\Trending\Model\WindowLinkCardModel;
+use App\Service\Curation\Trending\Model\WindowRowModel;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostEntries;
@@ -41,13 +42,7 @@ final class TrendingEntryRepositoryTest extends DbTestCase
         $this->entityManager->persist(new LinkCard($second, 0, $this->link('https://shared.example.com/a')));
         $this->entityManager->flush();
 
-        $rows = iterator_to_array(
-            (new TrendingEntryRepository($this->entityManager))->windowEntries(
-                $this->ownerId(),
-                new \DateTimeImmutable('2031-05-13 12:00:00', new \DateTimeZone('UTC')),
-            ),
-            false,
-        );
+        $rows = $this->readWindowEntries();
 
         self::assertSame(
             [$first->requireId(), $second->requireId()],
@@ -158,7 +153,7 @@ final class TrendingEntryRepositoryTest extends DbTestCase
                 new \DateTimeImmutable('2031-05-13 12:00:00', new \DateTimeZone('UTC')),
             );
         foreach ($rows as $row) {
-            $streamedIds[] = $row->id;
+            $streamedIds[] = $row->entry->id;
             if (\count($streamedIds) > 3_000) {
                 break;
             }
@@ -175,13 +170,7 @@ final class TrendingEntryRepositoryTest extends DbTestCase
         $fixtures->entry($feed, 'Élections', '2031-05-14 09:00:00');
         $fixtures->flush();
 
-        $rows = iterator_to_array(
-            (new TrendingEntryRepository($this->entityManager))->windowEntries(
-                $this->ownerId(),
-                new \DateTimeImmutable('2031-05-13 12:00:00', new \DateTimeZone('UTC')),
-            ),
-            false,
-        );
+        $rows = $this->readWindowEntries();
 
         self::assertSame(FeedLanguage::French, $rows[0]->language);
     }
@@ -235,13 +224,7 @@ final class TrendingEntryRepositoryTest extends DbTestCase
         $fixtures->entry($feed, 'Inherited', '2031-05-14 10:00:00');
         $fixtures->flush();
 
-        $rows = iterator_to_array(
-            (new TrendingEntryRepository($this->entityManager))->windowEntries(
-                $this->ownerId(),
-                new \DateTimeImmutable('2031-05-13 12:00:00', new \DateTimeZone('UTC')),
-            ),
-            false,
-        );
+        $rows = $this->readWindowEntries();
 
         self::assertSame(
             [FeedLanguage::German, FeedLanguage::French],
@@ -275,13 +258,7 @@ final class TrendingEntryRepositoryTest extends DbTestCase
         $this->entityManager->persist(new LinkCard($post, 1, $storm));
         $this->entityManager->flush();
 
-        $rows = iterator_to_array(
-            (new TrendingEntryRepository($this->entityManager))->windowEntries(
-                $this->ownerId(),
-                new \DateTimeImmutable('2031-05-13 12:00:00', new \DateTimeZone('UTC')),
-            ),
-            false,
-        );
+        $rows = $this->readWindowEntries();
 
         self::assertSame('https://outlet.example/storm', $rows[0]->links->articleUrl);
         self::assertNull($rows[1]->links->articleUrl);
@@ -348,13 +325,7 @@ final class TrendingEntryRepositoryTest extends DbTestCase
 
     private function onlyCard(): WindowLinkCardModel
     {
-        $rows = iterator_to_array(
-            (new TrendingEntryRepository($this->entityManager))->windowEntries(
-                $this->ownerId(),
-                new \DateTimeImmutable('2031-05-13 12:00:00', new \DateTimeZone('UTC')),
-            ),
-            false,
-        );
+        $rows = $this->readWindowEntries();
         self::assertCount(1, $rows);
         self::assertNotNull($rows[0]->links->card);
 
@@ -406,6 +377,27 @@ final class TrendingEntryRepositoryTest extends DbTestCase
         self::assertFalse($repository->hasEntriesCreatedAfter($this->ownerId(), $created));
     }
 
+    public function testAWindowEntryCarriesItsCreationTime(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $fixtures->entry($fixtures->feed('created'), 'Created', '2031-05-14 09:00:00');
+        $fixtures->flush();
+
+        $createdAt = $this->readWindowRows()[0]->createdAt;
+
+        self::assertSame('2031-05-14 09:00:00', $createdAt->format('Y-m-d H:i:s'));
+        self::assertSame('UTC', $createdAt->getTimezone()->getName());
+    }
+
+    public function testAWindowEntryWithoutAnAnalysisCarriesNone(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $fixtures->entry($fixtures->feed('unanalysed'), 'Unanalysed', '2031-05-14 09:00:00');
+        $fixtures->flush();
+
+        self::assertNull($this->readWindowRows()[0]->storedAnalysis);
+    }
+
     private function ownerId(): int
     {
         return (new TrendingFixtures($this->entityManager))->owner()->requireId();
@@ -419,6 +411,12 @@ final class TrendingEntryRepositoryTest extends DbTestCase
 
     /** @return list<WindowEntryModel> */
     private function readWindowEntries(): array
+    {
+        return array_map(static fn (WindowRowModel $row): WindowEntryModel => $row->entry, $this->readWindowRows());
+    }
+
+    /** @return list<WindowRowModel> */
+    private function readWindowRows(): array
     {
         return iterator_to_array(
             (new TrendingEntryRepository($this->entityManager))->windowEntries(
