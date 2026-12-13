@@ -38,22 +38,14 @@ final class TrendingRun
         $this->timeline = new EntryTimeline($window->maxLinkGapSeconds());
     }
 
-    /** A window row arrives when it was created or analysed, whichever is later. */
     public function addRow(WindowRowModel $row, EntryAnalysisModel $analysis): void
     {
-        $this->index($row->entry, $row->entry->links->urlHashes(), $analysis);
+        $this->index($row->entry, $analysis);
         $this->timeline->add(
             $row->entry->id,
             $row->entry->effectiveDate,
             max($row->createdAt, $analysis->analysedAt),
         );
-    }
-
-    /** @param list<string> $urlHashes the entry's own and its shared article's, distinct */
-    public function add(WindowEntryModel $entry, array $urlHashes, EntryAnalysisModel $analysis): void
-    {
-        $this->index($entry, $urlHashes, $analysis);
-        $this->timeline->add($entry->id, $entry->effectiveDate, $analysis->analysedAt);
     }
 
     /** @return list<int> */
@@ -100,11 +92,10 @@ final class TrendingRun
         ));
     }
 
-    /** @param list<string> $urlHashes */
-    private function index(WindowEntryModel $entry, array $urlHashes, EntryAnalysisModel $analysis): void
+    private function index(WindowEntryModel $entry, EntryAnalysisModel $analysis): void
     {
         $this->feedOfEntry[$entry->id] = $entry->feedId;
-        foreach ($urlHashes as $urlHash) {
+        foreach ($entry->links->urlHashes() as $urlHash) {
             $this->indexEntry('url', $urlHash, $entry->id);
         }
         $this->indexEntry('item', $entry->canonicalItemId, $entry->id);

@@ -16,11 +16,11 @@ final class SharedUrlLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'Original article', '2031-05-14 08:00:00');
-        $run->add($entry, ['hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a');
         $entry = TrendingRuns::entry(2, 20, 'Reposted', '2031-05-14 09:00:00');
-        $run->add($entry, ['hash-b', 'hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-b', 'hash-a');
         $entry = TrendingRuns::entry(3, 30, 'Unrelated', '2031-05-14 09:30:00');
-        $run->add($entry, ['hash-c'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-c');
 
         $links = (new SharedUrlLinks())->links($run);
 
@@ -33,11 +33,11 @@ final class SharedUrlLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'One', '2031-05-14 08:00:00');
-        $run->add($entry, ['hash-a', 'hash-b'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a', 'hash-b');
         $entry = TrendingRuns::entry(2, 20, 'Two', '2031-05-14 08:10:00');
-        $run->add($entry, ['hash-a', 'hash-b'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a', 'hash-b');
         $entry = TrendingRuns::entry(3, 30, 'Three', '2031-05-14 08:20:00');
-        $run->add($entry, ['hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a');
 
         $keys = array_map(
             static fn (StoryLinkModel $link): string => $link->pairKey(),
@@ -52,11 +52,11 @@ final class SharedUrlLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'One', '2031-05-14 08:00:00');
-        $run->add($entry, ['hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a');
         $entry = TrendingRuns::entry(2, 20, 'Two', '2031-05-14 08:10:00');
-        $run->add($entry, ['hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a');
         $entry = TrendingRuns::entry(3, 30, 'Three', '2031-05-14 08:20:00');
-        $run->add($entry, ['hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a');
 
         $keys = array_map(
             static fn (StoryLinkModel $link): string => $link->pairKey(),
@@ -71,9 +71,9 @@ final class SharedUrlLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'One', '2031-05-14 08:00:00');
-        $run->add($entry, ['hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a');
         $entry = TrendingRuns::entry(2, 10, 'Two', '2031-05-14 08:10:00');
-        $run->add($entry, ['hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a');
 
         self::assertSame([], (new SharedUrlLinks())->links($run));
     }
@@ -82,9 +82,9 @@ final class SharedUrlLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'One', '2031-05-13 00:00:00');
-        $run->add($entry, ['hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a');
         $entry = TrendingRuns::entry(2, 20, 'Two', '2031-05-14 12:00:01');
-        $run->add($entry, ['hash-a'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'hash-a');
 
         self::assertSame([], (new SharedUrlLinks())->links($run));
     }

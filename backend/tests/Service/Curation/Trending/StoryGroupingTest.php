@@ -156,7 +156,7 @@ final class StoryGroupingTest extends TestCase
         for ($entryId = 1; $entryId <= $entryCount; $entryId++) {
             $publishedAt = \sprintf('2031-05-14 %02d:00:00', $hourOf($entryId));
             $entry = TrendingRuns::entry($entryId, $entryId, \sprintf('Zl%03d', $entryId), $publishedAt);
-            $run->add($entry, [], TrendingRuns::analyse($entry));
+            TrendingRuns::addEntry($run, $entry);
         }
 
         return $run;

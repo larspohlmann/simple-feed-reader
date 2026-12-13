@@ -64,7 +64,7 @@ final class TrendingRunTest extends TestCase
             $moment,
             new EntryLinksModel('article-hash', 'https://outlet.example/hafenstreik', null),
         );
-        $run->add($entry, ['article-hash'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'article-hash');
         $entry = new WindowEntryModel(
             2,
             20,
@@ -75,7 +75,7 @@ final class TrendingRunTest extends TestCase
             $moment,
             new EntryLinksModel('post-hash', null, null),
         );
-        $run->add($entry, ['post-hash'], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry, 'post-hash');
 
         $article = $run->readMember(1);
         $post = $run->readMember(2);
@@ -103,7 +103,7 @@ final class TrendingRunTest extends TestCase
                 new EntryLinksModel(null, null, null),
                 $canonicalItemId,
             );
-            $run->add($entry, [], TrendingRuns::analyse($entry));
+            TrendingRuns::addEntry($run, $entry);
         }
 
         self::assertSame([[1, 2]], $run->collectEntriesSharingAKey());
@@ -125,7 +125,7 @@ final class TrendingRunTest extends TestCase
                 $canonicalItemId,
                 'cross-post-hash',
             );
-            $run->add($entry, [], TrendingRuns::analyse($entry));
+            TrendingRuns::addEntry($run, $entry);
         }
 
         self::assertContains([1, 2], $run->collectEntriesSharingAKey());
@@ -157,8 +157,8 @@ final class TrendingRunTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'Storm Hamburg harbour', '2031-05-14 09:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
-        $run->add($later, [], TrendingRuns::analyse($later));
+        TrendingRuns::addEntry($run, $entry);
+        TrendingRuns::addEntry($run, $later);
 
         return $run->headlines->sharedWeightsWithEarlier($later->id)[1];
     }

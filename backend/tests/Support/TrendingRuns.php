@@ -10,6 +10,8 @@ use App\Service\Curation\Trending\Model\EntryAnalysisModel;
 use App\Service\Curation\Trending\Model\EntryLinksModel;
 use App\Service\Curation\Trending\Model\SharedArticleModel;
 use App\Service\Curation\Trending\Model\WindowEntryModel;
+use App\Service\Curation\Trending\Model\WindowLinkCardModel;
+use App\Service\Curation\Trending\Model\WindowRowModel;
 use App\Service\Curation\Trending\Pass\HeadlineAnalyser;
 use App\Service\Curation\Trending\Pass\HeadlineWindow;
 use App\Service\Curation\Trending\Pass\TrendingRun;
@@ -41,10 +43,22 @@ final class TrendingRuns
         $run = self::of($window);
         foreach ($headlines as $index => $headline) {
             $entry = self::entry($index + 1, $index + 1, $headline, $effectiveDate);
-            $run->add($entry, [], self::analyse($entry));
+            self::addEntry($run, $entry);
         }
 
         return $run;
+    }
+
+    /** Adds the entry as the window reads it, its own link and its card carrying the URL hashes, in that order. */
+    public static function addEntry(
+        TrendingRun $run,
+        WindowEntryModel $entry,
+        ?string $ownHash = null,
+        ?string $cardHash = null,
+    ): void {
+        $analysedAt = new \DateTimeImmutable(self::ANALYSED_AT, new \DateTimeZone('UTC'));
+        $analysis = self::analyse($entry);
+        $run->addRow(new WindowRowModel(self::carrying($entry, $ownHash, $cardHash), $analysedAt, null), $analysis);
     }
 
     public static function analyse(WindowEntryModel $entry, ?SharedArticleModel $article = null): EntryAnalysisModel
@@ -81,6 +95,29 @@ final class TrendingRuns
             null,
             new \DateTimeImmutable($effectiveDate, new \DateTimeZone('UTC')),
             new EntryLinksModel(null, null, null),
+        );
+    }
+
+    private static function carrying(WindowEntryModel $entry, ?string $ownHash, ?string $cardHash): WindowEntryModel
+    {
+        if ($ownHash === null) {
+            return $entry;
+        }
+        $card = $cardHash === null
+            ? $entry->links->card
+            : new WindowLinkCardModel(crc32($cardHash), $cardHash, 'https://card.test/' . $cardHash, '', null, '', null);
+
+        return new WindowEntryModel(
+            $entry->id,
+            $entry->feedId,
+            $entry->language,
+            $entry->title,
+            $entry->titleDerived,
+            $entry->summary,
+            $entry->effectiveDate,
+            new EntryLinksModel($ownHash, $entry->links->articleUrl, $card),
+            $entry->canonicalItemId,
+            $entry->crossPostHash,
         );
     }
 

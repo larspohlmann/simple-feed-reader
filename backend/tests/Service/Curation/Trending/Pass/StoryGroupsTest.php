@@ -70,7 +70,7 @@ final class StoryGroupsTest extends TestCase
                 'Headline number ' . $entryId,
                 \sprintf('2031-05-14 %02d:00:00', $entryId),
             );
-            $run->add($entry, [], TrendingRuns::analyse($entry));
+            TrendingRuns::addEntry($run, $entry);
         }
 
         return $run;

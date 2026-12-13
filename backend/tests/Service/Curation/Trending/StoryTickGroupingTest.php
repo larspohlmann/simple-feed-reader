@@ -216,7 +216,7 @@ final class StoryTickGroupingTest extends TestCase
         $run = TrendingRuns::of(TrendingWindow::Day);
         foreach ([1 => self::VOLCANO, 2 => self::VOLCANO_TODAY] as $entryId => $headline) {
             $entry = TrendingRuns::entry($entryId, 1, $headline, '2031-05-07 08:00:00');
-            $run->add($entry, [], TrendingRuns::analyse($entry));
+            TrendingRuns::addEntry($run, $entry);
         }
         $sameFeedLinks = self::createStub(StoryLinkSourceInterface::class);
         $sameFeedLinks->method('linksTouching')->willReturn([new StoryLinkModel(1, 2, 1.0)]);

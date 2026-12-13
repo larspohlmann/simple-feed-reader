@@ -72,9 +72,9 @@ final class HeadlineLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'Vulkan Island', '2031-05-14 08:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
         $entry = TrendingRuns::entry(2, 20, 'Island Vulkan', '2031-05-14 09:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
 
         self::assertSame([], (new HeadlineLinks())->links($run));
     }
@@ -88,14 +88,14 @@ final class HeadlineLinksTest extends TestCase
             'Vulkan Ausbruch Island Reykjavik Flughafen Asche Lava Notstand Evakuierung Flugverbot',
             '2031-05-14 08:00:00',
         );
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
         $entry = TrendingRuns::entry(
             2,
             20,
             'Vulkan Ausbruch Island Reise Hotel Strand Sonne Meer Urlaub Wetter Wandern',
             '2031-05-14 09:00:00',
         );
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
 
         self::assertSame([], (new HeadlineLinks())->links($run));
     }
@@ -104,9 +104,9 @@ final class HeadlineLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::germanEntry(1, 10, 'Huang: Spionageverdacht im Senat', '2031-05-14 08:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
         $entry = TrendingRuns::germanEntry(2, 20, 'Huang: Spionage-Verdacht', '2031-05-14 09:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
 
         self::assertSame(['1:2'], array_map(
             static fn (StoryLinkModel $link): string => $link->pairKey(),
@@ -139,9 +139,9 @@ final class HeadlineLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'Vulkan Island', '2031-05-14 08:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
         $entry = TrendingRuns::entry(2, 20, 'Island Vulkan', '2031-05-14 09:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
 
         self::assertSame(['shared weight 12.4 < 14'], self::rulesOf((new HeadlineLinks())->nearMisses($run)));
     }
@@ -162,21 +162,21 @@ final class HeadlineLinksTest extends TestCase
             'Vulkan Ausbruch Island Reykjavik Flughafen Asche Lava Notstand Evakuierung Flugverbot',
             '2031-05-14 08:00:00',
         );
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
         $entry = TrendingRuns::entry(
             2,
             20,
             'Vulkan Ausbruch Island Reise Hotel Strand Sonne Meer Urlaub Wetter Wandern',
             '2031-05-14 09:00:00',
         );
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
         $entry = TrendingRuns::entry(
             3,
             10,
             'Reykjavik Flughafen Asche Lava Notstand Evakuierung',
             '2031-05-14 09:30:00',
         );
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
 
         self::assertSame(
             ['share of the lighter entry 0.298 < 0.3'],
@@ -189,9 +189,9 @@ final class HeadlineLinksTest extends TestCase
         $links = new HeadlineLinks();
         $twoRules = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'Vulkan Island', '2031-05-12 00:00:00');
-        $twoRules->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($twoRules, $entry);
         $entry = TrendingRuns::entry(2, 20, 'Island Vulkan', '2031-05-14 00:00:00');
-        $twoRules->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($twoRules, $entry);
 
         self::assertSame([], $links->nearMisses($twoRules));
         self::assertSame([], $links->nearMisses(self::dayPair(10, 20, '2031-05-14 08:00:00')));
@@ -201,9 +201,9 @@ final class HeadlineLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, 10, 'Vulkan Island', '2031-05-14 08:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
         $entry = TrendingRuns::entry(2, 10, 'Island Vulkan', '2031-05-14 09:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
 
         self::assertSame([], (new HeadlineLinks())->nearMisses($run));
     }
@@ -222,9 +222,9 @@ final class HeadlineLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $entry = TrendingRuns::entry(1, $firstFeedId, TrendingRuns::VOLCANO_HEADLINE, '2031-05-13 00:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
         $entry = TrendingRuns::entry(2, $secondFeedId, TrendingRuns::VOLCANO_REPLY_HEADLINE, $secondDate);
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
 
         return $run;
     }
@@ -233,9 +233,9 @@ final class HeadlineLinksTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Week);
         $entry = TrendingRuns::entry(1, 10, TrendingRuns::VOLCANO_HEADLINE, '2031-05-12 00:00:00');
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
         $entry = TrendingRuns::entry(2, 20, TrendingRuns::VOLCANO_REPLY_HEADLINE, $secondDate);
-        $run->add($entry, [], TrendingRuns::analyse($entry));
+        TrendingRuns::addEntry($run, $entry);
 
         return $run;
     }
