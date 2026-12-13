@@ -26,12 +26,7 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
 {
     public function testReshapesAndPrunesOutsideTheWeek(): void
     {
-        $policy = new WeekStoryBuildPolicy(
-            new StoryMatching(),
-            new TrendingStoryHistoryRepository($this->entityManager),
-            TrendingWiring::fallbackTitles($this->entityManager),
-            new StorySagas(),
-        );
+        $policy = $this->policy();
         $group = new TrendingStoryModel(
             [new StoryMemberModel(1, 101, null), new StoryMemberModel(2, 101, null)],
             new \DateTimeImmutable('2031-05-14 08:00:00', new \DateTimeZone('UTC')),
@@ -70,12 +65,7 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
         ]));
         $grouping = TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
         $run = $grouping->collect($fixtures->owner()->requireId(), TrendingWindow::Week);
-        $policy = new WeekStoryBuildPolicy(
-            new StoryMatching(),
-            new TrendingStoryHistoryRepository($this->entityManager),
-            TrendingWiring::fallbackTitles($this->entityManager),
-            new StorySagas(),
-        );
+        $policy = $this->policy();
 
         $match = $policy->match($run, $grouping->stories($run), [new StoredStoryModel(7, $ids, $ids[0], true)]);
 
