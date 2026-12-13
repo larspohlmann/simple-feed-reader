@@ -15,7 +15,7 @@ final class TrendingEntryAnalysis
 {
     #[ORM\Id]
     #[ORM\OneToOne(targetEntity: Entry::class)]
-    #[ORM\JoinColumn(name: 'entry_id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(name: 'entry_id', onDelete: 'CASCADE')]
     private Entry $entry;
 
     #[ORM\Column(name: 'input_hash', length: 32)]
