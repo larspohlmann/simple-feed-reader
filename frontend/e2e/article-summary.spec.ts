@@ -95,6 +95,12 @@ test('the action row link writes a summary that streams into the card', async ({
   await expect(summary.locator('.text')).toHaveText(WRITTEN.text);
   await expect(summary.getByRole('button', { name: 'Regenerate' })).toBeVisible();
   await expect(link).toHaveCount(0);
+
+  const announcer = page.locator('.cdk-live-announcer-element');
+  await expect(announcer).toHaveText(WRITTEN.text);
+  const box = await announcer.boundingBox();
+  expect(box?.width).toBeLessThanOrEqual(1);
+  expect(box?.height).toBeLessThanOrEqual(1);
 });
 
 test('a saved summary opens collapsed and expands without a request', async ({ page }) => {
