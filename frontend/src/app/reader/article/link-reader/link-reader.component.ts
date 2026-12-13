@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ArticlePageComponent } from '../article-page/article-page.component';
+import { ArticlePageComponent, ArticleReturn } from '../article-page/article-page.component';
 import { noAutoplayRegion, provideArticlePage } from '../article-page/provide-article-page';
 import { LinkArticleSource } from './link-article-source.service';
 import { ArticleSummaryActions } from '../summary/article-summary-actions';
@@ -21,9 +21,6 @@ import { RelatedArticles } from '../related-articles/related-articles';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { RelatedArticlesComponent } from '../related-articles/related-articles.component';
 import { RelatedArticlesLinkComponent } from '../related-articles/related-articles-link.component';
-
-/** Where the back button returns: the article the card sits in, or the list. */
-export type LinkReaderReturn = 'article' | 'list';
 
 /** A link card's page in the reader, with only the chrome a page that is no entry has. */
 @Component({
@@ -45,7 +42,7 @@ export type LinkReaderReturn = 'article' | 'list';
 })
 export class LinkReaderComponent {
   readonly fullscreen = input(false);
-  readonly returnsTo = input.required<LinkReaderReturn>();
+  readonly returnsTo = input.required<ArticleReturn>();
 
   readonly back = output<void>();
 

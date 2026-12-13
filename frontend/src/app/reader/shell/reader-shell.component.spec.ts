@@ -1308,6 +1308,18 @@ describe('ReaderShellComponent', () => {
       expect(TestBed.inject(SidebarVisibilityService).hidden()).toBe(false);
       expect(trailOf(fixture).depth()).toBe(1);
     });
+
+    it('names the article back returns to while a chain is open', () => {
+      const fixture = openViewedArticle();
+      const reader = () =>
+        fixture.debugElement.query(By.directive(ReaderViewComponent)).componentInstance;
+      expect(reader().returnsTo()).toBe('list');
+
+      trailOf(fixture).record();
+      fixture.detectChanges();
+
+      expect(reader().returnsTo()).toBe('article');
+    });
   });
 
   it('lowers the For You badge when a single read happens on another list (#1700)', () => {

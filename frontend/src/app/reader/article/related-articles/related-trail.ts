@@ -1,6 +1,7 @@
 import { Injectable, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { ArticleReturn } from '../article-page/article-page.component';
 
 /** An open article as its raw query params name it; `link` is the link reader over it. */
 interface TrailStop {
@@ -34,6 +35,11 @@ export class RelatedTrail {
       const current = this.current();
       untracked(() => this.follow(current));
     });
+  }
+
+  /** Back from a related jump leads to the article it left, else to `otherwise`. */
+  returnsTo(otherwise: ArticleReturn): ArticleReturn {
+    return this.depth() === 0 ? otherwise : 'article';
   }
 
   record(): void {

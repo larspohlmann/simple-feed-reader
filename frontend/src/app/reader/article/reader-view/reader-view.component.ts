@@ -51,7 +51,7 @@ import { entryRelativeTime } from '../../format';
 import { EntryDiscussionLinkComponent } from '../entry-comments/entry-discussion-link.component';
 import { EntryCornerFlagsComponent } from '../../entry/entry-corner-flags/entry-corner-flags.component';
 import { VotePillComponent } from '../../vote-pill/vote-pill.component';
-import { ArticlePageComponent } from '../article-page/article-page.component';
+import { ArticlePageComponent, ArticleReturn } from '../article-page/article-page.component';
 import { ArticlePageSlotDirective } from '../article-page/article-page-slot.directive';
 import { provideArticlePage } from '../article-page/provide-article-page';
 import { EntryArticlePage } from './entry-article-page';
@@ -117,6 +117,10 @@ export class ReaderViewComponent implements OnChanges {
   readonly entry = input.required<EntryDto>();
   readonly tags = input<SubscriptionTagDto[]>([]);
   readonly fullscreen = input(false);
+  readonly returnsTo = input<ArticleReturn>('list');
+  protected readonly backLabelKey = computed(() =>
+    this.returnsTo() === 'article' ? 'reader.backToArticle' : 'reader.backToList',
+  );
   protected readonly actions = inject(EntryActionHandler);
   protected readonly voteOnEntry = (to: VoteValue): Observable<void> =>
     this.actions.vote(this.entry(), to);

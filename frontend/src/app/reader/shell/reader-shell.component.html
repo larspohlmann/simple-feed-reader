@@ -259,6 +259,7 @@
         [entry]="entry"
         [tags]="openEntryTags()"
         [fullscreen]="fullscreen"
+        [returnsTo]="trail.returnsTo('list')"
         (openOriginal)="withOpen(entryActions.openOriginal)"
         (back)="trail.stepBack() || entryActions.closeEntry()"
       />
@@ -272,7 +273,7 @@
     @if (linkTarget()) {
       <app-link-reader
         [fullscreen]="fullscreen"
-        [returnsTo]="linkReturnsTo()"
+        [returnsTo]="trail.returnsTo(linkReturnsTo())"
         (back)="trail.stepBack() || linkNavigation.close()"
       />
     }

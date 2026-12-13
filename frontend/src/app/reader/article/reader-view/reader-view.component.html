@@ -1,7 +1,7 @@
 @let e = entry();
 <app-article-page
   [fullscreen]="fullscreen()"
-  [backLabel]="'reader.backToList' | transloco"
+  [backLabel]="backLabelKey() | transloco"
   [trailing]="trailingParts"
   (back)="back.emit()"
   (openOriginal)="openOriginal.emit()"

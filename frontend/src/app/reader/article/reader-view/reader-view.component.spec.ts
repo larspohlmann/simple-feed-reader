@@ -283,6 +283,26 @@ describe('ReaderViewComponent', () => {
     });
   });
 
+  describe('the back button label (#2919)', () => {
+    const backLabel = (fixture: ComponentFixture<ReaderViewComponent>) =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('button.close')!
+        .getAttribute('aria-label');
+
+    it('names the list it returns to', () => {
+      expect(backLabel(mount(entry()))).toBe('Back to list');
+    });
+
+    it('names the article it returns to after a related jump', () => {
+      const fixture = mount(entry());
+
+      fixture.componentRef.setInput('returnsTo', 'article');
+      fixture.detectChanges();
+
+      expect(backLabel(fixture)).toBe('Back to article');
+    });
+  });
+
   describe('the summary link (#2894)', () => {
     const LONG_BODY = `<p>${Array.from({ length: 250 }, (_, index) => `word${index}`).join(' ')}</p>`;
 
