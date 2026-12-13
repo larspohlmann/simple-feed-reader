@@ -64,11 +64,8 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
 
     public function readEntryExclusion(int $entryId): RelatedStoryExclusion
     {
-        /** @var array{urlHash: ?string, itemId: int|string|null, crossPostHash: ?string}|null $row */
-        $row = $this->createQueryBuilder('e')
-            ->select('e.location.urlHash AS urlHash', 'IDENTITY(e.canonicalItem) AS itemId')
-            ->addSelect('item.crossPostHash AS crossPostHash')
-            ->leftJoin('e.canonicalItem', 'item')
+        /** @var array{id: int|string, urlHash: ?string, itemId: int|string|null, crossPostHash: ?string}|null $row */
+        $row = CollapseKeyDql::project($this->createQueryBuilder('e'))
             ->andWhere('e.id = :entryId')
             ->setParameter('entryId', $entryId)
             ->getQuery()

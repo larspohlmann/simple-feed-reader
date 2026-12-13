@@ -24,13 +24,6 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class TrendingStoryEntryListRepository extends ServiceEntityRepository
 {
-    private const array COLLAPSE_KEY_COLUMNS = [
-        'e.id AS id',
-        'e.location.urlHash AS urlHash',
-        'IDENTITY(e.canonicalItem) AS itemId',
-        'item.crossPostHash AS crossPostHash',
-    ];
-
     public function __construct(
         ManagerRegistry $registry,
         private readonly EntryListRowHydrator $rowHydrator,
@@ -191,19 +184,18 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
      */
     private function findSubscribedMemberJoins(TrendingStoryListQuery $query): array
     {
+        $subscribedMembers = $this->getEntityManager()->createQueryBuilder()
+            ->from(TrendingStoryEntry::class, 'joined')
+            ->join('joined.entry', 'e')
+            ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user');
         /**
          * @var list<array{
          *     id: int|string, urlHash: ?string, itemId: int|string|null, crossPostHash: ?string,
          *     joinedAt: \DateTimeImmutable,
          * }> $rows
          */
-        $rows = $this->getEntityManager()->createQueryBuilder()
-            ->select(...self::COLLAPSE_KEY_COLUMNS)
+        $rows = CollapseKeyDql::project($subscribedMembers)
             ->addSelect('joined.joinedAt AS joinedAt')
-            ->from(TrendingStoryEntry::class, 'joined')
-            ->join('joined.entry', 'e')
-            ->join(Subscription::class, 's', 'ON', 's.feed = e.feed AND s.user = :user')
-            ->leftJoin('e.canonicalItem', 'item')
             ->andWhere('joined.story = :story')
             ->andWhere(ThreadRootDql::buildRootOnly('e'))
             ->setParameter('user', $query->userId)
@@ -222,9 +214,7 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
     private function findCollapseKeyRows(array $entryIds): array
     {
         /** @var list<array{id: int|string, urlHash: ?string, itemId: int|string|null, crossPostHash: ?string}> $rows */
-        $rows = $this->createQueryBuilder('e')
-            ->select(...self::COLLAPSE_KEY_COLUMNS)
-            ->leftJoin('e.canonicalItem', 'item')
+        $rows = CollapseKeyDql::project($this->createQueryBuilder('e'))
             ->andWhere('e.id IN (:entryIds)')
             ->setParameter('entryIds', $entryIds)
             ->getQuery()
