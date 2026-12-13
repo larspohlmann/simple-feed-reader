@@ -107,6 +107,21 @@ final readonly class TrendingEntryRepository
         return $found !== false;
     }
 
+    /** Whether a root entry dated at or after $since reached the user's Trending feeds after $after. */
+    public function hasWindowNewsAfter(int $userId, \DateTimeImmutable $after, \DateTimeImmutable $since): bool
+    {
+        $found = $this->entityManager->getConnection()->fetchOne(
+            'SELECT 1 FROM subscription included WHERE ' . self::includedByUser()
+            . ' AND EXISTS (SELECT 1 FROM entry created WHERE created.feed_id = included.feed_id'
+            . ' AND created.created_at > :after AND created.effective_date >= :since'
+            . ' AND ' . ThreadRootSql::buildRootOnly('created') . ') LIMIT 1',
+            ['user' => $userId, 'after' => NaiveUtc::format($after), 'since' => NaiveUtc::format($since)],
+            ['user' => ParameterType::INTEGER],
+        );
+
+        return $found !== false;
+    }
+
     /** How many of the user's Trending feeds have an entry at or after $since in no story the user hid. */
     public function activeFeedCount(int $userId, \DateTimeImmutable $since): int
     {

@@ -377,6 +377,55 @@ final class TrendingEntryRepositoryTest extends DbTestCase
         self::assertFalse($repository->hasEntriesCreatedAfter($this->ownerId(), $created));
     }
 
+    public function testWindowNewsIsARootEntryCreatedAfterTheUpdateAndDatedInTheWindow(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $this->persistEntry($fixtures->feed('included'), 'In the window', '2031-05-14 10:00:00', '2031-05-14 09:00:00');
+        $fixtures->flush();
+        $repository = new TrendingEntryRepository($this->entityManager);
+
+        $since = self::utc('09:00:00');
+        $justBefore = self::utc('09:59:59');
+
+        self::assertTrue($repository->hasWindowNewsAfter($this->ownerId(), $justBefore, $since));
+        self::assertFalse($repository->hasWindowNewsAfter($this->ownerId(), self::utc('10:00:00'), $since));
+        self::assertFalse($repository->hasWindowNewsAfter($this->ownerId(), $justBefore, self::utc('09:00:01')));
+    }
+
+    public function testABackdatedImportIsNoWindowNews(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $this->persistEntry($fixtures->feed('included'), 'Backdated', '2031-05-14 10:00:00', '2031-05-12 09:00:00');
+        $fixtures->flush();
+
+        self::assertFalse(new TrendingEntryRepository($this->entityManager)
+            ->hasWindowNewsAfter($this->ownerId(), self::utc('09:00:00'), self::utc('08:00:00')));
+    }
+
+    public function testAThreadReplyIsNoWindowNews(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $feed = $fixtures->feed('included');
+        $root = $fixtures->entry($feed, 'Root', '2031-05-14 08:30:00');
+        $reply = $this->persistEntry($feed, 'Reply', '2031-05-14 10:00:00', '2031-05-14 10:00:00');
+        $reply->setParent($root);
+        $fixtures->flush();
+
+        self::assertFalse(new TrendingEntryRepository($this->entityManager)
+            ->hasWindowNewsAfter($this->ownerId(), self::utc('09:00:00'), self::utc('08:00:00')));
+    }
+
+    public function testAnotherReadersFeedIsNoWindowNews(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $stranger = $fixtures->feedNobodyFollows('stranger');
+        $this->persistEntry($stranger, 'Stranger', '2031-05-14 10:00:00', '2031-05-14 10:00:00');
+        $fixtures->flush();
+
+        self::assertFalse(new TrendingEntryRepository($this->entityManager)
+            ->hasWindowNewsAfter($this->ownerId(), self::utc('09:00:00'), self::utc('08:00:00')));
+    }
+
     public function testAWindowEntryCarriesItsCreationTime(): void
     {
         $fixtures = new TrendingFixtures($this->entityManager);
@@ -396,6 +445,26 @@ final class TrendingEntryRepositoryTest extends DbTestCase
         $fixtures->flush();
 
         self::assertNull($this->readWindowRows()[0]->storedAnalysis);
+    }
+
+    private function persistEntry(Feed $feed, string $title, string $createdAt, string $effectiveDate): Entry
+    {
+        $entry = new Entry(
+            $feed,
+            bin2hex(random_bytes(8)),
+            null,
+            $title,
+            new \DateTimeImmutable($createdAt, new \DateTimeZone('UTC')),
+            new \DateTimeImmutable($effectiveDate, new \DateTimeZone('UTC')),
+        );
+        $this->entityManager->persist($entry);
+
+        return $entry;
+    }
+
+    private static function utc(string $time): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('2031-05-14 ' . $time, new \DateTimeZone('UTC'));
     }
 
     private function ownerId(): int

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Curation\Trending;
 
+use App\Entity\Entry;
 use App\Entity\TrendingSnapshot;
 use App\Entity\User;
 use App\Enum\TrendingWindow;
@@ -418,6 +419,42 @@ final class TrendingRebuildTest extends DbTestCase
 
         self::assertSame([], $report->ticks);
         self::assertSame([], $report->builds);
+    }
+
+    public function testABackdatedImportOrAThreadReplyDoesNotWakeTheTick(): void
+    {
+        $owner = $this->activeOwner();
+        $this->persistSnapshot($owner, TrendingWindow::Day, '2031-05-14 12:00:00', 0);
+        $this->persistSnapshot($owner, TrendingWindow::Week, '2031-05-14 12:00:00', 0);
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $feed = $fixtures->feedNobodyFollows('backdated');
+        $fixtures->subscribe($owner, $feed);
+        $root = $fixtures->entry($feed, 'Root', '2031-05-14 11:00:00');
+        $backdated = new Entry(
+            $feed,
+            'backdated',
+            null,
+            'Backdated',
+            new \DateTimeImmutable('2031-05-14 12:03:00'),
+            new \DateTimeImmutable('2031-05-12 08:00:00'),
+        );
+        $reply = new Entry(
+            $feed,
+            'reply',
+            null,
+            'Reply',
+            new \DateTimeImmutable('2031-05-14 12:03:00'),
+            new \DateTimeImmutable('2031-05-14 12:03:00'),
+        );
+        $reply->setParent($root);
+        $this->entityManager->persist($backdated);
+        $this->entityManager->persist($reply);
+        $this->entityManager->flush();
+        $clock = new MockClock('2031-05-14 12:05:00', 'UTC');
+
+        $report = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->rebuildDue();
+
+        self::assertSame([], $report->ticks);
     }
 
     public function testADueFullDayBuildReplacesTheTick(): void

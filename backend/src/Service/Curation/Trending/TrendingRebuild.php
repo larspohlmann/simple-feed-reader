@@ -161,7 +161,11 @@ final readonly class TrendingRebuild
     {
         $updatedAt = $lastBuilds->findUpdatedAt(TrendingWindow::Day);
 
-        return $updatedAt !== null && $this->entries->hasEntriesCreatedAfter($userId, $updatedAt);
+        return $updatedAt !== null && $this->entries->hasWindowNewsAfter(
+            $userId,
+            $updatedAt,
+            TrendingWindow::Day->startBefore($this->clock->now()),
+        );
     }
 
     private function isDue(int $userId, TrendingLastBuildsModel $lastBuilds, TrendingWindow $window): bool
