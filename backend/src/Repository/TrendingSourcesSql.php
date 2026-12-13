@@ -15,8 +15,9 @@ final class TrendingSourcesSql
         . ' JOIN entry member_entry ON member_entry.id = story_member.entry_id'
         . ' LEFT JOIN canonical_item member_item ON member_item.id = member_entry.canonical_item_id';
 
-    public const string ARTICLE_FEEDS
-        = 'COUNT(DISTINCT CASE WHEN member_feed.network IS NULL THEN story_member.feed_id END)';
+    /** An article counts by its site, else by its feed; the feed key holds a colon, which no site does. */
+    public const string ARTICLE_SITES = 'COUNT(DISTINCT CASE WHEN member_feed.network IS NULL'
+        . " THEN COALESCE(story_member.article_site, CONCAT('feed:', story_member.feed_id)) END)";
 
     /** Each post sharing a story card once, its timeline copies one post by their address. */
     public const string SHARES = 'COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD
@@ -29,13 +30,13 @@ final class TrendingSourcesSql
     }
 
     /**
-     * A story's sources (#2229, #2056): each article feed, and each social account whose
+     * A story's sources (#2229, #2056, #2906): each article site, and each social account whose
      * post shares a story card. An account is the post's author, else its feed when it names none, so a post's copies
      * in several timelines and two posts of one account count once.
      */
     public static function sources(): string
     {
-        return '(' . self::ARTICLE_FEEDS
+        return '(' . self::ARTICLE_SITES
             . ' + COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD . ' THEN member_entry.author_url END)'
             . ' + COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD . ' AND member_entry.author_url IS NULL'
             . ' THEN story_member.feed_id END))';

@@ -29,7 +29,7 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class TrendingStoryRepository extends ServiceEntityRepository
 {
-    /** A story is shown only when this many article feeds, or this many article sites, carry it. */
+    /** A story is shown only when this many article sites, or this many sites in all, carry it. */
     private const int MINIMUM_ARTICLE_SOURCES = 2;
 
     private const array VISIBILITY_TYPES = [
@@ -46,7 +46,8 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     }
 
     /**
-     * The stories the reader is shown, leaving out those they hid: widest first, then newest.
+     * The stories the reader is shown, leaving out those they hid: most article sites first, then most
+     * sharing accounts, then newest.
      *
      * @return list<RankedStoryModel>
      */
@@ -64,7 +65,10 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
             self::visibleStories($reader)
             . self::visibleCoverage()
-            . \sprintf(' ORDER BY outlet_count DESC, story.last_seen DESC, story.id DESC LIMIT %d', $limit),
+            . \sprintf(
+                ' ORDER BY coverage DESC, outlet_count DESC, story.last_seen DESC, story.id DESC LIMIT %d',
+                $limit,
+            ),
             self::visibilityParameters($reader),
             self::VISIBILITY_TYPES,
         );
@@ -347,6 +351,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     private static function visibleStories(ReaderWindowModel $reader): string
     {
         return 'SELECT story.id AS story_id, story.last_seen, story.first_joined_at, story.last_joined_at,'
+            . ' ' . TrendingSourcesSql::ARTICLE_SITES . ' AS coverage,'
             . ' ' . TrendingSourcesSql::sources() . ' AS outlet_count'
             . TrendingSourcesSql::MEMBERS
             . ' LEFT JOIN trending_story_hide hidden ON hidden.story_id = story.id AND hidden.user_id = :user'
@@ -405,12 +410,12 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         ];
     }
 
-    /** At least the reader's threshold of sources (the select's `outlet_count`), and two article feeds or two sites. */
+    /** At least the reader's threshold of sources (`outlet_count`), and two article sites (`coverage`) or two sites in all. */
     private static function visibleCoverage(): string
     {
         return ' GROUP BY story.id, story.last_seen, story.first_joined_at, story.last_joined_at'
             . ' HAVING outlet_count >= :minimum'
-            . ' AND (' . TrendingSourcesSql::ARTICLE_FEEDS . ' >= :minimumArticleSources'
+            . ' AND (coverage >= :minimumArticleSources'
             . ' OR COUNT(DISTINCT story_member.article_site) >= :minimumArticleSources)';
     }
 

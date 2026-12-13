@@ -76,14 +76,60 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         self::assertSame([], $this->shownStoryIds());
     }
 
-    public function testTwoArticleFeedsOfOneSiteAreStillTwoSources(): void
+    public function testFeedsOfOneSiteCountAsOneSource(): void
     {
-        $story = $this->storyOf([
-            [$this->articleFeed('outlet'), 'outlet.example'],
-            [$this->articleFeed('outlet-digest'), 'outlet.example'],
+        $this->storyOf([
+            [$this->articleFeed('broadcaster'), 'example-broadcaster.de'],
+            [$this->articleFeed('broadcaster-news'), 'example-broadcaster.de'],
+            [$this->articleFeed('broadcaster-sport'), 'example-broadcaster.de'],
+            [$this->articleFeed('paper'), 'other-paper.de'],
         ]);
 
-        self::assertSame([$story->requireId()], $this->shownStoryIds());
+        self::assertSame([2], array_column($this->shownStoriesAndSources(), 1));
+    }
+
+    public function testAnArticleWithoutASiteCountsByItsFeed(): void
+    {
+        $this->storyOf([
+            [$this->articleFeed('first'), null],
+            [$this->articleFeed('second'), null],
+        ]);
+
+        self::assertSame([2], array_column($this->shownStoriesAndSources(), 1));
+    }
+
+    public function testEqualCoverageRanksTheStoryWithMoreSharesFirst(): void
+    {
+        $plain = $this->storyOf([
+            [$this->articleFeed('plain-one'), 'one.example'],
+            [$this->articleFeed('plain-two'), 'two.example'],
+        ]);
+        $shared = $this->olderStoryOf([
+            [$this->articleFeed('shared-one'), 'one.example'],
+            [$this->articleFeed('shared-two'), 'two.example'],
+            [$this->socialFeed('ann'), 'one.example'],
+            [$this->socialFeed('ben'), 'two.example'],
+        ]);
+
+        self::assertSame([$shared->requireId(), $plain->requireId()], $this->shownStoryIds());
+    }
+
+    public function testWiderCoverageOutranksMoreShares(): void
+    {
+        $shared = $this->storyOf([
+            [$this->articleFeed('shared-one'), 'one.example'],
+            [$this->articleFeed('shared-two'), 'two.example'],
+            [$this->socialFeed('ann'), 'one.example'],
+            [$this->socialFeed('ben'), 'two.example'],
+            [$this->socialFeed('cat'), 'one.example'],
+        ]);
+        $wide = $this->olderStoryOf([
+            [$this->articleFeed('wide-one'), 'one.example'],
+            [$this->articleFeed('wide-two'), 'two.example'],
+            [$this->articleFeed('wide-three'), 'three.example'],
+        ]);
+
+        self::assertSame([$wide->requireId(), $shared->requireId()], $this->shownStoryIds());
     }
 
     public function testPostsSharingTwoSitesCarryAStoryWithoutAnArticleFeed(): void
@@ -918,6 +964,15 @@ final class TrendingStoryRepositoryTest extends DbTestCase
     private function storyOf(array $feedsAndSites): TrendingStory
     {
         return $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 10:00:00', array_map(
+            fn (array $feedAndSite): array => [$this->member($feedAndSite[0]), $feedAndSite[1]],
+            $feedsAndSites,
+        ));
+    }
+
+    /** @param list<array{Feed, ?string}> $feedsAndSites */
+    private function olderStoryOf(array $feedsAndSites): TrendingStory
+    {
+        return $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 08:00:00', array_map(
             fn (array $feedAndSite): array => [$this->member($feedAndSite[0]), $feedAndSite[1]],
             $feedsAndSites,
         ));

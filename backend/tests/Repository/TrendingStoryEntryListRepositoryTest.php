@@ -269,6 +269,23 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         self::assertSame([5, 2], [$sources->outletCount, $sources->shareCount]);
     }
 
+    public function testAStorysFeedsOfOneSiteCountAsOneSource(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-sources-site@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $story = $fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 10:00:00', [
+            [$fixtures->entry($fixtures->feed('main'), 'Article', '2031-05-14 08:00:00'), 'example-broadcaster.de'],
+            [$fixtures->entry($fixtures->feed('news'), 'Article', '2031-05-14 08:00:00'), 'example-broadcaster.de'],
+            [$fixtures->entry($fixtures->feed('paper'), 'Article', '2031-05-14 08:00:00'), 'other-paper.de'],
+        ]);
+
+        $sources = $this->entries->countSourcesAndShares(
+            new TrendingStoryListQuery($reader->requireId(), $story->requireId()),
+        );
+
+        self::assertSame([2, 0], [$sources->outletCount, $sources->shareCount]);
+    }
+
     public function testAnUnplacedEarlierCopyOfAnArticleLeavesTheLaterCopyUncounted(): void
     {
         $reader = $this->fixtures->reader('story-entry-list-sources-copy@example.com');
