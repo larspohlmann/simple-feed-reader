@@ -59,9 +59,8 @@ final readonly class StorySagas
         $parents = array_combine(array_keys($profiles), array_keys($profiles));
         foreach ($this->groupPositionsByStem($profiles) as $positions) {
             $count = \count($positions);
-            for ($index = 0; $index < $count; ++$index) {
+            foreach ($positions as $index => $lower) {
                 for ($other = $index + 1; $other < $count; ++$other) {
-                    $lower = $positions[$index];
                     $higher = $positions[$other];
                     $lowerRoot = self::findRoot($parents, $lower);
                     $higherRoot = self::findRoot($parents, $higher);
