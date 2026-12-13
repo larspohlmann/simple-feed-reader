@@ -2,6 +2,9 @@
 // DOM classes carry no rules: a dialog renders as a plain block below the
 // fold (#85). Loaded here, not angular.json, so every build gets it.
 @use '@angular/cdk/overlay-prebuilt.css';
+
+// The LiveAnnouncer's region stays in <body> with its last text; unhidden, it shows below the app (#2901).
+@use '@angular/cdk/a11y-prebuilt.css';
 @use 'photoswipe/dist/photoswipe.css';
 @use './app/theme/fonts';
 @use './app/theme/tokens';
