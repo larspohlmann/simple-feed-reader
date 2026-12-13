@@ -61,9 +61,11 @@ Per user and hour today: 6 day builds (~5 s on Strato) + 1 week build (~46 s) â‰
   its text (stem ids assigned in the same id order, compound registration replayed). A test pins "stored equals fresh"
   over a fixture window.
 - **Analysis version.** The analysis also depends on code and data (`WordEquivalents`, `StopWordStems`, the German
-  lexicon and splitter, `CardLanguage`). A version constant is part of `input_hash`, and a golden test pins the analysis
-  of a fixture set of entries: when a change alters the output, the test fails and its message says to bump the version,
-  so a deploy re-analyses lazily instead of reusing stale analyses.
+  lexicon and splitter, `CardLanguage`). A version constant is part of `input_hash`. It changes only when a change to
+  that analysis code alters its output; an ordinary deploy keeps every stored analysis (Lars: "only code changes which
+  touch the trending logic should trigger a fresh analysis"). A golden test pins the analysis of a fixture set of
+  entries: when such a change alters the output, the test fails and its message says to bump the version; changes that
+  leave the output alone need no bump.
 - Every build, full or incremental, uses the store: the full week build loses most of its ~12 s analysis.
 
 ### 2. The incremental tick (day window)
@@ -81,16 +83,19 @@ per-user lock, writing in one transaction:
 4. Take the stored stories placed in the day window (members, newest-8 samples) and, strongest link first like
    `StoryGroups`:
    - a new entry **joins** a stored story when it links to half of that story's 8 newest placed members;
-   - a new entry that would join two stored stories joins the one it links to more strongly; **a tick never merges
-     stories** (decision below);
+   - two stored stories **merge** when a new entry joins both and half of their sample pairs link (the `StoryGroups`
+     merge test; sample pairs are scored on demand from the run). The merge goes through the existing
+     `TrendingStoryHistoryRepository::merge` (follows, hides, joins and placements move to the survivor; the survivor is
+     due for a new LLM title, as in week merges). Survivor = the older story, as week merges keep the stored id;
    - a new entry linked to an unplaced window entry or to another new entry **starts a story** once the pair (or group)
      spans 2 feeds, the same threshold as today; the group grows with further joins in the same tick.
-5. Write: member rows and day placements for joins; new stories with a fallback title (`FallbackTitles`, same rules as
-   the day policy); delete day placements whose entry has left the window. `joined_at` = the tick's time; created dates
+5. Write: merges first, then member rows and day placements for joins; new stories with a fallback title
+   (`FallbackTitles`, same rules as the day policy); delete day placements whose entry has left the window. `joined_at` = the tick's time; created dates
    keep following members' joins.
 6. The week placement of a story the tick touched is left alone; the week window catches up at its next full build.
 
-No profile merges, sagas, claims or splits in a tick: those stay in the full rebuilds.
+No profile merges, sagas, claims or splits in a tick: those stay in the full rebuilds. Bridge merges are the tick's
+only reshaping, because merging stories that belong together matters most (#2906's priority).
 
 ### 3. Schedule
 
@@ -145,15 +150,15 @@ Strato) would add a dependency on every install for state that one table holds.
 
 ## Decisions made after the builder check (Claude's calls)
 
-- **Ticks join and create, never merge.** A merge deletes a story, moves its follows and hides and forces a new LLM title;
-  no later build can undo it, and today only the week build reshapes identity (`StoryMatching::attach`). Bridged stories
-  merge at the next week rebuild through sagas and reshape, as today.
+- **Ticks merge bridged stories** (Lars: "merging stories is important"). Irreversible like week merges; the lab saw
+  0â€“5 bridging merges an hour, so the forced LLM re-title stays rare.
 - **Ticks write member rows**, not only placements: counts, titles and follow notifications read members. The full day
   build keeps its attach semantics (it never removes member rows); an entry a tick joined that the day rebuild places
   elsewhere stays a member of both until the week build claims it, the same state day attach already produces today. The
   lab replay scores placements, which is what the reader sees.
 - **Re-analysed entries count as new** for the tick (late link cards are common).
-- **A versioned analysis** with a golden test, rather than a truncate-on-deploy step that is easy to forget.
+- **A versioned analysis** with a golden test, bumped only when the analysis output changes, rather than a
+  truncate-on-deploy step that is easy to forget.
 - **Clients follow the tick:** `builtAt` and `nextBuildDueAt` track the latest day update.
 
 ## Left to the builder
