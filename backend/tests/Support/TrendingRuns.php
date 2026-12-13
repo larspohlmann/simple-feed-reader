@@ -103,9 +103,10 @@ final class TrendingRuns
         if ($ownHash === null) {
             return $entry;
         }
+        $cardUrl = 'https://card.test/' . $cardHash;
         $card = $cardHash === null
             ? $entry->links->card
-            : new WindowLinkCardModel(crc32($cardHash), $cardHash, 'https://card.test/' . $cardHash, '', null, '', null);
+            : new WindowLinkCardModel(crc32($cardHash), $cardHash, $cardUrl, '', null, '', null);
 
         return new WindowEntryModel(
             $entry->id,
