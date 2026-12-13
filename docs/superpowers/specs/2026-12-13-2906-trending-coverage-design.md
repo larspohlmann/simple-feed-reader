@@ -23,6 +23,12 @@ with social buzz as the tie-breaker. Lars handed the step-3 design calls to me w
   ≥ 3-outlet rule) stay per feed (my call: they decide what is grouped, and a site count there would drop two posts
   from different accounts sharing one article; the measurements behind steps 1–2 used feeds).
 - The "rising" mark (3 sources within ~2 h) and incremental builds: not in this step (see the final report).
+- An aggregator feed whose entries link to different publishers counts once per linked site, not once per feed.
+- A story carried only by social posts has coverage 0 and ranks after every article story.
+- Subdomains stay distinct sites: `HostKey` folds only `www.`, case and port.
+- The reader's relaxed minimum takes the smallest source count among the top `STORIES_WORTH_SHOWING` stories by
+  coverage (still capped by the preferred minimum), because the ranking is no longer in order of the summed count; the
+  top five by coverage therefore always show, and the threshold stays on the summed count.
 - UI changes: the card already shows the count; only its value and the order change.
 
 ## Anti-goals

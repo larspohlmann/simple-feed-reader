@@ -29,7 +29,7 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class TrendingStoryRepository extends ServiceEntityRepository
 {
-    /** A story is shown only when this many article sites, or this many sites in all, carry it. */
+    /** A story is shown only when this many article sources (sites, else feeds), or this many sites in all, carry it. */
     private const int MINIMUM_ARTICLE_SOURCES = 2;
 
     private const array VISIBILITY_TYPES = [
@@ -46,8 +46,8 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     }
 
     /**
-     * The stories the reader is shown, leaving out those they hid: most article sites first, then most
-     * sharing accounts, then newest.
+     * The stories the reader is shown, leaving out those they hid: most article sources (sites, or feeds for
+     * members without one) first, then most sharing accounts, then newest.
      *
      * @return list<RankedStoryModel>
      */
@@ -410,7 +410,10 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         ];
     }
 
-    /** At least the reader's threshold of sources (`outlet_count`), and two article sites (`coverage`) or two sites in all. */
+    /**
+     * At least the reader's threshold of sources (`outlet_count`), and two article sources (`coverage`: sites, or
+     * feeds for members without one) or two sites in all.
+     */
     private static function visibleCoverage(): string
     {
         return ' GROUP BY story.id, story.last_seen, story.first_joined_at, story.last_joined_at'

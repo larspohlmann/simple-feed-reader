@@ -34,8 +34,8 @@ final readonly class ReaderWindows
     }
 
     /**
-     * The stories the reader is shown: those ranked at MULTIPLE_SOURCES that reach the relaxed minimum, a prefix of
-     * that ranking since it runs widest first.
+     * The stories the reader is shown: those ranked at MULTIPLE_SOURCES that reach the relaxed minimum, in the
+     * ranking's order of coverage; a story with fewer sources than one below it may show, never the top five hidden.
      *
      * @return list<RankedStoryModel>
      */
@@ -61,21 +61,25 @@ final readonly class ReaderWindows
     }
 
     /**
-     * The preferred minimum, lowered to the outlets of the last of the widest stories worth showing when fewer would
-     * show at it, or to MULTIPLE_SOURCES when not even that many show at all.
+     * The preferred minimum, lowered to the fewest sources among the top stories worth showing when fewer would show
+     * at it, or to MULTIPLE_SOURCES when not even that many are ranked. The ranking is by coverage, so the summed
+     * counts of its top stories are not in order.
      *
      * @param list<RankedStoryModel> $widest
      */
     private function relaxedMinimum(ReaderWindowModel $atMultipleSources, array $widest): int
     {
-        $lastWorthShowing = $widest[TrendingWindow::STORIES_WORTH_SHOWING - 1] ?? null;
-        if ($lastWorthShowing === null) {
+        $worthShowing = \array_slice($widest, 0, TrendingWindow::STORIES_WORTH_SHOWING);
+        if (\count($worthShowing) < TrendingWindow::STORIES_WORTH_SHOWING) {
             return TrendingWindow::MULTIPLE_SOURCES;
         }
         $window = $atMultipleSources->window;
         $activeFeeds = $this->snapshots->lastBuilds($atMultipleSources->userId)->activeFeedCount($window);
 
-        return min($window->computeMinimumOutlets($activeFeeds), $lastWorthShowing->outletCount);
+        return min(
+            $window->computeMinimumOutlets($activeFeeds),
+            min(array_map(static fn (RankedStoryModel $story): int => $story->outletCount, $worthShowing)),
+        );
     }
 
     private function findShorterWindowStories(int $userId, TrendingWindow $window): ?ShorterWindowStoriesModel

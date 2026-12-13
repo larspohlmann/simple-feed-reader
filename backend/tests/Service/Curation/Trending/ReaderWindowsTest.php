@@ -7,7 +7,9 @@ namespace App\Tests\Service\Curation\Trending;
 use App\Entity\Entry;
 use App\Entity\Feed;
 use App\Entity\TrendingSnapshot;
+use App\Entity\TrendingStory;
 use App\Entity\User;
+use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\ReaderWindows;
 use App\Tests\DbTestCase;
@@ -57,6 +59,60 @@ final class ReaderWindowsTest extends DbTestCase
         self::assertGreaterThan(TrendingWindow::Day->minSubscribedFeeds(), $minimum);
         $reader = $this->readerWindows()->loadWindow($this->reader->requireId(), TrendingWindow::Day);
         self::assertSame($minimum, $reader->minimumOutlets);
+    }
+
+    public function testTheTopStoriesByCoverageShowEvenWhenASharedStoryBelowThemSumsHigher(): void
+    {
+        $widest = $this->storyOfSites(1, ['one.example', 'two.example', 'three.example'], 0);
+        $shared = [];
+        for ($index = 2; $index <= TrendingWindow::STORIES_WORTH_SHOWING; ++$index) {
+            $shared[] = $this->storyOfSites($index, ['one.example', 'two.example'], 4);
+        }
+        $this->persistSnapshot();
+
+        $shown = $this->readerWindows()->shownStories($this->reader->requireId(), TrendingWindow::Day);
+
+        $minimum = TrendingWindow::Day->computeMinimumOutlets(self::SNAPSHOT_ACTIVE_FEEDS);
+        self::assertGreaterThan(3, $minimum);
+        self::assertSame(
+            [$widest->requireId(), ...array_map(static fn ($story): int => $story->requireId(), $shared)],
+            array_map(static fn ($story): int => $story->storyId, $shown),
+        );
+    }
+
+    /**
+     * @param list<string> $sites one article feed each
+     */
+    private function storyOfSites(int $number, array $sites, int $sharingAccounts): TrendingStory
+    {
+        $members = [];
+        foreach ($sites as $index => $site) {
+            $feed = $this->fixtures->feed(\sprintf('story-%d-article-%d', $number, $index));
+            $members[] = [$this->fixtures->entry($feed, 'Story entry', '2031-05-14 09:00:00'), $site];
+        }
+        for ($account = 0; $account < $sharingAccounts; ++$account) {
+            $feed = $this->fixtures->feed(\sprintf('story-%d-account-%d', $number, $account), SocialNetwork::Mastodon);
+            $members[] = [$this->fixtures->entry($feed, 'Shared', '2031-05-14 09:00:00'), $sites[0]];
+        }
+
+        $lastSeen = \sprintf('2031-05-14 %02d:00:00', 12 - $number);
+
+        return $this->fixtures->storyOfSites(TrendingWindow::Day, $lastSeen, $members);
+    }
+
+    private function persistSnapshot(): void
+    {
+        $this->entityManager->persist(new TrendingSnapshot(
+            $this->reader,
+            TrendingWindow::Day,
+            new \DateTimeImmutable('2031-05-14 10:00:00'),
+            100,
+            self::SNAPSHOT_ACTIVE_FEEDS,
+            TrendingWindow::STORIES_WORTH_SHOWING,
+            5,
+            1_000,
+        ));
+        $this->entityManager->flush();
     }
 
     private function readerWindows(): ReaderWindows

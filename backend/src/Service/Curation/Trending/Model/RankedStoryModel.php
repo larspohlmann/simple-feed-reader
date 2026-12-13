@@ -6,7 +6,7 @@ namespace App\Service\Curation\Trending\Model;
 
 final readonly class RankedStoryModel
 {
-    /** @param int $outletCount the reader's sources: their article sites and the accounts whose posts share a card */
+    /** @param int $outletCount the reader's sources: their article sites (a member without one counts by its feed) and the accounts whose posts share a card */
     public function __construct(
         public int $storyId,
         public int $outletCount,
