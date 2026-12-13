@@ -6,6 +6,7 @@ namespace App\Tests\Repository;
 
 use App\Entity\Entry;
 use App\Entity\User;
+use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Pagination\EntryCursor;
 use App\Repository\EntryListPage;
@@ -15,6 +16,7 @@ use App\Repository\RelatedStoryExclusion;
 use App\Repository\RelatedStoryListQuery;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Tests\DbTestCase;
+use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\TrendingFixtures;
 
 final class RelatedStoryEntryListRepositoryTest extends DbTestCase
@@ -143,6 +145,101 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
 
         self::assertNotNull($exclusion->sharedLinkId);
         self::assertSame(['Third'], $this->titles($this->related->listMembers($query)));
+        self::assertSame(1, $this->related->countMembers($query));
+    }
+
+    public function testACopyThroughTheSameCanonicalItemIsExcluded(): void
+    {
+        $reader = $this->fixtures->reader('related-item-copy@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        [$read, $copy] = LemmyPostEntries::persistCopies(
+            $this->entityManager,
+            $fixtures->feed('local', SocialNetwork::Lemmy),
+            $fixtures->feed('all', SocialNetwork::Lemmy),
+        );
+        $other = $fixtures->article($fixtures->feed('gamma'), 'Other', '2031-05-14 08:20:00', 'https://news.example/o');
+        $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $read, $copy, $other);
+        $exclusion = $this->related->readEntryExclusion($read->requireId());
+        $query = new RelatedStoryListQuery($reader->requireId(), [$story->requireId()], $exclusion);
+
+        self::assertNotNull($exclusion->itemId);
+        self::assertNull($exclusion->urlHash);
+        self::assertSame(['Other'], $this->titles($this->related->listMembers($query)));
+        self::assertSame(1, $this->related->countMembers($query));
+    }
+
+    public function testACrossPostOfTheArticleIsExcluded(): void
+    {
+        $reader = $this->fixtures->reader('related-cross-post@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $read = LemmyPostEntries::persistPost(
+            $this->entityManager,
+            $fixtures->feed('games', SocialNetwork::Lemmy),
+            'https://lemmy.example/post/games',
+            '2031-05-14 08:00:00',
+        );
+        $crossPost = LemmyPostEntries::persistPost(
+            $this->entityManager,
+            $fixtures->feed('retrogaming', SocialNetwork::Lemmy),
+            'https://lemmy.example/post/retrogaming',
+            '2031-05-14 08:30:00',
+        );
+        $read->getCanonicalItem()?->recordCrossPostHash('cross-post-hash');
+        $crossPost->getCanonicalItem()?->recordCrossPostHash('cross-post-hash');
+        $other = $fixtures->article($fixtures->feed('gamma'), 'Other', '2031-05-14 08:20:00', 'https://news.example/o');
+        $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $read, $crossPost, $other);
+        $exclusion = $this->related->readEntryExclusion($read->requireId());
+        $query = new RelatedStoryListQuery($reader->requireId(), [$story->requireId()], $exclusion);
+
+        self::assertSame('cross-post-hash', $exclusion->crossPostHash);
+        self::assertSame(['Other'], $this->titles($this->related->listMembers($query)));
+        self::assertSame(1, $this->related->countMembers($query));
+    }
+
+    public function testAnExcludedCopyNeverHidesASurvivorInTheCollapse(): void
+    {
+        $reader = $this->fixtures->reader('related-collapse@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $url = 'https://news.example/read';
+        $read = $fixtures->article($fixtures->feed('alpha'), 'Read', '2031-05-14 08:00:00', $url);
+        $copy = $fixtures->article($fixtures->feed('beta'), 'Read copy', '2031-05-14 08:10:00', $url);
+        $survivor = $fixtures->article(
+            $fixtures->feed('gamma'),
+            'Survivor',
+            '2031-05-14 08:20:00',
+            'https://news.example/s',
+        );
+        $this->entityManager->persist(LemmyPostEntries::linkItem($copy, 'https://lemmy.example/post/shared'));
+        $survivor->linkTo($copy->getCanonicalItem() ?? self::fail('The copy has no item.'));
+        $story = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $read, $copy, $survivor);
+        $exclusion = $this->related->readEntryExclusion($read->requireId());
+        $query = new RelatedStoryListQuery($reader->requireId(), [$story->requireId()], $exclusion);
+
+        self::assertLessThan($survivor->requireId(), $copy->requireId());
+        self::assertSame(['Survivor'], $this->titles($this->related->listMembers($query)));
+        self::assertSame(1, $this->related->countMembers($query));
+    }
+
+    public function testALinkExclusionKeepsAMemberOfASecondStoryThatNoLongerCarriesTheLink(): void
+    {
+        $reader = $this->fixtures->reader('related-link-second-story@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $feed = $fixtures->feed('alpha');
+        $post = $fixtures->postSharing($feed, 'Post', '2031-05-14 08:00:00', self::LINK);
+        $first = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $post);
+        $second = $fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', $post);
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE trending_story_entry SET shared_link_id = NULL WHERE story_id = ?',
+            [$second->requireId()],
+        );
+        $exclusion = $this->related->readLinkExclusion($this->linkHash());
+        $query = new RelatedStoryListQuery(
+            $reader->requireId(),
+            [$first->requireId(), $second->requireId()],
+            $exclusion,
+        );
+
+        self::assertSame(['Post'], $this->titles($this->related->listMembers($query)));
         self::assertSame(1, $this->related->countMembers($query));
     }
 
