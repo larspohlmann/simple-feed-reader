@@ -21,6 +21,8 @@ list is read.
   2026-12-13), which would make every story rising.
 - This covers a new story that reaches 3 sources within 2 h (the issue's case) and an older story that gains 3 new
   sources within 2 h. A story whose existing sources merely post again is not rising.
+- A source "first appears" within the window's placed members. In the 24 h window an ongoing story whose outlets
+  publish fresh follow-ups can therefore be rising again; the week window sees their older members and does not.
 - Constants: `RISING_SOURCES = 3`, `RISING_HOURS = 2` (or seconds), on the Trending side that owns ranking.
 
 Measured on Strato (user 4, read-only, Sat–Sun 2026-12-12/13, every 3 h over 48 h): 0–9 rising stories at a time,
