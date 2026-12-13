@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Curation\Trending\StoryBuildPolicy;
 
-use App\Entity\Entry;
 use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
@@ -61,19 +60,11 @@ final class DayStoryBuildPolicyTest extends DbTestCase
     public function testATitledStoryKeepsAFallbackEntryOlderThanTwelveHours(): void
     {
         $fixtures = new TrendingFixtures($this->entityManager);
-        $titles = [
+        $ids = TrendingFixtures::entryIds($fixtures->outlets(FeedLanguage::German, [
             '2031-05-13 13:00:00' => 'Hafenstreik legt Hamburg lahm',
             '2031-05-14 06:00:00' => 'Hafenstreik in Hamburg: Terminals lahm',
             '2031-05-14 07:00:00' => 'Streik legt Hamburg lahm',
-        ];
-        $entries = [];
-        foreach (array_keys($titles) as $index => $time) {
-            $feed = $fixtures->feed('outlet' . $index);
-            $feed->recordTraits($feed->getTraits()->withLanguage(FeedLanguage::German));
-            $entries[] = $fixtures->article($feed, $titles[$time], $time, $feed->getUrl() . '/' . $index);
-        }
-        $fixtures->flush();
-        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $entries);
+        ]));
         $grouping = TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
         $run = $grouping->collect($fixtures->owner()->requireId(), TrendingWindow::Day);
         $policy = new DayStoryBuildPolicy(new StoryMatching(), TrendingWiring::fallbackTitles($this->entityManager));

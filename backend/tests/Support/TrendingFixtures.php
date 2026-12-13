@@ -15,6 +15,7 @@ use App\Entity\TrendingStoryEntry;
 use App\Entity\TrendingStoryFollow;
 use App\Entity\TrendingStoryHide;
 use App\Entity\User;
+use App\Enum\FeedLanguage;
 use App\Enum\ShareKind;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
@@ -153,6 +154,37 @@ final readonly class TrendingFixtures
             new \DateTimeImmutable($effectiveDate),
             new \DateTimeImmutable($effectiveDate),
         ));
+    }
+
+    /**
+     * One outlet per entry, each of its own feed in $language.
+     *
+     * @param array<string, string> $titlesByTime the entry's headline under its effective date
+     *
+     * @return list<Entry>
+     */
+    public function outlets(FeedLanguage $language, array $titlesByTime): array
+    {
+        $entries = [];
+        foreach ($titlesByTime as $time => $title) {
+            $feed = $this->feed($language->value . \count($entries));
+            $feed->recordTraits($feed->getTraits()->withLanguage($language));
+            $url = $feed->getUrl() . '/' . md5($title);
+            $entries[] = $this->article($feed, $title, $time, $url);
+        }
+        $this->flush();
+
+        return $entries;
+    }
+
+    /**
+     * @param list<Entry> $entries
+     *
+     * @return list<int>
+     */
+    public static function entryIds(array $entries): array
+    {
+        return array_map(static fn (Entry $entry): int => $entry->requireId(), $entries);
     }
 
     public function article(Feed $feed, string $title, string $effectiveDate, string $url): Entry

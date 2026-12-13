@@ -1077,10 +1077,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             '2031-05-14 11:00:00',
         );
 
-        self::assertSame(
-            ['Hafenstreik in Hamburg: Terminals lahm'],
-            array_unique(array_column($this->fallbacksOverWeekDayWeek(), 0)),
-        );
+        self::assertSame(['Hafenstreik in Hamburg: Terminals lahm'], $this->fallbacksOverWeekDayWeek());
     }
 
     public function testAStoryWhoseOutletsLeftTheDayWhilePostsArriveKeepsItsTitle(): void
@@ -1099,7 +1096,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         }
         $this->fixtures->flush();
 
-        $titles = array_unique(array_column($this->fallbacksOverWeekDayWeek(), 0));
+        $titles = $this->fallbacksOverWeekDayWeek();
 
         self::assertCount(1, $titles);
         self::assertContains($titles[0], self::PORT_STRIKE);
@@ -1443,7 +1440,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         );
     }
 
-    /** @return list<array{?string, ?int}> the one story's fallback after a week, a day and another week build */
+    /** @return list<?string> the one story's distinct fallback titles after a week, a day and another week build */
     private function fallbacksOverWeekDayWeek(): array
     {
         $fallbacks = [];
@@ -1451,10 +1448,10 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             $this->builder()->build($this->ownerId(), $window);
             $stories = $this->fallbacks();
             self::assertCount(1, $stories);
-            $fallbacks[] = $stories[0];
+            $fallbacks[] = $stories[0][0];
         }
 
-        return $fallbacks;
+        return array_values(array_unique($fallbacks));
     }
 
     /** @return list<Feed> five feeds, one variant each, inside the day */

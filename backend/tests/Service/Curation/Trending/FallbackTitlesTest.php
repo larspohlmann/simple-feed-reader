@@ -8,7 +8,6 @@ use App\Entity\Entry;
 use App\Enum\FeedLanguage;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
-use App\Service\Curation\Trending\Model\HeadlinePoolModel;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
@@ -65,7 +64,7 @@ final class FallbackTitlesTest extends DbTestCase
     public function testAnUnchangedTitledStoryKeepsItsFallbackWhateverTheMemberOrder(): void
     {
         $entries = $this->portStrike();
-        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $entries);
+        $ids = TrendingFixtures::entryIds($entries);
 
         $titles = $this->fallbackTitlesOfTheStory([], [new StoredStoryModel(1, array_reverse($ids), $ids[1], true)]);
 
@@ -74,7 +73,7 @@ final class FallbackTitlesTest extends DbTestCase
 
     public function testAStoryWithoutARecordedFallbackEntryIsTitledAgain(): void
     {
-        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $this->portStrike());
+        $ids = TrendingFixtures::entryIds($this->portStrike());
 
         $titles = $this->fallbackTitlesOfTheStory([], [new StoredStoryModel(1, $ids, null, true)]);
 
@@ -83,7 +82,7 @@ final class FallbackTitlesTest extends DbTestCase
 
     public function testAStoryWhoseFallbackEntryLeftIsTitledAgain(): void
     {
-        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $this->portStrike());
+        $ids = TrendingFixtures::entryIds($this->portStrike());
 
         $titles = $this->fallbackTitlesOfTheStory([], [new StoredStoryModel(1, $ids, 99_999_999, true)]);
 
@@ -92,7 +91,7 @@ final class FallbackTitlesTest extends DbTestCase
 
     public function testAStoryThatNeverHadATitleIsTitledAgain(): void
     {
-        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $this->portStrike());
+        $ids = TrendingFixtures::entryIds($this->portStrike());
 
         $titles = $this->fallbackTitlesOfTheStory([], [new StoredStoryModel(1, $ids, $ids[1], false)]);
 
@@ -118,7 +117,7 @@ final class FallbackTitlesTest extends DbTestCase
 
     public function testATitledStoryWhoseTitleEntryAgedOutIsTitledAgain(): void
     {
-        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $this->portStrike(self::AGED_OUT_TIMES));
+        $ids = TrendingFixtures::entryIds($this->portStrike(self::AGED_OUT_TIMES));
 
         $titles = $this->fallbackTitlesOfTheStory([], [new StoredStoryModel(1, $ids, $ids[0], true)]);
 
@@ -128,7 +127,7 @@ final class FallbackTitlesTest extends DbTestCase
 
     public function testATitledStoryWhoseTitleEntryIsStillRecentKeepsIt(): void
     {
-        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $this->portStrike(self::AGED_OUT_TIMES));
+        $ids = TrendingFixtures::entryIds($this->portStrike(self::AGED_OUT_TIMES));
 
         $titles = $this->fallbackTitlesOfTheStory([], [new StoredStoryModel(1, $ids, $ids[1], true)]);
 
@@ -157,7 +156,8 @@ final class FallbackTitlesTest extends DbTestCase
     {
         $this->joinIntoOneStory($this->portStrike(), $this->englishOutlets(2));
 
-        $titles = $this->fallbackTitlesOfTheStory([], [], 'en');
+        $this->readerLanguageIs('en');
+        $titles = $this->fallbackTitlesOfTheStory([]);
 
         self::assertCount(1, $titles);
         self::assertContains($titles[0], self::ENGLISH_HEADLINES);
@@ -167,7 +167,8 @@ final class FallbackTitlesTest extends DbTestCase
     {
         $this->joinIntoOneStory($this->portStrike(), $this->englishOutlets(1));
 
-        $titles = $this->fallbackTitlesOfTheStory([], [], 'en');
+        $this->readerLanguageIs('en');
+        $titles = $this->fallbackTitlesOfTheStory([]);
 
         self::assertCount(1, $titles);
         self::assertNotContains($titles[0], self::ENGLISH_HEADLINES);
@@ -178,13 +179,13 @@ final class FallbackTitlesTest extends DbTestCase
         $germanEntries = $this->portStrike();
         $englishEntries = $this->englishOutlets(2);
         $this->joinIntoOneStory($germanEntries, $englishEntries);
-        $german = array_map(static fn (Entry $entry): int => $entry->requireId(), $germanEntries);
-        $english = array_map(static fn (Entry $entry): int => $entry->requireId(), $englishEntries);
+        $german = TrendingFixtures::entryIds($germanEntries);
+        $english = TrendingFixtures::entryIds($englishEntries);
 
+        $this->readerLanguageIs('en');
         $titles = $this->fallbackTitlesOfTheStory(
             [],
             [new StoredStoryModel(1, [...$german, ...$english], $german[1], true)],
-            'en',
         );
 
         self::assertCount(1, $titles);
@@ -197,12 +198,8 @@ final class FallbackTitlesTest extends DbTestCase
      *
      * @return list<string> the fallback titles the story's assignments received
      */
-    private function fallbackTitlesOfTheStory(array $tickered, array $stored = [], ?string $readerLocale = null): array
+    private function fallbackTitlesOfTheStory(array $tickered, array $stored = []): array
     {
-        if ($readerLocale !== null) {
-            $this->fixtures->owner()->setLocale($readerLocale);
-            $this->fixtures->flush();
-        }
         $grouping = TrendingWiring::grouping($this->entityManager, $this->clock);
         $run = $grouping->collect($this->fixtures->owner()->requireId(), TrendingWindow::Week);
         $stories = $grouping->stories($run);
@@ -229,8 +226,8 @@ final class FallbackTitlesTest extends DbTestCase
             $run,
             (new StoryMatching())->reshape($stories, $stored),
             $stored,
-            static fn (StoryAssignmentModel $assignment, StoredStoryModel $story, HeadlinePoolModel $pool): bool
-                => $story->keepsItsFallbackAgainst($assignment->group) && !$pool->hasLostItsCurrentEntry(),
+            static fn (StoryAssignmentModel $assignment, StoredStoryModel $story, \Closure $pool): bool
+                => $story->keepsItsFallbackAgainst($assignment->group) && !$pool()->hasLostItsCurrentEntry(),
         );
     }
 
@@ -242,37 +239,22 @@ final class FallbackTitlesTest extends DbTestCase
     private function portStrike(
         array $times = ['2031-05-14 08:00:00', '2031-05-14 09:00:00', '2031-05-14 10:00:00'],
     ): array {
-        $entries = [];
-        $titles = [self::CENTRED_HEADLINE, ...self::LATER_HEADLINES];
-        foreach ($times as $index => $time) {
-            $feed = $this->fixtures->feed('outlet' . $index);
-            $feed->recordTraits($feed->getTraits()->withLanguage(FeedLanguage::German));
-            $url = $feed->getUrl() . '/' . md5($titles[$index]);
-            $entries[] = $this->fixtures->article($feed, $titles[$index], $time, $url);
-        }
-        $this->fixtures->flush();
-
-        return $entries;
+        return $this->fixtures->outlets(
+            FeedLanguage::German,
+            array_combine($times, \array_slice([self::CENTRED_HEADLINE, ...self::LATER_HEADLINES], 0, \count($times))),
+        );
     }
 
     /** @return list<Entry> */
     private function englishOutlets(int $count): array
     {
-        $entries = [];
-        for ($index = 0; $index < $count; ++$index) {
-            $feed = $this->fixtures->feed('english' . $index);
-            $feed->recordTraits($feed->getTraits()->withLanguage(FeedLanguage::English));
-            $url = $feed->getUrl() . '/' . md5(self::ENGLISH_HEADLINES[$index]);
-            $entries[] = $this->fixtures->article(
-                $feed,
-                self::ENGLISH_HEADLINES[$index],
-                '2031-05-14 0' . (8 + $index) . ':30:00',
-                $url,
-            );
-        }
-        $this->fixtures->flush();
-
-        return $entries;
+        return $this->fixtures->outlets(
+            FeedLanguage::English,
+            array_combine(
+                \array_slice(['2031-05-14 08:30:00', '2031-05-14 09:30:00'], 0, $count),
+                \array_slice(self::ENGLISH_HEADLINES, 0, $count),
+            ),
+        );
     }
 
     /**
@@ -282,12 +264,18 @@ final class FallbackTitlesTest extends DbTestCase
     private function joinIntoOneStory(array $german, array $english): void
     {
         $this->entityManager->getConnection()->executeStatement(
-            'UPDATE entry SET url_hash = ? WHERE id IN (' . implode(',', array_map(
-                static fn (Entry $entry): int => $entry->requireId(),
-                [...$german, ...$english],
-            )) . ')',
+            'UPDATE entry SET url_hash = ? WHERE id IN (' . implode(
+                ',',
+                TrendingFixtures::entryIds([...$german, ...$english]),
+            ) . ')',
             [(new UrlNormalizer())->hash(self::SHARED_ARTICLE_URL)],
         );
+    }
+
+    private function readerLanguageIs(string $locale): void
+    {
+        $this->fixtures->owner()->setLocale($locale);
+        $this->fixtures->flush();
     }
 
     private function retitle(Entry $entry, string $title): void
