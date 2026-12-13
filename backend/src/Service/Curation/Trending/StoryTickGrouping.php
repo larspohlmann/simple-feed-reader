@@ -44,8 +44,10 @@ final readonly class StoryTickGrouping
         if ($arrived === []) {
             return new StoryMatchModel([], [], 0);
         }
+        $storiesByMember = self::collectStoriesByMember($stored);
+        $heldStoryByEntry = $placedStoryByEntry + self::collectArrivedMemberships($arrived, $storiesByMember);
         $arrivedLinks = $this->storyLinks->touching($run, $arrived);
-        $membersByStory = self::collectCandidateMembers($arrivedLinks, $placedStoryByEntry);
+        $membersByStory = self::collectCandidateMembers($arrivedLinks, $heldStoryByEntry);
         $arrivedSet = array_flip($arrived);
         $touchedGroups = array_values(array_filter(
             $this->buildGroups($run, $arrivedLinks, $membersByStory),
@@ -54,9 +56,29 @@ final readonly class StoryTickGrouping
 
         return self::buildMatch(
             array_map($run->buildStory(...), $touchedGroups),
-            $placedStoryByEntry,
-            self::collectStoriesByMember($stored),
+            $heldStoryByEntry,
+            $storiesByMember,
         );
+    }
+
+    /**
+     * An arrived entry a stored story already holds is seeded with that story, never grouped as a free entry.
+     *
+     * @param list<int>             $arrived
+     * @param array<int, list<int>> $storiesByMember
+     *
+     * @return array<int, int> entry id => the stored story holding it
+     */
+    private static function collectArrivedMemberships(array $arrived, array $storiesByMember): array
+    {
+        $memberships = [];
+        foreach ($arrived as $entryId) {
+            if (isset($storiesByMember[$entryId])) {
+                $memberships[$entryId] = $storiesByMember[$entryId][0];
+            }
+        }
+
+        return $memberships;
     }
 
     /**
@@ -78,22 +100,22 @@ final readonly class StoryTickGrouping
 
     /**
      * @param list<StoryLinkModel> $arrivedLinks
-     * @param array<int, int>      $placedStoryByEntry
+     * @param array<int, int>      $heldStoryByEntry
      *
-     * @return array<int, non-empty-list<int>> story id => its placed entries, for every story a link reaches
+     * @return array<int, non-empty-list<int>> story id => its held entries, for every story a link reaches
      */
-    private static function collectCandidateMembers(array $arrivedLinks, array $placedStoryByEntry): array
+    private static function collectCandidateMembers(array $arrivedLinks, array $heldStoryByEntry): array
     {
         $candidates = [];
         foreach ($arrivedLinks as $link) {
             foreach ([$link->firstEntryId, $link->secondEntryId] as $entryId) {
-                if (isset($placedStoryByEntry[$entryId])) {
-                    $candidates[$placedStoryByEntry[$entryId]] = true;
+                if (isset($heldStoryByEntry[$entryId])) {
+                    $candidates[$heldStoryByEntry[$entryId]] = true;
                 }
             }
         }
         $membersByStory = [];
-        foreach ($placedStoryByEntry as $entryId => $storyId) {
+        foreach ($heldStoryByEntry as $entryId => $storyId) {
             if (isset($candidates[$storyId])) {
                 $membersByStory[$storyId][] = $entryId;
             }
@@ -129,27 +151,27 @@ final readonly class StoryTickGrouping
 
     /**
      * @param list<TrendingStoryModel> $groups every group holding an arrived entry
-     * @param array<int, int>          $placedStoryByEntry
+     * @param array<int, int>          $heldStoryByEntry
      * @param array<int, list<int>>    $storiesByMember
      */
     private static function buildMatch(
         array $groups,
-        array $placedStoryByEntry,
+        array $heldStoryByEntry,
         array $storiesByMember,
     ): StoryMatchModel {
         $assignments = [];
         $merges = [];
         foreach ($groups as $story) {
-            $placedMembers = array_values(array_filter(
+            $heldMembers = array_values(array_filter(
                 $story->entryIds(),
-                static fn (int $entryId): bool => isset($placedStoryByEntry[$entryId]),
+                static fn (int $entryId): bool => isset($heldStoryByEntry[$entryId]),
             ));
-            if ($placedMembers === [] && $story->outletCount() < TrendingWindow::MULTIPLE_SOURCES) {
+            if ($heldMembers === [] && $story->outletCount() < TrendingWindow::MULTIPLE_SOURCES) {
                 continue;
             }
             $storyIds = array_values(array_unique(array_map(
-                static fn (int $entryId): int => $placedStoryByEntry[$entryId],
-                $placedMembers,
+                static fn (int $entryId): int => $heldStoryByEntry[$entryId],
+                $heldMembers,
             )));
             sort($storyIds);
             $merges = [...$merges, ...self::buildMerges($storyIds)];

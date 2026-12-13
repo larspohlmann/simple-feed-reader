@@ -32,6 +32,7 @@ final class TrendingDayTickTest extends DbTestCase
     private const string VOLCANO_STILL_TODAY = 'Island Vulkan Ausbruch heute';
     private const string AIRPORT_STRIKE = 'Flughafen Keflavik gesperrt Streik';
     private const string AIRPORT_STRIKE_TODAY = 'Streik Flughafen Keflavik gesperrt heute';
+    private const string AIRPORT_STRIKE_LIVE = 'Streik Flughafen Keflavik gesperrt live';
     private const string VOLCANO_AND_AIRPORT = 'Vulkan Ausbruch Island Flughafen Keflavik gesperrt Streik';
 
     private TrendingFixtures $fixtures;
@@ -156,6 +157,29 @@ final class TrendingDayTickTest extends DbTestCase
 
         self::assertSame($storyIds, $this->storyIds());
         self::assertContains($this->placements(TrendingWindow::Day)[$bridge->requireId()] ?? null, $storyIds);
+    }
+
+    public function testAnArrivedMemberOfOneStoryLinkingToAnotherStaysInItsOwnOnly(): void
+    {
+        $volcano = $this->entries(
+            [self::VOLCANO, self::VOLCANO_TODAY, self::AIRPORT_STRIKE, self::AIRPORT_STRIKE_TODAY],
+        );
+        $this->buildDay();
+        $volcanoStoryId = $this->placements(TrendingWindow::Day)[$volcano[0]->requireId()] ?? null;
+        self::assertNotNull($volcanoStoryId);
+        $volcanoStory = $this->entityManager->find(TrendingStory::class, $volcanoStoryId);
+        self::assertNotNull($volcanoStory);
+        $member = $this->arrive(self::AIRPORT_STRIKE_LIVE);
+        $this->fixtures->join($volcanoStory, '2031-05-14 12:04:00', $member);
+        $this->fixtures->place(TrendingWindow::Week, $volcanoStory, $member);
+
+        $this->tick();
+
+        self::assertSame(
+            [$volcanoStoryId],
+            $this->intColumn('SELECT story_id FROM trending_story_entry WHERE entry_id = ' . $member->requireId()),
+        );
+        self::assertSame($volcanoStoryId, $this->placements(TrendingWindow::Day)[$member->requireId()] ?? null);
     }
 
     public function testATickRightAfterABuildWithNothingNewChangesNoStory(): void

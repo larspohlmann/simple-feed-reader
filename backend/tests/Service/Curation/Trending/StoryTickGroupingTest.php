@@ -31,6 +31,7 @@ final class StoryTickGroupingTest extends TestCase
     private const string FOOTBALL = 'Fussball Bundesliga Tabelle';
     private const string AIRPORT_STRIKE = 'Flughafen Keflavik gesperrt Streik';
     private const string AIRPORT_STRIKE_TODAY = 'Streik Flughafen Keflavik gesperrt heute';
+    private const string AIRPORT_STRIKE_LIVE = 'Streik Flughafen Keflavik gesperrt live';
     private const string VOLCANO_AND_AIRPORT = 'Vulkan Ausbruch Island Flughafen Keflavik gesperrt Streik';
 
     public function testAnArrivedEntryJoinsTheStoredStoryItLinksToHalfOf(): void
@@ -75,17 +76,41 @@ final class StoryTickGroupingTest extends TestCase
         self::assertSame([], self::readJoining($match->assignments[0]));
     }
 
-    public function testAnArrivedEntryAnotherStoryHoldsStillJoinsTheStoryItGroupsWith(): void
+    public function testAnArrivedMemberLinkingToAnotherStoryTooNarrowlyToBridgeStaysInItsOwn(): void
     {
         $match = self::group(
-            [self::VOLCANO, self::VOLCANO_TODAY, self::ELECTION, self::VOLCANO_LIVE],
-            [4],
-            [1 => 7, 2 => 7, 3 => 7],
-            [11 => [4]],
+            [
+                self::VOLCANO,
+                self::VOLCANO_TODAY,
+                self::AIRPORT_STRIKE,
+                self::AIRPORT_STRIKE_TODAY,
+                self::AIRPORT_STRIKE_LIVE,
+            ],
+            [5],
+            [1 => 7, 2 => 7, 3 => 9, 4 => 9],
+            [7 => [5]],
         );
 
-        self::assertSame([1, 2, 3], $match->assignments[0]->storedEntryIds);
-        self::assertSame([4], self::readJoining($match->assignments[0]));
+        self::assertSame([], $match->merges);
+        self::assertCount(1, $match->assignments);
+        self::assertSame(7, $match->assignments[0]->storyId);
+        self::assertSame([1, 2, 5], $match->assignments[0]->storedEntryIds);
+        self::assertSame([], self::readJoining($match->assignments[0]));
+    }
+
+    public function testAnArrivedMemberBridgingItsStoryToAnOlderOneMergesThemIntoTheOlder(): void
+    {
+        $match = self::group(
+            [self::VOLCANO, self::VOLCANO_TODAY, self::VOLCANO_LIVE, self::VOLCANO_AIRPORT, self::VOLCANO_STILL_TODAY],
+            [5],
+            [1 => 7, 2 => 7, 3 => 9, 4 => 9],
+            [9 => [5]],
+        );
+
+        self::assertEquals([new StoryMergeModel(7, 9)], $match->merges);
+        self::assertCount(1, $match->assignments);
+        self::assertSame(7, $match->assignments[0]->storyId);
+        self::assertSame([], self::readJoining($match->assignments[0]));
     }
 
     public function testAnArrivedEntryLinkingToTooFewOfAStoryStartsNothingWithIt(): void
