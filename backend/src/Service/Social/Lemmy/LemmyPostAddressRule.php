@@ -9,6 +9,8 @@ use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
 use App\Service\Content\Comments\Support\LemmyPostAddress;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
+use App\Service\Foundation\Url\Support\LemmyPostUrl;
+use App\Service\Social\Lemmy\Support\LemmyProfileUrl;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Model\SocialPostAddressModel;
 use App\Service\Social\Social\PostAddressRule\PostAddressRuleInterface;
@@ -17,7 +19,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 #[AsTaggedItem(index: SocialNetwork::Lemmy->value)]
 final readonly class LemmyPostAddressRule implements PostAddressRuleInterface
 {
-    private const string NOT_DELETED = 'Lemmy posts are not deleted from this reader.';
+    private const string NO_THREAD_REPLIES = 'A Lemmy post has no thread replies to delete.';
 
     public function findPost(Entry $entry): ?SocialPostAddressModel
     {
@@ -45,21 +47,26 @@ final readonly class LemmyPostAddressRule implements PostAddressRuleInterface
 
     public function findAuthorIdentity(Entry $entry, SocialPostAddressModel $post): ?string
     {
-        return null;
+        $profileUrl = $entry->getAuthor()->getProfileUrl();
+        $handle = null === $profileUrl ? null : LemmyProfileUrl::parseHandle($profileUrl);
+
+        return null === $handle ? null : mb_strtolower($handle->full);
     }
 
     public function requireOwnPostId(SocialPostAddressModel $post, SocialAccount $account): string
     {
-        throw new SocialPostRefusedException(self::NOT_DELETED);
+        return null === LemmyPostUrl::parse($post->address)
+            ? throw new SocialPostRefusedException('The post is no Lemmy post page.')
+            : $post->address;
     }
 
     public function requireOwnReplyId(string $url, SocialAccount $account): string
     {
-        throw new SocialPostRefusedException(self::NOT_DELETED);
+        throw new SocialPostRefusedException(self::NO_THREAD_REPLIES);
     }
 
     public function requireOwnReplyGuids(string $url, SocialAccount $account): array
     {
-        throw new SocialPostRefusedException(self::NOT_DELETED);
+        throw new SocialPostRefusedException(self::NO_THREAD_REPLIES);
     }
 }

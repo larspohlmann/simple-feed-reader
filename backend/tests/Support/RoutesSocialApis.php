@@ -100,15 +100,15 @@ trait RoutesSocialApis
         return $entry->requireId();
     }
 
-    private function lemmyAccountOf(User $user, string $host = 'lemmy.example'): SocialAccount
+    private function lemmyAccountOf(User $user, string $host = 'lemmy.example', string $name = 'lars'): SocialAccount
     {
         /** @var InstanceSecretCipher $instanceCipher */
         $instanceCipher = self::getContainer()->get(InstanceSecretCipher::class);
         $account = new SocialAccount(
             $user,
             SocialNetwork::Lemmy,
-            'lars@' . $host,
-            '@lars@' . $host,
+            $name . '@' . $host,
+            '@' . $name . '@' . $host,
             'https://' . $host,
             (new SocialCredentialCipher($instanceCipher))->seal($user->requireId(), SocialAccounts::LEMMY_JWT),
             '',

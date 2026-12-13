@@ -14,6 +14,7 @@ final readonly class EntryListRowLemmy
         public ?PostCommunity $community,
         /** null unless the reader has a Lemmy account; None for every post they can vote on */
         public ?VoteScore $myVote,
+        public bool $isOwn = false,
     ) {
     }
 }

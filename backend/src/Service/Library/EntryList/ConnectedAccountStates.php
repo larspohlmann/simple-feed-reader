@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service\Library\EntryList;
 
 use App\Entity\Entry;
-use App\Entity\LemmyPost;
 use App\Entity\SocialAccount;
 use App\Enum\CanonicalItemKind;
 use App\Enum\SocialNetwork;
@@ -17,6 +16,7 @@ use App\Repository\LemmyPostRepository;
 use App\Repository\SocialAccountRepository;
 use App\Repository\SocialLikeRepository;
 use App\Service\Library\EntryList\Model\ConnectedAccountStatesModel;
+use App\Service\Library\EntryList\Pass\LemmyPageFacts;
 use App\Service\Social\Social\Model\SocialPostAddressModel;
 use App\Service\Social\Social\ProfileFeeds;
 use App\Service\Social\Social\SocialPostAddresses;
@@ -38,23 +38,22 @@ final readonly class ConnectedAccountStates
     public function buildStates(array $entries, int $userId): ConnectedAccountStatesModel
     {
         $postAddresses = $this->collectPostAddresses($entries);
-        $lemmyItemIds = self::collectItemIds(array_filter(
+        $lemmyEntries = array_filter(
             $entries,
             static fn (Entry $entry): bool => CanonicalItemKind::Lemmy === $entry->getCanonicalItem()?->getKind(),
-        ));
+        );
+        $lemmyItemIds = self::collectItemIds($lemmyEntries);
         $accountsByNetwork = $this->loadAccountsByNetwork($postAddresses, $lemmyItemIds, $userId);
         $socialStates = $this->buildSocialStates($entries, $postAddresses, $accountsByNetwork, $userId);
-        $votes = $this->loadVotes($lemmyItemIds, $accountsByNetwork, $userId);
-        $lemmyPosts = $this->lemmyPosts->findByCanonicalItemIds($lemmyItemIds);
+        $lemmyFacts = new LemmyPageFacts(
+            $this->lemmyPosts->findByCanonicalItemIds($lemmyItemIds),
+            $this->loadVotes($lemmyItemIds, $accountsByNetwork, $userId),
+            $this->collectOwnEntryIds($lemmyEntries, $accountsByNetwork[SocialNetwork::Lemmy->value] ?? []),
+        );
 
         $lemmyStates = [];
         foreach ($entries as $entryId => $entry) {
-            $itemId = $entry->getCanonicalItemId();
-            $lemmy = $this->buildLemmyRow(
-                $entry,
-                null === $itemId ? null : ($lemmyPosts[$itemId] ?? null),
-                null === $itemId ? null : ($votes[$itemId] ?? null),
-            );
+            $lemmy = $this->buildLemmyRow($entry, $lemmyFacts);
             if (null !== $lemmy) {
                 $lemmyStates[$entryId] = $lemmy;
             }
@@ -191,11 +190,35 @@ final readonly class ConnectedAccountStates
         return $addresses;
     }
 
-    private function buildLemmyRow(Entry $entry, ?LemmyPost $post, ?VoteScore $myVote): ?EntryListRowLemmy
+    /**
+     * @param array<int, Entry> $lemmyEntries by entry id
+     * @param list<SocialAccount> $lemmyAccounts
+     *
+     * @return array<int, true> the ids of the entries one of the accounts wrote
+     */
+    private function collectOwnEntryIds(array $lemmyEntries, array $lemmyAccounts): array
+    {
+        if ([] === $lemmyAccounts) {
+            return [];
+        }
+
+        return array_map(
+            static fn (): bool => true,
+            array_filter(
+                $lemmyEntries,
+                fn (Entry $entry): bool => null !== $this->postAddresses->findAuthorAmong($entry, $lemmyAccounts),
+            ),
+        );
+    }
+
+    private function buildLemmyRow(Entry $entry, LemmyPageFacts $lemmyFacts): ?EntryListRowLemmy
     {
         $item = $entry->getCanonicalItem();
         $score = CanonicalItemKind::Lemmy === $item?->getKind() ? $item->getScore() : null;
-        if (null === $post && null === $score && null === $myVote) {
+        $post = $lemmyFacts->findPost($entry);
+        $myVote = $lemmyFacts->findVote($entry);
+        $isOwn = $lemmyFacts->isOwn($entry);
+        if (null === $post && null === $score && null === $myVote && !$isOwn) {
             return null;
         }
         $community = $post?->getCommunity();
@@ -203,6 +226,6 @@ final readonly class ConnectedAccountStates
         $feedIdentity = $this->profileFeeds->selectRule(SocialNetwork::Lemmy)->parseIdentity($feedUrl);
         $inOwnFeed = null !== $feedIdentity && strtolower($feedIdentity) === $community?->identity;
 
-        return new EntryListRowLemmy($score, $inOwnFeed ? null : $community, $myVote);
+        return new EntryListRowLemmy($score, $inOwnFeed ? null : $community, $myVote, $isOwn);
     }
 }

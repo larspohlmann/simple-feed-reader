@@ -313,6 +313,25 @@ final class SocialPostAddressesTest extends TestCase
         yield 'an article is nobody\'s post' => [self::authoredEntry($plain, 'https://example.com/a'), null];
     }
 
+    public function testALemmyPostIsMineWhenMyLemmyAccountWroteIt(): void
+    {
+        $entry = LemmyPostEntries::buildEntry(new Feed('https://example.com/feed.xml'));
+        LemmyPostEntries::linkItem($entry);
+        $entry->setAuthor(new EntryAuthor('Alice', 'https://lemmy.example/u/Alice'));
+        $account = SocialAccounts::lemmyAs(SocialAccounts::owner(), 'alice@lemmy.example');
+
+        self::assertSame($account, $this->postAddresses->findAuthorAmong($entry, [$account]));
+    }
+
+    public function testAnArticleDiscussedOnLemmyIsNobodysPost(): void
+    {
+        $entry = LemmyPostEntries::buildEntry(new Feed('https://example.com/feed.xml'), 'https://lemmy.example/post/5');
+        $entry->setAuthor(new EntryAuthor('Alice', 'https://lemmy.example/u/alice'));
+        $account = SocialAccounts::lemmyAs(SocialAccounts::owner(), 'alice@lemmy.example');
+
+        self::assertNull($this->postAddresses->findAuthorAmong($entry, [$account]));
+    }
+
     private static function classifiedFeed(string $url, ?SocialNetwork $network): Feed
     {
         $feed = new Feed($url);
