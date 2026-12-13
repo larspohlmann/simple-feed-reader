@@ -108,8 +108,9 @@ describe('ArticleSummaryComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  const startSummary = () => TestBed.inject(ArticleSummaryActions).generate();
   const begin = () => {
-    TestBed.inject(ArticleSummaryActions).generate();
+    startSummary();
     render();
   };
   const header = (element: HTMLElement) => element.querySelector<HTMLButtonElement>('.card .head');
@@ -122,7 +123,7 @@ describe('ArticleSummaryComponent', () => {
   it('opens and announces a summary whose stream ended before the card could look', () => {
     const element = mount();
 
-    TestBed.inject(ArticleSummaryActions).generate();
+    startSummary();
     streams[0].next({ type: 'delta', text: 'The saved' });
     streams[0].next({ type: 'done', summary: SAVED });
     render();
@@ -134,7 +135,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('lets a reader collapse a summary just written, and leaving and returning does not reopen it', () => {
     const element = mount();
-    TestBed.inject(ArticleSummaryActions).generate();
+    startSummary();
     streams[0].next({ type: 'done', summary: SAVED });
     render();
 
@@ -151,7 +152,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('does not reopen a summary written in a card that was left before it ended', () => {
     const element = mount();
-    TestBed.inject(ArticleSummaryActions).generate();
+    startSummary();
     openEntry(8);
     render();
     streams[0].next({ type: 'done', summary: SAVED });
@@ -295,7 +296,6 @@ describe('ArticleSummaryComponent', () => {
 
     expect(streams[0].observed).toBe(true);
     expect(element.querySelector('.card')).toBeNull();
-    expect(element.querySelector('.card')).toBeNull();
 
     streams[0].next({ type: 'done', summary: SAVED });
     render();
@@ -319,6 +319,7 @@ describe('ArticleSummaryComponent', () => {
     streams[0].next({ type: 'done', summary: SAVED });
     render();
     expect(header(element)!.getAttribute('aria-expanded')).toBe('true');
+    expect(announce).toHaveBeenCalledTimes(1);
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
@@ -337,6 +338,7 @@ describe('ArticleSummaryComponent', () => {
 
     expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
     expect(header(element)!.textContent).toContain('AI summary');
+    expect(announce).not.toHaveBeenCalled();
     expect(generate).toHaveBeenCalledTimes(1);
   });
 

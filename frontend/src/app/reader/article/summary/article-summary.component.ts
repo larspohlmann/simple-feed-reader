@@ -6,7 +6,6 @@ import {
   computed,
   effect,
   inject,
-  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -21,7 +20,7 @@ import { IconComponent } from '../../../shared/icon/icon.component';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../../shared/toast/toast.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { ArticleSummaryActions } from './article-summary-actions';
-import { SummaryStreams, summaryStreamKey } from './summary-streams';
+import { SummaryStreams } from './summary-streams';
 import { SavedSummary } from './summary.models';
 
 /** The problems `reader.summary.problem.<type>` words for the reader; any other reads as `reader.summary.failed`. */
@@ -65,29 +64,27 @@ export class ArticleSummaryComponent {
   protected readonly model = computed(() => this.availability().model);
 
   private readonly writingCard = viewChild<ElementRef<HTMLElement>>('writingCard');
-  private readonly expanded = signal(false);
   private shownKey: string | null = null;
 
-  private readonly streamKey = computed(() => {
-    const target = this.source.summaryTarget();
-    return target === null ? null : summaryStreamKey(target);
-  });
+  private readonly streamKey = this.actions.streamKey;
   private readonly stream = computed(() => {
     const key = this.streamKey();
     return key === null ? null : this.streams.state(key);
   });
+  private readonly finished = computed(() => {
+    const stream = this.stream();
+    return stream?.kind === 'done' ? stream.summary : null;
+  });
 
   private readonly isExpanded = computed(() => {
     const key = this.streamKey();
-    return this.expanded() || (key !== null && this.actions.startedKey() === key);
+    return key !== null && this.actions.openKey() === key;
   });
-
-  protected readonly canGenerate = this.actions.canGenerate;
 
   protected readonly view = computed<SummaryView>(() => {
     const stream = this.stream();
     if (stream?.kind === 'writing') return stream;
-    const summary = (stream?.kind === 'done' ? stream.summary : null) ?? this.source.savedSummary();
+    const summary = this.finished() ?? this.source.savedSummary();
     const expanded = this.isExpanded();
     if (stream?.kind === 'failed') {
       return { kind: 'failed', messageKey: messageKeyFor(stream.problem), summary, expanded };
@@ -109,8 +106,10 @@ export class ArticleSummaryComponent {
   }
 
   protected toggle(): void {
-    this.expanded.set(!this.isExpanded());
-    this.actions.forget();
+    const key = this.streamKey();
+    if (key === null) return;
+    if (this.isExpanded()) this.actions.close();
+    else this.actions.open(key);
   }
 
   protected copy(text: string): void {
@@ -121,14 +120,10 @@ export class ArticleSummaryComponent {
   /** The writing card is busy rather than live, so the growing text is not read out again and again. */
   private announceWhenWritten(): void {
     effect(() => {
+      const summary = this.finished();
       const key = this.streamKey();
-      const stream = this.stream();
-      if (key === null || stream?.kind !== 'done' || this.actions.startedKey() !== key) return;
-      untracked(() => {
-        this.expanded.set(true);
-        this.actions.forget();
-        void this.announcer.announce(stream.summary.text, 'polite');
-      });
+      if (summary === null || key === null || !this.actions.takeAnnouncementFor(key)) return;
+      untracked(() => void this.announcer.announce(summary.text, 'polite'));
     });
   }
 
@@ -137,11 +132,8 @@ export class ArticleSummaryComponent {
     effect(() => {
       const card = this.writingCard();
       const key = this.streamKey();
-      if (card === undefined || key === null || this.actions.focusKey() !== key) return;
-      untracked(() => {
-        card.nativeElement.focus();
-        this.actions.focusTaken();
-      });
+      if (card === undefined || key === null || !this.actions.takeFocusFor(key)) return;
+      card.nativeElement.focus();
     });
   }
 
@@ -150,10 +142,8 @@ export class ArticleSummaryComponent {
     this.leave();
     if (key !== null) this.streams.release(key);
     this.shownKey = key;
-    const writing = key !== null && this.streams.state(key)?.kind === 'writing';
-    this.expanded.set(writing);
-    if (writing) this.actions.watch(key);
-    else this.actions.forget();
+    if (key !== null && this.streams.state(key)?.kind === 'writing') this.actions.open(key);
+    else this.actions.close();
   }
 
   private leave(): void {

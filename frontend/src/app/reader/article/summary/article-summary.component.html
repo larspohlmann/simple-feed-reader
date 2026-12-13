@@ -44,7 +44,7 @@
     class="failure"
     [message]="messageKey | transloco"
     [actionLabel]="'reader.summary.retry' | transloco"
-    [actionDisabled]="!canGenerate()"
+    [actionDisabled]="!actions.canGenerate()"
     (action)="actions.generate()"
   />
 </ng-template>
@@ -71,7 +71,7 @@
         @if (summary.model) {
           <span class="model">{{ summary.model }}</span>
         }
-        @if (canGenerate()) {
+        @if (actions.canGenerate()) {
           <button type="button" (click)="actions.generate()">
             {{ 'reader.summary.regenerate' | transloco }}
           </button>

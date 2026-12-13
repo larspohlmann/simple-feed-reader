@@ -20,47 +20,61 @@ export class ArticleSummaryActions {
   private readonly offline = injectOffline();
   private readonly availability = inject(SummaryAvailabilityService).summaries;
 
+  readonly streamKey = computed(() => {
+    const target = this.source.summaryTarget();
+    return target === null ? null : summaryStreamKey(target);
+  });
+
+  private readonly longEnough = computed(
+    () => countWords(this.source.summaryText(), MINIMUM_WORDS) >= MINIMUM_WORDS,
+  );
+
   readonly canGenerate = computed(
     () =>
       this.availability().available &&
       !this.offline() &&
       this.source.summaryTarget() !== null &&
-      countWords(this.source.summaryText(), MINIMUM_WORDS) >= MINIMUM_WORDS,
+      this.longEnough(),
   );
 
   readonly linkShown = computed(() => {
-    const target = this.source.summaryTarget();
-    return (
-      this.canGenerate() &&
-      target !== null &&
-      this.source.savedSummary() === null &&
-      this.streams.state(summaryStreamKey(target)) === null
-    );
+    const key = this.streamKey();
+    if (key === null || !this.canGenerate()) return false;
+    return this.source.savedSummary() === null && this.streams.state(key) === null;
   });
 
-  private readonly started = signal<string | null>(null);
-  readonly startedKey = this.started.asReadonly();
-  private readonly focusWanted = signal<string | null>(null);
-  readonly focusKey = this.focusWanted.asReadonly();
+  private readonly opened = signal<string | null>(null);
+  readonly openKey = this.opened.asReadonly();
+  private focusKey: string | null = null;
+  private announcementKey: string | null = null;
 
-  watch(key: string): void {
-    this.started.set(key);
+  open(key: string): void {
+    this.opened.set(key);
   }
 
-  forget(): void {
-    this.started.set(null);
+  close(): void {
+    this.opened.set(null);
   }
 
-  focusTaken(): void {
-    this.focusWanted.set(null);
+  takeFocusFor(key: string): boolean {
+    const wanted = this.focusKey === key;
+    if (wanted) this.focusKey = null;
+    return wanted;
+  }
+
+  takeAnnouncementFor(key: string): boolean {
+    const wanted = this.announcementKey === key;
+    if (wanted) this.announcementKey = null;
+    return wanted;
   }
 
   generate(): void {
     const target = this.source.summaryTarget();
-    if (target === null) return;
-    const key = summaryStreamKey(target);
-    this.started.set(key);
-    this.focusWanted.set(key);
+    const key = this.streamKey();
+    if (target === null || key === null) return;
+    this.opened.set(key);
+    this.focusKey = key;
+    this.announcementKey = key;
     this.streams.generate(
       target,
       this.source.summaryText(),
