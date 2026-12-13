@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Service\Outbound\Fetch\FaviconResolver;
 
-use App\Service\Foundation\Url\Support\HttpsImageUrl;
+use App\Service\Foundation\Html\Support\HtmlDocumentParser;
 use App\Service\Outbound\Fetch\BatchFeedFetcher\BatchFeedFetcherInterface;
 use App\Service\Outbound\Fetch\Model\FetchOutcomeModel;
 use App\Service\Outbound\Fetch\Model\FetchTicketModel;
 use App\Service\Outbound\Fetch\Pass\PageUrls;
+use App\Service\Outbound\Fetch\Support\DeclaredIcon;
 use App\Service\Outbound\Fetch\Support\LemmySiteIcon;
 use Psr\Log\LoggerInterface;
 
@@ -127,63 +128,9 @@ final readonly class FaviconResolver implements FaviconResolverInterface
             return null;
         }
 
-        return $this->pickIcon($body, new PageUrls($response->finalUrl)) ?? LemmySiteIcon::in($body);
-    }
+        $document = HtmlDocumentParser::parseOrEmpty($body);
 
-    private function pickIcon(string $html, PageUrls $pageUrls): ?string
-    {
-        $document = new \DOMDocument();
-        $previous = libxml_use_internal_errors(true);
-        // LIBXML_NONET: never let the parser dereference external entities.
-        $document->loadHTML($html, \LIBXML_NONET);
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-
-        $best = null;
-        $bestSize = -1;
-        foreach ($document->getElementsByTagName('link') as $link) {
-            // Matches "icon", "shortcut icon" and "apple-touch-icon".
-            if (!str_contains(strtolower(trim($link->getAttribute('rel'))), 'icon')) {
-                continue;
-            }
-            $resolved = HttpsImageUrl::parseUrl($pageUrls->httpUrl($link->getAttribute('href')));
-            if (null === $resolved) {
-                continue;
-            }
-
-            $size = self::largestSize($link->getAttribute('sizes'));
-            if ($size > $bestSize) {
-                $bestSize = $size;
-                $best = $resolved;
-            }
-        }
-
-        return $best;
-    }
-
-    /**
-     * The largest edge declared in a `sizes` attribute ("32x32 16x16" -> 32).
-     * A scalable icon ("any", typically SVG) outranks any raster size; an absent
-     * or unparseable attribute scores 0 so a sized icon always wins over it.
-     */
-    private static function largestSize(string $sizes): int
-    {
-        $sizes = strtolower(trim($sizes));
-        if ('' === $sizes) {
-            return 0;
-        }
-        if (str_contains($sizes, 'any')) {
-            return \PHP_INT_MAX;
-        }
-
-        $largest = 0;
-        foreach (preg_split('/\s+/', $sizes) ?: [] as $token) {
-            if (1 === preg_match('/^(\d+)x\d+$/', $token, $matches)) {
-                $largest = max($largest, (int) $matches[1]);
-            }
-        }
-
-        return $largest;
+        return DeclaredIcon::findIn($document, new PageUrls($response->finalUrl)) ?? LemmySiteIcon::in($body);
     }
 
     private static function httpsOrigin(string $url): ?string
