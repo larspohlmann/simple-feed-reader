@@ -40,6 +40,11 @@ enum TrendingWindow: string
         return $now->modify(\sprintf('-%d seconds', $this->spanSeconds()));
     }
 
+    public static function risingSince(\DateTimeImmutable $now): \DateTimeImmutable
+    {
+        return $now->modify(\sprintf('-%d seconds', self::RISING_SECONDS));
+    }
+
     private function spanSeconds(): int
     {
         return match ($this) {

@@ -43,6 +43,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
     private const string POST = 'https://social.example/@poster/1';
     private const string OTHER_POST = 'https://social.example/@other/1';
     private const string SAME_POSTERS_OTHER_POST = 'https://social.example/@poster/2';
+    private const string MEMBER_DATE = '2031-05-14 09:00:00';
     private const string BEFORE_THE_RISE = '2031-05-14 08:00:00';
     private const string RISING_SINCE = '2031-05-14 10:00:00';
     private const string SINCE_THE_RISE = '2031-05-14 10:30:00';
@@ -1077,7 +1078,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
     {
         return $this->fixtures->storyOfSites(TrendingWindow::Day, $lastSeen, array_map(
             fn (array $feedAndSite): array => [
-                $this->member($feedAndSite[0], $feedAndSite[2] ?? '2031-05-14 09:00:00'),
+                $this->member($feedAndSite[0], $feedAndSite[2] ?? self::MEMBER_DATE),
                 $feedAndSite[1],
             ],
             $feedsAndSites,
@@ -1091,7 +1092,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
      */
     private function copiesOf(string $postUrl, string $site, string ...$timelines): array
     {
-        return $this->copiesAt('2031-05-14 09:00:00', $postUrl, $site, ...$timelines);
+        return $this->copiesAt(self::MEMBER_DATE, $postUrl, $site, ...$timelines);
     }
 
     /** @return list<array{Entry, string}> */
@@ -1167,7 +1168,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         );
     }
 
-    private function member(Feed $feed, string $effectiveDate = '2031-05-14 09:00:00'): Entry
+    private function member(Feed $feed, string $effectiveDate = self::MEMBER_DATE): Entry
     {
         return $this->fixtures->entry($feed, 'Story entry', $effectiveDate);
     }

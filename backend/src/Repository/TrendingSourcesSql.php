@@ -34,23 +34,23 @@ final class TrendingSourcesSql
      */
     public static function sources(): string
     {
-        return self::buildSources([]);
+        return self::buildSources('');
     }
 
     /** The sources with a member older than `:risingSince`. */
     public static function settledSources(): string
     {
-        return self::buildSources([self::BEFORE_THE_RISE]);
+        return self::buildSources(self::BEFORE_THE_RISE);
     }
 
     public static function articleSites(): string
     {
-        return self::buildArticleSites([]);
+        return self::buildArticleSites('');
     }
 
     public static function sharingAccounts(): string
     {
-        return self::buildSharingAccounts([]);
+        return self::buildSharingAccounts('');
     }
 
     /**
@@ -67,44 +67,39 @@ final class TrendingSourcesSql
         ];
     }
 
-    /** @param list<string> $restrictions what a member must also meet to count */
-    private static function buildSources(array $restrictions): string
+    private static function buildSources(string $condition): string
     {
-        return '(' . self::buildArticleSites($restrictions)
-            . ' + ' . self::buildSharingAccounts($restrictions) . ')';
+        return '(' . self::buildArticleSites($condition)
+            . ' + ' . self::buildSharingAccounts($condition) . ')';
     }
 
-    /**
-     * An article counts by its site, else by its feed; the feed key holds a colon, which no site does.
-     *
-     * @param list<string> $restrictions
-     */
-    private static function buildArticleSites(array $restrictions): string
+    /** An article counts by its site, else by its feed; the feed key holds a colon, which no site does. */
+    private static function buildArticleSites(string $condition): string
     {
         return self::buildDistinct(
-            ['member_feed.network IS NULL', ...$restrictions],
+            self::narrow('member_feed.network IS NULL', $condition),
             "COALESCE(story_member.article_site, CONCAT('feed:', story_member.feed_id))",
         );
     }
 
-    /**
-     * Each account whose post shares a story card: the post's author, else its feed when it names none.
-     *
-     * @param list<string> $restrictions
-     */
-    private static function buildSharingAccounts(array $restrictions): string
+    /** Each account whose post shares a story card: the post's author, else its feed when it names none. */
+    private static function buildSharingAccounts(string $condition): string
     {
-        return '(' . self::buildDistinct([self::SHARES_A_CARD, ...$restrictions], 'member_entry.author_url')
+        return '(' . self::buildDistinct(self::narrow(self::SHARES_A_CARD, $condition), 'member_entry.author_url')
             . ' + ' . self::buildDistinct(
-                [self::SHARES_A_CARD, 'member_entry.author_url IS NULL', ...$restrictions],
+                self::narrow(self::SHARES_A_CARD . ' AND member_entry.author_url IS NULL', $condition),
                 'story_member.feed_id',
             ) . ')';
     }
 
-    /** @param list<string> $conditions */
-    private static function buildDistinct(array $conditions, string $key): string
+    private static function narrow(string $base, string $condition): string
     {
-        return 'COUNT(DISTINCT CASE WHEN ' . implode(' AND ', $conditions) . ' THEN ' . $key . ' END)';
+        return $condition === '' ? $base : $base . ' AND ' . $condition;
+    }
+
+    private static function buildDistinct(string $condition, string $key): string
+    {
+        return 'COUNT(DISTINCT CASE WHEN ' . $condition . ' THEN ' . $key . ' END)';
     }
 
     /** As in DuplicateCollapseDql, only the lowest-id copy of an article counts; a post counts by its account. */

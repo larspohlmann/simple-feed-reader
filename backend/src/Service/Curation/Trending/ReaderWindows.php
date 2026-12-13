@@ -54,18 +54,17 @@ final readonly class ReaderWindows
     private function cut(int $userId, TrendingWindow $window): array
     {
         $leftOut = $this->findShorterWindowStories($userId, $window);
-        $risingSince = $this->clock->now()->modify(\sprintf('-%d seconds', TrendingWindow::RISING_SECONDS));
         $atMultipleSources = new ReaderWindowModel(
             $userId,
             $window,
             TrendingWindow::MULTIPLE_SOURCES,
             $leftOut,
-            $risingSince,
+            TrendingWindow::risingSince($this->clock->now()),
         );
         $widest = $this->stories->rankedForUser($atMultipleSources, TrendingStories::MAX_STORIES);
         $minimum = $this->relaxedMinimum($atMultipleSources, $widest);
 
-        return [new ReaderWindowModel($userId, $window, $minimum, $leftOut, $risingSince), $widest];
+        return [$atMultipleSources->withMinimumOutlets($minimum), $widest];
     }
 
     /**

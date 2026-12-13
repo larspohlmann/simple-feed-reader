@@ -84,39 +84,46 @@ final class ReaderWindowsTest extends DbTestCase
     {
         $minimum = TrendingWindow::Day->computeMinimumOutlets(self::SNAPSHOT_ACTIVE_FEEDS);
         self::assertGreaterThan(3, $minimum);
-        $old = [];
-        for ($index = 1; $index <= TrendingWindow::STORIES_WORTH_SHOWING; ++$index) {
-            $old[] = $this->storyOfSites($index, $this->sitesNamed($minimum), 0)->requireId();
-        }
+        $old = $this->persistStoriesWorthShowing($minimum);
         $rising = $this->storyOfSites(9, $this->sitesNamed(TrendingWindow::RISING_SOURCES), 0, '2031-05-14 11:00:00');
         $this->persistSnapshot();
 
-        $shown = $this->readerWindows()->shownStories($this->reader->requireId(), TrendingWindow::Day);
-
-        self::assertSame(
-            [$rising->requireId(), ...$old],
-            array_map(static fn ($story): int => $story->storyId, $shown),
-        );
+        self::assertSame([$rising->requireId(), ...$old], $this->shownStoryIds());
     }
 
     public function testARisingStoryDoesNotLowerTheMinimumForTheRest(): void
     {
         $minimum = TrendingWindow::Day->computeMinimumOutlets(self::SNAPSHOT_ACTIVE_FEEDS);
-        for ($index = 1; $index <= TrendingWindow::STORIES_WORTH_SHOWING; ++$index) {
-            $this->storyOfSites($index, $this->sitesNamed($minimum), 0);
-        }
+        $this->persistStoriesWorthShowing($minimum);
         $rising = $this->storyOfSites(9, $this->sitesNamed(TrendingWindow::RISING_SOURCES), 0, '2031-05-14 11:00:00');
         $oldSmall = $this->storyOfSites(10, $this->sitesNamed(TrendingWindow::RISING_SOURCES), 0);
         $this->persistSnapshot();
-        $userId = $this->reader->requireId();
 
-        $window = $this->readerWindows()->loadWindow($userId, TrendingWindow::Day);
-        $shown = $this->readerWindows()->shownStories($userId, TrendingWindow::Day);
+        $window = $this->readerWindows()->loadWindow($this->reader->requireId(), TrendingWindow::Day);
 
         self::assertSame($minimum, $window->minimumOutlets);
-        $shownIds = array_map(static fn ($story): int => $story->storyId, $shown);
+        $shownIds = $this->shownStoryIds();
         self::assertContains($rising->requireId(), $shownIds);
         self::assertNotContains($oldSmall->requireId(), $shownIds);
+    }
+
+    /** @return list<int> */
+    private function persistStoriesWorthShowing(int $minimum): array
+    {
+        $storyIds = [];
+        for ($index = 1; $index <= TrendingWindow::STORIES_WORTH_SHOWING; ++$index) {
+            $storyIds[] = $this->storyOfSites($index, $this->sitesNamed($minimum), 0)->requireId();
+        }
+
+        return $storyIds;
+    }
+
+    /** @return list<int> */
+    private function shownStoryIds(): array
+    {
+        $shown = $this->readerWindows()->shownStories($this->reader->requireId(), TrendingWindow::Day);
+
+        return array_map(static fn ($story): int => $story->storyId, $shown);
     }
 
     /** @return list<string> */

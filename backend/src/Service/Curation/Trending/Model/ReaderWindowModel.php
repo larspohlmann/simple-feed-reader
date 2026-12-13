@@ -15,8 +15,13 @@ final readonly class ReaderWindowModel
         public int $minimumOutlets,
         /** null while no shorter window shows the reader a story */
         public ?ShorterWindowStoriesModel $shorterWindowStories,
-        /** a story is rising when RISING_SOURCES of its sources first appear at or after this */
         public \DateTimeImmutable $risingSince,
     ) {
+    }
+
+    #[\NoDiscard]
+    public function withMinimumOutlets(int $minimumOutlets): self
+    {
+        return clone($this, ['minimumOutlets' => $minimumOutlets]);
     }
 }
