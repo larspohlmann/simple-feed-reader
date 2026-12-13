@@ -313,13 +313,14 @@ final readonly class FallbackTitles
      */
     private static function newestFirst(TrendingRun $run, array $members): array
     {
-        usort(
-            $members,
-            static fn (StoryMemberModel $left, StoryMemberModel $right): int
-                => [$run->timeline->readEffectiveTime($right->entryId), $right->entryId]
-                    <=> [$run->timeline->readEffectiveTime($left->entryId), $left->entryId],
-        );
+        $membersByEntry = [];
+        foreach ($members as $member) {
+            $membersByEntry[$member->entryId] = $member;
+        }
 
-        return $members;
+        return array_map(
+            static fn (int $entryId): StoryMemberModel => $membersByEntry[$entryId],
+            $run->timeline->sortNewestFirst(array_keys($membersByEntry)),
+        );
     }
 }

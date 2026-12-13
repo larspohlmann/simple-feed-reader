@@ -57,12 +57,22 @@ final class EntryTimeline
      */
     public function pickNewest(array $entryIds, int $count): array
     {
+        return \array_slice($this->sortNewestFirst($entryIds), 0, $count);
+    }
+
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return list<int> by effective time, newest first, ties to the higher id
+     */
+    public function sortNewestFirst(array $entryIds): array
+    {
         usort(
             $entryIds,
             fn (int $left, int $right): int => [$this->effectiveTimes[$right], $right]
                 <=> [$this->effectiveTimes[$left], $left],
         );
 
-        return \array_slice($entryIds, 0, $count);
+        return $entryIds;
     }
 }
