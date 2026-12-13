@@ -66,6 +66,21 @@ enum TrendingWindow: string
         };
     }
 
+    /** How often the window takes in arrivals between full builds; null for a window only its builds change. */
+    public function tickIntervalSeconds(): ?int
+    {
+        return match ($this) {
+            self::Day => 5 * 60,
+            self::Week => null,
+        };
+    }
+
+    /** What a tick of the window is assumed to take before one was measured. */
+    public function firstTickEstimateMilliseconds(): int
+    {
+        return 2_000;
+    }
+
     /** What a tick assumes a build of a window never built takes: a week build measured about 25 s on Strato. */
     public function firstBuildEstimateMilliseconds(): int
     {
