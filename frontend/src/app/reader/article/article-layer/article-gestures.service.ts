@@ -189,7 +189,7 @@ export class ArticleGestures {
     this.leave();
   }
 
-  /** Back in place with no slide-out pending: a layer kept for the next article starts clean (#2919). */
+  /** Back in place with no slide-out pending: a layer kept for the next article starts clean. */
   settle(): void {
     clearTimeout(this.leaveTimer);
     this.leaveTimer = 0;

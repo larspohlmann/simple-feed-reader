@@ -91,7 +91,6 @@ export class RelatedArticles {
     else this.expand();
   }
 
-  /** Expands the section and asks it to scroll itself into view. */
   reveal(): void {
     this.expand();
     this.revealRequests.next();

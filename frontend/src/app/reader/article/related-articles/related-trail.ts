@@ -9,7 +9,7 @@ interface TrailStop {
   link: string | null;
 }
 
-/** The articles a reader jumped through by related cards, so back steps through them (#2919). */
+/** The articles a reader jumped through by related cards, so back steps through them. */
 @Injectable()
 export class RelatedTrail {
   private readonly router = inject(Router);
@@ -37,7 +37,6 @@ export class RelatedTrail {
     });
   }
 
-  /** Back from a related jump leads to the article it left, else to `otherwise`. */
   returnsTo(otherwise: ArticleReturn): ArticleReturn {
     return this.depth() === 0 ? otherwise : 'article';
   }

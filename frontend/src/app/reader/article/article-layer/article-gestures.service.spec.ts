@@ -3,17 +3,22 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ArticleGestures } from './article-gestures.service';
 
 describe('ArticleGestures', () => {
-  it('settles back into place after a slide-out, ready for the next article (#2919)', fakeAsync(() => {
+  let gestures: ArticleGestures;
+  let back: jest.Mock;
+
+  beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
         ArticleGestures,
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
       ],
     });
-    const gestures = TestBed.inject(ArticleGestures);
-    const back = jest.fn();
+    gestures = TestBed.inject(ArticleGestures);
+    back = jest.fn();
     gestures.connect({ fullscreen: signal(true), scroller: signal(undefined), back });
+  });
 
+  it('settles back into place after a slide-out, ready for the next article (#2919)', fakeAsync(() => {
     gestures.slideBack();
     tick(220);
     expect(back).toHaveBeenCalledTimes(1);
@@ -28,16 +33,6 @@ describe('ArticleGestures', () => {
   }));
 
   it('cancels a slide-out still under way when it settles', fakeAsync(() => {
-    TestBed.configureTestingModule({
-      providers: [
-        ArticleGestures,
-        { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
-      ],
-    });
-    const gestures = TestBed.inject(ArticleGestures);
-    const back = jest.fn();
-    gestures.connect({ fullscreen: signal(true), scroller: signal(undefined), back });
-
     gestures.slideBack();
     gestures.settle();
     tick(220);
