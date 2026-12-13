@@ -1,7 +1,6 @@
 import { WritableSignal, signal } from '@angular/core';
 import { FeedGroupName } from '../core/feed-group';
 import { SocialNetworkName } from '../core/social-network';
-import { TrendingUnopened } from './trending/trending.models';
 
 export interface SidebarTotalsDto {
   favoritesCount: number;
@@ -10,8 +9,6 @@ export interface SidebarTotalsDto {
   likedCount: number;
   viewedCount: number;
   unreadTotals: UnreadTotalsDto;
-  /** Unopened Trending stories in the window the request asked for (#2017). */
-  trending: TrendingUnopened;
   yourStream: YourStreamTallyDto;
   notifications: NotificationCountDto[];
 }

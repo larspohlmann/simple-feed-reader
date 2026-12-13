@@ -145,7 +145,6 @@ async function stubNotifications(page: Page, unseen = UNSEEN) {
     sharedCount: 0,
     likedCount: 0,
     viewedCount: 0,
-    trending: { window: 'day', unopened: 0 },
     unreadTotals: UNREAD_TOTALS,
     notifications: shown(),
   });

@@ -31,8 +31,6 @@ import {
   UnreadTotalsDto,
 } from '../models';
 import { YourStreamTallyDto, NO_YOUR_STREAM_TALLY } from '../sidebar-totals';
-import { TrendingUnopened } from '../trending/trending.models';
-import { TrendingWindowService } from '../trending/trending-window.service';
 import { anEntry } from '../../../testing/entry-testing';
 import { makeSubscription } from '../testing/subscription.factory';
 import { makeTag } from '../testing/tag.factory';
@@ -86,7 +84,6 @@ interface CountTotals {
   shared?: number;
   liked?: number;
   viewed?: number;
-  trending?: TrendingUnopened;
   yourStream?: YourStreamTallyDto;
   unreadTotals?: Partial<UnreadTotalsDto>;
   notifications?: NotificationCountDto[];
@@ -108,7 +105,6 @@ const counts = <Row>(subscriptions: Row[], totals: CountTotals = {}) => ({
   sharedCount: totals.shared ?? 0,
   likedCount: totals.liked ?? 0,
   viewedCount: totals.viewed ?? 0,
-  trending: totals.trending ?? { window: 'day', unopened: 0 },
   yourStream: totals.yourStream ?? { available: false, unreadCount: 0, entryCount: 0 },
   unreadTotals: unreadTotalsDto(totals.unreadTotals),
   notifications: totals.notifications ?? [],
@@ -405,10 +401,8 @@ describe('SubscriptionsStore', () => {
       notifications: [],
       keptCount: 2,
       sharedCount: 3,
-      trending: { window: 'day', unopened: 2 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
-    expect(store.trendingUnopened()).toEqual({ window: 'day', unopened: 2 });
     expect(store.totalUnread()).toBe(4);
     expect(store.tagTree()[0].unreadCount).toBe(4);
     expect(store.favoritesCount()).toBe(4);
@@ -506,7 +500,6 @@ describe('SubscriptionsStore', () => {
       favoritesCount: 0,
       keptCount: 0,
       sharedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       unreadTotals: unreadTotalsDto({ allItems: 5 }),
       notifications: [],
@@ -526,7 +519,6 @@ describe('SubscriptionsStore', () => {
       favoritesCount: 0,
       keptCount: 0,
       sharedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       unreadTotals: unreadTotalsDto(),
       notifications: [],
@@ -547,7 +539,6 @@ describe('SubscriptionsStore', () => {
       keptCount: 0,
       sharedCount: 0,
       viewedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     expect(store.resolved()).toBe(true);
@@ -563,7 +554,6 @@ describe('SubscriptionsStore', () => {
       keptCount: 0,
       sharedCount: 0,
       viewedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     expect(store.resolved()).toBe(true);
@@ -580,7 +570,6 @@ describe('SubscriptionsStore', () => {
         keptCount: 1,
         sharedCount: 2,
         viewedCount: 4,
-        trending: { window: 'day', unopened: 2 },
         yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
 
@@ -592,7 +581,6 @@ describe('SubscriptionsStore', () => {
       expect(store.keptCount()).toBe(0);
       expect(store.sharedCount()).toBe(0);
       expect(store.viewedCount()).toBe(0);
-      expect(store.trendingUnopened()).toEqual({ window: 'day', unopened: 0 });
       expect(store.resolved()).toBe(false);
     });
 
@@ -631,7 +619,6 @@ describe('SubscriptionsStore', () => {
         keptCount: 0,
         sharedCount: 0,
         viewedCount: 0,
-        trending: { window: 'day', unopened: 0 },
         yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
 
@@ -648,7 +635,6 @@ describe('SubscriptionsStore', () => {
         keptCount: 0,
         sharedCount: 0,
         viewedCount: 0,
-        trending: { window: 'day', unopened: 0 },
         yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
       expect(store.subscriptions().map((subscription) => subscription.id)).toEqual([2]);
@@ -667,7 +653,6 @@ describe('SubscriptionsStore', () => {
       notifications: [],
       keptCount: 0,
       sharedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     store.loadIfStale();
@@ -686,7 +671,6 @@ describe('SubscriptionsStore', () => {
       notifications: [],
       keptCount: 0,
       sharedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
 
@@ -700,7 +684,6 @@ describe('SubscriptionsStore', () => {
       favoritesCount: 1,
       keptCount: 0,
       sharedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       unreadTotals: unreadTotalsDto(),
       notifications: [],
@@ -720,7 +703,6 @@ describe('SubscriptionsStore', () => {
       favoritesCount: 0,
       keptCount: 0,
       sharedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       unreadTotals: unreadTotalsDto(),
       notifications: [],
@@ -761,7 +743,6 @@ describe('SubscriptionsStore', () => {
       notifications: [],
       keptCount: 0,
       sharedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     store.markArticleRead(anEntry({ subscriptionId: 1 }));
@@ -827,7 +808,6 @@ describe('SubscriptionsStore', () => {
       notifications: [],
       keptCount: 0,
       sharedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     store.patchLocal(1, { includeInAllItems: false });
@@ -1208,7 +1188,6 @@ describe('SubscriptionsStore against an API that answers synchronously', () => {
     keptCount: 0,
     sharedCount: 0,
     viewedCount: 0,
-    trending: { window: 'day', unopened: 0 },
     yourStream: { available: false, unreadCount: 0, entryCount: 0 },
   });
 
@@ -1345,42 +1324,25 @@ describe('SubscriptionsStore counts-only reload', () => {
     expect(store.unseenNotifications()).toEqual([{ network: 'mastodon', unseenCount: 2 }]);
   });
 
-  it('adopts the Trending count of a counts tick (#2017)', () => {
+  it('counts each request for the sidebar counts, which the Trending badge follows (#2913)', () => {
     settleAndAge([sub(1, 2)]);
+    expect(store.countsAsked()).toBe(1);
 
     store.reloadCountsIfStale();
-    ctrl
-      .expectOne(countsUrl)
-      .flush(countsBody([{ id: 1, unreadCount: 2 }], { trending: { window: 'day', unopened: 3 } }));
 
-    expect(store.trendingUnopened()).toEqual({ window: 'day', unopened: 3 });
+    expect(store.countsAsked()).toBe(2);
+    ctrl.expectOne(countsUrl).flush(countsBody([{ id: 1, unreadCount: 2 }]));
   });
 
-  it('asks every tick for the window the sidebar links to, and asks again when it changes (D40)', () => {
+  it('counts no request a fresh tick skips (#2913)', () => {
     settleAndAge([sub(1, 2)]);
-    const windows = TestBed.inject(TrendingWindowService);
-
-    windows.set('week');
-    TestBed.tick();
-    const refetch = ctrl.expectOne((request) => request.url === countsUrl);
-    expect(refetch.request.params.get('trendingWindow')).toBe('week');
-    refetch.flush(
-      countsBody([{ id: 1, unreadCount: 2 }], { trending: { window: 'week', unopened: 5 } }),
-    );
-    expect(store.trendingUnopened()).toEqual({ window: 'week', unopened: 5 });
-  });
-
-  it('adopts the Trending counts even from a tick a local edit overtook (#2017)', () => {
-    settleAndAge([sub(1, 2)]);
+    store.reloadCountsIfStale();
+    ctrl.expectOne(countsUrl).flush(countsBody([{ id: 1, unreadCount: 2 }]));
 
     store.reloadCountsIfStale();
-    const tick = ctrl.expectOne(countsUrl);
-    store.bumpCount('favorites', 1);
-    tick.flush(
-      countsBody([{ id: 1, unreadCount: 2 }], { trending: { window: 'day', unopened: 3 } }),
-    );
 
-    expect(store.trendingUnopened()).toEqual({ window: 'day', unopened: 3 });
+    ctrl.expectNone(countsUrl);
+    expect(store.countsAsked()).toBe(2);
   });
 
   it('fetches the cheap counts endpoint, not the full list', () => {

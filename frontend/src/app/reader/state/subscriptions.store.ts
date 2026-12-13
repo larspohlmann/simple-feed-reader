@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { FeedGroupName } from '../../core/feed-group';
 import { Problem, parseProblem } from '../../core/problem';
@@ -28,9 +28,6 @@ import {
   SubscriptionsResponse,
 } from '../models';
 import { NO_YOUR_STREAM_TALLY, createYourStreamSignal } from '../sidebar-totals';
-import { TrendingUnopened } from '../trending/trending.models';
-import { NO_TRENDING_UNOPENED, sameTrendingUnopened } from '../trending/trending-window';
-import { TrendingWindowService } from '../trending/trending-window.service';
 import {
   FeedGroupCounts,
   buildTagTree,
@@ -60,7 +57,6 @@ export class SubscriptionsStore {
   private readonly api = inject(ReaderApi);
   private readonly tags = inject(TagsStore);
   private readonly rows = inject(SubscriptionRows);
-  private readonly trendingWindow = inject(TrendingWindowService);
   /** Every title resolved for display. */
   readonly subscriptions = this.rows.all;
   /** The rows as the server sent them, which an optimistic edit patches. */
@@ -71,10 +67,6 @@ export class SubscriptionsStore {
   readonly sharedCount = this.markCounts.shared.asReadonly();
   readonly likedCount = this.markCounts.liked.asReadonly();
   readonly viewedCount = this.markCounts.viewed.asReadonly();
-  /** Unopened Trending stories in the window the sidebar links to; only the server moves them (#2017). */
-  readonly trendingUnopened = signal<TrendingUnopened>(NO_TRENDING_UNOPENED, {
-    equal: sameTrendingUnopened,
-  });
   readonly yourStream = createYourStreamSignal();
   readonly socialAccounts = signal<SocialAccountRefDto[]>([]);
   readonly lemmyHosts = signal<readonly string[]>([]);
@@ -136,23 +128,23 @@ export class SubscriptionsStore {
 
   private readonly loads = new StaleGatedLoad();
 
+  private readonly asked = signal(0);
+  /** Counts each request for the sidebar counts, so a badge fetched apart can follow them (#2913). */
+  readonly countsAsked = this.asked.asReadonly();
+
   private readonly edits = new LocalEdits();
 
   constructor() {
     onIdentityChange(() => this.invalidate());
-    // The badge counts another window than the sidebar now links to: ask for that one.
-    effect(() => {
-      if (this.trendingWindow.window() === this.trendingUnopened().window) return;
-      untracked(() => this.reloadCountsQuietly());
-    });
   }
 
   load(): void {
     this.loading.set(true);
     this.error.set(null);
     this.resolved.set(false);
+    this.asked.update((count) => count + 1);
     this.loads.run(
-      this.api.subscriptions(this.trendingWindow.window()),
+      this.api.subscriptions(),
       (response) => {
         this.applyCounts(response);
         this.adoptServerOnlyCounts(response);
@@ -172,7 +164,6 @@ export class SubscriptionsStore {
     this.loads.forget();
     this.storedSubscriptions.set([]);
     MARK_NAMES.forEach((mark) => this.markCounts[mark].set(0));
-    this.trendingUnopened.set(NO_TRENDING_UNOPENED);
     this.yourStream.set(NO_YOUR_STREAM_TALLY);
     this.socialAccounts.set([]);
     this.lemmyHosts.set([]);
@@ -194,7 +185,7 @@ export class SubscriptionsStore {
    *  the onboarding redirect) — a tick can never spin, flicker, or move the user. */
   reloadQuietlyIfStale(): void {
     this.quietReload(
-      () => this.api.subscriptions(this.trendingWindow.window()),
+      () => this.api.subscriptions(),
       (response) => this.applyCounts(response),
     );
   }
@@ -205,7 +196,7 @@ export class SubscriptionsStore {
    *  list with feeds and tags is left to `load()` and the regain reload. */
   reloadCountsIfStale(): void {
     this.quietReload(
-      () => this.api.subscriptionCounts(this.trendingWindow.window()),
+      () => this.api.subscriptionCounts(),
       (response) => this.applyCountsOnly(response),
     );
   }
@@ -218,7 +209,7 @@ export class SubscriptionsStore {
   reloadQuietly(): void {
     if (!this.resolved()) return;
     this.quietFetch(
-      () => this.api.subscriptions(this.trendingWindow.window()),
+      () => this.api.subscriptions(),
       (response) => this.applyCounts(response),
       () => this.reloadQuietly(),
     );
@@ -228,7 +219,7 @@ export class SubscriptionsStore {
   reloadCountsQuietly(): void {
     if (!this.resolved()) return;
     this.quietFetch(
-      () => this.api.subscriptionCounts(this.trendingWindow.window()),
+      () => this.api.subscriptionCounts(),
       (response) => this.applyCountsOnly(response),
       () => this.reloadCountsQuietly(),
     );
@@ -262,6 +253,7 @@ export class SubscriptionsStore {
     whenOvertaken: () => void,
   ): void {
     const missedEdits = this.edits.since();
+    this.asked.update((count) => count + 1);
     this.loads.run(fetch(), (response) => {
       this.adoptServerOnlyCounts(response);
       // The server counted before the user's edit, so adopting those counts
@@ -273,10 +265,8 @@ export class SubscriptionsStore {
     });
   }
 
-  /** Only the server moves the Trending and notification counts,
-   *  so even an overtaken answer carries the latest. */
+  /** Only the server moves the notification counts, so even an overtaken answer carries the latest. */
   private adoptServerOnlyCounts(response: SidebarTotalsDto): void {
-    this.trendingUnopened.set(response.trending);
     this.storedNotificationCounts.set(notificationCountsFrom(response.notifications));
   }
 

@@ -84,6 +84,8 @@ import {
 } from '../../../testing/entry-testing';
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
+import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
+import { NO_TRENDING_UNOPENED } from '../trending/trending-window';
 
 describe('ReaderShellComponent', () => {
   let screen: {
@@ -129,7 +131,6 @@ describe('ReaderShellComponent', () => {
     favoritesCount: 0,
     keptCount: 0,
     viewedCount: 0,
-    trending: { window: 'day', unopened: 0 },
     yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     unreadTotals: NO_UNREAD_TOTALS_DTO,
     notifications: [],
@@ -163,7 +164,6 @@ describe('ReaderShellComponent', () => {
     socialAccounts: [],
     unreadTotals: { ...NO_UNREAD_TOTALS_DTO, allItems: 2 },
     notifications: [],
-    trending: { window: 'day', unopened: 0 },
     yourStream: { available: false, unreadCount: 0, entryCount: 0 },
   };
   const entry = anEntry({
@@ -240,6 +240,7 @@ describe('ReaderShellComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
+        { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
         {
           provide: ActivatedRoute,
           useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -518,7 +519,6 @@ describe('ReaderShellComponent', () => {
       socialAccounts: [],
       unreadTotals: NO_UNREAD_TOTALS_DTO,
       notifications: [],
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     });
     ctrl.expectOne('https://api.test/api/tags').flush({ tags: [] });
@@ -1256,7 +1256,6 @@ describe('ReaderShellComponent', () => {
       favoritesCount: 0,
       keptCount: 0,
       viewedCount: 1,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       unreadTotals: { ...subscriptionsBody.unreadTotals, forYou: 0 },
       notifications: [],
@@ -1814,7 +1813,6 @@ describe('ReaderShellComponent', () => {
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             notifications: [],
-            trending: { window: 'day', unopened: 0 },
             yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
@@ -1853,7 +1851,6 @@ describe('ReaderShellComponent', () => {
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             notifications: [],
-            trending: { window: 'day', unopened: 0 },
             yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
@@ -2989,7 +2986,6 @@ describe('ReaderShellComponent', () => {
         socialAccounts: [],
         keptCount: 0,
         viewedCount: 0,
-        trending: { window: 'day', unopened: 0 },
         yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
 
@@ -3036,7 +3032,6 @@ describe('ReaderShellComponent', () => {
         socialAccounts: [],
         keptCount: 0,
         viewedCount: 0,
-        trending: { window: 'day', unopened: 0 },
         yourStream: { available: false, unreadCount: 0, entryCount: 0 },
       });
       await fixture.whenStable();
@@ -3446,6 +3441,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
+          { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -3481,7 +3477,6 @@ describe('ReaderShellComponent', () => {
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             notifications: [],
-            trending: { window: 'day', unopened: 0 },
             yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
@@ -3508,6 +3503,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
+          { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -3538,7 +3534,6 @@ describe('ReaderShellComponent', () => {
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             notifications: [],
-            trending: { window: 'day', unopened: 0 },
             yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
@@ -3637,6 +3632,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
+          { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },
@@ -3667,7 +3663,6 @@ describe('ReaderShellComponent', () => {
             favoritesCount: 0,
             unreadTotals: NO_UNREAD_TOTALS_DTO,
             notifications: [],
-            trending: { window: 'day', unopened: 0 },
             yourStream: { available: false, unreadCount: 0, entryCount: 0 },
             socialAccounts: [],
             keptCount: 0,
@@ -4869,7 +4864,6 @@ describe('ReaderShellComponent', () => {
       socialAccounts: [],
       keptCount: 0,
       viewedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       yourStream: { available: false, unreadCount: 0, entryCount: 0 },
     };
 
@@ -5023,6 +5017,7 @@ describe('ReaderShellComponent', () => {
           provideHttpClientTesting(),
           provideRouter([]),
           { provide: API_BASE_URL, useValue: 'https://api.test' },
+          { provide: TrendingUnopenedStore, useValue: { unopened: signal(NO_TRENDING_UNOPENED) } },
           {
             provide: ActivatedRoute,
             useValue: { queryParamMap: qp.asObservable(), paramMap: pp.asObservable() },

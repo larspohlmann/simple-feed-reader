@@ -37,10 +37,9 @@ import {
 } from './models';
 import { listPageOf, ListPage } from './state/list-page';
 import { parseListDebug } from './state/list-debug';
-import { StoryPageDto, TrendingWindow } from './trending/trending.models';
+import { StoryPageDto } from './trending/trending.models';
 import { BulkSubscriptionUpdate } from './subscription-bulk';
 import { TrendingApi } from './trending/trending-api';
-import { DEFAULT_TRENDING_WINDOW } from './trending/trending-window';
 import { listRequest } from './entry-list-request';
 
 export interface SubscribeRequest {
@@ -56,18 +55,15 @@ export class ReaderApi {
   private readonly base = inject(API_BASE_URL);
   private readonly trendingApi = inject(TrendingApi);
 
-  /** `trendingWindow` picks the window whose unopened Trending stories the answer counts. */
-  subscriptions(trendingWindow: TrendingWindow): Observable<SubscriptionsResponse> {
+  subscriptions(): Observable<SubscriptionsResponse> {
     return this.http.get<SubscriptionsResponse>(`${this.base}/api/subscriptions`, {
-      params: trendingWindowParams(trendingWindow),
       context: retryingTransientGatewayErrors(),
     });
   }
 
   /** The sidebar poll's cheap tick (#720): counts only, no feeds or tags. */
-  subscriptionCounts(trendingWindow: TrendingWindow): Observable<SubscriptionCountsResponse> {
+  subscriptionCounts(): Observable<SubscriptionCountsResponse> {
     return this.http.get<SubscriptionCountsResponse>(`${this.base}/api/subscriptions/counts`, {
-      params: trendingWindowParams(trendingWindow),
       context: retryingTransientGatewayErrors(),
     });
   }
@@ -372,12 +368,4 @@ export class ReaderApi {
   purgeRecommendations(): Observable<RecommendationRunReport> {
     return this.http.delete<RecommendationRunReport>(`${this.base}/api/recommendations/runs`);
   }
-}
-
-/** The server counts the day when no window is named, so the day is left out of the URL. */
-function trendingWindowParams(trendingWindow: TrendingWindow): HttpParams {
-  const params = new HttpParams();
-  return trendingWindow === DEFAULT_TRENDING_WINDOW
-    ? params
-    : params.set('trendingWindow', trendingWindow);
 }
