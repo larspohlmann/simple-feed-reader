@@ -27,7 +27,13 @@ final readonly class CachedSiteIcon implements SiteIconInterface
             return $icon;
         }
 
-        $this->pool->save($this->pool->getItem($key)->set($icon));
+        $item = $this->pool->getItem($key);
+        $stored = $item->get();
+        if (null === $declaredIcon && $item->isHit() && \is_string($stored)) {
+            return $stored;
+        }
+
+        $this->pool->save($item->set($icon));
 
         return $icon;
     }
@@ -40,8 +46,9 @@ final readonly class CachedSiteIcon implements SiteIconInterface
         }
 
         $item = $this->pool->getItem($key);
-        if ($item->isHit() && \is_string($item->get())) {
-            return $item->get();
+        $stored = $item->get();
+        if ($item->isHit() && \is_string($stored)) {
+            return $stored;
         }
 
         return $this->inner->findKnownIcon($url);

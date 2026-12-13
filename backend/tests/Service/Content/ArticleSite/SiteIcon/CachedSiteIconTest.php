@@ -49,4 +49,33 @@ final class CachedSiteIconTest extends TestCase
         self::assertNull($this->siteIcon->resolveIcon('/relative/path', null));
         self::assertSame([], $this->pool->getValues());
     }
+
+    public function testFallbackDoesNotReplaceAStoredIcon(): void
+    {
+        $this->siteIcon->resolveIcon('https://site.example/a', 'https://site.example/fav.png');
+
+        $resolved = $this->siteIcon->resolveIcon('https://site.example/b', null);
+
+        self::assertSame('https://site.example/fav.png', $resolved);
+        self::assertSame('https://site.example/fav.png', $this->siteIcon->findKnownIcon('https://site.example/c'));
+    }
+
+    public function testFallbackIsStoredWhenNothingIsKnown(): void
+    {
+        $this->siteIcon->resolveIcon('https://site.example/a', null);
+
+        self::assertSame('https://site.example/favicon.ico', $this->siteIcon->findKnownIcon('https://site.example/b'));
+    }
+
+    public function testHostlessUrlDefersToTheInner(): void
+    {
+        self::assertNull($this->siteIcon->findKnownIcon('/relative/path'));
+    }
+
+    public function testNonStringPoolItemIsUnknown(): void
+    {
+        $this->pool->save($this->pool->getItem('host.' . bin2hex('site.example'))->set(42));
+
+        self::assertNull($this->siteIcon->findKnownIcon('https://site.example/a'));
+    }
 }
