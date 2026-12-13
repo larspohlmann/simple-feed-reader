@@ -10,6 +10,7 @@ use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\TrendingWindow;
 use App\Repository\TrendingStoryHistoryRepository;
+use App\Service\Curation\Trending\Model\FallbackTitleModel;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
 use App\Service\Curation\Trending\Model\StoryBuildModel;
@@ -542,6 +543,26 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
 
         self::assertSame(['2031-05-14 08:00:00', self::BUILT_AT], $this->joinTimes($story->requireId()));
+    }
+
+    public function testAStoredStoryTakesTheFallbackTitleItIsSavedWith(): void
+    {
+        [$one, $fresh] = $this->entries(2);
+        $story = $this->storyTitled('Alt', $one);
+
+        $this->saveStoredWithTitle($story, [$one, $fresh], new FallbackTitleModel($fresh->requireId(), 'Neu'));
+
+        self::assertSame(['Neu', $fresh->requireId()], $this->fallbackOf($story->requireId()));
+    }
+
+    public function testAStoredStorySavedWithoutAFallbackTitleKeepsItsOwn(): void
+    {
+        [$one, $fresh] = $this->entries(2);
+        $story = $this->storyTitled('Alt', $one);
+
+        $this->saveStoredWithTitle($story, [$one, $fresh], null);
+
+        self::assertSame(['Alt', $one->requireId()], $this->fallbackOf($story->requireId()));
     }
 
     public function testAStoryEmptiedByAWeekSaveIsPrunedUnlessFollowed(): void
@@ -1252,6 +1273,48 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             static fn (array $row): array => [(int) $row['user_id'], (int) $row['entry_id'], (int) $row['story_id']],
             $rows,
         );
+    }
+
+    private function storyTitled(string $title, Entry $entry): TrendingStory
+    {
+        $story = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 08:00:00', $entry);
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE trending_story SET fallback_title = ?, fallback_entry_id = ? WHERE id = ?',
+            [$title, $entry->requireId(), $story->requireId()],
+        );
+
+        return $story;
+    }
+
+    /** @param array{Entry, Entry} $heldAndFresh the entry the story holds, then one joining it */
+    private function saveStoredWithTitle(TrendingStory $story, array $heldAndFresh, ?FallbackTitleModel $title): void
+    {
+        [$held, $fresh] = $heldAndFresh;
+        $this->save(
+            new StoryAssignmentModel(
+                $this->group([$held->requireId(), $fresh->requireId()]),
+                $story->requireId(),
+                [$held->requireId()],
+                fallbackTitle: $title,
+            ),
+            $this->build(TrendingWindow::Week),
+        );
+    }
+
+    /** @return array{string, int} */
+    private function fallbackOf(int $storyId): array
+    {
+        $row = $this->entityManager->getConnection()->fetchNumeric(
+            'SELECT fallback_title, fallback_entry_id FROM trending_story WHERE id = ?',
+            [$storyId],
+        );
+        self::assertIsArray($row);
+        $title = $row[0];
+        $entryId = $row[1];
+        self::assertIsString($title);
+        self::assertIsScalar($entryId);
+
+        return [$title, (int) $entryId];
     }
 
     /** @return array{string, string} */
