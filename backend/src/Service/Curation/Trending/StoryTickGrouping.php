@@ -45,8 +45,9 @@ final readonly class StoryTickGrouping
             return new StoryMatchModel([], [], 0);
         }
         $storiesByMember = self::collectStoriesByMember($stored);
-        $heldStoryByEntry = $placedStoryByEntry + self::collectArrivedMemberships($arrived, $storiesByMember);
         $arrivedLinks = $this->storyLinks->touching($run, $arrived);
+        $heldStoryByEntry = $placedStoryByEntry
+            + self::collectMemberships([...$arrived, ...self::collectEndpoints($arrivedLinks)], $storiesByMember);
         $membersByStory = self::collectCandidateMembers($arrivedLinks, $heldStoryByEntry);
         $arrivedSet = array_flip($arrived);
         $touchedGroups = array_values(array_filter(
@@ -62,19 +63,20 @@ final readonly class StoryTickGrouping
     }
 
     /**
-     * An arrived entry a stored story already holds is seeded with that story, never grouped as a free entry.
+     * An entry an arrived link touches that a stored story already holds is seeded with that story, never grouped as a
+     * free entry.
      *
-     * @param list<int>             $arrived
-     * @param array<int, list<int>> $storiesByMember
+     * @param list<int>                       $entryIds
+     * @param array<int, non-empty-list<int>> $storiesByMember
      *
-     * @return array<int, int> entry id => the stored story holding it
+     * @return array<int, int> entry id => the lowest stored story holding it
      */
-    private static function collectArrivedMemberships(array $arrived, array $storiesByMember): array
+    private static function collectMemberships(array $entryIds, array $storiesByMember): array
     {
         $memberships = [];
-        foreach ($arrived as $entryId) {
+        foreach ($entryIds as $entryId) {
             if (isset($storiesByMember[$entryId])) {
-                $memberships[$entryId] = $storiesByMember[$entryId][0];
+                $memberships[$entryId] = min($storiesByMember[$entryId]);
             }
         }
 
@@ -82,9 +84,25 @@ final readonly class StoryTickGrouping
     }
 
     /**
+     * @param list<StoryLinkModel> $links
+     *
+     * @return list<int>
+     */
+    private static function collectEndpoints(array $links): array
+    {
+        $endpoints = [];
+        foreach ($links as $link) {
+            $endpoints[] = $link->firstEntryId;
+            $endpoints[] = $link->secondEntryId;
+        }
+
+        return $endpoints;
+    }
+
+    /**
      * @param list<StoredStoryModel> $stored
      *
-     * @return array<int, list<int>> entry id => the stored stories holding it
+     * @return array<int, non-empty-list<int>> entry id => the stored stories holding it
      */
     private static function collectStoriesByMember(array $stored): array
     {

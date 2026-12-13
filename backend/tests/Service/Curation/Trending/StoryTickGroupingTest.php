@@ -113,6 +113,18 @@ final class StoryTickGroupingTest extends TestCase
         self::assertSame([], self::readJoining($match->assignments[0]));
     }
 
+    public function testAnOlderUnplacedMemberAnArrivalLinksToStaysInItsStoryInsteadOfPairingWithIt(): void
+    {
+        $match = self::group(
+            [self::ELECTION, self::VOLCANO, self::RAIL_STRIKE, self::VOLCANO_TODAY],
+            [4],
+            [1 => 7, 3 => 7],
+            [7 => [2]],
+        );
+
+        self::assertEquals(new StoryMatchModel([], [], 0), $match);
+    }
+
     public function testAnArrivedEntryLinkingToTooFewOfAStoryStartsNothingWithIt(): void
     {
         $match = self::group(
