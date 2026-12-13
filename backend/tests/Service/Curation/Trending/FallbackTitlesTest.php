@@ -14,6 +14,7 @@ use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\TrendingStoryModel;
 use App\Service\Curation\Trending\Pass\TrendingRun;
 use App\Service\Curation\Trending\StoryMatching;
+use App\Service\Foundation\Url\UrlNormalizer;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
@@ -26,6 +27,10 @@ final class FallbackTitlesTest extends DbTestCase
     private const string CENTRED_HEADLINE = 'Hafenstreik legt Hamburg lahm';
 
     private const array LATER_HEADLINES = ['Hafenstreik in Hamburg: Terminals lahm', 'Streik legt Hamburg lahm'];
+
+    private const string SHARED_ARTICLE_URL = 'https://agency.example.com/hamburg-port-strike';
+
+    private const array ENGLISH_HEADLINES = ['Port strike paralyses Hamburg', 'Hamburg port strike halts terminals'];
 
     private const array AGED_OUT_TIMES = ['2031-05-13 08:00:00', '2031-05-13 20:00:00', '2031-05-13 21:00:00'];
 
@@ -144,14 +149,56 @@ final class FallbackTitlesTest extends DbTestCase
         self::assertContains($titles[0], [self::CENTRED_HEADLINE, self::LATER_HEADLINES[0]]);
     }
 
+    public function testTwoOutletsInTheReadersLanguageOutweighAGermanMajority(): void
+    {
+        $this->joinIntoOneStory($this->portStrike(), $this->englishOutlets(2));
+
+        $titles = $this->fallbackTitlesOfTheStory([], [], 'en');
+
+        self::assertCount(1, $titles);
+        self::assertContains($titles[0], self::ENGLISH_HEADLINES);
+    }
+
+    public function testOneOutletInTheReadersLanguageLeavesTheMajorityTitle(): void
+    {
+        $this->joinIntoOneStory($this->portStrike(), $this->englishOutlets(1));
+
+        $titles = $this->fallbackTitlesOfTheStory([], [], 'en');
+
+        self::assertCount(1, $titles);
+        self::assertNotContains($titles[0], self::ENGLISH_HEADLINES);
+    }
+
+    public function testATitledStoryInTheMajorityLanguageIsRetitledForTheReader(): void
+    {
+        $germanEntries = $this->portStrike();
+        $englishEntries = $this->englishOutlets(2);
+        $this->joinIntoOneStory($germanEntries, $englishEntries);
+        $german = array_map(static fn (Entry $entry): int => $entry->requireId(), $germanEntries);
+        $english = array_map(static fn (Entry $entry): int => $entry->requireId(), $englishEntries);
+
+        $titles = $this->fallbackTitlesOfTheStory(
+            [],
+            [new StoredStoryModel(1, [...$german, ...$english], $german[1], true)],
+            'en',
+        );
+
+        self::assertCount(1, $titles);
+        self::assertContains($titles[0], self::ENGLISH_HEADLINES);
+    }
+
     /**
      * @param list<Entry>             $tickered the entries whose title turns to ticker marks once the story is grouped
      * @param list<StoredStoryModel>  $stored
      *
      * @return list<string> the fallback titles the story's assignments received
      */
-    private function fallbackTitlesOfTheStory(array $tickered, array $stored = []): array
+    private function fallbackTitlesOfTheStory(array $tickered, array $stored = [], ?string $readerLocale = null): array
     {
+        if ($readerLocale !== null) {
+            $this->fixtures->owner()->setLocale($readerLocale);
+            $this->fixtures->flush();
+        }
         $grouping = TrendingWiring::grouping($this->entityManager, $this->clock);
         $run = $grouping->collect($this->fixtures->owner()->requireId(), TrendingWindow::Week);
         $stories = $grouping->stories($run);
@@ -202,6 +249,41 @@ final class FallbackTitlesTest extends DbTestCase
         $this->fixtures->flush();
 
         return $entries;
+    }
+
+    /** @return list<Entry> */
+    private function englishOutlets(int $count): array
+    {
+        $entries = [];
+        for ($index = 0; $index < $count; ++$index) {
+            $feed = $this->fixtures->feed('english' . $index);
+            $feed->recordTraits($feed->getTraits()->withLanguage(FeedLanguage::English));
+            $url = $feed->getUrl() . '/' . md5(self::ENGLISH_HEADLINES[$index]);
+            $entries[] = $this->fixtures->article(
+                $feed,
+                self::ENGLISH_HEADLINES[$index],
+                '2031-05-14 0' . (8 + $index) . ':30:00',
+                $url,
+            );
+        }
+        $this->fixtures->flush();
+
+        return $entries;
+    }
+
+    /**
+     * @param list<Entry> $german
+     * @param list<Entry> $english
+     */
+    private function joinIntoOneStory(array $german, array $english): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE entry SET url_hash = ? WHERE id IN (' . implode(',', array_map(
+                static fn (Entry $entry): int => $entry->requireId(),
+                [...$german, ...$english],
+            )) . ')',
+            [(new UrlNormalizer())->hash(self::SHARED_ARTICLE_URL)],
+        );
     }
 
     private function retitle(Entry $entry, string $title): void

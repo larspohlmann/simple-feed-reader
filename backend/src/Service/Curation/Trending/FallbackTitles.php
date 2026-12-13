@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\Trending;
 
+use App\Enum\FeedLanguage;
 use App\Repository\TrendingEntryRepository;
 use App\Service\Curation\Trending\Model\CleanedHeadlineModel;
 use App\Service\Curation\Trending\Model\FallbackTitleModel;
@@ -20,13 +21,16 @@ use App\Service\Curation\Trending\Support\CentroidScores;
 use App\Service\Curation\Trending\Support\MostShared;
 
 /**
- * A story takes its representative outlet headline in its majority language, from the 12 hours before its newest
+ * A story takes its representative outlet headline in the reader's language when two of its outlets use it, else its
+ * majority language, from the 12 hours before its newest
  * member while any outlet published then; a title whose entry aged out of them is picked again. Without an outlet
  * article it takes the title of its most shared card, and without a titled card its representative member's headline.
  */
 final readonly class FallbackTitles
 {
     private const int RECENT_SECONDS = 12 * 3600;
+
+    private const int READER_LANGUAGE_MIN_OUTLETS = 2;
 
     public function __construct(
         private TrendingEntryRepository $windowEntries,
@@ -168,7 +172,7 @@ final readonly class FallbackTitles
 
     /**
      * The outlet members within RECENT_SECONDS of the story's newest member, or all of them when none is, in the
-     * majority language; every member without an outlet.
+     * reader's or the majority language; every member without an outlet.
      *
      * @return list<StoryMemberModel>
      */
@@ -189,7 +193,8 @@ final readonly class FallbackTitles
     }
 
     /**
-     * The members in the majority language, a tie going to the newest member's; all of them when none has one.
+     * The members in the reader's language when enough use it, else in the majority language, a tie going to the
+     * newest member's; all of them when none has one.
      *
      * @param list<StoryMemberModel> $outlets
      *
@@ -206,6 +211,9 @@ final readonly class FallbackTitles
         if ($counts === []) {
             return $outlets;
         }
+        if (self::countOutlets($counts, $run->readerLanguage) >= self::READER_LANGUAGE_MIN_OUTLETS) {
+            return self::filterLanguage($outlets, $run->readerLanguage);
+        }
         $most = max($counts);
         $majority = array_find(
             self::newestFirst($run, $outlets),
@@ -213,9 +221,25 @@ final readonly class FallbackTitles
                 => $member->language !== null && ($counts[$member->language->value] ?? 0) === $most,
         )?->language;
 
+        return self::filterLanguage($outlets, $majority);
+    }
+
+    /** @param array<string, int> $counts outlet members per language value */
+    private static function countOutlets(array $counts, ?FeedLanguage $language): int
+    {
+        return $language === null ? 0 : $counts[$language->value] ?? 0;
+    }
+
+    /**
+     * @param list<StoryMemberModel> $members
+     *
+     * @return list<StoryMemberModel>
+     */
+    private static function filterLanguage(array $members, ?FeedLanguage $language): array
+    {
         return array_values(array_filter(
-            $outlets,
-            static fn (StoryMemberModel $member): bool => $member->language === $majority,
+            $members,
+            static fn (StoryMemberModel $member): bool => $member->language === $language,
         ));
     }
 
