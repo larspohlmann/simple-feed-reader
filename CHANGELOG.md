@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.12.2] - 2026-12-13
+
+## What's Changed
+* docs(#2898): AI article summaries on the homepage by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2899
+* fix(#2898): the announcement card carries the homepage's new description by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2900
+* fix(#2901): keep the summary's live announcer hidden by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2902
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.12.1...v1.12.2
+
 ## [v1.12.1] - 2026-12-13
 
 ### Highlights
