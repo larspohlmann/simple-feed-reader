@@ -9,6 +9,7 @@ use App\Dto\Trending\HideTrendingStoryRequest;
 use App\Entity\User;
 use App\Enum\TrendingWindow;
 use App\Http\TrendingJson;
+use App\Http\TrendingUnopenedJson;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Curation\Trending\TrendingStoryHiding;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
@@ -35,6 +36,14 @@ final readonly class TrendingController
         $page = $this->trendingStories->forReader($user->requireId(), TrendingWindow::fromRequestValue($window));
 
         return new JsonResponse($this->trendingJson->page($page));
+    }
+
+    #[Route('/unopened', name: 'api_trending_unopened', methods: ['GET'])]
+    public function unopened(#[CurrentUser] User $user, #[MapQueryParameter] ?string $window = null): JsonResponse
+    {
+        $unopened = $this->trendingStories->tallyUnopened($user, TrendingWindow::fromRequestValue($window));
+
+        return new JsonResponse(TrendingUnopenedJson::from($unopened));
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::None)]

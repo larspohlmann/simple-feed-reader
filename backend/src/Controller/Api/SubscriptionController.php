@@ -14,22 +14,20 @@ use App\Dto\Subscription\UpdateSubscriptionRequest;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Enum\SubscriptionSet;
-use App\Enum\TrendingWindow;
 use App\Http\SubscriptionCountsJson;
 use App\Http\SubscriptionJson;
 use App\Repository\SocialAccountRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\TagRepository;
-use App\Service\Curation\Trending\SurfaceTallies;
 use App\Service\Library\ListCache\Model\ListCacheWriteEffect;
 use App\Service\Library\Subscription\BulkSubscriptionUpdater;
 use App\Service\Library\Subscription\OwnedSubscriptions;
 use App\Service\Library\Subscription\SubscriptionEditor;
 use App\Service\Library\Subscription\SubscriptionService;
+use App\Service\Library\Subscription\SubscriptionTallyReader;
 use App\Service\Social\Lemmy\LemmyHosts;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -42,7 +40,7 @@ final readonly class SubscriptionController
         private SubscriptionRepository $subscriptions,
         private SocialAccountRepository $socialAccounts,
         private TagRepository $tags,
-        private SurfaceTallies $tallies,
+        private SubscriptionTallyReader $tallies,
         private OwnedSubscriptions $ownedSubscriptions,
         private BulkSubscriptionUpdater $bulkUpdater,
         private SubscriptionEditor $editor,
@@ -51,31 +49,24 @@ final readonly class SubscriptionController
     }
 
     #[Route('', name: 'api_subscriptions_list', methods: ['GET'])]
-    public function list(
-        #[CurrentUser] User $user,
-        #[MapQueryParameter] ?string $trendingWindow = null,
-    ): JsonResponse {
-        $window = TrendingWindow::fromRequestValue($trendingWindow, 'trendingWindow');
+    public function list(#[CurrentUser] User $user): JsonResponse
+    {
         $userId = $user->requireId();
         $subscriptions = $this->subscriptions->findForUserWithTags($userId, SubscriptionSet::All);
         $socialAccounts = $this->socialAccounts->findAllForUserIdInActingOrder($userId);
 
         return new JsonResponse(SubscriptionJson::list(
             $subscriptions,
-            $this->tallies->buildTallies($user, $window),
+            $this->tallies->countTallies($user),
             $socialAccounts,
             $this->lemmyHosts->collectFor($userId, $socialAccounts, $subscriptions),
         ));
     }
 
     #[Route('/counts', name: 'api_subscriptions_counts', methods: ['GET'])]
-    public function counts(
-        #[CurrentUser] User $user,
-        #[MapQueryParameter] ?string $trendingWindow = null,
-    ): JsonResponse {
-        $window = TrendingWindow::fromRequestValue($trendingWindow, 'trendingWindow');
-
-        return new JsonResponse(SubscriptionCountsJson::from($this->tallies->buildTallies($user, $window)));
+    public function counts(#[CurrentUser] User $user): JsonResponse
+    {
+        return new JsonResponse(SubscriptionCountsJson::from($this->tallies->countTallies($user)));
     }
 
     #[ListCacheEffect(ListCacheWriteEffect::ReaderWide)]

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http;
 
 use App\Enum\SocialNetwork;
-use App\Service\Curation\Trending\Model\SurfaceTalliesModel;
+use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 
 /**
  * The sidebar poll's payload: each subscription's counts and the surface totals, nothing else. A subscription
@@ -17,7 +17,6 @@ final class SubscriptionCountsJson
      * @return array{
      *   subscriptions: list<array{id: int, unreadCount: int, entryCount: int}>,
      *   favoritesCount: int, keptCount: int, sharedCount: int, likedCount: int, viewedCount: int,
-     *   trending: array{window: string, unopened: int},
      *   notifications: list<array{network: string, unseenCount: int}>,
      *   yourStream: array{available: bool, unreadCount: int, entryCount: int},
      *   unreadTotals: array{
@@ -28,13 +27,13 @@ final class SubscriptionCountsJson
      *   }
      * }
      */
-    public static function from(SurfaceTalliesModel $tallies): array
+    public static function from(SubscriptionTalliesModel $tallies): array
     {
         $subscriptions = [];
-        foreach ($tallies->subscriptions->entryCounts as $id => $entryCount) {
+        foreach ($tallies->entryCounts as $id => $entryCount) {
             $subscriptions[] = [
                 'id' => $id,
-                'unreadCount' => $tallies->subscriptions->unreadCounts[$id] ?? 0,
+                'unreadCount' => $tallies->unreadCounts[$id] ?? 0,
                 'entryCount' => $entryCount,
             ];
         }
@@ -45,7 +44,6 @@ final class SubscriptionCountsJson
     /**
      * @return array{
      *   favoritesCount: int, keptCount: int, sharedCount: int, likedCount: int, viewedCount: int,
-     *   trending: array{window: string, unopened: int},
      *   notifications: list<array{network: string, unseenCount: int}>,
      *   yourStream: array{available: bool, unreadCount: int, entryCount: int},
      *   unreadTotals: array{
@@ -56,21 +54,20 @@ final class SubscriptionCountsJson
      *   }
      * }
      */
-    public static function surfaceTotals(SurfaceTalliesModel $tallies): array
+    public static function surfaceTotals(SubscriptionTalliesModel $tallies): array
     {
         return [
-            'favoritesCount' => $tallies->subscriptions->flagCounts['favorites'],
-            'keptCount' => $tallies->subscriptions->flagCounts['kept'],
-            'sharedCount' => $tallies->subscriptions->flagCounts['shared'],
-            'likedCount' => $tallies->subscriptions->flagCounts['liked'],
-            'viewedCount' => $tallies->subscriptions->flagCounts['viewed'],
-            'trending' => TrendingUnopenedJson::from($tallies->trending),
-            'unreadTotals' => UnreadTotalsJson::from($tallies->subscriptions->unreadTotals),
-            'notifications' => self::notificationCounts($tallies->subscriptions->notificationsUnseen),
+            'favoritesCount' => $tallies->flagCounts['favorites'],
+            'keptCount' => $tallies->flagCounts['kept'],
+            'sharedCount' => $tallies->flagCounts['shared'],
+            'likedCount' => $tallies->flagCounts['liked'],
+            'viewedCount' => $tallies->flagCounts['viewed'],
+            'unreadTotals' => UnreadTotalsJson::from($tallies->unreadTotals),
+            'notifications' => self::notificationCounts($tallies->notificationsUnseen),
             'yourStream' => [
-                'available' => $tallies->subscriptions->yourStream->available,
-                'unreadCount' => $tallies->subscriptions->yourStream->unreadCount,
-                'entryCount' => $tallies->subscriptions->yourStream->entryCount,
+                'available' => $tallies->yourStream->available,
+                'unreadCount' => $tallies->yourStream->unreadCount,
+                'entryCount' => $tallies->yourStream->entryCount,
             ],
         ];
     }

@@ -17,8 +17,10 @@ use App\Tests\Support\TrendingFixtures;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
-final class SubscriptionTrendingCountsTest extends ApiTestCase
+final class TrendingUnopenedControllerTest extends ApiTestCase
 {
+    private const string ENDPOINT = '/api/trending/unopened';
+
     /** @return iterable<string, array{string}> */
     public static function sidebarEndpoints(): iterable
     {
@@ -26,44 +28,41 @@ final class SubscriptionTrendingCountsTest extends ApiTestCase
         yield 'the sidebar list' => ['/api/subscriptions'];
     }
 
-    #[DataProvider('sidebarEndpoints')]
-    public function testCarriesTheUnopenedStoriesOfTheDayWhenNoWindowIsAsked(string $endpoint): void
+    public function testCountsTheUnopenedStoriesOfTheDayWhenNoWindowIsAsked(): void
     {
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('trending-counts-day@example.com');
         $this->seedStories($user);
 
-        $client->request('GET', $endpoint, server: $headers);
+        $client->request('GET', self::ENDPOINT, server: $headers);
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['window' => 'day', 'unopened' => 2], $this->payload($client)['trending']);
+        self::assertSame(['window' => 'day', 'unopened' => 2], $this->payload($client));
     }
 
-    #[DataProvider('sidebarEndpoints')]
-    public function testCarriesTheUnopenedStoriesOfTheAskedWindow(string $endpoint): void
+    public function testCountsTheUnopenedStoriesOfTheAskedWindow(): void
     {
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('trending-counts-week@example.com');
         $this->seedStories($user);
 
-        $client->request('GET', $endpoint . '?trendingWindow=week', server: $headers);
+        $client->request('GET', self::ENDPOINT . '?window=week', server: $headers);
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['window' => 'week', 'unopened' => 1], $this->payload($client)['trending']);
+        self::assertSame(['window' => 'week', 'unopened' => 1], $this->payload($client));
     }
 
-    #[DataProvider('sidebarEndpoints')]
-    public function testReportsNoUnopenedStoryWhenTheReaderSwitchedTrendingOff(string $endpoint): void
+    public function testReportsNoUnopenedStoryWhenTheReaderSwitchedTrendingOff(): void
     {
         $client = self::createClient();
         [$headers, $user] = $this->bearerAndUser('trending-counts-off@example.com');
         $this->seedStories($user);
         $this->switchTrendingOff($user);
 
-        $client->request('GET', $endpoint . '?trendingWindow=week', server: $headers);
+        $client->request('GET', self::ENDPOINT . '?window=week', server: $headers);
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['window' => 'week', 'unopened' => 0], $this->payload($client)['trending']);
+        self::assertSame(['window' => 'week', 'unopened' => 0], $this->payload($client));
     }
 
     public function testAStoryOnlyPostsCarryCountsUntilItsLeadIsOpened(): void
@@ -81,27 +80,39 @@ final class SubscriptionTrendingCountsTest extends ApiTestCase
             [$other, 'other.example'],
         ]);
 
-        $client->request('GET', '/api/subscriptions/counts', server: $headers);
-        self::assertSame(['window' => 'day', 'unopened' => 1], $this->payload($client)['trending']);
+        $client->request('GET', self::ENDPOINT, server: $headers);
+        self::assertSame(['window' => 'day', 'unopened' => 1], $this->payload($client));
 
         $this->markViewed($user, $lead);
-        $client->request('GET', '/api/subscriptions/counts', server: $headers);
+        $client->request('GET', self::ENDPOINT, server: $headers);
 
-        self::assertSame(['window' => 'day', 'unopened' => 0], $this->payload($client)['trending']);
+        self::assertSame(['window' => 'day', 'unopened' => 0], $this->payload($client));
     }
 
-    #[DataProvider('sidebarEndpoints')]
-    public function testAnUnknownWindowIsAValidationProblem(string $endpoint): void
+    public function testAnUnknownWindowIsAValidationProblem(): void
     {
         $client = self::createClient();
         [$headers] = $this->bearerAndUser('trending-counts-unknown@example.com');
 
-        $client->request('GET', $endpoint . '?trendingWindow=month', server: $headers);
+        $client->request('GET', self::ENDPOINT . '?window=month', server: $headers);
 
         $this->assertRejected($client, Response::HTTP_UNPROCESSABLE_ENTITY);
         $errors = $this->payload($client)['errors'] ?? null;
         self::assertIsArray($errors);
-        self::assertArrayHasKey('trendingWindow', $errors);
+        self::assertArrayHasKey('window', $errors);
+    }
+
+    #[DataProvider('sidebarEndpoints')]
+    public function testTheSidebarCountsLeaveTrendingOut(string $endpoint): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('trending-counts-apart@example.com');
+        $this->seedStories($user);
+
+        $client->request('GET', $endpoint . '?trendingWindow=month', server: $headers);
+
+        self::assertResponseIsSuccessful();
+        self::assertArrayNotHasKey('trending', $this->payload($client));
     }
 
     private function switchTrendingOff(User $user): void
