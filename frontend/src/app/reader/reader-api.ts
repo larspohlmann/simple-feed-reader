@@ -39,6 +39,10 @@ import { listPageOf, ListPage } from './state/list-page';
 import { parseListDebug } from './state/list-debug';
 import { StoryPageDto } from './trending/trending.models';
 import { BulkSubscriptionUpdate } from './subscription-bulk';
+import {
+  RelatedArticlesPage,
+  RelatedTarget,
+} from './article/related-articles/related-articles.models';
 import { TrendingApi } from './trending/trending-api';
 import { listRequest } from './entry-list-request';
 
@@ -109,6 +113,14 @@ export class ReaderApi {
           })),
         );
     });
+  }
+
+  relatedArticles(target: RelatedTarget, cursor?: string | null): Observable<RelatedArticlesPage> {
+    const path = target.kind === 'entry' ? `${target.id}/story-related` : 'story-related';
+    let params = new HttpParams().set('limit', PAGE_SIZE);
+    if (target.kind === 'link') params = params.set('url', target.url);
+    if (cursor) params = params.set('cursor', cursor);
+    return this.http.get<RelatedArticlesPage>(`${this.base}/api/entries/${path}`, { params });
   }
 
   private pageParams(query: EntryQuery, cursor?: string | null): HttpParams {
