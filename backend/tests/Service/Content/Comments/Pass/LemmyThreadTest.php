@@ -54,6 +54,15 @@ final class LemmyThreadTest extends TestCase
         self::assertTrue(self::requireVote($comment->vote)->isOwn);
     }
 
+    public function testTheOwnCommentMatchesANameBeyondAsciiWhateverItsCase(): void
+    {
+        $thread = self::threadReadBy(SocialAccounts::lemmyAs(SocialAccounts::owner(), 'ölaf@lemmy.example'));
+
+        [$comment] = $thread->comments([self::comment(1, 'Ölaf', 'https://lemmy.example/u/Ölaf')]);
+
+        self::assertTrue(self::requireVote($comment->vote)->isOwn);
+    }
+
     private static function threadReadBy(?SocialAccount $reader): LemmyThread
     {
         return new LemmyThread(null, SocialApiWiring::commentBodyRenderer(), $reader);

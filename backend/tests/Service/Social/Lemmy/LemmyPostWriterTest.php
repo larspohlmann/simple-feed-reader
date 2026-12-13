@@ -184,6 +184,23 @@ final class LemmyPostWriterTest extends TestCase
         ]];
     }
 
+    #[DataProvider('deletionsLemmyRefuses')]
+    public function testADeletionLemmyRefusesIsRefusedNotAlreadyGone(string $postId, string $route, string $error): void
+    {
+        $http = new RoutedHttpClient([$route => self::badRequest($error)]);
+
+        $this->expectException(SocialPostRefusedException::class);
+
+        $this->writer($http)->delete($this->account(), $postId);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function deletionsLemmyRefuses(): iterable
+    {
+        yield 'someone else\'s post' => ['https://lemmy.example/post/12', self::POST_DELETE, 'no_post_edit_allowed'];
+        yield 'someone else\'s comment' => ['comment:34', self::COMMENT_DELETE, 'no_comment_edit_allowed'];
+    }
+
     private static function badRequest(string $error): MockResponse
     {
         return new MockResponse('{"error":"' . $error . '"}', ['http_code' => Response::HTTP_BAD_REQUEST]);
