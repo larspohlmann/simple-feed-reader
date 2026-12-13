@@ -23,10 +23,11 @@ stories, the reader can see every other article of those stories, newest first, 
 
 ## Approaches
 
-- **Backend.** (1, picked) A new list kind on the entry list endpoint, `GET /api/entries?relatedTo=<entryId>` and
-  `?relatedLink=<url>`, shaped like the `storyId` list: an entries page with keyset paging, read state, duplicate
-  folding and link cards, which an iOS client reads the same way. (2) A dedicated endpoint returning a flat array:
-  duplicates the list's shaping and has no paging for a hundred-member saga.
+- **Backend.** (1, picked) Two dedicated routes, `GET /api/entries/{id}/story-related` and
+  `GET /api/entries/story-related?url=<url>`, with one response shape: an entries page like the `storyId` list, with
+  keyset paging, read state, duplicate folding, link cards and `memberCount`, which an iOS client reads the same way.
+  (2) A `?relatedTo=` query kind on the entry list endpoint: loads that controller with a lookup that is not a list
+  filter. (3) A flat array: duplicates the list's shaping and has no paging for a hundred-member saga.
 - **Frontend.** (A, picked) Run the existing magazine planner over the loaded items and render `app-magazine-block`s
   in the section. (B) Embed `app-entry-list`: drags list chrome and page-scroll assumptions into the article.
   (C) A new card grid in the magazine card style: a look-alike, not the magazine view.
@@ -59,7 +60,7 @@ stories, the reader can see every other article of those stories, newest first, 
 
 ## Framework check
 
-**Installed:** the endpoint is another query kind on the existing entry list controller, its keyset cursors
+**Installed:** the two routes reuse the entry list's page mapper (`EntryPage`), row enricher, keyset cursors
 (`src/Pagination`) and the story list repository's scope and collapse helpers; the disclosure is a native button with
 Angular signals, and the scroll is `Element.scrollIntoView` on the reader's scroll host, as the discussion link does.
 Angular CDK's accordion adds nothing over one disclosure button.
