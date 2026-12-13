@@ -591,24 +591,6 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         );
     }
 
-    /** @return array{TrendingStory, TrendingStory} the stored stories of two events of one saga, days apart */
-    private function sagaEvents(): array
-    {
-        $entries = $this->fixtures->outlets(FeedLanguage::German, [
-            '2031-05-11 08:00:00' => 'Kalbo Paskel Gimbor Hodrin',
-            '2031-05-11 08:10:00' => 'Kalbo Paskel Gimbor Hodrin',
-            '2031-05-11 08:20:00' => 'Kalbo Paskel Gimbor Hodrin',
-            '2031-05-14 08:00:00' => 'Kalbo Paskel Gimbor Lumpo',
-            '2031-05-14 08:10:00' => 'Kalbo Paskel Gimbor Lumpo',
-            '2031-05-14 08:20:00' => 'Kalbo Paskel Gimbor Lumpo',
-        ]);
-
-        return [
-            $this->fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', ...\array_slice($entries, 0, 3)),
-            $this->fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', ...\array_slice($entries, 3)),
-        ];
-    }
-
     public function testTheDayBuildNeverMerges(): void
     {
         [$entries] = $this->hafenstreikEntries();
@@ -1497,6 +1479,24 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         }
 
         return array_values(array_unique($fallbacks));
+    }
+
+    /** @return array{TrendingStory, TrendingStory} the stored stories of two events of one saga, days apart */
+    private function sagaEvents(): array
+    {
+        $entries = $this->fixtures->outlets(FeedLanguage::German, [
+            '2031-05-11 08:00:00' => 'Kalbo Paskel Gimbor Hodrin',
+            '2031-05-11 08:10:00' => 'Kalbo Paskel Gimbor Hodrin',
+            '2031-05-11 08:20:00' => 'Kalbo Paskel Gimbor Hodrin',
+            '2031-05-14 08:00:00' => 'Kalbo Paskel Gimbor Lumpo',
+            '2031-05-14 08:10:00' => 'Kalbo Paskel Gimbor Lumpo',
+            '2031-05-14 08:20:00' => 'Kalbo Paskel Gimbor Lumpo',
+        ]);
+
+        return [
+            $this->fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', ...\array_slice($entries, 0, 3)),
+            $this->fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', ...\array_slice($entries, 3)),
+        ];
     }
 
     /** @return list<Feed> five feeds, one variant each, inside the day */
