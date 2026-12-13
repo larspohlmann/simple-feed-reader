@@ -13,6 +13,7 @@ use App\Service\Curation\Recommendation\Run\Model\ForYouSweepReportModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
+use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Service\Curation\YourStream\Model\YourStreamSweepReportModel;
 use App\Service\Curation\YourStream\Model\YourStreamWordSweepReportModel;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
@@ -76,6 +77,15 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                         new StoryMatchModel([], [], 0),
                         0,
                     ),
+                ], [
+                    new TrendingTickReportModel(
+                        8,
+                        new \DateTimeImmutable('2031-05-14 12:05:00'),
+                        3,
+                        new StoryMatchModel([], [], 0),
+                        800,
+                        16_000_000,
+                    ),
                 ]),
                 'yourStreamWords' => new YourStreamWordSweepReportModel(4, 2, 1, 1),
                 'plannerStatistics' => PlannerStatisticsRefresh::Failed,
@@ -133,7 +143,7 @@ final class MaintenanceTickJsonTest extends KernelTestCase
                 ],
                 'privateFeedSync' => ['accountsChecked' => 20, 'accountsSkipped' => 21, 'added' => 22, 'removed' => 23],
                 'notificationPoll' => ['accountsChecked' => 40, 'failed' => 41, 'newRows' => 42, 'pruned' => 43],
-                'trending' => ['windowsRebuilt' => 2, 'storiesBuilt' => 57],
+                'trending' => ['windowsRebuilt' => 2, 'storiesBuilt' => 57, 'daysTicked' => 1],
                 'yourStreamWords' => ['due' => 4, 'checked' => 2, 'built' => 1, 'failed' => 1],
                 'plannerStatistics' => ['refreshed' => false, 'failed' => true],
                 'listPages' => ['rebuiltUsers' => 60, 'deferredUsers' => 61, 'prunedChanges' => 62],

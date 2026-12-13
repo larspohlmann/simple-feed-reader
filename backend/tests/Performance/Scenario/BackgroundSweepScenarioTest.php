@@ -21,7 +21,7 @@ use App\Repository\YourStreamSourceRepository;
 use App\Service\Curation\Trending\Model\StoryTitleCutoffsModel;
 use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Curation\Trending\StoryTitleTask;
-use App\Service\Curation\Trending\TrendingRebuild;
+use App\Service\Curation\Trending\TrendingDayTick;
 use App\Service\Curation\YourStream\InterestArticles;
 use App\Service\Curation\YourStream\YourStreamBackground;
 use App\Service\Curation\YourStream\YourStreamSweep;
@@ -55,12 +55,13 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
 
     public function testTrendingDayTick(): void
     {
-        $rebuild = $this->service(TrendingRebuild::class);
-        $this->seedDayTick($this->mainUser()->requireId());
+        $tick = $this->service(TrendingDayTick::class);
+        $userId = $this->mainUser()->requireId();
+        $this->seedDayTick($userId);
 
         $this->assertScenario(
             ScenarioKind::Background,
-            static fn () => self::assertNotSame([], $rebuild->rebuildDue()->ticks),
+            static fn () => self::assertGreaterThanOrEqual(3, $tick->tick($userId)->arrivedCount),
             new PlanPin('TrendingEntryRepository::chunkAfter', 'trending_entry_analysis', 'PRIMARY'),
             new PlanPin('TrendingStoryPlacementRepository::unplaceOutside', 'trending_story_placement', 'PRIMARY'),
         );
@@ -196,15 +197,18 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
         );
     }
 
-    /** The day snapshot is ten minutes old, younger than its rebuild interval, and three entries arrived since. */
+    /** A day build fills the analysis store; then it is ten minutes old, and three entries arrived since. */
     private function seedDayTick(int $userId): void
     {
+        $this->service(TrendingSnapshotBuilder::class)->build($userId, TrendingWindow::Day);
         $connection = $this->entityManager->getConnection();
         $now = $this->now();
+        $builtAt = $now->modify('-10 minutes')->format('Y-m-d H:i:s');
         $connection->executeStatement(
-            'UPDATE trending_snapshot SET built_at = ?, ticked_at = NULL WHERE user_id = ? AND time_window = ?',
-            [$now->modify('-10 minutes')->format('Y-m-d H:i:s'), $userId, TrendingWindow::Day->value],
+            'UPDATE trending_snapshot SET built_at = ? WHERE user_id = ? AND time_window = ?',
+            [$builtAt, $userId, TrendingWindow::Day->value],
         );
+        $connection->executeStatement('UPDATE trending_entry_analysis SET analysed_at = ?', [$builtAt]);
         $connection->executeStatement(
             'UPDATE entry SET created_at = ? WHERE id IN (?)',
             [

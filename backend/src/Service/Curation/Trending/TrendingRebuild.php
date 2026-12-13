@@ -11,6 +11,7 @@ use App\Repository\UserRepository;
 use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\DueTrendingBuildModel;
 use App\Service\Curation\Trending\Model\DueTrendingWorkModel;
+use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
 use App\Service\Curation\Trending\Model\TrendingLastBuildsModel;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Curation\Trending\SnapshotBuilder\SnapshotBuilderInterface;
@@ -57,15 +58,30 @@ final readonly class TrendingRebuild
     /** @param \Closure(int $expectedMilliseconds): bool $mayStart asked just before each due tick or build */
     private function rebuildDueWhere(\Closure $mayStart): TrendingRebuildReportModel
     {
-        $work = $this->findDueWork();
+        $work = $this->collectDueWork();
+        $overdueBuilds = $this->runBuilds($work->overdueBuilds, $mayStart);
         $ticks = [];
         foreach ($work->ticks as $due) {
             if ($mayStart($due->lastBuilds->expectedTickMilliseconds())) {
                 $ticks[] = $this->runUnlessBusy('tick', $due, fn () => $this->dayTick->tick($due->userId));
             }
         }
+
+        return new TrendingRebuildReportModel(
+            [...$overdueBuilds, ...$this->runBuilds($work->builds, $mayStart)],
+            array_values(array_filter($ticks)),
+        );
+    }
+
+    /**
+     * @param list<DueTrendingBuildModel> $dueBuilds
+     * @param \Closure(int $expectedMilliseconds): bool $mayStart
+     * @return list<TrendingBuildReportModel>
+     */
+    private function runBuilds(array $dueBuilds, \Closure $mayStart): array
+    {
         $builds = [];
-        foreach ($work->builds as $due) {
+        foreach ($dueBuilds as $due) {
             if ($mayStart($due->lastBuilds->expectedDurationMilliseconds($due->window))) {
                 $builds[] = $this->runUnlessBusy(
                     'build',
@@ -75,14 +91,15 @@ final readonly class TrendingRebuild
             }
         }
 
-        return new TrendingRebuildReportModel(array_values(array_filter($builds)), array_values(array_filter($ticks)));
+        return array_values(array_filter($builds));
     }
 
-    private function findDueWork(): DueTrendingWorkModel
+    private function collectDueWork(): DueTrendingWorkModel
     {
+        $now = $this->clock->now();
         $ticks = [];
         $builds = [];
-        foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
+        foreach ($this->users->activeTrendingReaders($now) as $reader) {
             $userId = $reader->requireId();
             $lastBuilds = $this->snapshots->lastBuilds($userId);
             $dueWindows = array_filter(
@@ -92,18 +109,23 @@ final readonly class TrendingRebuild
             foreach ($dueWindows as $window) {
                 $builds[] = new DueTrendingBuildModel($userId, $window, $lastBuilds);
             }
-            // A day built long ago makes its whole window "arrive": the full build regroups it, never a tick.
+            // A due day makes its whole window "arrive": the full build regroups it, never a tick.
             if (!\in_array(TrendingWindow::Day, $dueWindows, true) && $this->hasDayNews($userId, $lastBuilds)) {
                 $ticks[] = new DueTrendingBuildModel($userId, TrendingWindow::Day, $lastBuilds);
             }
         }
-        usort(
-            $builds,
-            static fn (DueTrendingBuildModel $left, DueTrendingBuildModel $right): int => $left->lastBuiltTimestamp()
-                <=> $right->lastBuiltTimestamp(),
-        );
+        usort($builds, static fn (DueTrendingBuildModel $left, DueTrendingBuildModel $right): int => $left
+            ->lastBuiltTimestamp() <=> $right->lastBuiltTimestamp());
+        usort($ticks, static fn (DueTrendingBuildModel $left, DueTrendingBuildModel $right): int => $left
+            ->lastUpdatedTimestamp() <=> $right->lastUpdatedTimestamp());
 
-        return new DueTrendingWorkModel($ticks, $builds);
+        $isOverdue = static fn (DueTrendingBuildModel $due): bool => $due->isOverdueAt($now);
+
+        return new DueTrendingWorkModel(
+            array_values(array_filter($builds, $isOverdue)),
+            $ticks,
+            array_values(array_filter($builds, static fn (DueTrendingBuildModel $due): bool => !$isOverdue($due))),
+        );
     }
 
     /**
