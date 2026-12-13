@@ -62,20 +62,6 @@ final class StoryTickGroupingTest extends TestCase
         self::assertSame([], self::readJoining($match->assignments[0]));
     }
 
-    public function testAnArrivedEntryTheMergedStoryHoldsUnplacedIsStoredNotJoining(): void
-    {
-        $match = self::group(
-            [self::VOLCANO, self::VOLCANO_TODAY, self::VOLCANO_LIVE, self::VOLCANO_AIRPORT, self::VOLCANO_STILL_TODAY],
-            [5],
-            [1 => 7, 2 => 7, 3 => 9, 4 => 9],
-            [9 => [5]],
-        );
-
-        self::assertEquals([new StoryMergeModel(7, 9)], $match->merges);
-        self::assertSame([1, 2, 3, 4, 5], $match->assignments[0]->storedEntryIds);
-        self::assertSame([], self::readJoining($match->assignments[0]));
-    }
-
     public function testAnArrivedMemberLinkingToAnotherStoryTooNarrowlyToBridgeStaysInItsOwn(): void
     {
         $match = self::group(
@@ -110,6 +96,7 @@ final class StoryTickGroupingTest extends TestCase
         self::assertEquals([new StoryMergeModel(7, 9)], $match->merges);
         self::assertCount(1, $match->assignments);
         self::assertSame(7, $match->assignments[0]->storyId);
+        self::assertSame([1, 2, 3, 4, 5], $match->assignments[0]->storedEntryIds);
         self::assertSame([], self::readJoining($match->assignments[0]));
     }
 

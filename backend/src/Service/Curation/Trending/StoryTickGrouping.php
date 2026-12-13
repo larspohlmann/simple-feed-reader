@@ -55,11 +55,7 @@ final readonly class StoryTickGrouping
             static fn (array $members): bool => array_intersect_key(array_flip($members), $arrivedSet) !== [],
         ));
 
-        return self::buildMatch(
-            array_map($run->buildStory(...), $touchedGroups),
-            $heldStoryByEntry,
-            $storiesByMember,
-        );
+        return self::buildMatch(array_map($run->buildStory(...), $touchedGroups), $heldStoryByEntry);
     }
 
     /**
@@ -170,13 +166,9 @@ final readonly class StoryTickGrouping
     /**
      * @param list<TrendingStoryModel> $groups every group holding an arrived entry
      * @param array<int, int>          $heldStoryByEntry
-     * @param array<int, list<int>>    $storiesByMember
      */
-    private static function buildMatch(
-        array $groups,
-        array $heldStoryByEntry,
-        array $storiesByMember,
-    ): StoryMatchModel {
+    private static function buildMatch(array $groups, array $heldStoryByEntry): StoryMatchModel
+    {
         $assignments = [];
         $merges = [];
         foreach ($groups as $story) {
@@ -193,30 +185,10 @@ final readonly class StoryTickGrouping
             )));
             sort($storyIds);
             $merges = [...$merges, ...self::buildMerges($storyIds)];
-            $assignments[] = new StoryAssignmentModel(
-                $story,
-                $storyIds[0] ?? null,
-                self::pickStoredMembers($story, $storyIds, $storiesByMember),
-            );
+            $assignments[] = new StoryAssignmentModel($story, $storyIds[0] ?? null, $heldMembers);
         }
 
         return new StoryMatchModel($assignments, $merges, 0);
-    }
-
-    /**
-     * A member the day window does not place yet, such as one a week build added, is held all the same.
-     *
-     * @param list<int>             $storyIds the survivor and the stories merged into it
-     * @param array<int, list<int>> $storiesByMember
-     *
-     * @return list<int>
-     */
-    private static function pickStoredMembers(TrendingStoryModel $group, array $storyIds, array $storiesByMember): array
-    {
-        return array_values(array_filter(
-            $group->entryIds(),
-            static fn (int $entryId): bool => array_intersect($storiesByMember[$entryId] ?? [], $storyIds) !== [],
-        ));
     }
 
     /**

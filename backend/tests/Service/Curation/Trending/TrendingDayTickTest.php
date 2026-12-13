@@ -163,11 +163,11 @@ final class TrendingDayTickTest extends DbTestCase
 
     public function testAnArrivedMemberOfOneStoryLinkingToAnotherStaysInItsOwnOnly(): void
     {
-        $volcano = $this->entries(
+        $entries = $this->entries(
             [self::VOLCANO, self::VOLCANO_TODAY, self::AIRPORT_STRIKE, self::AIRPORT_STRIKE_TODAY],
         );
         $this->buildDay();
-        $volcanoStoryId = $this->placements(TrendingWindow::Day)[$volcano[0]->requireId()] ?? null;
+        $volcanoStoryId = $this->placements(TrendingWindow::Day)[$entries[0]->requireId()] ?? null;
         self::assertNotNull($volcanoStoryId);
         $volcanoStory = $this->entityManager->find(TrendingStory::class, $volcanoStoryId);
         self::assertNotNull($volcanoStory);
