@@ -30,9 +30,6 @@ final readonly class TrendingStoryHistoryRepository
 
     private const int FALLBACK_TITLE_LENGTH = 1024;
 
-    private const string MEMBER_JOIN_BOUND = 'SELECT %s(member.joined_at) FROM trending_story_entry member'
-        . ' WHERE member.story_id = :story';
-
     private const string MEMBER_COLUMNS = 'entry_id, feed_id, article_site, shared_link_id, joined_at';
 
     private const string INSERT_MEMBERS = 'INSERT INTO trending_story_entry (story_id, ' . self::MEMBER_COLUMNS . ')';
@@ -172,9 +169,8 @@ final readonly class TrendingStoryHistoryRepository
         $joining = $assignment->joining();
         $joinedAts = self::buildJoinedAts($joining, $earliestJoins, $build->builtAt);
         $storyId = $assignment->storyId;
-        $isNew = $storyId === null;
         if ($storyId === null) {
-            $storyId = $this->insertStory($assignment, $build);
+            $storyId = $this->insertStory($assignment, $build, $joinedAts);
         } else {
             $this->updateStory($storyId, $assignment, $joinedAts);
         }
@@ -187,32 +183,8 @@ final readonly class TrendingStoryHistoryRepository
                 self::idList($claimed),
             ));
         }
-        if ($isNew) {
-            $this->fitNewStoryToMembers($storyId);
-        } elseif ($joining !== [] || $assignment->claimedEntryIds !== []) {
-            $this->lowerFirstJoinToMembers($storyId);
-        }
 
         return $storyId;
-    }
-
-    private function fitNewStoryToMembers(int $storyId): void
-    {
-        $this->connection()->executeStatement(
-            'UPDATE trending_story SET first_joined_at = (' . \sprintf(self::MEMBER_JOIN_BOUND, 'MIN') . '),'
-            . ' last_joined_at = (' . \sprintf(self::MEMBER_JOIN_BOUND, 'MAX') . ') WHERE id = :story',
-            ['story' => $storyId],
-        );
-    }
-
-    private function lowerFirstJoinToMembers(int $storyId): void
-    {
-        $earliestMemberJoin = \sprintf(self::MEMBER_JOIN_BOUND, 'MIN');
-        $this->connection()->executeStatement(
-            'UPDATE trending_story SET first_joined_at = (' . $earliestMemberJoin . ')'
-            . ' WHERE id = :story AND first_joined_at > (' . $earliestMemberJoin . ')',
-            ['story' => $storyId],
-        );
     }
 
     /**
@@ -339,15 +311,16 @@ final readonly class TrendingStoryHistoryRepository
         return $follows;
     }
 
-    private function insertStory(StoryAssignmentModel $assignment, StoryBuildModel $build): int
+    /** @param array<int, string> $joinedAts */
+    private function insertStory(StoryAssignmentModel $assignment, StoryBuildModel $build, array $joinedAts): int
     {
         $connection = $this->connection();
         $connection->insert('trending_story', [
             'user_id' => $build->userId,
             'first_seen' => self::stored($assignment->group->firstSeen),
             'last_seen' => self::stored($assignment->group->lastSeen),
-            'first_joined_at' => self::stored($build->builtAt),
-            'last_joined_at' => self::stored($build->builtAt),
+            'first_joined_at' => $joinedAts === [] ? self::stored($build->builtAt) : min($joinedAts),
+            'last_joined_at' => $joinedAts === [] ? self::stored($build->builtAt) : max($joinedAts),
             ...self::buildFallbackColumns($assignment->fallbackTitle),
         ]);
 
@@ -355,7 +328,7 @@ final readonly class TrendingStoryHistoryRepository
     }
 
     /**
-     * The stored bounds only widen; the last join moves only to the latest join a member is given.
+     * The stored bounds only widen; the joins move only to the earliest and latest join a member is given.
      *
      * @param array<int, string> $joinedAts
      */
@@ -364,6 +337,7 @@ final readonly class TrendingStoryHistoryRepository
         $this->connection()->executeStatement(
             'UPDATE trending_story SET '
             . self::earliest('first_seen', 'firstSeen') . ', ' . self::latest('last_seen', 'lastSeen') . ', '
+            . self::earliest('first_joined_at', 'firstJoinedAt') . ', '
             . self::latest('last_joined_at', 'lastJoinedAt') . ','
             . ' fallback_title = COALESCE(:fallback_title, fallback_title),'
             . ' fallback_entry_id'
@@ -372,6 +346,7 @@ final readonly class TrendingStoryHistoryRepository
             [
                 'firstSeen' => self::stored($assignment->group->firstSeen),
                 'lastSeen' => self::stored($assignment->group->lastSeen),
+                'firstJoinedAt' => $joinedAts === [] ? null : min($joinedAts),
                 'lastJoinedAt' => $joinedAts === [] ? null : max($joinedAts),
                 'story' => $storyId,
                 ...self::buildFallbackColumns($assignment->fallbackTitle),
@@ -465,7 +440,7 @@ final readonly class TrendingStoryHistoryRepository
     /** SQLite has no LEAST or GREATEST, MySQL no two-argument MIN or MAX. */
     private static function earliest(string $column, string $parameter): string
     {
-        return \sprintf('%1$s = CASE WHEN %1$s < :%2$s THEN %1$s ELSE :%2$s END', $column, $parameter);
+        return \sprintf('%1$s = CASE WHEN :%2$s < %1$s THEN :%2$s ELSE %1$s END', $column, $parameter);
     }
 
     private static function latest(string $column, string $parameter): string

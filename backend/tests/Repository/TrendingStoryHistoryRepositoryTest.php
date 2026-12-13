@@ -544,26 +544,6 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         self::assertSame(['2031-05-14 08:00:00', self::BUILT_AT], $this->joinTimesOf($story->requireId()));
     }
 
-    public function testAStoredStoryWithNothingJoiningOrClaimedRunsNoJoinFit(): void
-    {
-        [$one, $two] = $this->entries(2);
-        $story = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $one, $two);
-        $recorder = self::getContainer()->get(QueryRecorder::SERVICE_ID);
-        self::assertInstanceOf(QueryRecorder::class, $recorder);
-        $recorder->reset();
-
-        $this->save(
-            new StoryAssignmentModel(
-                $this->group([$one->requireId(), $two->requireId()]),
-                $story->requireId(),
-                [$one->requireId(), $two->requireId()],
-            ),
-            $this->build(TrendingWindow::Week),
-        );
-
-        self::assertSame([], $recorder->queriesMatching('UPDATE trending_story SET first_joined_at'));
-    }
-
     public function testAStoryEmptiedByAWeekSaveIsPrunedUnlessFollowed(): void
     {
         [$one, $two] = $this->entries(2);
