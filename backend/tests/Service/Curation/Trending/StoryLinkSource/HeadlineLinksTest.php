@@ -46,6 +46,28 @@ final class HeadlineLinksTest extends TestCase
         self::assertEqualsWithDelta(3 * log(1502 / 3), $links[0]->strength, 0.0001);
     }
 
+    public function testLinksTouchingAnEntryAreItsLinksToEarlierEntries(): void
+    {
+        $run = TrendingRuns::buildHeadlineRun(
+            TrendingWindow::Day,
+            [
+                TrendingRuns::VOLCANO_HEADLINE,
+                TrendingRuns::VOLCANO_REPLY_HEADLINE,
+                'Vulkan Ausbruch Island live',
+                'Island Vulkan Ausbruch: Flughafen zu',
+            ],
+            '2031-05-14 09:00:00',
+        );
+        $links = new HeadlineLinks();
+        $toFour = array_values(array_filter(
+            $links->links($run),
+            static fn (StoryLinkModel $link): bool => $link->secondEntryId === 4,
+        ));
+
+        self::assertNotSame([], $toFour);
+        self::assertEquals($toFour, $links->linksTouching($run, [4]));
+    }
+
     public function testTwoSharedStemsWeighTooLittle(): void
     {
         $run = TrendingRuns::of(TrendingWindow::Day);

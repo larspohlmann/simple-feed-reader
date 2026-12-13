@@ -13,4 +13,11 @@ interface StoryLinkSourceInterface
 {
     /** @return list<StoryLinkModel> each pair at most once */
     public function links(TrendingRun $run): array;
+
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return list<StoryLinkModel> each pair with one end in $entryIds at most once
+     */
+    public function linksTouching(TrendingRun $run, array $entryIds): array;
 }

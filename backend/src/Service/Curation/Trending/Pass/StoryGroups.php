@@ -45,7 +45,17 @@ final class StoryGroups
 
             return;
         }
-        $this->open($link->firstEntryId, $link->secondEntryId);
+        $this->seed([$link->firstEntryId, $link->secondEntryId]);
+    }
+
+    /** @param non-empty-list<int> $entryIds */
+    public function seed(array $entryIds): void
+    {
+        $groupId = $this->nextGroupId++;
+        $this->members[$groupId] = $entryIds;
+        foreach ($entryIds as $entryId) {
+            $this->groupOf[$entryId] = $groupId;
+        }
     }
 
     /** @return list<non-empty-list<int>> members ascending, groups by their lowest member */
@@ -59,14 +69,6 @@ final class StoryGroups
         usort($groups, static fn (array $left, array $right): int => $left[0] <=> $right[0]);
 
         return $groups;
-    }
-
-    private function open(int $oneEntryId, int $otherEntryId): void
-    {
-        $groupId = $this->nextGroupId++;
-        $this->members[$groupId] = [$oneEntryId, $otherEntryId];
-        $this->groupOf[$oneEntryId] = $groupId;
-        $this->groupOf[$otherEntryId] = $groupId;
     }
 
     private function joinIfBroad(int $entryId, int $groupId): void
