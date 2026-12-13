@@ -77,10 +77,10 @@ final readonly class ReaderWindows
      */
     private function relaxedMinimum(ReaderWindowModel $atMultipleSources, array $widest): int
     {
-        $established = array_values(array_filter(
+        $established = array_filter(
             $widest,
             static fn (RankedStoryModel $story): bool => !$story->rising,
-        ));
+        );
         $worthShowing = \array_slice($established, 0, TrendingWindow::STORIES_WORTH_SHOWING);
         if (\count($worthShowing) < TrendingWindow::STORIES_WORTH_SHOWING) {
             return TrendingWindow::MULTIPLE_SOURCES;
