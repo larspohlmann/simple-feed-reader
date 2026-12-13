@@ -1,4 +1,4 @@
-import { test, expect, Locator, Page } from '@playwright/test';
+import { test, expect, Locator, Page, Route } from '@playwright/test';
 import { aLinkCard } from '../src/testing/entry-testing';
 import type { EntryDto } from '../src/app/reader/models';
 import type { ReadingLayout } from '../src/app/reader/reading-layout.service';
@@ -65,6 +65,18 @@ const LONG_BODY = Array.from(
     `<p>Paragraph ${index + 1} of the fixture article, long enough to wrap over several lines on a phone.</p>`,
 ).join('');
 
+/** A story-related answer cut to the request's `limit`, as the API cuts it: 1 for a collapsed section's count. */
+function fulfilRelated(route: Route, entries: EntryDto[], memberCount: number): Promise<void> {
+  const limit = Number(new URL(route.request().url()).searchParams.get('limit'));
+  return route.fulfill({
+    json: {
+      entries: entries.slice(0, limit),
+      nextCursor: entries.length > limit ? 'more' : null,
+      memberCount,
+    },
+  });
+}
+
 /** Each article's story holds the other two; `memberCount` 0 answers an article in no story. */
 async function stubArticles(page: Page, memberCount: (entry: EntryDto) => number): Promise<void> {
   await stubEntryStates(page, ARTICLES);
@@ -95,10 +107,7 @@ async function stubArticles(page: Page, memberCount: (entry: EntryDto) => number
     const members = memberCount(article);
     await page.route(
       (url) => url.pathname === `/api/entries/${article.id}/story-related`,
-      (route) =>
-        route.fulfill({
-          json: { entries: members > 0 ? others : [], nextCursor: null, memberCount: members },
-        }),
+      (route) => fulfilRelated(route, members > 0 ? others : [], members),
     );
   }
 }
@@ -135,10 +144,7 @@ async function openLinkReader(page: Page): Promise<Locator> {
   await page.route(/\/api\/reader\?/, (route) => route.fulfill({ json: LINKED_PAGE }));
   await page.route(
     (url) => url.pathname === '/api/entries/story-related' && url.searchParams.has('url'),
-    (route) =>
-      route.fulfill({
-        json: { entries: [ARTICLE_C, ARTICLE_B], nextCursor: null, memberCount: 2 },
-      }),
+    (route) => fulfilRelated(route, [ARTICLE_C, ARTICLE_B], 2),
   );
   await page.reload();
   await page.locator('app-link-card button.open-in-reader').first().click();

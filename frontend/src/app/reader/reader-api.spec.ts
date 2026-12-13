@@ -789,24 +789,4 @@ describe('ReaderApi', () => {
       forYou: { totalCount: 0, generatedAt: null, newestRunId: null },
     });
   });
-
-  it('GETs the related story articles of an entry', () => {
-    api.relatedArticles({ kind: 'entry', id: 7 }).subscribe();
-    const testRequest = ctrl.expectOne(
-      `https://api.test/api/entries/7/story-related?limit=${PAGE_SIZE}`,
-    );
-    expect(testRequest.request.method).toBe('GET');
-    testRequest.flush({ entries: [], nextCursor: null, memberCount: 0 });
-  });
-
-  it('GETs the related story articles of a link, with the cursor', () => {
-    api.relatedArticles({ kind: 'link', url: 'https://x.test/a?b=1' }, 'abc').subscribe();
-    const testRequest = ctrl.expectOne(
-      (request) => request.url === 'https://api.test/api/entries/story-related',
-    );
-    expect(testRequest.request.params.get('url')).toBe('https://x.test/a?b=1');
-    expect(testRequest.request.params.get('limit')).toBe(String(PAGE_SIZE));
-    expect(testRequest.request.params.get('cursor')).toBe('abc');
-    testRequest.flush({ entries: [], nextCursor: null, memberCount: 0 });
-  });
 });

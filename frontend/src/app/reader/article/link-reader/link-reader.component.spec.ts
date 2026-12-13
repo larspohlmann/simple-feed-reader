@@ -33,6 +33,7 @@ import {
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { ReaderApi } from '../../reader-api';
+import { RelatedArticlesApi } from '../related-articles/related-articles-api';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
 
@@ -83,7 +84,8 @@ describe('LinkReaderComponent', () => {
           useValue: { load: loadTarget, reload: reloadTarget, findKeptSummary: () => null },
         },
         NO_EMBED_DETAILS,
-        { provide: ReaderApi, useValue: { relatedArticles } },
+        { provide: RelatedArticlesApi, useValue: { page: relatedArticles } },
+        { provide: ReaderApi, useValue: {} },
         ...provideArticlePageStubs(),
       ],
     });
@@ -456,6 +458,7 @@ describe('LinkReaderComponent', () => {
       expect(relatedArticles).toHaveBeenCalledWith(
         { kind: 'link', url: 'https://news.test/story' },
         null,
+        1,
       );
     });
 

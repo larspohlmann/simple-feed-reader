@@ -12,21 +12,25 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, catchError, switchMap, tap } from 'rxjs';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { EntryDto } from '../../models';
-import { ReaderApi } from '../../reader-api';
 import { EntryRowCache } from '../../state/entry-row-cache';
 import { EntryStatesLoader } from '../../state/entry-states-loader';
 import { HeldItem } from '../../state/held-item';
+import { RelatedArticlesApi } from './related-articles-api';
 import { RelatedArticlesPage, RelatedTarget } from './related-articles.models';
 
 interface PageRequest {
   target: RelatedTarget | null;
   cursor: string | null;
+  countOnly: boolean;
 }
 
-/** Holds its cards in the row cache, as a list does, so a card shows its state and the shell's actions on it. */
+/**
+ * Holds its cards in the row cache, as a list does, so a card shows its state and the shell's actions on it.
+ * A collapsed section only counts: the first page loads when it first opens.
+ */
 @Injectable()
 export class RelatedArticles {
-  private readonly api = inject(ReaderApi);
+  private readonly api = inject(RelatedArticlesApi);
   private readonly rows = inject(EntryRowCache);
   private readonly states = inject(EntryStatesLoader);
   private readonly trendingEnabled = inject(PreferencesService).trendingEnabled;
@@ -34,6 +38,7 @@ export class RelatedArticles {
   private readonly revealRequests = new Subject<void>();
   private requested: RelatedTarget | null = null;
   private target: RelatedTarget | null = null;
+  private pageRequested = false;
   private readonly cursor = signal<string | null>(null);
   private readonly heldItems = signal<HeldItem<EntryDto>[]>([]);
   private readonly memberCountState = signal(0);
@@ -73,15 +78,17 @@ export class RelatedArticles {
     const cursor = this.cursor();
     if (cursor === null || this.loadingMoreState()) return;
     this.loadingMoreState.set(true);
-    this.requests.next({ target: this.target, cursor });
+    this.requests.next({ target: this.target, cursor, countOnly: false });
   }
 
   expand(): void {
     this.expandedState.set(true);
+    this.requestFirstPage();
   }
 
   toggle(): void {
-    this.expandedState.update((expanded) => !expanded);
+    if (this.expandedState()) this.expandedState.set(false);
+    else this.expand();
   }
 
   /** Expands the section and asks it to scroll itself into view. */
@@ -98,17 +105,32 @@ export class RelatedArticles {
     this.cursor.set(null);
     this.loadingMoreState.set(false);
     this.expandedState.set(false);
-    this.requests.next({ target, cursor: null });
+    this.pageRequested = false;
+    this.requests.next({ target, cursor: null, countOnly: true });
+  }
+
+  private requestFirstPage(): void {
+    if (this.pageRequested || this.target === null) return;
+    this.pageRequested = true;
+    this.requests.next({ target: this.target, cursor: null, countOnly: false });
   }
 
   private fetchPage(request: PageRequest) {
     if (request.target === null) return EMPTY;
-    return this.api.relatedArticles(request.target, request.cursor).pipe(
+    if (request.countOnly) return this.fetchCount(request.target);
+    return this.api.page(request.target, request.cursor).pipe(
       tap((page) => this.apply(page, request.cursor !== null)),
       catchError(() => {
         this.loadingMoreState.set(false);
         return EMPTY;
       }),
+    );
+  }
+
+  private fetchCount(target: RelatedTarget) {
+    return this.api.page(target, null, 1).pipe(
+      tap((page) => this.memberCountState.set(page.memberCount)),
+      catchError(() => EMPTY),
     );
   }
 

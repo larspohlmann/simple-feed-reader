@@ -62,6 +62,7 @@ import {
 } from '../../../../testing/social-accounts-testing';
 import { ConnectivityService } from '../../../offline/connectivity.service';
 import { ReaderApi } from '../../reader-api';
+import { RelatedArticlesApi } from '../related-articles/related-articles-api';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { ArticlePageComponent } from '../article-page/article-page.component';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
@@ -255,7 +256,8 @@ describe('ReaderViewComponent', () => {
         provideRouter([]),
         { provide: LinkReaderNavigation, useValue: { layer: jest.fn() } },
         { provide: ReaderContentService, useValue: { load: loadMock, reload: reloadMock } },
-        { provide: ReaderApi, useValue: { relatedArticles: relatedArticlesMock } },
+        { provide: RelatedArticlesApi, useValue: { page: relatedArticlesMock } },
+        { provide: ReaderApi, useValue: {} },
         { provide: EntryBodyService, useValue: fakeBody },
         { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },
         {
@@ -2982,7 +2984,7 @@ describe('ReaderViewComponent', () => {
     it('asks for the open entry’s related articles', () => {
       mount(entry({ id: 7 }));
 
-      expect(relatedArticlesMock).toHaveBeenCalledWith({ kind: 'entry', id: 7 }, null);
+      expect(relatedArticlesMock).toHaveBeenCalledWith({ kind: 'entry', id: 7 }, null, 1);
     });
 
     it('asks again when another entry opens', () => {
@@ -2991,7 +2993,7 @@ describe('ReaderViewComponent', () => {
       fixture.componentRef.setInput('entry', entry({ id: 8 }));
       fixture.detectChanges();
 
-      expect(relatedArticlesMock).toHaveBeenLastCalledWith({ kind: 'entry', id: 8 }, null);
+      expect(relatedArticlesMock).toHaveBeenLastCalledWith({ kind: 'entry', id: 8 }, null, 1);
     });
 
     it('sits after the categories and before the comments', () => {
