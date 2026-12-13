@@ -53,6 +53,29 @@
   margin-top: var(--space-4);
 }
 
+/* `.rows.magazine.airy`'s card values, without the list's sheet column: the article sheet is the ground. */
+.blocks.airy {
+  --card-bg: none;
+  --card-border-width: 0;
+  --card-radius: 0;
+  --card-pad: 0;
+  --card-pad-x: 0;
+  --card-hover-bg: none;
+  --card-hover-decoration: underline;
+  --magazine-gap: var(--space-5);
+  --airy-sheet-fill: var(--sheet);
+  --airy-rule: var(--border);
+
+  > app-magazine-block + app-magazine-block {
+    border-top: 1px solid var(--airy-rule);
+    padding-top: var(--magazine-gap);
+  }
+}
+
+:host-context([data-theme='dark']) .blocks.airy {
+  --airy-rule: color-mix(in srgb, var(--border-strong), var(--text-muted));
+}
+
 .foot {
   display: flex;
   justify-content: center;

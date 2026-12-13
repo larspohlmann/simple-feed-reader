@@ -33,6 +33,7 @@ import {
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { ReaderApi } from '../../reader-api';
+import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
 
 const FIRST_LINK: SignedUrl = { url: 'https://news.test/story', token: A_READER_TOKEN };
@@ -456,6 +457,16 @@ describe('LinkReaderComponent', () => {
         { kind: 'link', url: 'https://news.test/story' },
         null,
       );
+    });
+
+    it('asks for nothing while Trending is off', () => {
+      TestBed.overrideProvider(PreferencesService, {
+        useValue: { trendingEnabled: signal(false) },
+      });
+
+      mount(aLinkCard({ url: 'https://news.test/story' }));
+
+      expect(relatedArticles).not.toHaveBeenCalled();
     });
 
     it('renders the section in the footer and links it from the meta line', () => {

@@ -1,5 +1,5 @@
 @if (related.shown()) {
-  <section class="related" id="related">
+  <section class="related">
     <h2 class="title">
       <button
         type="button"
@@ -13,8 +13,8 @@
       </button>
     </h2>
     @if (related.expanded()) {
-      <div class="blocks">
-        @for (block of blocks(); track $index) {
+      <div class="blocks" [class.airy]="airy()">
+        @for (block of blocks(); track blockKey(block)) {
           <app-magazine-block [block]="block" />
         }
       </div>

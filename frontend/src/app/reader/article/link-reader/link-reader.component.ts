@@ -1,5 +1,7 @@
 import {
   Component,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -16,6 +18,7 @@ import { ArticleSummaryActions } from '../summary/article-summary-actions';
 import { SummaryLinkComponent } from '../summary/summary-link.component';
 import { ArticlePageSlotDirective } from '../article-page/article-page-slot.directive';
 import { RelatedArticles } from '../related-articles/related-articles';
+import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { RelatedArticlesComponent } from '../related-articles/related-articles.component';
 import { RelatedArticlesLinkComponent } from '../related-articles/related-articles-link.component';
 
@@ -55,15 +58,20 @@ export class LinkReaderComponent {
   private readonly page = viewChild(ArticlePageComponent);
   private readonly relatedSection = viewChild(RelatedArticlesComponent);
   private readonly related = inject(RelatedArticles);
+  private readonly trendingEnabled = inject(PreferencesService).trendingEnabled;
+  private readonly injector = inject(Injector);
 
   constructor() {
     effect(() => {
-      const url = this.source.url();
+      const url = this.trendingEnabled() ? this.source.url() : null;
       untracked(() => this.related.show(url === null ? null : { kind: 'link', url }));
     });
   }
 
   protected scrollToRelated(): void {
-    this.page()?.scrollToElement(this.relatedSection()?.element.nativeElement);
+    afterNextRender(
+      () => this.page()?.scrollToElement(this.relatedSection()?.element.nativeElement),
+      { injector: this.injector },
+    );
   }
 }

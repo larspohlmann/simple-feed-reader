@@ -1,7 +1,5 @@
 import { computed, signal } from '@angular/core';
-import { of } from 'rxjs';
 import { EntryDto } from '../app/reader/models';
-import { ReaderApi } from '../app/reader/reader-api';
 
 /** A hand-driven stand-in for `RelatedArticles`: its signals are set directly. */
 export class FakeRelatedArticles {
@@ -21,14 +19,4 @@ export class FakeRelatedArticles {
   toggle(): void {
     this.expanded.update((expanded) => !expanded);
   }
-}
-
-/** A `ReaderApi` whose related-articles call answers an empty page, for article-view specs. */
-export function provideNoRelatedArticles() {
-  return {
-    provide: ReaderApi,
-    useValue: {
-      relatedArticles: jest.fn(() => of({ entries: [], nextCursor: null, memberCount: 0 })),
-    },
-  };
 }

@@ -274,11 +274,11 @@ describe('ReaderShellComponent', () => {
       .forEach((request) => request.flush({ states: entries.map(pickEntryState) }));
   }
 
-  /** Answers the open article's related-story request with an empty page (#2919). */
-  function answerRelatedArticles(): void {
-    ctrl
-      .match((request) => request.url.endsWith('/story-related'))
-      .forEach((request) => request.flush({ entries: [], nextCursor: null, memberCount: 0 }));
+  /** Answers the open article's related-story requests with an empty page (#2919). */
+  function answerRelatedArticles(expected: number): void {
+    const related = ctrl.match((request) => request.url.endsWith('/story-related'));
+    expect(related).toHaveLength(expected);
+    related.forEach((request) => request.flush({ entries: [], nextCursor: null, memberCount: 0 }));
   }
 
   /** The followed stories load only while Trending is on (#2913). */
@@ -1216,7 +1216,7 @@ describe('ReaderShellComponent', () => {
     // The entry is still unread/unviewed (rollback), but the effect must NOT
     // re-fire a PATCH.
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
-    answerRelatedArticles();
+    answerRelatedArticles(1);
     ctrl.verify();
   });
 
@@ -1244,7 +1244,7 @@ describe('ReaderShellComponent', () => {
     qp.next(convertToParamMap({ entry: '1' }));
     fixture.detectChanges();
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
-    answerRelatedArticles();
+    answerRelatedArticles(1);
     ctrl.verify();
   });
 
@@ -1320,7 +1320,7 @@ describe('ReaderShellComponent', () => {
     );
     fixture.detectChanges();
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
-    answerRelatedArticles();
+    answerRelatedArticles(1);
     ctrl.verify();
   });
 
@@ -1443,7 +1443,7 @@ describe('ReaderShellComponent', () => {
         qp.next(convertToParamMap({ entry: '1' }));
         fixture.detectChanges();
         expect(fixture.componentInstance.articleFullscreen()).toBe(layout !== 'pane');
-        answerRelatedArticles();
+        answerRelatedArticles(1);
         ctrl.verify();
       },
     );
@@ -1588,7 +1588,7 @@ describe('ReaderShellComponent', () => {
       }),
       null,
     );
-    answerRelatedArticles();
+    answerRelatedArticles(1);
     ctrl.verify();
   });
 

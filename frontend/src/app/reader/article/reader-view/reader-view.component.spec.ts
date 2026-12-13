@@ -62,6 +62,7 @@ import {
 } from '../../../../testing/social-accounts-testing';
 import { ConnectivityService } from '../../../offline/connectivity.service';
 import { ReaderApi } from '../../reader-api';
+import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { ArticlePageComponent } from '../article-page/article-page.component';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
 
@@ -2992,17 +2993,32 @@ describe('ReaderViewComponent', () => {
       const fixture = mount(entry());
       const page = fixture.debugElement.query(By.directive(ArticlePageComponent))
         .componentInstance as ArticlePageComponent;
-      const scrollToElement = jest
-        .spyOn(page, 'scrollToElement')
-        .mockImplementation(() => undefined);
+      let bodyRenderedAtScroll = false;
+      const scrollToElement = jest.spyOn(page, 'scrollToElement').mockImplementation((target) => {
+        bodyRenderedAtScroll = target?.querySelector('.blocks') !== null;
+      });
 
       fixture.nativeElement.querySelector('.meta a.related-link')!.click();
       fixture.detectChanges();
 
       expect(scrollToElement).toHaveBeenCalledWith(section(fixture));
+      expect(bodyRenderedAtScroll).toBe(true);
       expect(
         section(fixture)!.querySelector('.related-toggle')!.getAttribute('aria-expanded'),
       ).toBe('true');
+    });
+
+    it('asks for nothing while Trending is off', () => {
+      TestBed.overrideProvider(PreferencesService, {
+        useValue: { trendingEnabled: signal(false) },
+      });
+
+      const fixture = mount(entry({ id: 7 }));
+
+      expect(relatedArticlesMock).not.toHaveBeenCalled();
+      expect(
+        fixture.nativeElement.querySelector('app-related-articles .related-toggle'),
+      ).toBeNull();
     });
 
     it('shows neither section nor link without related articles', () => {

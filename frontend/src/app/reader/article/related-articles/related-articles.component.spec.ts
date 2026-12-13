@@ -1,3 +1,4 @@
+import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -11,13 +12,17 @@ import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handl
 import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
 import { ImageProxyService } from '../../../shared/proxied-image/image-proxy.service';
 import { planMagazine } from '../../list/magazine/magazine-planner';
+import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
+import { MagazineStyle } from '../../../core/preferences/magazine-style';
 import { RelatedArticles } from './related-articles';
 import { RelatedArticlesComponent } from './related-articles.component';
 
 describe('RelatedArticlesComponent', () => {
   let related: FakeRelatedArticles;
+  let magazineStyle: WritableSignal<MagazineStyle>;
 
   function mount() {
+    magazineStyle = signal<MagazineStyle>('boxed');
     related = new FakeRelatedArticles();
     TestBed.configureTestingModule({
       imports: [RelatedArticlesComponent, provideTranslocoTesting()],
@@ -30,6 +35,7 @@ describe('RelatedArticlesComponent', () => {
         { provide: LinkReaderNavigation, useValue: { openAlone: jest.fn() } },
         provideRouter([]),
         { provide: RelatedArticles, useValue: related },
+        { provide: MagazineStyleService, useValue: { style: magazineStyle } },
       ],
     });
     return TestBed.createComponent(RelatedArticlesComponent);
@@ -92,5 +98,17 @@ describe('RelatedArticlesComponent', () => {
     related.expanded.set(true);
 
     expect(withArticles(fixture).querySelector('button.load-more')).toBeNull();
+  });
+
+  it('lays the cards out in the reader’s magazine style', () => {
+    const fixture = mount();
+    related.expanded.set(true);
+    const element = withArticles(fixture);
+    expect(element.querySelector('.blocks')!.classList).not.toContain('airy');
+
+    magazineStyle.set('airy');
+    fixture.detectChanges();
+
+    expect(element.querySelector('.blocks')!.classList).toContain('airy');
   });
 });

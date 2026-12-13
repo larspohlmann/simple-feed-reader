@@ -3,6 +3,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { MagazineBlockComponent } from '../../list/magazine/magazine-block.component';
 import { planMagazine } from '../../list/magazine/magazine-planner';
+import { listBlockKey } from '../../list/entry-list/hidden-overlay';
+import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
 import { RelatedArticles } from './related-articles';
 
 /** The article footer's collapsed magazine of the other articles in the reader's stories. */
@@ -17,6 +19,9 @@ export class RelatedArticlesComponent {
   readonly element: ElementRef<HTMLElement> = inject(ElementRef);
 
   protected readonly related = inject(RelatedArticles);
+  protected readonly blockKey = listBlockKey;
+  private readonly magazineStyle = inject(MagazineStyleService);
+  protected readonly airy = computed(() => this.magazineStyle.style() === 'airy');
   protected readonly blocks = computed(() =>
     planMagazine({
       items: this.related.items(),
