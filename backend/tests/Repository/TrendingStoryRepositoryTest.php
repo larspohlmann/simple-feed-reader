@@ -19,6 +19,7 @@ use App\Enum\CanonicalItemKind;
 use App\Enum\FeedLanguage;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
+use App\Repository\TrendingStoryHistoryRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
@@ -26,6 +27,7 @@ use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\ShorterWindowStoriesModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryHeadlineModel;
+use App\Service\Curation\Trending\Model\StoryMergeModel;
 use App\Service\Curation\Trending\Model\StoryTitleCutoffsModel;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Foundation\Url\UrlNormalizer;
@@ -848,6 +850,20 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         self::assertSame([$story->requireId()], $this->findDueAtNoon());
     }
 
+    public function testATitledStoryAbsorbingAnotherIsDueSixHoursAfterItsTitle(): void
+    {
+        $survivor = $this->titledStoryAbsorbingAnother('2031-05-14 05:00:00');
+
+        self::assertSame([$survivor->requireId()], $this->findDueAtNoon());
+    }
+
+    public function testATitledStoryAbsorbingAnotherWaitsSixHours(): void
+    {
+        $this->titledStoryAbsorbingAnother('2031-05-14 07:00:00');
+
+        self::assertSame([], $this->findDueAtNoon());
+    }
+
     public function testAnUntitledStoryIsRetriedAfterAnHour(): void
     {
         $story = $this->storyOf([[$this->articleFeed('first'), 'first.example']]);
@@ -864,6 +880,23 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             . ' WHERE id = ?',
             [$title, $memberCount, $attemptedAt, $story->requireId()],
         );
+    }
+
+    /** A titled story of three sources absorbs one of a single source: far from doubled, yet a new event. */
+    private function titledStoryAbsorbingAnother(string $titledAt): TrendingStory
+    {
+        $survivor = $this->storyOf([
+            [$this->articleFeed('first'), 'first.example'],
+            [$this->articleFeed('second'), 'second.example'],
+            [$this->articleFeed('third'), 'third.example'],
+        ]);
+        $this->recordTitle($survivor, 'Hafenstreik', 3, $titledAt);
+        $merged = $this->storyOf([[$this->articleFeed('fourth'), 'fourth.example']]);
+
+        (new TrendingStoryHistoryRepository($this->entityManager))
+            ->merge(new StoryMergeModel($survivor->requireId(), $merged->requireId()));
+
+        return $survivor;
     }
 
     /** @return list<int> */

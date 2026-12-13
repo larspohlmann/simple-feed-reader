@@ -84,13 +84,20 @@ final readonly class TrendingStoryHistoryRepository
         );
     }
 
-    /** Moves the merged story's members, placements, follows and hides onto the survivor, then deletes it. */
+    /**
+     * Moves the merged story's members, placements, follows and hides onto the survivor, then deletes it. The survivor
+     * now tells a later event too, so its title is due again once the re-title wait is over.
+     */
     public function merge(StoryMergeModel $merge): void
     {
         $this->absorb($merge->survivorId, \sprintf('story_id = %d', $merge->mergedId));
         $this->mergeFollows($merge);
         $this->mergeHides($merge);
         $this->widenToCover($merge);
+        $this->connection()->executeStatement(
+            'UPDATE trending_story SET llm_title_member_count = 0 WHERE id = ?',
+            [$merge->survivorId],
+        );
         $this->connection()->executeStatement('DELETE FROM trending_story WHERE id = ?', [$merge->mergedId]);
     }
 
