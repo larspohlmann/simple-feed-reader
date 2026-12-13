@@ -79,7 +79,7 @@ final readonly class LemmyCommentsSource implements CommentsSourceInterface
         $thread = new LemmyThread(
             $request->entry->getAuthor()->getProfileUrl(),
             $this->bodies,
-            null !== $request->audience->actingAccount,
+            $request->audience->actingAccount,
         );
 
         return new CommentsPageModel($thread->comments($nodes));

@@ -134,7 +134,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
             return $published;
         }
 
-        $comment = new LemmyThread($publication->thread->authorUrl, $this->bodies, true)
+        $comment = new LemmyThread($publication->thread->authorUrl, $this->bodies, $account)
             ->comments([$root->node('comment_view')])[0] ?? null;
 
         return null === $comment ? $published : $published->withComment($comment);

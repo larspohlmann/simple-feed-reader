@@ -44,9 +44,9 @@ final readonly class OwnReplyDeletion
      */
     public function delete(User $user, Entry $entry, string $address): void
     {
-        $ownReply = $this->findOwnReply($user, $this->postAddresses->requireReply($entry, $address));
+        $ownReply = $this->findOwnReply($user, $this->postAddresses->requireRespondableReply($entry, $address));
         if (null !== $ownReply) {
-            $this->deletions->delete($ownReply->account, $ownReply->postId);
+            $this->deletions->delete($ownReply->account, $ownReply->deletionId());
         }
         $this->countsCache->forget($entry);
         $this->comments->forget($user, $entry);

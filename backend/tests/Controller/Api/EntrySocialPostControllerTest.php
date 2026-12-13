@@ -52,6 +52,10 @@ final class EntrySocialPostControllerTest extends ApiTestCase
     private const string DELETE_OWN = 'DELETE https://mastodon.example/api/v1/statuses/120';
     private const string LEMMY_DELETE_POST = 'POST https://lemmy.example/api/v3/post/delete';
     private const string OWN_LEMMY_POST = 'https://lemmy.example/post/12';
+    private const string OWN_LEMMY_COMMENT = 'https://lemmy.example/comment/34';
+    private const string LEMMY_RESOLVE_OWN_COMMENT = 'GET https://lemmy.example/api/v3/resolve_object?q='
+        . 'https%3A%2F%2Flemmy.example%2Fcomment%2F34';
+    private const string LEMMY_DELETE_COMMENT = 'POST https://lemmy.example/api/v3/comment/delete';
     private const array BLUESKY_HOSTS = ['pds.example.test', 'public.api.bsky.app'];
     private const string BLUESKY_POST = 'at://did:plc:bob/app.bsky.feed.post/3abc';
     private const string BLUESKY_SESSION = 'POST https://pds.example.test/xrpc/com.atproto.server.createSession';
@@ -184,12 +188,14 @@ final class EntrySocialPostControllerTest extends ApiTestCase
 
     public function testRepliesToALemmyPost(): void
     {
+        $created = (string) file_get_contents(self::LEMMY_FIXTURES . 'comment-create.json');
+        $created = str_replace('https://origin.example/u/ada', 'https://lemmy.example/u/ada', $created);
         $client = $this->clientRouting(self::ROUTED_HOSTS, [
             self::LEMMY_POST => self::lemmyFixture('post-as-account.json'),
-            self::LEMMY_COMMENT => self::lemmyFixture('comment-create.json'),
+            self::LEMMY_COMMENT => new MockResponse($created),
         ]);
         $user = $this->signIn($client, 'reply-lemmy-post@example.test');
-        $this->lemmyAccountOf($user);
+        $this->lemmyAccountOf($user, name: 'ada');
 
         $this->postReply($client, $this->persistLemmyPost($user), ['text' => 'Hello **there**']);
 
@@ -200,7 +206,7 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         $comment = self::arrayAt($payload, 'comment');
         self::assertSame('Ada', $comment['author']);
         self::assertSame(
-            ['address' => 'https://lemmy.example/comment/9001', 'myVote' => 1, 'canReply' => true],
+            ['address' => 'https://lemmy.example/comment/9001', 'myVote' => 1, 'canReply' => true, 'isOwn' => true],
             $comment['vote'],
         );
         self::assertSame(1, $comment['score']);
@@ -779,6 +785,32 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         self::assertSame([], $this->http->requests);
         $this->entityManager()->clear();
         self::assertNotNull($this->entityManager()->find(Entry::class, $entryId));
+    }
+
+    public function testDeletesTheReadersOwnLemmyComment(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, [
+            self::LEMMY_RESOLVE_OWN_COMMENT => new MockResponse((string) json_encode(['comment' => [
+                'comment' => ['id' => 34, 'post_id' => 12, 'ap_id' => self::OWN_LEMMY_COMMENT, 'content' => 'Mine'],
+                'creator' => ['name' => 'alice', 'actor_id' => 'https://lemmy.example/u/alice'],
+                'post' => ['id' => 12, 'ap_id' => self::OWN_LEMMY_POST, 'locked' => false],
+                'counts' => ['score' => 1],
+            ]])),
+            self::LEMMY_DELETE_COMMENT => new MockResponse('{}'),
+        ]);
+        $user = $this->signIn($client, 'own-lemmy-comment-delete@example.test');
+        $this->lemmyAccountOf($user, name: 'alice');
+        $entryId = $this->persistLemmyPost($user, self::OWN_LEMMY_POST);
+
+        $client->request('DELETE', sprintf(
+            '/api/entries/%d/comments/reply?address=%s',
+            $entryId,
+            rawurlencode(self::OWN_LEMMY_COMMENT),
+        ));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        self::assertSame([self::LEMMY_RESOLVE_OWN_COMMENT, self::LEMMY_DELETE_COMMENT], $this->routesAsked());
+        self::assertSame('{"comment_id":34,"deleted":true}', $this->http->requests[1]['body']);
     }
 
     private function persistAuthoredLemmyPost(User $user, string $authorUrl): int

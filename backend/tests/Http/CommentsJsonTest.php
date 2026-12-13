@@ -135,7 +135,23 @@ final class CommentsJsonTest extends TestCase
         )));
 
         self::assertSame(
-            ['address' => 'https://origin.example/comment/5', 'myVote' => -1, 'canReply' => false],
+            ['address' => 'https://origin.example/comment/5', 'myVote' => -1, 'canReply' => false, 'isOwn' => false],
+            $json['vote'],
+        );
+    }
+
+    public function testACommentTheReaderWroteSaysSo(): void
+    {
+        $comment = new EntryCommentModel(new CommentAuthorModel(null), null, null, '', false)
+            ->withVote(new CommentVoteModel('https://origin.example/comment/5', VoteScore::Down, false, isOwn: true));
+
+        $json = self::firstComment(JsonMappers::commentsJson()->one(CommentsResultModel::ok(
+            new CommentsPageModel([$comment]),
+            new \DateTimeImmutable('2026-10-16T11:00:00+00:00'),
+        )));
+
+        self::assertSame(
+            ['address' => 'https://origin.example/comment/5', 'myVote' => -1, 'canReply' => false, 'isOwn' => true],
             $json['vote'],
         );
     }

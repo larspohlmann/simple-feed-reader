@@ -18,6 +18,7 @@ use App\Service\Social\Social\Exception\SocialPostNotFoundException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Model\PostContextModel;
 use App\Service\Social\Social\Model\SocialCountsModel;
+use App\Service\Social\Social\Model\SocialPostModel;
 use App\Service\Social\Social\OwnReplyDeletion;
 use App\Service\Social\Social\PostDeletions;
 use App\Service\Social\Social\SocialCountsCache;
@@ -26,6 +27,8 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\AssertsRefusal;
 use App\Tests\Support\FakeCommentsSource;
 use App\Tests\Support\FakeMastodonNetwork;
+use App\Tests\Support\LemmyPostEntries;
+use App\Tests\Support\RecordingLemmyNetwork;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
@@ -42,6 +45,9 @@ final class OwnReplyDeletionTest extends DbTestCase
     private const string FEED_URL = 'https://mastodon.social/@Gargron.rss';
     private const string STATUS_URL = 'https://mastodon.social/@Gargron/110';
     private const string REPLY_URI = 'https://mastodon.example/users/alice/statuses/200';
+    private const string LEMMY_FEED_URL = 'https://lemmy.example/feeds/c/news.xml';
+    private const string LEMMY_POST = 'https://lemmy.example/post/12';
+    private const string LEMMY_COMMENT = 'https://lemmy.example/comment/34';
 
     private FakeMastodonNetwork $mastodon;
     private FakeCommentsSource $thread;
@@ -160,6 +166,35 @@ final class OwnReplyDeletionTest extends DbTestCase
         self::assertSame([], $this->mastodon->calls);
     }
 
+    public function testDeletesALemmyCommentByItsCommentId(): void
+    {
+        $lemmyAccount = SocialFeeds::persistedAccount(
+            $this->entityManager,
+            SocialAccounts::lemmyAs($this->owner, 'alice@lemmy.example'),
+        );
+        $lemmy = new RecordingLemmyNetwork(
+            SocialPostModel::onLemmy($lemmyAccount, '12', '34')
+                ->withPostContext(new PostContextModel(authorIdentity: 'alice@lemmy.example')),
+        );
+
+        $this->deletion($lemmy)->delete($this->owner, $this->lemmyPost(), self::LEMMY_COMMENT);
+
+        self::assertSame(['resolve ' . self::LEMMY_COMMENT, 'delete comment:34'], $lemmy->calls);
+    }
+
+    private function lemmyPost(): Entry
+    {
+        $feed = new Feed(self::LEMMY_FEED_URL);
+        $this->entityManager->persist($feed);
+        $now = new \DateTimeImmutable('2026-11-01 10:00:00');
+        $this->entityManager->persist(new Subscription($this->owner, $feed, $now));
+        $entry = LemmyPostEntries::buildEntry($feed, self::LEMMY_POST);
+        $this->entityManager->persist($entry);
+        $this->entityManager->flush();
+
+        return $entry;
+    }
+
     private function post(): Entry
     {
         $feed = new Feed(self::FEED_URL);
@@ -173,13 +208,16 @@ final class OwnReplyDeletionTest extends DbTestCase
         return $entry;
     }
 
-    private function deletion(): OwnReplyDeletion
+    private function deletion(?RecordingLemmyNetwork $lemmy = null): OwnReplyDeletion
     {
         /** @var SocialAccountRepository $accounts */
         $accounts = $this->entityManager->getRepository(SocialAccount::class);
         $guard = new ActingAccountGuard($this->entityManager);
         $mastodon = $this->mastodon;
-        $network = new ServiceLocator(['mastodon' => static fn (): FakeMastodonNetwork => $mastodon]);
+        $network = new ServiceLocator([
+            'mastodon' => static fn (): FakeMastodonNetwork => $mastodon,
+            'lemmy' => static fn (): ?RecordingLemmyNetwork => $lemmy,
+        ]);
         $chooser = SocialFeeds::actingAccountChooser($this->entityManager, $accounts);
 
         return new OwnReplyDeletion(

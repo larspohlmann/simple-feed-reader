@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Content\Comments\Pass;
 
+use App\Entity\SocialAccount;
 use App\Enum\VoteScore;
 use App\Service\Content\Comments\CommentBodyRenderer;
 use App\Service\Content\Comments\Model\CommentAuthorModel;
@@ -19,7 +20,7 @@ final readonly class LemmyThread
     public function __construct(
         private ?string $entryAuthorUrl,
         private CommentBodyRenderer $bodies,
-        private bool $carriesVotes,
+        private ?SocialAccount $reader,
     ) {
     }
 
@@ -169,18 +170,26 @@ final readonly class LemmyThread
             score: $node->node('counts')->int('score'),
         );
 
-        return $this->carriesVotes && null !== $address
-            ? $entryComment->withVote(self::vote($node, $address))
+        return null !== $this->reader && null !== $address
+            ? $entryComment->withVote(self::vote($node, $address, $this->reader))
             : $entryComment;
     }
 
-    private static function vote(JsonNodeModel $node, string $address): CommentVoteModel
+    private static function vote(JsonNodeModel $node, string $address, SocialAccount $reader): CommentVoteModel
     {
         return new CommentVoteModel(
             $address,
             VoteScore::fromNetworkValue($node->int('my_vote')),
             !$node->node('post')->isTrue('locked'),
+            self::isWrittenBy($node->node('creator'), $reader),
         );
+    }
+
+    private static function isWrittenBy(JsonNodeModel $creator, SocialAccount $reader): bool
+    {
+        $identity = LemmyAuthor::identity($creator->string('name'), $creator->string('actor_id'));
+
+        return null !== $identity && $identity === mb_strtolower($reader->getIdentity());
     }
 
     private static function author(JsonNodeModel $creator, ?string $profileUrl): CommentAuthorModel

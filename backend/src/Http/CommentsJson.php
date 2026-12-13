@@ -83,9 +83,14 @@ final readonly class CommentsJson
         ];
     }
 
-    /** @return array{address: string, myVote: int, canReply: bool} */
+    /** @return array{address: string, myVote: int, canReply: bool, isOwn: bool} */
     private static function vote(CommentVoteModel $vote): array
     {
-        return ['address' => $vote->address, 'myVote' => $vote->myVote->value, 'canReply' => $vote->canReply];
+        return [
+            'address' => $vote->address,
+            'myVote' => $vote->myVote->value,
+            'canReply' => $vote->canReply,
+            'isOwn' => $vote->isOwn,
+        ];
     }
 }
