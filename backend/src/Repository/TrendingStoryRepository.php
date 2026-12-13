@@ -59,7 +59,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
          *     story_id: int|string,
          *     coverage: int|string,
          *     sharing_accounts: int|string,
-         *     new_sources: int|string,
+         *     settled_sources: int|string,
          *     last_seen: string,
          *     first_joined_at: string,
          *     last_joined_at: string,
@@ -69,8 +69,8 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             self::visibleStories($reader)
             . self::visibleCoverage()
             . \sprintf(
-                ' ORDER BY (new_sources >= %d) DESC, coverage DESC, sharing_accounts DESC, story.last_seen DESC,'
-                . ' story.id DESC LIMIT %d',
+                ' ORDER BY (coverage + sharing_accounts - settled_sources >= %d) DESC, coverage DESC,'
+                . ' sharing_accounts DESC, story.last_seen DESC, story.id DESC LIMIT %d',
                 TrendingWindow::RISING_SOURCES,
                 $limit,
             ),
@@ -87,7 +87,8 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                     NaiveUtc::parse($row['first_joined_at']),
                     NaiveUtc::parse($row['last_joined_at']),
                 ),
-                (int) $row['new_sources'] >= TrendingWindow::RISING_SOURCES,
+                (int) $row['coverage'] + (int) $row['sharing_accounts'] - (int) $row['settled_sources']
+                    >= TrendingWindow::RISING_SOURCES,
             ),
             $rows,
         );
@@ -359,7 +360,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         return 'SELECT story.id AS story_id, story.last_seen, story.first_joined_at, story.last_joined_at,'
             . ' ' . TrendingSourcesSql::articleSites() . ' AS coverage,'
             . ' ' . TrendingSourcesSql::sharingAccounts() . ' AS sharing_accounts,'
-            . ' ' . TrendingSourcesSql::newSources() . ' AS new_sources'
+            . ' ' . TrendingSourcesSql::settledSources() . ' AS settled_sources'
             . TrendingSourcesSql::MEMBERS
             . ' LEFT JOIN trending_story_hide hidden ON hidden.story_id = story.id AND hidden.user_id = :user'
             . ' WHERE ' . implode(' AND ', [
