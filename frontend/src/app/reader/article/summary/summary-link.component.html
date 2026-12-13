@@ -1,0 +1,6 @@
+@if (actions.linkShown()) {
+  <button type="button" class="summary-link" (click)="actions.generate()">
+    <app-icon name="auto_awesome" size="sm" />
+    {{ 'reader.summary.link' | transloco }}
+  </button>
+}

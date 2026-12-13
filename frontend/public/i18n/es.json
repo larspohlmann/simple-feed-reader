@@ -2186,7 +2186,7 @@
       "submit": "Exportar"
     },
     "summary": {
-      "summarize": "Resumir este artículo",
+      "link": "Resumen",
       "writing": "Escribiendo el resumen…",
       "title": "Resumen IA",
       "regenerate": "Regenerar",

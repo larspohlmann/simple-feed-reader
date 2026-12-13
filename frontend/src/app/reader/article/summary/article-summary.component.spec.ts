@@ -14,6 +14,7 @@ import { ToastService } from '../../../shared/toast/toast.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
 import { EntryBodyService } from '../content/entry-body.service';
 import { ReaderContentService } from '../content/reader-content.service';
+import { ArticleSummaryActions } from './article-summary-actions';
 import { ArticleSummaryApi } from './article-summary-api';
 import { ArticleSummaryComponent, WORDED_SUMMARY_PROBLEMS } from './article-summary.component';
 import { hasTranslation } from '../../../../testing/translation-keys';
@@ -69,6 +70,7 @@ describe('ArticleSummaryComponent', () => {
       providers: [
         ...provideConnectivityForTest(offline),
         { provide: ARTICLE_PAGE_SOURCE, useValue: source },
+        ArticleSummaryActions,
         { provide: ArticleSummaryApi, useValue: { generate } },
         { provide: Clipboard, useValue: { copy } },
         { provide: ToastService, useValue: { show: toast } },
@@ -106,7 +108,10 @@ describe('ArticleSummaryComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  const strip = (element: HTMLElement) => element.querySelector<HTMLButtonElement>('.strip');
+  const begin = () => {
+    TestBed.inject(ArticleSummaryActions).generate();
+    render();
+  };
   const header = (element: HTMLElement) => element.querySelector<HTMLButtonElement>('.card .head');
   const summaryText = (element: HTMLElement) => element.querySelector('.card .text');
   const footerAction = (element: HTMLElement, label: string) =>
@@ -114,25 +119,32 @@ describe('ArticleSummaryComponent', () => {
       (button) => button.textContent?.trim() === label,
     );
 
-  it('offers the summary on a strip naming the model', () => {
+  it('shows nothing before a summary exists', () => {
+    expect(mount().children.length).toBe(0);
+  });
+
+  it('opens a summary written from the link expanded', () => {
     const element = mount();
 
-    expect(strip(element)!.textContent).toContain('Summarize this article');
-    expect(element.querySelector('.strip .model')!.textContent!.trim()).toBe('Mistral Small');
+    begin();
+    streams[0].next({ type: 'delta', text: 'The saved' });
+    streams[0].next({ type: 'done', summary: SAVED });
+    render();
+
+    expect(element.querySelector('.card')!.classList.contains('collapsed')).toBe(false);
+    expect(summaryText(element)!.textContent!.trim()).toBe('The saved summary.');
   });
 
   it('posts the shown text and streams the summary in, ending expanded', () => {
     const element = mount();
 
-    strip(element)!.click();
-    render();
+    begin();
 
     expect(generate).toHaveBeenCalledWith(
       ENTRY_TARGET,
       expect.stringMatching(/^word0 word1 .* word249$/),
     );
     expect(element.querySelector('.card')!.textContent).toContain('Writing summary…');
-    expect(strip(element)).toBeNull();
 
     streams[0].next({ type: 'delta', text: 'The new' });
     render();
@@ -152,7 +164,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('regenerates from the footer and copies the text to the clipboard', () => {
     const element = mount();
-    strip(element)!.click();
+    begin();
     streams[0].next({ type: 'done', summary: SAVED });
     render();
 
@@ -170,7 +182,6 @@ describe('ArticleSummaryComponent', () => {
     source.savedSummary.set(SAVED);
     const element = mount();
 
-    expect(strip(element)).toBeNull();
     expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
     expect(header(element)!.textContent).toContain('Mistral Small');
     expect(summaryText(element)).toBeNull();
@@ -203,14 +214,13 @@ describe('ArticleSummaryComponent', () => {
 
   it('goes on writing when another article opens, keeping the summary with the one it is of', () => {
     const element = mount();
-    strip(element)!.click();
-    render();
+    begin();
 
     openEntry(8);
     render();
 
     expect(streams[0].observed).toBe(true);
-    expect(strip(element)).not.toBeNull();
+    expect(element.querySelector('.card')).toBeNull();
     expect(element.querySelector('.card')).toBeNull();
 
     streams[0].next({ type: 'done', summary: SAVED });
@@ -221,8 +231,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('shows the summary still being written when the reader comes back to it', () => {
     const element = mount();
-    strip(element)!.click();
-    render();
+    begin();
     openEntry(8);
     render();
     streams[0].next({ type: 'delta', text: 'Written while away' });
@@ -241,8 +250,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('shows the saved summary, collapsed and without writing again, to a reader who comes back after it was written', () => {
     const element = mount();
-    strip(element)!.click();
-    render();
+    begin();
     openEntry(8);
     render();
     streams[0].next({ type: 'done', summary: SAVED });
@@ -255,14 +263,12 @@ describe('ArticleSummaryComponent', () => {
 
     expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
     expect(header(element)!.textContent).toContain('AI summary');
-    expect(strip(element)).toBeNull();
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
   it('shows no failure to a reader who comes back after the summary failed', () => {
     const element = mount();
-    strip(element)!.click();
-    render();
+    begin();
     openEntry(8);
     render();
     streams[0].next({
@@ -274,13 +280,12 @@ describe('ArticleSummaryComponent', () => {
     render();
 
     expect(element.querySelector('app-error-banner')).toBeNull();
-    expect(strip(element)).not.toBeNull();
+    expect(element.querySelector('.card')).toBeNull();
   });
 
   it('marks the card busy while it writes and reads out only the finished summary', () => {
     const element = mount();
-    strip(element)!.click();
-    render();
+    begin();
     streams[0].next({ type: 'delta', text: 'The new' });
     render();
 
@@ -302,7 +307,7 @@ describe('ArticleSummaryComponent', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('shows a saved summary with summaries switched off, without Regenerate or a strip', () => {
+  it('shows a saved summary with summaries switched off, without Regenerate', () => {
     summariesAvailable(false);
     source.savedSummary.set(SAVED);
     const element = mount();
@@ -313,7 +318,6 @@ describe('ArticleSummaryComponent', () => {
     expect(summaryText(element)!.textContent!.trim()).toBe('The saved summary.');
     expect(footerAction(element, 'Copy')).toBeDefined();
     expect(footerAction(element, 'Regenerate')).toBeUndefined();
-    expect(strip(element)).toBeNull();
   });
 
   it('hides Regenerate offline', () => {
@@ -328,7 +332,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('turns a stream error into the failure banner, whose Retry writes again', () => {
     const element = mount();
-    strip(element)!.click();
+    begin();
     streams[0].next({
       type: 'error',
       problem: { type: 'summary_empty', title: 'The model wrote no summary', status: 502 },
@@ -345,7 +349,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('turns a refusal before the stream into the failure banner with Retry', () => {
     const element = mount();
-    strip(element)!.click();
+    begin();
     streams[0].error(
       new HttpErrorResponse({
         status: 409,
@@ -363,7 +367,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('words a problem it does not know generically, never by its title', () => {
     const element = mount();
-    strip(element)!.click();
+    begin();
     streams[0].next({
       type: 'error',
       problem: { type: 'about:blank', title: 'Malformed summary stream', status: 0 },
@@ -385,7 +389,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('takes summaries as unavailable when they cannot be written any more, so Retry is offered no longer', () => {
     const element = mount();
-    strip(element)!.click();
+    begin();
     streams[0].error(
       new HttpErrorResponse({ status: 409, error: { type: 'summaries_unavailable' } }),
     );
@@ -419,7 +423,7 @@ describe('ArticleSummaryComponent', () => {
 
   it('keeps a written summary, so the article reopens on it collapsed without writing again', () => {
     const element = mount();
-    strip(element)!.click();
+    begin();
     streams[0].next({ type: 'done', summary: SAVED });
     render();
 
@@ -431,7 +435,6 @@ describe('ArticleSummaryComponent', () => {
     render();
 
     expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
-    expect(strip(element)).toBeNull();
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
@@ -455,10 +458,10 @@ describe('ArticleSummaryComponent', () => {
     expect(summaryText(element)!.textContent!.trim()).toBe('The fresh summary.');
   });
 
-  it('offers no strip for an article under two hundred words', () => {
+  it('shows no card for an article under two hundred words', () => {
     source.summaryText.set(wordsOf(150));
 
-    expect(strip(mount())).toBeNull();
+    expect(mount().children.length).toBe(0);
   });
 
   it('renders nothing with summaries unavailable and nothing saved', () => {
@@ -467,25 +470,25 @@ describe('ArticleSummaryComponent', () => {
     expect(mount().children.length).toBe(0);
   });
 
-  it('offers no strip offline', () => {
+  it('shows no card offline', () => {
     offline.set(true);
 
-    expect(strip(mount())).toBeNull();
+    expect(mount().children.length).toBe(0);
   });
 
   it('posts a link reader page by its signed address', () => {
     source.summaryTarget.set(LINK_TARGET);
-    const element = mount();
+    mount();
 
-    strip(element)!.click();
+    begin();
 
     expect(generate).toHaveBeenCalledWith(LINK_TARGET, expect.stringContaining('word0'));
   });
 
   it('keeps a link summary with the link it is of', () => {
     source.summaryTarget.set(LINK_TARGET);
-    const element = mount();
-    strip(element)!.click();
+    mount();
+    begin();
 
     streams[0].next({ type: 'done', summary: SAVED });
 

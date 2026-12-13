@@ -14,18 +14,13 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Problem } from '../../../core/problem';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
-import { injectOffline } from '../../../offline/connectivity.service';
-import { countWords } from '../../../shared/count-words';
 import { ErrorBannerComponent } from '../../../shared/error-banner/error-banner.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { CONFIRMATION_DURATION_MS, ToastService } from '../../../shared/toast/toast.service';
 import { ARTICLE_PAGE_SOURCE } from '../article-page/article-page-source';
-import { EntryBodyService } from '../content/entry-body.service';
-import { ReaderContentService } from '../content/reader-content.service';
+import { ArticleSummaryActions } from './article-summary-actions';
 import { SummaryStreams, summaryStreamKey } from './summary-streams';
-import { SavedSummary, SummaryTarget } from './summary.models';
-
-const MINIMUM_WORDS = 200;
+import { SavedSummary } from './summary.models';
 
 /** The problems `reader.summary.problem.<type>` words for the reader; any other reads as `reader.summary.failed`. */
 export const WORDED_SUMMARY_PROBLEMS: ReadonlySet<string> = new Set([
@@ -44,12 +39,11 @@ export const WORDED_SUMMARY_PROBLEMS: ReadonlySet<string> = new Set([
 
 type SummaryView =
   | { kind: 'hidden' }
-  | { kind: 'idle' }
   | { kind: 'writing'; text: string }
   | { kind: 'done'; summary: SavedSummary; expanded: boolean }
   | { kind: 'failed'; messageKey: string; summary: SavedSummary | null; expanded: boolean };
 
-/** The article's AI summary: a strip that writes one, the card it streams into, or the saved one. */
+/** The article's AI summary: the card it streams into, or the saved one. */
 @Component({
   selector: 'app-article-summary',
   imports: [NgTemplateOutlet, TranslocoPipe, IconComponent, ErrorBannerComponent],
@@ -60,13 +54,11 @@ type SummaryView =
 export class ArticleSummaryComponent {
   private readonly source = inject(ARTICLE_PAGE_SOURCE);
   private readonly streams = inject(SummaryStreams);
-  private readonly bodies = inject(EntryBodyService);
-  private readonly readerContent = inject(ReaderContentService);
+  private readonly actions = inject(ArticleSummaryActions);
   private readonly clipboard = inject(Clipboard);
   private readonly toast = inject(ToastService);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly i18n = inject(TranslocoService);
-  private readonly offline = injectOffline();
   private readonly availability = inject(SummaryAvailabilityService).summaries;
   protected readonly model = computed(() => this.availability().model);
 
@@ -82,13 +74,7 @@ export class ArticleSummaryComponent {
     return key === null ? null : this.streams.state(key);
   });
 
-  protected readonly canGenerate = computed(
-    () =>
-      this.availability().available &&
-      !this.offline() &&
-      this.source.summaryTarget() !== null &&
-      countWords(this.source.summaryText(), MINIMUM_WORDS) >= MINIMUM_WORDS,
-  );
+  protected readonly canGenerate = this.actions.canGenerate;
 
   protected readonly view = computed<SummaryView>(() => {
     const stream = this.stream();
@@ -100,7 +86,7 @@ export class ArticleSummaryComponent {
     }
     if (summary) return { kind: 'done', summary, expanded };
 
-    return this.canGenerate() ? { kind: 'idle' } : { kind: 'hidden' };
+    return { kind: 'hidden' };
   });
 
   constructor() {
@@ -114,14 +100,8 @@ export class ArticleSummaryComponent {
   }
 
   protected generate(): void {
-    const target = this.source.summaryTarget();
-    if (target === null) return;
     this.expanded.set(true);
-    this.streams.generate(
-      target,
-      this.source.summaryText(),
-      keeperFor(target, this.bodies, this.readerContent),
-    );
+    this.actions.generate();
   }
 
   protected toggle(): void {
@@ -140,7 +120,10 @@ export class ArticleSummaryComponent {
       const key = this.streamKey();
       const stream = this.stream();
       if (stream?.kind === 'done' && key === watchedKey) {
-        untracked(() => void this.announcer.announce(stream.summary.text, 'polite'));
+        untracked(() => {
+          this.expanded.set(true);
+          void this.announcer.announce(stream.summary.text, 'polite');
+        });
       }
       watchedKey = stream?.kind === 'writing' ? key : null;
     });
@@ -157,20 +140,6 @@ export class ArticleSummaryComponent {
   private leave(): void {
     if (this.shownKey !== null) this.streams.release(this.shownKey);
   }
-}
-
-/** Where a finished summary is kept; it holds root services only, never the page that began it. */
-function keeperFor(
-  target: SummaryTarget,
-  bodies: EntryBodyService,
-  readerContent: ReaderContentService,
-): (summary: SavedSummary) => void {
-  if (target.kind === 'entry') {
-    const entryId = target.entryId;
-    return (summary) => bodies.keepSummary(entryId, summary);
-  }
-  const link = { url: target.url, token: target.token };
-  return (summary) => void readerContent.keepSummary(link, summary);
 }
 
 /** Never the problem's own title: a stream error's is English the server or the client wrote. */

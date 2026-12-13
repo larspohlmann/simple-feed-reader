@@ -4,6 +4,7 @@ import { UnlockedVideoElements } from '../../media/autoplay/unlocked-video-eleme
 import { AUTOPLAY_REGION, AutoplayRegion } from '../../media/autoplay/autoplay-region';
 import { ARTICLE_PAGE_SOURCE, ArticlePageSource } from './article-page-source';
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
+import { ArticleSummaryActions } from '../summary/article-summary-actions';
 import { PostMediaLightbox } from '../../../shared/lightbox/post-media-lightbox';
 
 /** The services a view's projected parts share with its article page. */
@@ -17,6 +18,7 @@ export function provideArticlePage(page: {
     UnlockedVideoElements,
     { provide: AUTOPLAY_REGION, useFactory: page.autoplayRegion },
     ArticleLightbox,
+    ArticleSummaryActions,
     { provide: PostMediaLightbox, useExisting: ArticleLightbox },
   ];
 }
