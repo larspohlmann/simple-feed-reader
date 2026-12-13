@@ -13,7 +13,6 @@ use App\Service\Curation\Trending\Model\StoryMemberModel;
 use App\Service\Curation\Trending\Model\StoryMergeModel;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -109,45 +108,6 @@ final readonly class TrendingStoryHistoryRepository
         }
 
         return $storyIdByEntry;
-    }
-
-    /**
-     * Writes only the difference to what the window placed before.
-     *
-     * @param array<int, int> $storyIdByEntry
-     *
-     * @return int the entries whose placement changed
-     */
-    public function place(StoryBuildModel $build, array $storyIdByEntry): int
-    {
-        $placed = $this->findPlacedStories($build);
-        $leaving = array_diff_assoc($placed, $storyIdByEntry);
-        $arriving = array_diff_assoc($storyIdByEntry, $placed);
-        foreach (array_chunk(array_keys($leaving), self::INSERT_ROWS) as $chunk) {
-            $this->connection()->executeStatement(
-                'DELETE FROM trending_story_placement WHERE user_id = ? AND time_window = ? AND entry_id IN (?)',
-                [$build->userId, $build->window->value, $chunk],
-                [ParameterType::INTEGER, ParameterType::STRING, ArrayParameterType::INTEGER],
-            );
-        }
-        BulkInsert::into(
-            'INSERT INTO trending_story_placement (user_id, time_window, entry_id, story_id)',
-            self::INSERT_ROWS,
-        )->rows(
-            $this->connection(),
-            array_map(
-                static fn (int $entryId, int $storyId): array => [
-                    $build->userId,
-                    $build->window->value,
-                    $entryId,
-                    $storyId,
-                ],
-                array_keys($arriving),
-                $arriving,
-            ),
-        );
-
-        return \count($leaving + $arriving);
     }
 
     /** No future group can overlap a story without a member in the build's week; one a reader follows stays. */
@@ -285,18 +245,6 @@ final readonly class TrendingStoryHistoryRepository
                 $hides,
             ),
         );
-    }
-
-    /** @return array<int, int|string> the story of each entry the reader's window places */
-    private function findPlacedStories(StoryBuildModel $build): array
-    {
-        /** @var array<int, int|string> $placed */
-        $placed = $this->connection()->fetchAllKeyValue(
-            'SELECT entry_id, story_id FROM trending_story_placement WHERE user_id = ? AND time_window = ?',
-            [$build->userId, $build->window->value],
-        );
-
-        return $placed;
     }
 
     /** @return array<int, FollowRow> by user id */

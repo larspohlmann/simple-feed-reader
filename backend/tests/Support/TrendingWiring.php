@@ -8,11 +8,13 @@ use App\Entity\TrendingEntryAnalysis;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\TrendingStoryFollow;
+use App\Entity\TrendingStoryPlacement;
 use App\Entity\User;
 use App\Repository\TrendingEntryRepository;
 use App\Repository\TrendingSnapshotRepository;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryHistoryRepository;
+use App\Repository\TrendingStoryPlacementRepository;
 use App\Service\Curation\Trending\CardLanguage;
 use App\Service\Curation\Trending\FallbackChoice;
 use App\Service\Curation\Trending\FallbackTitles;
@@ -60,6 +62,7 @@ final class TrendingWiring
             new TrendingEntryRepository($entityManager),
             self::policies($entityManager),
             self::history($entityManager),
+            self::placements($entityManager),
             $snapshots,
             $entityManager,
             $naiveClock,
@@ -80,6 +83,11 @@ final class TrendingWiring
     public static function history(EntityManagerInterface $entityManager): TrendingStoryHistoryRepository
     {
         return new TrendingStoryHistoryRepository($entityManager);
+    }
+
+    public static function placements(EntityManagerInterface $entityManager): TrendingStoryPlacementRepository
+    {
+        return $entityManager->getRepository(TrendingStoryPlacement::class);
     }
 
     public static function policies(EntityManagerInterface $entityManager): ContainerInterface

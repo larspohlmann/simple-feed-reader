@@ -21,6 +21,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\QueryRecorder;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\TrendingFixtures;
+use App\Tests\Support\TrendingWiring;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class TrendingStoryHistoryRepositoryTest extends DbTestCase
@@ -777,34 +778,6 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         self::assertSame(301, $this->placedCount());
     }
 
-    public function testClearingAWindowsPlacementLeavesTheOtherWindowAndTheHistory(): void
-    {
-        [$one, $two] = $this->entries(2);
-        $story = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', $one, $two);
-        $this->fixtures->place(TrendingWindow::Week, $story, $one);
-
-        $this->history()->place($this->build(TrendingWindow::Day), []);
-
-        self::assertEquals(
-            [
-                [$story->requireId(), $one->requireId(), '2031-05-14 10:00:00', 0, 1],
-                [$story->requireId(), $two->requireId(), '2031-05-14 10:00:00', 0, 0],
-            ],
-            $this->members(),
-        );
-    }
-
-    public function testClearingTheWeekLeavesTheDay(): void
-    {
-        [$one] = $this->entries(1);
-        $story = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', $one);
-        $this->fixtures->place(TrendingWindow::Week, $story, $one);
-
-        $this->history()->place($this->build(TrendingWindow::Week), []);
-
-        self::assertEquals([[$story->requireId(), $one->requireId(), '2031-05-14 10:00:00', 1, 0]], $this->members());
-    }
-
     public function testPruningDeletesUnfollowedStoriesWithNoMemberInTheWeek(): void
     {
         $feed = $this->fixtures->feed('prune');
@@ -876,55 +849,6 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         $this->entityManager->getConnection()->executeStatement('DELETE FROM entry WHERE id = ?', [$one]);
 
         self::assertSame(1, $this->placedCount());
-    }
-
-    public function testPlacingAWindowWritesItsRowsAndLeavesTheOtherWindow(): void
-    {
-        [$one, $two] = $this->entries(2);
-        $story = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 10:00:00', $one, $two);
-
-        $written = $this->history()->place(
-            $this->build(TrendingWindow::Week),
-            [$one->requireId() => $story->requireId()],
-        );
-
-        self::assertSame(1, $written);
-        self::assertSame([$one->requireId()], $this->placedEntries(TrendingWindow::Week, $story->requireId()));
-        self::assertSame(
-            [$one->requireId(), $two->requireId()],
-            $this->placedEntries(TrendingWindow::Day, $story->requireId()),
-        );
-    }
-
-    public function testPlacingTheSamePlacementAgainWritesNothing(): void
-    {
-        [$one, $two] = $this->entries(2);
-        $story = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $one, $two);
-        $placement = [$one->requireId() => $story->requireId(), $two->requireId() => $story->requireId()];
-        $this->history()->place($this->build(TrendingWindow::Day), $placement);
-
-        self::assertSame(0, $this->history()->place($this->build(TrendingWindow::Day), $placement));
-        self::assertSame(
-            [$one->requireId(), $two->requireId()],
-            $this->placedEntries(TrendingWindow::Day, $story->requireId()),
-        );
-    }
-
-    public function testPlacingMovesAnEntryToItsNewStoryAndDropsOneNoLongerGrouped(): void
-    {
-        [$one, $two, $three] = $this->entries(3);
-        $first = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $one, $two);
-        $second = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $three);
-        $this->fixtures->join($second, '2031-05-14 11:00:00', $two);
-
-        $written = $this->history()->place(
-            $this->build(TrendingWindow::Week),
-            [$one->requireId() => $first->requireId(), $two->requireId() => $second->requireId()],
-        );
-
-        self::assertSame(2, $written);
-        self::assertSame([$one->requireId()], $this->placedEntries(TrendingWindow::Week, $first->requireId()));
-        self::assertSame([$two->requireId()], $this->placedEntries(TrendingWindow::Week, $second->requireId()));
     }
 
     public function testAMergeMovesTheMergedStorysDayPlacementToTheSurvivor(): void
@@ -1039,31 +963,6 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         self::assertContains([$storyId, $entry->requireId(), self::BUILT_AT, 0, 1], $this->members());
     }
 
-    public function testClearingOneUsersWindowLeavesAnotherUsersPlacementOfTheSameEntries(): void
-    {
-        [$one, $two] = $this->entryIds(2);
-        $storyId = $this->saveNewFor($this->fixtures->owner(), $this->group([$one, $two]));
-        $other = $this->fixtures->reader('other@example.com');
-        $this->saveNewFor($other, $this->group([$one, $two]));
-
-        $written = $this->history()->place(self::buildFor($other, TrendingWindow::Week), []);
-
-        self::assertSame(2, $written);
-        self::assertSame(
-            [[$this->ownerId(), $one, $storyId], [$this->ownerId(), $two, $storyId]],
-            $this->placements(),
-        );
-    }
-
-    public function testAReaderWithNothingPlacedCountsNoOtherReadersPlacementAsChanged(): void
-    {
-        [$one, $two] = $this->entryIds(2);
-        $this->saveNewFor($this->fixtures->owner(), $this->group([$one, $two]));
-        $other = $this->fixtures->reader('other@example.com');
-
-        self::assertSame(0, $this->history()->place(self::buildFor($other, TrendingWindow::Week), []));
-    }
-
     public function testPruneLeavesOtherUsersStories(): void
     {
         $old = $this->fixtures->entry($this->fixtures->feed('prune'), 'Old', '2031-05-07 11:59:59');
@@ -1091,7 +990,10 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
     private function saveAndPlace(StoryAssignmentModel $assignment, TrendingWindow $window): int
     {
         $storyId = $this->save($assignment, $this->build($window));
-        $this->history()->place($this->build($window), array_fill_keys($assignment->group->entryIds(), $storyId));
+        TrendingWiring::placements($this->entityManager)->place(
+            $this->build($window),
+            array_fill_keys($assignment->group->entryIds(), $storyId),
+        );
 
         return $storyId;
     }
@@ -1100,7 +1002,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
     {
         $build = self::buildFor($user, TrendingWindow::Week);
         $storyId = $this->save(new StoryAssignmentModel($group, null, []), $build);
-        $this->history()->place($build, array_fill_keys($group->entryIds(), $storyId));
+        TrendingWiring::placements($this->entityManager)->place($build, array_fill_keys($group->entryIds(), $storyId));
 
         return $storyId;
     }

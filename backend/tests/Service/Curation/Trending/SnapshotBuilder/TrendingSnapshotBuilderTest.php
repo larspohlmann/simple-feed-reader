@@ -93,6 +93,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             new TrendingEntryRepository($this->entityManager),
             TrendingWiring::policies($this->entityManager),
             new TrendingStoryHistoryRepository($this->entityManager),
+            TrendingWiring::placements($this->entityManager),
             TrendingWiring::snapshots($this->entityManager),
             $this->entityManager,
             new NaiveUtcClock($collectingTakesAMinute),
@@ -130,6 +131,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             new TrendingEntryRepository($this->entityManager),
             new ServiceLocator([]),
             new TrendingStoryHistoryRepository($this->entityManager),
+            TrendingWiring::placements($this->entityManager),
             TrendingWiring::snapshots($this->entityManager),
             $this->entityManager,
             new NaiveUtcClock($this->clock),
@@ -1248,6 +1250,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             new TrendingEntryRepository($this->entityManager),
             TrendingWiring::policies($this->entityManager),
             new TrendingStoryHistoryRepository($this->entityManager),
+            TrendingWiring::placements($this->entityManager),
             TrendingWiring::snapshots($this->entityManager),
             $entityManager,
             new NaiveUtcClock($this->clock),
@@ -1289,7 +1292,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
                 [$claimed->requireId()],
             )],
         );
-        $history->place($build, $storyIdByEntry);
+        TrendingWiring::placements($this->entityManager)->place($build, $storyIdByEntry);
     }
 
     private function following(): TrendingStoryFollowing

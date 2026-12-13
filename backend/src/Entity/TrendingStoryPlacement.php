@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\TrendingWindow;
+use App\Repository\TrendingStoryPlacementRepository;
 use Doctrine\ORM\Mapping as ORM;
 
 /** The story a window shows a reader an entry in (#2272): in one window an entry sits in one story. Written through DBAL. */
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: TrendingStoryPlacementRepository::class)]
 #[ORM\Table(name: 'trending_story_placement')]
 final class TrendingStoryPlacement
 {

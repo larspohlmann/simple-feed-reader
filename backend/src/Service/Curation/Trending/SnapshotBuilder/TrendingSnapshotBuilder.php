@@ -8,6 +8,7 @@ use App\Enum\TrendingWindow;
 use App\Repository\TrendingEntryRepository;
 use App\Repository\TrendingSnapshotRepository;
 use App\Repository\TrendingStoryHistoryRepository;
+use App\Repository\TrendingStoryPlacementRepository;
 use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\StoryBuildModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
@@ -41,6 +42,7 @@ final readonly class TrendingSnapshotBuilder implements SnapshotBuilderInterface
         #[AutowireLocator('app.trending_story_build_policy')]
         private ContainerInterface $policies,
         private TrendingStoryHistoryRepository $history,
+        private TrendingStoryPlacementRepository $placements,
         private TrendingSnapshotRepository $snapshots,
         private EntityManagerInterface $entityManager,
         private NaiveUtcClock $clock,
@@ -120,7 +122,7 @@ final readonly class TrendingSnapshotBuilder implements SnapshotBuilderInterface
         foreach ($match->merges as $merge) {
             $this->history->merge($merge);
         }
-        $this->history->place($build, $this->history->saveAll($build, $match->assignments));
+        $this->placements->place($build, $this->history->saveAll($build, $match->assignments));
 
         return $policy->prune($build);
     }
