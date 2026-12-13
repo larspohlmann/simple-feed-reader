@@ -833,6 +833,31 @@ final class EntrySocialPostControllerTest extends ApiTestCase
         self::assertSame('{"comment_id":34,"deleted":true}', $this->http->requests[1]['body']);
     }
 
+    public function testRefusesToDeleteALemmyCommentSomeoneElseWrote(): void
+    {
+        $client = $this->clientRouting(self::ROUTED_HOSTS, [
+            self::LEMMY_RESOLVE_OWN_COMMENT => new MockResponse((string) json_encode(['comment' => [
+                'comment' => ['id' => 34, 'post_id' => 12, 'ap_id' => self::OWN_LEMMY_COMMENT, 'content' => 'Not mine'],
+                'creator' => ['name' => 'bob', 'actor_id' => 'https://lemmy.example/u/bob'],
+                'post' => ['id' => 12, 'ap_id' => self::OWN_LEMMY_POST, 'locked' => false],
+                'counts' => ['score' => 1],
+            ]])),
+        ]);
+        $user = $this->signIn($client, 'foreign-lemmy-comment-delete@example.test');
+        $this->lemmyAccountOf($user, name: 'alice');
+        $entryId = $this->persistLemmyPost($user, self::OWN_LEMMY_POST);
+
+        $client->request('DELETE', sprintf(
+            '/api/entries/%d/comments/reply?address=%s',
+            $entryId,
+            rawurlencode(self::OWN_LEMMY_COMMENT),
+        ));
+
+        $this->assertRejected($client, Response::HTTP_CONFLICT);
+        self::assertSame('No connected account wrote this reply.', $this->payload($client)['detail']);
+        self::assertSame([self::LEMMY_RESOLVE_OWN_COMMENT], $this->routesAsked());
+    }
+
     public function testRefusesToDeleteALemmyPostThroughTheReplyPath(): void
     {
         $client = $this->clientRouting(self::ROUTED_HOSTS, []);
