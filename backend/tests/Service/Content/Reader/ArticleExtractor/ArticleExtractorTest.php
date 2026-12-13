@@ -7,6 +7,7 @@ namespace App\Tests\Service\Content\Reader\ArticleExtractor;
 use App\Entity\Entry;
 use App\Entity\EntryMedium;
 use App\Entity\Feed;
+use App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon;
 use App\Service\Content\Reader\ArticleContentGate;
 use App\Service\Content\Reader\ArticleExtractor\ArticleExtractor;
 use App\Service\Content\Reader\ArticlePageReader;
@@ -125,6 +126,7 @@ final class ArticleExtractorTest extends TestCase
             ),
             $this->articleReadability(),
             new ArticleContentGate(),
+            new PageSiteIcon(),
         );
     }
 
@@ -201,6 +203,28 @@ final class ArticleExtractorTest extends TestCase
         self::assertStringContainsString('https://site.test/img/photo.jpg', (string) $result->contentHtml);
         self::assertStringNotContainsString('About', (string) $result->contentHtml);
         self::assertFalse($result->paywalled);
+    }
+
+    public function testReturnsTheDeclaredSiteIcon(): void
+    {
+        $html = str_replace(
+            '<title>',
+            '<link rel="icon" href="/fav.png"><title>',
+            $this->fixture('reader/article.html'),
+        );
+        $extractor = $this->extractor([new MockResponse($html, ['http_code' => 200])]);
+
+        self::assertSame('https://site.test/fav.png', $extractor->extract('https://site.test/post')->preview?->iconUrl);
+    }
+
+    public function testPageWithoutIconFallsBackToFaviconIco(): void
+    {
+        $html = $this->fixture('reader/article.html');
+        $extractor = $this->extractor([new MockResponse($html, ['http_code' => 200])]);
+
+        $result = $extractor->extract('https://site.test/post');
+
+        self::assertSame('https://site.test/favicon.ico', $result->preview?->iconUrl);
     }
 
     public function testKeepsTheLineBreaksOfAPastedTracklist(): void
@@ -551,6 +575,7 @@ final class ArticleExtractorTest extends TestCase
             ),
             $this->articleReadability(),
             new ArticleContentGate(),
+            new PageSiteIcon(),
         );
 
         $result = $extractor->extract('http://169.254.169.254/');

@@ -49,6 +49,7 @@ final class ReaderJsonTest extends TestCase
                 'title' => 'Headline',
                 'byline' => 'A. Writer',
                 'siteName' => 'Example',
+                'siteIconUrl' => null,
                 'contentHtml' => '<p>Body.</p>',
                 'excerpt' => 'Body.',
                 'paywalled' => false,

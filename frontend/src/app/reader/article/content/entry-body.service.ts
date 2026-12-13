@@ -3,7 +3,7 @@ import { Subscription, asapScheduler, finalize, from, subscribeOn } from 'rxjs';
 import { onIdentityChange } from '../../../core/auth/session-identity';
 import { EntryRowCache } from '../../state/entry-row-cache';
 import { ReaderApi } from '../../reader-api';
-import { ChapterDto, EntryDetailDto, TranscriptDto } from '../../models';
+import { ArticleSiteDto, ChapterDto, EntryDetailDto, TranscriptDto } from '../../models';
 import { OfflineReading } from '../../../offline/reading/offline-reading.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { injectOffline } from '../../../offline/connectivity.service';
@@ -13,7 +13,8 @@ import { SavedSummary } from '../summary/summary.models';
  *  of feed reading, not the whole account's history. */
 const CACHE_CAP = 50;
 
-export type BodyOfDetail = Pick<EntryDetailDto, 'contentHtml' | 'chapters' | 'transcript'>;
+export type BodyOfDetail = Pick<EntryDetailDto, 'contentHtml' | 'chapters' | 'transcript'> &
+  Partial<Pick<EntryDetailDto, 'articleSite'>>;
 
 /** A body the offline library holds, with the summary saved beside it. */
 export interface StoredBody {
@@ -29,6 +30,7 @@ export type EntryBodyState =
       chapters: ChapterDto[];
       transcript: TranscriptDto | null;
       summary: SavedSummary | null;
+      articleSite: ArticleSiteDto | null;
     }
   | { status: 'error' };
 
@@ -39,6 +41,7 @@ function okBody(detail: BodyOfDetail, summary: SavedSummary | null): EntryBodySt
     chapters: detail.chapters ?? [],
     transcript: detail.transcript,
     summary,
+    articleSite: detail.articleSite ?? null,
   };
 }
 

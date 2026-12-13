@@ -121,7 +121,7 @@ export function entryDetailJson(
   const { imageRenditions, media, linkCards, thread, threadLength, share } = entry;
   const completed = { id, pending, summary, excerpt, imageUrl, imageWidth, imageHeight };
   return {
-    entry: { ...entry, contentHtml, chapters, transcript: null },
+    entry: { ...entry, contentHtml, chapters, transcript: null, articleSite: null },
     completed: {
       ...completed,
       imageRenditions,

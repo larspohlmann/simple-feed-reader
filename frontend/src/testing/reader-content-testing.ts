@@ -9,6 +9,7 @@ export function aReaderArticle(overrides: Partial<ReaderArticle> = {}): ReaderAr
     title: '',
     byline: null,
     siteName: null,
+    siteIconUrl: null,
     excerpt: null,
     originalHero: null,
     extractedAt: '',

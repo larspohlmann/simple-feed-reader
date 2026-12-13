@@ -1,0 +1,19 @@
+/* No box of its own: the icon and the name join the byline's text run, as the feed's source does. */
+:host {
+  display: contents;
+}
+
+:host app-favicon {
+  position: relative;
+  bottom: 0.15em;
+  margin-inline-end: 0.55em;
+}
+
+.site {
+  color: inherit;
+  text-decoration: none;
+}
+
+.site:hover {
+  text-decoration: underline;
+}

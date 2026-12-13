@@ -186,7 +186,14 @@ describe('ReaderShellComponent', () => {
     bodyStore = {
       seed: jest.fn(),
       body: jest.fn(() =>
-        signal({ status: 'ok', html: null, chapters: [], transcript: null, summary: null }),
+        signal({
+          status: 'ok',
+          html: null,
+          chapters: [],
+          transcript: null,
+          summary: null,
+          articleSite: null,
+        }),
       ),
       retry: jest.fn(),
     };

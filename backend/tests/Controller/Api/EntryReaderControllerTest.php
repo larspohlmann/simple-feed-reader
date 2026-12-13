@@ -13,6 +13,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Service\Content\Reader\Model\ExtractionFailure;
 use App\Service\Content\Reader\Model\ExtractionResultModel;
+use App\Service\Content\Reader\Model\PagePreviewModel;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\FakeArticleExtractor;
 use App\Tests\Support\ReaderEndpointFixtures;
@@ -99,6 +100,52 @@ final class EntryReaderControllerTest extends ApiTestCase
         self::assertSame('https://example.com/article', $body['url']);
         self::assertArrayHasKey('extractedAt', $body);
         self::assertSame(['https://example.com/article'], $fake->calls);
+    }
+
+    public function testOkResponseCarriesTheSiteIcon(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('reader-icon@example.com');
+        $this->installFake()->willReturn(ExtractionResultModel::ok(
+            url: 'https://example.com/article',
+            title: 'The Title',
+            byline: null,
+            siteName: 'Example',
+            contentHtml: '<p>Body</p>',
+            excerpt: null,
+            preview: new PagePreviewModel(
+                'https://example.com/article',
+                'The Title',
+                null,
+                null,
+                'Example',
+                null,
+                'https://example.com/fav.png',
+            ),
+        ));
+        $entry = $this->seedEntry($user, 'https://example.com/article');
+
+        $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', server: $headers);
+
+        self::assertResponseIsSuccessful();
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        self::assertSame('https://example.com/fav.png', $body['siteIconUrl']);
+    }
+
+    public function testResponseWithoutAnIconCarriesNull(): void
+    {
+        $client = self::createClient();
+        [$headers, $user] = $this->bearerAndUser('reader-no-icon@example.com');
+        $this->installOkFake();
+        $entry = $this->seedEntry($user, 'https://example.com/article');
+
+        $client->request('GET', '/api/entries/' . $entry->getId() . '/reader', server: $headers);
+
+        $body = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+        self::assertArrayHasKey('siteIconUrl', $body);
+        self::assertNull($body['siteIconUrl']);
     }
 
     public function testDeclaresAPaywalledPreviewSoTheClientCanSaySo(): void

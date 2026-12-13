@@ -28,7 +28,7 @@ final readonly class EntryIngestor
         private EntryRepository $entries,
         private EntryUrlHash $urlHash,
         private EntryCategoryWriter $categoryWriter,
-        private PlatformEntryRules $platformRules,
+        private IncomingEntryRules $incomingRules,
         private IngestedEntryFactory $entryFactory,
         private FeedMetadataRecorder $metadataRecorder,
         private EntryTranscriptWriter $transcriptWriter,
@@ -48,7 +48,7 @@ final readonly class EntryIngestor
 
         $incoming = array_map(
             fn (ParsedEntryModel $parsedEntry): IncomingEntryModel
-                => $this->incoming($feed, $this->platformRules->apply($parsedEntry)),
+                => $this->incoming($feed, $this->incomingRules->apply($parsedEntry, $feed)),
             $parsed->entries,
         );
         $deduplicator = $this->loadDeduplicator($feed, $incoming);

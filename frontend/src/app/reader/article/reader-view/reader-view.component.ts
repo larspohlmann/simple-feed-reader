@@ -15,6 +15,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { ListActionDirective } from '../../../shared/list-action/list-action.directive';
 import { FlagToggleDirective } from '../../../shared/flag-toggle/flag-toggle.directive';
+import { ArticleSiteComponent } from '../article-site/article-site.component';
 import { EntrySourceComponent } from '../../entry/entry-source/entry-source.component';
 import { EntryPillsComponent } from '../../entry/entry-pills/entry-pills.component';
 import { EntryActionsComponent } from '../../entry/entry-actions/entry-actions.component';
@@ -70,6 +71,7 @@ const LEMMY_ACTIONS: PostActionsView = {
     ListActionDirective,
     FlagToggleDirective,
     EntrySourceComponent,
+    ArticleSiteComponent,
     EntryPillsComponent,
     VotePillComponent,
     EntryActionsComponent,

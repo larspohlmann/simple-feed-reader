@@ -15,6 +15,7 @@ export interface ReaderArticle {
   title: string;
   byline: string | null;
   siteName: string | null;
+  siteIconUrl: string | null;
   contentHtml: string;
   excerpt: string | null;
   /** True when contentHtml is the free preview of a paywalled article (#785). */
