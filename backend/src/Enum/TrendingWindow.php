@@ -46,7 +46,7 @@ enum TrendingWindow: string
         };
     }
 
-    /** A story the reader is shown in this window is left out of this one unless it adds older members (D41). */
+    /** A story the reader is shown in the returned window is left out of this one unless it adds older members (D41). */
     public function shorterWindow(): ?self
     {
         return match ($this) {
