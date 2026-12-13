@@ -7,35 +7,30 @@ namespace App\Tests\Http;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
-use App\Enum\TrendingWindow;
 use App\Http\SubscriptionJson;
 use App\Http\UnreadTotalsJson;
-use App\Service\Curation\Trending\Model\SurfaceTalliesModel;
-use App\Service\Curation\Trending\Model\TrendingUnopenedModel;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 use App\Service\Library\Subscription\Model\UnreadTotalsModel;
 use App\Service\Library\Subscription\Model\YourStreamTallyModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SocialAccounts;
+use App\Tests\Support\SubscriptionTallies;
 
 final class SubscriptionJsonListTest extends DbTestCase
 {
-    public function testEachSubscriptionCarriesItsCountsAndTheSurfaceTotalsFollow(): void
+    public function testEachSubscriptionCarriesItsCountsAndTheSidebarTotalsFollow(): void
     {
         $user = new User('subscription-list@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
         $this->entityManager->persist($user);
         $counted = $this->subscription($user, 'https://example.com/counted.xml');
         $silent = $this->subscription($user, 'https://example.com/silent.xml');
-        $tallies = new SurfaceTalliesModel(
-            new SubscriptionTalliesModel(
-                [$counted->requireId() => 3],
-                [$counted->requireId() => 40],
-                ['favorites' => 8, 'kept' => 2, 'shared' => 0, 'viewed' => 41, 'liked' => 0],
-                new UnreadTotalsModel(7, [], [], [], 0, ['tags' => 0, 'feeds' => 0]),
-                [],
-                YourStreamTallyModel::unavailable(),
-            ),
-            new TrendingUnopenedModel(TrendingWindow::Day, 0),
+        $tallies = new SubscriptionTalliesModel(
+            [$counted->requireId() => 3],
+            [$counted->requireId() => 40],
+            ['favorites' => 8, 'kept' => 2, 'shared' => 0, 'viewed' => 41, 'liked' => 0],
+            new UnreadTotalsModel(7, [], [], [], 0, ['tags' => 0, 'feeds' => 0]),
+            [],
+            YourStreamTallyModel::unavailable(),
         );
 
         $payload = SubscriptionJson::list([$counted, $silent], $tallies, [], ['lemmy.world']);
@@ -43,7 +38,7 @@ final class SubscriptionJsonListTest extends DbTestCase
         self::assertSame(
             [
                 'subscriptions', 'favoritesCount', 'keptCount', 'sharedCount', 'likedCount', 'viewedCount',
-                'trending', 'unreadTotals', 'notifications', 'yourStream', 'socialAccounts', 'lemmyHosts',
+                'unreadTotals', 'notifications', 'yourStream', 'socialAccounts', 'lemmyHosts',
             ],
             array_keys($payload),
         );
@@ -54,7 +49,7 @@ final class SubscriptionJsonListTest extends DbTestCase
         self::assertSame(8, $payload['favoritesCount']);
         self::assertSame(2, $payload['keptCount']);
         self::assertSame(41, $payload['viewedCount']);
-        self::assertSame(UnreadTotalsJson::from($tallies->subscriptions->unreadTotals), $payload['unreadTotals']);
+        self::assertSame(UnreadTotalsJson::from($tallies->unreadTotals), $payload['unreadTotals']);
         self::assertSame(['lemmy.world'], $payload['lemmyHosts']);
     }
 
@@ -69,22 +64,7 @@ final class SubscriptionJsonListTest extends DbTestCase
         $this->entityManager->persist($mastodon);
         $this->entityManager->flush();
 
-        $payload = SubscriptionJson::list(
-            [],
-            new SurfaceTalliesModel(
-                new SubscriptionTalliesModel(
-                    [],
-                    [],
-                    ['favorites' => 0, 'kept' => 0, 'shared' => 0, 'viewed' => 0, 'liked' => 0],
-                    new UnreadTotalsModel(0, [], [], [], 0, ['tags' => 0, 'feeds' => 0]),
-                    [],
-                    YourStreamTallyModel::unavailable(),
-                ),
-                new TrendingUnopenedModel(TrendingWindow::Day, 0),
-            ),
-            [$bluesky, $mastodon],
-            [],
-        );
+        $payload = SubscriptionJson::list([], SubscriptionTallies::buildEmpty(), [$bluesky, $mastodon], []);
 
         self::assertSame(
             [
@@ -117,22 +97,7 @@ final class SubscriptionJsonListTest extends DbTestCase
         $this->entityManager->persist($bluesky);
         $this->entityManager->flush();
 
-        $payload = SubscriptionJson::list(
-            [],
-            new SurfaceTalliesModel(
-                new SubscriptionTalliesModel(
-                    [],
-                    [],
-                    ['favorites' => 0, 'kept' => 0, 'shared' => 0, 'viewed' => 0, 'liked' => 0],
-                    new UnreadTotalsModel(0, [], [], [], 0, ['tags' => 0, 'feeds' => 0]),
-                    [],
-                    YourStreamTallyModel::unavailable(),
-                ),
-                new TrendingUnopenedModel(TrendingWindow::Day, 0),
-            ),
-            [$bluesky],
-            [],
-        );
+        $payload = SubscriptionJson::list([], SubscriptionTallies::buildEmpty(), [$bluesky], []);
 
         self::assertSame(
             [

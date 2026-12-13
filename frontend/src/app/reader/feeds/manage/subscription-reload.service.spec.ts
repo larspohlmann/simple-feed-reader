@@ -9,6 +9,10 @@ import { SavedSearchesStore } from '../../state/saved-searches.store';
 import { EntriesStore } from '../../state/entries.store';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { LabelsStore } from '../../labels/labels.store';
+import {
+  provideTrendingUnopenedStub,
+  stubTrendingUnopened,
+} from '../../../../testing/trending-unopened-testing';
 
 describe('SubscriptionReload', () => {
   let reload: SubscriptionReload;
@@ -17,14 +21,17 @@ describe('SubscriptionReload', () => {
   let reloadIfShowing: jest.SpyInstance;
   let loadFollowedStories: jest.SpyInstance;
   let reloadLabels: jest.SpyInstance;
+  let badge: ReturnType<typeof stubTrendingUnopened>;
 
   beforeEach(() => {
+    badge = stubTrendingUnopened();
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
+        provideTrendingUnopenedStub(badge),
       ],
     });
     reload = TestBed.inject(SubscriptionReload);
@@ -45,11 +52,12 @@ describe('SubscriptionReload', () => {
       .mockImplementation(() => undefined);
   });
 
-  it('reloads the subscriptions and the label tallies after a subscribe or unsubscribe (#2581)', () => {
+  it('reloads the subscriptions, the label tallies and the Trending badge after a subscribe or unsubscribe', () => {
     reload.afterMembershipChange();
 
     expect(reloadSubscriptions).toHaveBeenCalledTimes(1);
     expect(reloadLabels).toHaveBeenCalledTimes(1);
+    expect(badge.load).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the label tallies alone after a write that kept the subscription', () => {
@@ -83,15 +91,17 @@ describe('SubscriptionReload', () => {
     expect(reloadSavedSearches).not.toHaveBeenCalled();
   });
 
-  it("reloads the followed stories after a feed's Trending switch", () => {
+  it("reloads the followed stories and the Trending badge after a feed's Trending switch", () => {
     reload.afterWrite(['trending']);
 
     expect(loadFollowedStories).toHaveBeenCalledTimes(1);
+    expect(badge.load).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the followed stories alone when the write left Trending alone', () => {
     reload.afterWrite(['allItems', 'forYou', 'savedSearches']);
 
     expect(loadFollowedStories).not.toHaveBeenCalled();
+    expect(badge.load).not.toHaveBeenCalled();
   });
 });

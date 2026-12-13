@@ -20,6 +20,7 @@ import { heldUnrenamedHome } from '../../../../testing/unrenamed-home-testing';
 import { ToastService, CONFIRMATION_DURATION_MS } from '../../../shared/toast/toast.service';
 import { TranslocoService } from '@jsverse/transloco';
 import { INCLUDED_EVERYWHERE } from '../../tag-inclusion';
+import { provideTrendingUnopenedStub } from '../../../../testing/trending-unopened-testing';
 
 const BASE = 'https://api.test';
 
@@ -56,6 +57,7 @@ describe('ManageActions', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
+        provideTrendingUnopenedStub(),
         { provide: Dialog, useValue: { open } },
       ],
     });
@@ -420,7 +422,6 @@ describe('ManageActions', () => {
       },
       keptCount: 0,
       viewedCount: 0,
-      trending: { window: 'day', unopened: 0 },
       notifications: [],
     });
     const flushReload = (http: HttpTestingController): void => {

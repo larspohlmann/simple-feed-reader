@@ -10,6 +10,7 @@ import { FollowedStoriesStore } from './followed-stories.store';
 import { sameMembers } from './same-members';
 import { countsAreStale } from './sidebar-freshness';
 import { SubscriptionsStore } from './subscriptions.store';
+import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
 
 /** A surface's stored network switches, whatever default its store keeps. */
 export interface NetworkSwitchStore {
@@ -33,6 +34,7 @@ export class NetworkExclusionsStore implements NetworkSwitchStore {
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly entries = inject(EntriesStore);
   private readonly followedStories = inject(FollowedStoriesStore);
+  private readonly trendingUnopened = inject(TrendingUnopenedStore);
 
   private readonly stored = signal<ReadonlySet<SocialNetworkName>>(new Set(), {
     equal: sameMembers,
@@ -69,7 +71,10 @@ export class NetworkExclusionsStore implements NetworkSwitchStore {
       this.load();
       this.subscriptions.reloadCountsQuietly();
       this.entries.reloadIfShowing(this.surface);
-      if (this.surface === 'trending') this.followedStories.load();
+      if (this.surface === 'trending') {
+        this.followedStories.load();
+        this.trendingUnopened.load();
+      }
     });
   }
 }

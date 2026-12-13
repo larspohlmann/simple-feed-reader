@@ -5,21 +5,24 @@ import { StoryRef } from './trending.models';
 import { StateSaveOutcome } from '../state/entries.store';
 import { ListContext } from '../state/list-context';
 import { ListItem } from '../state/list-item';
-import { SubscriptionsStore } from '../state/subscriptions.store';
 import { provideRouteListForTest } from '../../../testing/list-context-testing';
 import { TrendingHideAction } from './trending-hide-action';
+import {
+  provideTrendingUnopenedStub,
+  stubTrendingUnopened,
+} from '../../../testing/trending-unopened-testing';
 
 describe('TrendingHideAction (#2017)', () => {
   const hideTrendingStory = jest.fn<void, [StoryRef, StateSaveOutcome?]>();
   const items = signal<ListItem[]>([]);
-  const reloadCountsQuietly = jest.fn();
+  let badge = stubTrendingUnopened();
 
   const action = (): TrendingHideAction => {
     TestBed.configureTestingModule({
       providers: [
         TrendingHideAction,
         ...provideRouteListForTest({ hideTrendingStory, items }),
-        { provide: SubscriptionsStore, useValue: { reloadCountsQuietly } },
+        provideTrendingUnopenedStub(badge),
       ],
     });
     return TestBed.inject(TrendingHideAction);
@@ -30,16 +33,16 @@ describe('TrendingHideAction (#2017)', () => {
   beforeEach(() => {
     items.set([story]);
     hideTrendingStory.mockReset();
-    reloadCountsQuietly.mockReset();
+    badge = stubTrendingUnopened();
   });
 
-  it('hides the story and recounts once the server took it', () => {
+  it('hides the story and recounts the Trending badge once the server took it', () => {
     action().run(story);
 
     expect(hideTrendingStory).toHaveBeenCalledWith(story, expect.any(Object));
-    expect(reloadCountsQuietly).not.toHaveBeenCalled();
+    expect(badge.load).not.toHaveBeenCalled();
     hideTrendingStory.mock.calls[0][1]?.onSaved?.();
-    expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
+    expect(badge.load).toHaveBeenCalledTimes(1);
   });
 
   it('lets the card leave as each attempt starts and keeps it when the hide fails (#2066)', () => {

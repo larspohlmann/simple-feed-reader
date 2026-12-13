@@ -12,6 +12,7 @@ import { buildLikePatch, buildVotePatch, localStatePatch } from '../state/optimi
 import { RowPatch } from '../state/in-flight-patches';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
+import { TrendingUnopenedStore } from '../trending/trending-unopened.store';
 import { Selection } from '../query/query';
 import { MARKS, MARK_NAMES, isMark } from '../state/marks';
 import { entryParam } from '../query/slug';
@@ -42,6 +43,7 @@ export class EntryStateActions implements EntryActionHandler {
   private readonly api = inject(ReaderApi);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
+  private readonly trendingUnopened = inject(TrendingUnopenedStore);
   private readonly labels = inject(LabelsStore);
   private readonly routeState = inject(ReaderRouteState);
   private readonly toast = inject(ToastService);
@@ -226,7 +228,10 @@ export class EntryStateActions implements EntryActionHandler {
     this.subscriptions.markArticleRead(entry);
     this.savedSearches.markEntryRead(entry.id);
     return {
-      onSaved: () => this.subscriptions.reloadCountsQuietly(),
+      onSaved: () => {
+        this.subscriptions.reloadCountsQuietly();
+        this.trendingUnopened.load();
+      },
       onFailed: () => {
         this.subscriptions.markArticleUnread(entry);
         this.savedSearches.markEntryUnread(entry.id);

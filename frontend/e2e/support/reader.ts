@@ -121,7 +121,7 @@ export function entryDetailJson(
   const { imageRenditions, media, linkCards, thread, threadLength, share } = entry;
   const completed = { id, pending, summary, excerpt, imageUrl, imageWidth, imageHeight };
   return {
-    entry: { ...entry, contentHtml, chapters, transcript: null },
+    entry: { ...entry, contentHtml, chapters, transcript: null, articleSite: null },
     completed: {
       ...completed,
       imageRenditions,
@@ -148,7 +148,6 @@ export function subscriptionsJson(
     sharedCount: 0,
     likedCount: 0,
     viewedCount: 0,
-    trending: { window: 'day', unopened: 0 },
     socialAccounts: [],
     lemmyHosts: [],
     unreadTotals: unreadTotalsOf(subscriptions),

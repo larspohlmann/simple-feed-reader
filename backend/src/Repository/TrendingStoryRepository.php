@@ -59,19 +59,19 @@ final class TrendingStoryRepository extends ServiceEntityRepository
          *     story_id: int|string,
          *     coverage: int|string,
          *     sharing_accounts: int|string,
-         *     settled_sources: int|string,
+         *     rising: int|string,
          *     last_seen: string,
          *     first_joined_at: string,
          *     last_joined_at: string,
          * }> $rows
          */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
-            self::visibleStories($reader)
-            . self::visibleCoverage()
-            . \sprintf(
-                ' ORDER BY (coverage + sharing_accounts - settled_sources >= %d) DESC, coverage DESC,'
-                . ' sharing_accounts DESC, story.last_seen DESC, story.id DESC LIMIT %d',
+            // MariaDB rejects an aggregate's alias inside an ORDER BY expression (1247); the outer query sees columns.
+            \sprintf(
+                'SELECT visible.*, (coverage + sharing_accounts - settled_sources >= %d) AS rising FROM (%s) visible'
+                . ' ORDER BY rising DESC, coverage DESC, sharing_accounts DESC, last_seen DESC, story_id DESC LIMIT %d',
                 TrendingWindow::RISING_SOURCES,
+                self::visibleStories($reader) . self::visibleCoverage(),
                 $limit,
             ),
             self::visibilityParameters($reader),
@@ -87,8 +87,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                     NaiveUtc::parse($row['first_joined_at']),
                     NaiveUtc::parse($row['last_joined_at']),
                 ),
-                (int) $row['coverage'] + (int) $row['sharing_accounts'] - (int) $row['settled_sources']
-                    >= TrendingWindow::RISING_SOURCES,
+                (bool) $row['rising'],
             ),
             $rows,
         );

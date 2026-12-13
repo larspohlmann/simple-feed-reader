@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Content\Reader\ArticleExtractor;
 
+use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
 use App\Service\Content\Reader\ArticleContentGate;
 use App\Service\Content\Reader\ArticlePageReader;
 use App\Service\Content\Reader\ArticleReadability;
@@ -40,6 +41,7 @@ final readonly class ArticleExtractor implements ArticleExtractorInterface
         private BodyMediaResolver $bodyMedia,
         private ArticleReadability $readability,
         private ArticleContentGate $contentGate,
+        private SiteIconInterface $siteIcon,
     ) {
     }
 
@@ -74,7 +76,9 @@ final readonly class ArticleExtractor implements ArticleExtractorInterface
             contentHtml: $clean,
             excerpt: $article->excerpt,
             paywalled: $articlePage->paywalled,
-            preview: $articlePage->preview,
+            preview: $articlePage->preview->withIconUrl(
+                $this->siteIcon->resolveIcon($page->finalUrl, $articlePage->preview->iconUrl),
+            ),
         );
     }
 

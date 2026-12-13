@@ -10,6 +10,7 @@ use App\Service\Foundation\Html\Support\MetaTags;
 use App\Service\Foundation\Url\Support\HttpsImageUrl;
 use App\Service\Ingestion\Scraper\Support\TextNormalizer;
 use App\Service\Outbound\Fetch\Pass\PageUrls;
+use App\Service\Outbound\Fetch\Support\DeclaredIcon;
 use App\Service\Outbound\Fetch\Support\LandingSite;
 use Dom\HTMLDocument;
 
@@ -27,6 +28,7 @@ final class DeclaredPreview
             self::image($meta, $finalUrl),
             self::declared($meta, 'og:site_name') ?: LandingSite::pickHost($addressUrl, $finalUrl),
             self::statedLanguage($document, $meta),
+            DeclaredIcon::findIn($document, new PageUrls($finalUrl)),
         );
     }
 

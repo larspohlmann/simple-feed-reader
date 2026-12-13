@@ -17,7 +17,14 @@ final readonly class PagePreviewModel
         public ?string $imageUrl,
         public string $siteName,
         public ?FeedLanguage $language,
+        public ?string $iconUrl = null,
     ) {
+    }
+
+    #[\NoDiscard]
+    public function withIconUrl(?string $iconUrl): self
+    {
+        return clone($this, ['iconUrl' => $iconUrl]);
     }
 
     public function card(): LinkCardContent

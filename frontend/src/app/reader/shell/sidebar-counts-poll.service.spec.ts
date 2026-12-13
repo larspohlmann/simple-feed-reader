@@ -11,6 +11,10 @@ import {
 } from './sidebar-counts-poll.service';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import {
+  provideTrendingUnopenedStub,
+  stubTrendingUnopened,
+} from '../../../testing/trending-unopened-testing';
 
 describe('SidebarCountsPoll', () => {
   let reloadCounts: jest.Mock;
@@ -18,6 +22,7 @@ describe('SidebarCountsPoll', () => {
   let reloadBadges: jest.Mock;
   let reloadFollowed: jest.Mock;
   let loadFollowed: jest.Mock;
+  let badge: ReturnType<typeof stubTrendingUnopened>;
   let reloadLabels: jest.Mock;
   let fetchMock: jest.Mock;
 
@@ -80,6 +85,7 @@ describe('SidebarCountsPoll', () => {
     reloadBadges = jest.fn();
     reloadFollowed = jest.fn();
     loadFollowed = jest.fn();
+    badge = stubTrendingUnopened();
     reloadLabels = jest.fn();
     TestBed.configureTestingModule({
       providers: [
@@ -94,6 +100,7 @@ describe('SidebarCountsPoll', () => {
           provide: FollowedStoriesStore,
           useValue: { reloadIfStale: reloadFollowed, load: loadFollowed },
         },
+        provideTrendingUnopenedStub(badge),
         { provide: LabelsStore, useValue: { reloadIfStale: reloadLabels } },
       ],
     });
@@ -181,6 +188,17 @@ describe('SidebarCountsPoll', () => {
     setVisibility('visible');
     expect(reloadFull).toHaveBeenCalledTimes(1);
     expect(loadFollowed).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads the Trending badge on a counts tick and on a full reload (#2913)', async () => {
+    await start(null);
+
+    await elapse(SIDEBAR_RELOAD_INTERVAL_MS);
+    expect(badge.reloadIfStale).toHaveBeenCalledTimes(1);
+
+    setVisibility('hidden');
+    setVisibility('visible');
+    expect(badge.load).toHaveBeenCalledTimes(1);
   });
 
   it('reloads the label tallies on a counts tick and on a full reload (#2581)', async () => {

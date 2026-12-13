@@ -94,6 +94,21 @@ final class DeclaredPreviewTest extends TestCase
         self::assertSame('example.org', $preview->card()->siteName);
     }
 
+    public function testReadsTheDeclaredIcon(): void
+    {
+        $preview = self::preview(
+            '<html><head><link rel="icon" href="/fav.png"><title>T</title></head>',
+            'https://site.example/a',
+        );
+
+        self::assertSame('https://site.example/fav.png', $preview->iconUrl);
+    }
+
+    public function testNoDeclaredIconIsNull(): void
+    {
+        self::assertNull(self::preview('<html><head><title>T</title></head>')->iconUrl);
+    }
+
     private static function preview(string $head, string $finalUrl = self::SHARED): PagePreviewModel
     {
         return DeclaredPreview::fromDocument(HtmlDocumentParser::parseOrEmpty($head), self::SHARED, $finalUrl);
