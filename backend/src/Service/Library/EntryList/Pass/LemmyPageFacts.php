@@ -8,37 +8,46 @@ use App\Entity\Entry;
 use App\Entity\LemmyPost;
 use App\Enum\VoteScore;
 
-/** What one page of entries knows about its Lemmy posts: each item's stored post and vote, and the reader's own. */
 final readonly class LemmyPageFacts
 {
     /**
      * @param array<int, LemmyPost> $postsByItemId
      * @param array<int, VoteScore> $votesByItemId
-     * @param array<int, true> $ownEntryIds
+     * @param array<int, Entry> $ownEntries by entry id
      */
     public function __construct(
         private array $postsByItemId,
         private array $votesByItemId,
-        private array $ownEntryIds,
+        private array $ownEntries,
     ) {
     }
 
     public function findPost(Entry $entry): ?LemmyPost
     {
-        $itemId = $entry->getCanonicalItemId();
-
-        return null === $itemId ? null : ($this->postsByItemId[$itemId] ?? null);
+        return $this->findByItemId($this->postsByItemId, $entry);
     }
 
     public function findVote(Entry $entry): ?VoteScore
     {
-        $itemId = $entry->getCanonicalItemId();
-
-        return null === $itemId ? null : ($this->votesByItemId[$itemId] ?? null);
+        return $this->findByItemId($this->votesByItemId, $entry);
     }
 
     public function isOwn(Entry $entry): bool
     {
-        return isset($this->ownEntryIds[$entry->requireId()]);
+        return isset($this->ownEntries[$entry->requireId()]);
+    }
+
+    /**
+     * @template TFact
+     *
+     * @param array<int, TFact> $factsByItemId
+     *
+     * @return TFact|null
+     */
+    private function findByItemId(array $factsByItemId, Entry $entry): mixed
+    {
+        $itemId = $entry->getCanonicalItemId();
+
+        return null === $itemId ? null : ($factsByItemId[$itemId] ?? null);
     }
 }

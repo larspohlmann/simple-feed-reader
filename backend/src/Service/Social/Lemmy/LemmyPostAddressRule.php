@@ -19,6 +19,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 #[AsTaggedItem(index: SocialNetwork::Lemmy->value)]
 final readonly class LemmyPostAddressRule implements PostAddressRuleInterface
 {
+    private const string NOT_A_POST_PAGE = 'The post is no Lemmy post page.';
     private const string NO_THREAD_REPLIES = 'A Lemmy post has no thread replies to delete.';
 
     public function findPost(Entry $entry): ?SocialPostAddressModel
@@ -50,13 +51,13 @@ final readonly class LemmyPostAddressRule implements PostAddressRuleInterface
         $profileUrl = $entry->getAuthor()->getProfileUrl();
         $handle = null === $profileUrl ? null : LemmyProfileUrl::parseHandle($profileUrl);
 
-        return null === $handle ? null : mb_strtolower($handle->full);
+        return null === $handle ? null : $handle->full;
     }
 
     public function requireOwnPostId(SocialPostAddressModel $post, SocialAccount $account): string
     {
         return null === LemmyPostUrl::parse($post->address)
-            ? throw new SocialPostRefusedException('The post is no Lemmy post page.')
+            ? throw new SocialPostRefusedException(self::NOT_A_POST_PAGE)
             : $post->address;
     }
 

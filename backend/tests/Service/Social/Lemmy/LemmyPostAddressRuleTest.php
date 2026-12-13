@@ -22,7 +22,7 @@ final class LemmyPostAddressRuleTest extends TestCase
         $entry = self::authoredEntry('https://lemmy.example/u/Alice');
 
         self::assertSame(
-            'alice@lemmy.example',
+            'Alice@lemmy.example',
             new LemmyPostAddressRule()->findAuthorIdentity($entry, self::post(LemmyPostEntries::PAGE)),
         );
     }

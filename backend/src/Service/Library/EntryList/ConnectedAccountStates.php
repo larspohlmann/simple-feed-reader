@@ -48,7 +48,7 @@ final readonly class ConnectedAccountStates
         $lemmyFacts = new LemmyPageFacts(
             $this->lemmyPosts->findByCanonicalItemIds($lemmyItemIds),
             $this->loadVotes($lemmyItemIds, $accountsByNetwork, $userId),
-            $this->collectOwnEntryIds($lemmyEntries, $accountsByNetwork[SocialNetwork::Lemmy->value] ?? []),
+            $this->collectOwnEntries($lemmyEntries, $accountsByNetwork[SocialNetwork::Lemmy->value] ?? []),
         );
 
         $lemmyStates = [];
@@ -194,18 +194,18 @@ final readonly class ConnectedAccountStates
      * @param array<int, Entry> $lemmyEntries by entry id
      * @param list<SocialAccount> $lemmyAccounts
      *
-     * @return array<int, true> the ids of the entries one of the accounts wrote
+     * @return array<int, Entry>
      */
-    private function collectOwnEntryIds(array $lemmyEntries, array $lemmyAccounts): array
+    private function collectOwnEntries(array $lemmyEntries, array $lemmyAccounts): array
     {
         if ([] === $lemmyAccounts) {
             return [];
         }
 
-        return array_fill_keys(array_keys(array_filter(
+        return array_filter(
             $lemmyEntries,
             fn (Entry $entry): bool => null !== $this->postAddresses->findAuthorAmong($entry, $lemmyAccounts),
-        )), true);
+        );
     }
 
     private function buildLemmyRow(Entry $entry, LemmyPageFacts $lemmyFacts): ?EntryListRowLemmy
