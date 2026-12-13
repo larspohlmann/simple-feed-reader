@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\Trending\Pass;
 
+use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\SharedArticleModel;
 use App\Service\Curation\Trending\Model\StoryMemberModel;
@@ -32,6 +33,7 @@ final class TrendingRun
         public readonly TrendingWindow $window,
         public readonly \DateTimeImmutable $since,
         public readonly HeadlineWindow $headlines,
+        public readonly ?FeedLanguage $readerLanguage = null,
     ) {
     }
 

@@ -31,8 +31,8 @@ final readonly class WeekStoryBuildPolicy implements StoryBuildPolicyInterface
             $run,
             $this->matching->reshape($groups, $stored),
             $stored,
-            static fn (StoryAssignmentModel $assignment, StoredStoryModel $story): bool
-                => $story->keepsItsFallbackAgainst($assignment->group),
+            static fn (StoryAssignmentModel $assignment, StoredStoryModel $story, \Closure $pool): bool
+                => $story->keepsItsFallbackAgainst($assignment->group) && !$pool()->hasLostItsCurrentEntry(),
         );
     }
 

@@ -15,7 +15,7 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 final readonly class HeadlineLinks implements StoryLinkSourceInterface
 {
     private const float MIN_SHARED_WEIGHT = 14.0;
-    private const float MIN_SHARE_OF_LIGHTER = 0.4;
+    private const float MIN_SHARE_OF_LIGHTER = 0.3;
     private const int SECONDS_PER_HOUR = 3_600;
 
     public function links(TrendingRun $run): array
@@ -69,8 +69,8 @@ final readonly class HeadlineLinks implements StoryLinkSourceInterface
         }
         if (!$this->sharesEnough($overlap)) {
             $failures[] = \sprintf(
-                'share of the lighter entry %.2f < %g',
-                $overlap->computeLighterShare(),
+                'share of the lighter entry %s < %g',
+                $overlap->formatLighterShare(),
                 self::MIN_SHARE_OF_LIGHTER,
             );
         }

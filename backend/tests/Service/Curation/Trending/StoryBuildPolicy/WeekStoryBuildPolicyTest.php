@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Curation\Trending\StoryBuildPolicy;
 
+use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
 use App\Repository\TrendingStoryHistoryRepository;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
@@ -18,6 +19,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\StemmingWiring;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
+use Symfony\Component\Clock\MockClock;
 
 final class WeekStoryBuildPolicyTest extends DbTestCase
 {
@@ -54,6 +56,29 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
         self::assertSame(1, $pruned);
         $remaining = $this->entityManager->getConnection()->fetchFirstColumn('SELECT id FROM trending_story');
         self::assertCount(0, $remaining);
+    }
+
+    public function testAnUnchangedStoryWhoseFallbackEntryAgedOutIsTitledAgain(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $ids = TrendingFixtures::entryIds($fixtures->outlets(FeedLanguage::German, [
+            '2031-05-13 13:00:00' => 'Hafenstreik legt Hamburg lahm',
+            '2031-05-14 06:00:00' => 'Hafenstreik in Hamburg: Terminals lahm',
+            '2031-05-14 07:00:00' => 'Streik legt Hamburg lahm',
+        ]));
+        $grouping = TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
+        $run = $grouping->collect($fixtures->owner()->requireId(), TrendingWindow::Week);
+        $policy = new WeekStoryBuildPolicy(
+            new StoryMatching(),
+            new TrendingStoryHistoryRepository($this->entityManager),
+            TrendingWiring::fallbackTitles($this->entityManager),
+        );
+
+        $match = $policy->match($run, $grouping->stories($run), [new StoredStoryModel(7, $ids, $ids[0], true)]);
+
+        self::assertCount(1, $match->assignments);
+        self::assertNotNull($match->assignments[0]->fallbackTitle);
+        self::assertNotSame($ids[0], $match->assignments[0]->fallbackTitle->entryId);
     }
 
     private static function emptyRun(): TrendingRun

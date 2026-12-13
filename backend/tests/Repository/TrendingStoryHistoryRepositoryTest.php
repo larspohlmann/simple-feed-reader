@@ -10,6 +10,7 @@ use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\TrendingWindow;
 use App\Repository\TrendingStoryHistoryRepository;
+use App\Service\Curation\Trending\Model\FallbackTitleModel;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
 use App\Service\Curation\Trending\Model\StoryBuildModel;
@@ -328,12 +329,12 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
         self::assertSame(['kept.example', null, 'rewritten.example', null], $this->sites());
         self::assertSame(
-            ['first_joined_at' => '2031-05-14 10:00:00', 'last_joined_at' => '2031-05-14 10:00:00'],
-            $this->joinTimes($story),
+            ['2031-05-14 10:00:00', '2031-05-14 10:00:00'],
+            $this->joinTimes($story->requireId()),
         );
         self::assertSame(
-            ['first_joined_at' => '2031-05-14 10:00:00', 'last_joined_at' => '2031-05-14 10:00:00'],
-            $this->joinTimes($bystander),
+            ['2031-05-14 10:00:00', '2031-05-14 10:00:00'],
+            $this->joinTimes($bystander->requireId()),
         );
     }
 
@@ -413,6 +414,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             ],
             $this->members(),
         );
+        self::assertSame(['2031-05-14 10:00:00', '2031-05-14 10:00:00'], $this->joinTimes($storyId));
     }
 
     public function testAWeekSaveLeavesAnEntryItDoesNotClaimInTheOtherStory(): void
@@ -486,6 +488,83 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         self::assertSame([], $recorder->queriesMatching('story_id <>'));
     }
 
+    public function testANewStoryWithARegroupedMemberIsCreatedAtThatMembersEarlierJoin(): void
+    {
+        [$held, $fresh] = $this->entries(2);
+        $this->fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', $held);
+
+        $storyId = $this->saveNew(TrendingWindow::Day, $this->group([$held->requireId(), $fresh->requireId()]));
+
+        self::assertSame(['2031-05-14 09:00:00', self::BUILT_AT], $this->joinTimes($storyId));
+    }
+
+    public function testANewStoryOfOnlyRegroupedMembersLastJoinedAtTheirLatestJoin(): void
+    {
+        [$one, $two] = $this->entries(2);
+        $this->fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', $one);
+        $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $two);
+
+        $storyId = $this->saveNew(TrendingWindow::Day, $this->group([$one->requireId(), $two->requireId()]));
+
+        self::assertSame(['2031-05-14 09:00:00', '2031-05-14 10:00:00'], $this->joinTimes($storyId));
+    }
+
+    public function testAStoredStoryClaimingAnEarlierJoinedEntryMovesItsCreatedDateBack(): void
+    {
+        [$one, $two] = $this->entries(2);
+        $story = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 10:00:00', $one);
+        $this->fixtures->story(TrendingWindow::Day, '2031-05-14 08:00:00', $two);
+
+        $this->saveAndPlace(
+            new StoryAssignmentModel(
+                $this->group([$one->requireId(), $two->requireId()]),
+                $story->requireId(),
+                [$one->requireId()],
+                [$two->requireId()],
+            ),
+            TrendingWindow::Week,
+        );
+
+        self::assertSame(['2031-05-14 08:00:00', '2031-05-14 10:00:00'], $this->joinTimes($story->requireId()));
+    }
+
+    public function testAStoredStoryNeverMovesItsCreatedDateLater(): void
+    {
+        [$one, $fresh] = $this->entries(2);
+        $story = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 08:00:00', $one);
+
+        $this->save(
+            new StoryAssignmentModel(
+                $this->group([$one->requireId(), $fresh->requireId()]),
+                $story->requireId(),
+                [$one->requireId()],
+            ),
+            $this->build(TrendingWindow::Day),
+        );
+
+        self::assertSame(['2031-05-14 08:00:00', self::BUILT_AT], $this->joinTimes($story->requireId()));
+    }
+
+    public function testAStoredStoryTakesTheFallbackTitleItIsSavedWith(): void
+    {
+        [$one, $fresh] = $this->entries(2);
+        $story = $this->storyTitled('Alt', $one);
+
+        $this->saveStoredWithTitle($story, [$one, $fresh], new FallbackTitleModel($fresh->requireId(), 'Neu'));
+
+        self::assertSame(['Neu', $fresh->requireId()], $this->fallbackOf($story->requireId()));
+    }
+
+    public function testAStoredStorySavedWithoutAFallbackTitleKeepsItsOwn(): void
+    {
+        [$one, $fresh] = $this->entries(2);
+        $story = $this->storyTitled('Alt', $one);
+
+        $this->saveStoredWithTitle($story, [$one, $fresh], null);
+
+        self::assertSame(['Alt', $one->requireId()], $this->fallbackOf($story->requireId()));
+    }
+
     public function testAStoryEmptiedByAWeekSaveIsPrunedUnlessFollowed(): void
     {
         [$one, $two] = $this->entries(2);
@@ -525,8 +604,8 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
 
         self::assertSame(
-            ['first_joined_at' => '2031-05-14 10:00:00', 'last_joined_at' => '2031-05-14 10:00:00'],
-            $this->joinTimes($story),
+            ['2031-05-14 10:00:00', '2031-05-14 10:00:00'],
+            $this->joinTimes($story->requireId()),
         );
     }
 
@@ -545,21 +624,30 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
 
         self::assertSame(
-            ['first_joined_at' => '2031-05-14 10:00:00', 'last_joined_at' => self::BUILT_AT],
-            $this->joinTimes($story),
+            ['2031-05-14 10:00:00', self::BUILT_AT],
+            $this->joinTimes($story->requireId()),
         );
     }
 
     /** @return iterable<string, array{string, string}> */
     public static function earlierJoinsOfARegroupedEntry(): iterable
     {
-        yield 'joined before the story last joined' => ['2031-05-14 09:00:00', '2031-05-14 10:00:00'];
-        yield 'joined after the story last joined' => ['2031-05-14 11:00:00', '2031-05-14 11:00:00'];
+        yield 'joined before the story last joined' => [
+            '2031-05-14 09:00:00',
+            '2031-05-14 09:00:00',
+            '2031-05-14 10:00:00',
+        ];
+        yield 'joined after the story last joined' => [
+            '2031-05-14 11:00:00',
+            '2031-05-14 10:00:00',
+            '2031-05-14 11:00:00',
+        ];
     }
 
     #[DataProvider('earlierJoinsOfARegroupedEntry')]
     public function testAStoredStoryWhoseOnlyJoiningMemberRegroupedMovesItsLastJoinOnlyToThatJoin(
         string $heldSince,
+        string $firstJoinedAt,
         string $lastJoinedAt,
     ): void {
         [$one, $regrouped] = $this->entries(2);
@@ -576,8 +664,8 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
 
         self::assertSame(
-            ['first_joined_at' => '2031-05-14 10:00:00', 'last_joined_at' => $lastJoinedAt],
-            $this->joinTimes($story),
+            [$firstJoinedAt, $lastJoinedAt],
+            $this->joinTimes($story->requireId()),
         );
     }
 
@@ -1187,16 +1275,63 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
     }
 
-    /** @return array<string, mixed> */
-    private function joinTimes(TrendingStory $story): array
+    private function storyTitled(string $title, Entry $entry): TrendingStory
     {
-        $row = $this->entityManager->getConnection()->fetchAssociative(
+        $story = $this->fixtures->story(TrendingWindow::Week, '2031-05-14 08:00:00', $entry);
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE trending_story SET fallback_title = ?, fallback_entry_id = ? WHERE id = ?',
+            [$title, $entry->requireId(), $story->requireId()],
+        );
+
+        return $story;
+    }
+
+    /** @param array{Entry, Entry} $heldAndFresh the entry the story holds, then one joining it */
+    private function saveStoredWithTitle(TrendingStory $story, array $heldAndFresh, ?FallbackTitleModel $title): void
+    {
+        [$held, $fresh] = $heldAndFresh;
+        $this->save(
+            new StoryAssignmentModel(
+                $this->group([$held->requireId(), $fresh->requireId()]),
+                $story->requireId(),
+                [$held->requireId()],
+                fallbackTitle: $title,
+            ),
+            $this->build(TrendingWindow::Week),
+        );
+    }
+
+    /** @return array{string, int} */
+    private function fallbackOf(int $storyId): array
+    {
+        $row = $this->entityManager->getConnection()->fetchNumeric(
+            'SELECT fallback_title, fallback_entry_id FROM trending_story WHERE id = ?',
+            [$storyId],
+        );
+        self::assertIsArray($row);
+        $title = $row[0];
+        $entryId = $row[1];
+        self::assertIsString($title);
+        self::assertIsScalar($entryId);
+
+        return [$title, (int) $entryId];
+    }
+
+    /** @return array{string, string} */
+    private function joinTimes(int $storyId): array
+    {
+        $row = $this->entityManager->getConnection()->fetchNumeric(
             'SELECT first_joined_at, last_joined_at FROM trending_story WHERE id = ?',
-            [$story->requireId()],
+            [$storyId],
         );
         self::assertIsArray($row);
 
-        return $row;
+        $first = $row[0];
+        $last = $row[1];
+        self::assertIsString($first);
+        self::assertIsString($last);
+
+        return [$first, $last];
     }
 
     /** @return list<array{int, int, string, string}> */

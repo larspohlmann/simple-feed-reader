@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\Trending;
 
+use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
 use App\Repository\TrendingEntryRepository;
+use App\Repository\UserRepository;
 use App\Service\Curation\Trending\Model\TrendingStoryModel;
 use App\Service\Curation\Trending\Pass\HeadlineWindow;
 use App\Service\Curation\Trending\Pass\SharedArticles;
@@ -24,13 +26,19 @@ final readonly class TrendingGrouping
         private StoryGrouping $storyGrouping,
         private NaiveUtcClock $clock,
         private CardLanguage $cardLanguage,
+        private UserRepository $users,
     ) {
     }
 
     public function collect(int $userId, TrendingWindow $window): TrendingRun
     {
         $since = $window->startBefore($this->clock->now());
-        $run = new TrendingRun($window, $since, new HeadlineWindow($this->filler, $this->equivalents));
+        $run = new TrendingRun(
+            $window,
+            $since,
+            new HeadlineWindow($this->filler, $this->equivalents),
+            FeedLanguage::tryFrom($this->users->find($userId)?->getLocale() ?? ''),
+        );
         $sharedArticles = new SharedArticles($this->cardLanguage);
         foreach ($this->windowEntries->windowEntries($userId, $since) as $entry) {
             $run->add($entry, $entry->links->urlHashes(), $sharedArticles->buildArticle($entry));

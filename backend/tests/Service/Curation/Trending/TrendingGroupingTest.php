@@ -7,6 +7,7 @@ namespace App\Tests\Service\Curation\Trending;
 use App\Entity\Entry;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
+use App\Enum\FeedLanguage;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Pass\TrendingRun;
@@ -32,6 +33,22 @@ final class TrendingGroupingTest extends DbTestCase
     public function testTheRunCarriesTheWindowStartItReadFrom(): void
     {
         self::assertSame('2031-05-13 12:00:00', $this->collect()->since->format('Y-m-d H:i:s'));
+    }
+
+    public function testTheRunCarriesTheReadersLanguage(): void
+    {
+        $this->fixtures->owner()->setLocale('fr');
+        $this->fixtures->flush();
+
+        self::assertSame(FeedLanguage::French, $this->collect()->readerLanguage);
+    }
+
+    public function testAnUnknownLocaleCarriesNoReaderLanguage(): void
+    {
+        $this->fixtures->owner()->setLocale('pt');
+        $this->fixtures->flush();
+
+        self::assertNull($this->collect()->readerLanguage);
     }
 
     public function testAPostSharingAStoryCardTakesTheCardsHeadlineAndSite(): void

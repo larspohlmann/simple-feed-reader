@@ -15,9 +15,14 @@ use PHPUnit\Framework\TestCase;
 
 final class HeadlineLinksTest extends TestCase
 {
-    public function testAWeightOfFourteenAtFortyPercentOfTheLighterEntryLinks(): void
+    public function testAShareOfExactlyThirtyPercentLinks(): void
     {
-        self::assertTrue((new HeadlineLinks())->admits(new HeadlineOverlapModel(1, 2, 14.0, 35.0)));
+        self::assertTrue((new HeadlineLinks())->admits(new HeadlineOverlapModel(1, 2, 15.0, 50.0)));
+    }
+
+    public function testAShareBetweenThirtyAndFortyPercentLinks(): void
+    {
+        self::assertTrue((new HeadlineLinks())->admits(new HeadlineOverlapModel(1, 2, 14.0, 40.0)));
     }
 
     public function testAWeightJustUnderFourteenDoesNotLink(): void
@@ -25,9 +30,9 @@ final class HeadlineLinksTest extends TestCase
         self::assertFalse((new HeadlineLinks())->admits(new HeadlineOverlapModel(1, 2, 13.99, 20.0)));
     }
 
-    public function testAShareJustUnderFortyPercentDoesNotLink(): void
+    public function testAShareJustUnderThirtyPercentDoesNotLink(): void
     {
-        self::assertFalse((new HeadlineLinks())->admits(new HeadlineOverlapModel(1, 2, 14.0, 35.01)));
+        self::assertFalse((new HeadlineLinks())->admits(new HeadlineOverlapModel(1, 2, 15.0, 50.01)));
     }
 
     public function testThreeSharedRareHeadlineStemsLinkTwoFeeds(): void
@@ -57,7 +62,7 @@ final class HeadlineLinksTest extends TestCase
             TrendingRuns::entry(
                 1,
                 10,
-                'Vulkan Ausbruch Island Reykjavik Flughafen Asche Lava Notstand',
+                'Vulkan Ausbruch Island Reykjavik Flughafen Asche Lava Notstand Evakuierung Flugverbot',
                 '2031-05-14 08:00:00',
             ),
             [],
@@ -67,7 +72,7 @@ final class HeadlineLinksTest extends TestCase
             TrendingRuns::entry(
                 2,
                 20,
-                'Vulkan Ausbruch Island Reise Hotel Strand Sonne Meer Urlaub',
+                'Vulkan Ausbruch Island Reise Hotel Strand Sonne Meer Urlaub Wetter Wandern',
                 '2031-05-14 09:00:00',
             ),
             [],
@@ -137,7 +142,7 @@ final class HeadlineLinksTest extends TestCase
             TrendingRuns::entry(
                 1,
                 10,
-                'Vulkan Ausbruch Island Reykjavik Flughafen Asche Lava Notstand',
+                'Vulkan Ausbruch Island Reykjavik Flughafen Asche Lava Notstand Evakuierung Flugverbot',
                 '2031-05-14 08:00:00',
             ),
             [],
@@ -147,15 +152,25 @@ final class HeadlineLinksTest extends TestCase
             TrendingRuns::entry(
                 2,
                 20,
-                'Vulkan Ausbruch Island Reise Hotel Strand Sonne Meer Urlaub',
+                'Vulkan Ausbruch Island Reise Hotel Strand Sonne Meer Urlaub Wetter Wandern',
                 '2031-05-14 09:00:00',
+            ),
+            [],
+            null,
+        );
+        $run->add(
+            TrendingRuns::entry(
+                3,
+                10,
+                'Reykjavik Flughafen Asche Lava Notstand Evakuierung',
+                '2031-05-14 09:30:00',
             ),
             [],
             null,
         );
 
         self::assertSame(
-            ['share of the lighter entry 0.36 < 0.4'],
+            ['share of the lighter entry 0.298 < 0.3'],
             self::rulesOf((new HeadlineLinks())->nearMisses($run)),
         );
     }

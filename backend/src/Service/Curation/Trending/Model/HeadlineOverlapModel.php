@@ -18,4 +18,9 @@ final readonly class HeadlineOverlapModel
     {
         return $this->sharedWeight / $this->lighterTotal;
     }
+
+    public function formatLighterShare(): string
+    {
+        return \sprintf('%.3f', floor($this->computeLighterShare() * 1000) / 1000);
+    }
 }

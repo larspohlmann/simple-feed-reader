@@ -106,6 +106,7 @@ final class TrendingWiring
             new StoryGrouping(),
             new NaiveUtcClock($clock),
             self::cardLanguage(),
+            $entityManager->getRepository(User::class),
         );
     }
 
