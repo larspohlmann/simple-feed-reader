@@ -113,8 +113,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
     private function deletePost(SocialAccount $account, string $address): PostDeletion
     {
         $page = LemmyPostUrl::parse($address) ?? throw new SocialPostRefusedException(self::UNREADABLE_DELETION);
-        $post = new LemmyPostModel('https://' . $page->host, $page->postId);
-        $homePostId = $this->posts->resolveHomePostId($account, $post);
+        $homePostId = $this->posts->resolveHomePostId($account, LemmyPostModel::fromPage($page));
         $this->lemmy->delete($account, '/api/v3/post/delete', ['post_id' => $homePostId, 'deleted' => true]);
 
         return PostDeletion::Deleted;

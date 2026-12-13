@@ -28,7 +28,7 @@ final readonly class LemmyPostResolver implements PostResolverInterface
         $page = LemmyPostUrl::parse($address);
         $target = null === $page
             ? $this->posts->commentOn($account, $address)
-            : $this->posts->postOn($account, new LemmyPostModel('https://' . $page->host, $page->postId));
+            : $this->posts->postOn($account, LemmyPostModel::fromPage($page));
 
         return SocialPostModel::onLemmy(
             $account,
