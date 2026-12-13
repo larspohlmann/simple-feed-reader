@@ -15,9 +15,17 @@ final readonly class DueTrendingBuildModel
     ) {
     }
 
-    /** Never-built pairs come before any built one. */
-    public function lastBuiltTimestamp(): int
+    public function lastUpdatedTimestamp(): int
     {
-        return $this->lastBuilds->findBuiltAt($this->window)?->getTimestamp() ?? PHP_INT_MIN;
+        return $this->lastBuilds->findUpdatedAt($this->window)?->getTimestamp() ?? PHP_INT_MIN;
+    }
+
+    /** Never built, or unbuilt for twice its interval: it runs ahead of the ticks, which could starve it otherwise. */
+    public function isOverdueAt(\DateTimeImmutable $now): bool
+    {
+        $builtAt = $this->lastBuilds->findBuiltAt($this->window);
+
+        return $builtAt === null
+            || $now->getTimestamp() - $builtAt->getTimestamp() >= 2 * $this->window->rebuildIntervalSeconds();
     }
 }

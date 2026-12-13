@@ -6,12 +6,11 @@ namespace App\Service\Curation\Trending\Pass;
 
 use App\Enum\FeedLanguage;
 use App\Service\Curation\Trending\HeadlineFiller;
+use App\Service\Curation\Trending\Model\EntryAnalysisModel;
 use App\Service\Curation\Trending\Model\EntryStemIdsModel;
 use App\Service\Curation\Trending\Model\LanguageCoverageModel;
-use App\Service\Curation\Trending\Model\SharedArticleModel;
 use App\Service\Curation\Trending\Model\WindowEntryModel;
 use App\Service\Curation\Trending\Support\PartWeightCaps;
-use App\Service\Foundation\Stemming\WordEquivalents;
 
 /** Lookups cache per feed and entry: add every entry before asking for a weight. */
 final class HeadlineWindow
@@ -63,24 +62,23 @@ final class HeadlineWindow
 
     private readonly CompoundParts $compoundParts;
 
-    public function __construct(
-        private readonly HeadlineFiller $filler,
-        private readonly WordEquivalents $equivalents,
-    ) {
+    public function __construct(private readonly HeadlineFiller $filler)
+    {
         $this->compoundParts = new CompoundParts();
     }
 
     /** Entries must arrive in ascending id order: the postings stay sorted. */
-    public function add(WindowEntryModel $entry, string $body, ?SharedArticleModel $article): void
+    public function add(WindowEntryModel $entry, EntryAnalysisModel $analysis): void
     {
+        [$entryTitle, $articleTitle, $entryBody, $articleBody] = $analysis->texts;
         $stems = EntryStemIdsModel::fromHeadlinesAndBodies(
             [
-                $this->indexStemIds($entry->title, $entry->language),
-                $this->indexStemIds($article->title ?? '', $article?->language),
+                $this->indexStemIds($entryTitle, $entry->language),
+                $this->indexStemIds($articleTitle, $analysis->articleLanguage),
             ],
             [
-                $this->indexStemIds($body, $entry->language),
-                $this->indexStemIds($article->body ?? '', $article?->language),
+                $this->indexStemIds($entryBody, $entry->language),
+                $this->indexStemIds($articleBody, $analysis->articleLanguage),
             ],
         );
         $this->headlineStems[$entry->id] = $stems->headlineIds;
@@ -196,14 +194,20 @@ final class HeadlineWindow
         $this->entriesByLanguage[$language] = ($this->entriesByLanguage[$language] ?? 0) + 1;
     }
 
-    /** @return array<int, bool> stem id => whether a word of the text holds it, rather than only a compound's part */
-    private function indexStemIds(string $text, ?FeedLanguage $language): array
+    /**
+     * The first stems seen for a word in a language decide its stem ids, whichever analysis later repeats it.
+     *
+     * @param list<array{string, list<string>}> $words each canonical word, with its stem, then its parts' stems
+     *
+     * @return array<int, bool> stem id => whether a word of the text holds it, rather than only a compound's part
+     */
+    private function indexStemIds(array $words, ?FeedLanguage $language): array
     {
         $ids = [];
-        foreach ($this->equivalents->canonicalizeWords($text) as [$word, $bare]) {
+        foreach ($words as [$word, $stems]) {
             $key = $language?->value . ' ' . $word;
             if (!\array_key_exists($key, $this->stemIdByWord)) {
-                $this->assignStemIds($key, $this->equivalents->stemWordAndParts($word, $bare, $language), $language);
+                $this->assignStemIds($key, $stems, $language);
             }
             $stemId = $this->stemIdByWord[$key];
             if (null !== $stemId) {

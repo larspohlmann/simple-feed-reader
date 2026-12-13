@@ -21,6 +21,7 @@ use App\Repository\YourStreamSourceRepository;
 use App\Service\Curation\Trending\Model\StoryTitleCutoffsModel;
 use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Curation\Trending\StoryTitleTask;
+use App\Service\Curation\Trending\TrendingDayTick;
 use App\Service\Curation\YourStream\InterestArticles;
 use App\Service\Curation\YourStream\YourStreamBackground;
 use App\Service\Curation\YourStream\YourStreamSweep;
@@ -30,6 +31,8 @@ use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
 use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
@@ -48,6 +51,20 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
     public function testTrendingWeekBuild(): void
     {
         $this->assertTrendingBuild(TrendingWindow::Week);
+    }
+
+    public function testTrendingDayTick(): void
+    {
+        $tick = $this->service(TrendingDayTick::class);
+        $userId = $this->mainUser()->requireId();
+        $this->seedDayTick($userId);
+
+        $this->assertScenario(
+            ScenarioKind::Background,
+            static fn () => self::assertGreaterThanOrEqual(3, $tick->tick($userId)->arrivedCount),
+            new PlanPin('TrendingEntryRepository::chunkAfter', 'trending_entry_analysis', 'PRIMARY'),
+            new PlanPin('TrendingStoryPlacementRepository::unplaceOutside', 'entry', 'PRIMARY'),
+        );
     }
 
     public function testStoryTitlesDue(): void
@@ -177,6 +194,28 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
                 'trending_story_entry',
                 self::STORY_MEMBER_BY_ENTRY,
             ),
+        );
+    }
+
+    /** A day build fills the analysis store; then it is ten minutes old, and three entries arrived since. */
+    private function seedDayTick(int $userId): void
+    {
+        $this->service(TrendingSnapshotBuilder::class)->build($userId, TrendingWindow::Day);
+        $connection = $this->entityManager->getConnection();
+        $now = $this->now();
+        $builtAt = $now->modify('-10 minutes')->format('Y-m-d H:i:s');
+        $connection->executeStatement(
+            'UPDATE trending_snapshot SET built_at = ? WHERE user_id = ? AND time_window = ?',
+            [$builtAt, $userId, TrendingWindow::Day->value],
+        );
+        $connection->executeStatement('UPDATE trending_entry_analysis SET analysed_at = ?', [$builtAt]);
+        $connection->executeStatement(
+            'UPDATE entry SET created_at = ? WHERE id IN (?)',
+            [
+                $now->modify('-5 minutes')->format('Y-m-d H:i:s'),
+                $this->seededIds()->findNewestRootEntryIds($userId, TrendingWindow::Day->startBefore($now), 3),
+            ],
+            [ParameterType::STRING, ArrayParameterType::INTEGER],
         );
     }
 

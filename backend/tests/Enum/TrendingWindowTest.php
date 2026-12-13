@@ -11,18 +11,18 @@ use PHPUnit\Framework\TestCase;
 
 final class TrendingWindowTest extends TestCase
 {
-    public function testTheDayWindowSpansADayRebuildsEveryTenMinutesAndLinksWithinThirtySixHours(): void
+    public function testTheDayWindowSpansADayRebuildsHourlyAndLinksWithinThirtySixHours(): void
     {
         self::assertSame('2031-05-13 12:00:00', self::startBefore(TrendingWindow::Day, '2031-05-14 12:00:00'));
-        self::assertSame(600, TrendingWindow::Day->rebuildIntervalSeconds());
+        self::assertSame(3_600, TrendingWindow::Day->rebuildIntervalSeconds());
         self::assertSame(129_600, TrendingWindow::Day->maxLinkGapSeconds());
         self::assertSame(3, TrendingWindow::Day->minSubscribedFeeds());
     }
 
-    public function testTheWeekWindowSpansSevenDaysRebuildsHourlyAndLinksWithinFortyEightHours(): void
+    public function testTheWeekWindowSpansSevenDaysRebuildsEveryThreeHoursAndLinksWithinFortyEightHours(): void
     {
         self::assertSame('2031-05-07 12:00:00', self::startBefore(TrendingWindow::Week, '2031-05-14 12:00:00'));
-        self::assertSame(3_600, TrendingWindow::Week->rebuildIntervalSeconds());
+        self::assertSame(10_800, TrendingWindow::Week->rebuildIntervalSeconds());
         self::assertSame(172_800, TrendingWindow::Week->maxLinkGapSeconds());
         self::assertSame(5, TrendingWindow::Week->minSubscribedFeeds());
     }

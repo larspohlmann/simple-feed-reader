@@ -8,6 +8,7 @@ use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\TrendingStoryModel;
 use App\Service\Curation\Trending\StoryLinkSource\HeadlineLinks;
 use App\Service\Curation\Trending\TrendingExplainer;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
@@ -53,8 +54,9 @@ final class TrendingExplainerTest extends DbTestCase
     private function explainer(): TrendingExplainer
     {
         return new TrendingExplainer(
-            TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC')),
+            TrendingWiring::grouping($this->entityManager),
             new HeadlineLinks(),
+            new NaiveUtcClock(new MockClock('2031-05-14 12:00:00', 'UTC')),
         );
     }
 }

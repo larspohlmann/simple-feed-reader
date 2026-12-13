@@ -13,10 +13,18 @@ final readonly class SharedUrlLinks implements StoryLinkSourceInterface
 {
     public function links(TrendingRun $run): array
     {
+        return $this->linksTouching($run, $run->entryIds());
+    }
+
+    public function linksTouching(TrendingRun $run, array $entryIds): array
+    {
+        $touched = array_flip($entryIds);
         $links = [];
-        foreach ($run->collectEntriesSharingAKey() as $entryIds) {
-            foreach (self::buildLinks($run, $entryIds) as $link) {
-                $links[$link->pairKey()] = $link;
+        foreach ($run->collectEntriesSharingAKey() as $sharingEntryIds) {
+            foreach (self::buildLinks($run, $sharingEntryIds) as $link) {
+                if (isset($touched[$link->firstEntryId]) || isset($touched[$link->secondEntryId])) {
+                    $links[$link->pairKey()] = $link;
+                }
             }
         }
 

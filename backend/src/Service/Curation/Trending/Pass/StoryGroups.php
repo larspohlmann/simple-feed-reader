@@ -12,7 +12,7 @@ use App\Service\Curation\Trending\Model\StoryLinkModel;
  */
 final class StoryGroups
 {
-    private const int SAMPLE_SIZE = 8;
+    public const int SAMPLE_SIZE = 8;
 
     /** @var array<int, int> entry id => group id */
     private array $groupOf = [];
@@ -45,7 +45,17 @@ final class StoryGroups
 
             return;
         }
-        $this->open($link->firstEntryId, $link->secondEntryId);
+        $this->seed([$link->firstEntryId, $link->secondEntryId]);
+    }
+
+    /** @param non-empty-list<int> $entryIds */
+    public function seed(array $entryIds): void
+    {
+        $groupId = $this->nextGroupId++;
+        $this->members[$groupId] = $entryIds;
+        foreach ($entryIds as $entryId) {
+            $this->groupOf[$entryId] = $groupId;
+        }
     }
 
     /** @return list<non-empty-list<int>> members ascending, groups by their lowest member */
@@ -59,14 +69,6 @@ final class StoryGroups
         usort($groups, static fn (array $left, array $right): int => $left[0] <=> $right[0]);
 
         return $groups;
-    }
-
-    private function open(int $oneEntryId, int $otherEntryId): void
-    {
-        $groupId = $this->nextGroupId++;
-        $this->members[$groupId] = [$oneEntryId, $otherEntryId];
-        $this->groupOf[$oneEntryId] = $groupId;
-        $this->groupOf[$otherEntryId] = $groupId;
     }
 
     private function joinIfBroad(int $entryId, int $groupId): void
@@ -100,14 +102,7 @@ final class StoryGroups
     /** @return list<int> */
     private function pickSample(int $groupId): array
     {
-        $members = $this->members[$groupId];
-        usort(
-            $members,
-            fn (int $left, int $right): int => [$this->run->readEffectiveTime($right), $right]
-                <=> [$this->run->readEffectiveTime($left), $left],
-        );
-
-        return \array_slice($members, 0, self::SAMPLE_SIZE);
+        return $this->run->timeline->pickNewest($this->members[$groupId], self::SAMPLE_SIZE);
     }
 
     private static function half(int $count): int

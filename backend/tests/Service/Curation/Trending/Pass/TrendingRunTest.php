@@ -8,6 +8,7 @@ use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\EntryLinksModel;
 use App\Service\Curation\Trending\Model\WindowEntryModel;
+use App\Service\Curation\Trending\Model\WindowRowModel;
 use App\Tests\Support\TrendingRuns;
 use PHPUnit\Framework\TestCase;
 
@@ -53,34 +54,28 @@ final class TrendingRunTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         $moment = new \DateTimeImmutable('2031-05-14 09:00:00', new \DateTimeZone('UTC'));
-        $run->add(
-            new WindowEntryModel(
-                1,
-                10,
-                FeedLanguage::German,
-                'Hafenstreik in Hamburg',
-                false,
-                null,
-                $moment,
-                new EntryLinksModel('article-hash', 'https://outlet.example/hafenstreik', null),
-            ),
-            ['article-hash'],
+        $entry = new WindowEntryModel(
+            1,
+            10,
+            FeedLanguage::German,
+            'Hafenstreik in Hamburg',
+            false,
             null,
+            $moment,
+            new EntryLinksModel('article-hash', 'https://outlet.example/hafenstreik', null),
         );
-        $run->add(
-            new WindowEntryModel(
-                2,
-                20,
-                null,
-                'Hafenstreik',
-                false,
-                null,
-                $moment,
-                new EntryLinksModel('post-hash', null, null),
-            ),
-            ['post-hash'],
+        TrendingRuns::addEntry($run, $entry, 'article-hash');
+        $entry = new WindowEntryModel(
+            2,
+            20,
             null,
+            'Hafenstreik',
+            false,
+            null,
+            $moment,
+            new EntryLinksModel('post-hash', null, null),
         );
+        TrendingRuns::addEntry($run, $entry, 'post-hash');
 
         $article = $run->readMember(1);
         $post = $run->readMember(2);
@@ -97,21 +92,18 @@ final class TrendingRunTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         foreach ([[1, 10, 7], [2, 20, 7], [3, 30, null]] as [$entryId, $feedId, $canonicalItemId]) {
-            $run->add(
-                new WindowEntryModel(
-                    $entryId,
-                    $feedId,
-                    null,
-                    'Hafenstreik',
-                    false,
-                    null,
-                    self::later(),
-                    new EntryLinksModel(null, null, null),
-                    $canonicalItemId,
-                ),
-                [],
+            $entry = new WindowEntryModel(
+                $entryId,
+                $feedId,
                 null,
+                'Hafenstreik',
+                false,
+                null,
+                self::later(),
+                new EntryLinksModel(null, null, null),
+                $canonicalItemId,
             );
+            TrendingRuns::addEntry($run, $entry);
         }
 
         self::assertSame([[1, 2]], $run->collectEntriesSharingAKey());
@@ -121,34 +113,59 @@ final class TrendingRunTest extends TestCase
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
         foreach ([[1, 10, 7], [2, 20, 8]] as [$entryId, $feedId, $canonicalItemId]) {
-            $run->add(
-                new WindowEntryModel(
-                    $entryId,
-                    $feedId,
-                    null,
-                    'Before Rainbow Six',
-                    false,
-                    null,
-                    self::later(),
-                    new EntryLinksModel(null, null, null),
-                    $canonicalItemId,
-                    'cross-post-hash',
-                ),
-                [],
+            $entry = new WindowEntryModel(
+                $entryId,
+                $feedId,
                 null,
+                'Before Rainbow Six',
+                false,
+                null,
+                self::later(),
+                new EntryLinksModel(null, null, null),
+                $canonicalItemId,
+                'cross-post-hash',
             );
+            TrendingRuns::addEntry($run, $entry);
         }
 
         self::assertContains([1, 2], $run->collectEntriesSharingAKey());
     }
 
+    public function testAnEntryAddedWithoutACreationTimeArrivesWhenItWasAnalysed(): void
+    {
+        $run = TrendingRuns::buildHeadlineRun(TrendingWindow::Day, ['One'], '2031-05-14 09:00:00');
+
+        self::assertSame([1], $run->timeline->collectArrivedAfter(self::analysedAt()->modify('-1 second')));
+        self::assertSame([], $run->timeline->collectArrivedAfter(self::analysedAt()));
+    }
+
+    public function testAnEntryCreatedAfterItsAnalysisArrivesWhenItWasCreated(): void
+    {
+        $run = TrendingRuns::of(TrendingWindow::Day);
+        $created = self::analysedAt()->modify('+1 minute');
+        foreach ([[2, $created], [1, self::analysedAt()->modify('-1 minute')]] as [$entryId, $createdAt]) {
+            $entry = TrendingRuns::entry($entryId, $entryId, 'Hafenstreik', '2031-05-14 09:00:00');
+            $run->addRow(new WindowRowModel($entry, $createdAt, null), TrendingRuns::analyse($entry));
+        }
+
+        self::assertSame([2], $run->timeline->collectArrivedAfter(self::analysedAt()));
+        self::assertSame([], $run->timeline->collectArrivedAfter($created));
+        self::assertSame([1, 2], $run->timeline->collectArrivedAfter(self::analysedAt()->modify('-1 second')));
+    }
+
     private function weightSharedWith(WindowEntryModel $later): float
     {
         $run = TrendingRuns::of(TrendingWindow::Day);
-        $run->add(TrendingRuns::entry(1, 10, 'Storm Hamburg harbour', '2031-05-14 09:00:00'), [], null);
-        $run->add($later, [], null);
+        $entry = TrendingRuns::entry(1, 10, 'Storm Hamburg harbour', '2031-05-14 09:00:00');
+        TrendingRuns::addEntry($run, $entry);
+        TrendingRuns::addEntry($run, $later);
 
         return $run->headlines->sharedWeightsWithEarlier($later->id)[1];
+    }
+
+    private static function analysedAt(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable(TrendingRuns::ANALYSED_AT, new \DateTimeZone('UTC'));
     }
 
     private static function later(): \DateTimeImmutable

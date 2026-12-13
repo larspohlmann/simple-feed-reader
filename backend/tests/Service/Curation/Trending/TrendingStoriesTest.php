@@ -24,6 +24,7 @@ use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
 use App\Service\Curation\Trending\Model\StoryArticleModel;
 use App\Service\Curation\Trending\Model\TrendingStoryCardModel;
+use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Library\EntryList\EntryListRowEnricher;
@@ -557,6 +558,19 @@ final class TrendingStoriesTest extends DbTestCase
         self::assertSame(TrendingWindow::Day, $day->window);
         self::assertSame('2031-05-14T12:00:00+00:00', $day->builtAt?->format(\DateTimeInterface::ATOM));
         self::assertNull($week->builtAt);
+    }
+
+    public function testThePageReportsTheTickAsItsBuildTime(): void
+    {
+        $this->recordTheDaysBuild();
+        TrendingWiring::snapshots($this->entityManager)->recordTick(TrendingTickReportModel::nothingArrived(
+            $this->reader->requireId(),
+            new \DateTimeImmutable('2031-05-14 12:25:00', new \DateTimeZone('UTC')),
+        ));
+
+        $day = $this->stories()->forReader($this->reader->requireId(), TrendingWindow::Day);
+
+        self::assertSame('2031-05-14T12:25:00+00:00', $day->builtAt?->format(\DateTimeInterface::ATOM));
     }
 
     public function testAStoryTheReaderHidStaysOutEvenOnceItGrows(): void

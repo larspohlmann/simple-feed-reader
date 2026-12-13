@@ -128,8 +128,11 @@ each active run one step; Trending last) and returns one report per step:
       "digests": { ... }, "imageVerification": { ... }, "linkCards": { ... },
       "transcripts": { ... }, "profileImages": { ... }, "hiddenProfiles": { ... },
       "savedSearchMemberships": { ... }, "privateFeedSync": { ... }, "notificationPoll": { ... },
-      "trending": { "windowsRebuilt": w, "storiesBuilt": s },
+      "trending": { "windowsRebuilt": w, "storiesBuilt": s, "daysTicked": t },
       "logShipping": { "shipped": a, "failed": b } }
+
+In `trending`, `windowsRebuilt` counts full window builds and `daysTicked` the
+readers whose day list a tick extended with new entries (#2906).
 
 It always answers `200` when the tick ran; read each step's own status in the
 body. The granular `/maintenance/refresh` and `/maintenance/recommendations/sweep`

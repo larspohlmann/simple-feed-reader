@@ -10,6 +10,7 @@ use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
+use App\Service\Curation\Trending\Model\StoryBuildModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\TrendingStoryModel;
 use App\Service\Curation\Trending\Pass\TrendingRun;
@@ -200,8 +201,12 @@ final class FallbackTitlesTest extends DbTestCase
      */
     private function fallbackTitlesOfTheStory(array $tickered, array $stored = []): array
     {
-        $grouping = TrendingWiring::grouping($this->entityManager, $this->clock);
-        $run = $grouping->collect($this->fixtures->owner()->requireId(), TrendingWindow::Week);
+        $grouping = TrendingWiring::grouping($this->entityManager);
+        $run = $grouping->collect(StoryBuildModel::fromBuiltAt(
+            $this->fixtures->owner()->requireId(),
+            TrendingWindow::Week,
+            $this->clock->now(),
+        ));
         $stories = $grouping->stories($run);
         self::assertCount(1, $stories);
         foreach ($tickered as $entry) {

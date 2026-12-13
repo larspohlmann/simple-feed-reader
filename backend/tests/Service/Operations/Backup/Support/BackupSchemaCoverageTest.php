@@ -58,6 +58,7 @@ use App\Entity\SubscriptionTag;
 use App\Entity\SummaryRun;
 use App\Entity\SummarySettings;
 use App\Entity\Tag;
+use App\Entity\TrendingEntryAnalysis;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\TrendingStoryEntry;
@@ -181,6 +182,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'entries on the next rebuild.',
         TrendingStoryPlacement::class => 'The story a Trending window shows an entry in (#2272); regrouped from the '
             . 'entries on the next rebuild.',
+        TrendingEntryAnalysis::class => 'An entry\'s headline analysis, shared by every reader\'s Trending build '
+            . '(#2906); analysed again from the restored entry on the next build.',
         SharedLink::class => 'A linked article, stored once for every post that shares it (#2239); a card\'s line '
             . 'carries its preview, and a restore finds or creates the row from it.',
         SharedLinkResolution::class => 'Where a short link lands (#2236); a restore re-queues every short link it '

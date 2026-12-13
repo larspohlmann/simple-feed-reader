@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Entity\TrendingEntryAnalysis;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\TrendingStoryFollow;
+use App\Entity\TrendingStoryPlacement;
 use App\Entity\User;
 use App\Repository\TrendingEntryRepository;
 use App\Repository\TrendingSnapshotRepository;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryHistoryRepository;
+use App\Repository\TrendingStoryPlacementRepository;
 use App\Service\Curation\Trending\CardLanguage;
 use App\Service\Curation\Trending\FallbackChoice;
 use App\Service\Curation\Trending\FallbackTitles;
@@ -27,6 +30,9 @@ use App\Service\Curation\Trending\StoryLinkSource\HeadlineLinks;
 use App\Service\Curation\Trending\StoryLinkSource\SharedUrlLinks;
 use App\Service\Curation\Trending\StoryMatching;
 use App\Service\Curation\Trending\StorySagas;
+use App\Service\Curation\Trending\StoryTickGrouping;
+use App\Service\Curation\Trending\TrendingBuildLock;
+use App\Service\Curation\Trending\TrendingDayTick;
 use App\Service\Curation\Trending\TrendingGrouping;
 use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -37,6 +43,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Lock\LockFactory;
@@ -49,35 +56,65 @@ final class TrendingWiring
         EntityManagerInterface $entityManager,
         ManagerRegistry $registry,
         ClockInterface $clock,
-        LockFactory $locks = new LockFactory(new InMemoryStore()),
+        LockFactory $lockFactory = new LockFactory(new InMemoryStore()),
+        LoggerInterface $logger = new NullLogger(),
     ): TrendingRebuild {
-        $naiveClock = new NaiveUtcClock($clock);
-        $snapshots = self::snapshots($entityManager);
-        $builder = new TrendingSnapshotBuilder(
-            self::grouping($entityManager, $clock),
+        return new TrendingRebuild(
+            self::snapshotBuilder($entityManager, $clock, $lockFactory),
+            self::dayTick($entityManager, $clock, $lockFactory),
+            self::snapshots($entityManager),
+            new TrendingEntryRepository($entityManager),
+            $entityManager->getRepository(User::class),
+            new NaiveUtcClock($clock),
+            $logger,
+            new ManagerReopener($registry),
+        );
+    }
+
+    public static function snapshotBuilder(
+        EntityManagerInterface $entityManager,
+        ClockInterface $clock,
+        LockFactory $lockFactory = new LockFactory(new InMemoryStore()),
+    ): TrendingSnapshotBuilder {
+        return new TrendingSnapshotBuilder(
+            self::grouping($entityManager),
             new TrendingEntryRepository($entityManager),
             self::policies($entityManager),
             self::history($entityManager),
-            $snapshots,
+            self::placements($entityManager),
+            self::snapshots($entityManager),
             $entityManager,
-            $naiveClock,
-            $locks,
+            new NaiveUtcClock($clock),
+            new TrendingBuildLock($lockFactory),
         );
+    }
 
-        return new TrendingRebuild(
-            $builder,
-            $snapshots,
-            new TrendingEntryRepository($entityManager),
-            $entityManager->getRepository(User::class),
-            $naiveClock,
-            new NullLogger(),
-            new ManagerReopener($registry),
+    public static function dayTick(
+        EntityManagerInterface $entityManager,
+        ClockInterface $clock,
+        LockFactory $lockFactory = new LockFactory(new InMemoryStore()),
+    ): TrendingDayTick {
+        return new TrendingDayTick(
+            self::grouping($entityManager),
+            new StoryTickGrouping(self::storyLinks()),
+            self::fallbackTitles($entityManager),
+            self::history($entityManager),
+            self::placements($entityManager),
+            self::snapshots($entityManager),
+            $entityManager,
+            new NaiveUtcClock($clock),
+            new TrendingBuildLock($lockFactory),
         );
     }
 
     public static function history(EntityManagerInterface $entityManager): TrendingStoryHistoryRepository
     {
         return new TrendingStoryHistoryRepository($entityManager);
+    }
+
+    public static function placements(EntityManagerInterface $entityManager): TrendingStoryPlacementRepository
+    {
+        return $entityManager->getRepository(TrendingStoryPlacement::class);
     }
 
     public static function policies(EntityManagerInterface $entityManager): ContainerInterface
@@ -105,17 +142,20 @@ final class TrendingWiring
         );
     }
 
-    public static function grouping(EntityManagerInterface $entityManager, ClockInterface $clock): TrendingGrouping
-    {
+    public static function grouping(
+        EntityManagerInterface $entityManager,
+        LoggerInterface $logger = new NullLogger(),
+    ): TrendingGrouping {
         return new TrendingGrouping(
             new TrendingEntryRepository($entityManager),
             self::filler(),
             StemmingWiring::equivalents(),
             self::storyLinks(),
             new StoryGrouping(),
-            new NaiveUtcClock($clock),
             self::cardLanguage(),
             $entityManager->getRepository(User::class),
+            $entityManager->getRepository(TrendingEntryAnalysis::class),
+            $logger,
         );
     }
 

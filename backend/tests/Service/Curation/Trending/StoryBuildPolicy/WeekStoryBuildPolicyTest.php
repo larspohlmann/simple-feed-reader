@@ -16,10 +16,8 @@ use App\Service\Curation\Trending\StoryBuildPolicy\WeekStoryBuildPolicy;
 use App\Service\Curation\Trending\StoryMatching;
 use App\Service\Curation\Trending\StorySagas;
 use App\Tests\DbTestCase;
-use App\Tests\Support\StemmingWiring;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
-use Symfony\Component\Clock\MockClock;
 
 final class WeekStoryBuildPolicyTest extends DbTestCase
 {
@@ -62,8 +60,12 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
             '2031-05-14 06:00:00' => 'Hafenstreik in Hamburg: Terminals lahm',
             '2031-05-14 07:00:00' => 'Streik legt Hamburg lahm',
         ]));
-        $grouping = TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
-        $run = $grouping->collect($fixtures->owner()->requireId(), TrendingWindow::Week);
+        $grouping = TrendingWiring::grouping($this->entityManager);
+        $run = $grouping->collect(StoryBuildModel::fromBuiltAt(
+            $fixtures->owner()->requireId(),
+            TrendingWindow::Week,
+            new \DateTimeImmutable('2031-05-14 12:00:00', new \DateTimeZone('UTC')),
+        ));
         $policy = $this->policy();
 
         $match = $policy->match($run, $grouping->stories($run), [new StoredStoryModel(7, $ids, $ids[0], true)]);
@@ -84,8 +86,12 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
             '2031-05-13 08:10:00' => 'Kalbo Paskel Gimbor Lumpo',
             '2031-05-13 08:20:00' => 'Kalbo Paskel Gimbor Lumpo',
         ]);
-        $grouping = TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
-        $run = $grouping->collect($fixtures->owner()->requireId(), TrendingWindow::Week);
+        $grouping = TrendingWiring::grouping($this->entityManager);
+        $run = $grouping->collect(StoryBuildModel::fromBuiltAt(
+            $fixtures->owner()->requireId(),
+            TrendingWindow::Week,
+            new \DateTimeImmutable('2031-05-14 12:00:00', new \DateTimeZone('UTC')),
+        ));
         $events = $grouping->stories($run);
         self::assertCount(2, $events);
 
@@ -110,7 +116,7 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
         return new TrendingRun(
             TrendingWindow::Week,
             new \DateTimeImmutable('2031-05-13 12:00:00', new \DateTimeZone('UTC')),
-            new HeadlineWindow(TrendingWiring::filler(), StemmingWiring::equivalents()),
+            new HeadlineWindow(TrendingWiring::filler()),
         );
     }
 }

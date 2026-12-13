@@ -15,10 +15,8 @@ use App\Service\Curation\Trending\Pass\TrendingRun;
 use App\Service\Curation\Trending\StoryBuildPolicy\DayStoryBuildPolicy;
 use App\Service\Curation\Trending\StoryMatching;
 use App\Tests\DbTestCase;
-use App\Tests\Support\StemmingWiring;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
-use Symfony\Component\Clock\MockClock;
 
 final class DayStoryBuildPolicyTest extends DbTestCase
 {
@@ -65,8 +63,12 @@ final class DayStoryBuildPolicyTest extends DbTestCase
             '2031-05-14 06:00:00' => 'Hafenstreik in Hamburg: Terminals lahm',
             '2031-05-14 07:00:00' => 'Streik legt Hamburg lahm',
         ]));
-        $grouping = TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
-        $run = $grouping->collect($fixtures->owner()->requireId(), TrendingWindow::Day);
+        $grouping = TrendingWiring::grouping($this->entityManager);
+        $run = $grouping->collect(StoryBuildModel::fromBuiltAt(
+            $fixtures->owner()->requireId(),
+            TrendingWindow::Day,
+            new \DateTimeImmutable('2031-05-14 12:00:00', new \DateTimeZone('UTC')),
+        ));
         $policy = new DayStoryBuildPolicy(new StoryMatching(), TrendingWiring::fallbackTitles($this->entityManager));
 
         $match = $policy->match($run, $grouping->stories($run), [new StoredStoryModel(7, $ids, $ids[0], true)]);
@@ -81,7 +83,7 @@ final class DayStoryBuildPolicyTest extends DbTestCase
         return new TrendingRun(
             TrendingWindow::Day,
             new \DateTimeImmutable('2031-05-13 12:00:00', new \DateTimeZone('UTC')),
-            new HeadlineWindow(TrendingWiring::filler(), StemmingWiring::equivalents()),
+            new HeadlineWindow(TrendingWiring::filler()),
         );
     }
 }

@@ -30,6 +30,7 @@ use App\Service\Curation\Trending\Model\TrendingStoryModel;
 use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Curation\Trending\Support\CentroidScores;
+use App\Service\Curation\Trending\TrendingBuildLock;
 use App\Service\Curation\Trending\TrendingStoryFollowing;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\DbTestCase;
@@ -89,14 +90,15 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             }
         };
         $builder = new TrendingSnapshotBuilder(
-            TrendingWiring::grouping($this->entityManager, $collectingTakesAMinute),
+            TrendingWiring::grouping($this->entityManager),
             new TrendingEntryRepository($this->entityManager),
             TrendingWiring::policies($this->entityManager),
             new TrendingStoryHistoryRepository($this->entityManager),
+            TrendingWiring::placements($this->entityManager),
             TrendingWiring::snapshots($this->entityManager),
             $this->entityManager,
-            new NaiveUtcClock($this->clock),
-            $this->locks,
+            new NaiveUtcClock($collectingTakesAMinute),
+            new TrendingBuildLock($this->locks),
         );
 
         $report = $builder->build($this->ownerId(), TrendingWindow::Day);
@@ -107,7 +109,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     public function testABuildWhileAnotherHoldsTheLockWritesNothing(): void
     {
         $this->weekSizedHafenstreik();
-        $running = $this->locks->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->ownerId());
+        $running = $this->locks->createLock(TrendingBuildLock::buildName($this->ownerId()));
         $running->acquire();
 
         try {
@@ -126,14 +128,15 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     public function testAWindowWithoutABuildPolicyFailsNamingIt(): void
     {
         $builder = new TrendingSnapshotBuilder(
-            TrendingWiring::grouping($this->entityManager, $this->clock),
+            TrendingWiring::grouping($this->entityManager),
             new TrendingEntryRepository($this->entityManager),
             new ServiceLocator([]),
             new TrendingStoryHistoryRepository($this->entityManager),
+            TrendingWiring::placements($this->entityManager),
             TrendingWiring::snapshots($this->entityManager),
             $this->entityManager,
             new NaiveUtcClock($this->clock),
-            $this->locks,
+            new TrendingBuildLock($this->locks),
         );
 
         $this->expectException(\LogicException::class);
@@ -183,7 +186,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         } catch (SimulatedFailure) {
         }
 
-        $lockName = TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->ownerId();
+        $lockName = TrendingBuildLock::buildName($this->ownerId());
         self::assertTrue($this->locks->createLock($lockName)->acquire());
     }
 
@@ -1244,14 +1247,15 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     private function builderWith(EntityManagerInterface $entityManager): TrendingSnapshotBuilder
     {
         return new TrendingSnapshotBuilder(
-            TrendingWiring::grouping($this->entityManager, $this->clock),
+            TrendingWiring::grouping($this->entityManager),
             new TrendingEntryRepository($this->entityManager),
             TrendingWiring::policies($this->entityManager),
             new TrendingStoryHistoryRepository($this->entityManager),
+            TrendingWiring::placements($this->entityManager),
             TrendingWiring::snapshots($this->entityManager),
             $entityManager,
             new NaiveUtcClock($this->clock),
-            $this->locks,
+            new TrendingBuildLock($this->locks),
         );
     }
 
@@ -1289,7 +1293,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
                 [$claimed->requireId()],
             )],
         );
-        $history->place($build, $storyIdByEntry);
+        TrendingWiring::placements($this->entityManager)->place($build, $storyIdByEntry);
     }
 
     private function following(): TrendingStoryFollowing
@@ -1440,8 +1444,10 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     /** @return non-empty-array<int, float> the Centroid score of every member of the week's one story */
     private function weekScores(): array
     {
-        $grouping = TrendingWiring::grouping($this->entityManager, $this->clock);
-        $run = $grouping->collect($this->ownerId(), TrendingWindow::Week);
+        $grouping = TrendingWiring::grouping($this->entityManager);
+        $run = $grouping->collect(
+            StoryBuildModel::fromBuiltAt($this->ownerId(), TrendingWindow::Week, $this->clock->now()),
+        );
         $stories = $grouping->stories($run);
         self::assertCount(1, $stories);
 

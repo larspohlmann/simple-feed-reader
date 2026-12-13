@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Curation\Trending;
 
+use App\Entity\Entry;
 use App\Entity\TrendingSnapshot;
 use App\Entity\User;
 use App\Enum\TrendingWindow;
@@ -13,8 +14,9 @@ use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
+use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Service\Curation\Trending\SnapshotBuilder\SnapshotBuilderInterface;
-use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
+use App\Service\Curation\Trending\TrendingBuildLock;
 use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\Persistence\ManagerReopener;
@@ -44,7 +46,7 @@ final class TrendingRebuildTest extends DbTestCase
     public function testABuildRunningElsewhereLeavesEveryWindowDueAndThrowsNothing(): void
     {
         $locks = new LockFactory(new InMemoryStore());
-        $running = $locks->createLock(TrendingSnapshotBuilder::LOCK_NAME . '-' . $this->activeOwner()->requireId());
+        $running = $locks->createLock(TrendingBuildLock::buildName($this->activeOwner()->requireId()));
         $running->acquire();
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
         $rebuild = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock, $locks);
@@ -85,6 +87,7 @@ final class TrendingRebuildTest extends DbTestCase
         $ownerId = $this->activeOwner()->requireId();
         $rebuild = new TrendingRebuild(
             $builder,
+            TrendingWiring::dayTick($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC')),
             TrendingWiring::snapshots($this->entityManager),
             new TrendingEntryRepository($this->entityManager),
             $this->users(),
@@ -108,24 +111,24 @@ final class TrendingRebuildTest extends DbTestCase
 
     public function testRebuildsAWindowOnceItsSnapshotIsAsOldAsItsInterval(): void
     {
-        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:50:00');
-        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 11:00:00');
+        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:00:00');
+        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 09:00:00');
 
         self::assertSame([TrendingWindow::Week, TrendingWindow::Day], self::windowsOf($this->rebuildDue()));
     }
 
     public function testLeavesASnapshotYoungerThanItsIntervalAlone(): void
     {
-        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:50:01');
-        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 11:00:01');
+        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:00:01');
+        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 09:00:01');
 
         self::assertSame([], self::windowsOf($this->rebuildDue()));
     }
 
     public function testEachWindowKeepsItsOwnInterval(): void
     {
-        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:40:00');
-        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 11:40:00');
+        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:00:00');
+        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 11:00:00');
 
         self::assertSame([TrendingWindow::Day], self::windowsOf($this->rebuildDue()));
     }
@@ -133,7 +136,7 @@ final class TrendingRebuildTest extends DbTestCase
     public function testBeforeADeadlineAWindowStartsOnlyIfItsLastBuildFitsInTheTimeLeft(): void
     {
         $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:00:00', 2_000);
-        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 10:00:00', 1_000);
+        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 09:00:00', 1_000);
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
 
         $report = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)
@@ -145,7 +148,7 @@ final class TrendingRebuildTest extends DbTestCase
     public function testBeforeADeadlineTheNextWindowWaitsWhenTheBuildBeforeItUsedUpTheTime(): void
     {
         $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:00:00', 2_000);
-        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 10:00:00', 2_000);
+        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 09:00:00', 2_000);
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
 
         $report = $this->rebuildTaking($clock, 3)->rebuildDueBefore($clock->now()->modify('+4 seconds'));
@@ -156,7 +159,7 @@ final class TrendingRebuildTest extends DbTestCase
     public function testAtTheDeadlineNotEvenABuildThatTookNoTimeStarts(): void
     {
         $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:00:00');
-        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 10:00:00');
+        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 09:00:00');
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
 
         $report = $this->rebuildTaking($clock, 0)->rebuildDueBefore($clock->now());
@@ -387,6 +390,189 @@ final class TrendingRebuildTest extends DbTestCase
         );
     }
 
+    public function testADayWithNewsButNoDueBuildIsTicked(): void
+    {
+        $owner = $this->activeOwner();
+        $this->persistSnapshot($owner, TrendingWindow::Day, '2031-05-14 12:00:00', 0);
+        $this->persistSnapshot($owner, TrendingWindow::Week, '2031-05-14 12:00:00', 0);
+        $this->newsFor($owner, '2031-05-14 12:03:00');
+        $clock = new MockClock('2031-05-14 12:05:00', 'UTC');
+
+        $report = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->rebuildDue();
+
+        self::assertSame([$owner->requireId()], self::tickedUsersOf($report));
+        self::assertSame([], $report->builds);
+    }
+
+    public function testADayWithoutNewsSinceItsLastTickIsLeftAlone(): void
+    {
+        $owner = $this->activeOwner();
+        $this->persistSnapshot($owner, TrendingWindow::Day, '2031-05-14 12:00:00', 0);
+        $this->persistSnapshot($owner, TrendingWindow::Week, '2031-05-14 12:00:00', 0);
+        $this->newsFor($owner, '2031-05-14 12:03:00');
+        $clock = new MockClock('2031-05-14 12:05:00', 'UTC');
+        $rebuild = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock);
+        $rebuild->rebuildDue();
+        $clock->sleep(300);
+
+        $report = $rebuild->rebuildDue();
+
+        self::assertSame([], $report->ticks);
+        self::assertSame([], $report->builds);
+    }
+
+    public function testABackdatedImportOrAThreadReplyDoesNotWakeTheTick(): void
+    {
+        $owner = $this->activeOwner();
+        $this->persistSnapshot($owner, TrendingWindow::Day, '2031-05-14 12:00:00', 0);
+        $this->persistSnapshot($owner, TrendingWindow::Week, '2031-05-14 12:00:00', 0);
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $feed = $fixtures->feedNobodyFollows('backdated');
+        $fixtures->subscribe($owner, $feed);
+        $root = $fixtures->entry($feed, 'Root', '2031-05-14 11:00:00');
+        $backdated = new Entry(
+            $feed,
+            'backdated',
+            null,
+            'Backdated',
+            new \DateTimeImmutable('2031-05-14 12:03:00'),
+            new \DateTimeImmutable('2031-05-12 08:00:00'),
+        );
+        $reply = new Entry(
+            $feed,
+            'reply',
+            null,
+            'Reply',
+            new \DateTimeImmutable('2031-05-14 12:03:00'),
+            new \DateTimeImmutable('2031-05-14 12:03:00'),
+        );
+        $reply->setParent($root);
+        $this->entityManager->persist($backdated);
+        $this->entityManager->persist($reply);
+        $this->entityManager->flush();
+        $clock = new MockClock('2031-05-14 12:05:00', 'UTC');
+
+        $report = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->rebuildDue();
+
+        self::assertSame([], $report->ticks);
+    }
+
+    public function testADueFullDayBuildReplacesTheTick(): void
+    {
+        $owner = $this->activeOwner();
+        $this->persistSnapshot($owner, TrendingWindow::Day, '2031-05-14 11:00:00', 0);
+        $this->persistSnapshot($owner, TrendingWindow::Week, '2031-05-14 11:30:00', 0);
+        $this->newsFor($owner, '2031-05-14 11:59:00');
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+
+        $report = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->rebuildDue();
+
+        self::assertSame([TrendingWindow::Day], self::windowsOf($report));
+        self::assertSame([], $report->ticks);
+    }
+
+    public function testTicksRunBeforeFullBuildsInASweep(): void
+    {
+        $due = $this->activeOwner();
+        $ticked = $this->loggedInReader('ticked-reader@example.com');
+        $this->persistSnapshot($due, TrendingWindow::Day, '2031-05-14 10:30:00', 3_000);
+        $this->persistSnapshot($ticked, TrendingWindow::Day, '2031-05-14 11:30:00', 0);
+        foreach ([$due, $ticked] as $user) {
+            $this->newsFor($user, '2031-05-14 11:59:00');
+            $this->persistSnapshot($user, TrendingWindow::Week, '2031-05-14 11:59:00', 0);
+        }
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+
+        $report = $this->rebuildTaking($clock, 3)->rebuildDueBefore($clock->now()->modify('+4 seconds'));
+
+        self::assertSame([$ticked->requireId()], self::tickedUsersOf($report));
+        self::assertSame([$due->requireId()], self::usersOf($report));
+    }
+
+    public function testAWeekOverdueByTwiceItsIntervalBuildsAheadOfAnotherReadersTick(): void
+    {
+        $overdue = $this->activeOwner();
+        $ticked = $this->loggedInReader('ticked-reader@example.com');
+        $this->newsFor($overdue, '2031-05-14 11:59:00');
+        $this->persistSnapshot($overdue, TrendingWindow::Week, '2031-05-14 06:00:00', 3_000);
+        $this->persistSnapshot($overdue, TrendingWindow::Day, '2031-05-14 11:59:00', 0);
+        $this->newsFor($ticked, '2031-05-14 11:59:00');
+        $this->persistSnapshot($ticked, TrendingWindow::Day, '2031-05-14 11:30:00', 0);
+        $this->persistSnapshot($ticked, TrendingWindow::Week, '2031-05-14 11:59:00', 0);
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+
+        $report = $this->rebuildTaking($clock, 3)->rebuildDueBefore($clock->now()->modify('+4 seconds'));
+
+        self::assertSame([TrendingWindow::Week], self::windowsOf($report));
+        self::assertSame([], $report->ticks);
+    }
+
+    public function testTheReaderWhoseDayWasUpdatedLongestAgoIsTickedFirst(): void
+    {
+        $recent = $this->activeOwner();
+        $stalest = $this->loggedInReader('stalest-reader@example.com');
+        $this->persistSnapshot($recent, TrendingWindow::Day, '2031-05-14 11:40:00', 0);
+        $this->persistSnapshot($stalest, TrendingWindow::Day, '2031-05-14 11:20:00', 0);
+        foreach ([$recent, $stalest] as $user) {
+            $this->newsFor($user, '2031-05-14 11:50:00');
+            $this->persistSnapshot($user, TrendingWindow::Week, '2031-05-14 11:50:00', 0);
+        }
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+
+        $report = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->rebuildDue();
+
+        self::assertSame([$stalest->requireId(), $recent->requireId()], self::tickedUsersOf($report));
+    }
+
+    public function testBeforeADeadlineATickStartsOnItsOwnLastDurationNotTheBuilds(): void
+    {
+        $owner = $this->activeOwner();
+        $this->persistSnapshot($owner, TrendingWindow::Day, '2031-05-14 11:30:00', 5_000);
+        $this->persistSnapshot($owner, TrendingWindow::Week, '2031-05-14 08:00:00', 5_000);
+        $this->recordTick($owner, '2031-05-14 11:40:00', 800);
+        $this->newsFor($owner, '2031-05-14 11:50:00');
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+
+        $report = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)
+            ->rebuildDueBefore($clock->now()->modify('+1 second'));
+
+        self::assertSame([$owner->requireId()], self::tickedUsersOf($report));
+        self::assertSame([], $report->builds);
+    }
+
+    public function testABusyTickLeavesTheReaderDueAndTheNextOneStillRuns(): void
+    {
+        $busy = $this->activeOwner();
+        $other = $this->loggedInReader('other-reader@example.com');
+        foreach ([$busy, $other] as $user) {
+            $this->persistSnapshot($user, TrendingWindow::Day, '2031-05-14 11:30:00', 0);
+            $this->persistSnapshot($user, TrendingWindow::Week, '2031-05-14 11:30:00', 0);
+            $this->newsFor($user, '2031-05-14 11:59:00');
+        }
+        $locks = new LockFactory(new InMemoryStore());
+        $running = $locks->createLock(TrendingBuildLock::buildName($busy->requireId()));
+        $running->acquire();
+        $logger = new RecordingLogger();
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+        $rebuild = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock, $locks, $logger);
+
+        self::assertSame([$other->requireId()], self::tickedUsersOf($rebuild->rebuildDue()));
+        self::assertSame(
+            [
+                [
+                    'level' => LogLevel::DEBUG,
+                    'message' => 'Trending tick skipped: another build is running.',
+                    'context' => ['user' => $busy->requireId(), 'window' => 'day'],
+                ],
+            ],
+            $logger->records,
+        );
+
+        $running->release();
+
+        self::assertSame([$busy->requireId()], self::tickedUsersOf($rebuild->rebuildDue()));
+    }
+
     private function loggedInReader(string $email): User
     {
         $reader = (new TrendingFixtures($this->entityManager))->reader($email);
@@ -414,12 +600,31 @@ final class TrendingRebuildTest extends DbTestCase
         );
     }
 
+    /** @return list<int> */
+    private static function tickedUsersOf(TrendingRebuildReportModel $report): array
+    {
+        return array_map(static fn (TrendingTickReportModel $tick): int => $tick->userId, $report->ticks);
+    }
+
+    private function recordTick(User $user, string $tickedAt, int $durationMilliseconds): void
+    {
+        TrendingWiring::snapshots($this->entityManager)->recordTick(new TrendingTickReportModel(
+            $user->requireId(),
+            new \DateTimeImmutable($tickedAt),
+            0,
+            new StoryMatchModel([], [], 0),
+            $durationMilliseconds,
+            0,
+        ));
+    }
+
     private function rebuildWith(
         SnapshotBuilderInterface $builder,
         LoggerInterface $logger = new NullLogger(),
     ): TrendingRebuild {
         return new TrendingRebuild(
             $builder,
+            TrendingWiring::dayTick($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC')),
             TrendingWiring::snapshots($this->entityManager),
             new TrendingEntryRepository($this->entityManager),
             $this->users(),
@@ -470,6 +675,7 @@ final class TrendingRebuildTest extends DbTestCase
 
         return new TrendingRebuild(
             $builder,
+            TrendingWiring::dayTick($this->entityManager, $clock),
             TrendingWiring::snapshots($this->entityManager),
             new TrendingEntryRepository($this->entityManager),
             $this->users(),

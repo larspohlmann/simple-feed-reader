@@ -219,6 +219,7 @@ writes none of them.
 | `TrendingStory` | A Trending story and when its members joined. The next rebuild groups the restored entries again. |
 | `TrendingStoryEntry` | Which entries belong to a Trending story. The next rebuild groups the restored entries again. |
 | `TrendingStoryPlacement` | Which story each Trending window shows an entry in. The next rebuild places the restored entries again. |
+| `TrendingEntryAnalysis` | Each entry's headline analysis, shared by every reader's Trending build. The next build analyses the restored entries again. |
 | `Category` | A category a feed declared, one row for every account that sees it. Each entry line carries the category's label and scheme, and a restore finds the stored category or creates it from them. |
 | `SharedLink` | A linked article, stored once for every post that shares it. Each card in an entry line carries the article's preview, and a restore finds the stored article or creates it from that preview. |
 | `SharedLinkResolution` | Where a short link lands. A restore queues every short link it creates, and the worker follows it again. |

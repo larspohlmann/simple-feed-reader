@@ -20,7 +20,7 @@ final class GroupProfiles
         $membersPerStem = [];
         $times = [];
         foreach ($entryIds as $entryId) {
-            $times[] = $run->readEffectiveTime($entryId);
+            $times[] = $run->timeline->readEffectiveTime($entryId);
             foreach ($run->headlines->collectHeadlineStemIds($entryId) as $stemId) {
                 $membersPerStem[$stemId] = ($membersPerStem[$stemId] ?? 0) + 1;
             }

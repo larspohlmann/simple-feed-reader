@@ -20,8 +20,14 @@ final readonly class HeadlineLinks implements StoryLinkSourceInterface
 
     public function links(TrendingRun $run): array
     {
+        return $this->linksTouching($run, $run->entryIds());
+    }
+
+    /** Each entry's links reach only lower ids, as a headline links to the entries indexed before it. */
+    public function linksTouching(TrendingRun $run, array $entryIds): array
+    {
         $links = [];
-        foreach ($run->entryIds() as $entryId) {
+        foreach ($entryIds as $entryId) {
             foreach ($this->overlapsWithEarlier($run, $entryId) as $overlap) {
                 if ($run->mayLink($overlap->earlierEntryId, $overlap->entryId) && $this->admits($overlap)) {
                     $links[] = new StoryLinkModel($overlap->earlierEntryId, $overlap->entryId, $overlap->sharedWeight);
@@ -57,10 +63,10 @@ final readonly class HeadlineLinks implements StoryLinkSourceInterface
     private function collectFailures(TrendingRun $run, HeadlineOverlapModel $overlap): array
     {
         $failures = [];
-        if (!$run->withinGap($overlap->earlierEntryId, $overlap->entryId)) {
+        if (!$run->timeline->withinGap($overlap->earlierEntryId, $overlap->entryId)) {
             $failures[] = \sprintf(
                 'gap %.1f h > %g h',
-                $run->gapSeconds($overlap->earlierEntryId, $overlap->entryId) / self::SECONDS_PER_HOUR,
+                $run->timeline->gapSeconds($overlap->earlierEntryId, $overlap->entryId) / self::SECONDS_PER_HOUR,
                 $run->window->maxLinkGapSeconds() / self::SECONDS_PER_HOUR,
             );
         }

@@ -10,6 +10,7 @@ use App\Enum\TrendingWindow;
 use App\Repository\TrendingSnapshotRepository;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
+use App\Service\Curation\Trending\Model\TrendingTickReportModel;
 use App\Tests\DbTestCase;
 
 final class TrendingSnapshotRepositoryTest extends DbTestCase
@@ -66,6 +67,63 @@ final class TrendingSnapshotRepositoryTest extends DbTestCase
 
         self::assertSame(5_000, $lastBuilds->expectedDurationMilliseconds(TrendingWindow::Day), 'never built');
         self::assertSame(311, $lastBuilds->expectedDurationMilliseconds(TrendingWindow::Week));
+    }
+
+    public function testARecordedTickIsReadBackApartFromTheBuild(): void
+    {
+        $this->snapshots()->recordSnapshot(self::report($this->userId(), TrendingWindow::Day, 1));
+        $this->snapshots()->recordSnapshot(self::report($this->userId(), TrendingWindow::Week, 1));
+
+        $this->snapshots()->recordTick(self::tick($this->userId(), 820));
+        $lastBuilds = $this->snapshots()->lastBuilds($this->userId());
+
+        self::assertSame('2031-05-14T12:25:00+00:00', self::atom($lastBuilds->findUpdatedAt(TrendingWindow::Day)));
+        self::assertSame('2031-05-14T12:00:00+00:00', self::atom($lastBuilds->findBuiltAt(TrendingWindow::Day)));
+        self::assertSame('2031-05-14T12:00:00+00:00', self::atom($lastBuilds->findUpdatedAt(TrendingWindow::Week)));
+        self::assertSame(820, $lastBuilds->expectedTickMilliseconds());
+        self::assertSame(311, $lastBuilds->expectedDurationMilliseconds(TrendingWindow::Day));
+    }
+
+    public function testATickTouchesOnlyItsReadersDay(): void
+    {
+        $other = $this->user('other-tick-reader@example.com')->requireId();
+        $this->snapshots()->recordSnapshot(self::report($this->userId(), TrendingWindow::Day, 1));
+        $this->snapshots()->recordSnapshot(self::report($other, TrendingWindow::Day, 1));
+
+        $this->snapshots()->recordTick(self::tick($other, 820));
+
+        $lastBuilds = $this->snapshots()->lastBuilds($this->userId());
+        self::assertSame('2031-05-14T12:00:00+00:00', self::atom($lastBuilds->findUpdatedAt(TrendingWindow::Day)));
+        self::assertSame(2_000, $lastBuilds->expectedTickMilliseconds());
+    }
+
+    public function testAFullBuildClearsTheTick(): void
+    {
+        $this->snapshots()->recordSnapshot(self::report($this->userId(), TrendingWindow::Day, 1));
+        $this->snapshots()->recordTick(self::tick($this->userId(), 820));
+
+        $this->snapshots()->recordSnapshot(self::report($this->userId(), TrendingWindow::Day, 2));
+        $lastBuilds = $this->snapshots()->lastBuilds($this->userId());
+
+        self::assertSame('2031-05-14T12:00:00+00:00', self::atom($lastBuilds->findUpdatedAt(TrendingWindow::Day)));
+        self::assertSame(2_000, $lastBuilds->expectedTickMilliseconds());
+    }
+
+    private static function tick(int $userId, int $durationMilliseconds): TrendingTickReportModel
+    {
+        return new TrendingTickReportModel(
+            $userId,
+            new \DateTimeImmutable('2031-05-14 12:25:00', new \DateTimeZone('UTC')),
+            3,
+            new StoryMatchModel([], [], 0),
+            $durationMilliseconds,
+            2_048_000,
+        );
+    }
+
+    private static function atom(?\DateTimeImmutable $time): ?string
+    {
+        return $time?->format(\DateTimeInterface::ATOM);
     }
 
     private static function report(

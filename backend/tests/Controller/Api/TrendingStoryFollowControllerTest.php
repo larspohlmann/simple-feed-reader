@@ -86,7 +86,7 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         $this->client->request('GET', '/api/trending/followed');
 
         self::assertResponseIsSuccessful();
-        self::assertSame('2031-05-14T10:00:00+00:00', $this->payload($this->client)['nextBuildDueAt']);
+        self::assertSame('2031-05-14T09:55:00+00:00', $this->payload($this->client)['nextBuildDueAt']);
     }
 
     public function testFollowingTwiceKeepsTheFirstVisit(): void

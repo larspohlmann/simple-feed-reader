@@ -13,7 +13,6 @@ use App\Service\Curation\Trending\Model\StoryMemberModel;
 use App\Service\Curation\Trending\Model\StoryMergeModel;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -60,7 +59,7 @@ final readonly class TrendingStoryHistoryRepository
             . ' JOIN trending_story story ON story.id = member.story_id'
             . ' JOIN entry recent ON recent.id = member.entry_id WHERE story.user_id = ? AND recent.effective_date >= ?'
             . ' ORDER BY member.story_id, member.entry_id',
-            [$userId, self::stored($since)],
+            [$userId, NaiveUtc::format($since)],
         );
         $entryIdsByStory = [];
         $storyRows = [];
@@ -111,45 +110,6 @@ final readonly class TrendingStoryHistoryRepository
         return $storyIdByEntry;
     }
 
-    /**
-     * Writes only the difference to what the window placed before.
-     *
-     * @param array<int, int> $storyIdByEntry
-     *
-     * @return int the entries whose placement changed
-     */
-    public function place(StoryBuildModel $build, array $storyIdByEntry): int
-    {
-        $placed = $this->findPlacedStories($build);
-        $leaving = array_diff_assoc($placed, $storyIdByEntry);
-        $arriving = array_diff_assoc($storyIdByEntry, $placed);
-        foreach (array_chunk(array_keys($leaving), self::INSERT_ROWS) as $chunk) {
-            $this->connection()->executeStatement(
-                'DELETE FROM trending_story_placement WHERE user_id = ? AND time_window = ? AND entry_id IN (?)',
-                [$build->userId, $build->window->value, $chunk],
-                [ParameterType::INTEGER, ParameterType::STRING, ArrayParameterType::INTEGER],
-            );
-        }
-        BulkInsert::into(
-            'INSERT INTO trending_story_placement (user_id, time_window, entry_id, story_id)',
-            self::INSERT_ROWS,
-        )->rows(
-            $this->connection(),
-            array_map(
-                static fn (int $entryId, int $storyId): array => [
-                    $build->userId,
-                    $build->window->value,
-                    $entryId,
-                    $storyId,
-                ],
-                array_keys($arriving),
-                $arriving,
-            ),
-        );
-
-        return \count($leaving + $arriving);
-    }
-
     /** No future group can overlap a story without a member in the build's week; one a reader follows stays. */
     public function pruneUnfollowedOutside(StoryBuildModel $build): int
     {
@@ -159,7 +119,7 @@ final readonly class TrendingStoryHistoryRepository
             . ' AND NOT EXISTS (SELECT 1 FROM trending_story_entry member'
             . ' JOIN entry recent ON recent.id = member.entry_id'
             . ' WHERE member.story_id = trending_story.id AND recent.effective_date >= ?)',
-            [$build->userId, self::stored($build->since)],
+            [$build->userId, NaiveUtc::format($build->since)],
         );
     }
 
@@ -287,18 +247,6 @@ final readonly class TrendingStoryHistoryRepository
         );
     }
 
-    /** @return array<int, int|string> the story of each entry the reader's window places */
-    private function findPlacedStories(StoryBuildModel $build): array
-    {
-        /** @var array<int, int|string> $placed */
-        $placed = $this->connection()->fetchAllKeyValue(
-            'SELECT entry_id, story_id FROM trending_story_placement WHERE user_id = ? AND time_window = ?',
-            [$build->userId, $build->window->value],
-        );
-
-        return $placed;
-    }
-
     /** @return array<int, FollowRow> by user id */
     private function findFollows(int $storyId): array
     {
@@ -316,12 +264,12 @@ final readonly class TrendingStoryHistoryRepository
     {
         $connection = $this->connection();
         [$firstJoinedAt, $lastJoinedAt] = $joinedAts === []
-            ? [self::stored($build->builtAt), self::stored($build->builtAt)]
+            ? [NaiveUtc::format($build->builtAt), NaiveUtc::format($build->builtAt)]
             : [min($joinedAts), max($joinedAts)];
         $connection->insert('trending_story', [
             'user_id' => $build->userId,
-            'first_seen' => self::stored($assignment->group->firstSeen),
-            'last_seen' => self::stored($assignment->group->lastSeen),
+            'first_seen' => NaiveUtc::format($assignment->group->firstSeen),
+            'last_seen' => NaiveUtc::format($assignment->group->lastSeen),
             'first_joined_at' => $firstJoinedAt,
             'last_joined_at' => $lastJoinedAt,
             ...self::buildFallbackColumns($assignment->fallbackTitle),
@@ -348,8 +296,8 @@ final readonly class TrendingStoryHistoryRepository
             . ' = CASE WHEN :fallback_title IS NULL THEN fallback_entry_id ELSE :fallback_entry_id END'
             . ' WHERE id = :story',
             [
-                'firstSeen' => self::stored($assignment->group->firstSeen),
-                'lastSeen' => self::stored($assignment->group->lastSeen),
+                'firstSeen' => NaiveUtc::format($assignment->group->firstSeen),
+                'lastSeen' => NaiveUtc::format($assignment->group->lastSeen),
                 'firstJoinedAt' => $firstJoinedAt,
                 'lastJoinedAt' => $lastJoinedAt,
                 'story' => $storyId,
@@ -430,7 +378,7 @@ final readonly class TrendingStoryHistoryRepository
     {
         $joinedAts = [];
         foreach ($members as $member) {
-            $joinedAts[$member->entryId] = $earliestJoins[$member->entryId] ?? self::stored($builtAt);
+            $joinedAts[$member->entryId] = $earliestJoins[$member->entryId] ?? NaiveUtc::format($builtAt);
         }
 
         return $joinedAts;
@@ -462,10 +410,5 @@ final readonly class TrendingStoryHistoryRepository
     private static function buildReaderCondition(int $userId): string
     {
         return \sprintf('story_id IN (SELECT id FROM trending_story WHERE user_id = %d)', $userId);
-    }
-
-    private static function stored(\DateTimeImmutable $moment): string
-    {
-        return $moment->format('Y-m-d H:i:s');
     }
 }

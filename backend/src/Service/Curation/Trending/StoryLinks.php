@@ -22,9 +22,19 @@ final readonly class StoryLinks
     /** @return list<StoryLinkModel> every linked pair once, at the strength of its strongest source */
     public function between(TrendingRun $run): array
     {
+        return $this->touching($run, $run->entryIds());
+    }
+
+    /**
+     * @param list<int> $entryIds
+     *
+     * @return list<StoryLinkModel> every linked pair with one end in $entryIds once, at its strongest
+     */
+    public function touching(TrendingRun $run, array $entryIds): array
+    {
         $strongest = [];
         foreach (array_keys($this->sources->getProvidedServices()) as $key) {
-            foreach ($this->sources->get($key)->links($run) as $link) {
+            foreach ($this->sources->get($key)->linksTouching($run, $entryIds) as $link) {
                 $known = $strongest[$link->pairKey()] ?? null;
                 if ($known === null || $link->strength > $known->strength) {
                     $strongest[$link->pairKey()] = $link;

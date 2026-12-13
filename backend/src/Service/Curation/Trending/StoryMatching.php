@@ -27,7 +27,7 @@ final readonly class StoryMatching
     private const float MATCH_THRESHOLD = 0.5;
 
     /**
-     * A day group joins the story it overlaps best, even one another day group joined: only the week shapes identity.
+     * A day group joins the story it matches best, even one another day group joined: only the week shapes identity.
      *
      * @param list<TrendingStoryModel> $groups
      * @param list<StoredStoryModel>   $stored
@@ -307,15 +307,20 @@ final readonly class StoryMatching
     }
 
     /**
+     * Shared entries lead among stories sharing more than half of the smaller side,
+     * so a small story inside a big story's group cannot take it.
+     *
      * @param Candidate $candidate
      *
-     * @return array{float, int, int, int, int} larger sorts first: overlap, shared, story size, older id, older group
+     * @return array{bool, int, float, int, int, int} larger sorts first: held beyond half, shared, overlap,
+     *                                                 story size, older id, older group
      */
     private static function rankKey(array $candidate): array
     {
         return [
-            $candidate['overlap'],
+            $candidate['overlap'] > self::MATCH_THRESHOLD,
             $candidate['shared'],
+            $candidate['overlap'],
             $candidate['storySize'],
             -$candidate['storyId'],
             -$candidate['lowestEntryId'],

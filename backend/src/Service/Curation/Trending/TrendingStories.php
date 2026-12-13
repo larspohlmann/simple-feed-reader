@@ -42,7 +42,7 @@ final readonly class TrendingStories
 
         return new TrendingPageModel(
             $window,
-            $this->snapshots->lastBuilds($userId)->findBuiltAt($window),
+            $this->snapshots->lastBuilds($userId)->findUpdatedAt($window),
             $this->loadCardSource($userId, $window, $ranked)->buildCards($ranked),
         );
     }
