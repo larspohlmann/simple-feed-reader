@@ -10,6 +10,12 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds AI summaries of articles.
+
+**AI article summaries.** Tap "✦ Summary" in an article, and your AI connection writes a short summary in the article's language. It is saved for your next visit. Turn it on in the AI settings under Summaries.
+
 ## [v1.12.0] - 2026-12-12
 
 ### Highlights
