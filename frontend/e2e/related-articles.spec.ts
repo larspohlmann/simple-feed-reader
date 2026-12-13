@@ -1,4 +1,5 @@
 import { test, expect, Locator, Page } from '@playwright/test';
+import { aLinkCard } from '../src/testing/entry-testing';
 import type { EntryDto } from '../src/app/reader/models';
 import type { ReadingLayout } from '../src/app/reader/reading-layout.service';
 import { nextFrames, settleAnimations } from './support/animations';
@@ -34,6 +35,28 @@ const ARTICLE_C = withImage(
   storyEntry(9103, 'What the bridge repairs cost the city', 'Der Spiegel'),
 );
 const ARTICLES = [ARTICLE_A, ARTICLE_B, ARTICLE_C];
+
+const LINK_CARD = aLinkCard({ title: 'The harbour bridge story' });
+const LINK_POST = entryWire({
+  id: 9104,
+  title: 'A post sharing the bridge story',
+  subscriptionId: 9104,
+  source: 'Fixture feed',
+  share: 'link',
+  linkCards: [LINK_CARD],
+});
+const LINKED_PAGE = {
+  status: 'ok',
+  url: LINK_CARD.url,
+  title: LINK_CARD.title,
+  byline: null,
+  siteName: 'news.test',
+  contentHtml: '<p>The linked bridge story</p>',
+  excerpt: null,
+  paywalled: false,
+  originalHero: null,
+  extractedAt: '2026-08-01T12:50:34+00:00',
+};
 
 /** Long enough that the article's end, and so the related section, starts below the fold. */
 const LONG_BODY = Array.from(
@@ -96,6 +119,34 @@ async function openArticleA(page: Page, options: ReaderOptions = {}): Promise<vo
   await expectArticle(page, ARTICLE_A);
 }
 
+/** The list holds a post sharing a link; its card opens the link reader, whose story holds articles B and C. */
+async function openLinkReader(page: Page): Promise<Locator> {
+  test.skip(!(await signInWithLayout(page, 'magazine')), 'seeded admin login unavailable');
+  await stubMePreferences(page, () => ({ trendingEnabled: true }));
+  await stubArticles(page, () => 2);
+  await stubEntryStates(page, [...ARTICLES, LINK_POST]);
+  await page.route(
+    (url) => url.pathname === '/api/entries',
+    (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      return route.fulfill({ json: { entries: [LINK_POST], nextCursor: null } });
+    },
+  );
+  await page.route(/\/api\/reader\?/, (route) => route.fulfill({ json: LINKED_PAGE }));
+  await page.route(
+    (url) => url.pathname === '/api/entries/story-related' && url.searchParams.has('url'),
+    (route) =>
+      route.fulfill({
+        json: { entries: [ARTICLE_C, ARTICLE_B], nextCursor: null, memberCount: 2 },
+      }),
+  );
+  await page.reload();
+  await page.locator('app-link-card button.open-in-reader').first().click();
+  const linkReader = page.locator('app-link-reader');
+  await expect(linkReader).toContainText('The linked bridge story');
+  return linkReader;
+}
+
 /** The open article is `entry`, in place: its layer is not mid-slide or off-screen. */
 async function expectArticle(page: Page, entry: EntryDto): Promise<void> {
   await expect(page.locator(`${LAYER} h1.title`)).toHaveText(entry.title);
@@ -144,6 +195,16 @@ function readingPaneTop(page: Page): Promise<number> {
   });
 }
 
+/** The related section's card for `entry`. */
+function relatedCard(page: Page, entry: EntryDto): Locator {
+  return page
+    .locator(`${LAYER} app-related-articles`)
+    .locator(
+      ':is(app-entry-compact, app-entry-hero, app-entry-split, app-entry-thumb, app-entry-wide, app-entry-kicker, app-entry-media)',
+    )
+    .filter({ hasText: entry.title });
+}
+
 function relatedSection(page: Page): Locator {
   return page.locator(`${LAYER} app-related-articles section`);
 }
@@ -188,6 +249,60 @@ test.describe('Related articles (#2919)', () => {
       await expect(page.locator(`${LAYER} app-related-articles .blocks`)).toHaveClass(/airy/);
     });
 
+    test('a related jump from the link reader steps back to the link', async ({ page }) => {
+      const linkReader = await openLinkReader(page);
+      const linkParam = new URL(page.url()).searchParams.get('link');
+      expect(linkParam).not.toBeNull();
+      await linkReader.locator('a.related-link').click();
+      await expect(linkReader.locator('button.related-toggle')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+
+      await linkReader
+        .locator('app-related-articles')
+        .getByText(ARTICLE_B.title, { exact: true })
+        .first()
+        .click();
+      await expectArticle(page, ARTICLE_B);
+      await expect(linkReader).toHaveCount(0);
+
+      await page
+        .locator(`${LAYER} .bar`)
+        .getByRole('button', { name: 'Back to article', exact: true })
+        .click();
+
+      await expect(linkReader).toContainText('The linked bridge story');
+      await expect.poll(() => new URL(page.url()).searchParams.get('link')).toBe(linkParam);
+      expect(new URL(page.url()).searchParams.get('entry')).toBeNull();
+    });
+
+    test('a related card flips its star as it saves, and puts it back when the save fails', async ({
+      page,
+    }) => {
+      await openArticleA(page);
+      await expandRelated(page);
+      const star = relatedCard(page, ARTICLE_B).getByRole('button', {
+        name: 'Favorite',
+        exact: true,
+      });
+      await expect(star).toHaveAttribute('aria-pressed', 'false');
+
+      await star.click();
+      await expect(star).toHaveAttribute('aria-pressed', 'true');
+
+      let failSave: () => void = () => undefined;
+      const saveHeld = new Promise<void>((resolve) => (failSave = resolve));
+      await page.route(`**/api/entries/${ARTICLE_B.id}/state`, async (route) => {
+        await saveHeld;
+        await route.fulfill({ status: 500, json: { title: 'Fixture failure' } });
+      });
+      await star.click();
+      await expect(star).toHaveAttribute('aria-pressed', 'false');
+      failSave();
+      await expect(star).toHaveAttribute('aria-pressed', 'true');
+    });
+
     test('a sidebar button mid-chain opens the sidebar and keeps the article', async ({ page }) => {
       await openArticleA(page, { layout: 'pane' });
       await page.getByRole('button', { name: 'Hide sidebar' }).click();
@@ -227,6 +342,10 @@ test.describe('Related articles (#2919)', () => {
       await expect(relatedToggle(page)).toHaveAttribute('aria-expanded', 'false');
       await expandRelated(page);
       await openRelatedCard(page, ARTICLE_C);
+      await expect(page.locator(`${LAYER} .bar .close`)).toHaveAttribute(
+        'aria-label',
+        'Back to article',
+      );
 
       await page.locator(`${LAYER} .bar .close`).click();
       await expectArticle(page, ARTICLE_B);
@@ -234,6 +353,10 @@ test.describe('Related articles (#2919)', () => {
       await touchDrag(page, `${LAYER} .reader`, { x: 20, y: 400 }, { x: 260, y: 410 });
       await liftTouch(page, `${LAYER} .reader`);
       await expectArticle(page, ARTICLE_A);
+      await expect(page.locator(`${LAYER} .bar .close`)).toHaveAttribute(
+        'aria-label',
+        'Back to list',
+      );
 
       await page.locator(`${LAYER} .bar .close`).click();
       await expect(page.locator('.article-overlay')).toHaveCount(0);
