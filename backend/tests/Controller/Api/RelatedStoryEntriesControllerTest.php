@@ -87,6 +87,31 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
         self::assertSame(1, $page['memberCount']);
     }
 
+    public function testItPagesWithTheUsualCursor(): void
+    {
+        $reader = $this->signInAsOwner('related-pages@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $entry = $this->fixtures->entry($alpha, 'Asked about', '2031-05-14 06:00:00');
+        $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $entry,
+            $this->fixtures->entry($beta, 'Oldest', '2031-05-14 07:00:00'),
+            $this->fixtures->entry($gamma, 'Newest', '2031-05-14 09:00:00'),
+            $this->fixtures->entry($beta, 'Middle', '2031-05-14 08:00:00'),
+        );
+
+        $first = $this->related($entry->requireId(), ['limit' => 2]);
+        self::assertSame(['Newest', 'Middle'], $this->titles($first));
+        self::assertIsString($first['nextCursor']);
+        self::assertSame(3, $first['memberCount']);
+
+        $second = $this->related($entry->requireId(), ['limit' => 2, 'cursor' => $first['nextCursor']]);
+        self::assertSame(['Oldest'], $this->titles($second));
+        self::assertNull($second['nextCursor']);
+        self::assertSame(3, $second['memberCount']);
+    }
+
     public function testAnUnknownEntryAnswersAnEmptyPage(): void
     {
         $this->signInAsOwner('related-unknown@example.com');
@@ -105,6 +130,7 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
         $page = $this->relatedLink('not-a-url');
 
         self::assertSame([], $page['entries']);
+        self::assertNull($page['nextCursor']);
         self::assertSame(0, $page['memberCount']);
     }
 
@@ -151,10 +177,14 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
         return $feeds;
     }
 
-    /** @return array<string, mixed> */
-    private function related(int $entryId): array
+    /**
+     * @param array<string, int|string> $parameters
+     *
+     * @return array<string, mixed>
+     */
+    private function related(int $entryId, array $parameters = []): array
     {
-        $this->client->request('GET', \sprintf('/api/entries/%d/story-related', $entryId));
+        $this->client->request('GET', \sprintf('/api/entries/%d/story-related', $entryId), $parameters);
         self::assertResponseIsSuccessful();
 
         return $this->payload($this->client);
