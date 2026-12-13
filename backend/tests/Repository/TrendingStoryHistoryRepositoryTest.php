@@ -328,12 +328,12 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
         self::assertSame(['kept.example', null, 'rewritten.example', null], $this->sites());
         self::assertSame(
-            ['first_joined_at' => '2031-05-14 10:00:00', 'last_joined_at' => '2031-05-14 10:00:00'],
-            $this->joinTimes($story),
+            ['2031-05-14 10:00:00', '2031-05-14 10:00:00'],
+            $this->joinTimes($story->requireId()),
         );
         self::assertSame(
-            ['first_joined_at' => '2031-05-14 10:00:00', 'last_joined_at' => '2031-05-14 10:00:00'],
-            $this->joinTimes($bystander),
+            ['2031-05-14 10:00:00', '2031-05-14 10:00:00'],
+            $this->joinTimes($bystander->requireId()),
         );
     }
 
@@ -413,7 +413,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             ],
             $this->members(),
         );
-        self::assertSame(['2031-05-14 10:00:00', '2031-05-14 10:00:00'], $this->joinTimesOf($storyId));
+        self::assertSame(['2031-05-14 10:00:00', '2031-05-14 10:00:00'], $this->joinTimes($storyId));
     }
 
     public function testAWeekSaveLeavesAnEntryItDoesNotClaimInTheOtherStory(): void
@@ -494,7 +494,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
 
         $storyId = $this->saveNew(TrendingWindow::Day, $this->group([$held->requireId(), $fresh->requireId()]));
 
-        self::assertSame(['2031-05-14 09:00:00', self::BUILT_AT], $this->joinTimesOf($storyId));
+        self::assertSame(['2031-05-14 09:00:00', self::BUILT_AT], $this->joinTimes($storyId));
     }
 
     public function testANewStoryOfOnlyRegroupedMembersLastJoinedAtTheirLatestJoin(): void
@@ -505,7 +505,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
 
         $storyId = $this->saveNew(TrendingWindow::Day, $this->group([$one->requireId(), $two->requireId()]));
 
-        self::assertSame(['2031-05-14 09:00:00', '2031-05-14 10:00:00'], $this->joinTimesOf($storyId));
+        self::assertSame(['2031-05-14 09:00:00', '2031-05-14 10:00:00'], $this->joinTimes($storyId));
     }
 
     public function testAStoredStoryClaimingAnEarlierJoinedEntryMovesItsCreatedDateBack(): void
@@ -524,7 +524,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             TrendingWindow::Week,
         );
 
-        self::assertSame(['2031-05-14 08:00:00', '2031-05-14 10:00:00'], $this->joinTimesOf($story->requireId()));
+        self::assertSame(['2031-05-14 08:00:00', '2031-05-14 10:00:00'], $this->joinTimes($story->requireId()));
     }
 
     public function testAStoredStoryNeverMovesItsCreatedDateLater(): void
@@ -541,7 +541,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             $this->build(TrendingWindow::Day),
         );
 
-        self::assertSame(['2031-05-14 08:00:00', self::BUILT_AT], $this->joinTimesOf($story->requireId()));
+        self::assertSame(['2031-05-14 08:00:00', self::BUILT_AT], $this->joinTimes($story->requireId()));
     }
 
     public function testAStoryEmptiedByAWeekSaveIsPrunedUnlessFollowed(): void
@@ -583,8 +583,8 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
 
         self::assertSame(
-            ['first_joined_at' => '2031-05-14 10:00:00', 'last_joined_at' => '2031-05-14 10:00:00'],
-            $this->joinTimes($story),
+            ['2031-05-14 10:00:00', '2031-05-14 10:00:00'],
+            $this->joinTimes($story->requireId()),
         );
     }
 
@@ -603,8 +603,8 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
 
         self::assertSame(
-            ['first_joined_at' => '2031-05-14 10:00:00', 'last_joined_at' => self::BUILT_AT],
-            $this->joinTimes($story),
+            ['2031-05-14 10:00:00', self::BUILT_AT],
+            $this->joinTimes($story->requireId()),
         );
     }
 
@@ -643,8 +643,8 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
 
         self::assertSame(
-            ['first_joined_at' => $firstJoinedAt, 'last_joined_at' => $lastJoinedAt],
-            $this->joinTimes($story),
+            [$firstJoinedAt, $lastJoinedAt],
+            $this->joinTimes($story->requireId()),
         );
     }
 
@@ -1255,7 +1255,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
     }
 
     /** @return array{string, string} */
-    private function joinTimesOf(int $storyId): array
+    private function joinTimes(int $storyId): array
     {
         $row = $this->entityManager->getConnection()->fetchNumeric(
             'SELECT first_joined_at, last_joined_at FROM trending_story WHERE id = ?',
@@ -1268,18 +1268,6 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         self::assertIsString($last);
 
         return [$first, $last];
-    }
-
-    /** @return array<string, mixed> */
-    private function joinTimes(TrendingStory $story): array
-    {
-        $row = $this->entityManager->getConnection()->fetchAssociative(
-            'SELECT first_joined_at, last_joined_at FROM trending_story WHERE id = ?',
-            [$story->requireId()],
-        );
-        self::assertIsArray($row);
-
-        return $row;
     }
 
     /** @return list<array{int, int, string, string}> */

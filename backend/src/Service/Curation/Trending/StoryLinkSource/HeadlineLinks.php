@@ -69,8 +69,8 @@ final readonly class HeadlineLinks implements StoryLinkSourceInterface
         }
         if (!$this->sharesEnough($overlap)) {
             $failures[] = \sprintf(
-                'share of the lighter entry %.3f < %g',
-                $overlap->computeLighterShare(),
+                'share of the lighter entry %s < %g',
+                $overlap->formatLighterShare(),
                 self::MIN_SHARE_OF_LIGHTER,
             );
         }

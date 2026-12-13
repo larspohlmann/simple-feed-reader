@@ -27,6 +27,8 @@ final class FallbackTitlesTest extends DbTestCase
 
     private const string CENTRED_HEADLINE = 'Hafenstreik legt Hamburg lahm';
 
+    private const string POST_HEADLINE = 'Hamburgs Hafen steht still, kein Schiff wird entladen';
+
     private const array LATER_HEADLINES = ['Hafenstreik in Hamburg: Terminals lahm', 'Streik legt Hamburg lahm'];
 
     private const string SHARED_ARTICLE_URL = 'https://agency.example.com/hamburg-port-strike';
@@ -138,7 +140,7 @@ final class FallbackTitlesTest extends DbTestCase
         $outlets = $this->portStrike(['2031-05-13 01:00:00', '2031-05-13 02:00:00']);
         $this->fixtures->postSharing(
             $this->fixtures->feed('poster', SocialNetwork::Mastodon),
-            self::CENTRED_HEADLINE,
+            self::POST_HEADLINE,
             '2031-05-13 20:00:00',
             (string) $outlets[0]->getUrl(),
         );
@@ -148,6 +150,7 @@ final class FallbackTitlesTest extends DbTestCase
 
         self::assertCount(1, $titles);
         self::assertContains($titles[0], [self::CENTRED_HEADLINE, self::LATER_HEADLINES[0]]);
+        self::assertNotSame(self::POST_HEADLINE, $titles[0]);
     }
 
     public function testTwoOutletsInTheReadersLanguageOutweighAGermanMajority(): void

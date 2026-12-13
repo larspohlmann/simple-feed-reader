@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 
 final class HeadlineLinksTest extends TestCase
 {
-    public function testAWeightOfFourteenAtThirtyPercentOfTheLighterEntryLinks(): void
+    public function testAShareOfExactlyThirtyPercentLinks(): void
     {
         self::assertTrue((new HeadlineLinks())->admits(new HeadlineOverlapModel(1, 2, 15.0, 50.0)));
     }
