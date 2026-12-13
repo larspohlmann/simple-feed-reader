@@ -68,9 +68,11 @@ export class ListFrameComponent {
     });
   }
 
-  /** Only while expanded: the collapsed height would shrink the rows' reservation
-   *  and bring back the jump this replaces (#87). */
+  /** `--list-bar-h` only while expanded: the collapsed height would shrink the rows'
+   *  reservation and bring back the jump this replaces (#87). `--list-bar-current-h`
+   *  always, for what hangs off the header's lower edge (#2917). */
   protected publishBarHeight(height: number): void {
+    this.host.style.setProperty('--list-bar-current-h', `${height}px`);
     if (!this.collapsed()) this.host.style.setProperty('--list-bar-h', `${height}px`);
   }
 }

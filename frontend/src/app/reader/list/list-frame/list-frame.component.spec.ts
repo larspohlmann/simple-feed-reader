@@ -223,4 +223,17 @@ describe('ListFrameComponent', () => {
 
     expect(frame.style.getPropertyValue('--list-bar-h')).toBe('40px');
   });
+
+  it('publishes the current header height, collapsed too, for what hangs below it (#2917)', () => {
+    const { fixture, element, host } = mount();
+    const frame = element.querySelector<HTMLElement>('app-list-frame')!;
+    resizeHeaderTo(element, 40);
+    expect(frame.style.getPropertyValue('--list-bar-current-h')).toBe('40px');
+
+    host.collapsed.set(true);
+    fixture.detectChanges();
+    resizeHeaderTo(element, 20);
+
+    expect(frame.style.getPropertyValue('--list-bar-current-h')).toBe('20px');
+  });
 });

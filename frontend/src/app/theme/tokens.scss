@@ -206,6 +206,7 @@
      default is what the `calc()`s add before that. Declared here rather than
      a var() fallback at each site so the arithmetic reads as arithmetic. */
   --list-bar-h: 0px;
+  --list-bar-current-h: 0px;
 
   /* The article layer overwrites this on its host once it measures its pane bar. */
   --reader-bar-h: 0px;
