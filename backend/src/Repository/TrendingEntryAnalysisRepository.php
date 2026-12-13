@@ -68,21 +68,26 @@ final class TrendingEntryAnalysisRepository extends ServiceEntityRepository
     }
 
     /**
-     * A row whose input is unchanged keeps its analysed_at: a second reader's save of the same entry must not make it
-     * arrive again for the first reader's next tick. MySQL assigns left to right, so input_hash goes last.
+     * A row whose analysis is unchanged keeps its analysed_at: a second reader's save of the same entry must not make
+     * it arrive again for the first reader's next tick. MySQL assigns left to right, so each test reads the stored row
+     * before its column is overwritten.
      */
     private static function buildUpsertOnChangedInputClause(Connection $connection): string
     {
         if (DatabasePlatform::isMySql($connection)) {
+            $changed = 'input_hash <> VALUES(input_hash)'
+                . ' OR CAST(payload AS BINARY) <> CAST(VALUES(payload) AS BINARY)';
+
             return 'ON DUPLICATE KEY UPDATE'
-                . ' payload = IF(input_hash <> VALUES(input_hash), VALUES(payload), payload),'
-                . ' analysed_at = IF(input_hash <> VALUES(input_hash), VALUES(analysed_at), analysed_at),'
+                . \sprintf(' analysed_at = IF(%s, VALUES(analysed_at), analysed_at),', $changed)
+                . \sprintf(' payload = IF(%s, VALUES(payload), payload),', $changed)
                 . ' input_hash = VALUES(input_hash)';
         }
 
         return 'ON CONFLICT (entry_id) DO UPDATE SET'
             . ' input_hash = excluded.input_hash, payload = excluded.payload, analysed_at = excluded.analysed_at'
-            . ' WHERE trending_entry_analysis.input_hash <> excluded.input_hash';
+            . ' WHERE trending_entry_analysis.input_hash <> excluded.input_hash'
+            . ' OR trending_entry_analysis.payload <> excluded.payload';
     }
 
     /**
