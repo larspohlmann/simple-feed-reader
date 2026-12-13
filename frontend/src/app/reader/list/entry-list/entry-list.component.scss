@@ -16,7 +16,7 @@
    host's top edge, since #87 made the bars float above the host (#105). */
 .pull-indicator {
   position: absolute;
-  top: calc(var(--app-bar-h, var(--bar-h)) + var(--list-bar-h) - var(--refresh-reveal));
+  top: calc(var(--app-bar-h, var(--bar-h)) + var(--list-bar-current-h) - var(--refresh-reveal));
   left: 0;
   right: 0;
   height: var(--refresh-reveal);
@@ -25,12 +25,17 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  transition: transform 0.2s ease;
+
+  /* `translate` composes with the inline reveal `transform` (#2917). */
+  translate: 0 var(--app-bar-shift, 0);
+  transition:
+    transform 0.2s ease,
+    translate var(--bar-slide) ease;
 }
 
-/* No transition while the finger is down: the tray tracks the pull 1:1. */
+/* No reveal transition while the finger is down: the tray tracks the pull 1:1. */
 .pull-indicator.dragging {
-  transition: none;
+  transition: translate var(--bar-slide) ease;
 }
 
 .pull-indicator .pill {

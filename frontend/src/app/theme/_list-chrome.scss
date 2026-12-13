@@ -21,7 +21,7 @@ $corner-clear: calc(
      while the bar retracted it would float over a strip of nothing. Only this
      bar moves — the rows below are untouched. */
   transform: translateY(var(--app-bar-shift, 0));
-  transition: transform 0.4s ease;
+  transition: transform var(--bar-slide) ease;
 }
 
 // An error banner overlaying the top of the rows, just below the floating header.
