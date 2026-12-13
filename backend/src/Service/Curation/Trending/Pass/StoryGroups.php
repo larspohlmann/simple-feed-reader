@@ -12,7 +12,7 @@ use App\Service\Curation\Trending\Model\StoryLinkModel;
  */
 final class StoryGroups
 {
-    private const int SAMPLE_SIZE = 8;
+    public const int SAMPLE_SIZE = 8;
 
     /** @var array<int, int> entry id => group id */
     private array $groupOf = [];
