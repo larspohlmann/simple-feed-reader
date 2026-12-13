@@ -8,6 +8,7 @@ use App\Entity\TrendingEntryAnalysis;
 use App\Service\Curation\Trending\Model\StoredEntryAnalysisModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -61,9 +62,27 @@ final class TrendingEntryAnalysisRepository extends ServiceEntityRepository
         $connection->executeStatement(
             'INSERT INTO trending_entry_analysis (entry_id, input_hash, payload, analysed_at) VALUES '
             . implode(', ', array_fill(0, \count($analysesByEntry), '(?, ?, ?, ?)')) . ' '
-            . DatabasePlatform::buildUpsertClause($connection, ['entry_id'], ['input_hash', 'payload', 'analysed_at']),
+            . self::buildUpsertOnChangedInputClause($connection),
             $parameters,
         );
+    }
+
+    /**
+     * A row whose input is unchanged keeps its analysed_at: a second reader's save of the same entry must not make it
+     * arrive again for the first reader's next tick. MySQL assigns left to right, so input_hash goes last.
+     */
+    private static function buildUpsertOnChangedInputClause(Connection $connection): string
+    {
+        if (DatabasePlatform::isMySql($connection)) {
+            return 'ON DUPLICATE KEY UPDATE'
+                . ' payload = IF(input_hash <> VALUES(input_hash), VALUES(payload), payload),'
+                . ' analysed_at = IF(input_hash <> VALUES(input_hash), VALUES(analysed_at), analysed_at),'
+                . ' input_hash = VALUES(input_hash)';
+        }
+
+        return 'ON CONFLICT (entry_id) DO UPDATE SET'
+            . ' input_hash = excluded.input_hash, payload = excluded.payload, analysed_at = excluded.analysed_at'
+            . ' WHERE trending_entry_analysis.input_hash <> excluded.input_hash';
     }
 
     /**

@@ -42,6 +42,19 @@ final class TrendingEntryAnalysisRepositoryTest extends DbTestCase
         self::assertEquals($second, $this->readOnlyWindowRow()->storedAnalysis);
     }
 
+    public function testSavingTheSameInputAgainKeepsTheFirstAnalysisTime(): void
+    {
+        $entryId = $this->buildEntry()->requireId();
+        $first = new StoredEntryAnalysisModel(str_repeat('a', 32), '{"first":true}', self::at('2031-05-14 12:00:00'));
+
+        $again = new StoredEntryAnalysisModel(str_repeat('a', 32), '{"again":true}', self::at('2031-05-14 12:05:00'));
+
+        $this->analyses()->saveAll([$entryId => $first]);
+        $this->analyses()->saveAll([$entryId => $again]);
+
+        self::assertEquals($first, $this->readOnlyWindowRow()->storedAnalysis);
+    }
+
     public function testAnEntryDeletedBeforeTheSaveIsSkipped(): void
     {
         $entryId = $this->buildEntry()->requireId();
