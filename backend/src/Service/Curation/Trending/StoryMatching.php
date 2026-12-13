@@ -307,7 +307,8 @@ final readonly class StoryMatching
     }
 
     /**
-     * Shared entries lead among stories held beyond half, so a small story inside a big story's group cannot take it.
+     * Shared entries lead among stories sharing more than half of the smaller side,
+     * so a small story inside a big story's group cannot take it.
      *
      * @param Candidate $candidate
      *

@@ -160,7 +160,7 @@ Strato) would add a dependency on every install for state that one table holds.
 - **A versioned analysis** with a golden test, bumped only when the analysis output changes, rather than a
   truncate-on-deploy step that is easy to forget.
 - **Clients follow the tick:** `builtAt` and `nextBuildDueAt` track the latest day update.
-- **Story matching puts stories the group holds more than half of first, then prefers the one sharing most**
+- **Story matching puts stories sharing more than half of the smaller side first, then prefers the one sharing most**
   (then overlap, more in-window members, the older id), in both attach and reshape. Reason: the lab replay's
   side-story theft, where a tick's small story wholly inside a big story's group overlapped it 1.0 and took the group
   at the next full build (Serbia, Fahrplanwechsel). It keeps #2128: a story touching the group only at the threshold
