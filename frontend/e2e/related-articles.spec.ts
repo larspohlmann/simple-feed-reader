@@ -4,7 +4,7 @@ import type { EntryDto } from '../src/app/reader/models';
 import type { ReadingLayout } from '../src/app/reader/reading-layout.service';
 import { nextFrames, settleAnimations } from './support/animations';
 import { signInWithLayout, stubMePreferences } from './support/auth';
-import { INLINE_IMAGE } from './support/images';
+import { withInlineImage } from './support/images';
 import { entryDetailJson, entryWire, readerFailedJson, stubEntryStates } from './support/reader';
 import { liftTouch, touchDrag } from './support/scroll';
 
@@ -25,13 +25,11 @@ function storyEntry(id: number, title: string, source: string): EntryDto {
   });
 }
 
-function withImage(entry: EntryDto): EntryDto {
-  return { ...entry, imageUrl: INLINE_IMAGE, imageWidth: 1200, imageHeight: 800 };
-}
-
-const ARTICLE_A = withImage(storyEntry(9101, 'Harbour bridge reopens after repairs', 'Heise'));
+const ARTICLE_A = withInlineImage(
+  storyEntry(9101, 'Harbour bridge reopens after repairs', 'Heise'),
+);
 const ARTICLE_B = storyEntry(9102, 'Commuters return to the harbour bridge', 'Tagesschau');
-const ARTICLE_C = withImage(
+const ARTICLE_C = withInlineImage(
   storyEntry(9103, 'What the bridge repairs cost the city', 'Der Spiegel'),
 );
 const ARTICLES = [ARTICLE_A, ARTICLE_B, ARTICLE_C];
