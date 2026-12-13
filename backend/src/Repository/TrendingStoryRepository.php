@@ -353,8 +353,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             . ' WHERE ' . implode(' AND ', [
                 'story.user_id = :user',
                 'hidden.story_id IS NULL',
-                MutedEntrySql::buildNotMuted('member_entry', 'story.user_id'),
-                ThreadRootSql::buildRootOnly('member_entry'),
+                ...self::visibleMember('member_entry'),
                 TrendingPlacementSql::buildPlacedCondition($reader->window, 'story_member'),
                 ...TrendingSourcesSql::noEarlierCopies($reader->window),
                 ...self::notShownInAShorterWindow($reader),
@@ -377,8 +376,33 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             . ' JOIN entry earlier_entry ON earlier_entry.id = earlier.entry_id'
             . \sprintf(' WHERE earlier.story_id = story.id AND earlier.time_window = \'%s\'', $reader->window->value)
             . ' AND earlier_entry.effective_date < :shorterWindowStart'
-            . ' AND ' . MutedEntrySql::buildNotMuted('earlier_entry', 'story.user_id')
-            . ' AND ' . ThreadRootSql::buildRootOnly('earlier_entry') . '))'];
+            . ' AND ' . implode(' AND ', self::visibleMember('earlier_entry')) . '))'];
+    }
+
+    /**
+     * @return array{shorterWindowStoryIds: list<int>, shorterWindowStart: \DateTimeImmutable}|array{}
+     */
+    private static function shorterWindowParameters(ReaderWindowModel $reader): array
+    {
+        if ($reader->shorterWindowStories === null) {
+            return [];
+        }
+
+        return [
+            'shorterWindowStoryIds' => $reader->shorterWindowStories->storyIds,
+            'shorterWindowStart' => $reader->shorterWindowStories->windowStart,
+        ];
+    }
+
+    /**
+     * @return list<string> what lets an entry of a story count for its reader
+     */
+    private static function visibleMember(string $entryAlias): array
+    {
+        return [
+            MutedEntrySql::buildNotMuted($entryAlias, 'story.user_id'),
+            ThreadRootSql::buildRootOnly($entryAlias),
+        ];
     }
 
     /** At least the reader's threshold of sources (the select's `outlet_count`), and two article feeds or two sites. */
@@ -391,13 +415,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return array{
-     *     user: int,
-     *     minimum: int,
-     *     minimumArticleSources: int,
-     *     shorterWindowStoryIds: list<int>,
-     *     shorterWindowStart: ?\DateTimeImmutable,
-     * }
+     * @return array<string, mixed>
      */
     private static function visibilityParameters(ReaderWindowModel $reader): array
     {
@@ -405,8 +423,6 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             'user' => $reader->userId,
             'minimum' => $reader->minimumOutlets,
             'minimumArticleSources' => self::MINIMUM_ARTICLE_SOURCES,
-            'shorterWindowStoryIds' => $reader->shorterWindowStories->storyIds ?? [],
-            'shorterWindowStart' => $reader->shorterWindowStories?->windowStart,
-        ];
+        ] + self::shorterWindowParameters($reader);
     }
 }

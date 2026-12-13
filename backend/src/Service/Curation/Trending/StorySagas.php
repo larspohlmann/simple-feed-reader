@@ -57,10 +57,17 @@ final readonly class StorySagas
     private function linkSimilarStories(array $profiles): array
     {
         $parents = array_combine(array_keys($profiles), array_keys($profiles));
-        foreach ($this->collectPairsSharingAStem($profiles) as $lower => $highers) {
-            foreach (array_keys($highers) as $higher) {
-                if ($profiles[$lower]->computeSimilarity($profiles[$higher]) >= self::SAGA_SIMILARITY) {
-                    $parents[self::findRoot($parents, $higher)] = self::findRoot($parents, $lower);
+        foreach ($this->groupPositionsByStem($profiles) as $positions) {
+            $count = \count($positions);
+            for ($index = 0; $index < $count; ++$index) {
+                for ($other = $index + 1; $other < $count; ++$other) {
+                    $lower = $positions[$index];
+                    $higher = $positions[$other];
+                    $lowerRoot = self::findRoot($parents, $lower);
+                    $higherRoot = self::findRoot($parents, $higher);
+                    if ($lowerRoot !== $higherRoot && $this->areSimilar($profiles, $lower, $higher)) {
+                        $parents[$higherRoot] = $lowerRoot;
+                    }
                 }
             }
         }
@@ -68,12 +75,18 @@ final readonly class StorySagas
         return array_map(static fn (int $position): int => self::findRoot($parents, $position), $parents);
     }
 
+    /** @param array<int, GroupProfileModel> $profiles */
+    private function areSimilar(array $profiles, int $left, int $right): bool
+    {
+        return $profiles[$left]->computeSimilarity($profiles[$right]) >= self::SAGA_SIMILARITY;
+    }
+
     /**
      * @param array<int, GroupProfileModel> $profiles
      *
-     * @return array<int, array<int, true>> lower position => higher positions sharing a profile stem with it
+     * @return array<int|string, list<int>> stem id => positions of the stories whose profile holds it
      */
-    private function collectPairsSharingAStem(array $profiles): array
+    private function groupPositionsByStem(array $profiles): array
     {
         $positionsByStem = [];
         foreach ($profiles as $position => $profile) {
@@ -82,16 +95,7 @@ final readonly class StorySagas
             }
         }
 
-        $pairs = [];
-        foreach ($positionsByStem as $positions) {
-            foreach ($positions as $index => $lower) {
-                foreach (\array_slice($positions, $index + 1) as $higher) {
-                    $pairs[$lower][$higher] = true;
-                }
-            }
-        }
-
-        return $pairs;
+        return $positionsByStem;
     }
 
     /** @param array<int, int> $parents */
