@@ -108,6 +108,17 @@ final class ReaderWindowsTest extends DbTestCase
     }
 
     /** @return list<int> */
+    public function testTheShownStoriesStayAListWhenAStoryAboveTheLastIsHidden(): void
+    {
+        $minimum = TrendingWindow::Day->computeMinimumOutlets(self::SNAPSHOT_ACTIVE_FEEDS);
+        $worthShowing = $this->persistStoriesWorthShowing($minimum);
+        $this->storyOfSites(6, $this->sitesNamed($minimum - 1), 0);
+        $shared = $this->storyOfSites(7, $this->sitesNamed(3), $minimum - 3);
+        $this->persistSnapshot();
+
+        self::assertSame([...$worthShowing, $shared->requireId()], $this->shownStoryIds());
+    }
+
     private function persistStoriesWorthShowing(int $minimum): array
     {
         $storyIds = [];
