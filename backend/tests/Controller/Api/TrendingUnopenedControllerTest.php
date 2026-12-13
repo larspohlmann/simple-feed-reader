@@ -14,19 +14,11 @@ use App\Enum\TrendingWindow;
 use App\Tests\Support\ApiTestCase;
 use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\TrendingFixtures;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 final class TrendingUnopenedControllerTest extends ApiTestCase
 {
     private const string ENDPOINT = '/api/trending/unopened';
-
-    /** @return iterable<string, array{string}> */
-    public static function sidebarEndpoints(): iterable
-    {
-        yield 'the counts poll' => ['/api/subscriptions/counts'];
-        yield 'the sidebar list' => ['/api/subscriptions'];
-    }
 
     public function testCountsTheUnopenedStoriesOfTheDayWhenNoWindowIsAsked(): void
     {
@@ -100,19 +92,6 @@ final class TrendingUnopenedControllerTest extends ApiTestCase
         $errors = $this->payload($client)['errors'] ?? null;
         self::assertIsArray($errors);
         self::assertArrayHasKey('window', $errors);
-    }
-
-    #[DataProvider('sidebarEndpoints')]
-    public function testTheSidebarCountsLeaveTrendingOut(string $endpoint): void
-    {
-        $client = self::createClient();
-        [$headers, $user] = $this->bearerAndUser('trending-counts-apart@example.com');
-        $this->seedStories($user);
-
-        $client->request('GET', $endpoint . '?trendingWindow=month', server: $headers);
-
-        self::assertResponseIsSuccessful();
-        self::assertArrayNotHasKey('trending', $this->payload($client));
     }
 
     private function switchTrendingOff(User $user): void

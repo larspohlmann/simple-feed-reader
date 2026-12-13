@@ -21,18 +21,14 @@ enum TrendingWindow: string
     private const int HOUR = 3_600;
     private const int PER_MILLE = 1_000;
 
-    /**
-     * @param string $parameter the query parameter a refusal names
-     *
-     * @throws ValidationException when the value names neither window
-     */
-    public static function fromRequestValue(?string $value, string $parameter = 'window'): self
+    /** @throws ValidationException when the value names neither window */
+    public static function fromRequestValue(?string $value): self
     {
         if ($value === null || $value === '') {
             return self::Day;
         }
 
-        return self::caseOrRefusal($value, $parameter);
+        return self::caseOrRefusal($value, 'window');
     }
 
     public function startBefore(\DateTimeImmutable $now): \DateTimeImmutable

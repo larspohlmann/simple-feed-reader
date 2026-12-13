@@ -8,7 +8,7 @@ use App\Enum\SocialNetwork;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 
 /**
- * The sidebar poll's payload: each subscription's counts and the surface totals, nothing else. A subscription
+ * The sidebar poll's payload: each subscription's counts and the sidebar totals, nothing else. A subscription
  * missing from the list has no entries; the client counts it as zero.
  */
 final class SubscriptionCountsJson
@@ -38,7 +38,7 @@ final class SubscriptionCountsJson
             ];
         }
 
-        return ['subscriptions' => $subscriptions, ...self::surfaceTotals($tallies)];
+        return ['subscriptions' => $subscriptions, ...self::sidebarTotals($tallies)];
     }
 
     /**
@@ -54,7 +54,7 @@ final class SubscriptionCountsJson
      *   }
      * }
      */
-    public static function surfaceTotals(SubscriptionTalliesModel $tallies): array
+    public static function sidebarTotals(SubscriptionTalliesModel $tallies): array
     {
         return [
             'favoritesCount' => $tallies->flagCounts['favorites'],

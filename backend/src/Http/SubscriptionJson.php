@@ -51,7 +51,7 @@ final class SubscriptionJson
                 ),
                 $subscriptions,
             ),
-            ...SubscriptionCountsJson::surfaceTotals($tallies),
+            ...SubscriptionCountsJson::sidebarTotals($tallies),
             'socialAccounts' => array_map(self::socialAccount(...), $socialAccounts),
             'lemmyHosts' => $lemmyHosts,
         ];

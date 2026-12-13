@@ -8,11 +8,12 @@ use App\Http\SubscriptionCountsJson;
 use App\Service\Library\Subscription\Model\SubscriptionTalliesModel;
 use App\Service\Library\Subscription\Model\UnreadTotalsModel;
 use App\Service\Library\Subscription\Model\YourStreamTallyModel;
+use App\Tests\Support\SubscriptionTallies;
 use PHPUnit\Framework\TestCase;
 
 final class SubscriptionCountsJsonTest extends TestCase
 {
-    public function testMapsUnreadAndEntryCountsAndSurfaceTotals(): void
+    public function testMapsUnreadAndEntryCountsAndSidebarTotals(): void
     {
         $payload = SubscriptionCountsJson::from(new SubscriptionTalliesModel(
             [12 => 3],
@@ -47,16 +48,7 @@ final class SubscriptionCountsJsonTest extends TestCase
 
     public function testAnEmptyAccountMapsToEmptySubscriptionsAndZeroTotals(): void
     {
-        $payload = SubscriptionCountsJson::from(
-            new SubscriptionTalliesModel(
-                [],
-                [],
-                ['favorites' => 0, 'kept' => 0, 'shared' => 0, 'viewed' => 0, 'liked' => 0],
-                new UnreadTotalsModel(0, [], [], [], 0, ['tags' => 0, 'feeds' => 0]),
-                [],
-                YourStreamTallyModel::unavailable(),
-            ),
-        );
+        $payload = SubscriptionCountsJson::from(SubscriptionTallies::buildEmpty());
 
         self::assertSame([], $payload['subscriptions']);
         self::assertSame(0, $payload['favoritesCount']);
@@ -67,14 +59,7 @@ final class SubscriptionCountsJsonTest extends TestCase
 
     public function testCarriesNotificationCounts(): void
     {
-        $payload = SubscriptionCountsJson::from(new SubscriptionTalliesModel(
-            [],
-            [],
-            ['favorites' => 0, 'kept' => 0, 'shared' => 0, 'viewed' => 0, 'liked' => 0],
-            new UnreadTotalsModel(0, [], [], [], 0, ['tags' => 0, 'feeds' => 0]),
-            ['mastodon' => 2, 'bluesky' => 1],
-            YourStreamTallyModel::unavailable(),
-        ));
+        $payload = SubscriptionCountsJson::from(SubscriptionTallies::buildEmpty(['mastodon' => 2, 'bluesky' => 1]));
 
         self::assertSame([
             ['network' => 'bluesky', 'unseenCount' => 1],

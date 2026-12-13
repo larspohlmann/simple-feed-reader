@@ -14,10 +14,11 @@ use App\Service\Library\Subscription\Model\UnreadTotalsModel;
 use App\Service\Library\Subscription\Model\YourStreamTallyModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SocialAccounts;
+use App\Tests\Support\SubscriptionTallies;
 
 final class SubscriptionJsonListTest extends DbTestCase
 {
-    public function testEachSubscriptionCarriesItsCountsAndTheSurfaceTotalsFollow(): void
+    public function testEachSubscriptionCarriesItsCountsAndTheSidebarTotalsFollow(): void
     {
         $user = new User('subscription-list@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
         $this->entityManager->persist($user);
@@ -63,19 +64,7 @@ final class SubscriptionJsonListTest extends DbTestCase
         $this->entityManager->persist($mastodon);
         $this->entityManager->flush();
 
-        $payload = SubscriptionJson::list(
-            [],
-            new SubscriptionTalliesModel(
-                [],
-                [],
-                ['favorites' => 0, 'kept' => 0, 'shared' => 0, 'viewed' => 0, 'liked' => 0],
-                new UnreadTotalsModel(0, [], [], [], 0, ['tags' => 0, 'feeds' => 0]),
-                [],
-                YourStreamTallyModel::unavailable(),
-            ),
-            [$bluesky, $mastodon],
-            [],
-        );
+        $payload = SubscriptionJson::list([], SubscriptionTallies::buildEmpty(), [$bluesky, $mastodon], []);
 
         self::assertSame(
             [
@@ -108,19 +97,7 @@ final class SubscriptionJsonListTest extends DbTestCase
         $this->entityManager->persist($bluesky);
         $this->entityManager->flush();
 
-        $payload = SubscriptionJson::list(
-            [],
-            new SubscriptionTalliesModel(
-                [],
-                [],
-                ['favorites' => 0, 'kept' => 0, 'shared' => 0, 'viewed' => 0, 'liked' => 0],
-                new UnreadTotalsModel(0, [], [], [], 0, ['tags' => 0, 'feeds' => 0]),
-                [],
-                YourStreamTallyModel::unavailable(),
-            ),
-            [$bluesky],
-            [],
-        );
+        $payload = SubscriptionJson::list([], SubscriptionTallies::buildEmpty(), [$bluesky], []);
 
         self::assertSame(
             [
