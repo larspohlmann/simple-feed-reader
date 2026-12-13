@@ -66,6 +66,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript: null,
       summary: null,
+      articleSite: null,
     };
 
     beforeEach(() =>
@@ -87,6 +88,7 @@ describe('EntryBodyService', () => {
         chapters: [],
         transcript: null,
         summary: null,
+        articleSite: null,
       });
       expect(findBody).not.toHaveBeenCalled();
     });
@@ -153,6 +155,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript: null,
       summary: null,
+      articleSite: null,
     });
   });
 
@@ -174,6 +177,7 @@ describe('EntryBodyService', () => {
       chapters,
       transcript: null,
       summary: null,
+      articleSite: null,
     });
   });
 
@@ -192,6 +196,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript: null,
       summary: null,
+      articleSite: null,
     });
   });
 
@@ -211,6 +216,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript: null,
       summary: null,
+      articleSite: null,
     });
     ctrl.expectNone('https://api.test/api/entries/1');
   });
@@ -260,6 +266,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript,
       summary: null,
+      articleSite: null,
     });
   });
 
@@ -297,6 +304,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript: null,
       summary: SAVED,
+      articleSite: null,
     });
     ctrl.expectNone('https://api.test/api/entries/1');
   });
@@ -323,6 +331,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript: null,
       summary: null,
+      articleSite: null,
     });
   });
 
@@ -347,6 +356,7 @@ describe('EntryBodyService', () => {
         chapters: [],
         transcript: null,
         summary: null,
+        articleSite: null,
       });
       ctrl
         .expectOne('https://api.test/api/entries/1')
@@ -358,6 +368,7 @@ describe('EntryBodyService', () => {
         chapters: [],
         transcript: null,
         summary: null,
+        articleSite: null,
       });
     });
 
@@ -377,6 +388,7 @@ describe('EntryBodyService', () => {
         chapters: [],
         transcript: null,
         summary: null,
+        articleSite: null,
       });
     });
 
@@ -398,6 +410,7 @@ describe('EntryBodyService', () => {
         chapters: [],
         transcript: null,
         summary: null,
+        articleSite: null,
       });
     });
 
@@ -417,6 +430,7 @@ describe('EntryBodyService', () => {
         chapters: [],
         transcript: null,
         summary: null,
+        articleSite: null,
       });
     });
 
@@ -431,6 +445,7 @@ describe('EntryBodyService', () => {
         entry: { transcript: null, id: 1, contentHtml: '' },
         completed: { id: 1 },
         summary: null,
+        articleSite: null,
       });
 
       expect(mergeCompleted.mock.calls).toEqual([[[{ id: 1 }]]]);
@@ -464,6 +479,7 @@ describe('EntryBodyService', () => {
       ctrl.expectOne(`https://api.test/api/entries/${id}`).flush({
         entry: { contentHtml: `<p>${id}</p>` },
         summary: null,
+        articleSite: null,
       });
     }
     // Touch id 1 so it is no longer the least recently used entry.
@@ -507,6 +523,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript: null,
       summary: null,
+      articleSite: null,
     });
   });
 
@@ -528,6 +545,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript: null,
       summary: null,
+      articleSite: null,
     });
     expect(first()).toEqual({
       status: 'ok',
@@ -535,6 +553,7 @@ describe('EntryBodyService', () => {
       chapters: [],
       transcript: null,
       summary: null,
+      articleSite: null,
     });
   });
 
@@ -582,6 +601,7 @@ describe('EntryBodyService', () => {
         chapters: [],
         transcript: null,
         summary: null,
+        articleSite: null,
       });
     });
   });

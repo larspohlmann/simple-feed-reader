@@ -11,6 +11,7 @@ function article(url: string): ReaderArticle {
     title: 'T',
     byline: null,
     siteName: null,
+    siteIconUrl: null,
     contentHtml: '<p>body</p>',
     excerpt: null,
     paywalled: false,

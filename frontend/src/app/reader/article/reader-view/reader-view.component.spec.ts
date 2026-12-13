@@ -19,7 +19,7 @@ import { EntryBodyService, EntryBodyState } from '../content/entry-body.service'
 import { articleScrollKey } from '../../scroll/list-scroll-memory';
 import { entryPageKey } from '../reading/article-page-key';
 import { EntryArticlePage } from './entry-article-page';
-import { ChapterDto, EntryDto, ReaderContent, TranscriptDto } from '../../models';
+import { ArticleSiteDto, ChapterDto, EntryDto, ReaderContent, TranscriptDto } from '../../models';
 import { aReaderArticle, aReaderFailure } from '../../../../testing/reader-content-testing';
 import { ReaderModeService } from '../content/reader-mode.service';
 import { ReadingFocusService } from '../../../core/preferences/reading-focus.service';
@@ -87,6 +87,17 @@ class FakeEntryBodyService {
 
   seed(id: number, html: string | null, chapters: ChapterDto[] = []): void {
     this.stateFor(id).set({ status: 'ok', html, chapters, transcript: null, summary: null });
+  }
+
+  seedSite(id: number, articleSite: ArticleSiteDto): void {
+    this.stateFor(id).set({
+      status: 'ok',
+      html: DEFAULT_BODY,
+      chapters: [],
+      transcript: null,
+      summary: null,
+      articleSite,
+    });
   }
 
   seedTranscript(id: number, html: string, transcript: TranscriptDto): void {
@@ -497,6 +508,52 @@ describe('ReaderViewComponent', () => {
 
       expect(link.target).toBe('');
       expect(link.getAttribute('href')).toContain('subscription=');
+    });
+  });
+
+  describe("the article's own site (#2911)", () => {
+    const site: ArticleSiteDto = {
+      name: 'Models and Risk - Blog',
+      url: 'https://blog.test/',
+      iconUrl: null,
+    };
+    const meta = (over: Partial<EntryDto> = {}, articleSite: ArticleSiteDto | null = site) => {
+      const open = entry({ source: 'Bubbles', author: 'Ada', ...over });
+      if (articleSite) fakeBody.seedSite(open.id, articleSite);
+      const element = mount(open).nativeElement as HTMLElement;
+      return element.querySelector('.meta')!;
+    };
+    const flat = (element: Element): string => element.textContent!.replace(/\s+/g, ' ').trim();
+
+    it('leads the byline with the site, then via the feed, then the time', () => {
+      const text = flat(meta());
+
+      expect(text).toMatch(/^Models and Risk - Blog · via (?:rss_feed)?Bubbles · Ada · /);
+    });
+
+    it('links the site and keeps the feed link after via', () => {
+      const element = meta();
+
+      expect(element.querySelector('app-article-site a')?.getAttribute('href')).toBe(
+        'https://blog.test/',
+      );
+      expect(element.querySelector('app-entry-source a.source')?.textContent?.trim()).toBe(
+        'Bubbles',
+      );
+    });
+
+    it('leaves out an author equal to the site name', () => {
+      const text = flat(meta({ author: 'Models and Risk - Blog' }));
+
+      expect(text).not.toContain('· Models and Risk - Blog ·');
+      expect(text).toMatch(/^Models and Risk - Blog · via (?:rss_feed)?Bubbles · \S/);
+    });
+
+    it('is unchanged without a site', () => {
+      const element = meta({}, null);
+
+      expect(element.querySelector('app-article-site')).toBeNull();
+      expect(flat(element)).not.toContain('via');
     });
   });
 

@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
-import { NEVER } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { anEntry } from '../../../../testing/entry-testing';
-import { ChapterDto, TranscriptDto } from '../../models';
+import { ArticleSiteDto, ChapterDto, ReaderContent, TranscriptDto } from '../../models';
+import { aReaderArticle } from '../../../../testing/reader-content-testing';
 import { ArticleSource } from './article-source.service';
 import { EntryBodyService, EntryBodyState } from './entry-body.service';
 import { ReaderContentService } from './reader-content.service';
@@ -223,5 +224,91 @@ describe('ArticleSource showing an entry', () => {
 
     expect(source.entry()).toBe(kept);
     expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ArticleSource articleSite', () => {
+  const detailSite: ArticleSiteDto = {
+    name: 'Detail Site',
+    url: 'https://blog.test/',
+    iconUrl: 'https://blog.test/detail.ico',
+  };
+
+  function sourceWith(articleSite: ArticleSiteDto | null, reader: Observable<ReaderContent>) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideConnectivityForTest(),
+        ArticleSource,
+        {
+          provide: ReaderContentService,
+          useValue: { load: () => reader },
+        },
+        {
+          provide: ReaderModeService,
+          useValue: {
+            mode: () => 'reader',
+            reset: jest.fn(),
+            setOriginalOnly: jest.fn(),
+            enableToggle: jest.fn(),
+          },
+        },
+        {
+          provide: EntryBodyService,
+          useValue: {
+            body: () =>
+              signal<EntryBodyState>({
+                status: 'ok',
+                html: null,
+                chapters: [],
+                transcript: null,
+                summary: null,
+                articleSite,
+              }),
+          },
+        },
+      ],
+    });
+    const source = TestBed.inject(ArticleSource);
+    source.show(anEntry({ id: 1, url: 'https://blog.test/post' }));
+    return source;
+  }
+
+  it('articleSite is null without a detail site', () => {
+    const source = sourceWith(
+      null,
+      of(aReaderArticle({ siteName: 'X', siteIconUrl: 'https://i/x' })),
+    );
+
+    expect(source.articleSite()).toBeNull();
+  });
+
+  it("reader siteName and icon override the detail's once the article arrives", () => {
+    const source = sourceWith(
+      detailSite,
+      of(aReaderArticle({ siteName: 'Reader Site', siteIconUrl: 'https://blog.test/reader.png' })),
+    );
+
+    expect(source.articleSite()).toEqual({
+      name: 'Reader Site',
+      url: 'https://blog.test/',
+      iconUrl: 'https://blog.test/reader.png',
+    });
+  });
+
+  it("keeps the detail's name and icon when the reader has none", () => {
+    const source = sourceWith(detailSite, of(aReaderArticle({ siteName: '', siteIconUrl: null })));
+
+    expect(source.articleSite()).toEqual(detailSite);
+  });
+
+  it('detail values stand while the reader is loading or failed', () => {
+    expect(sourceWith(detailSite, NEVER).articleSite()).toEqual(detailSite);
+
+    TestBed.resetTestingModule();
+    const failed = sourceWith(
+      detailSite,
+      throwError(() => new Error('down')),
+    );
+    expect(failed.articleSite()).toEqual(detailSite);
   });
 });

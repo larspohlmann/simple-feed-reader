@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { Observable } from 'rxjs';
-import { EntryDto, ReaderContent, ReaderFailure } from '../../models';
+import { ArticleSiteDto, EntryDto, ReaderContent, ReaderFailure } from '../../models';
 import { EntryBodyService } from './entry-body.service';
 import { escapeHtml } from '../../../shared/escape-html';
 import { ReaderContentService } from './reader-content.service';
@@ -103,6 +103,19 @@ export class ArticleSource {
   readonly transcriptIsTheBody = computed(() => {
     const body = this.feedBody();
     return body?.status === 'ok' && body.transcript !== null && textOf(body.html) === '';
+  });
+
+  /** The site the entry's URL lives on, named and iconed by the reader's page once it has loaded. */
+  readonly articleSite = computed<ArticleSiteDto | null>(() => {
+    const body = this.feedBody();
+    const detail = body?.status === 'ok' ? (body.articleSite ?? null) : null;
+    if (detail === null) return null;
+    const article = this.article();
+    return {
+      name: article?.siteName || detail.name,
+      url: detail.url,
+      iconUrl: article?.siteIconUrl ?? detail.iconUrl,
+    };
   });
 
   readonly savedSummary = computed<SavedSummary | null>(() => {

@@ -1,0 +1,7 @@
+@let current = site();
+@if (current.iconUrl) {
+  <app-favicon [url]="current.iconUrl" [size]="size()" />
+}
+<a class="site" appOwnInstanceHref [href]="current.url" target="_blank" rel="noopener noreferrer">{{
+  current.name
+}}</a>
