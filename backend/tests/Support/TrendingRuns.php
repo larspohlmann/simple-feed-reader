@@ -19,6 +19,7 @@ final class TrendingRuns
 {
     public const string VOLCANO_HEADLINE = 'Vulkan Ausbruch Island';
     public const string VOLCANO_REPLY_HEADLINE = 'Island: Vulkan Ausbruch heute';
+    public const string ANALYSED_AT = '2031-05-14 12:00:00';
 
     private static ?WordEquivalents $equivalents = null;
 
@@ -49,7 +50,7 @@ final class TrendingRuns
     public static function analyse(WindowEntryModel $entry, ?SharedArticleModel $article = null): EntryAnalysisModel
     {
         self::$equivalents ??= StemmingWiring::equivalents();
-        $analysedAt = new \DateTimeImmutable('2031-05-14 12:00:00', new \DateTimeZone('UTC'));
+        $analysedAt = new \DateTimeImmutable(self::ANALYSED_AT, new \DateTimeZone('UTC'));
 
         return (new HeadlineAnalyser(self::$equivalents, $analysedAt))->analyse($entry, $article);
     }

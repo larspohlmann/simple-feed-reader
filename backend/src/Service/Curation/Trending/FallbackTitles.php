@@ -167,7 +167,7 @@ final readonly class FallbackTitles
                 $entryId,
                 $text,
                 $scores[$entryId],
-                $run->readEffectiveTime($entryId),
+                $run->timeline->readEffectiveTime($entryId),
             ),
             array_keys($cleaned),
             $cleaned,
@@ -190,7 +190,7 @@ final readonly class FallbackTitles
         $since = $group->lastSeen->getTimestamp() - self::RECENT_SECONDS;
         $recent = array_values(array_filter(
             $inLanguage,
-            static fn (StoryMemberModel $member): bool => $run->readEffectiveTime($member->entryId) >= $since,
+            static fn (StoryMemberModel $member): bool => $run->timeline->readEffectiveTime($member->entryId) >= $since,
         ));
 
         return $recent === [] ? $inLanguage : $recent;
@@ -263,7 +263,7 @@ final readonly class FallbackTitles
             $postsByLink[$linkId][$member->urlHash ?? 'entry ' . $member->entryId] = true;
             $newestHolderByLink[$linkId] = max(
                 $newestHolderByLink[$linkId] ?? [0, 0],
-                [$run->readEffectiveTime($member->entryId), $member->entryId],
+                [$run->timeline->readEffectiveTime($member->entryId), $member->entryId],
             );
         }
         if ($newestHolderByLink === []) {
@@ -316,8 +316,8 @@ final readonly class FallbackTitles
         usort(
             $members,
             static fn (StoryMemberModel $left, StoryMemberModel $right): int
-                => [$run->readEffectiveTime($right->entryId), $right->entryId]
-                    <=> [$run->readEffectiveTime($left->entryId), $left->entryId],
+                => [$run->timeline->readEffectiveTime($right->entryId), $right->entryId]
+                    <=> [$run->timeline->readEffectiveTime($left->entryId), $left->entryId],
         );
 
         return $members;

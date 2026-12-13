@@ -8,9 +8,11 @@ use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\EntryAnalysisModel;
 use App\Service\Curation\Trending\Model\StoryMemberModel;
+use App\Service\Curation\Trending\Model\TrendingStoryModel;
 use App\Service\Curation\Trending\Model\WindowEntryModel;
+use App\Service\Curation\Trending\Model\WindowRowModel;
 
-/** One rebuild of one window: who published each entry when, which URLs it carries, and the headline index. */
+/** One rebuild of one window: who published each entry, which URLs it carries, its times and the headline index. */
 final class TrendingRun
 {
     /** @var array<int, int> */
@@ -19,14 +21,13 @@ final class TrendingRun
     /** @var array<int, StoryMemberModel> */
     private array $members = [];
 
-    /** @var array<int, int> entry id => effective date in Unix seconds */
-    private array $effectiveTimes = [];
-
     /** @var array<string, array<array-key, list<int>>> per key kind, the entries carrying each key */
     private array $entriesByKey = ['url' => [], 'item' => [], 'crossPost' => []];
 
     /** @var array<string, string> one string per site, however many entries share it */
     private array $sites = [];
+
+    public readonly EntryTimeline $timeline;
 
     public function __construct(
         public readonly TrendingWindow $window,
@@ -34,13 +35,75 @@ final class TrendingRun
         public readonly HeadlineWindow $headlines,
         public readonly ?FeedLanguage $readerLanguage = null,
     ) {
+        $this->timeline = new EntryTimeline($window->maxLinkGapSeconds());
+    }
+
+    /** A window row arrives when it was created or analysed, whichever is later. */
+    public function addRow(WindowRowModel $row, EntryAnalysisModel $analysis): void
+    {
+        $this->index($row->entry, $row->entry->links->urlHashes(), $analysis);
+        $this->timeline->add(
+            $row->entry->id,
+            $row->entry->effectiveDate,
+            max($row->createdAt, $analysis->analysedAt),
+        );
     }
 
     /** @param list<string> $urlHashes the entry's own and its shared article's, distinct */
     public function add(WindowEntryModel $entry, array $urlHashes, EntryAnalysisModel $analysis): void
     {
+        $this->index($entry, $urlHashes, $analysis);
+        $this->timeline->add($entry->id, $entry->effectiveDate, $analysis->analysedAt);
+    }
+
+    /** @return list<int> */
+    public function entryIds(): array
+    {
+        return array_keys($this->feedOfEntry);
+    }
+
+    public function entryCount(): int
+    {
+        return \count($this->feedOfEntry);
+    }
+
+    /** @param non-empty-list<int> $entryIds */
+    public function buildStory(array $entryIds): TrendingStoryModel
+    {
+        $members = array_map($this->readMember(...), $entryIds);
+        $times = array_map($this->timeline->readEffectiveTime(...), $entryIds);
+
+        return new TrendingStoryModel($members, self::instant(min($times)), self::instant(max($times)));
+    }
+
+    public function readMember(int $entryId): StoryMemberModel
+    {
+        return $this->members[$entryId];
+    }
+
+    public function sameFeed(int $oneEntryId, int $otherEntryId): bool
+    {
+        return $this->feedOfEntry[$oneEntryId] === $this->feedOfEntry[$otherEntryId];
+    }
+
+    public function mayLink(int $oneEntryId, int $otherEntryId): bool
+    {
+        return !$this->sameFeed($oneEntryId, $otherEntryId) && $this->timeline->withinGap($oneEntryId, $otherEntryId);
+    }
+
+    /** @return list<list<int>> the entries of every URL, item and cross-post group that more than one entry carries */
+    public function collectEntriesSharingAKey(): array
+    {
+        return array_values(array_filter(
+            array_merge(...array_map(array_values(...), array_values($this->entriesByKey))),
+            static fn (array $entryIds): bool => \count($entryIds) > 1,
+        ));
+    }
+
+    /** @param list<string> $urlHashes */
+    private function index(WindowEntryModel $entry, array $urlHashes, EntryAnalysisModel $analysis): void
+    {
         $this->feedOfEntry[$entry->id] = $entry->feedId;
-        $this->effectiveTimes[$entry->id] = $entry->effectiveDate->getTimestamp();
         foreach ($urlHashes as $urlHash) {
             $this->indexEntry('url', $urlHash, $entry->id);
         }
@@ -59,54 +122,9 @@ final class TrendingRun
         $this->headlines->add($entry, $analysis);
     }
 
-    /** @return list<int> */
-    public function entryIds(): array
+    private static function instant(int $unixSeconds): \DateTimeImmutable
     {
-        return array_keys($this->feedOfEntry);
-    }
-
-    public function entryCount(): int
-    {
-        return \count($this->feedOfEntry);
-    }
-
-    public function readMember(int $entryId): StoryMemberModel
-    {
-        return $this->members[$entryId];
-    }
-
-    public function readEffectiveTime(int $entryId): int
-    {
-        return $this->effectiveTimes[$entryId];
-    }
-
-    public function sameFeed(int $oneEntryId, int $otherEntryId): bool
-    {
-        return $this->feedOfEntry[$oneEntryId] === $this->feedOfEntry[$otherEntryId];
-    }
-
-    public function gapSeconds(int $oneEntryId, int $otherEntryId): int
-    {
-        return abs($this->effectiveTimes[$oneEntryId] - $this->effectiveTimes[$otherEntryId]);
-    }
-
-    public function withinGap(int $oneEntryId, int $otherEntryId): bool
-    {
-        return $this->gapSeconds($oneEntryId, $otherEntryId) <= $this->window->maxLinkGapSeconds();
-    }
-
-    public function mayLink(int $oneEntryId, int $otherEntryId): bool
-    {
-        return !$this->sameFeed($oneEntryId, $otherEntryId) && $this->withinGap($oneEntryId, $otherEntryId);
-    }
-
-    /** @return list<list<int>> the entries of every URL, item and cross-post group that more than one entry carries */
-    public function collectEntriesSharingAKey(): array
-    {
-        return array_values(array_filter(
-            array_merge(...array_map(array_values(...), array_values($this->entriesByKey))),
-            static fn (array $entryIds): bool => \count($entryIds) > 1,
-        ));
+        return new \DateTimeImmutable('@' . $unixSeconds);
     }
 
     private function indexEntry(string $kind, int|string|null $key, int $entryId): void

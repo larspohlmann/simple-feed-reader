@@ -148,7 +148,7 @@ final class StorySagasTest extends TestCase
     /** @param non-empty-list<int> $entryIds */
     private function buildStory(array $entryIds): TrendingStoryModel
     {
-        $times = array_map($this->run->readEffectiveTime(...), $entryIds);
+        $times = array_map($this->run->timeline->readEffectiveTime(...), $entryIds);
 
         return new TrendingStoryModel(
             array_map($this->run->readMember(...), $entryIds),

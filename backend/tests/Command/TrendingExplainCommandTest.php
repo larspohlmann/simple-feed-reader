@@ -12,6 +12,7 @@ use App\Enum\FeedLanguage;
 use App\Repository\EntryRepository;
 use App\Service\Curation\Trending\StoryLinkSource\HeadlineLinks;
 use App\Service\Curation\Trending\TrendingExplainer;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
@@ -100,8 +101,9 @@ final class TrendingExplainCommandTest extends DbTestCase
         $entries = $this->entityManager->getRepository(Entry::class);
         self::assertInstanceOf(EntryRepository::class, $entries);
         $explainer = new TrendingExplainer(
-            TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC')),
+            TrendingWiring::grouping($this->entityManager),
             new HeadlineLinks(),
+            new NaiveUtcClock(new MockClock('2031-05-14 12:00:00', 'UTC')),
         );
 
         return new TrendingExplainCommand($explainer, $entries);

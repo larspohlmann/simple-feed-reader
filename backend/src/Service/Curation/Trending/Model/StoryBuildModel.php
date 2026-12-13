@@ -16,4 +16,9 @@ final readonly class StoryBuildModel
         public \DateTimeImmutable $builtAt,
     ) {
     }
+
+    public static function fromBuiltAt(int $userId, TrendingWindow $window, \DateTimeImmutable $builtAt): self
+    {
+        return new self($userId, $window, $window->startBefore($builtAt), $builtAt);
+    }
 }

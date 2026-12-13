@@ -100,14 +100,7 @@ final class StoryGroups
     /** @return list<int> */
     private function pickSample(int $groupId): array
     {
-        $members = $this->members[$groupId];
-        usort(
-            $members,
-            fn (int $left, int $right): int => [$this->run->readEffectiveTime($right), $right]
-                <=> [$this->run->readEffectiveTime($left), $left],
-        );
-
-        return \array_slice($members, 0, self::SAMPLE_SIZE);
+        return $this->run->timeline->pickNewest($this->members[$groupId], self::SAMPLE_SIZE);
     }
 
     private static function half(int $count): int

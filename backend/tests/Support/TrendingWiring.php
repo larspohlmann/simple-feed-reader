@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Entity\TrendingEntryAnalysis;
 use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\TrendingStoryFollow;
@@ -37,6 +38,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Lock\LockFactory;
@@ -54,7 +56,7 @@ final class TrendingWiring
         $naiveClock = new NaiveUtcClock($clock);
         $snapshots = self::snapshots($entityManager);
         $builder = new TrendingSnapshotBuilder(
-            self::grouping($entityManager, $clock),
+            self::grouping($entityManager),
             new TrendingEntryRepository($entityManager),
             self::policies($entityManager),
             self::history($entityManager),
@@ -105,17 +107,20 @@ final class TrendingWiring
         );
     }
 
-    public static function grouping(EntityManagerInterface $entityManager, ClockInterface $clock): TrendingGrouping
-    {
+    public static function grouping(
+        EntityManagerInterface $entityManager,
+        LoggerInterface $logger = new NullLogger(),
+    ): TrendingGrouping {
         return new TrendingGrouping(
             new TrendingEntryRepository($entityManager),
             self::filler(),
             StemmingWiring::equivalents(),
             self::storyLinks(),
             new StoryGrouping(),
-            new NaiveUtcClock($clock),
             self::cardLanguage(),
             $entityManager->getRepository(User::class),
+            $entityManager->getRepository(TrendingEntryAnalysis::class),
+            $logger,
         );
     }
 

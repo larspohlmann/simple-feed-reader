@@ -57,10 +57,10 @@ final readonly class HeadlineLinks implements StoryLinkSourceInterface
     private function collectFailures(TrendingRun $run, HeadlineOverlapModel $overlap): array
     {
         $failures = [];
-        if (!$run->withinGap($overlap->earlierEntryId, $overlap->entryId)) {
+        if (!$run->timeline->withinGap($overlap->earlierEntryId, $overlap->entryId)) {
             $failures[] = \sprintf(
                 'gap %.1f h > %g h',
-                $run->gapSeconds($overlap->earlierEntryId, $overlap->entryId) / self::SECONDS_PER_HOUR,
+                $run->timeline->gapSeconds($overlap->earlierEntryId, $overlap->entryId) / self::SECONDS_PER_HOUR,
                 $run->window->maxLinkGapSeconds() / self::SECONDS_PER_HOUR,
             );
         }

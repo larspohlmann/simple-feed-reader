@@ -89,13 +89,13 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             }
         };
         $builder = new TrendingSnapshotBuilder(
-            TrendingWiring::grouping($this->entityManager, $collectingTakesAMinute),
+            TrendingWiring::grouping($this->entityManager),
             new TrendingEntryRepository($this->entityManager),
             TrendingWiring::policies($this->entityManager),
             new TrendingStoryHistoryRepository($this->entityManager),
             TrendingWiring::snapshots($this->entityManager),
             $this->entityManager,
-            new NaiveUtcClock($this->clock),
+            new NaiveUtcClock($collectingTakesAMinute),
             $this->locks,
         );
 
@@ -126,7 +126,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     public function testAWindowWithoutABuildPolicyFailsNamingIt(): void
     {
         $builder = new TrendingSnapshotBuilder(
-            TrendingWiring::grouping($this->entityManager, $this->clock),
+            TrendingWiring::grouping($this->entityManager),
             new TrendingEntryRepository($this->entityManager),
             new ServiceLocator([]),
             new TrendingStoryHistoryRepository($this->entityManager),
@@ -1244,7 +1244,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     private function builderWith(EntityManagerInterface $entityManager): TrendingSnapshotBuilder
     {
         return new TrendingSnapshotBuilder(
-            TrendingWiring::grouping($this->entityManager, $this->clock),
+            TrendingWiring::grouping($this->entityManager),
             new TrendingEntryRepository($this->entityManager),
             TrendingWiring::policies($this->entityManager),
             new TrendingStoryHistoryRepository($this->entityManager),
@@ -1440,8 +1440,10 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
     /** @return non-empty-array<int, float> the Centroid score of every member of the week's one story */
     private function weekScores(): array
     {
-        $grouping = TrendingWiring::grouping($this->entityManager, $this->clock);
-        $run = $grouping->collect($this->ownerId(), TrendingWindow::Week);
+        $grouping = TrendingWiring::grouping($this->entityManager);
+        $run = $grouping->collect(
+            StoryBuildModel::fromBuiltAt($this->ownerId(), TrendingWindow::Week, $this->clock->now()),
+        );
         $stories = $grouping->stories($run);
         self::assertCount(1, $stories);
 
