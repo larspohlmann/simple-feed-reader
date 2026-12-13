@@ -30,6 +30,9 @@ final readonly class TrendingStoryHistoryRepository
 
     private const int FALLBACK_TITLE_LENGTH = 1024;
 
+    private const string MEMBER_JOIN_BOUND = 'SELECT %s(member.joined_at) FROM trending_story_entry member'
+        . ' WHERE member.story_id = :story';
+
     private const string MEMBER_COLUMNS = 'entry_id, feed_id, article_site, shared_link_id, joined_at';
 
     private const string INSERT_MEMBERS = 'INSERT INTO trending_story_entry (story_id, ' . self::MEMBER_COLUMNS . ')';
@@ -169,6 +172,7 @@ final readonly class TrendingStoryHistoryRepository
         $joining = $assignment->joining();
         $joinedAts = self::buildJoinedAts($joining, $earliestJoins, $build->builtAt);
         $storyId = $assignment->storyId;
+        $isNew = $storyId === null;
         if ($storyId === null) {
             $storyId = $this->insertStory($assignment, $build);
         } else {
@@ -183,8 +187,32 @@ final readonly class TrendingStoryHistoryRepository
                 self::idList($claimed),
             ));
         }
+        if ($isNew) {
+            $this->fitNewStoryToMembers($storyId);
+        } elseif ($joining !== [] || $assignment->claimedEntryIds !== []) {
+            $this->lowerFirstJoinToMembers($storyId);
+        }
 
         return $storyId;
+    }
+
+    private function fitNewStoryToMembers(int $storyId): void
+    {
+        $this->connection()->executeStatement(
+            'UPDATE trending_story SET first_joined_at = (' . \sprintf(self::MEMBER_JOIN_BOUND, 'MIN') . '),'
+            . ' last_joined_at = (' . \sprintf(self::MEMBER_JOIN_BOUND, 'MAX') . ') WHERE id = :story',
+            ['story' => $storyId],
+        );
+    }
+
+    private function lowerFirstJoinToMembers(int $storyId): void
+    {
+        $earliestMemberJoin = \sprintf(self::MEMBER_JOIN_BOUND, 'MIN');
+        $this->connection()->executeStatement(
+            'UPDATE trending_story SET first_joined_at = (' . $earliestMemberJoin . ')'
+            . ' WHERE id = :story AND first_joined_at > (' . $earliestMemberJoin . ')',
+            ['story' => $storyId],
+        );
     }
 
     /**
