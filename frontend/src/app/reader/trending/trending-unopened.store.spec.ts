@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../core/api';
 import { TokenStore } from '../../core/auth/token.store';
+import { PreferencesService } from '../../core/preferences/preferences.service';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { TrendingWindow } from './trending.models';
 import { TrendingUnopenedStore } from './trending-unopened.store';
@@ -13,6 +14,7 @@ describe('TrendingUnopenedStore (#2913)', () => {
   const url = 'https://api.test/api/trending/unopened';
   const toBadge = (each: { url: string }) => each.url === url;
   let window: WritableSignal<TrendingWindow>;
+  let trendingEnabled: WritableSignal<boolean>;
   let ctrl: HttpTestingController;
   let store: TrendingUnopenedStore;
 
@@ -25,12 +27,14 @@ describe('TrendingUnopenedStore (#2913)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     window = signal<TrendingWindow>('day');
+    trendingEnabled = signal(true);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
         { provide: TrendingWindowService, useValue: { window } },
+        { provide: PreferencesService, useValue: { trendingEnabled } },
       ],
     });
     TestBed.inject(TokenStore).set('user-a.jwt');
@@ -112,6 +116,48 @@ describe('TrendingUnopenedStore (#2913)', () => {
 
     expect(inFlight.cancelled).toBe(true);
     expect(store.unopened()).toEqual({ window: 'day', unopened: 0 });
+  });
+
+  it('asks nothing while the reader has Trending switched off', () => {
+    trendingEnabled.set(false);
+    TestBed.tick();
+
+    store.load();
+    jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
+    store.reloadIfStale();
+
+    ctrl.expectNone(toBadge);
+    expect(store.unopened()).toEqual({ window: 'day', unopened: 0 });
+  });
+
+  it('loads once the reader switches Trending on', () => {
+    trendingEnabled.set(false);
+    TestBed.tick();
+
+    trendingEnabled.set(true);
+    TestBed.tick();
+
+    answer('day', 3);
+    expect(store.unopened()).toEqual({ window: 'day', unopened: 3 });
+  });
+
+  it('drops the count and the answer on the wire once the reader switches Trending off', () => {
+    store.load();
+    answer('day', 3);
+    store.load();
+    const inFlight = ctrl.expectOne(toBadge);
+
+    trendingEnabled.set(false);
+    TestBed.tick();
+
+    expect(inFlight.cancelled).toBe(true);
+    expect(store.unopened()).toEqual({ window: 'day', unopened: 0 });
+  });
+
+  it('asks nothing at construction for a preference already on', () => {
+    TestBed.tick();
+
+    ctrl.expectNone(toBadge);
   });
 
   it('asks for no other window before its first answer', () => {
