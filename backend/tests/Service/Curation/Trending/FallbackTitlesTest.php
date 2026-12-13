@@ -6,6 +6,7 @@ namespace App\Tests\Service\Curation\Trending;
 
 use App\Entity\Entry;
 use App\Enum\FeedLanguage;
+use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
@@ -21,6 +22,12 @@ use Symfony\Component\Clock\MockClock;
 final class FallbackTitlesTest extends DbTestCase
 {
     private const string TICKER_ONLY = '+++';
+
+    private const string CENTRED_HEADLINE = 'Hafenstreik legt Hamburg lahm';
+
+    private const array LATER_HEADLINES = ['Hafenstreik in Hamburg: Terminals lahm', 'Streik legt Hamburg lahm'];
+
+    private const array AGED_OUT_TIMES = ['2031-05-13 08:00:00', '2031-05-13 20:00:00', '2031-05-13 21:00:00'];
 
     private TrendingFixtures $fixtures;
 
@@ -84,6 +91,59 @@ final class FallbackTitlesTest extends DbTestCase
         self::assertCount(1, $titles);
     }
 
+    public function testAnOutletHeadlineOlderThanTwelveHoursBeforeTheNewestMemberIsNoCandidate(): void
+    {
+        $this->portStrike(self::AGED_OUT_TIMES);
+
+        $titles = $this->fallbackTitlesOfTheStory([]);
+
+        self::assertCount(1, $titles);
+        self::assertContains($titles[0], self::LATER_HEADLINES);
+    }
+
+    public function testTheCentredHeadlineWinsWhileItIsRecent(): void
+    {
+        $this->portStrike(['2031-05-13 10:00:00', '2031-05-13 20:00:00', '2031-05-13 21:00:00']);
+
+        self::assertSame([self::CENTRED_HEADLINE], $this->fallbackTitlesOfTheStory([]));
+    }
+
+    public function testATitledStoryWhoseTitleEntryAgedOutIsTitledAgain(): void
+    {
+        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $this->portStrike(self::AGED_OUT_TIMES));
+
+        $titles = $this->fallbackTitlesOfTheStory([], [new StoredStoryModel(1, $ids, $ids[0], true)]);
+
+        self::assertCount(1, $titles);
+        self::assertContains($titles[0], self::LATER_HEADLINES);
+    }
+
+    public function testATitledStoryWhoseTitleEntryIsStillRecentKeepsIt(): void
+    {
+        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $this->portStrike(self::AGED_OUT_TIMES));
+
+        $titles = $this->fallbackTitlesOfTheStory([], [new StoredStoryModel(1, $ids, $ids[1], true)]);
+
+        self::assertSame([], $titles);
+    }
+
+    public function testAStoryWhoseOutletsAreAllOlderThanTwelveHoursStillTakesATitle(): void
+    {
+        $outlets = $this->portStrike(['2031-05-13 01:00:00', '2031-05-13 02:00:00']);
+        $this->fixtures->postSharing(
+            $this->fixtures->feed('poster', SocialNetwork::Mastodon),
+            self::CENTRED_HEADLINE,
+            '2031-05-13 20:00:00',
+            (string) $outlets[0]->getUrl(),
+        );
+        $this->fixtures->flush();
+
+        $titles = $this->fallbackTitlesOfTheStory([]);
+
+        self::assertCount(1, $titles);
+        self::assertContains($titles[0], [self::CENTRED_HEADLINE, self::LATER_HEADLINES[0]]);
+    }
+
     /**
      * @param list<Entry>             $tickered the entries whose title turns to ticker marks once the story is grouped
      * @param list<StoredStoryModel>  $stored
@@ -123,24 +183,21 @@ final class FallbackTitlesTest extends DbTestCase
         );
     }
 
-    /** @return list<Entry> */
-    private function portStrike(): array
-    {
+    /**
+     * @param list<string> $times one German outlet per time, the first carrying the best-centred headline
+     *
+     * @return list<Entry>
+     */
+    private function portStrike(
+        array $times = ['2031-05-14 08:00:00', '2031-05-14 09:00:00', '2031-05-14 10:00:00'],
+    ): array {
         $entries = [];
-        $titles = [
-            'Hafenstreik legt Hamburg lahm',
-            'Hafenstreik in Hamburg: Terminals lahm',
-            'Streik legt Hamburg lahm',
-        ];
-        foreach ($titles as $index => $title) {
+        $titles = [self::CENTRED_HEADLINE, ...self::LATER_HEADLINES];
+        foreach ($times as $index => $time) {
             $feed = $this->fixtures->feed('outlet' . $index);
             $feed->recordTraits($feed->getTraits()->withLanguage(FeedLanguage::German));
-            $entries[] = $this->fixtures->article(
-                $feed,
-                $title,
-                \sprintf('2031-05-14 %02d:00:00', 8 + $index),
-                $feed->getUrl() . '/' . md5($title),
-            );
+            $url = $feed->getUrl() . '/' . md5($titles[$index]);
+            $entries[] = $this->fixtures->article($feed, $titles[$index], $time, $url);
         }
         $this->fixtures->flush();
 

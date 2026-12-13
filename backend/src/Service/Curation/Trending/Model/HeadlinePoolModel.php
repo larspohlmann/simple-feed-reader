@@ -23,4 +23,9 @@ final readonly class HeadlinePoolModel
     {
         return array_map(static fn (StoryMemberModel $member): int => $member->entryId, $this->members);
     }
+
+    public function hasLostItsCurrentEntry(): bool
+    {
+        return $this->currentEntryId !== null && !\in_array($this->currentEntryId, $this->memberIds(), true);
+    }
 }

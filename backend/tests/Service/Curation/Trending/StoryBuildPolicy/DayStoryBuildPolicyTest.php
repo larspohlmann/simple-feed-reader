@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Curation\Trending\StoryBuildPolicy;
 
+use App\Entity\Entry;
+use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryBuildModel;
@@ -17,6 +19,7 @@ use App\Tests\DbTestCase;
 use App\Tests\Support\StemmingWiring;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
+use Symfony\Component\Clock\MockClock;
 
 final class DayStoryBuildPolicyTest extends DbTestCase
 {
@@ -53,6 +56,33 @@ final class DayStoryBuildPolicyTest extends DbTestCase
         self::assertSame(0, $pruned);
         $remaining = $this->entityManager->getConnection()->fetchFirstColumn('SELECT id FROM trending_story');
         self::assertCount(1, $remaining);
+    }
+
+    public function testATitledStoryWhoseFallbackEntryAgedOutIsTitledAgain(): void
+    {
+        $fixtures = new TrendingFixtures($this->entityManager);
+        $titles = [
+            '2031-05-13 13:00:00' => 'Hafenstreik legt Hamburg lahm',
+            '2031-05-14 06:00:00' => 'Hafenstreik in Hamburg: Terminals lahm',
+            '2031-05-14 07:00:00' => 'Streik legt Hamburg lahm',
+        ];
+        $entries = [];
+        foreach (array_keys($titles) as $index => $time) {
+            $feed = $fixtures->feed('outlet' . $index);
+            $feed->recordTraits($feed->getTraits()->withLanguage(FeedLanguage::German));
+            $entries[] = $fixtures->article($feed, $titles[$time], $time, $feed->getUrl() . '/' . $index);
+        }
+        $fixtures->flush();
+        $ids = array_map(static fn (Entry $entry): int => $entry->requireId(), $entries);
+        $grouping = TrendingWiring::grouping($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
+        $run = $grouping->collect($fixtures->owner()->requireId(), TrendingWindow::Day);
+        $policy = new DayStoryBuildPolicy(new StoryMatching(), TrendingWiring::fallbackTitles($this->entityManager));
+
+        $match = $policy->match($run, $grouping->stories($run), [new StoredStoryModel(7, $ids, $ids[0], true)]);
+
+        self::assertCount(1, $match->assignments);
+        self::assertNotNull($match->assignments[0]->fallbackTitle);
+        self::assertNotSame($ids[0], $match->assignments[0]->fallbackTitle->entryId);
     }
 
     private static function emptyRun(): TrendingRun

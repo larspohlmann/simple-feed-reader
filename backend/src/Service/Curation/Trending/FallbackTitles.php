@@ -20,11 +20,14 @@ use App\Service\Curation\Trending\Support\CentroidScores;
 use App\Service\Curation\Trending\Support\MostShared;
 
 /**
- * A story takes its representative outlet headline in its majority language. Without an outlet article it takes the
- * title of its most shared card, and without a titled card its representative member's headline.
+ * A story takes its representative outlet headline in its majority language, from the 12 hours before its newest
+ * member while any outlet published then; a title whose entry aged out of them is picked again. Without an outlet
+ * article it takes the title of its most shared card, and without a titled card its representative member's headline.
  */
 final readonly class FallbackTitles
 {
+    private const int RECENT_SECONDS = 12 * 3600;
+
     public function __construct(
         private TrendingEntryRepository $windowEntries,
         private HeadlineMarkers $markers,
@@ -43,12 +46,15 @@ final readonly class FallbackTitles
         \Closure $keepsItsFallback,
     ): StoryMatchModel {
         $storedById = array_column($stored, null, 'id');
+        $pools = self::buildPools($run, $match->assignments, $storedById);
         $due = array_filter(
             $match->assignments,
-            static fn (StoryAssignmentModel $assignment): bool => $assignment->storyId === null
+            static fn (StoryAssignmentModel $assignment, int $index): bool => $assignment->storyId === null
+                || $pools[$index]->hasLostItsCurrentEntry()
                 || !$keepsItsFallback($assignment, $storedById[$assignment->storyId]),
+            ARRAY_FILTER_USE_BOTH,
         );
-        $titles = $this->resolveTitles($run, $due, $storedById);
+        $titles = $this->resolveTitles($run, $due, $pools);
         $assignments = array_map(
             static fn (StoryAssignmentModel $assignment, int $index): StoryAssignmentModel
                 => isset($titles[$index]) ? $assignment->titled($titles[$index]) : $assignment,
@@ -60,30 +66,44 @@ final readonly class FallbackTitles
     }
 
     /**
-     * @param array<int, StoryAssignmentModel> $due        by their index in the match
-     * @param array<int, StoredStoryModel>     $storedById
+     * @param list<StoryAssignmentModel>   $assignments
+     * @param array<int, StoredStoryModel> $storedById
+     *
+     * @return list<HeadlinePoolModel> by the assignment's index in the match
+     */
+    private static function buildPools(TrendingRun $run, array $assignments, array $storedById): array
+    {
+        return array_map(
+            static fn (StoryAssignmentModel $assignment): HeadlinePoolModel => new HeadlinePoolModel(
+                self::filterCandidates($run, $assignment->group),
+                $assignment->group->entryIds(),
+                $assignment->storyId === null ? null : $storedById[$assignment->storyId]->fallbackEntryId,
+            ),
+            $assignments,
+        );
+    }
+
+    /**
+     * @param array<int, StoryAssignmentModel> $due   by their index in the match
+     * @param list<HeadlinePoolModel>          $pools by the assignment's index in the match
      *
      * @return array<int, FallbackTitleModel> by the assignment's index in the match
      */
-    private function resolveTitles(TrendingRun $run, array $due, array $storedById): array
+    private function resolveTitles(TrendingRun $run, array $due, array $pools): array
     {
         $linkTitles = $this->windowEntries->findLinkTitles(self::collectCardLinkIds($due));
         $titles = [];
-        $pools = [];
+        $headlinePools = [];
         foreach ($due as $index => $assignment) {
             $cardTitle = self::pickCardTitle($run, $assignment->group, $linkTitles);
             if ($cardTitle !== null) {
                 $titles[$index] = $cardTitle;
                 continue;
             }
-            $pools[$index] = new HeadlinePoolModel(
-                self::filterCandidates($run, $assignment->group),
-                $assignment->group->entryIds(),
-                $assignment->storyId === null ? null : $storedById[$assignment->storyId]->fallbackEntryId,
-            );
+            $headlinePools[$index] = $pools[$index];
         }
 
-        return $titles + $this->headlineTitles($run, $pools);
+        return $titles + $this->headlineTitles($run, $headlinePools);
     }
 
     /**
@@ -147,7 +167,8 @@ final readonly class FallbackTitles
     }
 
     /**
-     * The outlet members in the majority language, a tie going to the newest member's; every member without one.
+     * The outlet members within RECENT_SECONDS of the story's newest member, or all of them when none is, in the
+     * majority language; every member without an outlet.
      *
      * @return list<StoryMemberModel>
      */
@@ -157,6 +178,25 @@ final readonly class FallbackTitles
         if ($outlets === []) {
             return $group->members;
         }
+        $inLanguage = self::filterMajorityLanguage($run, $outlets);
+        $since = $group->lastSeen->getTimestamp() - self::RECENT_SECONDS;
+        $recent = array_values(array_filter(
+            $inLanguage,
+            static fn (StoryMemberModel $member): bool => $run->readEffectiveTime($member->entryId) >= $since,
+        ));
+
+        return $recent === [] ? $inLanguage : $recent;
+    }
+
+    /**
+     * The members in the majority language, a tie going to the newest member's; all of them when none has one.
+     *
+     * @param list<StoryMemberModel> $outlets
+     *
+     * @return list<StoryMemberModel>
+     */
+    private static function filterMajorityLanguage(TrendingRun $run, array $outlets): array
+    {
         $counts = [];
         foreach ($outlets as $member) {
             if ($member->language !== null) {

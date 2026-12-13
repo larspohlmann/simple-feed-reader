@@ -1000,7 +1000,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         $leaving = $this->outletArticle(
             $this->outlet('alpha', FeedLanguage::German),
             'Hafenstreik legt Hamburg Terminals lahm',
-            '2031-05-13 10:00:00',
+            '2031-05-13 22:00:00',
         );
         $staying = [
             $this->outletArticle(
@@ -1017,7 +1017,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         $this->builder()->build($this->ownerId(), TrendingWindow::Week);
         self::assertSame($leaving->requireId(), $this->fallbacks()[0][1]);
 
-        $this->clock->modify('2031-05-20 10:30:00');
+        $this->clock->modify('2031-05-20 22:30:00');
         $this->builder()->build($this->ownerId(), TrendingWindow::Week);
 
         $fallbacks = $this->fallbacks();
@@ -1028,12 +1028,12 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         );
     }
 
-    public function testTheDayBuildKeepsAFallbackTheWeekChose(): void
+    public function testTheDayBuildKeepsARecentFallbackTheWeekChose(): void
     {
-        $beforeTheDay = $this->outletArticle(
+        $chosenByTheWeek = $this->outletArticle(
             $this->outlet('alpha', FeedLanguage::German),
             'Hafenstreik legt Hamburg Terminals lahm',
-            '2031-05-13 10:00:00',
+            '2031-05-13 23:00:00',
         );
         $this->outletArticle(
             $this->outlet('beta', FeedLanguage::German),
@@ -1046,12 +1046,12 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             '2031-05-14 10:00:00',
         );
         $this->builder()->build($this->ownerId(), TrendingWindow::Week);
-        $weekFallbacks = $this->fallbacks();
+        self::assertSame($chosenByTheWeek->requireId(), $this->fallbacks()[0][1]);
+        $this->storeFallback('Chosen by the week', $chosenByTheWeek->requireId());
 
         $this->builder()->build($this->ownerId(), TrendingWindow::Day);
 
-        self::assertSame($beforeTheDay->requireId(), $weekFallbacks[0][1]);
-        self::assertSame($weekFallbacks, $this->fallbacks());
+        self::assertSame([['Chosen by the week', $chosenByTheWeek->requireId()]], $this->fallbacks());
     }
 
     public function testTheDayBuildTitlesANewStory(): void
