@@ -1,11 +1,9 @@
-import { Observable } from 'rxjs';
 import { Component, computed, forwardRef, inject, input, signal } from '@angular/core';
 import { CdkConnectedOverlay, ConnectedPosition } from '@angular/cdk/overlay';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { EntryDto, EntryListRowDto } from '../../models';
-import { VoteValue } from '../../vote-pill/vote';
 import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handler';
-import { LabelPill } from '../../labels/labels.models';
+import { DelegatingEntryActionHandler } from '../../entry/entry-actions/delegating-entry-action-handler';
 import { CompactCount } from '../../../core/i18n/compact-count';
 import { buildDiscussionCount, DiscussionCount } from '../../../core/i18n/discussion-count';
 import { LanguageService } from '../../../core/i18n/language.service';
@@ -58,7 +56,7 @@ export const ALSO_FOOT_NAMES = 4;
     { provide: EntryActionHandler, useExisting: forwardRef(() => EntryDuplicatesComponent) },
   ],
 })
-export class EntryDuplicatesComponent implements EntryActionHandler {
+export class EntryDuplicatesComponent extends DelegatingEntryActionHandler {
   /** The row the footer sits on; deleting from a copy's card deletes this row's post (#1972). */
   readonly entry = input.required<EntryDto>();
   protected readonly story = injectStory();
@@ -67,7 +65,6 @@ export class EntryDuplicatesComponent implements EntryActionHandler {
   protected readonly copies = computed(() => this.foot().copies);
   protected readonly label = computed(() => this.foot().label);
   protected readonly icon = computed(() => (this.story() ? STORY_ICON : 'layers'));
-  private readonly shellActions = inject(EntryActionHandler, { skipSelf: true });
 
   private readonly language = inject(LanguageService);
   private readonly rows = inject(SubscriptionRows);
@@ -126,50 +123,14 @@ export class EntryDuplicatesComponent implements EntryActionHandler {
     this.open(copy);
   }
 
-  open(copy: EntryListRowDto): void {
-    this.shellActions.open(copy);
+  override open(copy: EntryListRowDto): void {
+    super.open(copy);
     this.close();
   }
 
-  favorite(copy: EntryDto): void {
-    this.shellActions.favorite(copy);
-  }
-
-  like(copy: EntryDto): Observable<void> {
-    return this.shellActions.like(copy);
-  }
-
-  vote(copy: EntryDto, to: VoteValue): Observable<void> {
-    return this.shellActions.vote(copy, to);
-  }
-
-  keep(copy: EntryDto): void {
-    this.shellActions.keep(copy);
-  }
-
-  unshare(copy: EntryDto): void {
-    this.shellActions.unshare(copy);
-  }
-
-  toggleRead(copy: EntryDto): void {
-    this.shellActions.toggleRead(copy);
-  }
-
-  attachLabel(copy: EntryDto, label: LabelPill): void {
-    this.shellActions.attachLabel(copy, label);
-  }
-
-  detachLabel(copy: EntryDto, label: LabelPill): void {
-    this.shellActions.detachLabel(copy, label);
-  }
-
-  createLabel(copy: EntryDto, name: string): Observable<void> {
-    return this.shellActions.createLabel(copy, name);
-  }
-
-  deletePost(): void {
+  override deletePost(): void {
     this.close();
-    this.shellActions.deletePost(this.entry());
+    super.deletePost(this.entry());
   }
 
   close(): void {
