@@ -147,8 +147,9 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
             ' AND (%1$s.link IS NULL OR %1$s.link <> :excludedLink)',
             $member,
         );
+        // An IN, not a correlated EXISTS: SQLite then starts from the stories' members, not every subscribed entry.
         $qb->andWhere(\sprintf(
-            'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.story IN (:relatedStories)%4$s)',
+            '%3$s.id IN (SELECT IDENTITY(%2$s.entry) FROM %1$s %2$s WHERE %2$s.story IN (:relatedStories)%4$s)',
             TrendingStoryEntry::class,
             $member,
             $entry,
