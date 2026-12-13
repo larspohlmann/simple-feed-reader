@@ -31,12 +31,12 @@
   translate: 0 var(--app-bar-shift, 0);
   transition:
     transform 0.2s ease,
-    translate 0.4s ease;
+    translate var(--bar-slide) ease;
 }
 
 /* No reveal transition while the finger is down: the tray tracks the pull 1:1. */
 .pull-indicator.dragging {
-  transition: translate 0.4s ease;
+  transition: translate var(--bar-slide) ease;
 }
 
 .pull-indicator .pill {

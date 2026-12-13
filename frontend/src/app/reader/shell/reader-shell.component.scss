@@ -24,7 +24,7 @@ app-reader-header {
      `none` and snapped on the phone. An explicit base transform keeps it live. */
   transform: translateY(0);
   will-change: transform;
-  transition: transform 0.4s ease;
+  transition: transform var(--bar-slide) ease;
 }
 
 app-reader-header.hidden {
@@ -353,7 +353,7 @@ app-reader-header.hidden {
      so staying put while it retracts would float it over nothing. A banner
      alert stays visible, unlike the refresh hairline, which retracts (#721). */
   transform: translateY(var(--app-bar-shift, 0));
-  transition: transform 0.4s ease;
+  transition: transform var(--bar-slide) ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
