@@ -80,19 +80,68 @@ final class ReaderWindowsTest extends DbTestCase
         );
     }
 
+    public function testARisingStoryShowsBelowTheRelaxedMinimum(): void
+    {
+        $minimum = TrendingWindow::Day->computeMinimumOutlets(self::SNAPSHOT_ACTIVE_FEEDS);
+        self::assertGreaterThan(3, $minimum);
+        $old = [];
+        for ($index = 1; $index <= TrendingWindow::STORIES_WORTH_SHOWING; ++$index) {
+            $old[] = $this->storyOfSites($index, $this->sitesNamed($minimum), 0)->requireId();
+        }
+        $rising = $this->storyOfSites(9, $this->sitesNamed(TrendingWindow::RISING_SOURCES), 0, '2031-05-14 11:00:00');
+        $this->persistSnapshot();
+
+        $shown = $this->readerWindows()->shownStories($this->reader->requireId(), TrendingWindow::Day);
+
+        self::assertSame(
+            [$rising->requireId(), ...$old],
+            array_map(static fn ($story): int => $story->storyId, $shown),
+        );
+    }
+
+    public function testARisingStoryDoesNotLowerTheMinimumForTheRest(): void
+    {
+        $minimum = TrendingWindow::Day->computeMinimumOutlets(self::SNAPSHOT_ACTIVE_FEEDS);
+        for ($index = 1; $index <= TrendingWindow::STORIES_WORTH_SHOWING; ++$index) {
+            $this->storyOfSites($index, $this->sitesNamed($minimum), 0);
+        }
+        $rising = $this->storyOfSites(9, $this->sitesNamed(TrendingWindow::RISING_SOURCES), 0, '2031-05-14 11:00:00');
+        $oldSmall = $this->storyOfSites(10, $this->sitesNamed(TrendingWindow::RISING_SOURCES), 0);
+        $this->persistSnapshot();
+        $userId = $this->reader->requireId();
+
+        $window = $this->readerWindows()->loadWindow($userId, TrendingWindow::Day);
+        $shown = $this->readerWindows()->shownStories($userId, TrendingWindow::Day);
+
+        self::assertSame($minimum, $window->minimumOutlets);
+        $shownIds = array_map(static fn ($story): int => $story->storyId, $shown);
+        self::assertContains($rising->requireId(), $shownIds);
+        self::assertNotContains($oldSmall->requireId(), $shownIds);
+    }
+
+    /** @return list<string> */
+    private function sitesNamed(int $count): array
+    {
+        return array_map(static fn (int $index): string => \sprintf('site-%d.example', $index), range(1, $count));
+    }
+
     /**
      * @param list<string> $sites one article feed each
      */
-    private function storyOfSites(int $number, array $sites, int $sharingAccounts): TrendingStory
-    {
+    private function storyOfSites(
+        int $number,
+        array $sites,
+        int $sharingAccounts,
+        string $entryAt = '2031-05-14 09:00:00',
+    ): TrendingStory {
         $members = [];
         foreach ($sites as $index => $site) {
             $feed = $this->fixtures->feed(\sprintf('story-%d-article-%d', $number, $index));
-            $members[] = [$this->fixtures->entry($feed, 'Story entry', '2031-05-14 09:00:00'), $site];
+            $members[] = [$this->fixtures->entry($feed, 'Story entry', $entryAt), $site];
         }
         for ($account = 0; $account < $sharingAccounts; ++$account) {
             $feed = $this->fixtures->feed(\sprintf('story-%d-account-%d', $number, $account), SocialNetwork::Mastodon);
-            $members[] = [$this->fixtures->entry($feed, 'Shared', '2031-05-14 09:00:00'), $sites[0]];
+            $members[] = [$this->fixtures->entry($feed, 'Shared', $entryAt), $sites[0]];
         }
 
         $lastSeen = \sprintf('2031-05-14 %02d:00:00', 12 - $number);

@@ -36,6 +36,7 @@ final readonly class TrendingJson
      *     followed: bool,
      *     createdAt: string,
      *     lastAddedAt: string,
+     *     rising: bool,
      *     viewed: bool,
      *     leadEntryId: int,
      *     articles: list<array<string, mixed>>,
@@ -47,6 +48,7 @@ final readonly class TrendingJson
 
         return [
             ...$this->storyCardJson->from($card->face()),
+            'rising' => $card->story->rising,
             'viewed' => $card->viewed,
             'leadEntryId' => $articles->lead->row->entry->requireId(),
             'articles' => array_map($this->article(...), [$articles->lead, ...$articles->others]),

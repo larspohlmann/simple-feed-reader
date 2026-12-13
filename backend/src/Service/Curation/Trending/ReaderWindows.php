@@ -34,8 +34,8 @@ final readonly class ReaderWindows
     }
 
     /**
-     * The stories the reader is shown: those ranked at MULTIPLE_SOURCES that reach the relaxed minimum, in the
-     * ranking's order of coverage; a story with fewer sources than one below it may show, never the top five hidden.
+     * The stories the reader is shown: those ranked at MULTIPLE_SOURCES that are rising or reach the relaxed minimum,
+     * in the ranking's order; a story with fewer sources than one below it may show, never the top five hidden.
      *
      * @return list<RankedStoryModel>
      */
@@ -45,7 +45,8 @@ final readonly class ReaderWindows
 
         return array_values(array_filter(
             $widest,
-            static fn (RankedStoryModel $story): bool => $story->outletCount >= $reader->minimumOutlets,
+            static fn (RankedStoryModel $story): bool => $story->rising
+                || $story->outletCount >= $reader->minimumOutlets,
         ));
     }
 
@@ -69,14 +70,18 @@ final readonly class ReaderWindows
 
     /**
      * The preferred minimum, lowered to the fewest sources among the top stories worth showing when fewer would show
-     * at it, or to MULTIPLE_SOURCES when not even that many are ranked. The ranking is by coverage, so the summed
-     * counts of its top stories are not in order.
+     * at it, or to MULTIPLE_SOURCES when not even that many are ranked. Rising stories show regardless and do not
+     * count. The ranking is by coverage, so the summed counts of its top stories are not in order.
      *
      * @param list<RankedStoryModel> $widest
      */
     private function relaxedMinimum(ReaderWindowModel $atMultipleSources, array $widest): int
     {
-        $worthShowing = \array_slice($widest, 0, TrendingWindow::STORIES_WORTH_SHOWING);
+        $established = array_values(array_filter(
+            $widest,
+            static fn (RankedStoryModel $story): bool => !$story->rising,
+        ));
+        $worthShowing = \array_slice($established, 0, TrendingWindow::STORIES_WORTH_SHOWING);
         if (\count($worthShowing) < TrendingWindow::STORIES_WORTH_SHOWING) {
             return TrendingWindow::MULTIPLE_SOURCES;
         }
