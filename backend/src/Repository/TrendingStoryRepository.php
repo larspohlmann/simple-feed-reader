@@ -38,6 +38,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         'minimumArticleSources' => ParameterType::INTEGER,
         'shorterWindowStoryIds' => ArrayParameterType::INTEGER,
         'shorterWindowStart' => Types::DATETIME_IMMUTABLE,
+        'risingSince' => Types::DATETIME_IMMUTABLE,
     ];
 
     public function __construct(ManagerRegistry $registry)
@@ -46,8 +47,8 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     }
 
     /**
-     * The stories the reader is shown, leaving out those they hid: most article sources (sites, or feeds for
-     * members without one) first, then most sharing accounts, then newest.
+     * The stories the reader is shown, leaving out those they hid: rising ones first, then most article sources
+     * (sites, or feeds for members without one), then most sharing accounts, then newest.
      *
      * @return list<RankedStoryModel>
      */
@@ -58,6 +59,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
          *     story_id: int|string,
          *     coverage: int|string,
          *     sharing_accounts: int|string,
+         *     new_sources: int|string,
          *     last_seen: string,
          *     first_joined_at: string,
          *     last_joined_at: string,
@@ -67,7 +69,9 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             self::visibleStories($reader)
             . self::visibleCoverage()
             . \sprintf(
-                ' ORDER BY coverage DESC, sharing_accounts DESC, story.last_seen DESC, story.id DESC LIMIT %d',
+                ' ORDER BY (new_sources >= %d) DESC, coverage DESC, sharing_accounts DESC, story.last_seen DESC,'
+                . ' story.id DESC LIMIT %d',
+                TrendingWindow::RISING_SOURCES,
                 $limit,
             ),
             self::visibilityParameters($reader),
@@ -83,6 +87,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                     NaiveUtc::parse($row['first_joined_at']),
                     NaiveUtc::parse($row['last_joined_at']),
                 ),
+                (int) $row['new_sources'] >= TrendingWindow::RISING_SOURCES,
             ),
             $rows,
         );
@@ -352,8 +357,9 @@ final class TrendingStoryRepository extends ServiceEntityRepository
     private static function visibleStories(ReaderWindowModel $reader): string
     {
         return 'SELECT story.id AS story_id, story.last_seen, story.first_joined_at, story.last_joined_at,'
-            . ' ' . TrendingSourcesSql::ARTICLE_SITES . ' AS coverage,'
-            . ' ' . TrendingSourcesSql::SHARING_ACCOUNTS . ' AS sharing_accounts'
+            . ' ' . TrendingSourcesSql::articleSites() . ' AS coverage,'
+            . ' ' . TrendingSourcesSql::sharingAccounts() . ' AS sharing_accounts,'
+            . ' ' . TrendingSourcesSql::newSources() . ' AS new_sources'
             . TrendingSourcesSql::MEMBERS
             . ' LEFT JOIN trending_story_hide hidden ON hidden.story_id = story.id AND hidden.user_id = :user'
             . ' WHERE ' . implode(' AND ', [
@@ -432,6 +438,7 @@ final class TrendingStoryRepository extends ServiceEntityRepository
             'user' => $reader->userId,
             'minimum' => $reader->minimumOutlets,
             'minimumArticleSources' => self::MINIMUM_ARTICLE_SOURCES,
+            'risingSince' => $reader->risingSince,
         ] + self::shorterWindowParameters($reader);
     }
 }

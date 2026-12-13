@@ -135,7 +135,7 @@ final class TrendingStoryCardModelTest extends DbTestCase
         $article = $this->outletRow('outlet', '2031-05-14 08:00:00', self::ARTICLE);
         $post = $this->linkShare('ann', '2031-05-14 10:00:00', null, self::ARTICLE);
         $lifespan = self::lifespan();
-        $ranked = (new RankedStoryModel(7, 3, new \DateTimeImmutable('2031-05-14 10:00:00'), $lifespan))
+        $ranked = (new RankedStoryModel(7, 3, new \DateTimeImmutable('2031-05-14 10:00:00'), $lifespan, false))
             ->headed(new StoryHeadingModel('Hafenstreik', 'Die Arbeit ruht.'));
 
         $face = TrendingStoryCardModel::fromRows([$post, $article], $ranked, false, true)->face();
@@ -154,7 +154,13 @@ final class TrendingStoryCardModelTest extends DbTestCase
     {
         return TrendingStoryCardModel::fromRows(
             $rows,
-            new RankedStoryModel(1, \count($rows), new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
+            new RankedStoryModel(
+                1,
+                \count($rows),
+                new \DateTimeImmutable('2031-05-14 10:00:00'),
+                self::lifespan(),
+                false,
+            ),
             false,
             false,
         );

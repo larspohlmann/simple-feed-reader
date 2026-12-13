@@ -44,9 +44,9 @@ final class StoryCardSourceTest extends DbTestCase
         );
 
         $lastSeen = new \DateTimeImmutable('2031-05-14 10:00:00');
-        $wider = new RankedStoryModel(6, 4, $lastSeen, self::lifespan());
+        $wider = new RankedStoryModel(6, 4, $lastSeen, self::lifespan(), false);
 
-        $cards = $source->buildCards([new RankedStoryModel(5, 3, $lastSeen, self::lifespan()), $wider]);
+        $cards = $source->buildCards([new RankedStoryModel(5, 3, $lastSeen, self::lifespan(), false), $wider]);
 
         self::assertCount(1, $cards);
         self::assertSame($entry, $cards[0]->articles->lead->row->entry);
@@ -58,7 +58,7 @@ final class StoryCardSourceTest extends DbTestCase
     public function testAStoryWithoutAnyEntryIdsGetsNoCard(): void
     {
         self::assertSame([], (new StoryCardSource([], [], [], [], []))->buildCards([
-            new RankedStoryModel(7, 3, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
+            new RankedStoryModel(7, 3, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan(), false),
         ]));
     }
 
@@ -89,7 +89,7 @@ final class StoryCardSourceTest extends DbTestCase
         );
 
         $cards = $source->buildCards([
-            new RankedStoryModel(6, 4, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
+            new RankedStoryModel(6, 4, new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan(), false),
         ]);
 
         self::assertEquals(
