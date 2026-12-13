@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
@@ -54,7 +56,7 @@ type SummaryView =
 export class ArticleSummaryComponent {
   private readonly source = inject(ARTICLE_PAGE_SOURCE);
   private readonly streams = inject(SummaryStreams);
-  private readonly actions = inject(ArticleSummaryActions);
+  protected readonly actions = inject(ArticleSummaryActions);
   private readonly clipboard = inject(Clipboard);
   private readonly toast = inject(ToastService);
   private readonly announcer = inject(LiveAnnouncer);
@@ -62,6 +64,7 @@ export class ArticleSummaryComponent {
   private readonly availability = inject(SummaryAvailabilityService).summaries;
   protected readonly model = computed(() => this.availability().model);
 
+  private readonly writingCard = viewChild<ElementRef<HTMLElement>>('writingCard');
   private readonly expanded = signal(false);
   private shownKey: string | null = null;
 
@@ -102,10 +105,7 @@ export class ArticleSummaryComponent {
     });
     inject(DestroyRef).onDestroy(() => this.leave());
     this.announceWhenWritten();
-  }
-
-  protected generate(): void {
-    this.actions.generate();
+    this.focusWhereWritingStarts();
   }
 
   protected toggle(): void {
@@ -128,6 +128,19 @@ export class ArticleSummaryComponent {
         this.expanded.set(true);
         this.actions.forget();
         void this.announcer.announce(stream.summary.text, 'polite');
+      });
+    });
+  }
+
+  /** The control that started the summary vanishes with the tap, so the focus moves to the card it writes in. */
+  private focusWhereWritingStarts(): void {
+    effect(() => {
+      const card = this.writingCard();
+      const key = this.streamKey();
+      if (card === undefined || key === null || this.actions.focusKey() !== key) return;
+      untracked(() => {
+        card.nativeElement.focus();
+        this.actions.focusTaken();
       });
     });
   }

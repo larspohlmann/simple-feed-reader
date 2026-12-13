@@ -178,6 +178,37 @@ describe('ArticleSummaryComponent', () => {
     expect(summaryText(element)!.textContent!.trim()).toBe('The saved summary.');
   });
 
+  it('takes the focus the vanished link held to the card it starts writing', () => {
+    const element = mount();
+    document.body.append(element);
+
+    begin();
+    render();
+
+    expect(document.activeElement).toBe(element.querySelector('.card[aria-busy="true"]'));
+    element.remove();
+  });
+
+  it('leaves the focus alone for a summary still being written when the reader comes back', () => {
+    const element = mount();
+    document.body.append(element);
+    begin();
+    openEntry(8);
+    render();
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    openEntry(7);
+    render();
+    render();
+
+    expect(element.querySelector('.card[aria-busy="true"]')).not.toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+    element.remove();
+  });
+
   it('posts the shown text and streams the summary in, ending expanded', () => {
     const element = mount();
 

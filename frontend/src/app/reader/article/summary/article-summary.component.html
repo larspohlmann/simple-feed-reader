@@ -1,7 +1,7 @@
 @let state = view();
 @switch (state.kind) {
   @case ('writing') {
-    <section class="card" aria-busy="true">
+    <section #writingCard class="card" aria-busy="true" tabindex="-1">
       <div class="head">
         <span class="dot" aria-hidden="true"></span>
         <span class="title">{{ 'reader.summary.writing' | transloco }}</span>
@@ -45,7 +45,7 @@
     [message]="messageKey | transloco"
     [actionLabel]="'reader.summary.retry' | transloco"
     [actionDisabled]="!canGenerate()"
-    (action)="generate()"
+    (action)="actions.generate()"
   />
 </ng-template>
 
@@ -72,7 +72,7 @@
           <span class="model">{{ summary.model }}</span>
         }
         @if (canGenerate()) {
-          <button type="button" (click)="generate()">
+          <button type="button" (click)="actions.generate()">
             {{ 'reader.summary.regenerate' | transloco }}
           </button>
         }

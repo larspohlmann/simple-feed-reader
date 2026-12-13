@@ -40,6 +40,8 @@ export class ArticleSummaryActions {
 
   private readonly started = signal<string | null>(null);
   readonly startedKey = this.started.asReadonly();
+  private readonly focusWanted = signal<string | null>(null);
+  readonly focusKey = this.focusWanted.asReadonly();
 
   watch(key: string): void {
     this.started.set(key);
@@ -49,10 +51,16 @@ export class ArticleSummaryActions {
     this.started.set(null);
   }
 
+  focusTaken(): void {
+    this.focusWanted.set(null);
+  }
+
   generate(): void {
     const target = this.source.summaryTarget();
     if (target === null) return;
-    this.started.set(summaryStreamKey(target));
+    const key = summaryStreamKey(target);
+    this.started.set(key);
+    this.focusWanted.set(key);
     this.streams.generate(
       target,
       this.source.summaryText(),
