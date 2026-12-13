@@ -85,11 +85,10 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
 
     public function testListMembersIsTheUnionNewestFirst(): void
     {
-        [$reader, $query] = $this->twoStories();
+        $query = $this->twoStories();
 
         self::assertSame(['Three', 'Two', 'One'], $this->titles($this->related->listMembers($query)));
         self::assertSame(3, $this->related->countMembers($query));
-        self::assertNotNull($reader->getId());
     }
 
     public function testAMemberOfTwoStoriesListsOnce(): void
@@ -245,7 +244,7 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
 
     public function testListMembersPagesWithTheCursor(): void
     {
-        [, $all] = $this->twoStories();
+        $all = $this->twoStories();
         $first = $this->related->listMembers($this->withPage($all, new EntryListPage(limit: 2)));
         $last = $first[1];
         $cursor = new EntryCursor($all->page->ordering()->sort->requireInstant($last), $last->entry->requireId());
@@ -260,8 +259,7 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
         return $this->normalizer->hash(self::LINK) ?? self::fail('The link has no URL hash.');
     }
 
-    /** @return array{User, RelatedStoryListQuery} */
-    private function twoStories(): array
+    private function twoStories(): RelatedStoryListQuery
     {
         $reader = $this->fixtures->reader('related-union@example.com');
         $fixtures = $this->fixtures->ownedBy($reader);
@@ -278,7 +276,7 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
             $fixtures->entry($feed, 'Three', '2031-05-14 10:00:00'),
         );
 
-        return [$reader, $this->buildQuery($reader, [$first->requireId(), $second->requireId()])];
+        return $this->buildQuery($reader, [$first->requireId(), $second->requireId()]);
     }
 
     /** @param non-empty-list<int> $storyIds */
