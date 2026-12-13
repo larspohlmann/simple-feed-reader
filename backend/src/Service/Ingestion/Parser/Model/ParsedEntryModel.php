@@ -55,6 +55,12 @@ final readonly class ParsedEntryModel
     }
 
     #[\NoDiscard]
+    public function withDiscussion(Discussion $discussion): self
+    {
+        return clone($this, ['discussion' => $discussion]);
+    }
+
+    #[\NoDiscard]
     public function withDiscussionCounts(DiscussionCounts $counts): self
     {
         return clone($this, ['discussionCounts' => $counts]);

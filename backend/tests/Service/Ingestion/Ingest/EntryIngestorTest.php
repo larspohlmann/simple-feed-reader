@@ -1079,4 +1079,32 @@ final class EntryIngestorTest extends DbTestCase
         self::assertSame('2020-03-01 00:00:00', $this->effectiveDateOf($feed, 'old'));
         self::assertSame('2026-08-14 12:00:00', $this->effectiveDateOf($feed, 'new'));
     }
+
+    public function testBodyLinkToTheFeedSiteBecomesTheDiscussion(): void
+    {
+        $feed = new Feed('https://bubbles.town/feed/votes/2');
+        $feed->setSiteUrl('https://bubbles.town/');
+        $this->entityManager->persist($feed);
+        $this->entityManager->flush();
+        $body = '<p><a href="https://bubbles.town/entry/44838426">🫧 Open on Bubbles</a></p>'
+            . '<p>AI might break the encryption the financial system depends on.</p>';
+        $parsed = new ParsedEntryModel(
+            guid: 'g-bubbles',
+            url: 'https://modelsandrisk.org/blog/x/',
+            headline: Headline::fromFeed('Title'),
+            author: null,
+            summary: null,
+            contentHtml: $body,
+            publishedAt: null,
+        );
+
+        $this->ingestor->ingest($feed, new ParsedFeedModel(null, null, null, null, [$parsed]), self::context());
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['feed' => $feed]);
+        self::assertInstanceOf(Entry::class, $entry);
+        self::assertSame('https://bubbles.town/entry/44838426', $entry->getDiscussion()->url);
+        self::assertStringStartsWith('AI might', (string) $entry->getText()->getSummary());
+    }
 }

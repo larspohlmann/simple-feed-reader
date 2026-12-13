@@ -15,6 +15,7 @@ use App\Service\Foundation\Sanitize\EntrySanitizer;
 use App\Service\Foundation\Sanitize\TrailingBlankRemover;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Service\Ingestion\Category\CategoryNormalizer;
+use App\Service\Ingestion\Ingest\BodySiteDiscussion;
 use App\Service\Ingestion\Ingest\CanonicalItemWriter;
 use App\Service\Ingestion\Ingest\CrossPostKeyRule\LemmyCrossPostKeyRule;
 use App\Service\Ingestion\Ingest\CrossPostKeys;
@@ -25,6 +26,7 @@ use App\Service\Ingestion\Ingest\EntryTranscriptWriter;
 use App\Service\Ingestion\Ingest\Factory\IngestedEntryFactory;
 use App\Service\Ingestion\Ingest\FeedBodyImageVersions;
 use App\Service\Ingestion\Ingest\FeedMetadataRecorder;
+use App\Service\Ingestion\Ingest\IncomingEntryRules;
 use App\Service\Ingestion\Ingest\LemmyPostWriter;
 use App\Service\Ingestion\Ingest\PlatformEntryRules;
 use App\Service\Ingestion\Ingest\StoredEntryRefresher;
@@ -59,7 +61,7 @@ final class EntryIngestors
             $entryRepository,
             EntryUrlHashes::production(),
             new EntryCategoryWriter($entityManager, $categoryRepository, new CategoryNormalizer()),
-            $platformRules,
+            new IncomingEntryRules($platformRules, new BodySiteDiscussion()),
             new IngestedEntryFactory(
                 new EntrySanitizer(new TrailingBlankRemover()),
                 new FeedBodyImageVersions(new ImageVersions(new DesktopViewport())),
