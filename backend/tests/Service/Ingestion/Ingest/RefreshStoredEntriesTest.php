@@ -407,4 +407,76 @@ final class RefreshStoredEntriesTest extends DbTestCase
 
         self::assertCount(1, $this->entityManager->getRepository(LemmyPost::class)->findAll());
     }
+
+    private const string BUBBLES_LINK = 'https://bubbles.town/entry/44838426';
+    private const string BUBBLES_BODY = '<p><a href="' . self::BUBBLES_LINK . '">Open on Bubbles</a></p>'
+        . '<p>AI might break the encryption.</p>';
+
+    private function bubblesFeed(): Feed
+    {
+        $feed = new Feed('https://bubbles.town/feed/votes/2');
+        $feed->setSiteUrl('https://bubbles.town/');
+        $this->entityManager->persist($feed);
+        $this->entityManager->flush();
+
+        return $feed;
+    }
+
+    private static function bubblesItem(): ParsedFeedModel
+    {
+        $item = new ParsedEntryModel(
+            'bubbles-1',
+            'https://modelsandrisk.org/blog/x/',
+            Headline::fromFeed('Encryption'),
+            null,
+            null,
+            self::BUBBLES_BODY,
+            null,
+        );
+
+        return new ParsedFeedModel('Bubbles', null, null, null, [$item]);
+    }
+
+    private function storedBubblesEntryWithoutDiscussion(Feed $feed): Entry
+    {
+        $this->ingestor()->ingest($feed, self::bubblesItem(), self::context());
+        $this->entityManager->flush();
+        $entry = $this->entityManager->getRepository(Entry::class)->findOneBy(['guid.value' => 'bubbles-1']);
+        self::assertNotNull($entry);
+        $entry->setDiscussion(Discussion::none());
+        $entry->recordText($entry->getText()->withContentHtml(self::BUBBLES_BODY)->withSummary('Open on Bubbles'));
+        $this->entityManager->flush();
+
+        return $entry;
+    }
+
+    public function testStoredAggregatorEntryGainsTheDiscussionAndCleanText(): void
+    {
+        $feed = $this->bubblesFeed();
+        $entry = $this->storedBubblesEntryWithoutDiscussion($feed);
+        self::assertNull($entry->getDiscussion()->url);
+
+        $this->refresher()->refreshStoredEntries($feed, self::bubblesItem());
+        $this->entityManager->flush();
+
+        self::assertSame(self::BUBBLES_LINK, $entry->getDiscussion()->url);
+        self::assertStringNotContainsString('Open on Bubbles', (string) $entry->getText()->getContentHtml());
+        self::assertStringStartsWith('AI might', (string) $entry->getText()->getSummary());
+    }
+
+    public function testStoredEntryWithADiscussionKeepsItsText(): void
+    {
+        $feed = $this->bubblesFeed();
+        $entry = $this->storedBubblesEntryWithoutDiscussion($feed);
+        $entry->setDiscussion(Discussion::platformThread('https://bubbles.town/other'));
+        $entry->recordText($entry->getText()->withContentHtml(self::BUBBLES_BODY)->withSummary('kept'));
+        $this->entityManager->flush();
+
+        $this->refresher()->refreshStoredEntries($feed, self::bubblesItem());
+        $this->entityManager->flush();
+
+        self::assertSame('https://bubbles.town/other', $entry->getDiscussion()->url);
+        self::assertSame(self::BUBBLES_BODY, $entry->getText()->getContentHtml());
+        self::assertSame('kept', $entry->getText()->getSummary());
+    }
 }

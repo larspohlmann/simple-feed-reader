@@ -62,12 +62,7 @@ final class EntryIngestors
             EntryUrlHashes::production(),
             new EntryCategoryWriter($entityManager, $categoryRepository, new CategoryNormalizer()),
             new IncomingEntryRules($platformRules, new BodySiteDiscussion()),
-            new IngestedEntryFactory(
-                new EntrySanitizer(new TrailingBlankRemover()),
-                new FeedBodyImageVersions(new ImageVersions(new DesktopViewport())),
-                new EntryImageWriter(),
-                LanguageWiring::socialEntryLanguage(),
-            ),
+            self::buildEntryFactory(),
             new FeedMetadataRecorder(
                 new ProfileFeedTitle(SocialRuleWiring::profileFeeds()),
                 new FeedLanguageResolver(new LanguageGuess(new LanguageDetectionFactory()->create())),
@@ -87,10 +82,21 @@ final class EntryIngestors
 
         return new StoredEntryRefresher(
             $entryRepository,
-            $platformRules,
+            new IncomingEntryRules($platformRules, new BodySiteDiscussion()),
+            self::buildEntryFactory(),
             new EntryImageWriter(),
             self::buildLemmyPostWriter($entityManager),
             self::buildCanonicalItemWriter($entityManager, new NativeClock()),
+        );
+    }
+
+    private static function buildEntryFactory(): IngestedEntryFactory
+    {
+        return new IngestedEntryFactory(
+            new EntrySanitizer(new TrailingBlankRemover()),
+            new FeedBodyImageVersions(new ImageVersions(new DesktopViewport())),
+            new EntryImageWriter(),
+            LanguageWiring::socialEntryLanguage(),
         );
     }
 
