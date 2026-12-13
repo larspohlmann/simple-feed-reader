@@ -14,6 +14,7 @@
 
 .words,
 .number,
+.rising-label,
 .separator,
 app-icon {
   flex: none;
@@ -25,7 +26,8 @@ app-icon {
 }
 
 @container (width < #{bp.$container-story-counts-narrow}) {
-  .words {
+  .words,
+  .rising-label {
     position: absolute;
     clip-path: inset(50%);
   }
@@ -33,4 +35,9 @@ app-icon {
   .number {
     display: inline;
   }
+}
+
+.rising-icon,
+.rising-label {
+  color: var(--accent);
 }

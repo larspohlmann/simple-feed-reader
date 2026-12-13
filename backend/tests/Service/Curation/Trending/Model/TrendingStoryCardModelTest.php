@@ -154,7 +154,12 @@ final class TrendingStoryCardModelTest extends DbTestCase
     {
         return TrendingStoryCardModel::fromRows(
             $rows,
-            new RankedStoryModel(1, \count($rows), new \DateTimeImmutable('2031-05-14 10:00:00'), self::lifespan()),
+            new RankedStoryModel(
+                1,
+                \count($rows),
+                new \DateTimeImmutable('2031-05-14 10:00:00'),
+                self::lifespan(),
+            ),
             false,
             false,
         );

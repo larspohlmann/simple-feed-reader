@@ -252,7 +252,13 @@ final class ContinuationTrendingReadsTest extends DbTestCase
         return array_map(
             static fn (RankedStoryModel $story): array => [$story->storyId, $story->outletCount],
             $this->stories()->rankedForUser(
-                new ReaderWindowModel($this->reader->requireId(), TrendingWindow::Day, 2, null),
+                new ReaderWindowModel(
+                    $this->reader->requireId(),
+                    TrendingWindow::Day,
+                    2,
+                    null,
+                    new \DateTimeImmutable('2031-05-14 10:00:00'),
+                ),
                 TrendingStories::MAX_STORIES,
             ),
         );

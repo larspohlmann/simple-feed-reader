@@ -15,6 +15,8 @@ enum TrendingWindow: string
 
     public const int STORIES_WORTH_SHOWING = 5;
     public const int MULTIPLE_SOURCES = 2;
+    public const int RISING_SOURCES = 3;
+    public const int RISING_SECONDS = 2 * self::HOUR;
 
     private const int HOUR = 3_600;
     private const int PER_MILLE = 1_000;
@@ -36,6 +38,11 @@ enum TrendingWindow: string
     public function startBefore(\DateTimeImmutable $now): \DateTimeImmutable
     {
         return $now->modify(\sprintf('-%d seconds', $this->spanSeconds()));
+    }
+
+    public static function risingSince(\DateTimeImmutable $now): \DateTimeImmutable
+    {
+        return $now->modify(\sprintf('-%d seconds', self::RISING_SECONDS));
     }
 
     private function spanSeconds(): int

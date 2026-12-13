@@ -11,3 +11,14 @@
   ><app-icon aria-hidden="true" name="share" size="text" /><span class="words">{{ shares }}</span
   ><span class="number" aria-hidden="true" [title]="shares">{{ story().shareCount }}</span>
 }
+@if (rising()) {
+  @let risingLabel = 'reader.trendingRising' | transloco;
+  <span class="separator" aria-hidden="true">·</span
+  ><app-icon
+    class="rising-icon"
+    aria-hidden="true"
+    name="north_east"
+    size="text"
+    [title]="risingLabel"
+  /><span class="rising-label">{{ risingLabel }}</span>
+}

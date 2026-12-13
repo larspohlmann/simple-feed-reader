@@ -43,6 +43,10 @@ final class TrendingStoryRepositoryTest extends DbTestCase
     private const string POST = 'https://social.example/@poster/1';
     private const string OTHER_POST = 'https://social.example/@other/1';
     private const string SAME_POSTERS_OTHER_POST = 'https://social.example/@poster/2';
+    private const string MEMBER_DATE = '2031-05-14 09:00:00';
+    private const string BEFORE_THE_RISE = '2031-05-14 08:00:00';
+    private const string RISING_SINCE = '2031-05-14 10:00:00';
+    private const string SINCE_THE_RISE = '2031-05-14 10:30:00';
 
     private TrendingFixtures $fixtures;
     private User $reader;
@@ -130,6 +134,114 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         ], '2031-05-14 08:00:00');
 
         self::assertSame([$wide->requireId(), $shared->requireId()], $this->shownStoryIds());
+    }
+
+    public function testThreeSourcesFirstSeenSinceTheCutoffMakeAStoryRising(): void
+    {
+        $this->storyOf([
+            [$this->articleFeed('alpha'), 'alpha.example', self::SINCE_THE_RISE],
+            [$this->articleFeed('beta'), 'beta.example', self::SINCE_THE_RISE],
+            [$this->articleFeed('gamma'), 'gamma.example', self::SINCE_THE_RISE],
+        ]);
+
+        self::assertTrue($this->ranked()[0]->rising);
+    }
+
+    public function testAMemberAtTheCutoffIsNew(): void
+    {
+        $this->storyOf([
+            [$this->articleFeed('alpha'), 'alpha.example', self::RISING_SINCE],
+            [$this->articleFeed('beta'), 'beta.example', self::SINCE_THE_RISE],
+            [$this->articleFeed('gamma'), 'gamma.example', self::SINCE_THE_RISE],
+        ]);
+
+        self::assertTrue($this->ranked()[0]->rising);
+    }
+
+    public function testOldSourcesPostingAgainDoNotMakeAStoryRising(): void
+    {
+        $alpha = $this->articleFeed('alpha');
+        $beta = $this->articleFeed('beta');
+        $this->storyOf([
+            [$alpha, 'alpha.example', self::BEFORE_THE_RISE],
+            [$alpha, 'alpha.example', self::SINCE_THE_RISE],
+            [$beta, 'beta.example', self::BEFORE_THE_RISE],
+            [$beta, 'beta.example', self::SINCE_THE_RISE],
+            [$this->articleFeed('gamma'), 'gamma.example', self::SINCE_THE_RISE],
+        ]);
+
+        self::assertFalse($this->ranked()[0]->rising);
+    }
+
+    public function testTimelineCopiesOfOnePostAreOneNewSource(): void
+    {
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 11:00:00', [
+            [$this->member($this->articleFeed('alpha'), self::SINCE_THE_RISE), 'alpha.example'],
+            ...$this->copiesAt(self::SINCE_THE_RISE, self::POST, 'shared.example', 'home', 'discover', 'local'),
+        ]);
+
+        self::assertFalse($this->ranked()[0]->rising);
+    }
+
+    public function testASharingAccountFirstSeenSinceTheCutoffIsANewSource(): void
+    {
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 11:00:00', [
+            ...$this->twoArticleSitesSinceTheRise(),
+            ...$this->copiesAt(self::SINCE_THE_RISE, self::POST, 'shared.example', 'home'),
+        ]);
+
+        self::assertTrue($this->ranked()[0]->rising);
+    }
+
+    public function testAnAccountPostingAgainSinceTheCutoffIsNoNewSource(): void
+    {
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 11:00:00', [
+            ...$this->twoArticleSitesSinceTheRise(),
+            ...$this->copiesAt(self::BEFORE_THE_RISE, self::POST, 'shared.example', 'home'),
+            ...$this->copiesAt(self::SINCE_THE_RISE, self::SAME_POSTERS_OTHER_POST, 'shared.example', 'discover'),
+        ]);
+
+        self::assertFalse($this->ranked()[0]->rising);
+    }
+
+    public function testAFeedWhosePostsNameNoAuthorFirstSeenSinceTheCutoffIsANewSource(): void
+    {
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 11:00:00', [
+            ...$this->twoArticleSitesSinceTheRise(),
+            [$this->member($this->socialFeed('home'), self::SINCE_THE_RISE), 'shared.example'],
+        ]);
+
+        self::assertTrue($this->ranked()[0]->rising);
+    }
+
+    public function testAFeedWhosePostsNameNoAuthorPostingAgainIsNoNewSource(): void
+    {
+        $home = $this->socialFeed('home');
+        $this->fixtures->storyOfSites(TrendingWindow::Day, '2031-05-14 11:00:00', [
+            ...$this->twoArticleSitesSinceTheRise(),
+            [$this->member($home, self::BEFORE_THE_RISE), 'shared.example'],
+            [$this->member($home, self::SINCE_THE_RISE), 'shared.example'],
+        ]);
+
+        self::assertFalse($this->ranked()[0]->rising);
+    }
+
+    public function testARisingStoryRanksAboveAWiderOne(): void
+    {
+        $wide = $this->storyOf([
+            [$this->articleFeed('wide-one'), 'one.example', self::BEFORE_THE_RISE],
+            [$this->articleFeed('wide-two'), 'two.example', self::BEFORE_THE_RISE],
+            [$this->articleFeed('wide-three'), 'three.example', self::BEFORE_THE_RISE],
+            [$this->articleFeed('wide-four'), 'four.example', self::BEFORE_THE_RISE],
+            [$this->articleFeed('wide-five'), 'five.example', self::BEFORE_THE_RISE],
+        ], '2031-05-14 11:00:00');
+        $rising = $this->storyOf([
+            [$this->articleFeed('rising-one'), 'one.example', self::SINCE_THE_RISE],
+            [$this->articleFeed('rising-two'), 'two.example', self::SINCE_THE_RISE],
+            [$this->articleFeed('rising-three'), 'three.example', self::SINCE_THE_RISE],
+        ]);
+
+        self::assertSame([$rising->requireId(), $wide->requireId()], $this->shownStoryIds());
     }
 
     public function testPostsSharingTwoSitesCarryAStoryWithoutAnArticleFeed(): void
@@ -572,6 +684,7 @@ final class TrendingStoryRepositoryTest extends DbTestCase
                 $window,
                 TrendingWindow::MULTIPLE_SOURCES,
                 $shorterWindow,
+                new \DateTimeImmutable(self::RISING_SINCE),
             ),
             TrendingStories::MAX_STORIES,
         );
@@ -960,11 +1073,14 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         );
     }
 
-    /** @param list<array{Feed, ?string}> $feedsAndSites */
+    /** @param list<array{0: Feed, 1: ?string, 2?: string}> $feedsAndSites each feed, its site and its member's date */
     private function storyOf(array $feedsAndSites, string $lastSeen = '2031-05-14 10:00:00'): TrendingStory
     {
         return $this->fixtures->storyOfSites(TrendingWindow::Day, $lastSeen, array_map(
-            fn (array $feedAndSite): array => [$this->member($feedAndSite[0]), $feedAndSite[1]],
+            fn (array $feedAndSite): array => [
+                $this->member($feedAndSite[0], $feedAndSite[2] ?? self::MEMBER_DATE),
+                $feedAndSite[1],
+            ],
             $feedsAndSites,
         ));
     }
@@ -976,9 +1092,15 @@ final class TrendingStoryRepositoryTest extends DbTestCase
      */
     private function copiesOf(string $postUrl, string $site, string ...$timelines): array
     {
+        return $this->copiesAt(self::MEMBER_DATE, $postUrl, $site, ...$timelines);
+    }
+
+    /** @return list<array{Entry, string}> */
+    private function copiesAt(string $effectiveDate, string $postUrl, string $site, string ...$timelines): array
+    {
         return array_values(array_map(
-            function (string $timeline) use ($postUrl, $site): array {
-                $copy = $this->fixtures->article($this->socialFeed($timeline), 'Post', '2031-05-14 09:00:00', $postUrl);
+            function (string $timeline) use ($effectiveDate, $postUrl, $site): array {
+                $copy = $this->fixtures->article($this->socialFeed($timeline), 'Post', $effectiveDate, $postUrl);
                 $copy->setAuthor(new EntryAuthor('Poster', \dirname($postUrl)));
 
                 return [$copy, $site];
@@ -1005,6 +1127,15 @@ final class TrendingStoryRepositoryTest extends DbTestCase
             },
             $communities,
         ));
+    }
+
+    /** @return list<array{Entry, string}> */
+    private function twoArticleSitesSinceTheRise(): array
+    {
+        return [
+            [$this->member($this->articleFeed('alpha'), self::SINCE_THE_RISE), 'alpha.example'],
+            [$this->member($this->articleFeed('beta'), self::SINCE_THE_RISE), 'beta.example'],
+        ];
     }
 
     private function fiveStoriesOfThreeArticleFeeds(): void
@@ -1037,9 +1168,9 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         );
     }
 
-    private function member(Feed $feed): Entry
+    private function member(Feed $feed, string $effectiveDate = self::MEMBER_DATE): Entry
     {
-        return $this->fixtures->entry($feed, 'Story entry', '2031-05-14 09:00:00');
+        return $this->fixtures->entry($feed, 'Story entry', $effectiveDate);
     }
 
     private function articleFeed(string $name): Feed

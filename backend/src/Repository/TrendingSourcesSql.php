@@ -15,21 +15,13 @@ final class TrendingSourcesSql
         . ' JOIN entry member_entry ON member_entry.id = story_member.entry_id'
         . ' LEFT JOIN canonical_item member_item ON member_item.id = member_entry.canonical_item_id';
 
-    /** An article counts by its site, else by its feed; the feed key holds a colon, which no site does. */
-    public const string ARTICLE_SITES = 'COUNT(DISTINCT CASE WHEN member_feed.network IS NULL'
-        . " THEN COALESCE(story_member.article_site, CONCAT('feed:', story_member.feed_id)) END)";
-
     /** Each post sharing a story card once, its timeline copies one post by their address. */
     public const string SHARES = 'COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD
         . " THEN COALESCE(member_entry.url_hash, CONCAT('e', member_entry.id)) END)";
 
-    /** Each account whose post shares a story card: the post's author, else its feed when it names none. */
-    public const string SHARING_ACCOUNTS = 'COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD
-        . ' THEN member_entry.author_url END)'
-        . ' + COUNT(DISTINCT CASE WHEN ' . self::SHARES_A_CARD . ' AND member_entry.author_url IS NULL'
-        . ' THEN story_member.feed_id END)';
-
     private const string SHARES_A_CARD = 'member_feed.network IS NOT NULL AND story_member.article_site IS NOT NULL';
+
+    private const string BEFORE_THE_RISE = 'member_entry.effective_date < :risingSince';
 
     private function __construct()
     {
@@ -42,7 +34,23 @@ final class TrendingSourcesSql
      */
     public static function sources(): string
     {
-        return '(' . self::ARTICLE_SITES . ' + ' . self::SHARING_ACCOUNTS . ')';
+        return self::buildSources('');
+    }
+
+    /** The sources with a member older than `:risingSince`. */
+    public static function settledSources(): string
+    {
+        return self::buildSources(self::BEFORE_THE_RISE);
+    }
+
+    public static function articleSites(): string
+    {
+        return self::buildArticleSites('');
+    }
+
+    public static function sharingAccounts(): string
+    {
+        return self::buildSharingAccounts('');
     }
 
     /**
@@ -57,6 +65,41 @@ final class TrendingSourcesSql
             self::buildNoEarlierItemCopy($window),
             self::buildNoEarlierCrossPost($window),
         ];
+    }
+
+    private static function buildSources(string $condition): string
+    {
+        return '(' . self::buildArticleSites($condition)
+            . ' + ' . self::buildSharingAccounts($condition) . ')';
+    }
+
+    /** An article counts by its site, else by its feed; the feed key holds a colon, which no site does. */
+    private static function buildArticleSites(string $condition): string
+    {
+        return self::buildDistinct(
+            self::narrow('member_feed.network IS NULL', $condition),
+            "COALESCE(story_member.article_site, CONCAT('feed:', story_member.feed_id))",
+        );
+    }
+
+    /** Each account whose post shares a story card: the post's author, else its feed when it names none. */
+    private static function buildSharingAccounts(string $condition): string
+    {
+        return '(' . self::buildDistinct(self::narrow(self::SHARES_A_CARD, $condition), 'member_entry.author_url')
+            . ' + ' . self::buildDistinct(
+                self::narrow(self::SHARES_A_CARD . ' AND member_entry.author_url IS NULL', $condition),
+                'story_member.feed_id',
+            ) . ')';
+    }
+
+    private static function narrow(string $base, string $condition): string
+    {
+        return $condition === '' ? $base : $base . ' AND ' . $condition;
+    }
+
+    private static function buildDistinct(string $condition, string $key): string
+    {
+        return 'COUNT(DISTINCT CASE WHEN ' . $condition . ' THEN ' . $key . ' END)';
     }
 
     /** As in DuplicateCollapseDql, only the lowest-id copy of an article counts; a post counts by its account. */

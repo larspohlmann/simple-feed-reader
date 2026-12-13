@@ -45,6 +45,7 @@ export class StoryTitleComponent {
 
   readonly story = input.required<StoryCard>();
   readonly linked = input(true);
+  readonly rising = input(false);
   /** Shows the synopsis's first line, with "more" beside it: the list layout's card (#2721). */
   readonly collapsibleSynopsis = input(false, { transform: booleanAttribute });
   protected readonly storyLink = computed(() => storyListLink(this.story().id));

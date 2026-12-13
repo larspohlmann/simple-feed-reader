@@ -15,6 +15,13 @@ final readonly class ReaderWindowModel
         public int $minimumOutlets,
         /** null while no shorter window shows the reader a story */
         public ?ShorterWindowStoriesModel $shorterWindowStories,
+        public \DateTimeImmutable $risingSince,
     ) {
+    }
+
+    #[\NoDiscard]
+    public function withMinimumOutlets(int $minimumOutlets): self
+    {
+        return clone($this, ['minimumOutlets' => $minimumOutlets]);
     }
 }

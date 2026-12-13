@@ -4,12 +4,13 @@ import { aStory } from '../../../../testing/entry-testing';
 import { TrendingStoryDto } from '../trending.models';
 import { StorySourceCountComponent } from './story-source-count.component';
 
-function mount(story: TrendingStoryDto): HTMLElement {
+function mount(story: TrendingStoryDto, rising = false): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StorySourceCountComponent, provideTranslocoTesting()],
   });
   const fixture = TestBed.createComponent(StorySourceCountComponent);
   fixture.componentRef.setInput('story', story);
+  fixture.componentRef.setInput('rising', rising);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
@@ -62,4 +63,25 @@ it('carries each count as a number hidden from assistive tech, its words as the 
     { count: '7', title: '7 sources', hidden: 'true' },
     { count: '2', title: '2 shares', hidden: 'true' },
   ]);
+});
+
+it('names a rising story after its counts, readable by assistive tech', () => {
+  const element = mount(storyWith(2), true);
+
+  const label = element.querySelector('.rising-label')!;
+  expect(label.textContent!.trim()).toBe('Rising');
+  expect(label.hasAttribute('aria-hidden')).toBe(false);
+  const icon = element.querySelector('.rising-icon')!;
+  expect(icon.textContent!.trim()).toBe('north_east');
+  expect(icon.getAttribute('aria-hidden')).toBe('true');
+});
+
+it('names the rising arrow in its title, for a container too narrow for the label', () => {
+  const icon = mount(storyWith(2), true).querySelector('.rising-icon')!;
+
+  expect(icon.getAttribute('title')).toBe('Rising');
+});
+
+it('shows no rising label on a story that is not rising', () => {
+  expect(mount(storyWith(2)).querySelector('.rising-icon, .rising-label')).toBeNull();
 });

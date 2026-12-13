@@ -1588,6 +1588,7 @@
     "trendingSources": "{{count}} sources",
     "trendingShares": "{{count}} shares",
     "trendingSharesOne": "1 share",
+    "trendingRising": "Rising",
     "storyCreated": "created {{time}}",
     "storyLastAdded": "last article {{time}}",
     "storySynopsisMore": "more...",

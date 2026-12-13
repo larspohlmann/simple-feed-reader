@@ -12,6 +12,7 @@ final readonly class RankedStoryModel
         public int $outletCount,
         public \DateTimeImmutable $lastSeen,
         public StoryLifespanModel $lifespan,
+        public bool $rising = false,
         public ?StoryHeadingModel $heading = null,
     ) {
     }

@@ -20,7 +20,7 @@ function mount(title: string, id = 12, synopsis: string | null = null): HTMLElem
 function mountStory(
   story: TrendingStoryDto,
   kind: SelectionKind = 'trending',
-  linked = true,
+  { linked = true, rising = false } = {},
 ): HTMLElement {
   TestBed.configureTestingModule({
     imports: [StoryTitleComponent, provideTranslocoTesting()],
@@ -33,6 +33,7 @@ function mountStory(
   const fixture = TestBed.createComponent(StoryTitleComponent);
   fixture.componentRef.setInput('story', story);
   fixture.componentRef.setInput('linked', linked);
+  fixture.componentRef.setInput('rising', rising);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }
@@ -111,6 +112,18 @@ it('opens the story over the current list but closes the open article (#2479)', 
 });
 
 describe("the card's counts and actions (#2435)", () => {
+  it('says a rising story is rising, beside its counts (#2906)', () => {
+    const element = mountStory(aStory(), 'trending', { rising: true });
+
+    expect(element.querySelector('app-story-source-count .rising-label')?.textContent?.trim()).toBe(
+      'Rising',
+    );
+  });
+
+  it('says nothing of rising when the card is not given it, as on the story page (#2906)', () => {
+    expect(mountStory(aStory()).querySelector('.rising-icon, .rising-label')).toBeNull();
+  });
+
   it('names how many feeds covered the story and how often it was shared', () => {
     const counts = mountStory(aStory({ outletCount: 7, shareCount: 2 })).querySelector(
       'app-story-source-count',
@@ -164,7 +177,7 @@ it('renders the counts at the foot, before the actions', () => {
 });
 
 it('with linked false renders no link, yet the title and the actions', () => {
-  const element = mountStory(aStory({ title: 'Any event' }), 'trending', false);
+  const element = mountStory(aStory({ title: 'Any event' }), 'trending', { linked: false });
 
   expect(element.querySelector('a')).toBeNull();
   expect(element.querySelector('h3.title')?.textContent?.trim()).toBe('Any event');
