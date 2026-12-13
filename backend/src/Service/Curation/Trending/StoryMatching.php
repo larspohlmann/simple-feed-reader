@@ -15,8 +15,7 @@ use App\Service\Curation\Trending\Model\TrendingStoryModel;
  *     group: int,
  *     story: int,
  *     storyId: int,
- *     storySize: int,
- *     shared: int,
+ *     jaccard: float,
  *     overlap: float,
  *     lowestEntryId: int,
  * }
@@ -27,7 +26,7 @@ final readonly class StoryMatching
     private const float MATCH_THRESHOLD = 0.5;
 
     /**
-     * A day group joins the story it overlaps best, even one another day group joined: only the week shapes identity.
+     * A day group joins the story it matches best, even one another day group joined: only the week shapes identity.
      *
      * @param list<TrendingStoryModel> $groups
      * @param list<StoredStoryModel>   $stored
@@ -132,19 +131,20 @@ final readonly class StoryMatching
     /**
      * @param non-empty-list<int> $groupEntryIds
      *
-     * @return array{storyId: int, storySize: int, shared: int, overlap: float, lowestEntryId: int}|null
+     * @return array{storyId: int, jaccard: float, overlap: float, lowestEntryId: int}|null
      */
     private function candidate(array $groupEntryIds, StoredStoryModel $story, int $shared): ?array
     {
-        $overlap = $shared / min(\count($groupEntryIds), \count($story->entryIds));
+        $groupSize = \count($groupEntryIds);
+        $storySize = \count($story->entryIds);
+        $overlap = $shared / min($groupSize, $storySize);
         if ($overlap < self::MATCH_THRESHOLD) {
             return null;
         }
 
         return [
             'storyId' => $story->id,
-            'storySize' => \count($story->entryIds),
-            'shared' => $shared,
+            'jaccard' => $shared / ($groupSize + $storySize - $shared),
             'overlap' => $overlap,
             'lowestEntryId' => min($groupEntryIds),
         ];
@@ -309,14 +309,15 @@ final readonly class StoryMatching
     /**
      * @param Candidate $candidate
      *
-     * @return array{float, int, int, int, int} larger sorts first: overlap, shared, story size, older id, older group
+     * Jaccard leads so a small story lying wholly inside a big story's group cannot take the group from it.
+     *
+     * @return array{float, float, int, int} larger sorts first: jaccard, overlap, older id, older group
      */
     private static function rankKey(array $candidate): array
     {
         return [
+            $candidate['jaccard'],
             $candidate['overlap'],
-            $candidate['shared'],
-            $candidate['storySize'],
             -$candidate['storyId'],
             -$candidate['lowestEntryId'],
         ];

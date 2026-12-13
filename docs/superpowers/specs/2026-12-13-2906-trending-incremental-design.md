@@ -160,6 +160,11 @@ Strato) would add a dependency on every install for state that one table holds.
 - **A versioned analysis** with a golden test, bumped only when the analysis output changes, rather than a
   truncate-on-deploy step that is easy to forget.
 - **Clients follow the tick:** `builtAt` and `nextBuildDueAt` track the latest day update.
+- **Story matching ranks by Jaccard first** (`shared / (|group| + |story| - shared)`), then overlap, then the older
+  id, in both attach and reshape. A tick's small side story lying wholly inside a big story's group overlapped it 1.0
+  and took the group from the big story at the next full build (lab replay: Serbia, Fahrplanwechsel). Jaccard keeps
+  #2128's intent: a story that only touches a group at the threshold still loses to one the group contains.
+  It replaces #2128's larger-story tie-break: a story matching the group exactly now beats a larger one.
 
 ## Left to the builder
 

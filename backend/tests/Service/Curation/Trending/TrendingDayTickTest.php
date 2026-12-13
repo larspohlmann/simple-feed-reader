@@ -147,6 +147,33 @@ final class TrendingDayTickTest extends DbTestCase
         );
     }
 
+    public function testTheNextDayBuildGivesTheGroupBackToTheBigStoryAndNotToASideStoryInsideIt(): void
+    {
+        $entries = $this->entries([
+            self::VOLCANO, self::VOLCANO_TODAY, self::VOLCANO_LIVE, self::VOLCANO_AIRPORT, self::VOLCANO_STILL_TODAY,
+            self::ELECTION,
+        ]);
+        $volcano = \array_slice($entries, 0, 5);
+        $election = $entries[5];
+        $this->buildDay();
+        self::assertCount(1, $this->storyIds());
+        [$bigStoryId] = $this->storyIds();
+        $bigStory = $this->entityManager->find(TrendingStory::class, $bigStoryId);
+        self::assertNotNull($bigStory);
+        $this->fixtures->join($bigStory, '2031-05-14 11:30:00', $election);
+        $sideStory = $this->splitOff($bigStoryId, $volcano[3], $volcano[4]);
+        $this->clock->modify('2031-05-14 13:00:00');
+
+        TrendingWiring::snapshotBuilder($this->entityManager, $this->clock)
+            ->build($this->ownerId(), TrendingWindow::Day);
+
+        $dayPlacements = $this->placements(TrendingWindow::Day);
+        foreach ($volcano as $member) {
+            self::assertSame($bigStoryId, $dayPlacements[$member->requireId()] ?? null);
+        }
+        self::assertNotContains($sideStory->requireId(), $dayPlacements);
+    }
+
     public function testANearBridgeMergesNothing(): void
     {
         $this->entries([self::VOLCANO, self::VOLCANO_TODAY, self::AIRPORT_STRIKE, self::AIRPORT_STRIKE_TODAY]);

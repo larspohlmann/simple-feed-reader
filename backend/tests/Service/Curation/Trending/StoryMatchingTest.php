@@ -159,19 +159,19 @@ final class StoryMatchingTest extends TestCase
         self::assertSame([4, 5], self::entryIds($match->assignments[0]->joining()));
     }
 
-    public function testTiesGoToTheStoryWithMoreInWindowMembersThenTheOlderId(): void
+    public function testTheStoryMatchingTheGroupExactlyBeatsALargerOneAndTiesGoToTheOlderId(): void
     {
         $sameSize = $this->matching()->attach(
             [self::group(1, 2)],
             [new StoredStoryModel(9, [1, 2]), new StoredStoryModel(7, [1, 2])],
         );
-        $largerWins = $this->matching()->attach(
+        $exactWins = $this->matching()->attach(
             [self::group(1, 2)],
-            [new StoredStoryModel(9, [1, 2, 3]), new StoredStoryModel(7, [1, 2])],
+            [new StoredStoryModel(7, [1, 2, 3]), new StoredStoryModel(9, [1, 2])],
         );
 
         self::assertSame(7, $sameSize->assignments[0]->storyId);
-        self::assertSame(9, $largerWins->assignments[0]->storyId);
+        self::assertSame(9, $exactWins->assignments[0]->storyId);
     }
 
     public function testWeekAssignmentIsOneToOne(): void
@@ -227,6 +227,28 @@ final class StoryMatchingTest extends TestCase
         );
 
         self::assertSame([7], self::storyIds($match));
+    }
+
+    public function testADayGroupStaysWithTheBigStoryItMostlyIsRatherThanASideStoryInsideIt(): void
+    {
+        $match = $this->matching()->attach(
+            [self::group(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)],
+            [new StoredStoryModel(7, [1, 2, 3, 4, 5, 6, 7, 8, 11, 12]), new StoredStoryModel(9, [9, 10])],
+        );
+
+        self::assertSame([7], self::storyIds($match));
+        self::assertSame([9, 10], self::entryIds($match->assignments[0]->joining()));
+    }
+
+    public function testAWeekGroupMergesASideStoryInsideItIntoTheBigStoryItMostlyIs(): void
+    {
+        $match = $this->matching()->reshape(
+            [self::group(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)],
+            [new StoredStoryModel(7, [1, 2, 3, 4, 5, 6, 7, 8, 11, 12]), new StoredStoryModel(9, [9, 10])],
+        );
+
+        self::assertSame([7], self::storyIds($match));
+        self::assertEquals([new StoryMergeModel(7, 9)], $match->merges);
     }
 
     public function testDayGroupsSharingTheirBestStoryAllAttachToItAndNothingSplits(): void
