@@ -15,7 +15,8 @@ use App\Service\Curation\Trending\Model\TrendingStoryModel;
  *     group: int,
  *     story: int,
  *     storyId: int,
- *     jaccard: float,
+ *     storySize: int,
+ *     shared: int,
  *     overlap: float,
  *     lowestEntryId: int,
  * }
@@ -131,20 +132,19 @@ final readonly class StoryMatching
     /**
      * @param non-empty-list<int> $groupEntryIds
      *
-     * @return array{storyId: int, jaccard: float, overlap: float, lowestEntryId: int}|null
+     * @return array{storyId: int, storySize: int, shared: int, overlap: float, lowestEntryId: int}|null
      */
     private function candidate(array $groupEntryIds, StoredStoryModel $story, int $shared): ?array
     {
-        $groupSize = \count($groupEntryIds);
-        $storySize = \count($story->entryIds);
-        $overlap = $shared / min($groupSize, $storySize);
+        $overlap = $shared / min(\count($groupEntryIds), \count($story->entryIds));
         if ($overlap < self::MATCH_THRESHOLD) {
             return null;
         }
 
         return [
             'storyId' => $story->id,
-            'jaccard' => $shared / ($groupSize + $storySize - $shared),
+            'storySize' => \count($story->entryIds),
+            'shared' => $shared,
             'overlap' => $overlap,
             'lowestEntryId' => min($groupEntryIds),
         ];
@@ -307,17 +307,20 @@ final readonly class StoryMatching
     }
 
     /**
+     * Shared entries lead among stories held beyond half, so a small story inside a big story's group cannot take it.
+     *
      * @param Candidate $candidate
      *
-     * Jaccard leads so a small story lying wholly inside a big story's group cannot take the group from it.
-     *
-     * @return array{float, float, int, int} larger sorts first: jaccard, overlap, older id, older group
+     * @return array{bool, int, float, int, int, int} larger sorts first: held beyond half, shared, overlap,
+     *                                                 story size, older id, older group
      */
     private static function rankKey(array $candidate): array
     {
         return [
-            $candidate['jaccard'],
+            $candidate['overlap'] > self::MATCH_THRESHOLD,
+            $candidate['shared'],
             $candidate['overlap'],
+            $candidate['storySize'],
             -$candidate['storyId'],
             -$candidate['lowestEntryId'],
         ];

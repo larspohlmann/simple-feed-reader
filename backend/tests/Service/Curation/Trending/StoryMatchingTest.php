@@ -159,19 +159,19 @@ final class StoryMatchingTest extends TestCase
         self::assertSame([4, 5], self::entryIds($match->assignments[0]->joining()));
     }
 
-    public function testTheStoryMatchingTheGroupExactlyBeatsALargerOneAndTiesGoToTheOlderId(): void
+    public function testTiesGoToTheStoryWithMoreInWindowMembersThenTheOlderId(): void
     {
         $sameSize = $this->matching()->attach(
             [self::group(1, 2)],
             [new StoredStoryModel(9, [1, 2]), new StoredStoryModel(7, [1, 2])],
         );
-        $exactWins = $this->matching()->attach(
+        $largerWins = $this->matching()->attach(
             [self::group(1, 2)],
-            [new StoredStoryModel(7, [1, 2, 3]), new StoredStoryModel(9, [1, 2])],
+            [new StoredStoryModel(9, [1, 2, 3]), new StoredStoryModel(7, [1, 2])],
         );
 
         self::assertSame(7, $sameSize->assignments[0]->storyId);
-        self::assertSame(9, $exactWins->assignments[0]->storyId);
+        self::assertSame(9, $largerWins->assignments[0]->storyId);
     }
 
     public function testWeekAssignmentIsOneToOne(): void
@@ -249,6 +249,37 @@ final class StoryMatchingTest extends TestCase
 
         self::assertSame([7], self::storyIds($match));
         self::assertEquals([new StoryMergeModel(7, 9)], $match->merges);
+    }
+
+    public function testAWeekGroupKeepsTheSagaItHoldsAPartOfOverAYoungerStoryInsideIt(): void
+    {
+        $match = $this->matching()->reshape(
+            [self::group(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)],
+            [new StoredStoryModel(7, [...range(1, 10), ...range(101, 140)]), new StoredStoryModel(9, [1, 2, 3])],
+        );
+
+        self::assertSame([7], self::storyIds($match));
+        self::assertEquals([new StoryMergeModel(7, 9)], $match->merges);
+    }
+
+    public function testAStoryHeldBeyondHalfBeatsOneSharingMoreAtTheThreshold(): void
+    {
+        $match = $this->matching()->attach(
+            [self::group(1, 2, 3, 4, 5, 6)],
+            [new StoredStoryModel(7, [2, 3, 4, 20, 21, 22]), new StoredStoryModel(9, [1])],
+        );
+
+        self::assertSame([9], self::storyIds($match));
+    }
+
+    public function testAmongStoriesSharingAsManyEntriesTheHigherOverlapWinsOverTheLargerStory(): void
+    {
+        $match = $this->matching()->attach(
+            [self::group(1, 2, 3, 4)],
+            [new StoredStoryModel(7, [1, 2, 3, 8, 9]), new StoredStoryModel(9, [2, 3, 4])],
+        );
+
+        self::assertSame([9], self::storyIds($match));
     }
 
     public function testDayGroupsSharingTheirBestStoryAllAttachToItAndNothingSplits(): void
