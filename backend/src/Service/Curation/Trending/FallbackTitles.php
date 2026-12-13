@@ -40,7 +40,7 @@ final readonly class FallbackTitles
 
     /**
      * @param list<StoredStoryModel>                                                   $stored
-     * @param \Closure(StoryAssignmentModel, StoredStoryModel, HeadlinePoolModel): bool $keepsItsFallback
+     * @param \Closure(StoryAssignmentModel, StoredStoryModel, \Closure(): HeadlinePoolModel): bool $keepsItsFallback
      */
     public function titled(
         TrendingRun $run,
@@ -49,7 +49,7 @@ final readonly class FallbackTitles
         \Closure $keepsItsFallback,
     ): StoryMatchModel {
         $storedById = array_column($stored, null, 'id');
-        $pools = self::buildPools($run, $match->assignments, $storedById);
+        $pools = self::buildLazyPools($run, $match->assignments, $storedById);
         $due = array_filter(
             $match->assignments,
             static fn (StoryAssignmentModel $assignment, int $index): bool => $assignment->storyId === null
@@ -71,23 +71,29 @@ final readonly class FallbackTitles
      * @param list<StoryAssignmentModel>   $assignments
      * @param array<int, StoredStoryModel> $storedById
      *
-     * @return list<HeadlinePoolModel> by the assignment's index in the match
+     * @return list<\Closure(): HeadlinePoolModel> by the assignment's index in the match, each building its pool once
      */
-    private static function buildPools(TrendingRun $run, array $assignments, array $storedById): array
+    private static function buildLazyPools(TrendingRun $run, array $assignments, array $storedById): array
     {
         return array_map(
-            static fn (StoryAssignmentModel $assignment): HeadlinePoolModel => new HeadlinePoolModel(
-                self::filterCandidates($run, $assignment->group),
-                $assignment->group->entryIds(),
-                $assignment->storyId === null ? null : $storedById[$assignment->storyId]->fallbackEntryId,
-            ),
+            static function (StoryAssignmentModel $assignment) use ($run, $storedById): \Closure {
+                $pool = null;
+
+                return static function () use (&$pool, $run, $assignment, $storedById): HeadlinePoolModel {
+                    return $pool ??= new HeadlinePoolModel(
+                        self::filterCandidates($run, $assignment->group),
+                        $assignment->group->entryIds(),
+                        $assignment->storyId === null ? null : $storedById[$assignment->storyId]->fallbackEntryId,
+                    );
+                };
+            },
             $assignments,
         );
     }
 
     /**
-     * @param array<int, StoryAssignmentModel> $due   by their index in the match
-     * @param list<HeadlinePoolModel>          $pools by the assignment's index in the match
+     * @param array<int, StoryAssignmentModel>      $due   by their index in the match
+     * @param list<\Closure(): HeadlinePoolModel> $pools by the assignment's index in the match
      *
      * @return array<int, FallbackTitleModel> by the assignment's index in the match
      */
@@ -102,7 +108,7 @@ final readonly class FallbackTitles
                 $titles[$index] = $cardTitle;
                 continue;
             }
-            $headlinePools[$index] = $pools[$index];
+            $headlinePools[$index] = $pools[$index]();
         }
 
         return $titles + $this->headlineTitles($run, $headlinePools);
@@ -209,7 +215,10 @@ final readonly class FallbackTitles
         if ($counts === []) {
             return $outlets;
         }
-        if (self::countOutlets($counts, $run->readerLanguage) >= self::READER_LANGUAGE_MIN_OUTLETS) {
+        if (
+            $run->readerLanguage !== null
+            && ($counts[$run->readerLanguage->value] ?? 0) >= self::READER_LANGUAGE_MIN_OUTLETS
+        ) {
             return self::filterLanguage($outlets, $run->readerLanguage);
         }
         $most = max($counts);
@@ -220,12 +229,6 @@ final readonly class FallbackTitles
         )?->language;
 
         return self::filterLanguage($outlets, $majority);
-    }
-
-    /** @param array<string, int> $counts outlet members per language value */
-    private static function countOutlets(array $counts, ?FeedLanguage $language): int
-    {
-        return $language === null ? 0 : $counts[$language->value] ?? 0;
     }
 
     /**

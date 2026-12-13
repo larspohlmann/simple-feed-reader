@@ -315,12 +315,15 @@ final readonly class TrendingStoryHistoryRepository
     private function insertStory(StoryAssignmentModel $assignment, StoryBuildModel $build, array $joinedAts): int
     {
         $connection = $this->connection();
+        [$firstJoinedAt, $lastJoinedAt] = $joinedAts === []
+            ? [self::stored($build->builtAt), self::stored($build->builtAt)]
+            : [min($joinedAts), max($joinedAts)];
         $connection->insert('trending_story', [
             'user_id' => $build->userId,
             'first_seen' => self::stored($assignment->group->firstSeen),
             'last_seen' => self::stored($assignment->group->lastSeen),
-            'first_joined_at' => $joinedAts === [] ? self::stored($build->builtAt) : min($joinedAts),
-            'last_joined_at' => $joinedAts === [] ? self::stored($build->builtAt) : max($joinedAts),
+            'first_joined_at' => $firstJoinedAt,
+            'last_joined_at' => $lastJoinedAt,
             ...self::buildFallbackColumns($assignment->fallbackTitle),
         ]);
 
@@ -334,6 +337,7 @@ final readonly class TrendingStoryHistoryRepository
      */
     private function updateStory(int $storyId, StoryAssignmentModel $assignment, array $joinedAts): void
     {
+        [$firstJoinedAt, $lastJoinedAt] = $joinedAts === [] ? [null, null] : [min($joinedAts), max($joinedAts)];
         $this->connection()->executeStatement(
             'UPDATE trending_story SET '
             . self::earliest('first_seen', 'firstSeen') . ', ' . self::latest('last_seen', 'lastSeen') . ', '
@@ -346,8 +350,8 @@ final readonly class TrendingStoryHistoryRepository
             [
                 'firstSeen' => self::stored($assignment->group->firstSeen),
                 'lastSeen' => self::stored($assignment->group->lastSeen),
-                'firstJoinedAt' => $joinedAts === [] ? null : min($joinedAts),
-                'lastJoinedAt' => $joinedAts === [] ? null : max($joinedAts),
+                'firstJoinedAt' => $firstJoinedAt,
+                'lastJoinedAt' => $lastJoinedAt,
                 'story' => $storyId,
                 ...self::buildFallbackColumns($assignment->fallbackTitle),
             ],

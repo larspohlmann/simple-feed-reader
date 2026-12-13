@@ -6,7 +6,6 @@ namespace App\Service\Curation\Trending\StoryBuildPolicy;
 
 use App\Repository\TrendingStoryHistoryRepository;
 use App\Service\Curation\Trending\FallbackTitles;
-use App\Service\Curation\Trending\Model\HeadlinePoolModel;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
 use App\Service\Curation\Trending\Model\StoryBuildModel;
@@ -32,8 +31,8 @@ final readonly class WeekStoryBuildPolicy implements StoryBuildPolicyInterface
             $run,
             $this->matching->reshape($groups, $stored),
             $stored,
-            static fn (StoryAssignmentModel $assignment, StoredStoryModel $story, HeadlinePoolModel $pool): bool
-                => $story->keepsItsFallbackAgainst($assignment->group) && !$pool->hasLostItsCurrentEntry(),
+            static fn (StoryAssignmentModel $assignment, StoredStoryModel $story, \Closure $pool): bool
+                => $story->keepsItsFallbackAgainst($assignment->group) && !$pool()->hasLostItsCurrentEntry(),
         );
     }
 
