@@ -73,7 +73,7 @@ final class TrendingRun
         $members = array_map($this->readMember(...), $entryIds);
         $times = array_map($this->timeline->readEffectiveTime(...), $entryIds);
 
-        return new TrendingStoryModel($members, self::instant(min($times)), self::instant(max($times)));
+        return new TrendingStoryModel($members, self::toInstant(min($times)), self::toInstant(max($times)));
     }
 
     public function readMember(int $entryId): StoryMemberModel
@@ -122,7 +122,7 @@ final class TrendingRun
         $this->headlines->add($entry, $analysis);
     }
 
-    private static function instant(int $unixSeconds): \DateTimeImmutable
+    private static function toInstant(int $unixSeconds): \DateTimeImmutable
     {
         return new \DateTimeImmutable('@' . $unixSeconds);
     }

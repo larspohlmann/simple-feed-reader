@@ -109,7 +109,7 @@ final readonly class TrendingRebuild
             foreach ($dueWindows as $window) {
                 $builds[] = new DueTrendingBuildModel($userId, $window, $lastBuilds);
             }
-            // A due day makes its whole window "arrive": the full build regroups it, never a tick.
+            // A due day build supersedes the tick.
             if (!\in_array(TrendingWindow::Day, $dueWindows, true) && $this->hasDayNews($userId, $lastBuilds)) {
                 $ticks[] = new DueTrendingBuildModel($userId, TrendingWindow::Day, $lastBuilds);
             }
