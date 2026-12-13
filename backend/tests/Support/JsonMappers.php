@@ -13,6 +13,8 @@ use App\Http\RecommendationFeedJson;
 use App\Http\SavedSearchPage;
 use App\Http\SearchPage;
 use App\Http\ThreadPostJson;
+use App\Service\Content\ArticleSite\ArticleSites;
+use App\Service\Content\ArticleSite\SiteIcon\PageSiteIcon;
 use App\Service\Content\Reader\ReaderUrlSignature;
 use App\Service\Foundation\Sanitize\ServedHtmlSanitizer;
 
@@ -53,6 +55,7 @@ final class JsonMappers
             self::quotedPostJson(),
             AuthorHandlesWiring::build(),
             new ServedHtmlSanitizer(),
+            new ArticleSites(new PageSiteIcon()),
         );
     }
 

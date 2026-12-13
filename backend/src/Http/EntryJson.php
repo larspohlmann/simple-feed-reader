@@ -12,6 +12,7 @@ use App\Enum\SocialNetwork;
 use App\Enum\SourceFormat;
 use App\Repository\EntryListRow;
 use App\Repository\EntryListRowDiscussion;
+use App\Service\Content\ArticleSite\ArticleSites;
 use App\Service\Content\Chapter\Model\ServedChaptersModel;
 use App\Service\Foundation\Sanitize\ServedHtmlSanitizer;
 use App\Service\Foundation\Text\Support\EntryExcerpt;
@@ -36,6 +37,7 @@ use App\Service\Social\AuthorHandle\AuthorHandles;
  *     language: string|null,
  *     paragraphs: list<array{startSeconds: int|null, speaker: string|null, text: string}>,
  *   }|null,
+ *   articleSite?: array{name: string, url: string, iconUrl: string|null}|null,
  *   imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, imageAspectRatio: float|null,
  *   imageRenditions: list<array{url: string, width: int}>,
  *   media: list<array<string, string|int|true>>,
@@ -88,6 +90,7 @@ final readonly class EntryJson
         private QuotedPostJson $quotedPostJson,
         private AuthorHandles $authorHandles,
         private ServedHtmlSanitizer $servedHtmlSanitizer,
+        private ArticleSites $articleSites,
     ) {
     }
 
@@ -194,6 +197,7 @@ final readonly class EntryJson
             'contentHtml' => $contentHtml === null ? null : $this->servedHtmlSanitizer->sanitize($contentHtml),
             'chapters' => ChaptersJson::from($served->chapters),
             'transcript' => EntryTranscriptJson::from($transcript),
+            'articleSite' => ArticleSiteJson::from($this->articleSites->findSite($row->entry)),
         ];
     }
 

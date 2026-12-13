@@ -8,7 +8,7 @@ use App\Entity\Entry;
 use App\Enum\SourceFormat;
 use App\Service\Content\ArticleSite\Model\ArticleSiteModel;
 use App\Service\Content\ArticleSite\SiteIcon\SiteIconInterface;
-use App\Service\Foundation\Url\Support\FeedWebsite;
+use App\Service\Outbound\Fetch\Support\FeedSiteHost;
 use App\Service\Outbound\Fetch\Support\HostKey;
 
 final readonly class ArticleSites
@@ -26,7 +26,7 @@ final readonly class ArticleSites
         }
 
         $entryHost = HostKey::tryForUrl($entryUrl);
-        $feedHost = $this->findFeedHost($entry);
+        $feedHost = FeedSiteHost::findHost($feed);
         if ($entryHost === null || $feedHost === null || $entryHost === $feedHost) {
             return null;
         }
@@ -36,14 +36,6 @@ final readonly class ArticleSites
             $entryUrl,
             $this->siteIcons->findKnownIcon($entryUrl),
         );
-    }
-
-    private function findFeedHost(Entry $entry): ?string
-    {
-        $feed = $entry->getFeed();
-        $website = FeedWebsite::resolveWebsite($feed->getUrl(), $feed->getSiteUrl());
-
-        return $website === null ? null : HostKey::tryForUrl($website);
     }
 
     private function nameSite(Entry $entry, string $entryHost): string

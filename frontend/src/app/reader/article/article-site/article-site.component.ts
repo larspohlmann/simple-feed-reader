@@ -12,5 +12,4 @@ import { OwnInstanceHrefDirective } from '../../own-instance/own-instance-href.d
 })
 export class ArticleSiteComponent {
   readonly site = input.required<ArticleSiteDto>();
-  readonly size = input(16);
 }

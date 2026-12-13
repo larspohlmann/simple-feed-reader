@@ -8,9 +8,9 @@ use App\Entity\Discussion;
 use App\Entity\Feed;
 use App\Enum\CommentsLoad;
 use App\Enum\SourceFormat;
-use App\Service\Foundation\Url\Support\FeedWebsite;
 use App\Service\Ingestion\Ingest\Support\BodySiteLink;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
+use App\Service\Outbound\Fetch\Support\FeedSiteHost;
 use App\Service\Outbound\Fetch\Support\HostKey;
 
 /** An aggregator's entry links back to its own page for the item; that page is the discussion, not body text. */
@@ -22,7 +22,7 @@ final readonly class BodySiteDiscussion
             return $entry;
         }
 
-        $siteHost = $this->findSiteHost($feed);
+        $siteHost = FeedSiteHost::findHost($feed);
         if ($siteHost === null || ($entry->url !== null && HostKey::tryForUrl($entry->url) === $siteHost)) {
             return $entry;
         }
@@ -36,20 +36,8 @@ final readonly class BodySiteDiscussion
             ->withDiscussion(Discussion::fromPageAndFeed($link, null, CommentsLoad::Manual))
             ->withPostText(
                 $entry->headline,
-                $this->withoutLinkBlock($entry->summary, $link),
-                $this->withoutLinkBlock($entry->contentHtml, $link),
+                BodySiteLink::withoutLinkOnlyBlock($entry->summary, $link),
+                BodySiteLink::withoutLinkOnlyBlock($entry->contentHtml, $link),
             );
-    }
-
-    private function findSiteHost(Feed $feed): ?string
-    {
-        $site = FeedWebsite::resolveWebsite($feed->getUrl(), $feed->getSiteUrl());
-
-        return $site === null ? null : HostKey::tryForUrl($site);
-    }
-
-    private function withoutLinkBlock(?string $html, string $link): ?string
-    {
-        return $html === null ? null : BodySiteLink::withoutLinkOnlyBlock($html, $link);
     }
 }

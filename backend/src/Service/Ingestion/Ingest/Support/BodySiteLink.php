@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Ingestion\Ingest\Support;
 
 use App\Service\Foundation\Html\Support\HtmlDocumentParser;
+use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
 use App\Service\Outbound\Fetch\Support\HostKey;
 use Dom\Element;
 
@@ -12,7 +13,7 @@ final class BodySiteLink
 {
     public static function findLink(?string $html, string $siteHost, ?string $entryUrl): ?string
     {
-        if ($html === null || trim($html) === '') {
+        if ($html === null || trim($html) === '' || stripos($html, $siteHost) === false) {
             return null;
         }
 
@@ -26,8 +27,12 @@ final class BodySiteLink
         return null;
     }
 
-    public static function withoutLinkOnlyBlock(string $html, string $href): string
+    public static function withoutLinkOnlyBlock(?string $html, string $href): ?string
     {
+        if ($html === null || !self::mentionsHref($html, $href)) {
+            return $html;
+        }
+
         $body = HtmlDocumentParser::parseFragment($html)->body;
         if ($body === null) {
             return $html;
@@ -44,16 +49,19 @@ final class BodySiteLink
         return $removed ? $body->innerHTML : $html;
     }
 
+    private static function mentionsHref(string $html, string $href): bool
+    {
+        return str_contains($html, $href) || str_contains($html, htmlspecialchars($href));
+    }
+
     private static function isDeepLinkOnHost(string $href, string $siteHost): bool
     {
-        $scheme = parse_url($href, \PHP_URL_SCHEME);
-        if (!\is_string($scheme) || !\in_array(strtolower($scheme), ['http', 'https'], true)) {
-            return false;
-        }
+        $parts = AbsoluteHttpUrl::parseHostAndPath($href);
 
-        $path = (string) parse_url($href, \PHP_URL_PATH);
-
-        return HostKey::tryForUrl($href) === $siteHost && $path !== '' && $path !== '/';
+        return $parts !== null
+            && HostKey::tryForUrl($href) === $siteHost
+            && $parts['path'] !== ''
+            && $parts['path'] !== '/';
     }
 
     private static function isLinkOnly(Element $block, string $href): bool
