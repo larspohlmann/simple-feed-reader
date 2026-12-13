@@ -29,10 +29,16 @@ app-vote-pill {
 
 .actions {
   display: flex;
+  align-items: center;
   gap: var(--space-4);
   padding: var(--space-2) 0 var(--space-4);
   border-bottom: 1px solid var(--border);
   margin-bottom: var(--space-4);
+
+  app-entry-actions {
+    display: flex;
+    gap: var(--space-4);
+  }
 }
 
 .body-error {

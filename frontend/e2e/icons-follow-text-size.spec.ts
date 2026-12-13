@@ -252,7 +252,7 @@ const PROBES: Record<Surface, Record<string, Probe>> = {
   article: {
     rowMeta: font('app-entry-row p.meta', 13),
     articleSource: font('app-article-page article > p.meta', 13),
-    actionRow: glyph('app-reader-view app-entry-actions.actions button'),
+    actionRow: glyph('app-reader-view .actions app-entry-actions button'),
     listenLabel: font('app-listen-row .listen-label'),
     listenGlyph: glyph('app-listen-row button.listen'),
     commentsTitle: font('app-entry-comments header.head .title', 18),

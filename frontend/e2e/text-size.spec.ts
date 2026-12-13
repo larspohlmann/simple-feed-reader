@@ -23,7 +23,7 @@ const SCALED = {
   articleBody: 'app-reader-view .content p',
   articleHeading: 'app-reader-view .content h2',
   articlePill: 'app-reader-view app-entry-pills .pill',
-  articleAction: 'app-reader-view app-entry-actions.actions button',
+  articleAction: 'app-reader-view .actions app-entry-actions button',
 };
 const FIXED = {
   listHeaderTitle: 'app-list-header h2',

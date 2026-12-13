@@ -31,6 +31,7 @@ import {
   SELECTION_SETTLE_MS,
 } from '../selection-share/article-selection.service';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
+import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 
 const FIRST_LINK: SignedUrl = { url: 'https://news.test/story', token: A_READER_TOKEN };
 const SECOND_LINK: SignedUrl = { url: 'https://news.test/second', token: A_READER_TOKEN };
@@ -112,6 +113,34 @@ describe('LinkReaderComponent', () => {
     expect(element.querySelector('.meta')!.textContent).toContain('news.test');
     expect(element.querySelector('app-loading-overlay.shown')).not.toBeNull();
     expect(element.querySelector('article')!.getAttribute('aria-busy')).toBe('true');
+  });
+
+  describe('the summary link (#2894)', () => {
+    beforeEach(() =>
+      TestBed.overrideProvider(SummaryAvailabilityService, {
+        useValue: {
+          summaries: signal({ available: true, model: 'Mistral Small' }).asReadonly(),
+          apply: jest.fn(),
+        },
+      }),
+    );
+
+    it('puts the summary link on its own row under the byline', () => {
+      const fixture = mount(null);
+      reply(fixture, { ...linkedPage, contentHtml: longArticleHtml(250) });
+
+      const row = elementOf(fixture).querySelector('.summary-row')!;
+      const byline = elementOf(fixture).querySelector('.meta')!;
+      expect(row.querySelector('app-summary-link .summary-link')).not.toBeNull();
+      expect(byline.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('leaves no empty row while no summary can be asked for', () => {
+      const fixture = mount(null);
+      reply(fixture, { ...linkedPage, contentHtml: longArticleHtml(150) });
+
+      expect(elementOf(fixture).querySelector('.summary-row')).toBeNull();
+    });
   });
 
   it('shares the opened link', () => {

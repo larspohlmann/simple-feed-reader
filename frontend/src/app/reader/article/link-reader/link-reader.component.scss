@@ -2,3 +2,11 @@
   display: block;
   height: 100%;
 }
+
+.summary-row {
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-4);
+}
