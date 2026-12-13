@@ -203,7 +203,7 @@
   --bar-gap: var(--space-4);
 
   /* How long the app bar takes to retract, and everything that hangs beneath it with it. */
-  --bar-slide: 0.6s;
+  --bar-slide: 0.8s;
 
   /* The list frame overwrites this once it measures its pane bar; the
      default is what the `calc()`s add before that. Declared here rather than
