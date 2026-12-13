@@ -475,8 +475,7 @@ final class TrendingStoriesTest extends DbTestCase
 
     public function testASagaTheDayShowsStaysInTheWeekWithItsEarlierEvents(): void
     {
-        $feeds = $this->articleFeeds('alpha', 'beta', 'gamma', 'delta', 'omega');
-        $this->fixtures->subscribe($this->reader, ...$feeds);
+        $feeds = $this->subscribedFiveFeeds();
         $latestEvent = array_map(
             fn (Feed $feed): Entry => $this->fixtures->entry($feed, 'Latest event', '2031-05-14 10:00:00'),
             \array_slice($feeds, 0, 3),
@@ -494,10 +493,7 @@ final class TrendingStoriesTest extends DbTestCase
 
     public function testAnOlderMemberTheReaderMutedKeepsADayStoryOutOfTheWeek(): void
     {
-        $feeds = $this->articleFeeds('alpha', 'beta', 'gamma', 'delta', 'omega');
-        $this->fixtures->subscribe($this->reader, ...$feeds);
-        $story = $this->storyInTheDayAndTheWeek($feeds);
-        $older = $this->olderWeekMember($story, $feeds[0]);
+        $older = $this->olderMemberOfAShownDayStory();
         $this->muteEntry($this->reader, $older, $this->persistMutedTerm($this->reader, MutedTermKind::Words, 'older'));
 
         self::assertSame([], $this->storyIdsFor(TrendingWindow::Week));
@@ -505,11 +501,8 @@ final class TrendingStoriesTest extends DbTestCase
 
     public function testAnOlderReplyKeepsADayStoryOutOfTheWeek(): void
     {
-        $feeds = $this->articleFeeds('alpha', 'beta', 'gamma', 'delta', 'omega');
-        $this->fixtures->subscribe($this->reader, ...$feeds);
-        $story = $this->storyInTheDayAndTheWeek($feeds);
-        $older = $this->olderWeekMember($story, $feeds[0]);
-        $older->setParent($this->fixtures->entry($feeds[0], 'Thread start', '2031-05-11 09:00:00'));
+        $older = $this->olderMemberOfAShownDayStory();
+        $older->setParent($this->fixtures->entry($older->getFeed(), 'Thread start', '2031-05-11 09:00:00'));
         $this->fixtures->flush();
 
         self::assertSame([], $this->storyIdsFor(TrendingWindow::Week));
@@ -816,6 +809,23 @@ final class TrendingStoriesTest extends DbTestCase
         $this->fixtures->place(TrendingWindow::Day, $story, ...\array_slice($members, 0, 3));
 
         return $story;
+    }
+
+    /** An older member, placed in the week only, of a five-feed story the day shows; the reader follows the feeds. */
+    private function olderMemberOfAShownDayStory(): Entry
+    {
+        $feeds = $this->subscribedFiveFeeds();
+
+        return $this->olderWeekMember($this->storyInTheDayAndTheWeek($feeds), $feeds[0]);
+    }
+
+    /** @return list<Feed> */
+    private function subscribedFiveFeeds(): array
+    {
+        $feeds = $this->articleFeeds('alpha', 'beta', 'gamma', 'delta', 'omega');
+        $this->fixtures->subscribe($this->reader, ...$feeds);
+
+        return $feeds;
     }
 
     /** A member from three days before the clock, placed in the story's week only. */

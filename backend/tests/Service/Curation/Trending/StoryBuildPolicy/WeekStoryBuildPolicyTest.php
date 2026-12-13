@@ -6,7 +6,6 @@ namespace App\Tests\Service\Curation\Trending\StoryBuildPolicy;
 
 use App\Enum\FeedLanguage;
 use App\Enum\TrendingWindow;
-use App\Repository\TrendingStoryHistoryRepository;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryBuildModel;
 use App\Service\Curation\Trending\Model\StoryMemberModel;
@@ -100,7 +99,7 @@ final class WeekStoryBuildPolicyTest extends DbTestCase
     {
         return new WeekStoryBuildPolicy(
             new StoryMatching(),
-            new TrendingStoryHistoryRepository($this->entityManager),
+            TrendingWiring::history($this->entityManager),
             TrendingWiring::fallbackTitles($this->entityManager),
             new StorySagas(),
         );

@@ -57,7 +57,7 @@ final class TrendingWiring
             self::grouping($entityManager, $clock),
             new TrendingEntryRepository($entityManager),
             self::policies($entityManager),
-            new TrendingStoryHistoryRepository($entityManager),
+            self::history($entityManager),
             $snapshots,
             $entityManager,
             $naiveClock,
@@ -75,6 +75,11 @@ final class TrendingWiring
         );
     }
 
+    public static function history(EntityManagerInterface $entityManager): TrendingStoryHistoryRepository
+    {
+        return new TrendingStoryHistoryRepository($entityManager);
+    }
+
     public static function policies(EntityManagerInterface $entityManager): ContainerInterface
     {
         $matching = new StoryMatching();
@@ -84,7 +89,7 @@ final class TrendingWiring
             'day' => static fn (): DayStoryBuildPolicy => new DayStoryBuildPolicy($matching, $fallbackTitles),
             'week' => static fn (): WeekStoryBuildPolicy => new WeekStoryBuildPolicy(
                 $matching,
-                new TrendingStoryHistoryRepository($entityManager),
+                self::history($entityManager),
                 $fallbackTitles,
                 new StorySagas(),
             ),

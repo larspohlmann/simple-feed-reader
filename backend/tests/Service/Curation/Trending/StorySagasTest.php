@@ -50,7 +50,7 @@ final class StorySagasTest extends TestCase
     public function testAStoryOfTwoOutletsNeverJoins(): void
     {
         $threeOutlets = $this->addStory(1, 'Zorbel Quintar Pemla', self::MONDAY);
-        $twoOutlets = $this->addStoryOfFeeds(4, [4, 5, 5], 'Zorbel Quintar Pemla', self::FRIDAY);
+        $twoOutlets = $this->addStory(4, 'Zorbel Quintar Pemla', self::FRIDAY, [4, 5, 5]);
         self::assertSame(2, $twoOutlets->outletCount());
 
         self::assertSame([$threeOutlets, $twoOutlets], $this->joinSagas([$threeOutlets, $twoOutlets]));
@@ -113,22 +113,15 @@ final class StorySagasTest extends TestCase
             ->computeSimilarity(GroupProfiles::build($this->run, $other->entryIds()));
     }
 
-    private function addStory(int $firstEntryId, string $headline, string $publishedAt): TrendingStoryModel
-    {
-        $entryIds = range($firstEntryId, $firstEntryId + 2);
-
-        return $this->addStoryOfFeeds($firstEntryId, $entryIds, $headline, $publishedAt);
-    }
-
-    /** @param non-empty-list<int> $feedIds one entry per feed id, entry ids counting up from the first */
-    private function addStoryOfFeeds(
+    /** @param non-empty-list<int>|null $feedIds one entry per feed id, entry ids counting up; default one feed each */
+    private function addStory(
         int $firstEntryId,
-        array $feedIds,
         string $headline,
         string $publishedAt,
+        ?array $feedIds = null,
     ): TrendingStoryModel {
         $entryIds = [];
-        foreach ($feedIds as $offset => $feedId) {
+        foreach ($feedIds ?? range($firstEntryId, $firstEntryId + 2) as $offset => $feedId) {
             $entryId = $firstEntryId + $offset;
             $minutesLater = (new \DateTimeImmutable($publishedAt))->modify(\sprintf('+%d minutes', $offset));
             $this->run->add(
