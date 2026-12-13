@@ -202,13 +202,10 @@ final readonly class ConnectedAccountStates
             return [];
         }
 
-        return array_map(
-            static fn (): bool => true,
-            array_filter(
-                $lemmyEntries,
-                fn (Entry $entry): bool => null !== $this->postAddresses->findAuthorAmong($entry, $lemmyAccounts),
-            ),
-        );
+        return array_fill_keys(array_keys(array_filter(
+            $lemmyEntries,
+            fn (Entry $entry): bool => null !== $this->postAddresses->findAuthorAmong($entry, $lemmyAccounts),
+        )), true);
     }
 
     private function buildLemmyRow(Entry $entry, LemmyPageFacts $lemmyFacts): ?EntryListRowLemmy

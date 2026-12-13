@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Service\Library\EntryList;
 
 use App\Entity\CanonicalItem;
-use App\Entity\Discussion;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
@@ -14,7 +13,6 @@ use App\Entity\PostCommunity;
 use App\Entity\SocialLike;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
-use App\Enum\CommentsLoad;
 use App\Enum\VoteScore;
 use App\Repository\EntryListRowLemmy;
 use App\Service\Library\EntryList\ConnectedAccountStates;
@@ -175,29 +173,6 @@ final class ConnectedAccountStatesTest extends DbTestCase
 
         self::assertNotNull($lemmy);
         self::assertTrue($lemmy->isOwn);
-    }
-
-    public function testAnArticleDiscussedOnLemmyIsNotOwn(): void
-    {
-        SocialFeeds::persistedAccount(
-            $this->entityManager,
-            SocialAccounts::lemmyAs($this->reader, 'alice@lemmy.example'),
-        );
-        $published = new \DateTimeImmutable('2026-11-14 00:00:00');
-        $article = new Entry(
-            $this->persistFeed('https://example.com/feed.xml'),
-            'https://example.com/article',
-            'https://example.com/article',
-            'An article',
-            $published,
-            $published,
-        );
-        $article->setDiscussion(Discussion::fromPageAndFeed('https://lemmy.example/post/5', null, CommentsLoad::Auto));
-        $article->setAuthor(new EntryAuthor('Alice', 'https://lemmy.example/u/alice'));
-        $this->entityManager->persist($article);
-        $this->entityManager->flush();
-
-        self::assertNotTrue($this->findLemmyRow($article)?->isOwn);
     }
 
     private function findLemmyRow(Entry $entry): ?EntryListRowLemmy

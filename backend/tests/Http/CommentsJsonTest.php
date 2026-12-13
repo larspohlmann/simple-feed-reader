@@ -127,7 +127,7 @@ final class CommentsJsonTest extends TestCase
     public function testACommentCarriesTheReadersVote(): void
     {
         $comment = new EntryCommentModel(new CommentAuthorModel(null), null, null, '', false)
-            ->withVote(new CommentVoteModel('https://origin.example/comment/5', VoteScore::Down, false));
+            ->withVote(new CommentVoteModel('https://origin.example/comment/5', VoteScore::Down, false, isOwn: false));
 
         $json = self::firstComment(JsonMappers::commentsJson()->one(CommentsResultModel::ok(
             new CommentsPageModel([$comment]),

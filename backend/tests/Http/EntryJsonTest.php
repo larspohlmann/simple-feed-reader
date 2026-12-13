@@ -382,7 +382,7 @@ final class EntryJsonTest extends TestCase
     {
         $item = self::withId(CanonicalItems::buildItem(CanonicalItemKind::Lemmy, 'https://lemmy.world/post/7'), 41);
         $item->recordCounts(DiscussionCounts::fromScoreAndComments(12, 5));
-        $lemmy = new EntryListRowLemmy(score: 12, community: null, myVote: VoteScore::Up);
+        $lemmy = new EntryListRowLemmy(score: 12, community: null, myVote: VoteScore::Up, isOwn: false);
         $copies = [$this->entryTitled('Copy one'), $this->entryTitled('Copy two')];
         foreach ($copies as $copy) {
             $copy->linkTo($item);
@@ -494,7 +494,7 @@ final class EntryJsonTest extends TestCase
 
     public function testTheReadersDownVoteIsSentAsMinusOne(): void
     {
-        $lemmy = new EntryListRowLemmy(null, null, VoteScore::Down);
+        $lemmy = new EntryListRowLemmy(null, null, VoteScore::Down, isOwn: false);
         $row = $this->row($this->entryTitled('Post'), new EntryListRowEnrichment(lemmy: $lemmy));
 
         self::assertSame(-1, JsonMappers::entryJson()->stateRow($row)['myVote']);
@@ -1148,7 +1148,9 @@ final class EntryJsonTest extends TestCase
         $entry = $this->entryTitled('Post');
         $community = PostCommunity::fromIdentityAndUrl('Technology@lemmy.world', 'https://lemmy.world/c/technology');
 
-        return $this->row($entry, new EntryListRowEnrichment(lemmy: new EntryListRowLemmy(5, $community, null)));
+        $lemmy = new EntryListRowLemmy(5, $community, null, isOwn: false);
+
+        return $this->row($entry, new EntryListRowEnrichment(lemmy: $lemmy));
     }
 
     private function row(Entry $entry, EntryListRowEnrichment $enrichment = new EntryListRowEnrichment()): EntryListRow

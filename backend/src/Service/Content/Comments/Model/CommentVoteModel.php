@@ -12,7 +12,7 @@ final readonly class CommentVoteModel
         public string $address,
         public VoteScore $myVote,
         public bool $canReply,
-        public bool $isOwn = false,
+        public bool $isOwn,
     ) {
     }
 }
