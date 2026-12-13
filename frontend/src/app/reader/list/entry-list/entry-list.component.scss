@@ -13,8 +13,7 @@
 
 /* Pull-to-refresh reveal tray: parked one --refresh-reveal above the bars,
    drawn down by inline translateY. Offset is measured from the bars, not the
-   host's top edge, since #87 made the bars float above the host (#105). It hangs
-   off the header's current lower edge, collapsed and retracted too (#2917). */
+   host's top edge, since #87 made the bars float above the host (#105). */
 .pull-indicator {
   position: absolute;
   top: calc(var(--app-bar-h, var(--bar-h)) + var(--list-bar-current-h) - var(--refresh-reveal));
@@ -27,7 +26,7 @@
   justify-content: center;
   pointer-events: none;
 
-  /* `translate` composes with the inline reveal `transform`; it rides with the header's own transition. */
+  /* `translate` composes with the inline reveal `transform` (#2917). */
   translate: 0 var(--app-bar-shift, 0);
   transition:
     transform 0.2s ease,

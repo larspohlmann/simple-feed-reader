@@ -235,6 +235,12 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --bar-slide: 0s;
+  }
+}
+
 // A coarse pointer focuses by tap or by script, so a ring would only ever mark
 // a button the user did not reach by keyboard; forced colours keep the system ring.
 @media (pointer: coarse) and (forced-colors: none) {
