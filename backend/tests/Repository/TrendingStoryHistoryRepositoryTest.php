@@ -1263,7 +1263,8 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         );
         self::assertIsArray($row);
 
-        [$first, $last] = $row;
+        $first = $row[0];
+        $last = $row[1];
         self::assertIsString($first);
         self::assertIsString($last);
 
