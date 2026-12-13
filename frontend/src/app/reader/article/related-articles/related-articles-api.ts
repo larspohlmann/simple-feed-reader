@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api';
+import { retryingTransientGatewayErrors } from '../../../core/http/retry-transient-gateway-errors';
 import { PAGE_SIZE } from '../../list/paging';
 import { RelatedArticlesPage, RelatedTarget } from './related-articles.models';
 
@@ -20,6 +21,9 @@ export class RelatedArticlesApi {
     let params = new HttpParams().set('limit', limit);
     if (target.kind === 'link') params = params.set('url', target.url);
     if (cursor) params = params.set('cursor', cursor);
-    return this.http.get<RelatedArticlesPage>(`${this.base}/api/entries/${path}`, { params });
+    return this.http.get<RelatedArticlesPage>(`${this.base}/api/entries/${path}`, {
+      params,
+      context: retryingTransientGatewayErrors(),
+    });
   }
 }

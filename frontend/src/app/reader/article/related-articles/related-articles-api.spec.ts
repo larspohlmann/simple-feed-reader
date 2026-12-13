@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../../core/api';
+import { transientGatewayRetryInterceptor } from '../../../core/http/retry-transient-gateway-errors';
 import { PAGE_SIZE } from '../../list/paging';
 import { RelatedArticlesApi } from './related-articles-api';
 
@@ -12,7 +13,7 @@ describe('RelatedArticlesApi', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([transientGatewayRetryInterceptor])),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: 'https://api.test' },
       ],
@@ -48,5 +49,19 @@ describe('RelatedArticlesApi', () => {
     ctrl
       .expectOne('https://api.test/api/entries/7/story-related?limit=1')
       .flush({ entries: [], nextCursor: null, memberCount: 2 });
+  });
+
+  it('retries after a transient gateway error', () => {
+    jest.useFakeTimers();
+    const pages: unknown[] = [];
+    api.page({ kind: 'entry', id: 7 }, null, 1).subscribe((page) => pages.push(page));
+    const url = 'https://api.test/api/entries/7/story-related?limit=1';
+
+    ctrl.expectOne(url).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    jest.advanceTimersByTime(2000);
+    ctrl.expectOne(url).flush({ entries: [], nextCursor: null, memberCount: 2 });
+    jest.useRealTimers();
+
+    expect(pages).toHaveLength(1);
   });
 });
