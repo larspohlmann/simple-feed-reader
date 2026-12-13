@@ -1339,13 +1339,7 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
 
     private function readerWindows(): ReaderWindows
     {
-        $stories = $this->entityManager->getRepository(TrendingStory::class);
-        self::assertInstanceOf(TrendingStoryRepository::class, $stories);
-
-        return new ReaderWindows(
-            $this->entityManager->getRepository(TrendingSnapshot::class),
-            $stories,
-        );
+        return TrendingWiring::readerWindows($this->entityManager, $this->clock);
     }
 
     /**

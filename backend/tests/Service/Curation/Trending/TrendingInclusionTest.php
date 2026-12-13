@@ -9,7 +9,6 @@ use App\Entity\InclusionChange;
 use App\Entity\NetworkExclusion;
 use App\Entity\Subscription;
 use App\Entity\Tag;
-use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\InclusionSurface;
@@ -30,6 +29,7 @@ use App\Service\Library\EntryList\EntryListRowEnricher;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
 use App\Tests\Support\TrendingWiring;
+use Symfony\Component\Clock\MockClock;
 
 /** A feed switched out of Trending, by its own switch, a tag or its network, is left out of the next build. */
 final class TrendingInclusionTest extends DbTestCase
@@ -278,10 +278,7 @@ final class TrendingInclusionTest extends DbTestCase
 
     private function readerWindows(): ReaderWindows
     {
-        return new ReaderWindows(
-            $this->entityManager->getRepository(TrendingSnapshot::class),
-            $this->storyRepository(),
-        );
+        return TrendingWiring::readerWindows($this->entityManager, new MockClock('2031-05-14 12:00:00', 'UTC'));
     }
 
     private function storyRepository(): TrendingStoryRepository

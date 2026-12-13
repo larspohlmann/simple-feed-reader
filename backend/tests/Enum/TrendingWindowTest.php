@@ -51,8 +51,8 @@ final class TrendingWindowTest extends TestCase
 
     public function testTheWeekLeavesOutTheDaysStoriesAndTheDayLeavesOutNone(): void
     {
-        self::assertSame([TrendingWindow::Day], TrendingWindow::Week->excludedStoryWindows());
-        self::assertSame([], TrendingWindow::Day->excludedStoryWindows());
+        self::assertSame(TrendingWindow::Day, TrendingWindow::Week->shorterWindow());
+        self::assertNull(TrendingWindow::Day->shorterWindow());
     }
 
     public function testAMissingOrEmptyWindowMeansTheDay(): void

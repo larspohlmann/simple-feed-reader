@@ -9,16 +9,20 @@ use App\Repository\TrendingSnapshotRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
+use App\Service\Curation\Trending\Model\ShorterWindowStoriesModel;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 
 /**
  * Cuts a window to one reader: the threshold from how many of their feeds were active at its last build, relaxed
- * until five stories show (D38), and the stories they are shown in a shorter window, which this one leaves out (D41).
+ * until five stories show (D38), and the stories they are shown in a shorter window, which this one leaves out unless
+ * it would show members older than that window (D41).
  */
 final readonly class ReaderWindows
 {
     public function __construct(
         private TrendingSnapshotRepository $snapshots,
         private TrendingStoryRepository $stories,
+        private NaiveUtcClock $clock,
     ) {
     }
 
@@ -48,7 +52,7 @@ final readonly class ReaderWindows
     /** @return array{ReaderWindowModel, list<RankedStoryModel>} */
     private function cut(int $userId, TrendingWindow $window): array
     {
-        $leftOut = $this->collectLeftOutStoryIds($userId, $window);
+        $leftOut = $this->findShorterWindowStories($userId, $window);
         $atMultipleSources = new ReaderWindowModel($userId, $window, TrendingWindow::MULTIPLE_SOURCES, $leftOut);
         $widest = $this->stories->rankedForUser($atMultipleSources, TrendingStories::MAX_STORIES);
         $minimum = $this->relaxedMinimum($atMultipleSources, $widest);
@@ -74,14 +78,17 @@ final readonly class ReaderWindows
         return min($window->computeMinimumOutlets($activeFeeds), $lastWorthShowing->outletCount);
     }
 
-    /** @return list<int> */
-    private function collectLeftOutStoryIds(int $userId, TrendingWindow $window): array
+    private function findShorterWindowStories(int $userId, TrendingWindow $window): ?ShorterWindowStoriesModel
     {
-        return array_merge([], ...array_map(
-            fn (TrendingWindow $shorter): array => RankedStoryModel::collectStoryIds(
-                $this->shownStories($userId, $shorter),
-            ),
-            $window->excludedStoryWindows(),
-        ));
+        $shorter = $window->shorterWindow();
+        if ($shorter === null) {
+            return null;
+        }
+        $storyIds = RankedStoryModel::collectStoryIds($this->shownStories($userId, $shorter));
+        if ($storyIds === []) {
+            return null;
+        }
+
+        return new ShorterWindowStoriesModel($storyIds, $shorter->startBefore($this->clock->now()));
     }
 }

@@ -13,7 +13,6 @@ use App\Entity\InclusionChange;
 use App\Entity\LinkCard;
 use App\Entity\LinkCardContent;
 use App\Entity\Subscription;
-use App\Entity\TrendingSnapshot;
 use App\Entity\TrendingStory;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
@@ -24,10 +23,10 @@ use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFoundException;
 use App\Service\Curation\Trending\Model\RankedStoryModel;
 use App\Service\Curation\Trending\Model\ReaderWindowModel;
+use App\Service\Curation\Trending\Model\ShorterWindowStoriesModel;
 use App\Service\Curation\Trending\Model\StoryHeadingModel;
 use App\Service\Curation\Trending\Model\StoryHeadlineModel;
 use App\Service\Curation\Trending\Model\StoryTitleCutoffsModel;
-use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\TrendingStories;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Tests\DbTestCase;
@@ -35,6 +34,8 @@ use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\SharedLinks;
 use App\Tests\Support\TrendingFixtures;
+use App\Tests\Support\TrendingWiring;
+use Symfony\Component\Clock\MockClock;
 
 final class TrendingStoryRepositoryTest extends DbTestCase
 {
@@ -514,12 +515,13 @@ final class TrendingStoryRepositoryTest extends DbTestCase
      */
     private function rankedIn(TrendingWindow $window, array $shorterWindowStoryIds, ?User $reader = null): array
     {
+        $dayStart = new \DateTimeImmutable('2031-05-13 12:00:00');
         $ranked = $this->stories()->rankedForUser(
             new ReaderWindowModel(
                 ($reader ?? $this->reader)->requireId(),
                 $window,
                 TrendingWindow::MULTIPLE_SOURCES,
-                $shorterWindowStoryIds,
+                $shorterWindowStoryIds === [] ? null : new ShorterWindowStoriesModel($shorterWindowStoryIds, $dayStart),
             ),
             TrendingStories::MAX_STORIES,
         );
@@ -984,10 +986,8 @@ final class TrendingStoryRepositoryTest extends DbTestCase
     /** @return list<RankedStoryModel> */
     private function ranked(): array
     {
-        $readerWindows = new ReaderWindows(
-            $this->entityManager->getRepository(TrendingSnapshot::class),
-            $this->stories(),
-        );
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+        $readerWindows = TrendingWiring::readerWindows($this->entityManager, $clock);
 
         return $this->stories()->rankedForUser(
             $readerWindows->loadWindow($this->reader->requireId(), TrendingWindow::Day),

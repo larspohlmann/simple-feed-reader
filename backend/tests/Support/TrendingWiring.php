@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use App\Entity\TrendingSnapshot;
+use App\Entity\TrendingStory;
 use App\Entity\TrendingStoryFollow;
 use App\Entity\User;
 use App\Repository\TrendingEntryRepository;
@@ -16,6 +17,7 @@ use App\Service\Curation\Trending\FallbackChoice;
 use App\Service\Curation\Trending\FallbackTitles;
 use App\Service\Curation\Trending\HeadlineFiller;
 use App\Service\Curation\Trending\HeadlineMarkers;
+use App\Service\Curation\Trending\ReaderWindows;
 use App\Service\Curation\Trending\SnapshotBuilder\TrendingSnapshotBuilder;
 use App\Service\Curation\Trending\StoryBuildPolicy\DayStoryBuildPolicy;
 use App\Service\Curation\Trending\StoryBuildPolicy\WeekStoryBuildPolicy;
@@ -133,6 +135,15 @@ final class TrendingWiring
     public static function snapshots(EntityManagerInterface $entityManager): TrendingSnapshotRepository
     {
         return $entityManager->getRepository(TrendingSnapshot::class);
+    }
+
+    public static function readerWindows(EntityManagerInterface $entityManager, ClockInterface $clock): ReaderWindows
+    {
+        return new ReaderWindows(
+            self::snapshots($entityManager),
+            $entityManager->getRepository(TrendingStory::class),
+            new NaiveUtcClock($clock),
+        );
     }
 
     public static function follows(EntityManagerInterface $entityManager): TrendingStoryFollowRepository
