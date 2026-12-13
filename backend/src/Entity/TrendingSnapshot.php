@@ -9,7 +9,7 @@ use App\Repository\TrendingSnapshotRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
-/** When a window was last grouped for one reader, and what it cost (#2017). The rebuild writes it through DBAL. */
+/** When a window was last grouped and ticked for one reader, and what it cost (#2017, #2906). Written through DBAL. */
 #[ORM\Entity(repositoryClass: TrendingSnapshotRepository::class)]
 #[ORM\Table(name: 'trending_snapshot')]
 final class TrendingSnapshot
@@ -40,6 +40,12 @@ final class TrendingSnapshot
 
     #[ORM\Column(name: 'peak_memory_bytes', type: Types::BIGINT)]
     private int $peakMemoryBytes;
+
+    #[ORM\Column(name: 'ticked_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $tickedAt = null;
+
+    #[ORM\Column(name: 'tick_duration_ms', nullable: true)]
+    private ?int $tickDurationMilliseconds = null;
 
     /** @noinspection AutowireWrongClass Built with new, never autowired */
     public function __construct(
@@ -95,5 +101,15 @@ final class TrendingSnapshot
     public function getPeakMemoryBytes(): int
     {
         return $this->peakMemoryBytes;
+    }
+
+    public function getTickedAt(): ?\DateTimeImmutable
+    {
+        return $this->tickedAt;
+    }
+
+    public function getTickDurationMilliseconds(): ?int
+    {
+        return $this->tickDurationMilliseconds;
     }
 }
