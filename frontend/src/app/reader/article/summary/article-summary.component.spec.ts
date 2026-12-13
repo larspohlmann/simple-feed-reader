@@ -119,6 +119,49 @@ describe('ArticleSummaryComponent', () => {
       (button) => button.textContent?.trim() === label,
     );
 
+  it('opens and announces a summary whose stream ended before the card could look', () => {
+    const element = mount();
+
+    TestBed.inject(ArticleSummaryActions).generate();
+    streams[0].next({ type: 'delta', text: 'The saved' });
+    streams[0].next({ type: 'done', summary: SAVED });
+    render();
+
+    expect(element.querySelector('.card')!.classList.contains('collapsed')).toBe(false);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('The saved summary.', 'polite');
+  });
+
+  it('lets a reader collapse a summary just written, and leaving and returning does not reopen it', () => {
+    const element = mount();
+    TestBed.inject(ArticleSummaryActions).generate();
+    streams[0].next({ type: 'done', summary: SAVED });
+    render();
+
+    header(element)!.click();
+    render();
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
+
+    openEntry(8);
+    render();
+    openEntry(7);
+    render();
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('does not reopen a summary written in a card that was left before it ended', () => {
+    const element = mount();
+    TestBed.inject(ArticleSummaryActions).generate();
+    openEntry(8);
+    render();
+    streams[0].next({ type: 'done', summary: SAVED });
+    source.savedSummary.set(SAVED);
+    openEntry(7);
+    render();
+
+    expect(header(element)!.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('shows nothing before a summary exists', () => {
     expect(mount().children.length).toBe(0);
   });

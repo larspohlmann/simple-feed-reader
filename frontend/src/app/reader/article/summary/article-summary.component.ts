@@ -74,13 +74,18 @@ export class ArticleSummaryComponent {
     return key === null ? null : this.streams.state(key);
   });
 
+  private readonly isExpanded = computed(() => {
+    const key = this.streamKey();
+    return this.expanded() || (key !== null && this.actions.startedKey() === key);
+  });
+
   protected readonly canGenerate = this.actions.canGenerate;
 
   protected readonly view = computed<SummaryView>(() => {
     const stream = this.stream();
     if (stream?.kind === 'writing') return stream;
     const summary = (stream?.kind === 'done' ? stream.summary : null) ?? this.source.savedSummary();
-    const expanded = this.expanded();
+    const expanded = this.isExpanded();
     if (stream?.kind === 'failed') {
       return { kind: 'failed', messageKey: messageKeyFor(stream.problem), summary, expanded };
     }
@@ -100,12 +105,12 @@ export class ArticleSummaryComponent {
   }
 
   protected generate(): void {
-    this.expanded.set(true);
     this.actions.generate();
   }
 
   protected toggle(): void {
-    this.expanded.update((expanded) => !expanded);
+    this.expanded.set(!this.isExpanded());
+    this.actions.forget();
   }
 
   protected copy(text: string): void {
@@ -115,17 +120,15 @@ export class ArticleSummaryComponent {
 
   /** The writing card is busy rather than live, so the growing text is not read out again and again. */
   private announceWhenWritten(): void {
-    let watchedKey: string | null = null;
     effect(() => {
       const key = this.streamKey();
       const stream = this.stream();
-      if (stream?.kind === 'done' && key === watchedKey) {
-        untracked(() => {
-          this.expanded.set(true);
-          void this.announcer.announce(stream.summary.text, 'polite');
-        });
-      }
-      watchedKey = stream?.kind === 'writing' ? key : null;
+      if (key === null || stream?.kind !== 'done' || this.actions.startedKey() !== key) return;
+      untracked(() => {
+        this.expanded.set(true);
+        this.actions.forget();
+        void this.announcer.announce(stream.summary.text, 'polite');
+      });
     });
   }
 
@@ -134,7 +137,10 @@ export class ArticleSummaryComponent {
     this.leave();
     if (key !== null) this.streams.release(key);
     this.shownKey = key;
-    this.expanded.set(key !== null && this.streams.state(key)?.kind === 'writing');
+    const writing = key !== null && this.streams.state(key)?.kind === 'writing';
+    this.expanded.set(writing);
+    if (writing) this.actions.watch(key);
+    else this.actions.forget();
   }
 
   private leave(): void {

@@ -1,4 +1,4 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { injectOffline } from '../../../offline/connectivity.service';
 import { countWords } from '../../../shared/count-words';
@@ -38,9 +38,21 @@ export class ArticleSummaryActions {
     );
   });
 
+  private readonly started = signal<string | null>(null);
+  readonly startedKey = this.started.asReadonly();
+
+  watch(key: string): void {
+    this.started.set(key);
+  }
+
+  forget(): void {
+    this.started.set(null);
+  }
+
   generate(): void {
     const target = this.source.summaryTarget();
     if (target === null) return;
+    this.started.set(summaryStreamKey(target));
     this.streams.generate(
       target,
       this.source.summaryText(),
