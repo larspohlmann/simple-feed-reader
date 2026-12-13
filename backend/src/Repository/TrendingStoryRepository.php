@@ -66,11 +66,11 @@ final class TrendingStoryRepository extends ServiceEntityRepository
          * }> $rows
          */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
-            self::visibleStories($reader)
-            . self::visibleCoverage()
+            // MariaDB rejects an aggregate's alias inside an ORDER BY expression (1247); the outer query sees columns.
+            'SELECT * FROM (' . self::visibleStories($reader) . self::visibleCoverage() . ') visible'
             . \sprintf(
                 ' ORDER BY (coverage + sharing_accounts - settled_sources >= %d) DESC, coverage DESC,'
-                . ' sharing_accounts DESC, story.last_seen DESC, story.id DESC LIMIT %d',
+                . ' sharing_accounts DESC, last_seen DESC, story_id DESC LIMIT %d',
                 TrendingWindow::RISING_SOURCES,
                 $limit,
             ),
