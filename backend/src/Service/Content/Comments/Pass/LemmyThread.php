@@ -22,6 +22,7 @@ final readonly class LemmyThread
     public function __construct(
         private ?string $entryAuthorUrl,
         private CommentBodyRenderer $bodies,
+        /** @noinspection AutowireWrongClass Built with new, never autowired */
         ?SocialAccount $reader,
     ) {
         $this->readerHandle = null === $reader ? null : '@' . mb_strtolower($reader->getIdentity());
