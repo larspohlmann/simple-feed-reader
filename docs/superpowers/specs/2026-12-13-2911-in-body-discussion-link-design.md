@@ -36,23 +36,24 @@ still read the full article, and wants the fix to be general, not limited to Bub
    [site icon] Models and Risk - Blog · via [feed icon] Bubbles — 2+ votes · 3 hr. ago
    ```
 
-   - **Name:** the entry's author when the author URL's host is the article's host (Bubbles sends
+   - **Name:** the reader's `siteName` for the page once the article view has it; before that, or when the page
+     names no site, the entry's author when the author URL's host is the article's host (Bubbles sends
      `<author><name>Models and Risk - Blog</name><uri>https://modelsandrisk.org</uri>`), otherwise the article's
-     host without `www.`. The byline's separate "· author" part is then dropped, so the name does not show twice.
-   - **Icon (Lars chose the favicon):** the server resolves it once per host with the existing `FaviconResolver`,
-     which applies the same SSRF boundary and egress proxy as feed icons do, and stores it in a `site_icon` table
-     keyed by host. Lookups happen during refresh, in one concurrent batch per run, for the new entries' hosts the
-     table does not hold yet. Rendering never fetches. While a host has no row yet, the byline shows the name alone.
-     A public favicon service is ruled out because it tells a third party what Lars reads.
-   - **Delivery:** the site (name, URL, icon) arrives with the response the article view already loads for one
-     entry, not with list rows, so lists pay nothing for it.
+     host without `www.`. The byline's separate "· author" part is dropped when it equals the name.
+   - **Icon (Lars chose a favicon, not stored in the database):** the reader pipeline already fetches the article
+     page for article view. It reads the page's icon from that same HTML (`<link rel="icon">` and its variants,
+     resolved against the page URL, https only, else `<origin>/favicon.ico`) and returns it as `siteIconUrl` beside
+     `siteName` in the `/api/entries/{id}/reader` response. No extra request, no table, no server-side cache: the
+     frontend's article cache keeps it with the rest of the response. While the reader content has not arrived, or
+     when extraction fails, the byline shows the name alone.
+   - **No third-party favicon service:** it would tell a third party what Lars reads.
 
 ## Non-goals
 
 - Frontend changes for the Discussion link: it already renders whenever `discussionUrl` is set and differs from
   `url`.
 - The article site in list rows, magazine cards or the two-pane list: article view only.
-- Refreshing a stored site icon: a host keeps its first icon; a later issue can add a re-check.
+- Storing site icons anywhere on the server.
 - Comment threads or vote counts from Bubbles.
 - Changing entries that already have a discussion link, Hacker News among them.
 
@@ -66,11 +67,9 @@ still read the full article, and wants the fix to be general, not limited to Bub
 
 ## Constraints
 
-- Two engines (SQLite, MySQL): goals 1–3 need no schema change and work on parsed values only. Goal 4 adds the
-  `site_icon` table: one migration per engine, verified by the migrate-from-empty CI leg.
+- Two engines (SQLite, MySQL): goals 1–3 need no schema change and work on parsed values only. Goal 4 adds none either.
 - The iOS client keeps working unchanged: it already gets `discussionUrl` in the entry JSON, and the article site
   is a plain JSON object it can render or ignore.
-- The icon lookup stays inside the refresh run's budget; on Strato a refresh worker is capped near 200 MB.
 - Content still goes through `EntrySanitizer` after the rule. The rule only removes nodes and never adds markup.
 
 ## Approaches
@@ -91,10 +90,9 @@ already has `<comments>` and stays unchanged.
 **Installed:** PHP's `\Dom\HTMLDocument` through the project's `HtmlDocumentParser` for reading and pruning the body;
 Symfony HtmlSanitizer (behind `EntrySanitizer`) still cleans the result, but it cannot remove a block based on its
 content, so it does not fit the pruning itself. `HostKey` and `FeedWebsite` cover host folding and the feed's site.
-The project's `FaviconResolver` (over the batch fetcher and its SSRF boundary) finds site icons. A `symfony/cache`
-pool was considered for the icons and does not fit: rendering must never fetch, so a cache in front of the resolver
-would either fetch on a miss in the request or be a store in disguise that a cache clear on deploy wipes; a table
-keeps them.
+The reader pipeline's page fetch and parsed document carry the icon; `FaviconResolver` was considered and does
+not fit, as it fetches the homepage again. A `symfony/cache` pool or a table was considered and dropped: Lars wants
+no stored favicon, and the frontend's article cache already keeps the reader response.
 **Not installed:** nothing applies. Finding one link and removing one node needs no new library, and a third-party
 favicon service is ruled out for privacy.
 
@@ -103,7 +101,9 @@ favicon service is ruled out for privacy.
 - The class name and module for the step (Ingestion/Ingest), and whether host folding reuses `HostKey` (which lives
   in `Outbound/Fetch`) or gets a home both modules can use. No module cycle is allowed.
 - How the refresher rebuilds the summary, preferably by reusing the factory's text path rather than a second copy.
-- Where the per-refresh icon lookup hooks in (beside `MissingFaviconResolver` in the refresh run is the obvious
-  place) and how the article-view response carries the site (the single-entry or the reader-content response).
+- Which reader stage reads the icon (the fetched page's head, before readability strips it) and how
+  `ExtractionResultModel` carries it; whether the icon pick reuses `FaviconResolver`'s HTML parsing through a shared
+  helper rather than a second copy.
+- Whether the Reader-Version header has to move so cached articles pick up `siteIconUrl` (#1561 derives it).
 - Test fixtures: the Bubbles Atom entry above, an ordinary blog post linking its own archive (untouched), an entry
   with `<comments>` (untouched), and a link inside a sentence (link taken, text kept).
