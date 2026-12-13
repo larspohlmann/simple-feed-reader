@@ -107,7 +107,6 @@ final class ReaderWindowsTest extends DbTestCase
         self::assertNotContains($oldSmall->requireId(), $shownIds);
     }
 
-    /** @return list<int> */
     public function testTheShownStoriesStayAListWhenAStoryAboveTheLastIsHidden(): void
     {
         $minimum = TrendingWindow::Day->computeMinimumOutlets(self::SNAPSHOT_ACTIVE_FEEDS);
@@ -119,6 +118,7 @@ final class ReaderWindowsTest extends DbTestCase
         self::assertSame([...$worthShowing, $shared->requireId()], $this->shownStoryIds());
     }
 
+    /** @return list<int> */
     private function persistStoriesWorthShowing(int $minimum): array
     {
         $storyIds = [];
