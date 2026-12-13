@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Enum\TrendingWindow;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Tests\Support\ApiTestCase;
+use App\Tests\Support\StoredUserSettings;
 use App\Tests\Support\TrendingFixtures;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\Clock\MockClock;
@@ -110,6 +111,28 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
         self::assertSame(['Oldest'], $this->titles($second));
         self::assertNull($second['nextCursor']);
         self::assertSame(3, $second['memberCount']);
+    }
+
+    public function testAReaderWithTrendingOffGetsAnEmptyPage(): void
+    {
+        $reader = $this->signInAsOwner('related-trending-off@example.com');
+        [$alpha, $beta, $gamma] = $this->followedFeeds($reader);
+        $entry = $this->fixtures->entry($alpha, 'Asked about', '2031-05-14 07:00:00');
+        $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $entry,
+            $this->fixtures->postSharing($beta, 'Sharing post', '2031-05-14 07:30:00', self::LINK),
+            $this->fixtures->entry($gamma, 'Other', '2031-05-14 08:00:00'),
+        );
+        StoredUserSettings::reading($this->entityManager(), $reader)->setTrendingEnabled(false);
+        $this->entityManager()->flush();
+
+        foreach ([$this->related($entry->requireId()), $this->relatedLink(self::LINK)] as $page) {
+            self::assertSame([], $page['entries']);
+            self::assertNull($page['nextCursor']);
+            self::assertSame(0, $page['memberCount']);
+        }
     }
 
     public function testAnUnknownEntryAnswersAnEmptyPage(): void

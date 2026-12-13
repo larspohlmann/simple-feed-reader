@@ -36,7 +36,7 @@ final readonly class RelatedStoryEntriesController
     ): JsonResponse {
         $userId = $user->requireId();
         $listPage = $page->toListPage();
-        $result = $this->related->listForEntry($userId, $id, $listPage);
+        $result = $this->related->listForEntry($user, $id, $listPage);
         $rows = $this->enricher->enrichContent($result->rows, $userId);
 
         return new JsonResponse($this->relatedPage->from($result->withRows($rows), $listPage->limit));
@@ -52,7 +52,7 @@ final readonly class RelatedStoryEntriesController
     ): JsonResponse {
         $userId = $user->requireId();
         $listPage = $page->toListPage();
-        $result = $this->related->listForLink($userId, $link->url, $listPage);
+        $result = $this->related->listForLink($user, $link->url, $listPage);
         $rows = $this->enricher->enrichContent($result->rows, $userId);
 
         return new JsonResponse($this->relatedPage->from($result->withRows($rows), $listPage->limit));

@@ -33,7 +33,7 @@ final class RelatedStoryEntriesTest extends KernelTestCase
         $entry = $fixtures->entry($fixtures->feed('alpha'), 'Alone', '2031-05-14 08:00:00');
         $fixtures->flush();
 
-        $result = $this->related->listForEntry($reader->requireId(), $entry->requireId(), new EntryListPage());
+        $result = $this->related->listForEntry($reader, $entry->requireId(), new EntryListPage());
 
         self::assertSame([], $result->rows);
         self::assertSame(0, $result->memberCount);
@@ -43,7 +43,7 @@ final class RelatedStoryEntriesTest extends KernelTestCase
     {
         $reader = $this->fixtures->reader('related-service-link@example.com');
 
-        $result = $this->related->listForLink($reader->requireId(), 'not-a-url', new EntryListPage());
+        $result = $this->related->listForLink($reader, 'not-a-url', new EntryListPage());
 
         self::assertSame([], $result->rows);
         self::assertSame(0, $result->memberCount);

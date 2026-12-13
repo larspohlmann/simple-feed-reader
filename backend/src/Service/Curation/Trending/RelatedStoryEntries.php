@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\Trending;
 
+use App\Entity\User;
 use App\Repository\EntryListPage;
+use App\Repository\ReadingSettingsRepository;
 use App\Repository\RelatedStoryEntryListRepository;
 use App\Repository\RelatedStoryExclusion;
 use App\Repository\RelatedStoryListQuery;
@@ -17,11 +19,16 @@ final readonly class RelatedStoryEntries
     public function __construct(
         private RelatedStoryEntryListRepository $related,
         private UrlNormalizer $urlNormalizer,
+        private ReadingSettingsRepository $readingSettings,
     ) {
     }
 
-    public function listForEntry(int $userId, int $entryId, EntryListPage $page): RelatedStoryEntriesModel
+    public function listForEntry(User $user, int $entryId, EntryListPage $page): RelatedStoryEntriesModel
     {
+        if (!$this->isTrendingEnabled($user)) {
+            return RelatedStoryEntriesModel::none();
+        }
+        $userId = $user->requireId();
         $storyIds = $this->related->findStoryIdsOfEntry($userId, $entryId);
         if ($storyIds === []) {
             return RelatedStoryEntriesModel::none();
@@ -32,12 +39,13 @@ final readonly class RelatedStoryEntries
         );
     }
 
-    public function listForLink(int $userId, string $url, EntryListPage $page): RelatedStoryEntriesModel
+    public function listForLink(User $user, string $url, EntryListPage $page): RelatedStoryEntriesModel
     {
         $urlHash = $this->urlNormalizer->hash($url);
-        if ($urlHash === null) {
+        if ($urlHash === null || !$this->isTrendingEnabled($user)) {
             return RelatedStoryEntriesModel::none();
         }
+        $userId = $user->requireId();
         $storyIds = $this->related->findStoryIdsOfLink($userId, $urlHash);
         if ($storyIds === []) {
             return RelatedStoryEntriesModel::none();
@@ -46,6 +54,11 @@ final readonly class RelatedStoryEntries
         return $this->list(
             new RelatedStoryListQuery($userId, $storyIds, $this->related->readLinkExclusion($urlHash), $page),
         );
+    }
+
+    private function isTrendingEnabled(User $user): bool
+    {
+        return $this->readingSettings->forUser($user)->isTrendingEnabled();
     }
 
     private function list(RelatedStoryListQuery $query): RelatedStoryEntriesModel
