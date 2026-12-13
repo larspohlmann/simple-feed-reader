@@ -1028,12 +1028,12 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         );
     }
 
-    public function testTheDayBuildKeepsARecentFallbackTheWeekChose(): void
+    public function testTheDayBuildKeepsAFallbackTheWeekChose(): void
     {
-        $chosenByTheWeek = $this->outletArticle(
+        $beforeTheDay = $this->outletArticle(
             $this->outlet('alpha', FeedLanguage::German),
             'Hafenstreik legt Hamburg Terminals lahm',
-            '2031-05-13 23:00:00',
+            '2031-05-13 10:00:00',
         );
         $this->outletArticle(
             $this->outlet('beta', FeedLanguage::German),
@@ -1046,12 +1046,63 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
             '2031-05-14 10:00:00',
         );
         $this->builder()->build($this->ownerId(), TrendingWindow::Week);
-        self::assertSame($chosenByTheWeek->requireId(), $this->fallbacks()[0][1]);
-        $this->storeFallback('Chosen by the week', $chosenByTheWeek->requireId());
+        $this->storeFallback('Chosen by the week', $beforeTheDay->requireId());
 
         $this->builder()->build($this->ownerId(), TrendingWindow::Day);
 
-        self::assertSame([['Chosen by the week', $chosenByTheWeek->requireId()]], $this->fallbacks());
+        self::assertSame([['Chosen by the week', $beforeTheDay->requireId()]], $this->fallbacks());
+    }
+
+    public function testAStoryWhoseReaderLanguageOutletsTheDayCutsInHalfKeepsItsTitle(): void
+    {
+        $this->fixtures->owner()->setLocale('en');
+        $this->outletArticle(
+            $this->outlet('alpha', FeedLanguage::English),
+            'Hafenstreik legt Hamburg lahm',
+            '2031-05-13 08:00:00',
+        );
+        $this->outletArticle(
+            $this->outlet('beta', FeedLanguage::English),
+            'Hafenstreik in Hamburg: Terminals lahm',
+            '2031-05-14 09:00:00',
+        );
+        $this->outletArticle(
+            $this->outlet('gamma', FeedLanguage::German),
+            'Streik legt Hamburg lahm',
+            '2031-05-14 10:00:00',
+        );
+        $this->outletArticle(
+            $this->outlet('delta', FeedLanguage::German),
+            'Hafenstreik legt Hamburgs Terminals lahm',
+            '2031-05-14 11:00:00',
+        );
+
+        self::assertSame(
+            ['Hafenstreik in Hamburg: Terminals lahm'],
+            array_unique(array_column($this->fallbacksOverWeekDayWeek(), 0)),
+        );
+    }
+
+    public function testAStoryWhoseOutletsLeftTheDayWhilePostsArriveKeepsItsTitle(): void
+    {
+        foreach (self::PORT_STRIKE as $index => $title) {
+            $this->outletArticle(
+                $this->outlet('outlet' . $index, FeedLanguage::German),
+                $title,
+                \sprintf('2031-05-13 %02d:00:00', 8 + $index),
+            );
+            $this->fixtures->entry(
+                $this->fixtures->feed('poster' . $index, SocialNetwork::Mastodon),
+                $title . ', Terminals zu',
+                \sprintf('2031-05-14 %02d:00:00', 8 + $index),
+            );
+        }
+        $this->fixtures->flush();
+
+        $titles = array_unique(array_column($this->fallbacksOverWeekDayWeek(), 0));
+
+        self::assertCount(1, $titles);
+        self::assertContains($titles[0], self::PORT_STRIKE);
     }
 
     public function testTheDayBuildTitlesANewStory(): void
@@ -1390,6 +1441,20 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
                 'SELECT fallback_title, fallback_entry_id FROM trending_story ORDER BY id',
             ),
         );
+    }
+
+    /** @return list<array{?string, ?int}> the one story's fallback after a week, a day and another week build */
+    private function fallbacksOverWeekDayWeek(): array
+    {
+        $fallbacks = [];
+        foreach ([TrendingWindow::Week, TrendingWindow::Day, TrendingWindow::Week] as $window) {
+            $this->builder()->build($this->ownerId(), $window);
+            $stories = $this->fallbacks();
+            self::assertCount(1, $stories);
+            $fallbacks[] = $stories[0];
+        }
+
+        return $fallbacks;
     }
 
     /** @return list<Feed> five feeds, one variant each, inside the day */

@@ -21,10 +21,9 @@ use App\Service\Curation\Trending\Support\CentroidScores;
 use App\Service\Curation\Trending\Support\MostShared;
 
 /**
- * A story takes its representative outlet headline in the reader's language when two of its outlets use it, else its
- * majority language, from the 12 hours before its newest
- * member while any outlet published then; a title whose entry aged out of them is picked again. Without an outlet
- * article it takes the title of its most shared card, and without a titled card its representative member's headline.
+ * A story takes its representative outlet headline in the reader's or majority language from the 12 hours before its
+ * newest member while any outlet published then; without an outlet article the title of its most shared card, and
+ * without a titled card its representative member's headline.
  */
 final readonly class FallbackTitles
 {
@@ -40,8 +39,8 @@ final readonly class FallbackTitles
     }
 
     /**
-     * @param list<StoredStoryModel>                                $stored
-     * @param \Closure(StoryAssignmentModel, StoredStoryModel): bool $keepsItsFallback
+     * @param list<StoredStoryModel>                                                   $stored
+     * @param \Closure(StoryAssignmentModel, StoredStoryModel, HeadlinePoolModel): bool $keepsItsFallback
      */
     public function titled(
         TrendingRun $run,
@@ -54,8 +53,7 @@ final readonly class FallbackTitles
         $due = array_filter(
             $match->assignments,
             static fn (StoryAssignmentModel $assignment, int $index): bool => $assignment->storyId === null
-                || $pools[$index]->hasLostItsCurrentEntry()
-                || !$keepsItsFallback($assignment, $storedById[$assignment->storyId]),
+                || !$keepsItsFallback($assignment, $storedById[$assignment->storyId], $pools[$index]),
             ARRAY_FILTER_USE_BOTH,
         );
         $titles = $this->resolveTitles($run, $due, $pools);
@@ -182,7 +180,7 @@ final readonly class FallbackTitles
         if ($outlets === []) {
             return $group->members;
         }
-        $inLanguage = self::filterMajorityLanguage($run, $outlets);
+        $inLanguage = self::filterPreferredLanguage($run, $outlets);
         $since = $group->lastSeen->getTimestamp() - self::RECENT_SECONDS;
         $recent = array_values(array_filter(
             $inLanguage,
@@ -200,7 +198,7 @@ final readonly class FallbackTitles
      *
      * @return list<StoryMemberModel>
      */
-    private static function filterMajorityLanguage(TrendingRun $run, array $outlets): array
+    private static function filterPreferredLanguage(TrendingRun $run, array $outlets): array
     {
         $counts = [];
         foreach ($outlets as $member) {

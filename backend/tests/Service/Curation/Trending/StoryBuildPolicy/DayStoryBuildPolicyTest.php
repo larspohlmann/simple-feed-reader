@@ -58,7 +58,7 @@ final class DayStoryBuildPolicyTest extends DbTestCase
         self::assertCount(1, $remaining);
     }
 
-    public function testATitledStoryWhoseFallbackEntryAgedOutIsTitledAgain(): void
+    public function testATitledStoryKeepsAFallbackEntryOlderThanTwelveHours(): void
     {
         $fixtures = new TrendingFixtures($this->entityManager);
         $titles = [
@@ -81,8 +81,8 @@ final class DayStoryBuildPolicyTest extends DbTestCase
         $match = $policy->match($run, $grouping->stories($run), [new StoredStoryModel(7, $ids, $ids[0], true)]);
 
         self::assertCount(1, $match->assignments);
-        self::assertNotNull($match->assignments[0]->fallbackTitle);
-        self::assertNotSame($ids[0], $match->assignments[0]->fallbackTitle->entryId);
+        self::assertSame(7, $match->assignments[0]->storyId);
+        self::assertNull($match->assignments[0]->fallbackTitle);
     }
 
     private static function emptyRun(): TrendingRun

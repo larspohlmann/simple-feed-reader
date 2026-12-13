@@ -8,6 +8,7 @@ use App\Entity\Entry;
 use App\Enum\FeedLanguage;
 use App\Enum\SocialNetwork;
 use App\Enum\TrendingWindow;
+use App\Service\Curation\Trending\Model\HeadlinePoolModel;
 use App\Service\Curation\Trending\Model\StoredStoryModel;
 use App\Service\Curation\Trending\Model\StoryAssignmentModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
@@ -225,8 +226,8 @@ final class FallbackTitlesTest extends DbTestCase
             $run,
             (new StoryMatching())->reshape($stories, $stored),
             $stored,
-            static fn (StoryAssignmentModel $assignment, StoredStoryModel $story): bool
-                => $story->keepsItsFallbackAgainst($assignment->group),
+            static fn (StoryAssignmentModel $assignment, StoredStoryModel $story, HeadlinePoolModel $pool): bool
+                => $story->keepsItsFallbackAgainst($assignment->group) && !$pool->hasLostItsCurrentEntry(),
         );
     }
 
