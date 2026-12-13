@@ -8,6 +8,7 @@ use App\Entity\SocialAccount;
 use App\Enum\VoteScore;
 use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Social\Lemmy\LemmyOwnPosts;
+use App\Service\Social\Lemmy\LemmyPosts;
 use App\Service\Social\Lemmy\LemmyPostWriter;
 use App\Service\Social\Publishing\Exception\SocialPostCommunityMissingException;
 use App\Service\Social\Publishing\Exception\SocialPostTitleTooShortException;
@@ -22,6 +23,7 @@ use App\Service\Social\Publishing\Model\PublishedPostModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialWriteOutcomeUnknownException;
+use App\Service\Social\Social\Model\PostDeletion;
 use App\Service\Social\Social\Model\SocialPostModel;
 use App\Tests\Support\ReadsFixtures;
 use App\Tests\Support\RoutedHttpClient;
@@ -40,6 +42,8 @@ final class LemmyPostWriterTest extends TestCase
     private const string COMMENT = 'POST https://lemmy.example/api/v3/comment';
     private const string POST_PATH = 'https://lemmy.example/api/v3/post';
     private const string POST = 'POST ' . self::POST_PATH;
+    private const string COMMENT_DELETE = 'POST https://lemmy.example/api/v3/comment/delete';
+    private const string POST_DELETE = 'POST https://lemmy.example/api/v3/post/delete';
     private const string SENT_AT = '2026-11-25 11:36:09';
     private const string LISTING = 'GET https://lemmy.example/api/v3/user'
         . '?username=lars%40lemmy.example&sort=New&limit=10';
@@ -108,6 +112,96 @@ final class LemmyPostWriterTest extends TestCase
         );
 
         self::assertNull($published->comment);
+    }
+
+    public function testDeletesACommentByItsHomeId(): void
+    {
+        $http = new RoutedHttpClient([self::COMMENT_DELETE => new MockResponse('{}')]);
+
+        $deletion = $this->writer($http)->delete($this->account(), 'comment:34');
+
+        self::assertSame(PostDeletion::Deleted, $deletion);
+        self::assertSame([self::COMMENT_DELETE], $http->requestLines());
+        self::assertSame('{"comment_id":34,"deleted":true}', $http->requests[0]['body']);
+    }
+
+    public function testDeletesAPostOnTheHomeInstanceWithoutALookup(): void
+    {
+        $http = new RoutedHttpClient([self::POST_DELETE => new MockResponse('{}')]);
+
+        $deletion = $this->writer($http)->delete($this->account(), 'https://lemmy.example/post/12');
+
+        self::assertSame(PostDeletion::Deleted, $deletion);
+        self::assertSame([self::POST_DELETE], $http->requestLines());
+        self::assertSame('{"post_id":12,"deleted":true}', $http->requests[0]['body']);
+    }
+
+    public function testDeletesAPostFromAnotherInstanceByItsHomeId(): void
+    {
+        $http = new RoutedHttpClient([
+            'GET https://other.example/api/v3/post?id=7' => new MockResponse(
+                '{"post_view":{"post":{"id":7,"ap_id":"https://other.example/post/7"}}}',
+            ),
+            'GET https://lemmy.example/api/v3/resolve_object?q=https%3A%2F%2Fother.example%2Fpost%2F7'
+                => new MockResponse('{"post":{"post":{"id":99,"name":"A post"}}}'),
+            self::POST_DELETE => new MockResponse('{}'),
+        ]);
+
+        $deletion = $this->writer($http)->delete($this->account(), 'https://other.example/post/7');
+
+        self::assertSame(PostDeletion::Deleted, $deletion);
+        self::assertSame('{"post_id":99,"deleted":true}', $http->requests[2]['body']);
+    }
+
+    public function testAPostTheHomeInstanceNoLongerFindsIsAlreadyGone(): void
+    {
+        $http = new RoutedHttpClient([
+            'GET https://other.example/api/v3/post?id=7' => new MockResponse(
+                '{"post_view":{"post":{"id":7,"ap_id":"https://other.example/post/7"}}}',
+            ),
+            'GET https://lemmy.example/api/v3/resolve_object?q=https%3A%2F%2Fother.example%2Fpost%2F7'
+                => new MockResponse('{"error":"couldnt_find_object"}', ['http_code' => Response::HTTP_BAD_REQUEST]),
+        ]);
+
+        $deletion = $this->writer($http)->delete($this->account(), 'https://other.example/post/7');
+
+        self::assertSame(PostDeletion::AlreadyGone, $deletion);
+        self::assertNotContains(self::POST_DELETE, $http->requestLines());
+    }
+
+    public function testAGoneCommentIsAlreadyGone(): void
+    {
+        $http = new RoutedHttpClient([
+            self::COMMENT_DELETE => new MockResponse(
+                '{"error":"couldnt_find_comment"}',
+                ['http_code' => Response::HTTP_BAD_REQUEST],
+            ),
+        ]);
+
+        self::assertSame(PostDeletion::AlreadyGone, $this->writer($http)->delete($this->account(), 'comment:34'));
+    }
+
+    #[DataProvider('unreadableDeletionIds')]
+    public function testRefusesAnIdItCannotRead(string $postId): void
+    {
+        $http = new RoutedHttpClient([]);
+
+        try {
+            $this->writer($http)->delete($this->account(), $postId);
+            self::fail('An unreadable id is refused.');
+        } catch (SocialPostRefusedException) {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unreadableDeletionIds(): iterable
+    {
+        yield 'a bare word' => ['abc'];
+        yield 'a comment without digits' => ['comment:abc'];
+        yield 'a comment with trailing text' => ['comment:34x'];
+        yield 'an empty comment id' => ['comment:'];
+        yield 'a bare post id' => ['12'];
     }
 
     private function publishInThread(string $authorUrl, MockResponse $answer): PublishedPostModel
@@ -374,15 +468,6 @@ final class LemmyPostWriterTest extends TestCase
         self::assertCount(1, $http->requests);
     }
 
-    public function testADeletionIsRefused(): void
-    {
-        $this->expectExceptionObject(
-            new SocialPostRefusedException('Deleting a Lemmy comment is not supported here.'),
-        );
-
-        $this->writer(new RoutedHttpClient([]))->delete($this->account(), '9001');
-    }
-
     public function testATimedOutPostThatLandedIsPosted(): void
     {
         $http = new RoutedHttpClient([self::POST => new MockResponse(['']), self::LISTING => self::ownListing()]);
@@ -591,9 +676,11 @@ final class LemmyPostWriterTest extends TestCase
     private function writer(RoutedHttpClient $http, ?MockClock $clock = null): LemmyPostWriter
     {
         $lemmy = SocialApiWiring::lemmyAccountApi($http->client());
+        $client = SocialApiWiring::lemmyApiClient($http->client(), 'other.example');
 
         return new LemmyPostWriter(
             $lemmy,
+            new LemmyPosts($lemmy, $client),
             new LemmyOwnPosts($lemmy),
             SocialApiWiring::commentBodyRenderer(),
             $clock ?? new MockClock(self::SENT_AT),

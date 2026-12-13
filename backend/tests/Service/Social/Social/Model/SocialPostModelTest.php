@@ -63,4 +63,18 @@ final class SocialPostModelTest extends TestCase
         self::assertSame('110', $post->withPostContext(new PostContextModel())->existingLikeId);
         self::assertSame($counts, $post->withPostContext(new PostContextModel())->counts);
     }
+
+    public function testDeletionIdIsThePostIdWithoutAComment(): void
+    {
+        $post = SocialPostModel::onLemmy(SocialAccounts::lemmyOf(SocialAccounts::owner()), '12', null);
+
+        self::assertSame('12', $post->deletionId());
+    }
+
+    public function testDeletionIdNamesTheCommentWhenThereIsOne(): void
+    {
+        $post = SocialPostModel::onLemmy(SocialAccounts::lemmyOf(SocialAccounts::owner()), '12', '34');
+
+        self::assertSame('comment:34', $post->deletionId());
+    }
 }

@@ -111,7 +111,8 @@ final readonly class LemmyApiClient
             'locked', 'post_is_locked' => new SocialPostRefusedException(self::LOCKED),
             'banned_from_community', 'person_is_banned_from_community', 'person_is_banned_from_site'
                 => new SocialPostRefusedException(self::BANNED),
-            'couldnt_find_object', 'couldnt_find_post', 'deleted' => new SocialPostNotFoundException(self::NOT_FOUND),
+            'couldnt_find_object', 'couldnt_find_post', 'couldnt_find_comment', 'deleted'
+                => new SocialPostNotFoundException(self::NOT_FOUND),
             'rate_limit_error' => new SocialNetworkThrottledException(self::THROTTLED),
             default => null,
         };

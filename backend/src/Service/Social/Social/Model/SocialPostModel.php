@@ -9,6 +9,8 @@ use App\Entity\SocialAccount;
 /** A post as the acting account's server knows it, ready to be acted on (liked, reposted, replied to). */
 final readonly class SocialPostModel
 {
+    public const string COMMENT_DELETION_PREFIX = 'comment:';
+
     /**
      * @noinspection AutowireWrongClass Built with new, never autowired
      *
@@ -46,6 +48,11 @@ final readonly class SocialPostModel
     public static function onLemmy(SocialAccount $account, string $postId, ?string $commentId): self
     {
         return clone(self::fresh($account, $postId, null), ['commentId' => $commentId]);
+    }
+
+    public function deletionId(): string
+    {
+        return null === $this->commentId ? $this->postId : self::COMMENT_DELETION_PREFIX . $this->commentId;
     }
 
     #[\NoDiscard]

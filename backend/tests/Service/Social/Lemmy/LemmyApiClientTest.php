@@ -119,6 +119,7 @@ final class LemmyApiClientTest extends TestCase
     {
         yield 'object' => [Response::HTTP_BAD_REQUEST, 'couldnt_find_object'];
         yield 'post' => [Response::HTTP_BAD_REQUEST, 'couldnt_find_post'];
+        yield 'comment' => [Response::HTTP_BAD_REQUEST, 'couldnt_find_comment'];
         yield 'deleted' => [Response::HTTP_BAD_REQUEST, 'deleted'];
         yield 'bare 404' => [Response::HTTP_NOT_FOUND, ''];
     }
