@@ -1,7 +1,10 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { anEntry } from '../../../../testing/entry-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { ReaderApi } from '../../reader-api';
+import { EntryRowCache } from '../../state/entry-row-cache';
 import { RelatedArticlesPage } from './related-articles.models';
 import { RelatedArticles } from './related-articles';
 
@@ -11,12 +14,20 @@ function aPage(ids: number[], nextCursor: string | null, memberCount = 3): Relat
 
 describe('RelatedArticles', () => {
   const relatedArticles = jest.fn();
+  const entryStates = jest.fn();
+  const updateState = jest.fn();
   let related: RelatedArticles;
 
   beforeEach(() => {
     relatedArticles.mockReset();
+    entryStates.mockReset().mockReturnValue(of([]));
+    updateState.mockReset();
     TestBed.configureTestingModule({
-      providers: [RelatedArticles, { provide: ReaderApi, useValue: { relatedArticles } }],
+      providers: [
+        RelatedArticles,
+        { provide: ReaderApi, useValue: { relatedArticles, entryStates, updateState } },
+        provideConnectivityForTest(),
+      ],
     });
     related = TestBed.inject(RelatedArticles);
   });
@@ -106,5 +117,39 @@ describe('RelatedArticles', () => {
 
     expect(relatedArticles).not.toHaveBeenCalled();
     expect(related.shown()).toBe(false);
+  });
+
+  it("asks for the cards' own state, as a list does", () => {
+    relatedArticles.mockReturnValue(of(aPage([1, 2], null)));
+
+    related.show({ kind: 'entry', id: 7 });
+
+    expect(entryStates).toHaveBeenCalledWith([1, 2]);
+  });
+
+  it("flips a card's star while the shell saves it and puts it back when the save fails", () => {
+    relatedArticles.mockReturnValue(of(aPage([1], null, 1)));
+    const save = new Subject<never>();
+    updateState.mockReturnValue(save);
+    const onFailed = jest.fn();
+    related.show({ kind: 'entry', id: 7 });
+
+    TestBed.inject(EntryRowCache).saveState(1, { isFavorite: true }, { onFailed });
+    expect(related.items()[0].isFavorite).toBe(true);
+
+    save.error(new HttpErrorResponse({ status: 500 }));
+    expect(related.items()[0].isFavorite).toBe(false);
+    expect(onFailed).toHaveBeenCalled();
+  });
+
+  it('lets go of the cards of the article it no longer shows', () => {
+    relatedArticles
+      .mockReturnValueOnce(of(aPage([1], null, 1)))
+      .mockReturnValueOnce(of(aPage([], null, 0)));
+    related.show({ kind: 'entry', id: 7 });
+
+    related.show({ kind: 'entry', id: 8 });
+
+    expect(TestBed.inject(EntryRowCache).entry(1)).toBeNull();
   });
 });

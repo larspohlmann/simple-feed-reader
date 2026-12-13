@@ -3,6 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Subject, catchError, switchMap, tap } from 'rxjs';
 import { EntryDto } from '../../models';
 import { ReaderApi } from '../../reader-api';
+import { EntryRowCache } from '../../state/entry-row-cache';
+import { EntryStatesLoader } from '../../state/entry-states-loader';
+import { HeldItem } from '../../state/held-item';
 import { RelatedArticlesPage, RelatedTarget } from './related-articles.models';
 
 interface PageRequest {
@@ -10,18 +13,21 @@ interface PageRequest {
   cursor: string | null;
 }
 
+/** Holds its cards in the row cache, as a list does, so a card shows its state and the shell's actions on it. */
 @Injectable()
 export class RelatedArticles {
   private readonly api = inject(ReaderApi);
+  private readonly rows = inject(EntryRowCache);
+  private readonly states = inject(EntryStatesLoader);
   private readonly requests = new Subject<PageRequest>();
   private target: RelatedTarget | null = null;
   private readonly cursor = signal<string | null>(null);
-  private readonly itemsState = signal<EntryDto[]>([]);
+  private readonly heldItems = signal<HeldItem<EntryDto>[]>([]);
   private readonly memberCountState = signal(0);
   private readonly loadingMoreState = signal(false);
   private readonly expandedState = signal(false);
 
-  readonly items: Signal<EntryDto[]> = this.itemsState.asReadonly();
+  readonly items: Signal<EntryDto[]> = computed(() => this.heldItems().map((held) => held.item()));
   readonly memberCount: Signal<number> = this.memberCountState.asReadonly();
   readonly loadingMore: Signal<boolean> = this.loadingMoreState.asReadonly();
   readonly expanded: Signal<boolean> = this.expandedState.asReadonly();
@@ -29,17 +35,19 @@ export class RelatedArticles {
   readonly shown = computed(() => this.memberCountState() > 0);
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
     this.requests
       .pipe(
         switchMap((request) => this.fetchPage(request)),
-        takeUntilDestroyed(inject(DestroyRef)),
+        takeUntilDestroyed(destroyRef),
       )
       .subscribe();
+    destroyRef.onDestroy(() => this.rows.release(this));
   }
 
   show(target: RelatedTarget | null): void {
     this.target = target;
-    this.itemsState.set([]);
+    this.keep([]);
     this.memberCountState.set(0);
     this.cursor.set(null);
     this.loadingMoreState.set(false);
@@ -74,9 +82,16 @@ export class RelatedArticles {
   }
 
   private apply(page: RelatedArticlesPage, appending: boolean): void {
-    this.itemsState.update((items) => (appending ? [...items, ...page.entries] : page.entries));
+    const held = this.rows.cached(page.entries);
+    this.keep(appending ? [...this.heldItems(), ...held] : held);
+    this.states.load(held.flatMap((item) => item.ids));
     this.memberCountState.set(page.memberCount);
     this.cursor.set(page.nextCursor);
     this.loadingMoreState.set(false);
+  }
+
+  private keep(items: HeldItem<EntryDto>[]): void {
+    this.heldItems.set(items);
+    this.rows.hold(this, new Set(items.flatMap((item) => item.ids)));
   }
 }
