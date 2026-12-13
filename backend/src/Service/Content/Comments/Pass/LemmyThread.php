@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Content\Comments\Pass;
 
+use App\Entity\SocialAccount;
 use App\Enum\VoteScore;
 use App\Service\Content\Comments\CommentBodyRenderer;
 use App\Service\Content\Comments\Model\CommentAuthorModel;
@@ -16,11 +17,15 @@ use App\Service\Ingestion\Parser\Support\DateParser;
 
 final readonly class LemmyThread
 {
+    private ?string $readerHandle;
+
     public function __construct(
         private ?string $entryAuthorUrl,
         private CommentBodyRenderer $bodies,
-        private bool $carriesVotes,
+        /** @noinspection AutowireWrongClass Built with new, never autowired */
+        ?SocialAccount $reader,
     ) {
+        $this->readerHandle = null === $reader ? null : '@' . mb_strtolower($reader->getIdentity());
     }
 
     /**
@@ -160,8 +165,9 @@ final readonly class LemmyThread
         $profileUrl = $creator->string('actor_id');
 
         $address = $comment->string('ap_id');
+        $author = self::author($creator, $profileUrl);
         $entryComment = new EntryCommentModel(
-            self::author($creator, $profileUrl),
+            $author,
             $address,
             DateParser::parse($comment->string('published')),
             $html,
@@ -169,17 +175,18 @@ final readonly class LemmyThread
             score: $node->node('counts')->int('score'),
         );
 
-        return $this->carriesVotes && null !== $address
-            ? $entryComment->withVote(self::vote($node, $address))
+        return null !== $this->readerHandle && null !== $address
+            ? $entryComment->withVote($this->vote($node, $address, $author))
             : $entryComment;
     }
 
-    private static function vote(JsonNodeModel $node, string $address): CommentVoteModel
+    private function vote(JsonNodeModel $node, string $address, CommentAuthorModel $author): CommentVoteModel
     {
         return new CommentVoteModel(
             $address,
             VoteScore::fromNetworkValue($node->int('my_vote')),
             !$node->node('post')->isTrue('locked'),
+            null !== $author->handle && mb_strtolower($author->handle) === $this->readerHandle,
         );
     }
 

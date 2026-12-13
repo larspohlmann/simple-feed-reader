@@ -23,7 +23,7 @@ final class LemmyPostAddress
         }
         $page = LemmyPostUrl::parse($discussion->url);
 
-        return $page === null ? null : new LemmyPostModel('https://' . $page->host, $page->postId);
+        return $page === null ? null : LemmyPostModel::fromPage($page);
     }
 
     private function __construct()

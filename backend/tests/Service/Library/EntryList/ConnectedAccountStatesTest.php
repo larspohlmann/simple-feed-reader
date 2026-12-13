@@ -7,12 +7,14 @@ namespace App\Tests\Service\Library\EntryList;
 use App\Entity\CanonicalItem;
 use App\Entity\DiscussionVote;
 use App\Entity\Entry;
+use App\Entity\EntryAuthor;
 use App\Entity\Feed;
 use App\Entity\PostCommunity;
 use App\Entity\SocialLike;
 use App\Entity\User;
 use App\Enum\CanonicalItemKind;
 use App\Enum\VoteScore;
+use App\Repository\EntryListRowLemmy;
 use App\Service\Library\EntryList\ConnectedAccountStates;
 use App\Service\Library\EntryList\Model\ConnectedAccountStatesModel;
 use App\Service\Social\Lemmy\Support\LemmyProfileFeed;
@@ -22,6 +24,7 @@ use App\Tests\Support\LemmyPostEntries;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\SocialAccounts;
 use App\Tests\Support\SocialFeeds;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ConnectedAccountStatesTest extends DbTestCase
 {
@@ -124,6 +127,57 @@ final class ConnectedAccountStatesTest extends DbTestCase
         $this->entityManager->flush();
 
         self::assertArrayNotHasKey($entry->requireId(), $this->buildStates([$entry])->lemmy);
+    }
+
+    #[DataProvider('lemmyAuthors')]
+    public function testALemmyPostIsOwnWhenTheAccountsHandleWroteIt(
+        string $accountIdentity,
+        EntryAuthor $author,
+        bool $isOwn,
+    ): void {
+        SocialFeeds::persistedAccount($this->entityManager, SocialAccounts::lemmyAs($this->reader, $accountIdentity));
+        $entry = $this->persistLemmyPost('https://example.com/feed.xml');
+        $entry->setAuthor($author);
+
+        self::assertSame($isOwn, $this->findLemmyRow($entry)?->isOwn);
+    }
+
+    /** @return iterable<string, array{string, EntryAuthor, bool}> */
+    public static function lemmyAuthors(): iterable
+    {
+        $alice = new EntryAuthor('Alice', 'https://lemmy.example/u/alice');
+
+        yield 'the account wrote it' => ['alice@lemmy.example', $alice, true];
+        yield 'another name on the instance' => ['bob@lemmy.example', $alice, false];
+        yield 'the same name on another instance' => ['alice@other.example', $alice, false];
+        yield 'only the display name matches' => [
+            'alice@lemmy.example',
+            new EntryAuthor('alice', 'https://lemmy.example/u/carol'),
+            false,
+        ];
+    }
+
+    public function testAnOwnPostWithoutScoreCommunityOrVoteStillHasALemmyRow(): void
+    {
+        SocialFeeds::persistedAccount(
+            $this->entityManager,
+            SocialAccounts::lemmyAs($this->reader, 'alice@lemmy.example'),
+        );
+        $entry = LemmyPostEntries::buildEntry($this->persistFeed('https://example.com/feed.xml'));
+        $entry->setAuthor(new EntryAuthor('Alice', 'https://lemmy.example/u/alice'));
+        $this->entityManager->persist($entry);
+        $this->entityManager->persist(LemmyPostEntries::linkItem($entry));
+        $this->entityManager->flush();
+
+        $lemmy = $this->findLemmyRow($entry);
+
+        self::assertNotNull($lemmy);
+        self::assertTrue($lemmy->isOwn);
+    }
+
+    private function findLemmyRow(Entry $entry): ?EntryListRowLemmy
+    {
+        return $this->buildStates([$entry])->lemmy[$entry->requireId()] ?? null;
     }
 
     /**

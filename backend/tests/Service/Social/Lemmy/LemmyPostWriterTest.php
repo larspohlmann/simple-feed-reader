@@ -8,6 +8,7 @@ use App\Entity\SocialAccount;
 use App\Enum\VoteScore;
 use App\Service\Outbound\Fetch\Model\ApiBudgetModel;
 use App\Service\Social\Lemmy\LemmyOwnPosts;
+use App\Service\Social\Lemmy\LemmyPosts;
 use App\Service\Social\Lemmy\LemmyPostWriter;
 use App\Service\Social\Publishing\Exception\SocialPostCommunityMissingException;
 use App\Service\Social\Publishing\Exception\SocialPostTitleTooShortException;
@@ -22,6 +23,7 @@ use App\Service\Social\Publishing\Model\PublishedPostModel;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialWriteOutcomeUnknownException;
+use App\Service\Social\Social\Model\PostDeletion;
 use App\Service\Social\Social\Model\SocialPostModel;
 use App\Tests\Support\ReadsFixtures;
 use App\Tests\Support\RoutedHttpClient;
@@ -40,6 +42,8 @@ final class LemmyPostWriterTest extends TestCase
     private const string COMMENT = 'POST https://lemmy.example/api/v3/comment';
     private const string POST_PATH = 'https://lemmy.example/api/v3/post';
     private const string POST = 'POST ' . self::POST_PATH;
+    private const string COMMENT_DELETE = 'POST https://lemmy.example/api/v3/comment/delete';
+    private const string POST_DELETE = 'POST https://lemmy.example/api/v3/post/delete';
     private const string SENT_AT = '2026-11-25 11:36:09';
     private const string LISTING = 'GET https://lemmy.example/api/v3/user'
         . '?username=lars%40lemmy.example&sort=New&limit=10';
@@ -108,6 +112,122 @@ final class LemmyPostWriterTest extends TestCase
         );
 
         self::assertNull($published->comment);
+    }
+
+    #[DataProvider('deletionsOnTheHomeInstance')]
+    public function testDeletesByTheHomeId(string $postId, string $route, string $expectedBody): void
+    {
+        $http = new RoutedHttpClient([$route => new MockResponse('{}')]);
+
+        $deletion = $this->writer($http)->delete($this->account(), $postId);
+
+        self::assertSame(PostDeletion::Deleted, $deletion);
+        self::assertSame([$route], $http->requestLines());
+        self::assertSame($expectedBody, $http->requests[0]['body']);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function deletionsOnTheHomeInstance(): iterable
+    {
+        yield 'a comment' => ['comment:34', self::COMMENT_DELETE, '{"comment_id":34,"deleted":true}'];
+        yield 'a post without a lookup' => [
+            'https://lemmy.example/post/12',
+            self::POST_DELETE,
+            '{"post_id":12,"deleted":true}',
+        ];
+    }
+
+    public function testDeletesAPostFromAnotherInstanceByItsHomeId(): void
+    {
+        $http = new RoutedHttpClient([
+            'GET https://other.example/api/v3/post?id=7' => new MockResponse(
+                '{"post_view":{"post":{"id":7,"ap_id":"https://other.example/post/7"}}}',
+            ),
+            'GET https://lemmy.example/api/v3/resolve_object?q=https%3A%2F%2Fother.example%2Fpost%2F7'
+                => new MockResponse('{"post":{"post":{"id":99,"name":"A post"}}}'),
+            self::POST_DELETE => new MockResponse('{}'),
+        ]);
+
+        $deletion = $this->writer($http)->delete($this->account(), 'https://other.example/post/7');
+
+        self::assertSame(PostDeletion::Deleted, $deletion);
+        self::assertSame('{"post_id":99,"deleted":true}', $http->requests[2]['body']);
+    }
+
+    /** @param array<string, MockResponse> $routes */
+    #[DataProvider('alreadyGoneDeletions')]
+    public function testADeletionThatFindsNothingToDeleteIsAlreadyGone(string $postId, array $routes): void
+    {
+        $http = new RoutedHttpClient($routes);
+
+        self::assertSame(PostDeletion::AlreadyGone, $this->writer($http)->delete($this->account(), $postId));
+    }
+
+    /** @return iterable<string, array{string, array<string, MockResponse>}> */
+    public static function alreadyGoneDeletions(): iterable
+    {
+        yield 'a post the home instance no longer finds' => ['https://other.example/post/7', [
+            'GET https://other.example/api/v3/post?id=7' => new MockResponse(
+                '{"post_view":{"post":{"id":7,"ap_id":"https://other.example/post/7"}}}',
+            ),
+            'GET https://lemmy.example/api/v3/resolve_object?q=https%3A%2F%2Fother.example%2Fpost%2F7'
+                => new MockResponse('{"error":"couldnt_find_object"}', ['http_code' => Response::HTTP_BAD_REQUEST]),
+        ]];
+        yield 'a gone comment' => ['comment:34', [
+            self::COMMENT_DELETE => self::badRequest('couldnt_find_comment'),
+        ]];
+        yield 'a post already deleted on the home instance' => ['https://lemmy.example/post/12', [
+            self::POST_DELETE => self::badRequest('couldnt_update_post'),
+        ]];
+        yield 'a comment already deleted' => ['comment:34', [
+            self::COMMENT_DELETE => self::badRequest('couldnt_update_comment'),
+        ]];
+    }
+
+    #[DataProvider('deletionsLemmyRefuses')]
+    public function testADeletionLemmyRefusesIsRefusedNotAlreadyGone(string $postId, string $route, string $error): void
+    {
+        $http = new RoutedHttpClient([$route => self::badRequest($error)]);
+
+        $this->expectException(SocialPostRefusedException::class);
+
+        $this->writer($http)->delete($this->account(), $postId);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function deletionsLemmyRefuses(): iterable
+    {
+        yield 'someone else\'s post' => ['https://lemmy.example/post/12', self::POST_DELETE, 'no_post_edit_allowed'];
+        yield 'someone else\'s comment' => ['comment:34', self::COMMENT_DELETE, 'no_comment_edit_allowed'];
+    }
+
+    private static function badRequest(string $error): MockResponse
+    {
+        return new MockResponse('{"error":"' . $error . '"}', ['http_code' => Response::HTTP_BAD_REQUEST]);
+    }
+
+    #[DataProvider('unreadableDeletionIds')]
+    public function testRefusesAnIdItCannotRead(string $postId): void
+    {
+        $http = new RoutedHttpClient([]);
+
+        try {
+            $this->writer($http)->delete($this->account(), $postId);
+            self::fail('An unreadable id is refused.');
+        } catch (SocialPostRefusedException) {
+            self::assertSame([], $http->requests);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unreadableDeletionIds(): iterable
+    {
+        yield 'a bare word' => ['abc'];
+        yield 'a comment without digits' => ['comment:abc'];
+        yield 'a comment with trailing text' => ['comment:34x'];
+        yield 'a comment with a trailing newline' => ["comment:34\n"];
+        yield 'an empty comment id' => ['comment:'];
+        yield 'a bare post id' => ['12'];
     }
 
     private function publishInThread(string $authorUrl, MockResponse $answer): PublishedPostModel
@@ -374,15 +494,6 @@ final class LemmyPostWriterTest extends TestCase
         self::assertCount(1, $http->requests);
     }
 
-    public function testADeletionIsRefused(): void
-    {
-        $this->expectExceptionObject(
-            new SocialPostRefusedException('Deleting a Lemmy comment is not supported here.'),
-        );
-
-        $this->writer(new RoutedHttpClient([]))->delete($this->account(), '9001');
-    }
-
     public function testATimedOutPostThatLandedIsPosted(): void
     {
         $http = new RoutedHttpClient([self::POST => new MockResponse(['']), self::LISTING => self::ownListing()]);
@@ -591,9 +702,11 @@ final class LemmyPostWriterTest extends TestCase
     private function writer(RoutedHttpClient $http, ?MockClock $clock = null): LemmyPostWriter
     {
         $lemmy = SocialApiWiring::lemmyAccountApi($http->client());
+        $client = SocialApiWiring::lemmyApiClient($http->client(), 'other.example');
 
         return new LemmyPostWriter(
             $lemmy,
+            new LemmyPosts($lemmy, $client),
             new LemmyOwnPosts($lemmy),
             SocialApiWiring::commentBodyRenderer(),
             $clock ?? new MockClock(self::SENT_AT),

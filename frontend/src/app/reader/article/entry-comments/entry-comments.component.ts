@@ -176,9 +176,9 @@ export class EntryCommentsComponent {
   }
 
   deleteReply(comment: EntryCommentDto): void {
-    const social = likeableSocial(this.entry());
-    if (social !== null) {
-      this.responses.delete(this.entry(), social.network, comment);
+    const network = comment.vote?.isOwn ? 'lemmy' : (likeableSocial(this.entry())?.network ?? null);
+    if (network !== null) {
+      this.responses.delete(this.entry(), network, comment);
     }
   }
 
@@ -191,7 +191,7 @@ export class EntryCommentsComponent {
   }
 
   canDelete(comment: EntryCommentDto): boolean {
-    return this.likeable() && comment.post?.isOwn === true;
+    return (this.likeable() && comment.post?.isOwn === true) || comment.vote?.isOwn === true;
   }
 
   ratioOf(comment: EntryCommentDto): number {

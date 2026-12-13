@@ -44,7 +44,7 @@ final readonly class OwnPostDeletion
      */
     public function delete(User $user, Entry $entry): PostDeletion
     {
-        $post = $this->postAddresses->requirePost($entry);
+        $post = $this->postAddresses->requireRespondablePost($entry);
         $author = $this->requireAuthor($user, $entry, $post->network);
         $replyUrls = $this->requireReplyUrls($entry);
         $postIds = [

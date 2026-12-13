@@ -19,6 +19,7 @@ use App\Service\Content\Comments\Model\CommentViewerModel;
 use App\Service\Content\Comments\Model\CommentVoteModel;
 use App\Service\Content\Comments\Model\EntryCommentModel;
 use App\Tests\Support\JsonMappers;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class CommentsJsonTest extends TestCase
@@ -124,10 +125,11 @@ final class CommentsJsonTest extends TestCase
         self::assertNull($json['score']);
     }
 
-    public function testACommentCarriesTheReadersVote(): void
+    #[DataProvider('ownership')]
+    public function testACommentCarriesTheReadersVoteAndWhetherTheyWroteIt(bool $isOwn): void
     {
         $comment = new EntryCommentModel(new CommentAuthorModel(null), null, null, '', false)
-            ->withVote(new CommentVoteModel('https://origin.example/comment/5', VoteScore::Down, false));
+            ->withVote(new CommentVoteModel('https://origin.example/comment/5', VoteScore::Down, false, $isOwn));
 
         $json = self::firstComment(JsonMappers::commentsJson()->one(CommentsResultModel::ok(
             new CommentsPageModel([$comment]),
@@ -135,9 +137,16 @@ final class CommentsJsonTest extends TestCase
         )));
 
         self::assertSame(
-            ['address' => 'https://origin.example/comment/5', 'myVote' => -1, 'canReply' => false],
+            ['address' => 'https://origin.example/comment/5', 'myVote' => -1, 'canReply' => false, 'isOwn' => $isOwn],
             $json['vote'],
         );
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function ownership(): iterable
+    {
+        yield 'written by someone else' => [false];
+        yield 'written by the reader' => [true];
     }
 
     public function testACommentWithoutAVoteHasNone(): void

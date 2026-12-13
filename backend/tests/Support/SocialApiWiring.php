@@ -151,9 +151,14 @@ final class SocialApiWiring
 
     public static function lemmyAccountApi(HttpClientInterface $http): LemmyAccountApi
     {
-        $client = new LemmyApiClient(FetchWiring::patientApiClient($http, self::guardFor(self::LEMMY_HOST)));
+        return new LemmyAccountApi(self::lemmyApiClient($http), new StoredCredential(SocialAccounts::cipher()));
+    }
 
-        return new LemmyAccountApi($client, new StoredCredential(SocialAccounts::cipher()));
+    public static function lemmyApiClient(HttpClientInterface $http, string ...$otherHosts): LemmyApiClient
+    {
+        $guard = self::guardFor(self::LEMMY_HOST, ...$otherHosts);
+
+        return new LemmyApiClient(FetchWiring::patientApiClient($http, $guard));
     }
 
     public static function lemmyPostEntries(): LemmyPostEntries

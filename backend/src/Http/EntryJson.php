@@ -65,7 +65,7 @@ use App\Service\Social\AuthorHandle\AuthorHandles;
  *   savedSearches: list<array{id: int, slug: string, term: string}>,
  *   labels: list<array{id: int, name: string, color: ?string, icon: ?string}>,
  *   social: array{network: 'bluesky'|'mastodon', isLiked: bool, canLike: bool, isOwn: bool}|null,
- *   myVote: int|null, score: int|null, likeCount: int|null, commentCount: int|null,
+ *   myVote: int|null, isOwnLemmyPost: bool, score: int|null, likeCount: int|null, commentCount: int|null,
  * }
  * @phpstan-type CompletedEntryRow array{
  *   id: int|null, pending: bool, summary: string|null, excerpt: string,
@@ -144,6 +144,7 @@ final readonly class EntryJson
             'labels' => $row->enrichment->groupings->labels,
             'social' => self::buildSocialRow($row),
             'myVote' => $row->enrichment->lemmy?->myVote?->value,
+            'isOwnLemmyPost' => (bool) $row->enrichment->lemmy?->isOwn,
         ] + self::buildCountsRow($row);
     }
 

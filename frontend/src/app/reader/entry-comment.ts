@@ -29,6 +29,7 @@ export interface EntryCommentVoteDto {
   address: string;
   myVote: VoteValue;
   canReply: boolean;
+  isOwn: boolean;
 }
 
 export interface EntryCommentPostDto {

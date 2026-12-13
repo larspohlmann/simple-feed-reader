@@ -7,6 +7,7 @@ namespace App\Service\Social\Social;
 use App\Entity\CanonicalItem;
 use App\Entity\Entry;
 use App\Entity\SocialAccount;
+use App\Enum\CanonicalItemKind;
 use App\Enum\SocialNetwork;
 use App\Service\Social\Social\Exception\NotASocialPostException;
 use App\Service\Social\Social\Model\SocialPostAddressModel;
@@ -102,10 +103,20 @@ final readonly class SocialPostAddresses
     /** @param list<SocialAccount> $accounts */
     public function findAuthorAmong(Entry $entry, array $accounts): ?SocialAccount
     {
-        $post = $this->findPost($entry);
+        $post = $this->findOwnablePost($entry);
         $identity = null === $post ? null : $this->selectRule($post->network)->findAuthorIdentity($entry, $post);
 
         return SocialIdentity::findAccount($identity, $accounts);
+    }
+
+    private function findOwnablePost(Entry $entry): ?SocialPostAddressModel
+    {
+        $post = $this->findPost($entry);
+        if (null !== $post || CanonicalItemKind::Lemmy !== $entry->getCanonicalItem()?->getKind()) {
+            return $post;
+        }
+
+        return $this->selectRule(SocialNetwork::Lemmy)->findDiscussionPost($entry);
     }
 
     private function findDiscussionPost(Entry $entry): ?SocialPostAddressModel

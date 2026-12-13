@@ -45,7 +45,7 @@ final class EntryJsonTest extends TestCase
     private const string LEMMY_POST = 'https://lemmy.world/post/9';
     private const array STATE_KEYS = [
         'isFavorite', 'isKept', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social', 'myVote',
-        'score', 'likeCount', 'commentCount',
+        'isOwnLemmyPost', 'score', 'likeCount', 'commentCount',
     ];
     private const string HOME_POST = 'https://home.example/post/42';
 
@@ -382,7 +382,7 @@ final class EntryJsonTest extends TestCase
     {
         $item = self::withId(CanonicalItems::buildItem(CanonicalItemKind::Lemmy, 'https://lemmy.world/post/7'), 41);
         $item->recordCounts(DiscussionCounts::fromScoreAndComments(12, 5));
-        $lemmy = new EntryListRowLemmy(score: 12, community: null, myVote: VoteScore::Up);
+        $lemmy = new EntryListRowLemmy(score: 12, community: null, myVote: VoteScore::Up, isOwn: false);
         $copies = [$this->entryTitled('Copy one'), $this->entryTitled('Copy two')];
         foreach ($copies as $copy) {
             $copy->linkTo($item);
@@ -470,7 +470,7 @@ final class EntryJsonTest extends TestCase
 
         self::assertEqualsCanonicalizing([
             'id', 'isFavorite', 'isKept', 'isLiked', 'isShared', 'savedSearches', 'labels', 'social', 'myVote',
-            'score', 'likeCount', 'commentCount',
+            'isOwnLemmyPost', 'score', 'likeCount', 'commentCount',
         ], $keys);
     }
 
@@ -494,10 +494,25 @@ final class EntryJsonTest extends TestCase
 
     public function testTheReadersDownVoteIsSentAsMinusOne(): void
     {
-        $lemmy = new EntryListRowLemmy(null, null, VoteScore::Down);
+        $lemmy = new EntryListRowLemmy(null, null, VoteScore::Down, isOwn: false);
         $row = $this->row($this->entryTitled('Post'), new EntryListRowEnrichment(lemmy: $lemmy));
 
         self::assertSame(-1, JsonMappers::entryJson()->stateRow($row)['myVote']);
+    }
+
+    public function testMyOwnLemmyPostSaysItIsMine(): void
+    {
+        $lemmy = new EntryListRowLemmy(null, null, null, isOwn: true);
+        $row = $this->row($this->entryTitled('Post'), new EntryListRowEnrichment(lemmy: $lemmy));
+
+        self::assertTrue(JsonMappers::entryJson()->stateRow($row)['isOwnLemmyPost']);
+    }
+
+    public function testAnEntryWithoutALemmyRowIsNoOwnLemmyPost(): void
+    {
+        self::assertFalse(
+            JsonMappers::entryJson()->stateRow($this->row($this->entryTitled('Article')))['isOwnLemmyPost'],
+        );
     }
 
     public function testALemmyPostNamesItsCommunity(): void
@@ -1133,7 +1148,9 @@ final class EntryJsonTest extends TestCase
         $entry = $this->entryTitled('Post');
         $community = PostCommunity::fromIdentityAndUrl('Technology@lemmy.world', 'https://lemmy.world/c/technology');
 
-        return $this->row($entry, new EntryListRowEnrichment(lemmy: new EntryListRowLemmy(5, $community, null)));
+        $lemmy = new EntryListRowLemmy(5, $community, null, isOwn: false);
+
+        return $this->row($entry, new EntryListRowEnrichment(lemmy: $lemmy));
     }
 
     private function row(Entry $entry, EntryListRowEnrichment $enrichment = new EntryListRowEnrichment()): EntryListRow

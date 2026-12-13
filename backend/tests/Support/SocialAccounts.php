@@ -103,12 +103,17 @@ final class SocialAccounts
 
     public static function lemmyOf(User $owner, string $host = 'lemmy.example'): SocialAccount
     {
+        return self::lemmyAs($owner, 'lars@' . $host);
+    }
+
+    public static function lemmyAs(User $owner, string $identity): SocialAccount
+    {
         return new SocialAccount(
             $owner,
             SocialNetwork::Lemmy,
-            'lars@' . $host,
-            '@lars@' . $host,
-            'https://' . $host,
+            $identity,
+            '@' . $identity,
+            'https://' . substr($identity, (int) strpos($identity, '@') + 1),
             self::cipher()->seal($owner->requireId(), self::LEMMY_JWT),
             '',
             new \DateTimeImmutable('2026-10-12 10:00:00'),

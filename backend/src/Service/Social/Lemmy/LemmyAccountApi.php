@@ -69,6 +69,19 @@ final readonly class LemmyAccountApi
      * @param array<string, mixed> $json
      * @throws SocialCredentialsRejectedException
      * @throws SocialPostRefusedException
+     * @throws SocialPostNotFoundException when the instance cannot find it or has already deleted it
+     * @throws SocialNetworkThrottledException
+     * @throws SocialNetworkUnreachableException
+     */
+    public function delete(SocialAccount $account, string $path, array $json): ApiResponseModel
+    {
+        return $this->lemmy->sendDeletion($this->session($account)->postJson($path, $json));
+    }
+
+    /**
+     * @param array<string, mixed> $json
+     * @throws SocialCredentialsRejectedException
+     * @throws SocialPostRefusedException
      * @throws SocialPostNotFoundException
      * @throws SocialNetworkThrottledException
      * @throws SocialNetworkUnreachableException

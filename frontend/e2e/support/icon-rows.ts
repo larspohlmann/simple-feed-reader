@@ -62,7 +62,7 @@ export const COMMENTS: CommentsResponse = {
       authorAvatarUrl: AVATAR,
       html: '<p>A comment the reader votes on.</p>',
       score: 7,
-      vote: { address: 'https://lemmy.invalid/comment/1', myVote: 0, canReply: true },
+      vote: { address: 'https://lemmy.invalid/comment/1', myVote: 0, canReply: true, isOwn: false },
     }),
     anEntryComment({
       author: 'Scored Comment',

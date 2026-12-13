@@ -7,9 +7,11 @@ namespace App\Service\Social\Lemmy;
 use App\Entity\SocialAccount;
 use App\Enum\SocialNetwork;
 use App\Service\Content\Comments\CommentBodyRenderer;
+use App\Service\Content\Comments\Model\LemmyPostModel;
 use App\Service\Content\Comments\Pass\LemmyThread;
 use App\Service\Foundation\Json\Model\JsonNodeModel;
 use App\Service\Foundation\Url\Support\AbsoluteHttpUrl;
+use App\Service\Foundation\Url\Support\LemmyPostUrl;
 use App\Service\Social\Lemmy\Model\LemmyPostAttemptModel;
 use App\Service\Social\Lemmy\Support\LemmyPostLimits;
 use App\Service\Social\Publishing\Exception\SocialPostCommunityMissingException;
@@ -23,6 +25,7 @@ use App\Service\Social\Publishing\Model\PublicationModel;
 use App\Service\Social\Publishing\Model\PublishedPostModel;
 use App\Service\Social\Publishing\PostWriter\PostWriterInterface;
 use App\Service\Social\Social\Exception\SocialNetworkUnreachableException;
+use App\Service\Social\Social\Exception\SocialPostNotFoundException;
 use App\Service\Social\Social\Exception\SocialPostRefusedException;
 use App\Service\Social\Social\Exception\SocialWriteOutcomeUnknownException;
 use App\Service\Social\Social\Model\PostDeletion;
@@ -35,11 +38,13 @@ use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleterInterface
 {
     private const string NO_QUOTES = 'Lemmy takes no quotes.';
+    private const string UNREADABLE_DELETION = 'This is not a Lemmy post or comment this reader can delete.';
     private const int LANDING_WAIT_SECONDS = 30;
     private const int LANDING_POLL_SECONDS = 4;
 
     public function __construct(
         private LemmyAccountApi $lemmy,
+        private LemmyPosts $posts,
         private LemmyOwnPosts $ownPosts,
         private CommentBodyRenderer $bodies,
         private ClockInterface $clock,
@@ -85,7 +90,33 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
 
     public function delete(SocialAccount $account, string $postId): PostDeletion
     {
-        throw new SocialPostRefusedException('Deleting a Lemmy comment is not supported here.');
+        try {
+            return str_starts_with($postId, SocialPostModel::COMMENT_DELETION_PREFIX)
+                ? $this->deleteComment($account, $postId)
+                : $this->deletePost($account, $postId);
+        } catch (SocialPostNotFoundException) {
+            return PostDeletion::AlreadyGone;
+        }
+    }
+
+    private function deleteComment(SocialAccount $account, string $deletionId): PostDeletion
+    {
+        $commentId = substr($deletionId, strlen(SocialPostModel::COMMENT_DELETION_PREFIX));
+        if (!ctype_digit($commentId)) {
+            throw new SocialPostRefusedException(self::UNREADABLE_DELETION);
+        }
+        $this->lemmy->delete($account, '/api/v3/comment/delete', ['comment_id' => (int) $commentId, 'deleted' => true]);
+
+        return PostDeletion::Deleted;
+    }
+
+    private function deletePost(SocialAccount $account, string $address): PostDeletion
+    {
+        $page = LemmyPostUrl::parse($address) ?? throw new SocialPostRefusedException(self::UNREADABLE_DELETION);
+        $homePostId = $this->posts->resolveHomePostId($account, LemmyPostModel::fromPage($page));
+        $this->lemmy->delete($account, '/api/v3/post/delete', ['post_id' => $homePostId, 'deleted' => true]);
+
+        return PostDeletion::Deleted;
     }
 
     private function publishComment(
@@ -102,7 +133,7 @@ final readonly class LemmyPostWriter implements PostWriterInterface, PostDeleter
             return $published;
         }
 
-        $comment = new LemmyThread($publication->thread->authorUrl, $this->bodies, true)
+        $comment = new LemmyThread($publication->thread->authorUrl, $this->bodies, $account)
             ->comments([$root->node('comment_view')])[0] ?? null;
 
         return null === $comment ? $published : $published->withComment($comment);

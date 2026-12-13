@@ -99,6 +99,8 @@ final class LemmyApiClientTest extends TestCase
         yield 'banned from community' => ['banned_from_community', $banned];
         yield 'person banned from community' => ['person_is_banned_from_community', $banned];
         yield 'person banned from site' => ['person_is_banned_from_site', $banned];
+        yield 'not your post' => ['no_post_edit_allowed', 'This is not your post.'];
+        yield 'not your comment' => ['no_comment_edit_allowed', 'This is not your comment.'];
     }
 
     #[DataProvider('refusals')]
@@ -119,6 +121,7 @@ final class LemmyApiClientTest extends TestCase
     {
         yield 'object' => [Response::HTTP_BAD_REQUEST, 'couldnt_find_object'];
         yield 'post' => [Response::HTTP_BAD_REQUEST, 'couldnt_find_post'];
+        yield 'comment' => [Response::HTTP_BAD_REQUEST, 'couldnt_find_comment'];
         yield 'deleted' => [Response::HTTP_BAD_REQUEST, 'deleted'];
         yield 'bare 404' => [Response::HTTP_NOT_FOUND, ''];
     }
@@ -167,6 +170,15 @@ final class LemmyApiClientTest extends TestCase
 
         $this->expectException(SocialNetworkUnreachableException::class);
         $this->expectExceptionMessage('The Lemmy instance turned this request down.');
+
+        $client->send(ApiRequestModel::get(self::SITE));
+    }
+
+    public function testAFailedUpdateOutsideADeletionIsUnreachable(): void
+    {
+        $client = $this->clientAnswering($this->errorAnswer(Response::HTTP_BAD_REQUEST, 'couldnt_update_post'));
+
+        $this->expectException(SocialNetworkUnreachableException::class);
 
         $client->send(ApiRequestModel::get(self::SITE));
     }

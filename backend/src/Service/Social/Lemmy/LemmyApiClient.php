@@ -32,6 +32,10 @@ final readonly class LemmyApiClient
     private const string UNVERIFIED_EMAIL = 'Confirm your email address on the Lemmy instance first.';
     private const string PENDING_APPLICATION = 'The Lemmy instance has not approved this account yet.';
     private const string NO_DOWNVOTES = 'This Lemmy instance does not allow downvotes.';
+    private const string NOT_YOUR_POST = 'This is not your post.';
+    private const string NOT_YOUR_COMMENT = 'This is not your comment.';
+    private const string ALREADY_DELETED = 'The Lemmy instance has already deleted this.';
+    private const array ALREADY_DELETED_CODES = ['couldnt_update_post', 'couldnt_update_comment'];
 
     public function __construct(private PatientApiClient $api)
     {
@@ -56,14 +60,35 @@ final readonly class LemmyApiClient
      * @throws SocialNetworkThrottledException
      * @throws SocialNetworkUnreachableException
      */
+    public function sendDeletion(ApiRequestModel $request): ApiResponseModel
+    {
+        $answer = $this->answer($request);
+        if (!$answer->isSuccessful() && in_array(self::parseErrorCode($answer), self::ALREADY_DELETED_CODES, true)) {
+            throw new SocialPostNotFoundException(self::ALREADY_DELETED);
+        }
+
+        return self::accepted($answer);
+    }
+
+    /**
+     * @throws SocialCredentialsRejectedException
+     * @throws SocialPostRefusedException
+     * @throws SocialPostNotFoundException
+     * @throws SocialNetworkThrottledException
+     * @throws SocialNetworkUnreachableException
+     */
     public static function accepted(ApiResponseModel $answer): ApiResponseModel
     {
         if ($answer->isSuccessful()) {
             return $answer;
         }
         SocialNetworkThrottledException::throwIfThrottled($answer, self::THROTTLED);
-        $code = JsonNodeModel::fromValue($answer->json())->string('error');
-        throw self::failure($answer->status, $code);
+        throw self::failure($answer->status, self::parseErrorCode($answer));
+    }
+
+    private static function parseErrorCode(ApiResponseModel $answer): ?string
+    {
+        return JsonNodeModel::fromValue($answer->json())->string('error');
     }
 
     /**
@@ -108,10 +133,13 @@ final readonly class LemmyApiClient
                 => new SocialCredentialsRejectedException(self::PENDING_APPLICATION),
             'not_logged_in' => new SocialCredentialsRejectedException(self::REFUSED_SESSION),
             'downvotes_are_disabled' => new SocialPostRefusedException(self::NO_DOWNVOTES),
+            'no_post_edit_allowed' => new SocialPostRefusedException(self::NOT_YOUR_POST),
+            'no_comment_edit_allowed' => new SocialPostRefusedException(self::NOT_YOUR_COMMENT),
             'locked', 'post_is_locked' => new SocialPostRefusedException(self::LOCKED),
             'banned_from_community', 'person_is_banned_from_community', 'person_is_banned_from_site'
                 => new SocialPostRefusedException(self::BANNED),
-            'couldnt_find_object', 'couldnt_find_post', 'deleted' => new SocialPostNotFoundException(self::NOT_FOUND),
+            'couldnt_find_object', 'couldnt_find_post', 'couldnt_find_comment', 'deleted'
+                => new SocialPostNotFoundException(self::NOT_FOUND),
             'rate_limit_error' => new SocialNetworkThrottledException(self::THROTTLED),
             default => null,
         };

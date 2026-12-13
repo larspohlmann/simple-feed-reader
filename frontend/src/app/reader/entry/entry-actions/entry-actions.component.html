@@ -98,7 +98,7 @@
 @if (labelsShown() && labelMenu() === 'article') {
   <ng-container [ngTemplateOutlet]="labelButton" />
 }
-@if (entry().social?.isOwn) {
+@if (entry().social?.isOwn || entry().isOwnLemmyPost) {
   <button
     type="button"
     class="danger"

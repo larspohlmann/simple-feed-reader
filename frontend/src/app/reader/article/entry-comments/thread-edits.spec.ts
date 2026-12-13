@@ -37,7 +37,7 @@ describe('thread edits', () => {
         html: address,
         depth,
         score: 1,
-        vote: { address, myVote: 0, canReply: true },
+        vote: { address, myVote: 0, canReply: true, isOwn: false },
       });
     const comments = [lemmy('a', 0), lemmy('a1', 1), lemmy('b', 0)];
 

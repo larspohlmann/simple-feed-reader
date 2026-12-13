@@ -720,6 +720,18 @@ describe('EntryActionsComponent', () => {
       ).not.toContain('thumb_up');
     });
 
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])(
+      'shows Delete on a Lemmy post only when it is the reader’s own (%s)',
+      (isOwnLemmyPost, count) => {
+        const fixture = mountLiking(anEntry({ social: null, isOwnLemmyPost }));
+
+        expect(fixture.nativeElement.querySelectorAll('button.danger')).toHaveLength(count);
+      },
+    );
+
     it('leaves the like to the article view’s counts row when told to (#1615)', () => {
       const fixture = TestBed.createComponent(HostComponent);
       fixture.componentInstance.entry = blueskyPost();
