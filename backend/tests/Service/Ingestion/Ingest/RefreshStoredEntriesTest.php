@@ -479,4 +479,18 @@ final class RefreshStoredEntriesTest extends DbTestCase
         self::assertSame(self::BUBBLES_BODY, $entry->getText()->getContentHtml());
         self::assertSame('kept', $entry->getText()->getSummary());
     }
+
+    public function testCatchUpKeepsTheStoredHomeUrl(): void
+    {
+        $feed = $this->bubblesFeed();
+        $entry = $this->storedBubblesEntryWithoutDiscussion($feed);
+        $entry->setDiscussion(Discussion::none()->withHomeUrl('https://home.example/post/1'));
+        $this->entityManager->flush();
+
+        $this->refresher()->refreshStoredEntries($feed, self::bubblesItem());
+        $this->entityManager->flush();
+
+        self::assertSame(self::BUBBLES_LINK, $entry->getDiscussion()->url);
+        self::assertSame('https://home.example/post/1', $entry->getDiscussion()->homeUrl);
+    }
 }

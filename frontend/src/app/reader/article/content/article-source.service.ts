@@ -108,7 +108,7 @@ export class ArticleSource {
   /** The site the entry's URL lives on, named and iconed by the reader's page once it has loaded. */
   readonly articleSite = computed<ArticleSiteDto | null>(() => {
     const body = this.feedBody();
-    const detail = body?.status === 'ok' ? (body.articleSite ?? null) : null;
+    const detail = body?.status === 'ok' ? body.articleSite : null;
     if (detail === null) return null;
     const article = this.article();
     return {

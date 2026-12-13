@@ -30,7 +30,7 @@ export type EntryBodyState =
       chapters: ChapterDto[];
       transcript: TranscriptDto | null;
       summary: SavedSummary | null;
-      articleSite?: ArticleSiteDto | null;
+      articleSite: ArticleSiteDto | null;
     }
   | { status: 'error' };
 

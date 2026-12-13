@@ -40,6 +40,7 @@ describe('ArticleSource chapters', () => {
         chapters,
         transcript: null,
         summary: null,
+        articleSite: null,
       }).chapters(),
     ).toEqual(chapters);
   });
@@ -142,6 +143,7 @@ describe('ArticleSource chapters', () => {
       chapters: [],
       transcript,
       summary: null,
+      articleSite: null,
     });
 
     it('serves the transcript of a loaded body', () => {
@@ -198,6 +200,7 @@ describe('ArticleSource chapters', () => {
       chapters: [],
       transcript: null,
       summary: saved,
+      articleSite: null,
     };
 
     expect(sourceWith(body).savedSummary()).toEqual(saved);

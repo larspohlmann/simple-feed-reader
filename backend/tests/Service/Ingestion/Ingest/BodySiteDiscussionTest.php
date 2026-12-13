@@ -8,6 +8,7 @@ use App\Entity\Discussion;
 use App\Entity\Feed;
 use App\Entity\Headline;
 use App\Enum\CommentsLoad;
+use App\Enum\SourceFormat;
 use App\Service\Ingestion\Ingest\BodySiteDiscussion;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
 use PHPUnit\Framework\TestCase;
@@ -94,6 +95,20 @@ final class BodySiteDiscussionTest extends TestCase
         $result = new BodySiteDiscussion()->apply($entry, $this->bubblesFeed());
 
         self::assertSame(self::LINK, $result->discussion->url);
+    }
+
+    public function testSocialFeedIsUntouched(): void
+    {
+        $feed = new Feed('https://mastodon.social/lists/42');
+        $feed->setSiteUrl('https://mastodon.social/lists/42');
+        $feed->setSourceFormat(SourceFormat::MASTODON_API);
+        $entry = $this->entry(
+            'https://fosstodon.org/@carol/99',
+            '<p>Hi <a href="https://mastodon.social/@alice">@alice</a></p>'
+            . '<p><a href="https://mastodon.social/@bob/1">https://mastodon.social/@bob/1</a></p>',
+        );
+
+        self::assertSame($entry, new BodySiteDiscussion()->apply($entry, $feed));
     }
 
     private function bubblesFeed(): Feed

@@ -7,6 +7,7 @@ namespace App\Service\Ingestion\Ingest;
 use App\Entity\Discussion;
 use App\Entity\Feed;
 use App\Enum\CommentsLoad;
+use App\Enum\SourceFormat;
 use App\Service\Foundation\Url\Support\FeedWebsite;
 use App\Service\Ingestion\Ingest\Support\BodySiteLink;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
@@ -17,7 +18,7 @@ final readonly class BodySiteDiscussion
 {
     public function apply(ParsedEntryModel $entry, Feed $feed): ParsedEntryModel
     {
-        if ($entry->discussion->url !== null) {
+        if ($entry->discussion->url !== null || SourceFormat::isSocial($feed->getSourceFormat())) {
             return $entry;
         }
 

@@ -314,8 +314,6 @@ export interface EntryDto {
   stateLoaded: boolean;
 }
 
-/** The `/api/entries/{id}` detail shape: every list field plus the full body,
- *  which the list endpoints omit to keep pages small (#1100), its chapters (#1808) and transcript (#1809). */
 /** The site an entry's URL lives on, when that is not its feed's own site. */
 export interface ArticleSiteDto {
   name: string;
@@ -323,6 +321,8 @@ export interface ArticleSiteDto {
   iconUrl: string | null;
 }
 
+/** The `/api/entries/{id}` detail shape: every list field plus the full body,
+ *  which the list endpoints omit to keep pages small (#1100), its chapters (#1808) and transcript (#1809). */
 export interface EntryDetailDto extends EntryDto {
   articleSite: ArticleSiteDto | null;
   contentHtml: string | null;

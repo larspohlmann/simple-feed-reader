@@ -86,7 +86,14 @@ class FakeEntryBodyService {
   }
 
   seed(id: number, html: string | null, chapters: ChapterDto[] = []): void {
-    this.stateFor(id).set({ status: 'ok', html, chapters, transcript: null, summary: null });
+    this.stateFor(id).set({
+      status: 'ok',
+      html,
+      chapters,
+      transcript: null,
+      summary: null,
+      articleSite: null,
+    });
   }
 
   seedSite(id: number, articleSite: ArticleSiteDto): void {
@@ -109,7 +116,7 @@ class FakeEntryBodyService {
     html: string,
     text: { chapters: ChapterDto[]; transcript: TranscriptDto },
   ): void {
-    this.stateFor(id).set({ status: 'ok', html, ...text, summary: null });
+    this.stateFor(id).set({ status: 'ok', html, ...text, summary: null, articleSite: null });
   }
 
   retry(id: number): void {
@@ -120,6 +127,7 @@ class FakeEntryBodyService {
       chapters: [],
       transcript: null,
       summary: null,
+      articleSite: null,
     });
   }
 
@@ -146,6 +154,7 @@ class FakeEntryBodyService {
         chapters: [],
         transcript: null,
         summary: null,
+        articleSite: null,
       });
       this.states.set(id, state);
     }

@@ -74,6 +74,13 @@ final class ArticleSitesTest extends TestCase
         self::assertNull($this->articleSites(null)->findSite($entry));
     }
 
+    public function testUnknownFeedSiteHasNone(): void
+    {
+        $entry = $this->entry('https://feeds.feedburner.com/x', 'https://elsewhere.example/a');
+
+        self::assertNull($this->articleSites(null)->findSite($entry));
+    }
+
     public function testEntryWithoutUrlHasNone(): void
     {
         $entry = $this->entry('https://blog.example/feed.xml', null);

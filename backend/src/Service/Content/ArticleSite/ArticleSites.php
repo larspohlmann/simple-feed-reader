@@ -26,7 +26,8 @@ final readonly class ArticleSites
         }
 
         $entryHost = HostKey::tryForUrl($entryUrl);
-        if ($entryHost === null || $entryHost === $this->findFeedHost($entry)) {
+        $feedHost = $this->findFeedHost($entry);
+        if ($entryHost === null || $feedHost === null || $entryHost === $feedHost) {
             return null;
         }
 

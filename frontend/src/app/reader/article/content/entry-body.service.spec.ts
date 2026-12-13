@@ -445,7 +445,6 @@ describe('EntryBodyService', () => {
         entry: { transcript: null, id: 1, contentHtml: '' },
         completed: { id: 1 },
         summary: null,
-        articleSite: null,
       });
 
       expect(mergeCompleted.mock.calls).toEqual([[[{ id: 1 }]]]);
@@ -479,7 +478,6 @@ describe('EntryBodyService', () => {
       ctrl.expectOne(`https://api.test/api/entries/${id}`).flush({
         entry: { contentHtml: `<p>${id}</p>` },
         summary: null,
-        articleSite: null,
       });
     }
     // Touch id 1 so it is no longer the least recently used entry.
