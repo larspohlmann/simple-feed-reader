@@ -12,6 +12,7 @@ use App\Service\Curation\Trending\Model\StoryBuildModel;
 use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Pass\TrendingRun;
 use App\Service\Curation\Trending\StoryMatching;
+use App\Service\Curation\Trending\StorySagas;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
 #[AsTaggedItem(index: 'week')]
@@ -21,6 +22,7 @@ final readonly class WeekStoryBuildPolicy implements StoryBuildPolicyInterface
         private StoryMatching $matching,
         private TrendingStoryHistoryRepository $history,
         private FallbackTitles $fallbackTitles,
+        private StorySagas $sagas,
     ) {
     }
 
@@ -29,7 +31,7 @@ final readonly class WeekStoryBuildPolicy implements StoryBuildPolicyInterface
     {
         return $this->fallbackTitles->titled(
             $run,
-            $this->matching->reshape($groups, $stored),
+            $this->matching->reshape($this->sagas->joinSagas($run, $groups), $stored),
             $stored,
             static fn (StoryAssignmentModel $assignment, StoredStoryModel $story, \Closure $pool): bool
                 => $story->keepsItsFallbackAgainst($assignment->group) && !$pool()->hasLostItsCurrentEntry(),

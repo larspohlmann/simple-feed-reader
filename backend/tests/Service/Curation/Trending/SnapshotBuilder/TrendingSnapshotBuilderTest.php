@@ -558,6 +558,57 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         );
     }
 
+    public function testAWeekBuildMergesTheStoredEventsOfASaga(): void
+    {
+        [, $second] = $this->sagaEvents();
+        $reader = $this->fixtures->reader('saga@example.com');
+        $this->fixtures->follow($reader, $second, '2031-05-14 11:00:00');
+
+        $report = $this->builder()->build($this->ownerId(), TrendingWindow::Week);
+
+        self::assertCount(1, $this->storyIds());
+        self::assertSame(1, $report->match->merged());
+        self::assertSame($this->storyIds(), $this->intColumn('SELECT story_id FROM trending_story_follow'));
+        self::assertSame(6, $this->memberCount());
+    }
+
+    public function testTheDayBuildShowsASagaEventUnderTheSagaStory(): void
+    {
+        $this->sagaEvents();
+        $this->builder()->build($this->ownerId(), TrendingWindow::Week);
+        [$sagaId] = $this->storyIds();
+
+        $this->builder()->build($this->ownerId(), TrendingWindow::Day);
+
+        self::assertSame([$sagaId], $this->storyIds());
+        self::assertSame(
+            [$sagaId],
+            $this->intColumn("SELECT DISTINCT story_id FROM trending_story_placement WHERE time_window = 'day'"),
+        );
+        self::assertCount(
+            3,
+            $this->intColumn("SELECT entry_id FROM trending_story_placement WHERE time_window = 'day'"),
+        );
+    }
+
+    /** @return array{TrendingStory, TrendingStory} the stored stories of two events of one saga, days apart */
+    private function sagaEvents(): array
+    {
+        $entries = $this->fixtures->outlets(FeedLanguage::German, [
+            '2031-05-11 08:00:00' => 'Kalbo Paskel Gimbor Hodrin',
+            '2031-05-11 08:10:00' => 'Kalbo Paskel Gimbor Hodrin',
+            '2031-05-11 08:20:00' => 'Kalbo Paskel Gimbor Hodrin',
+            '2031-05-14 08:00:00' => 'Kalbo Paskel Gimbor Lumpo',
+            '2031-05-14 08:10:00' => 'Kalbo Paskel Gimbor Lumpo',
+            '2031-05-14 08:20:00' => 'Kalbo Paskel Gimbor Lumpo',
+        ]);
+
+        return [
+            $this->fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', ...\array_slice($entries, 0, 3)),
+            $this->fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', ...\array_slice($entries, 3)),
+        ];
+    }
+
     public function testTheDayBuildNeverMerges(): void
     {
         [$entries] = $this->hafenstreikEntries();

@@ -24,6 +24,7 @@ use App\Service\Curation\Trending\StoryLinks;
 use App\Service\Curation\Trending\StoryLinkSource\HeadlineLinks;
 use App\Service\Curation\Trending\StoryLinkSource\SharedUrlLinks;
 use App\Service\Curation\Trending\StoryMatching;
+use App\Service\Curation\Trending\StorySagas;
 use App\Service\Curation\Trending\TrendingGrouping;
 use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Clock\NaiveUtcClock;
@@ -83,6 +84,7 @@ final class TrendingWiring
                 $matching,
                 new TrendingStoryHistoryRepository($entityManager),
                 $fallbackTitles,
+                new StorySagas(),
             ),
         ]);
     }
