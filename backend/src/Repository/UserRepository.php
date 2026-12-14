@@ -182,13 +182,9 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
 
     public function hasActiveTrendingReader(\DateTimeImmutable $now): bool
     {
-        $found = $this->restrictToActiveTrendingReaders($this->createQueryBuilder('u'), $now)
-            ->select('u.id')
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult();
-
-        return null !== $found;
+        return ExistenceQuery::hasAnyRow(
+            $this->restrictToActiveTrendingReaders($this->createQueryBuilder('u'), $now)->select('u.id'),
+        );
     }
 
     /**
@@ -207,11 +203,10 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
             )
             ->andWhere('story.titlesEnabled = true OR (story.user IS NULL AND :titlesDefault = true)')
             ->setParameter('titlesDefault', StorySettings::DEFAULT_TITLES_ENABLED, Types::BOOLEAN)
-            ->select('u.id')
-            ->setMaxResults(1);
+            ->select('u.id');
         ReadyAiConnectionDql::restrictToReadyToWriteText($qb, 'writer');
 
-        return [] !== $qb->getQuery()->getArrayResult();
+        return ExistenceQuery::hasAnyRow($qb);
     }
 
     private function restrictToActiveTrendingReaders(QueryBuilder $qb, \DateTimeImmutable $now): QueryBuilder

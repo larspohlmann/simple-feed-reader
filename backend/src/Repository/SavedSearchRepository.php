@@ -119,11 +119,7 @@ final class SavedSearchRepository extends ServiceEntityRepository implements Dig
 
     public function hasSavedSearch(): bool
     {
-        return [] !== $this->createQueryBuilder('s')
-            ->select('s.id')
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getSingleColumnResult();
+        return ExistenceQuery::hasAnyRow($this->createQueryBuilder('s')->select('s.id'));
     }
 
     /**

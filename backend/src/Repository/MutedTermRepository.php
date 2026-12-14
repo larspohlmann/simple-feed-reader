@@ -135,10 +135,6 @@ final class MutedTermRepository extends ServiceEntityRepository
 
     public function hasMutedTerm(): bool
     {
-        return [] !== $this->createQueryBuilder('term')
-            ->select('term.id')
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getSingleColumnResult();
+        return ExistenceQuery::hasAnyRow($this->createQueryBuilder('term')->select('term.id'));
     }
 }

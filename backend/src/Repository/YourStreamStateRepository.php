@@ -104,12 +104,11 @@ final class YourStreamStateRepository extends ServiceEntityRepository
     {
         $qb = $this->getEntityManager()->createQueryBuilder()
             ->select('owner.id')
-            ->from(User::class, 'owner')
-            ->setMaxResults(1);
+            ->from(User::class, 'owner');
         ActiveAccountDql::restrict($qb, 'owner', $now);
         YourStreamSettingsDql::restrictToEnabled($qb, 'owner');
 
-        return null !== $qb->getQuery()->getOneOrNullResult();
+        return ExistenceQuery::hasAnyRow($qb);
     }
 
     /** @param list<int> $userIds */

@@ -45,7 +45,7 @@ final class RecommendationSettingsRepository extends ServiceEntityRepository
         $qb = $this->scheduledRuns($now)->join('owner.activeAiProviderSettings', 'connection');
         ReadyAiConnectionDql::restrictToReady($qb, 'connection');
 
-        return self::hasAnyRow($qb);
+        return ExistenceQuery::hasAnyRow($qb->select('s.id'));
     }
 
     /**
@@ -75,7 +75,7 @@ final class RecommendationSettingsRepository extends ServiceEntityRepository
         );
         ReadyAiConnectionDql::restrictToReadyToWriteText($qb, 'connection');
 
-        return self::hasAnyRow($qb);
+        return ExistenceQuery::hasAnyRow($qb->select('s.id'));
     }
 
     private function scheduledRuns(\DateTimeImmutable $now): QueryBuilder
@@ -94,10 +94,5 @@ final class RecommendationSettingsRepository extends ServiceEntityRepository
         ActiveAccountDql::restrict($qb, 'owner', $now);
 
         return $qb;
-    }
-
-    private static function hasAnyRow(QueryBuilder $qb): bool
-    {
-        return [] !== $qb->select('s.id')->setMaxResults(1)->getQuery()->getArrayResult();
     }
 }

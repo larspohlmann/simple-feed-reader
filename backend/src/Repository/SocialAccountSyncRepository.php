@@ -44,7 +44,7 @@ final class SocialAccountSyncRepository extends ServiceEntityRepository
 
     public function hasAccountOfActiveOwner(\DateTimeImmutable $now): bool
     {
-        return $this->accountsOfActiveOwners($now)->setMaxResults(1)->getQuery()->getSingleColumnResult() !== [];
+        return ExistenceQuery::hasAnyRow($this->accountsOfActiveOwners($now));
     }
 
     private function dueForSync(\DateTimeImmutable $now): QueryBuilder

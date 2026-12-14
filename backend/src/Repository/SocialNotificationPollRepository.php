@@ -46,7 +46,7 @@ final class SocialNotificationPollRepository extends ServiceEntityRepository
 
     public function hasConnectedAccountOfActiveOwner(\DateTimeImmutable $now): bool
     {
-        return $this->connectedAccounts($now)->setMaxResults(1)->getQuery()->getSingleColumnResult() !== [];
+        return ExistenceQuery::hasAnyRow($this->connectedAccounts($now));
     }
 
     private function dueAccounts(\DateTimeImmutable $now): QueryBuilder
