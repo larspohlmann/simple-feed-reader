@@ -36,21 +36,19 @@ final readonly class PostEmbedRenderer
             self::RECORD => $this->quote($embed->node('record')) ?? $this->fallback($postUrl),
             self::RECORD_WITH_MEDIA => (
                 $this->quote($embed->node('record')->node('record')) ?? $this->fallback($postUrl)
-            )->followedBy($this->media($embed->node('media'), $postUrl)),
-            default => $this->media($embed, $postUrl),
+            )->followedBy($this->media($embed->node('media')) ?? $this->fallback($postUrl)),
+            default => $this->media($embed) ?? $this->fallback($postUrl),
         };
     }
 
-    private function media(JsonNodeModel $embed, string $postUrl): RenderedEmbedModel
+    private function media(JsonNodeModel $embed): ?RenderedEmbedModel
     {
-        $rendered = match ($embed->type()) {
+        return match ($embed->type()) {
             self::IMAGES => $this->images($embed),
             self::VIDEO => $this->video($embed),
             self::EXTERNAL => $this->external($embed->node('external')),
             default => null,
         };
-
-        return $rendered ?? $this->fallback($postUrl);
     }
 
     private function images(JsonNodeModel $embed): ?RenderedEmbedModel
