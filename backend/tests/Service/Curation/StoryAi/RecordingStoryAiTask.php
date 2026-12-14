@@ -11,6 +11,7 @@ use App\Service\Curation\Ai\Exception\ProviderRateLimitedException;
 use App\Service\Curation\StoryAi\Model\StoryAiOutcomeModel;
 use App\Service\Curation\StoryAi\Pass\StoryAiPass;
 use App\Service\Curation\StoryAi\StoryAiTask\StoryAiTaskInterface;
+use Symfony\Component\Clock\MockClock;
 
 /** A story AI task that records which stories the sweep ran, and is rate limited on the stories it is told. */
 final class RecordingStoryAiTask implements StoryAiTaskInterface
@@ -32,6 +33,7 @@ final class RecordingStoryAiTask implements StoryAiTaskInterface
         private readonly ?AiProviderSettings $connection,
         private readonly array $dueStoryIdsByUser,
         private readonly array $rateLimitedStoryByUser = [],
+        private readonly ?MockClock $advancing = null,
     ) {
     }
 
@@ -59,6 +61,7 @@ final class RecordingStoryAiTask implements StoryAiTaskInterface
     {
         $userId = $pass->user->requireId();
         $this->runs[] = [$userId, $storyId];
+        $this->advancing?->sleep(60);
         if (($this->rateLimitedStoryByUser[$userId] ?? null) === $storyId) {
             throw new ProviderRateLimitedException(20);
         }

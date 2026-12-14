@@ -41,7 +41,7 @@ final readonly class StoryAiSweep
         $report = StoryAiReportModel::none();
         foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
             if ($deadline !== null && $this->clock->now() >= $deadline) {
-                break;
+                return $this->stoppedAtDeadline($report, $reader);
             }
             $report = $report->plus($this->runFor($reader, $deadline));
         }
@@ -58,10 +58,10 @@ final readonly class StoryAiSweep
                 continue;
             }
             $pass = new StoryAiPass($reader, $connection, $task->task(), $deadline);
-            if ($pass->isPastDeadline($this->clock->now())) {
-                return $report;
-            }
-            foreach ($this->dueStoriesBeforeTheDeadline($task, $pass) as $storyId) {
+            foreach ($task->dueStoryIds($reader, $this->clock->now()) as $storyId) {
+                if ($pass->isPastDeadline($this->clock->now())) {
+                    return $report->withStoppedForTime();
+                }
                 try {
                     $report = $report->counting($task->run($pass, $storyId));
                 } catch (ProviderRateLimitedException) {
@@ -73,14 +73,19 @@ final readonly class StoryAiSweep
         return $report;
     }
 
-    /** @return \Generator<int, int> */
-    private function dueStoriesBeforeTheDeadline(StoryAiTaskInterface $task, StoryAiPass $pass): \Generator
+    private function stoppedAtDeadline(StoryAiReportModel $report, User $reader): StoryAiReportModel
     {
-        foreach ($task->dueStoryIds($pass->user, $this->clock->now()) as $storyId) {
-            if ($pass->isPastDeadline($this->clock->now())) {
-                return;
+        return $this->hasDueStory($reader) ? $report->withStoppedForTime() : $report;
+    }
+
+    private function hasDueStory(User $reader): bool
+    {
+        foreach ($this->tasks as $task) {
+            if ($task->findConnection($reader) !== null && $task->dueStoryIds($reader, $this->clock->now()) !== []) {
+                return true;
             }
-            yield $storyId;
         }
+
+        return false;
     }
 }

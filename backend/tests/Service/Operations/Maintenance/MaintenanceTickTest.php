@@ -252,7 +252,7 @@ final class MaintenanceTickTest extends DbTestCase
 
     public function testLeavesTheLinkPostsQueuedWhenTheRefreshSpentTheWindow(): void
     {
-        $this->assertLinkCardSweepOfATickWhoseRefreshTakes(18, LinkCardSweepReportModel::none(), 0);
+        $this->assertLinkCardSweepOfATickWhoseRefreshTakes(18, LinkCardSweepReportModel::outOfTime(), 0);
     }
 
     public function testAsksForProfilePicturesInTheSpareWindowOfATickWhoseRefreshTakesNoTime(): void
