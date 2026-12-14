@@ -99,8 +99,9 @@ failure (time, message truncated to a safe length).
   - **Late**: no run that kept up within the late limit, max(2 × expected, expected + 300 s), or none ever (a serial
     worker runs short tasks behind long ones). The row says how many misses happened since the last work and the last
     miss reason.
-  - **Piling up**: a backlog's oldest waiting item is older than the same late limit; failed messages (kept 30 days)
-    and active recommendation/profile runs (in progress, not waiting) still show their backlog but never pile up.
+  - **Piling up**: a backlog's oldest waiting item is older than the same late limit; failed messages (kept 30 days),
+    active recommendation/profile runs (in progress, not waiting) and AppView/self-thread enrichments (waiting for their
+    post by design) still show their backlog but never pile up.
   - **On time** otherwise.
 
 ### Endpoint and page

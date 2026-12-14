@@ -21,7 +21,11 @@ enum QueueName: string
     public function isOldestAWait(): bool
     {
         return match ($this) {
-            self::FailedMessages, self::RecommendationRuns, self::ProfileRuns => false,
+            self::FailedMessages,
+            self::RecommendationRuns,
+            self::ProfileRuns,
+            self::ShareEnrichmentAppView,
+            self::ShareEnrichmentSelfThread => false,
             default => true,
         };
     }

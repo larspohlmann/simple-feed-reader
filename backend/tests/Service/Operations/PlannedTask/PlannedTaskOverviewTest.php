@@ -129,6 +129,36 @@ final class PlannedTaskOverviewTest extends TestCase
         self::assertCount(2, $model->backlogs);
     }
 
+    public function testOldEnrichmentsWaitingForTheirPostAreNotPilingUp(): void
+    {
+        $this->runs[PlannedTask::LinkCards->value] = $this->keptUp(PlannedTask::LinkCards, '-10 seconds');
+        $this->depths = [
+            new QueueDepthModel(QueueName::ShareEnrichmentAppView, QueueBacklogModel::counted(6, $this->at('-1 day'))),
+            new QueueDepthModel(
+                QueueName::ShareEnrichmentSelfThread,
+                QueueBacklogModel::counted(2, $this->at('-1 day')),
+            ),
+        ];
+
+        $model = $this->modelOf(PlannedTask::LinkCards);
+
+        self::assertSame(PlannedTaskStatus::OnTime, $model->status);
+        self::assertSame(6, $model->backlogs[0]->backlog->waiting);
+    }
+
+    public function testAnOldLinkCardIsPilingUp(): void
+    {
+        $this->runs[PlannedTask::LinkCards->value] = $this->keptUp(PlannedTask::LinkCards, '-10 seconds');
+        $this->depths = [
+            new QueueDepthModel(
+                QueueName::ShareEnrichmentLinkCards,
+                QueueBacklogModel::counted(1, $this->at('-1 day')),
+            ),
+        ];
+
+        self::assertSame(PlannedTaskStatus::PilingUp, $this->statusOf(PlannedTask::LinkCards));
+    }
+
     public function testAYoungBacklogIsOnTime(): void
     {
         $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
