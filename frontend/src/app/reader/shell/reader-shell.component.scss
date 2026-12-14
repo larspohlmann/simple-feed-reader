@@ -134,7 +134,7 @@ app-reader-header.hidden {
   /* Wide: beneath the app bar (10) — brand and account stay visible, and the
      article panel reserves the bar's height like the split pane does. */
   z-index: 5;
-  animation: article-enter var(--spring-duration) var(--spring);
+  animation: article-enter var(--spring-panel-duration) var(--spring-panel);
 }
 
 /* Below the wide breakpoint (LayoutService's WIDE_QUERY) the article is the
@@ -207,7 +207,7 @@ app-reader-header.hidden {
 }
 
 .main.split > .story-overlay > app-story-layer {
-  animation: article-enter var(--spring-duration) var(--spring);
+  animation: article-enter var(--spring-panel-duration) var(--spring-panel);
 }
 
 /* The column's own leave animation does nothing but last as long as the slide, which the leave waits on. */
@@ -282,7 +282,7 @@ app-reader-header.hidden {
   position: absolute;
   inset: 0;
   z-index: 1;
-  animation: article-enter var(--spring-duration) var(--spring);
+  animation: article-enter var(--spring-panel-duration) var(--spring-panel);
 }
 
 @media (prefers-reduced-motion: reduce) {
