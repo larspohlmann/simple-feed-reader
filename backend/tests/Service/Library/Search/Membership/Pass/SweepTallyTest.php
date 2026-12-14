@@ -35,4 +35,16 @@ final class SweepTallyTest extends TestCase
         self::assertFalse($report->caughtUp);
         self::assertSame(500, $report->entriesScanned);
     }
+
+    public function testStoppedShortReportsTheDeadlineOnlyOnceItWasReached(): void
+    {
+        $tally = new SweepTally(new \DateTimeImmutable('2026-11-27 10:00:00'));
+
+        self::assertFalse($tally->stoppedShort()->stoppedForTime);
+
+        $tally->recordDeadlineReached();
+
+        self::assertTrue($tally->stoppedShort()->stoppedForTime);
+        self::assertFalse($tally->caughtUp()->stoppedForTime);
+    }
 }

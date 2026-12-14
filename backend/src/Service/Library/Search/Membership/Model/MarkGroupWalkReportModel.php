@@ -11,6 +11,7 @@ final readonly class MarkGroupWalkReportModel
         public int $entriesScanned,
         public int $matchesInserted,
         public bool $caughtUp,
+        public bool $stoppedForTime,
     ) {
     }
 }

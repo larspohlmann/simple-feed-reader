@@ -35,9 +35,12 @@ final readonly class ImageVerificationSweep
         $kept = 0;
         $dropped = 0;
         $retried = 0;
+        $skippedForTime = 0;
 
-        foreach ($entries as $entry) {
+        foreach ($entries as $position => $entry) {
             if ($this->clock->now() >= $deadline) {
+                $skippedForTime = \count($entries) - $position;
+
                 break;
             }
             match ($this->imageVerifier->verify($entry)) {
@@ -50,6 +53,6 @@ final readonly class ImageVerificationSweep
         }
         array_walk($entries, $this->entityManager->detach(...));
 
-        return new ImageVerificationReportModel($measured, $kept, $dropped, $retried);
+        return new ImageVerificationReportModel($measured, $kept, $dropped, $retried, $skippedForTime);
     }
 }

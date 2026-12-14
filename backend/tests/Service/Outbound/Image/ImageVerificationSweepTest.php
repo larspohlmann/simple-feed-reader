@@ -10,6 +10,7 @@ use App\Entity\ImageRendition;
 use App\Repository\PendingImageVerificationRepository;
 use App\Repository\ProbedLadderRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Outbound\Image\Exception\GuardedImageRejectedException;
 use App\Service\Outbound\Image\Exception\GuardedImageUnavailableException;
 use App\Service\Outbound\Image\ImageVerificationSweep;
@@ -184,6 +185,28 @@ final class ImageVerificationSweepTest extends DbTestCase
         self::assertSame(0, $report->measured);
     }
 
+    public function testADeadlineAlreadyPassedWithPendingImagesIsOutOfTime(): void
+    {
+        $feed = new Feed('https://example.test/feed.xml');
+        $this->entityManager->persist($feed);
+        $this->pendingEntry($feed, 'good', 'https://i/good.png');
+        $this->pendingEntry($feed, 'other', 'https://i/other.png');
+        $this->entityManager->flush();
+
+        $report = $this->sweep(new StubGuardedImageDownloader())->verifyDue(ImageVerificationBudgetModel::seconds(0));
+
+        self::assertSame(2, $report->skippedForTime);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
+    }
+
+    public function testAnEmptyQueueIsNothingDue(): void
+    {
+        $report = $this->sweep(new StubGuardedImageDownloader())->verifyDue(self::anHour());
+
+        self::assertSame(0, $report->skippedForTime);
+        self::assertSame(RunVerdict::NothingDue, $report->runVerdict());
+    }
+
     public function testStopsAtTheDeadlineWhenDownloadsTakeTime(): void
     {
         $feed = new Feed('https://example.test/feed.xml');
@@ -200,6 +223,8 @@ final class ImageVerificationSweepTest extends DbTestCase
         $report = $this->sweep($downloader, clock: $clock)->verifyDue(ImageVerificationBudgetModel::seconds(15));
 
         self::assertSame(2, $report->measured);
+        self::assertSame(1, $report->skippedForTime);
+        self::assertSame(RunVerdict::Worked, $report->runVerdict());
     }
 
     public function testAPassLeavesNoEntryManaged(): void

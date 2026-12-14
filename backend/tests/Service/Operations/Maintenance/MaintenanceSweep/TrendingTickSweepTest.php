@@ -7,6 +7,7 @@ namespace App\Tests\Service\Operations\Maintenance\MaintenanceSweep;
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\Maintenance\MaintenanceSweep\TrendingTickSweep;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TrendingFixtures;
@@ -33,7 +34,8 @@ final class TrendingTickSweepTest extends DbTestCase
 
         $report = $this->sweep($clock)->run($clock->now());
 
-        self::assertEquals(TrendingRebuildReportModel::none(), $report);
+        self::assertEquals(new TrendingRebuildReportModel([], [], 2), $report);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
     }
 
     private function sweep(MockClock $clock): TrendingTickSweep

@@ -9,13 +9,38 @@ use App\Service\Curation\Trending\Model\StoryMatchModel;
 use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Curation\Trending\Model\TrendingTickReportModel;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use PHPUnit\Framework\TestCase;
 
 final class TrendingRebuildReportModelTest extends TestCase
 {
     public function testTheLogContextListsTheTicks(): void
     {
-        $build = new TrendingBuildReportModel(
+        $build = self::aBuild();
+        $tick = self::aTick();
+
+        $context = (new TrendingRebuildReportModel([$build], [$tick]))->toLogContext();
+
+        self::assertSame([$build->toLogContext()], $context['builds']);
+        self::assertSame([$tick->toLogContext()], $context['ticks']);
+    }
+
+    public function testAReportWithoutTicksLogsAnEmptyTickList(): void
+    {
+        self::assertSame(['builds' => [], 'ticks' => []], TrendingRebuildReportModel::none()->toLogContext());
+    }
+
+    public function testTheRunVerdict(): void
+    {
+        self::assertSame(RunVerdict::NothingDue, TrendingRebuildReportModel::none()->runVerdict());
+        self::assertSame(RunVerdict::OutOfTime, new TrendingRebuildReportModel([], [], 2)->runVerdict());
+        self::assertSame(RunVerdict::Worked, new TrendingRebuildReportModel([self::aBuild()], [], 2)->runVerdict());
+        self::assertSame(RunVerdict::Worked, new TrendingRebuildReportModel([], [self::aTick()], 1)->runVerdict());
+    }
+
+    private static function aBuild(): TrendingBuildReportModel
+    {
+        return new TrendingBuildReportModel(
             42,
             TrendingWindow::Week,
             self::utc('2031-05-14 12:00:00'),
@@ -27,7 +52,11 @@ final class TrendingRebuildReportModelTest extends TestCase
             new StoryMatchModel([], [], 0),
             0,
         );
-        $tick = new TrendingTickReportModel(
+    }
+
+    private static function aTick(): TrendingTickReportModel
+    {
+        return new TrendingTickReportModel(
             43,
             self::utc('2031-05-14 12:05:00'),
             3,
@@ -35,16 +64,6 @@ final class TrendingRebuildReportModelTest extends TestCase
             800,
             16_000_000,
         );
-
-        $context = (new TrendingRebuildReportModel([$build], [$tick]))->toLogContext();
-
-        self::assertSame([$build->toLogContext()], $context['builds']);
-        self::assertSame([$tick->toLogContext()], $context['ticks']);
-    }
-
-    public function testAReportWithoutTicksLogsAnEmptyTickList(): void
-    {
-        self::assertSame(['builds' => [], 'ticks' => []], TrendingRebuildReportModel::none()->toLogContext());
     }
 
     private static function utc(string $time): \DateTimeImmutable

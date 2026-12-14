@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Maintenance\MaintenanceSweep;
 
 use App\Repository\PlannerStatisticsRepository;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\Maintenance\MaintenanceSweep\PlannerStatisticsTickSweep;
 use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefresh;
 use App\Tests\DbTestCase;
@@ -70,7 +71,7 @@ final class PlannerStatisticsTickSweepTest extends DbTestCase
     {
         yield 'less than the budget leaves the day open' => [
             4,
-            [PlannerStatisticsRefresh::Skipped, PlannerStatisticsRefresh::Refreshed],
+            [PlannerStatisticsRefresh::SkippedForTime, PlannerStatisticsRefresh::Refreshed],
         ];
         yield 'exactly the budget refreshes' => [
             5,
@@ -89,6 +90,32 @@ final class PlannerStatisticsTickSweepTest extends DbTestCase
         $fullTick = $sweep->run($this->tickDeadline());
 
         self::assertSame($thisTickThenAFullOne, [$thisTick, $fullTick]);
+    }
+
+    public function testNoTimeToAnalyzeIsSkippedForTime(): void
+    {
+        $this->skipUnlessSqlite();
+        $sweep = $this->sweep($this->entityManager->getConnection());
+
+        $report = $sweep->run($this->clock->now());
+
+        self::assertSame(PlannerStatisticsRefresh::SkippedForTime, $report);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
+    }
+
+    /** @return iterable<string, array{PlannerStatisticsRefresh, RunVerdict}> */
+    public static function verdicts(): iterable
+    {
+        yield 'refreshed' => [PlannerStatisticsRefresh::Refreshed, RunVerdict::Worked];
+        yield 'skipped' => [PlannerStatisticsRefresh::Skipped, RunVerdict::NothingDue];
+        yield 'skipped for time' => [PlannerStatisticsRefresh::SkippedForTime, RunVerdict::OutOfTime];
+        yield 'failed' => [PlannerStatisticsRefresh::Failed, RunVerdict::Failed];
+    }
+
+    #[DataProvider('verdicts')]
+    public function testEachRefreshHasItsRunVerdict(PlannerStatisticsRefresh $refresh, RunVerdict $expected): void
+    {
+        self::assertSame($expected, $refresh->runVerdict());
     }
 
     public function testALockedDatabaseIsLoggedReportedAndRetriedTheNextDay(): void

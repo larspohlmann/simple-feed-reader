@@ -36,8 +36,11 @@ final readonly class PlannerStatisticsTickSweep implements MaintenanceSweepInter
             return PlannerStatisticsRefresh::Skipped;
         }
         $refreshedToday = $this->refreshedCache->getItem(self::REFRESHED_KEY);
-        if ($refreshedToday->isHit() || !$this->fitsBefore($deadline)) {
+        if ($refreshedToday->isHit()) {
             return PlannerStatisticsRefresh::Skipped;
+        }
+        if (!$this->fitsBefore($deadline)) {
+            return PlannerStatisticsRefresh::SkippedForTime;
         }
 
         $this->refreshedCache->save($refreshedToday->set(true)->expiresAfter(self::ONE_DAY_SECONDS));

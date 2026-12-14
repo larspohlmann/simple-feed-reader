@@ -29,6 +29,7 @@ use App\Service\Curation\YourStream\YourStreamMembershipWriter\YourStreamMembers
 use App\Service\Curation\YourStream\YourStreamScorer;
 use App\Service\Curation\YourStream\YourStreamSweep;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Foundation\Stemming\Support\WordStems;
 use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
@@ -287,6 +288,8 @@ final class YourStreamSweepTest extends DbTestCase
         $first = $this->sweep($clock)->sweep(SweepBudgetModel::seconds(10));
 
         self::assertFalse($first->caughtUp);
+        self::assertTrue($first->stoppedForTime);
+        self::assertSame(RunVerdict::Worked, $first->runVerdict());
         self::assertSame(MarkGroupWalker::CHUNK, $first->entriesScanned);
         self::assertSame($ids[MarkGroupWalker::CHUNK - 1], $this->readMark($user));
         $this->entityManager->clear();
@@ -296,6 +299,19 @@ final class YourStreamSweepTest extends DbTestCase
         self::assertTrue($second->caughtUp);
         self::assertSame(1, $second->entriesScanned);
         self::assertSame(array_last($ids), $this->readMark($user));
+    }
+
+    public function testTheWalkerStoppedByTheDeadlineBeforeAnyChunkIsOutOfTime(): void
+    {
+        $this->subscriber('late@example.com');
+        $this->entries(2);
+        $clock = new TickingClock(new \DateTimeImmutable(self::NOW), 6);
+
+        $report = $this->sweep($clock)->sweep(SweepBudgetModel::seconds(6));
+
+        self::assertTrue($report->stoppedForTime);
+        self::assertSame(0, $report->entriesScanned);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
     }
 
     public function testAMarkFarBehindStartsAtTheWindowFloorAndCatchesUpInOneBudgetedRun(): void
@@ -353,6 +369,8 @@ final class YourStreamSweepTest extends DbTestCase
         $report = $this->sweep(writer: $failingAfterInsert, logger: $logger)->sweep(SweepBudgetModel::seconds(10));
 
         self::assertFalse($report->caughtUp);
+        self::assertFalse($report->stoppedForTime);
+        self::assertSame(RunVerdict::Failed, $report->runVerdict());
         self::assertSame(0, $report->matchesInserted);
         self::assertSame(0, $report->entriesScanned);
         self::assertSame($entry->requireId() - 1, $this->readMark($user));

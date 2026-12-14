@@ -57,21 +57,29 @@ final readonly class TrendingRebuild
     /** @param \Closure(int $expectedMilliseconds): bool $mayStart asked just before each due tick or build */
     private function rebuildDueWhere(\Closure $mayStart): TrendingRebuildReportModel
     {
+        $skippedForTime = 0;
+        $countingMayStart = static function (int $expectedMilliseconds) use ($mayStart, &$skippedForTime): bool {
+            $may = $mayStart($expectedMilliseconds);
+            $skippedForTime += $may ? 0 : 1;
+
+            return $may;
+        };
         $now = $this->clock->now();
         [$dueBuilds, $dueTicks] = $this->collectDueWork($now);
         $isOverdue = static fn (DueTrendingBuildModel $due): bool => $due->isOverdueAt($now);
-        $overdueBuilds = $this->runBuilds(array_filter($dueBuilds, $isOverdue), $mayStart);
+        $overdueBuilds = $this->runBuilds(array_filter($dueBuilds, $isOverdue), $countingMayStart);
         $ticks = [];
         foreach ($dueTicks as $due) {
-            if ($mayStart($due->lastBuilds->expectedTickMilliseconds())) {
+            if ($countingMayStart($due->lastBuilds->expectedTickMilliseconds())) {
                 $ticks[] = $this->runUnlessBusy('tick', $due, fn () => $this->dayTick->tick($due->userId));
             }
         }
         $otherBuilds = array_filter($dueBuilds, static fn (DueTrendingBuildModel $due): bool => !$isOverdue($due));
 
         return new TrendingRebuildReportModel(
-            [...$overdueBuilds, ...$this->runBuilds($otherBuilds, $mayStart)],
+            [...$overdueBuilds, ...$this->runBuilds($otherBuilds, $countingMayStart)],
             array_values(array_filter($ticks)),
+            $skippedForTime,
         );
     }
 

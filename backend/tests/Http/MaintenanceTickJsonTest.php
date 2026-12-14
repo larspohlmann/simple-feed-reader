@@ -41,15 +41,15 @@ final class MaintenanceTickJsonTest extends KernelTestCase
             MaintenanceSweepsModel::ran([
                 'recommendations' => new ForYouSweepReportModel(1, 2, 3),
                 'digests' => new DigestSweepReportModel(4, 5, 6),
-                'imageVerification' => new ImageVerificationReportModel(7, 8, 9, 10),
+                'imageVerification' => new ImageVerificationReportModel(7, 8, 9, 10, 0),
                 'linkCards' => new LinkCardSweepReportModel(16, 17),
                 'linkResolutions' => new LinkResolutionReportModel(31, 32, 33, 34, 35, 1.5),
                 'transcripts' => new TranscriptSweepReportModel(26, 27),
                 'profileImages' => new ProfileImageSweepReportModel(18, 19),
                 'hiddenProfiles' => new HiddenProfileSwitchReportModel(24, 25),
-                'savedSearchMemberships' => new SavedSearchMembershipSweepReportModel(11, 12, 13, true),
+                'savedSearchMemberships' => new SavedSearchMembershipSweepReportModel(11, 12, 13, true, false),
                 'mutedTerms' => new MutedTermBackfillReportModel(2, 3, 4, true),
-                'yourStream' => new YourStreamSweepReportModel(5, 6, 7, true),
+                'yourStream' => new YourStreamSweepReportModel(5, 6, 7, true, false),
                 'privateFeedSync' => new PrivateFeedSyncReportModel(20, 21, 22, 23),
                 'notificationPoll' => new NotificationPollReportModel(40, 41, 42, 43),
                 'trending' => new TrendingRebuildReportModel([
