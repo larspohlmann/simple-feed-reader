@@ -37,12 +37,12 @@ final readonly class PlannedTaskOverview
         $newestDriver = $this->findNewestDriver($runs);
         $models = [];
         foreach (PlannedTask::cases() as $task) {
-            if ($this->isHidden($task, $runs, $now)) {
+            $backlogs = $this->pickBacklogs($task, $depths);
+            if ($this->isHidden($task, $runs, $now, $backlogs)) {
                 continue;
             }
             $run = $runs[$task->value] ?? null;
-            $expected = $this->expectSeconds($task, $run?->getDriver() ?? $newestDriver);
-            $backlogs = $this->pickBacklogs($task, $depths);
+            $expected = $this->resolveExpectedSeconds($task, $run?->getDriver() ?? $newestDriver);
             $models[] = new PlannedTaskStatusModel(
                 $task,
                 $run,
@@ -55,7 +55,7 @@ final readonly class PlannedTaskOverview
         return $models;
     }
 
-    private function expectSeconds(PlannedTask $task, ?PlannedTaskDriver $driver): int
+    private function resolveExpectedSeconds(PlannedTask $task, ?PlannedTaskDriver $driver): int
     {
         if ($driver === PlannedTaskDriver::Scheduler) {
             return $task->frequencySeconds();
@@ -134,25 +134,40 @@ final readonly class PlannedTaskOverview
         return false;
     }
 
-    /** @param array<string, PlannedTaskRun> $runs */
-    private function isHidden(PlannedTask $task, array $runs, \DateTimeImmutable $now): bool
+    /**
+     * @param array<string, PlannedTaskRun> $runs
+     * @param list<QueueDepthModel> $backlogs
+     */
+    private function isHidden(PlannedTask $task, array $runs, \DateTimeImmutable $now, array $backlogs): bool
     {
-        $only = match (true) {
+        $soleDriver = match (true) {
             $task->isSchedulerOnly() => PlannedTaskDriver::Scheduler,
             $task->isTickOnly() => PlannedTaskDriver::Tick,
             default => null,
         };
-        if ($only === null) {
+        if ($soleDriver === null || $this->hasWaitingWork($backlogs)) {
             return false;
         }
         $since = $now->modify(self::DRIVER_SILENCE);
         foreach ($runs as $run) {
-            if ($run->getDriver() === $only && ($this->findLastAttemptAt($run) ?? $since) > $since) {
+            if ($run->getDriver() === $soleDriver && ($this->findLastAttemptAt($run) ?? $since) > $since) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /** @param list<QueueDepthModel> $backlogs */
+    private function hasWaitingWork(array $backlogs): bool
+    {
+        foreach ($backlogs as $depth) {
+            if ($depth->backlog->waiting > 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param array<string, PlannedTaskRun> $runs */

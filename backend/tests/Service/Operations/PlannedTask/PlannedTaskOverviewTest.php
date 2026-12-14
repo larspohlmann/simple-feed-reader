@@ -198,6 +198,128 @@ final class PlannedTaskOverviewTest extends TestCase
         );
     }
 
+    public function testAFailureAtTheMomentOfTheLastStartIsFailing(): void
+    {
+        $run = $this->keptUp(PlannedTask::Refresh, '-200 seconds');
+        $this->stamp($run, 'startedAt', '-10 seconds');
+        $this->stamp($run, 'failedAt', '-10 seconds');
+        $this->runs[PlannedTask::Refresh->value] = $run;
+
+        self::assertSame(PlannedTaskStatus::Failing, $this->statusOf(PlannedTask::Refresh));
+    }
+
+    public function testAFailureWithoutAStartIsFailing(): void
+    {
+        $run = new PlannedTaskRun(PlannedTask::Refresh, PlannedTaskDriver::Scheduler);
+        $this->stamp($run, 'failedAt', '-10 seconds');
+        $this->runs[PlannedTask::Refresh->value] = $run;
+
+        self::assertSame(PlannedTaskStatus::Failing, $this->statusOf(PlannedTask::Refresh));
+    }
+
+    public function testAMissAfterAFailureStaysFailing(): void
+    {
+        $run = $this->keptUp(PlannedTask::Refresh, '-200 seconds');
+        $this->stamp($run, 'startedAt', '-310 seconds');
+        $this->stamp($run, 'failedAt', '-300 seconds');
+        $this->stamp($run, 'missedAt', '-100 seconds');
+        $this->runs[PlannedTask::Refresh->value] = $run;
+
+        self::assertSame(PlannedTaskStatus::Failing, $this->statusOf(PlannedTask::Refresh));
+    }
+
+    public function testAKeptUpRunExactlyTwiceTheIntervalAgoIsOnTime(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-600 seconds');
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Refresh));
+    }
+
+    public function testABacklogExactlyTwiceTheIntervalOldIsOnTime(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
+        $this->depths = [
+            new QueueDepthModel(QueueName::DueFeeds, QueueBacklogModel::counted(4, $this->at('-600 seconds'))),
+        ];
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Refresh));
+    }
+
+    public function testAnUnfinishedRunOlderThanTwiceTheIntervalIsLate(): void
+    {
+        $run = $this->keptUp(PlannedTask::Transcripts, '-100 seconds');
+        $this->stamp($run, 'startedAt', '-121 seconds');
+        $this->stamp($run, 'finishedAt', null);
+        $this->runs[PlannedTask::Transcripts->value] = $run;
+
+        self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::Transcripts));
+    }
+
+    public function testAnUnfinishedRunStartedJustNowIsOnTime(): void
+    {
+        $run = $this->keptUp(PlannedTask::Transcripts, '-100 seconds');
+        $this->stamp($run, 'startedAt', '-2 seconds');
+        $this->stamp($run, 'finishedAt', null);
+        $this->runs[PlannedTask::Transcripts->value] = $run;
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Transcripts));
+    }
+
+    public function testAPurgeTaskWaitingWorkIsShownWithoutSchedulerRuns(): void
+    {
+        $this->depths = [new QueueDepthModel(QueueName::FailedMessages, QueueBacklogModel::counted(3, null))];
+
+        self::assertContains(PlannedTask::FailedMessagePurge, $this->listedTasks());
+    }
+
+    public function testAMissedOnlySchedulerRowKeepsThePurgeTaskVisible(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->attemptOnly(PlannedTask::Refresh, 'missedAt');
+
+        self::assertContains(PlannedTask::FailedMessagePurge, $this->listedTasks());
+    }
+
+    public function testAFailedOnlySchedulerRowKeepsThePurgeTaskVisible(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->attemptOnly(PlannedTask::Refresh, 'failedAt');
+
+        self::assertContains(PlannedTask::FailedMessagePurge, $this->listedTasks());
+    }
+
+    public function testAMissedOnlySchedulerRowDrivesANeverRunRowsInterval(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->attemptOnly(PlannedTask::Refresh, 'missedAt');
+
+        self::assertSame(60, $this->modelOf(PlannedTask::Transcripts)->expectedSeconds);
+    }
+
+    public function testAFailedOnlySchedulerRowDrivesANeverRunRowsInterval(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->attemptOnly(PlannedTask::Refresh, 'failedAt');
+
+        self::assertSame(60, $this->modelOf(PlannedTask::Transcripts)->expectedSeconds);
+    }
+
+    public function testAnOlderSchedulerAttemptDoesNotBeatANewerTickAttempt(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-100 seconds');
+        $this->runs[PlannedTask::Digests->value] = $this->keptUp(
+            PlannedTask::Digests,
+            '-10 seconds',
+            PlannedTaskDriver::Tick,
+        );
+
+        self::assertSame(300, $this->modelOf(PlannedTask::Transcripts)->expectedSeconds);
+    }
+
+    private function attemptOnly(PlannedTask $task, string $field): PlannedTaskRun
+    {
+        $run = new PlannedTaskRun($task, PlannedTaskDriver::Scheduler);
+        $this->stamp($run, $field, '-10 seconds');
+
+        return $run;
+    }
+
     /** @return list<PlannedTask> */
     private function listedTasks(): array
     {
@@ -236,9 +358,12 @@ final class PlannedTaskOverviewTest extends TestCase
         return $run;
     }
 
-    private function stamp(PlannedTaskRun $run, string $field, string $ago): void
+    private function stamp(PlannedTaskRun $run, string $field, ?string $ago): void
     {
-        (new \ReflectionProperty(PlannedTaskRun::class, $field))->setValue($run, $this->at($ago));
+        (new \ReflectionProperty(PlannedTaskRun::class, $field))->setValue(
+            $run,
+            $ago === null ? null : $this->at($ago),
+        );
     }
 
     private function at(string $ago): \DateTimeImmutable
