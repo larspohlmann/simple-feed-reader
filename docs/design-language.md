@@ -575,8 +575,8 @@ Motion that brings something to rest runs on one spring, `spring(380, 26)`
 Use them together: `transform var(--spring-duration) var(--spring)`.
 
 A panel sliding in across the screen (the article, story and linked-article overlays) takes the
-firmer `--spring-panel` / `--spring-panel-duration` instead: `spring(700, 40)`, 2.7 % overshoot,
-settled in `0.32s` (#2945). The 6 % of `--spring` carries a full screen width about 23px too far
+firmer `--spring-panel` / `--spring-panel-duration` instead: `spring(1400, 60)`, 1.5 % overshoot,
+settled in `0.24s` (#2945). The 6 % of `--spring` carries a full screen width about 23px too far
 on a phone.
 
 - **Springs:** entrances and settles: panels sliding in (article, story, linked

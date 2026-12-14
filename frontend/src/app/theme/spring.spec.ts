@@ -14,10 +14,10 @@ const SPRING_380_26_IMPULSE =
   '-0.001, -0.034, -0.053, -0.06, -0.06, -0.055, -0.047, -0.038, -0.029, -0.02, -0.013, -0.007, ' +
   '-0.003, 0, 0.002, 0.003, 0.004, 0.004, 0.003, 0)';
 
-const SPRING_700_40 =
-  'linear(0, 0.031, 0.107, 0.209, 0.323, 0.438, 0.548, 0.647, 0.734, 0.807, 0.867, 0.916, ' +
-  '0.953, 0.98, 1, 1.013, 1.021, 1.025, 1.027, 1.026, 1.024, 1.021, 1.018, 1.015, 1.012, 1.01, ' +
-  '1.007, 1.005, 1.004, 1.002, 1.001, 1.001, 1)';
+const SPRING_1400_60 =
+  'linear(0, 0.034, 0.116, 0.225, 0.342, 0.459, 0.567, 0.664, 0.746, 0.815, 0.871, 0.914, ' +
+  '0.947, 0.972, 0.989, 1.001, 1.008, 1.013, 1.014, 1.015, 1.014, 1.013, 1.011, 1.009, ' +
+  '1.008, 1.006, 1.005, 1.003, 1.002, 1.002, 1.001, 1.001, 1)';
 
 const SPRUNG = 'var(--spring-duration) var(--spring)';
 const PANEL_SPRUNG = 'var(--spring-panel-duration) var(--spring-panel)';
@@ -45,8 +45,10 @@ describe('spring easing', () => {
     expect(tokens()).toContain(`--spring-impulse: ${SPRING_380_26_IMPULSE};`);
   });
 
-  it('declares the firmer spring(700, 40) a sliding panel takes as --spring-panel (#2945)', () => {
-    expect(tokens()).toContain(`--spring-panel: ${SPRING_700_40}; --spring-panel-duration: 0.32s;`);
+  it('declares the firmer spring(1400, 60) a sliding panel takes as --spring-panel (#2945)', () => {
+    expect(tokens()).toContain(
+      `--spring-panel: ${SPRING_1400_60}; --spring-panel-duration: 0.24s;`,
+    );
   });
 
   it('falls back to an ease-out where linear() is unsupported', () => {

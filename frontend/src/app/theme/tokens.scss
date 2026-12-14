@@ -280,43 +280,43 @@
     0
   );
 
-  /* spring(700, 40): firmer and quicker, 2.7 % overshoot, for a panel sliding in across the screen (#2945). */
+  /* spring(1400, 60): firmer and quicker, 1.5 % overshoot, for a panel sliding in across the screen (#2945). */
   --spring-panel: linear(
     0,
-    0.031,
-    0.107,
-    0.209,
-    0.323,
-    0.438,
-    0.548,
-    0.647,
-    0.734,
-    0.807,
-    0.867,
-    0.916,
-    0.953,
-    0.98,
-    1,
+    0.034,
+    0.116,
+    0.225,
+    0.342,
+    0.459,
+    0.567,
+    0.664,
+    0.746,
+    0.815,
+    0.871,
+    0.914,
+    0.947,
+    0.972,
+    0.989,
+    1.001,
+    1.008,
     1.013,
-    1.021,
-    1.025,
-    1.027,
-    1.026,
-    1.024,
-    1.021,
-    1.018,
+    1.014,
     1.015,
-    1.012,
-    1.01,
-    1.007,
+    1.014,
+    1.013,
+    1.011,
+    1.009,
+    1.008,
+    1.006,
     1.005,
-    1.004,
+    1.003,
+    1.002,
     1.002,
     1.001,
     1.001,
     1
   );
-  --spring-panel-duration: 0.32s;
+  --spring-panel-duration: 0.24s;
 
   /* The list frame overwrites this once it measures its pane bar; the
      default is what the `calc()`s add before that. Declared here rather than
