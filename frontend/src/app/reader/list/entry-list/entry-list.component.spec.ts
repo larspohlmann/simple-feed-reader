@@ -968,46 +968,24 @@ describe('EntryListComponent', () => {
       expect(element.querySelector('.rows')!.getAttribute('aria-busy')).toBe('true');
     });
 
-    it('never raises the loading overlay, however long the search runs', () => {
-      jest.useFakeTimers();
-      try {
-        const fixture = mount(typing);
-        jest.advanceTimersByTime(5000);
-        fixture.detectChanges();
-        expect(overlay(fixture)).toBeNull();
-      } finally {
-        jest.useRealTimers();
-      }
+    it('never raises the loading overlay while a search runs', () => {
+      expect(overlay(mount(typing))).toBeNull();
     });
 
-    it('still raises the loading overlay for a reload outside a search', () => {
-      jest.useFakeTimers();
-      try {
-        const fixture = mount({ loading: true, items: [entry(1), entry(2)], layout: 'list' });
-        jest.advanceTimersByTime(5000);
-        fixture.detectChanges();
-        expect(overlay(fixture)).not.toBeNull();
-      } finally {
-        jest.useRealTimers();
-      }
+    it('raises the loading overlay for a reload outside a search on the switch itself (#2956)', () => {
+      const fixture = mount({ loading: true, items: [entry(1), entry(2)], layout: 'list' });
+      expect(overlay(fixture)).not.toBeNull();
     });
   });
 
   describe('a per-selection command on the wire (#1718)', () => {
     const search: Selection = { kind: 'search', unread: false, term: 'punk' };
 
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
-
-    /** A busy list past the overlay's arming delay. */
     function busyList(entries: EntryDto[]): ComponentFixture<EntryListComponent> {
-      const fixture = mount({ busy: true, items: entries, layout: 'list', selection: search });
-      jest.advanceTimersByTime(5000);
-      fixture.detectChanges();
-      return fixture;
+      return mount({ busy: true, items: entries, layout: 'list', selection: search });
     }
 
-    it('raises the wait overlay past the delay, the search selection included', () => {
+    it('raises the wait overlay, the search selection included', () => {
       expect(overlay(busyList([entry(1)]))).not.toBeNull();
     });
 
