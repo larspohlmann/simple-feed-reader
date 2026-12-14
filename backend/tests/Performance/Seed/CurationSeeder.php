@@ -89,8 +89,12 @@ final readonly class CurationSeeder implements AreaSeederInterface
         $categories = new CategoryPool($random);
         foreach ($this->pickCategorisedEntryIds($context) as $entryId) {
             $categoryIds = [];
-            for ($count = $random->pickInRanges(self::CATEGORIES_PER_ENTRY); \count($categoryIds) < $count;) {
-                $categoryIds[$categories->pickCategoryId()] = true;
+            for ($missing = $random->pickInRanges(self::CATEGORIES_PER_ENTRY); $missing > 0;) {
+                $categoryId = $categories->pickCategoryId();
+                if (!isset($categoryIds[$categoryId])) {
+                    $categoryIds[$categoryId] = true;
+                    --$missing;
+                }
             }
             foreach (array_keys($categoryIds) as $position => $categoryId) {
                 yield [$entryId, $categoryId, $position, \sprintf('Topic %d', $categoryId)];
