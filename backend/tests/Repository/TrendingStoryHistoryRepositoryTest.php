@@ -583,7 +583,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             ),
             $this->build(TrendingWindow::Week),
         );
-        $pruned = $this->history()->pruneUnfollowedLoneStoriesOutside($this->build(TrendingWindow::Week));
+        $pruned = $this->history()->pruneUnfollowedSingletons($this->build(TrendingWindow::Week));
 
         self::assertSame(1, $pruned);
         self::assertSame([$story->requireId(), $followed->requireId()], $this->storyIds());
@@ -778,7 +778,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         self::assertSame(301, $this->placedCount());
     }
 
-    public function testPruningDeletesUnfollowedStoriesThatRelateNoTwoArticlesAndHaveNoMemberInTheWeek(): void
+    public function testPruningDeletesUnfollowedSingletonsWithNoMemberInTheWeek(): void
     {
         $feed = $this->fixtures->feed('prune');
         $old = $this->fixtures->entry($feed, 'Old', '2031-05-07 11:59:59');
@@ -795,7 +795,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         $this->fixtures->follow($this->fixtures->reader('follower@example.com'), $followed, '2031-05-08 00:00:00');
         $this->fixtures->hide($this->fixtures->reader('hider@example.com'), $gone);
 
-        $pruned = $this->history()->pruneUnfollowedLoneStoriesOutside($this->build(TrendingWindow::Week));
+        $pruned = $this->history()->pruneUnfollowedSingletons($this->build(TrendingWindow::Week));
 
         self::assertSame(2, $pruned);
         self::assertSame(
@@ -976,7 +976,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         $this->fixtures->story(TrendingWindow::Week, '2031-05-08 00:00:00', $old);
         $othersStory = $this->fixtures->storyOf($other, TrendingWindow::Week, '2031-05-08 00:00:00', $old);
 
-        $pruned = $this->history()->pruneUnfollowedLoneStoriesOutside($this->build(TrendingWindow::Week));
+        $pruned = $this->history()->pruneUnfollowedSingletons($this->build(TrendingWindow::Week));
 
         self::assertSame(1, $pruned);
         self::assertSame([$othersStory->requireId()], $this->storyIds());
