@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 /** One Trending event of one reader, shared by both windows; its members say which windows the latest build placed it in. */
 #[ORM\Entity(repositoryClass: TrendingStoryRepository::class)]
 #[ORM\Table(name: 'trending_story')]
-#[ORM\Index(name: 'idx_trending_story_user', columns: ['user_id'])]
+#[ORM\Index(name: 'idx_trending_story_user_last_seen', columns: ['user_id', 'last_seen'])]
 final class TrendingStory
 {
     use PersistedId;

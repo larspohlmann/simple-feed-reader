@@ -57,9 +57,9 @@ final readonly class TrendingStoryHistoryRepository
             'SELECT member.story_id, member.entry_id, story.fallback_entry_id,'
             . ' story.fallback_title IS NOT NULL AS titled FROM trending_story_entry member'
             . ' JOIN trending_story story ON story.id = member.story_id'
-            . ' JOIN entry recent ON recent.id = member.entry_id WHERE story.user_id = ? AND recent.effective_date >= ?'
-            . ' ORDER BY member.story_id, member.entry_id',
-            [$userId, NaiveUtc::format($since)],
+            . ' JOIN entry recent ON recent.id = member.entry_id WHERE story.user_id = ? AND story.last_seen >= ?'
+            . ' AND recent.effective_date >= ? ORDER BY member.story_id, member.entry_id',
+            [$userId, NaiveUtc::format($since), NaiveUtc::format($since)],
         );
         $entryIdsByStory = [];
         $storyRows = [];
@@ -110,12 +110,13 @@ final readonly class TrendingStoryHistoryRepository
         return $storyIdByEntry;
     }
 
-    /** No future group can overlap a story without a member in the build's week; one a reader follows stays. */
-    public function pruneUnfollowedOutside(StoryBuildModel $build): int
+    /** A story with a second member or a member in the build's week stays, as does one a reader follows. */
+    public function pruneUnfollowedSingletons(StoryBuildModel $build): int
     {
         return (int) $this->connection()->executeStatement(
             'DELETE FROM trending_story WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM trending_story_follow follower'
             . ' WHERE follower.story_id = trending_story.id)'
+            . ' AND (SELECT COUNT(*) FROM trending_story_entry member WHERE member.story_id = trending_story.id) < 2'
             . ' AND NOT EXISTS (SELECT 1 FROM trending_story_entry member'
             . ' JOIN entry recent ON recent.id = member.entry_id'
             . ' WHERE member.story_id = trending_story.id AND recent.effective_date >= ?)',
