@@ -248,16 +248,57 @@ describe('RelatedArticles', () => {
     expect(related.shown()).toBe(false);
   });
 
-  it('reveals itself expanded, with its first page', () => {
+  it('asks to be scrolled to only once its first page has arrived', () => {
+    const first = new Subject<RelatedArticlesPage>();
+    pages.push(first);
+    related.show(ENTRY_7);
+    const reveals = jest.fn();
+    related.revealed.subscribe(reveals);
+
+    related.reveal();
+    expect(related.expanded()).toBe(true);
+    expect(reveals).not.toHaveBeenCalled();
+
+    first.next(aPage([1], null));
+    expect(related.items().map((entry) => entry.id)).toEqual([1]);
+    expect(reveals).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks to be scrolled to at once when its first page is already there', () => {
     pages.push(of(aPage([1], null)));
+    related.show(ENTRY_7);
+    related.toggle();
+    related.toggle();
+    const reveals = jest.fn();
+    related.revealed.subscribe(reveals);
+
+    related.reveal();
+
+    expect(reveals).toHaveBeenCalledTimes(1);
+    expect(pageRequests()).toHaveLength(1);
+  });
+
+  it('asks to be scrolled to even when its first page fails', () => {
+    pages.push(throwError(() => new Error('boom')));
     related.show(ENTRY_7);
     const reveals = jest.fn();
     related.revealed.subscribe(reveals);
 
     related.reveal();
 
-    expect(related.expanded()).toBe(true);
-    expect(related.items().map((entry) => entry.id)).toEqual([1]);
     expect(reveals).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a pending scroll when another article opens', () => {
+    pages.push(NEVER, of(aPage([2], null)));
+    related.show(ENTRY_7);
+    const reveals = jest.fn();
+    related.revealed.subscribe(reveals);
+    related.reveal();
+
+    related.show(ENTRY_8);
+    related.expand();
+
+    expect(reveals).not.toHaveBeenCalled();
   });
 });

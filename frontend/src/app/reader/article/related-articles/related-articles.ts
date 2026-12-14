@@ -38,7 +38,8 @@ export class RelatedArticles {
   private readonly revealRequests = new Subject<void>();
   private requested: RelatedTarget | null = null;
   private target: RelatedTarget | null = null;
-  private pageRequested = false;
+  private firstPage: 'unasked' | 'loading' | 'settled' = 'unasked';
+  private revealPending = false;
   private readonly cursor = signal<string | null>(null);
   private readonly heldItems = signal<HeldItem<EntryDto>[]>([]);
   private readonly memberCountState = signal(0);
@@ -91,9 +92,11 @@ export class RelatedArticles {
     else this.expand();
   }
 
+  /** Expands the section; it scrolls itself into view once its first page shows, or it lands short of the top. */
   reveal(): void {
+    this.revealPending = true;
     this.expand();
-    this.revealRequests.next();
+    this.revealOnceListed();
   }
 
   private list(target: RelatedTarget | null): void {
@@ -104,13 +107,14 @@ export class RelatedArticles {
     this.cursor.set(null);
     this.loadingMoreState.set(false);
     this.expandedState.set(false);
-    this.pageRequested = false;
+    this.firstPage = 'unasked';
+    this.revealPending = false;
     this.requests.next({ target, cursor: null, countOnly: true });
   }
 
   private requestFirstPage(): void {
-    if (this.pageRequested || this.target === null) return;
-    this.pageRequested = true;
+    if (this.firstPage !== 'unasked' || this.target === null) return;
+    this.firstPage = 'loading';
     this.requests.next({ target: this.target, cursor: null, countOnly: false });
   }
 
@@ -121,6 +125,7 @@ export class RelatedArticles {
       tap((page) => this.apply(page, request.cursor !== null)),
       catchError(() => {
         this.loadingMoreState.set(false);
+        this.settleFirstPage();
         return EMPTY;
       }),
     );
@@ -140,6 +145,18 @@ export class RelatedArticles {
     this.memberCountState.set(page.memberCount);
     this.cursor.set(page.nextCursor);
     this.loadingMoreState.set(false);
+    this.settleFirstPage();
+  }
+
+  private settleFirstPage(): void {
+    this.firstPage = 'settled';
+    this.revealOnceListed();
+  }
+
+  private revealOnceListed(): void {
+    if (!this.revealPending || this.firstPage !== 'settled') return;
+    this.revealPending = false;
+    this.revealRequests.next();
   }
 
   private keep(items: HeldItem<EntryDto>[]): void {
