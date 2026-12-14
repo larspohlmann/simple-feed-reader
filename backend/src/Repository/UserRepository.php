@@ -12,6 +12,7 @@ use App\Enum\UserStatus;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Service\Identity\Auth\UserByEmail\UserByEmailInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -204,7 +205,8 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
                 Join::WITH,
                 'writer.id = COALESCE(IDENTITY(story.writingConnection), IDENTITY(u.activeAiProviderSettings))',
             )
-            ->andWhere('story.titlesEnabled = true OR story.user IS NULL')
+            ->andWhere('story.titlesEnabled = true OR (story.user IS NULL AND :titlesDefault = true)')
+            ->setParameter('titlesDefault', StorySettings::DEFAULT_TITLES_ENABLED, Types::BOOLEAN)
             ->select('u.id')
             ->setMaxResults(1);
         ReadyAiConnectionDql::restrictToReadyToWriteText($qb, 'writer');
