@@ -12,6 +12,7 @@ use App\Entity\User;
 use App\Enum\RecommendationBatchSize;
 use App\Repository\RecommendationRunRepository;
 use App\Service\Curation\Recommendation\Settings\RecommendationSettingsWriter;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\Worker\StartDueRecommendationRuns;
 use App\Tests\DbTestCase;
 use App\Tests\Support\RecommendationRunFixtures;
@@ -73,7 +74,7 @@ final class StartDueRecommendationRunsTest extends DbTestCase
     {
         $user = $this->aiReadyUserWithCadence('start-due-opted-in@example.test', 1);
 
-        $this->task()->__invoke();
+        self::assertSame(RunVerdict::Worked, $this->task()->__invoke());
         $this->entityManager->clear();
 
         self::assertNotNull($this->runs()->findActiveForUser($user));
@@ -83,7 +84,7 @@ final class StartDueRecommendationRunsTest extends DbTestCase
     {
         $user = $this->aiReadyUserWithCadence('start-due-no-cadence@example.test', null);
 
-        $this->task()->__invoke();
+        self::assertSame(RunVerdict::NothingDue, $this->task()->__invoke());
         $this->entityManager->clear();
 
         self::assertNull($this->runs()->findActiveForUser($user));

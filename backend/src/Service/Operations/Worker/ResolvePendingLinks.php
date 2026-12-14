@@ -6,6 +6,7 @@ namespace App\Service\Operations\Worker;
 
 use App\Service\Content\LinkResolution\LinkResolutionSweep;
 use App\Service\Content\LinkResolution\Model\LinkResolutionBudgetModel;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
@@ -18,9 +19,11 @@ final readonly class ResolvePendingLinks
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->linkResolutionSweep->resolvePending(LinkResolutionBudgetModel::perPass());
         $this->logger->info('Worker link resolution finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

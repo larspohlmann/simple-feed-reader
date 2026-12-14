@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\Worker\PurgeFailedMessages;
 use App\Tests\DbTestCase;
 use App\Tests\Support\TemporaryMessengerMessagesTable;
@@ -23,9 +24,7 @@ final class PurgeFailedMessagesTest extends DbTestCase
 
     public function testFiringWithoutTheFailedTransportTableDoesNotThrow(): void
     {
-        $this->task()->__invoke();
-
-        $this->addToAssertionCount(1);
+        self::assertSame(RunVerdict::NothingDue, $this->task()->__invoke());
     }
 
     public function testFiringDeletesOnlyOldRowsFromTheFailedQueue(): void
@@ -35,7 +34,7 @@ final class PurgeFailedMessagesTest extends DbTestCase
         $this->insertMessage(id: 2, queueName: 'failed', createdAt: '-1 day');
         $this->insertMessage(id: 3, queueName: 'default', createdAt: '-31 days');
 
-        $this->task()->__invoke();
+        self::assertSame(RunVerdict::Worked, $this->task()->__invoke());
 
         self::assertSame([2, 3], $this->remainingMessageIds());
     }

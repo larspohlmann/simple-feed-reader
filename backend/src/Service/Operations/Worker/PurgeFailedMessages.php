@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Service\Operations\Worker;
 
 use App\Repository\FailedMessageRepository;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
@@ -20,10 +22,10 @@ final readonly class PurgeFailedMessages
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
-        $this->failedMessages->deleteFailedBefore(
+        return RunVerdict::fromWorkDone($this->failedMessages->deleteFailedBefore(
             $this->clock->now()->modify(sprintf('-%d days', self::RETENTION_DAYS)),
-        );
+        ));
     }
 }

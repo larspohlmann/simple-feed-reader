@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Worker;
 
 use App\Service\Curation\YourStream\YourStreamSweep;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
@@ -20,9 +21,11 @@ final readonly class SweepYourStream
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->sweep->sweep(SweepBudgetModel::seconds(self::BUDGET_SECONDS));
         $this->logger->info('Worker Your stream sweep finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

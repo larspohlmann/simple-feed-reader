@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Social\Notification\Model\NotificationPollBudgetModel;
 use App\Service\Social\Notification\NotificationPollSweep;
 use Psr\Log\LoggerInterface;
@@ -20,9 +21,11 @@ final readonly class PollSocialNotifications
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->notificationPollSweep->sweep(NotificationPollBudgetModel::accounts(self::ACCOUNTS));
         $this->logger->info('Worker notification poll finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

@@ -17,15 +17,15 @@ final readonly class FailedMessageRepository
     {
     }
 
-    public function deleteFailedBefore(\DateTimeImmutable $cutoff): void
+    public function deleteFailedBefore(\DateTimeImmutable $cutoff): int
     {
         try {
-            $this->connection->executeStatement(
+            return (int) $this->connection->executeStatement(
                 'DELETE FROM messenger_messages WHERE queue_name = :queue AND created_at < :cutoff',
                 ['queue' => self::FAILURE_QUEUE, 'cutoff' => $cutoff->format('Y-m-d H:i:s')],
             );
         } catch (TableNotFoundException) {
-            // No table yet: this stack has never failed a message, so there is nothing to purge.
+            return 0;
         }
     }
 

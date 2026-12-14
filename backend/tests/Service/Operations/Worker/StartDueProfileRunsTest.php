@@ -10,6 +10,7 @@ use App\Enum\ProfileRunTrigger;
 use App\Enum\RunStatus;
 use App\Repository\ProfileRunRepository;
 use App\Service\Curation\Recommendation\Settings\RecommendationSettingsWriter;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\Worker\StartDueProfileRuns;
 use App\Tests\DbTestCase;
 use App\Tests\Support\RecommendationRunFixtures;
@@ -29,7 +30,7 @@ final class StartDueProfileRunsTest extends DbTestCase
 
         /** @var StartDueProfileRuns $task */
         $task = self::getContainer()->get(StartDueProfileRuns::class);
-        $task();
+        self::assertSame(RunVerdict::Worked, $task());
 
         /** @var ProfileRunRepository $profileRuns */
         $profileRuns = $this->entityManager->getRepository(ProfileRun::class);
@@ -37,5 +38,13 @@ final class StartDueProfileRunsTest extends DbTestCase
         self::assertNotNull($started);
         self::assertSame(ProfileRunTrigger::Scheduled, $started->getTrigger());
         self::assertSame(RunStatus::Pending, $started->getStatus());
+    }
+
+    public function testAFiringWithNoDueAccountHasNothingDue(): void
+    {
+        /** @var StartDueProfileRuns $task */
+        $task = self::getContainer()->get(StartDueProfileRuns::class);
+
+        self::assertSame(RunVerdict::NothingDue, $task());
     }
 }

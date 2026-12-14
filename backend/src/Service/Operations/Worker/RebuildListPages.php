@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Library\ListCache\ListCacheUpkeep;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
@@ -19,8 +20,8 @@ final readonly class RebuildListPages
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
-        $this->upkeep->runTick($this->clock->now()->modify(\sprintf('+%d seconds', self::BUDGET_SECONDS)));
+        return $this->upkeep->runTick($this->clock->now()->modify(\sprintf('+%d seconds', self::BUDGET_SECONDS)));
     }
 }

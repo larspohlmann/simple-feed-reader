@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
 use App\Service\Library\Search\Membership\SavedSearchMembershipSweep;
 use Psr\Log\LoggerInterface;
@@ -21,9 +22,11 @@ final readonly class SweepSavedSearchMemberships
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->sweep->sweep(SweepBudgetModel::seconds(self::BUDGET_SECONDS));
         $this->logger->info('Worker saved-search membership sweep finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

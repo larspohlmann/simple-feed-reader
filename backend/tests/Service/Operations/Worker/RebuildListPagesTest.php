@@ -13,6 +13,7 @@ use App\Enum\ListCacheStore;
 use App\Http\EntryListPageJson;
 use App\Repository\EntryQuery;
 use App\Repository\RetentionRepository;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Ingestion\Ingest\EntryIngestor;
 use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
@@ -95,6 +96,13 @@ final class RebuildListPagesTest extends ApiTestCase
 
         self::assertStringContainsString('"id":' . $entryId . ',', $this->assertCachedUnreadPageMatchesDb($kept));
         self::assertNotContains($deletedId, $this->opens()->findUsersWithOpens());
+    }
+
+    public function testATickReportsItsVerdict(): void
+    {
+        self::bootKernel();
+
+        self::assertInstanceOf(VerdictReportInterface::class, $this->task()());
     }
 
     private function createFilesystemClient(): KernelBrowser

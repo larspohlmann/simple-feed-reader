@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Library\Mute\MutedTermBackfill;
 use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
 use Psr\Clock\ClockInterface;
@@ -22,11 +23,13 @@ final readonly class BackfillMutedTerms
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->backfill->sweep(
             SweepBudgetModel::seconds(self::BUDGET_SECONDS)->deadlineFrom($this->clock->now()),
         );
         $this->logger->info('Worker muted-term backfill finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }
