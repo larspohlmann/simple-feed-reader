@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { AdminApi } from '../../../admin/admin-api';
-import { PlannedTaskDto } from '../../../admin/admin.models';
+import { PlannedTaskDto, TaskBacklogDto } from '../../../admin/admin.models';
 import { Problem, parseProblem } from '../../../core/problem';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { relativeTime } from '../../../reader/format';
@@ -18,6 +18,7 @@ import {
   isDescendingByDefault,
   sortTasks,
   taskVerdict,
+  waitingTotal,
 } from './tasks-sort';
 
 const MINUTE = 60;
@@ -111,6 +112,10 @@ export class TasksSectionComponent {
 
   verdict(task: PlannedTaskDto): TaskVerdict {
     return taskVerdict(task);
+  }
+
+  waitingTotal(backlogs: readonly TaskBacklogDto[]): number | null {
+    return waitingTotal(backlogs);
   }
 
   formatInterval(seconds: number): IntervalLabel {

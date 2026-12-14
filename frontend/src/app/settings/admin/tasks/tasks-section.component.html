@@ -44,6 +44,7 @@
               @let single = task.backlogs.length === 1 ? task.backlogs[0] : null;
               @let split = task.backlogs.length > 1;
               @let oldest = single?.oldestQueuedAt ?? null;
+              @let waiting = split ? null : waitingTotal(task.backlogs);
               <tr [class]="'task-row ' + state.replace('_', '-')" [class.has-backlogs]="split">
                 <td class="status">
                   <span class="dot" aria-hidden="true"></span>
@@ -88,8 +89,8 @@
                   }
                 </td>
                 <td class="waiting">
-                  @if (single && single.waiting > 0) {
-                    {{ single.waiting }}
+                  @if (waiting !== null) {
+                    {{ waiting }}
                   } @else if (!split) {
                     <span class="none">—</span>
                   }
@@ -112,8 +113,9 @@
                     <td class="expected"></td>
                     <td class="kept-up"></td>
                     <td class="waiting">
-                      @if (backlog.waiting > 0) {
-                        {{ backlog.waiting }}
+                      @let backlogWaiting = waitingTotal([backlog]);
+                      @if (backlogWaiting !== null) {
+                        {{ backlogWaiting }}
                       } @else {
                         <span class="none">—</span>
                       }
