@@ -931,7 +931,6 @@
       "everyMinute": "chaque minute",
       "hourly": "toutes les heures",
       "daily": "chaque jour",
-      "never": "Jamais",
       "notFinished": "Non terminée",
       "reportedFailure": "A signalé un échec",
       "missed": "Manquée {{count}}×",
@@ -944,7 +943,8 @@
         "on_time": "À l'heure",
         "late": "En retard",
         "piling_up": "S'accumule",
-        "failing": "En échec"
+        "failing": "En échec",
+        "not_run": "Pas encore exécutée"
       },
       "name": {
         "refresh": "Actualisation des flux",

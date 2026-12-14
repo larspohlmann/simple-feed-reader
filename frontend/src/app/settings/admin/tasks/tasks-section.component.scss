@@ -2,6 +2,10 @@
   margin-bottom: var(--space-4);
 }
 
+.scroll {
+  overflow-x: auto;
+}
+
 .tasks {
   width: 100%;
   border-collapse: collapse;
@@ -20,34 +24,57 @@
 }
 
 .tasks thead th {
-  color: var(--text-secondary);
   font-weight: normal;
+  white-space: nowrap;
+}
+
+.tasks .sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--text-primary);
+  }
+}
+
+.tasks .sorted .sort {
+  color: var(--text-primary);
+}
+
+.tasks .sort-mark {
+  margin-left: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.tasks .sorted .sort-mark {
+  color: inherit;
 }
 
 .tasks tbody th {
   font-weight: normal;
 }
 
-// A task's sub-rows belong to it: no rule between the task and its further backlogs.
+// A task's queue rows belong to it: no rule between the task and its queues.
 .tasks .has-backlogs > *,
 .tasks .backlog:has(+ .backlog) > * {
   border-bottom-color: transparent;
 }
 
-.tasks .backlog th {
+.tasks .backlog .task {
   padding-left: calc(var(--row-pad-x) + var(--space-4));
-}
-
-.tasks .queue,
-.tasks .backlog th {
   color: var(--text-secondary);
 }
 
-.tasks .queue,
-.tasks .unfinished,
-.tasks .failure,
-.tasks .misses {
+.tasks .note {
   display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
 }
 
 .tasks .waiting {
@@ -61,24 +88,56 @@
   color: var(--text-secondary);
 }
 
+.tasks .status,
 .tasks tbody .expected,
 .tasks tbody .kept-up,
 .tasks tbody .oldest {
   white-space: nowrap;
 }
 
-.tasks .unfinished,
-.tasks .failure,
-.tasks .misses {
-  font-size: var(--fs-xs);
+.tasks .none {
+  color: var(--text-muted);
+}
+
+.tasks .dot {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--success);
+  vertical-align: 0.05em;
+}
+
+.tasks .verdict {
   color: var(--text-secondary);
 }
 
-.tasks .status.late .verdict,
-.tasks .status.piling-up .verdict {
-  color: var(--warning);
+.tasks .not-run .dot {
+  background: var(--border-strong);
 }
 
-.tasks .status.failing .verdict {
-  color: var(--danger);
+.tasks .late,
+.tasks .piling-up {
+  .dot {
+    background: var(--border-warning);
+  }
+
+  .verdict,
+  .failure,
+  .misses {
+    color: var(--warning);
+  }
+}
+
+.tasks .failing {
+  .dot {
+    background: var(--danger);
+  }
+
+  .verdict,
+  .failure,
+  .misses {
+    color: var(--danger);
+  }
 }
