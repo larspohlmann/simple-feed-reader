@@ -586,7 +586,11 @@ Use them together: `transform var(--spring-duration) var(--spring)`.
 rest and opens a gap at that edge. `spring.edge-strip(right | bottom, $colour)`
 (`theme/_spring.scss`) fills it with a `box-shadow` in the colour the panel
 shows at that edge. A shadow adds no layout or scroll height, and stays
-off-screen while the panel rests.
+off-screen while the panel rests. A panel on a sheet (`list-chrome.sheet-column`)
+shows the sheet at its edge only while the sheet fills its column, so it takes
+`spring.sheet-edge-strip($sheet, $page, list-chrome.sheet-overflow($measure, $width))`
+instead: the article layer measures against `app-article-page` (an inline-size
+container), the airy story layer against `--list-column-width`.
 
 Under `prefers-reduced-motion` the panels and corner buttons keep their
 `animation: none`.
