@@ -10,10 +10,7 @@ use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
-/**
- * Delegates straight to RefreshRunner: nothing here re-derives `remaining` or second-guesses the runner's report.
- * Pruning is CleanUpEntries' job, every five minutes rather than every minute.
- */
+/** Delegates straight to RefreshRunner: nothing here re-derives `remaining` or second-guesses the runner's report. */
 #[AsPeriodicTask(frequency: '1 minute', schedule: 'worker')]
 final readonly class RefreshDueFeeds
 {
