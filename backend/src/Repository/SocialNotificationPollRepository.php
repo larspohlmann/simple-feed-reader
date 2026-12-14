@@ -44,7 +44,19 @@ final class SocialNotificationPollRepository extends ServiceEntityRepository
         return $this->dueAccounts($now)->setMaxResults(1)->getQuery()->getSingleColumnResult() !== [];
     }
 
+    public function hasConnectedAccountOfActiveOwner(\DateTimeImmutable $now): bool
+    {
+        return $this->connectedAccounts($now)->setMaxResults(1)->getQuery()->getSingleColumnResult() !== [];
+    }
+
     private function dueAccounts(\DateTimeImmutable $now): QueryBuilder
+    {
+        return $this->connectedAccounts($now)
+            ->andWhere('poll.checkedAt IS NULL OR poll.checkedAt < :checkedBefore')
+            ->setParameter('checkedBefore', $now->modify(self::DUE_AFTER));
+    }
+
+    private function connectedAccounts(\DateTimeImmutable $now): QueryBuilder
     {
         $qb = $this->getEntityManager()->createQueryBuilder()
             ->select('sa.id')
@@ -52,9 +64,7 @@ final class SocialNotificationPollRepository extends ServiceEntityRepository
             ->join('sa.user', 'owner')
             ->leftJoin(SocialNotificationPoll::class, 'poll', 'ON', 'poll.socialAccount = sa')
             ->andWhere('sa.status = :connected')
-            ->andWhere('poll.checkedAt IS NULL OR poll.checkedAt < :checkedBefore')
-            ->setParameter('connected', SocialAccountStatus::Connected)
-            ->setParameter('checkedBefore', $now->modify(self::DUE_AFTER));
+            ->setParameter('connected', SocialAccountStatus::Connected);
         ActiveAccountDql::restrict($qb, 'owner', $now);
 
         return $qb;

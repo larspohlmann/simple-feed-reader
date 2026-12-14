@@ -122,4 +122,21 @@ final class SavedSearchRepositoryTest extends DbTestCase
 
         $this->repository()->getOneForUser($stranger->requireId(), $saved->requireId());
     }
+
+    public function testHasBelowMarkIsTrueOnlyWhileASearchTrailsTheCeiling(): void
+    {
+        $owner = new User('below-mark@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
+        $this->entityManager->persist($owner);
+        self::assertFalse($this->repository()->hasBelowMark(5));
+
+        $search = new SavedSearch($owner, 'climate', false);
+        $this->entityManager->persist($search);
+        $this->entityManager->flush();
+        self::assertTrue($this->repository()->hasBelowMark(5));
+        self::assertFalse($this->repository()->hasBelowMark(0));
+
+        $search->advanceMatchedUpTo(5);
+        $this->entityManager->flush();
+        self::assertFalse($this->repository()->hasBelowMark(5));
+    }
 }
