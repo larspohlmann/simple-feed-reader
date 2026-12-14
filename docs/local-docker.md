@@ -46,7 +46,7 @@ time, the index is empty until you run it once:
 > a dev stack that does not run the worker does not represent production. But
 > it is a real worker against your real `feedreader` database:
 >
-> - Every **5 minutes** it refreshes all due feeds, takes the **global refresh
+> - Every **minute** it refreshes due feeds, takes the **global refresh
 >   lock**, and prunes old entries. A test that holds or expects that lock can
 >   fail for reasons that have nothing to do with your change.
 > - It makes **unattended outbound HTTP requests** to every feed you subscribe
