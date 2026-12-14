@@ -10,6 +10,14 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.13.1] - 2026-12-14
+
+## What's Changed
+* Milder drawer spring; centre the loading card in the visible content area (#2963) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2964
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.13.0...v1.13.1
+
 ## [v1.13.0] - 2026-12-14
 
 ### Highlights
