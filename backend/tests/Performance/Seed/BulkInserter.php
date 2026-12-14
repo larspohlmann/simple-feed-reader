@@ -13,6 +13,14 @@ final readonly class BulkInserter
     }
 
     /**
+     * @param list<mixed> $parameters
+     */
+    public function execute(string $sql, array $parameters = []): void
+    {
+        $this->connection->executeStatement($sql, $parameters);
+    }
+
+    /**
      * @param list<string> $columns
      * @param iterable<list<mixed>> $rows
      */

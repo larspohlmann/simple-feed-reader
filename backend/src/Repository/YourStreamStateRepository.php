@@ -86,7 +86,7 @@ final class YourStreamStateRepository extends ServiceEntityRepository
         $qb = $this->getEntityManager()->createQueryBuilder()
             ->select('owner.id AS userId')
             ->from(User::class, 'owner')
-            ->leftJoin(YourStreamState::class, 'state', Join::WITH, 'state.user = owner')
+            ->leftJoin(YourStreamState::class, 'state', Join::ON, 'state.user = owner')
             ->andWhere('state.user IS NULL OR state.wordsCheckedAt IS NULL OR state.wordsCheckedAt < :checkedBefore')
             ->setParameter('checkedBefore', $checkedBefore)
             ->orderBy('state.wordsCheckedAt', 'ASC')
@@ -98,6 +98,17 @@ final class YourStreamStateRepository extends ServiceEntityRepository
         $rows = $qb->getQuery()->getArrayResult();
 
         return array_map(static fn (array $row): int => (int) $row['userId'], $rows);
+    }
+
+    public function hasAnyEnabled(\DateTimeImmutable $now): bool
+    {
+        $qb = $this->getEntityManager()->createQueryBuilder()
+            ->select('owner.id')
+            ->from(User::class, 'owner');
+        ActiveAccountDql::restrict($qb, 'owner', $now);
+        YourStreamSettingsDql::restrictToEnabled($qb, 'owner');
+
+        return ExistenceQuery::hasAnyRow($qb);
     }
 
     /** @param list<int> $userIds */

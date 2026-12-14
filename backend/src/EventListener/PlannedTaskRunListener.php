@@ -8,6 +8,7 @@ use App\Enum\PlannedTaskDriver;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Operations\PlannedTask\Model\PlannedRunModel;
 use App\Service\Operations\PlannedTask\Model\StartedRunModel;
+use App\Service\Operations\PlannedTask\PlannedTaskActivity;
 use App\Service\Operations\PlannedTask\PlannedTaskRecorder;
 use App\Service\Operations\PlannedTask\ScheduledPlannedTasks;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -25,6 +26,7 @@ final class PlannedTaskRunListener implements ResetInterface
     public function __construct(
         private readonly PlannedTaskRecorder $recorder,
         private readonly ScheduledPlannedTasks $scheduledTasks,
+        private readonly PlannedTaskActivity $activity,
     ) {
     }
 
@@ -40,9 +42,15 @@ final class PlannedTaskRunListener implements ResetInterface
             return;
         }
 
-        $this->startedRuns[$event->getMessageContext()->id] = $this->recorder->recordStarted(
-            new PlannedRunModel(PlannedTaskDriver::Scheduler, [$task]),
-        );
+        $run = new PlannedRunModel(PlannedTaskDriver::Scheduler, [$task]);
+        if (!$this->activity->isActive($task)) {
+            $event->shouldCancel(true);
+            $this->recorder->recordIdle($run);
+
+            return;
+        }
+
+        $this->startedRuns[$event->getMessageContext()->id] = $this->recorder->recordStarted($run);
     }
 
     #[AsEventListener]

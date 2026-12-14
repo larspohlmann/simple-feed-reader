@@ -42,13 +42,23 @@ final class SocialAccountSyncRepository extends ServiceEntityRepository
         return $this->dueForSync($now)->setMaxResults(1)->getQuery()->getSingleColumnResult() !== [];
     }
 
+    public function hasAccountOfActiveOwner(\DateTimeImmutable $now): bool
+    {
+        return ExistenceQuery::hasAnyRow($this->accountsOfActiveOwners($now));
+    }
+
     private function dueForSync(\DateTimeImmutable $now): QueryBuilder
+    {
+        return $this->accountsOfActiveOwners($now)
+            ->andWhere('sa.syncStamp.checkedAt IS NULL OR sa.syncStamp.checkedAt < :checkedBefore')
+            ->setParameter('checkedBefore', $now->modify(self::DUE_AFTER));
+    }
+
+    private function accountsOfActiveOwners(\DateTimeImmutable $now): QueryBuilder
     {
         $qb = $this->createQueryBuilder('sa')
             ->select('sa.id')
-            ->join('sa.user', 'owner')
-            ->andWhere('sa.syncStamp.checkedAt IS NULL OR sa.syncStamp.checkedAt < :checkedBefore')
-            ->setParameter('checkedBefore', $now->modify(self::DUE_AFTER));
+            ->join('sa.user', 'owner');
         ActiveAccountDql::restrict($qb, 'owner', $now);
 
         return $qb;

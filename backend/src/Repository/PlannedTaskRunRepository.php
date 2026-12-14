@@ -49,6 +49,17 @@ final class PlannedTaskRunRepository extends ServiceEntityRepository implements 
         ]);
     }
 
+    public function saveIdle(PlannedTaskEventModel $event): void
+    {
+        $this->upsert($event, [
+            'started_at' => NaiveUtc::format($event->at),
+            'kept_up_at' => NaiveUtc::format($event->at),
+            'kept_up_millis' => 0,
+            'misses_since_kept_up' => 0,
+            'finished_at' => NaiveUtc::format($event->at),
+        ]);
+    }
+
     public function saveMiss(PlannedTaskEventModel $event, PlannedTaskMissReason $reason): void
     {
         $this->upsert(

@@ -124,6 +124,29 @@ final class SocialAccountSyncRepositoryTest extends DbTestCase
         self::assertSame([$trial->requireId()], $this->syncs()->findIdsDueForSync($now, 10));
     }
 
+    public function testHasAccountOfActiveOwnerIgnoresHowRecentlyItWasChecked(): void
+    {
+        $now = new \DateTimeImmutable('2026-10-17 12:00:00');
+        self::assertFalse($this->syncs()->hasAccountOfActiveOwner($now));
+
+        /** @var UserPasswordHasherInterface $hasher */
+        $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
+        $suspended = (new UserFactory($this->entityManager, $hasher))
+            ->create('active-owner-suspended@example.test', status: UserStatus::Suspended);
+        $this->entityManager->persist(SocialAccounts::blueskyAs($suspended, 'did:plc:suspendedowner'));
+        $this->entityManager->flush();
+        self::assertFalse($this->syncs()->hasAccountOfActiveOwner($now));
+
+        $account = SocialAccounts::blueskyAs(
+            (new UserFactory($this->entityManager, $hasher))->create('active-owner@example.test'),
+            'did:plc:activeowner',
+        );
+        $this->entityManager->persist($account);
+        $this->entityManager->flush();
+        $this->syncs()->recordFailedSync($account->requireId(), $now);
+        self::assertTrue($this->syncs()->hasAccountOfActiveOwner($now));
+    }
+
     public function testAFailedCheckIsStampedEvenAfterTheEntityManagerClosed(): void
     {
         $account = $this->persistAccount($this->owner, SocialNetwork::Bluesky, 'did:plc:failing');

@@ -120,7 +120,8 @@ of the two separate ones:
 
 It refreshes all due feeds, then runs every maintenance sweep in its fixed order
 (recommendations first: it starts due recommendation and profile runs and advances
-each active run one step; Trending last) and returns one report per step:
+each active run one step; Trending last) and returns one report per step. A sweep
+whose feature nobody uses does not run; its report keeps its counts at zero:
 
     { "refresh": { "status": "completed", ... },
       "recommendations": { "startedRuns": n, "advancedRuns": m, "activeRuns": k,

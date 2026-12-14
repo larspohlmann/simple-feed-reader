@@ -122,4 +122,18 @@ final class SavedSearchRepositoryTest extends DbTestCase
 
         $this->repository()->getOneForUser($stranger->requireId(), $saved->requireId());
     }
+
+    public function testHasSavedSearchIgnoresHowFarTheSweepGot(): void
+    {
+        $owner = new User('has-search@example.com', new \DateTimeImmutable('2026-07-01T00:00:00Z'));
+        $this->entityManager->persist($owner);
+        self::assertFalse($this->repository()->hasSavedSearch());
+
+        $search = new SavedSearch($owner, 'climate', false);
+        $this->entityManager->persist($search);
+        $search->advanceMatchedUpTo(5);
+        $this->entityManager->flush();
+
+        self::assertTrue($this->repository()->hasSavedSearch());
+    }
 }

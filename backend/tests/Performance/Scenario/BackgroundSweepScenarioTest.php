@@ -26,6 +26,7 @@ use App\Service\Curation\YourStream\InterestArticles;
 use App\Service\Curation\YourStream\YourStreamBackground;
 use App\Service\Curation\YourStream\YourStreamSweep;
 use App\Service\Curation\YourStream\YourStreamWordBuilder\YourStreamWordBuilder;
+use App\Service\Foundation\FeatureUse\FeatureUseInterface;
 use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
@@ -146,6 +147,23 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
         $this->assertScenario(ScenarioKind::Background, static function () use ($ceiling, $sweep, $deadline): void {
             $ceiling->readSettledCeiling();
             $sweep->run($deadline);
+        });
+    }
+
+    public function testFeatureUseChecks(): void
+    {
+        $wired = self::getContainer()->get('test.feature_uses');
+        self::assertInstanceOf(\Traversable::class, $wired);
+        $features = array_values(array_filter(
+            iterator_to_array($wired, false),
+            static fn (mixed $feature): bool => $feature instanceof FeatureUseInterface,
+        ));
+        self::assertNotSame([], $features);
+
+        $this->assertScenario(ScenarioKind::Background, static function () use ($features): void {
+            foreach ($features as $feature) {
+                $feature->isInUse();
+            }
         });
     }
 

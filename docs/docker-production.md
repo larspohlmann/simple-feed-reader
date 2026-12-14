@@ -485,7 +485,8 @@ but it signs every user out.
   every 5 minutes, sends due digest
   mails every hour, fills saved-search memberships every minute, rebuilds the
   due Trending windows every 5 minutes, and once a day purges failed messages
-  older than 30 days. Watch it with
+  older than 30 days. A task whose feature nobody uses neither runs nor shows
+  on the Background tasks page. Watch it with
   `docker compose -p simple-feed-reader-prod logs -f worker`. If it is down,
   the app degrades automatically rather than breaking: once the worker's
   heartbeat is 16 minutes old (`WorkerPresence::FRESH_SECONDS`), a

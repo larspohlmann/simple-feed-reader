@@ -10,6 +10,7 @@ use App\Enum\PlannedTaskDriver;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskStatus;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskStatusModel;
+use App\Service\Operations\PlannedTask\PlannedTaskActivity;
 use App\Service\Operations\PlannedTask\PlannedTaskBacklogs;
 use App\Service\Operations\PlannedTask\PlannedTaskOverview;
 use App\Service\Operations\PlannedTask\PlannedTaskRuns\PlannedTaskRunsInterface;
@@ -17,6 +18,7 @@ use App\Service\Operations\Queue\Model\QueueBacklogModel;
 use App\Service\Operations\Queue\Model\QueueDepthModel;
 use App\Service\Operations\Queue\Model\QueueName;
 use App\Service\Operations\Queue\QueueDepthList\QueueDepthListInterface;
+use App\Tests\Support\UnusedFeatureUse;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 
@@ -29,6 +31,44 @@ final class PlannedTaskOverviewTest extends TestCase
 
     /** @var list<QueueDepthModel> */
     private array $depths = [];
+
+    private ?UnusedFeatureUse $unusedFeature = null;
+
+    public function testAnInactiveTaskIsHiddenEvenWithWaitingWork(): void
+    {
+        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $this->depths = [
+            new QueueDepthModel(QueueName::TrendingBuilds, QueueBacklogModel::counted(4, $this->at('-601 seconds'))),
+        ];
+        $this->unusedFeature = new UnusedFeatureUse(PlannedTask::Trending);
+
+        self::assertNotContains(PlannedTask::Trending, $this->listedTasks());
+    }
+
+    public function testAnActiveTaskStillShows(): void
+    {
+        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+
+        self::assertContains(PlannedTask::Trending, $this->listedTasks());
+    }
+
+    public function testListingAsksEachFeatureOnce(): void
+    {
+        $this->unusedFeature = new UnusedFeatureUse(PlannedTask::Trending, PlannedTask::Digests);
+
+        $this->overview()->list();
+
+        self::assertSame(1, $this->unusedFeature->questions);
+    }
+
+    public function testATaskComingBackIntoUseAfterIdleFiringsIsOnTimeDespiteAnOlderFailure(): void
+    {
+        $run = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $this->stamp($run, 'failedAt', '-3 hours');
+        $this->runs[PlannedTask::Trending->value] = $run;
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Trending));
+    }
 
     public function testARecentKeptUpRunIsOnTime(): void
     {
@@ -586,8 +626,14 @@ final class PlannedTaskOverviewTest extends TestCase
                 }
             },
             new PlannedTaskBacklogs(),
+            $this->activity(),
             new NaiveUtcClock(new MockClock(self::NOW, 'UTC')),
             300,
         );
+    }
+
+    private function activity(): PlannedTaskActivity
+    {
+        return new PlannedTaskActivity($this->unusedFeature === null ? [] : [$this->unusedFeature]);
     }
 }

@@ -10,13 +10,13 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 trait SeedsUsers
 {
-    private function user(string $email): User
+    private function user(string $email, ?\DateTimeImmutable $lastLoginAt = null): User
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
         $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
         self::assertInstanceOf(UserPasswordHasherInterface::class, $hasher);
 
-        return (new UserFactory($entityManager, $hasher))->create($email);
+        return (new UserFactory($entityManager, $hasher))->create($email, lastLoginAt: $lastLoginAt);
     }
 }

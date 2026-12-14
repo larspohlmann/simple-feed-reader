@@ -67,6 +67,26 @@ final class SocialNotificationPollRepositoryTest extends DbTestCase
         self::assertTrue($this->polls->hasAccountDue($now->modify('+4 minutes')));
     }
 
+    public function testHasConnectedAccountOfActiveOwnerIgnoresHowRecentlyItWasChecked(): void
+    {
+        $now = new \DateTimeImmutable(self::NOW);
+        self::assertFalse($this->polls->hasConnectedAccountOfActiveOwner($now));
+
+        $broken = $this->account($this->users->create('poll-has-broken@example.test'), 'did:plc:hasbroken');
+        $broken->markNeedsReconnect();
+        $this->account(
+            $this->users->create('poll-has-suspended@example.test', status: UserStatus::Suspended),
+            'did:plc:hassuspended',
+        );
+        $this->entityManager->flush();
+        self::assertFalse($this->polls->hasConnectedAccountOfActiveOwner($now));
+
+        $account = $this->account($this->users->create('poll-has-active@example.test'), 'did:plc:hasactive');
+        $this->checked($account, '2026-11-17 11:59:00');
+        $this->entityManager->flush();
+        self::assertTrue($this->polls->hasConnectedAccountOfActiveOwner($now));
+    }
+
     public function testTheLimitCutsTheOldestFirstList(): void
     {
         $owner = $this->users->create('poll-limit-owner@example.test');

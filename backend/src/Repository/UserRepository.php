@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\AiProviderSettings;
 use App\Entity\ReadingSettings;
+use App\Entity\StorySettings;
 use App\Entity\User;
 use App\Enum\UserStatus;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Service\Identity\Auth\UserByEmail\UserByEmailInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Query\Expr\Join;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -167,16 +172,50 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     public function activeTrendingReaders(\DateTimeImmutable $now): array
     {
         /** @var list<User> $readers */
-        $readers = $this->createQueryBuilder('u')
-            ->leftJoin(ReadingSettings::class, 'settings', 'ON', 'settings.user = u')
-            ->andWhere('u.lastLoginAt >= :since')
-            ->andWhere('settings.trendingEnabled = true OR settings.user IS NULL')
-            ->setParameter('since', $now->modify(\sprintf('-%d days', self::TRENDING_ACTIVE_DAYS)))
+        $readers = $this->restrictToActiveTrendingReaders($this->createQueryBuilder('u'), $now)
             ->orderBy('u.id', 'ASC')
             ->getQuery()
             ->getResult();
 
         return $readers;
+    }
+
+    public function hasActiveTrendingReader(\DateTimeImmutable $now): bool
+    {
+        return ExistenceQuery::hasAnyRow(
+            $this->restrictToActiveTrendingReaders($this->createQueryBuilder('u'), $now)->select('u.id'),
+        );
+    }
+
+    /**
+     * Whether an active Trending reader has titles on and a connection that writes them: the story settings' pick,
+     * else the active one, ready to write text, as StorySettingsProvider::findTitleConnection() decides.
+     */
+    public function hasActiveTrendingReaderWithTitleConnection(\DateTimeImmutable $now): bool
+    {
+        $qb = $this->restrictToActiveTrendingReaders($this->createQueryBuilder('u'), $now)
+            ->leftJoin(StorySettings::class, 'story', Join::ON, 'story.user = u')
+            ->join(
+                AiProviderSettings::class,
+                'writer',
+                Join::ON,
+                'writer.id = COALESCE(IDENTITY(story.writingConnection), IDENTITY(u.activeAiProviderSettings))',
+            )
+            ->andWhere('story.titlesEnabled = true OR (story.user IS NULL AND :titlesDefault = true)')
+            ->setParameter('titlesDefault', StorySettings::DEFAULT_TITLES_ENABLED, Types::BOOLEAN)
+            ->select('u.id');
+        ReadyAiConnectionDql::restrictToReadyToWriteText($qb, 'writer');
+
+        return ExistenceQuery::hasAnyRow($qb);
+    }
+
+    private function restrictToActiveTrendingReaders(QueryBuilder $qb, \DateTimeImmutable $now): QueryBuilder
+    {
+        return $qb
+            ->leftJoin(ReadingSettings::class, 'settings', 'ON', 'settings.user = u')
+            ->andWhere('u.lastLoginAt >= :since')
+            ->andWhere('settings.trendingEnabled = true OR settings.user IS NULL')
+            ->setParameter('since', $now->modify(\sprintf('-%d days', self::TRENDING_ACTIVE_DAYS)));
     }
 
     public function countByStatus(UserStatus $status): int

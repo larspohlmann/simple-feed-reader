@@ -89,8 +89,12 @@ final readonly class CurationSeeder implements AreaSeederInterface
         $categories = new CategoryPool($random);
         foreach ($this->pickCategorisedEntryIds($context) as $entryId) {
             $categoryIds = [];
-            for ($count = $random->pickInRanges(self::CATEGORIES_PER_ENTRY); \count($categoryIds) < $count;) {
-                $categoryIds[$categories->pickCategoryId()] = true;
+            for ($missing = $random->pickInRanges(self::CATEGORIES_PER_ENTRY); $missing > 0;) {
+                $categoryId = $categories->pickCategoryId();
+                if (!isset($categoryIds[$categoryId])) {
+                    $categoryIds[$categoryId] = true;
+                    --$missing;
+                }
             }
             foreach (array_keys($categoryIds) as $position => $categoryId) {
                 yield [$entryId, $categoryId, $position, \sprintf('Topic %d', $categoryId)];
@@ -209,8 +213,8 @@ final readonly class CurationSeeder implements AreaSeederInterface
         );
         $context->inserter->insertRows(
             'user_recommendation_settings',
-            ['id', 'user_id'],
-            [[1, $context->mainUserId()]],
+            ['id', 'user_id', 'auto_generate_interval_hours', 'profile_interval_hours', 'profile_connection_id'],
+            [[1, $context->mainUserId(), 6, 24, null], [2, 2, 12, 168, 3], [3, 3, null, null, null]],
         );
     }
 

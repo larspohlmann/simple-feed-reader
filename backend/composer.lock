@@ -11229,12 +11229,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/larspohlmann/phptramp.git",
-                "reference": "09f7248d37357417c0b100dfc31936f47f4da0e0"
+                "reference": "233e6314a5a75b396a6c43b3ad1b9057b0cf44c0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/larspohlmann/phptramp/zipball/09f7248d37357417c0b100dfc31936f47f4da0e0",
-                "reference": "09f7248d37357417c0b100dfc31936f47f4da0e0",
+                "url": "https://api.github.com/repos/larspohlmann/phptramp/zipball/233e6314a5a75b396a6c43b3ad1b9057b0cf44c0",
+                "reference": "233e6314a5a75b396a6c43b3ad1b9057b0cf44c0",
                 "shasum": ""
             },
             "require": {
@@ -11279,7 +11279,8 @@
                 "issues": "https://github.com/larspohlmann/phptramp/issues",
                 "source": "https://github.com/larspohlmann/phptramp/tree/develop"
             },
-            "time": "2026-09-06T07:19:51+00:00"
+            "time": "2026-12-14T16:39:58+00:00",
+            "published-time": "2026-12-14T16:40:04+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
