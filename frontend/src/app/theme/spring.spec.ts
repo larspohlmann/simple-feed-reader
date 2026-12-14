@@ -210,6 +210,29 @@ describe('spring easing', () => {
     });
   });
 
+  describe('the loading overlay card grows in on the spring (#2943)', () => {
+    const OVERLAY = 'shared/loading-overlay/loading-overlay.component.scss';
+
+    it('waits small, shrinking back on a plain ease as the veil fades out', () => {
+      expect(declarationsFor(OVERLAY, '.card')).toContainEqual(
+        expect.objectContaining({ transform: 'scale(0.2)', transition: 'transform 0.2s ease' }),
+      );
+    });
+
+    it('grows to full size on the spring when shown', () => {
+      expect(declarationsFor(OVERLAY, ':host(.shown) .card')).toContainEqual({
+        transform: 'none',
+        transition: `transform ${SPRUNG}`,
+      });
+    });
+
+    it('does not grow under reduced motion', () => {
+      expect(declarationsFor(OVERLAY, ':host(.shown) .card')).toContainEqual({
+        transition: 'none',
+      });
+    });
+  });
+
   describe('controls settle on the spring', () => {
     it('pops the corner circle buttons in on the spring', () => {
       expect(
