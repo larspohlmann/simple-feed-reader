@@ -64,8 +64,10 @@ final class RefreshHousekeepingTest extends DbTestCase
     {
         $subscription = $this->subscriptionWithArrivals();
 
-        self::assertSame(6, $this->housekeeping()->recordHistoryAndPrune($this->heldKeepalive())->recorded);
+        $work = $this->housekeeping()->recordHistoryAndPrune($this->heldKeepalive());
 
+        self::assertSame(6, $work->recorded);
+        self::assertSame(0, $work->reclaimed);
         $subscriptionId = $subscription->requireId();
         $stored = $this->storedDays()->since([$subscriptionId], '2026-07-20');
         self::assertSame(3, $stored->findDayCount($subscriptionId, '2026-07-20')->arrived);
