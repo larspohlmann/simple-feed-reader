@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Repository\PlannerStatisticsRepository;
 use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefresh;
 use Doctrine\DBAL\Exception as DbalException;
@@ -53,6 +54,11 @@ final readonly class PlannerStatisticsTickSweep implements MaintenanceSweepInter
         }
 
         return PlannerStatisticsRefresh::Refreshed;
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::PlannerStatistics];
     }
 
     public function idleReport(): PlannerStatisticsRefresh

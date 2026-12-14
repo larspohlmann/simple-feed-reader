@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Service\Social\Social\Model\PrivateFeedSyncBudgetModel;
 use App\Service\Social\Social\Model\PrivateFeedSyncReportModel;
 use App\Service\Social\Social\PrivateFeedSyncSweep;
@@ -26,6 +27,11 @@ final readonly class PrivateFeedSyncTickSweep implements MaintenanceSweepInterfa
         return $this->privateFeedSyncSweep->sweep(
             PrivateFeedSyncBudgetModel::fittingBefore($deadline, $this->clock->now(), self::MAX_ACCOUNTS),
         );
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::PrivateFeedSync];
     }
 
     public function idleReport(): PrivateFeedSyncReportModel

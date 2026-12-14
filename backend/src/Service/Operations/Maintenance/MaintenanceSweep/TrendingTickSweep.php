@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Curation\Trending\TrendingRebuild;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -18,6 +19,11 @@ final readonly class TrendingTickSweep implements MaintenanceSweepInterface
     public function run(\DateTimeImmutable $deadline): TrendingRebuildReportModel
     {
         return $this->trendingRebuild->rebuildDueBefore($deadline);
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::Trending];
     }
 
     public function idleReport(): TrendingRebuildReportModel

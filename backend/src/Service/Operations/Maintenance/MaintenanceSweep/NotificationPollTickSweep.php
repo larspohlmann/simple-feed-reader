@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Service\Social\Notification\Model\NotificationPollBudgetModel;
 use App\Service\Social\Notification\Model\NotificationPollReportModel;
 use App\Service\Social\Notification\NotificationPollSweep;
@@ -26,6 +27,11 @@ final readonly class NotificationPollTickSweep implements MaintenanceSweepInterf
         return $this->notificationPollSweep->sweep(
             NotificationPollBudgetModel::fittingBefore($deadline, $this->clock->now(), self::MAX_ACCOUNTS),
         );
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::NotificationPoll];
     }
 
     public function idleReport(): NotificationPollReportModel

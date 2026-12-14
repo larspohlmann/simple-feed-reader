@@ -6,10 +6,15 @@ namespace App\Tests\Service\Operations\Maintenance;
 
 use App\Entity\Entry;
 use App\Entity\Feed;
+use App\Entity\PlannedTaskRun;
 use App\Entity\SavedSearch;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Enum\PlannedTask;
+use App\Enum\PlannedTaskDriver;
+use App\Enum\PlannedTaskMissReason;
 use App\Repository\FeedRepository;
+use App\Repository\PlannedTaskRunRepository;
 use App\Service\Content\LinkCard\Model\LinkCardSweepReportModel;
 use App\Service\Content\Transcript\TranscriptSweep;
 use App\Service\Curation\Recommendation\Run\ForYouSweep;
@@ -36,6 +41,7 @@ use App\Service\Operations\Maintenance\MaintenanceSweep\TranscriptsTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceSweep\TrendingTickSweep;
 use App\Service\Operations\Maintenance\MaintenanceTick;
 use App\Service\Operations\Maintenance\Model\MaintenanceTickReportModel;
+use App\Service\Operations\PlannedTask\PlannedTaskRecorder;
 use App\Service\Outbound\Fetch\Exception\FeedUnreachableException;
 use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
@@ -64,6 +70,7 @@ use App\Tests\Support\PrivateFeedSyncWiring;
 use App\Tests\Support\QueuedLinkPosts;
 use App\Tests\Support\RecordingMaintenanceSweep;
 use App\Tests\Support\RecordingSavedSearchMatcher;
+use App\Tests\Support\RecordingSweepReport;
 use App\Tests\Support\RefreshRunners;
 use App\Tests\Support\ShareLinkCardsWiring;
 use App\Tests\Support\SocialAccounts;
@@ -124,14 +131,19 @@ final class MaintenanceTickTest extends DbTestCase
             {
             }
 
-            public function run(\DateTimeImmutable $deadline): object
+            public function run(\DateTimeImmutable $deadline): RecordingSweepReport
             {
                 $this->entityManager->close();
 
                 return RecordingMaintenanceSweep::ran();
             }
 
-            public function idleReport(): object
+            public function plannedTasks(): array
+            {
+                return [PlannedTask::Digests];
+            }
+
+            public function idleReport(): RecordingSweepReport
             {
                 return RecordingMaintenanceSweep::idle();
             }
@@ -141,7 +153,7 @@ final class MaintenanceTickTest extends DbTestCase
             {
             }
 
-            public function run(\DateTimeImmutable $deadline): object
+            public function run(\DateTimeImmutable $deadline): RecordingSweepReport
             {
                 $this->entityManager->persist(new Feed('https://example.com/after-a-closed-manager.xml'));
                 $this->entityManager->flush();
@@ -149,7 +161,12 @@ final class MaintenanceTickTest extends DbTestCase
                 return RecordingMaintenanceSweep::ran();
             }
 
-            public function idleReport(): object
+            public function plannedTasks(): array
+            {
+                return [PlannedTask::Digests];
+            }
+
+            public function idleReport(): RecordingSweepReport
             {
                 return RecordingMaintenanceSweep::idle();
             }
@@ -165,6 +182,7 @@ final class MaintenanceTickTest extends DbTestCase
             ),
             $clock,
             new ManagerReopener($this->registry()),
+            $this->recorder(),
             self::TICK_WINDOW_SECONDS,
         );
 
@@ -190,6 +208,113 @@ final class MaintenanceTickTest extends DbTestCase
             new \DateTimeImmutable('2026-08-10 12:00:25', new \DateTimeZone('UTC')),
         ], $sweep->deadlines);
         self::assertEquals(['recording' => RecordingMaintenanceSweep::ran()], $report->sweeps->reports);
+    }
+
+    public function testEachSweepRecordsItsTasksAsATickRun(): void
+    {
+        $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
+        $refreshRunner = RefreshRunners::fromContainer(self::getContainer(), $this->entityManager, $clock)
+            ->build(new StubPassFetcher(), new StubFeedFetcher());
+
+        $this->tickOver($refreshRunner, new RecordingMaintenanceSweep(), $clock)->run();
+
+        $record = $this->recordOf(PlannedTask::Digests);
+        self::assertSame(PlannedTaskDriver::Tick, $record->getDriver());
+        self::assertNotNull($record->getKeptUpAt());
+        self::assertNull($record->getMissedAt());
+    }
+
+    public function testTheTickRecordsItselfAndItsRefresh(): void
+    {
+        $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
+        $refreshRunner = RefreshRunners::fromContainer(self::getContainer(), $this->entityManager, $clock)
+            ->build(new StubPassFetcher(), new StubFeedFetcher());
+
+        $this->tickOver($refreshRunner, new RecordingMaintenanceSweep(), $clock)->run();
+
+        foreach ([PlannedTask::MaintenanceTick, PlannedTask::Refresh] as $task) {
+            $record = $this->recordOf($task);
+            self::assertSame(PlannedTaskDriver::Tick, $record->getDriver());
+            self::assertNotNull($record->getKeptUpAt());
+            self::assertNotNull($record->getFinishedAt());
+        }
+    }
+
+    public function testAnAbortedRefreshRecordsAMissForEverySweep(): void
+    {
+        $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
+
+        $this->tickOver($this->abortingRefreshRunner($clock), new RecordingMaintenanceSweep(), $clock)->run();
+
+        $record = $this->recordOf(PlannedTask::Digests);
+        self::assertSame(PlannedTaskMissReason::RefreshAborted, $record->getMissReason());
+        self::assertNull($record->getKeptUpAt());
+        self::assertSame(1, $record->getMissesSinceKeptUp());
+        self::assertNotNull($this->recordOf(PlannedTask::Refresh)->getFailedAt());
+    }
+
+    public function testAThrowingSweepIsRecordedAsFailedAndRethrown(): void
+    {
+        $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
+        $refreshRunner = RefreshRunners::fromContainer(self::getContainer(), $this->entityManager, $clock)
+            ->build(new StubPassFetcher(), new StubFeedFetcher());
+        $throwing = new class implements MaintenanceSweepInterface {
+            public function run(\DateTimeImmutable $deadline): RecordingSweepReport
+            {
+                throw new \RuntimeException('sweep broke');
+            }
+
+            public function plannedTasks(): array
+            {
+                return [PlannedTask::Digests];
+            }
+
+            public function idleReport(): RecordingSweepReport
+            {
+                return RecordingMaintenanceSweep::idle();
+            }
+        };
+        $tick = new MaintenanceTick(
+            $refreshRunner,
+            ['throwing' => $throwing],
+            new LokiSpoolShipper(
+                new LokiClient(new MockHttpClient(), new StubLokiEndpoint()),
+                sys_get_temp_dir() . '/loki-tick-' . bin2hex(random_bytes(4)),
+            ),
+            $clock,
+            new ManagerReopener($this->registry()),
+            $this->recorder(),
+            self::TICK_WINDOW_SECONDS,
+        );
+
+        try {
+            $tick->run();
+            self::fail('The sweep failure must propagate.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('sweep broke', $exception->getMessage());
+        }
+
+        self::assertSame('sweep broke', $this->recordOf(PlannedTask::Digests)->getFailureMessage());
+        self::assertNotNull($this->recordOf(PlannedTask::MaintenanceTick)->getFailedAt());
+    }
+
+    private function recorder(): PlannedTaskRecorder
+    {
+        $recorder = self::getContainer()->get(PlannedTaskRecorder::class);
+        self::assertInstanceOf(PlannedTaskRecorder::class, $recorder);
+
+        return $recorder;
+    }
+
+    private function recordOf(PlannedTask $task): PlannedTaskRun
+    {
+        $this->entityManager->clear();
+        $runs = self::getContainer()->get(PlannedTaskRunRepository::class);
+        self::assertInstanceOf(PlannedTaskRunRepository::class, $runs);
+        $record = $runs->findAllByTask()[$task->value] ?? null;
+        self::assertNotNull($record);
+
+        return $record;
     }
 
     private function abortingRefreshRunner(MockClock $clock): RefreshRunner
@@ -241,6 +366,7 @@ final class MaintenanceTickTest extends DbTestCase
             ),
             $clock,
             new ManagerReopener($this->registry()),
+            $this->recorder(),
             self::TICK_WINDOW_SECONDS,
         );
     }
@@ -552,6 +678,7 @@ final class MaintenanceTickTest extends DbTestCase
             ),
             $clock,
             new ManagerReopener($this->registry()),
+            $this->recorder(),
             $overrides->windowSeconds,
         );
     }

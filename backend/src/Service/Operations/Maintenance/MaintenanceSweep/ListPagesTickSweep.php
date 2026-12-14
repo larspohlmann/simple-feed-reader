@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Service\Library\ListCache\ListCacheUpkeep;
 use App\Service\Operations\Maintenance\Model\ListPagesSweepReportModel;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
@@ -26,6 +27,11 @@ final readonly class ListPagesTickSweep implements MaintenanceSweepInterface
             $tick->rebuild->deferredUsers,
             $tick->prunedChanges,
         );
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::ListPages];
     }
 
     public function idleReport(): ListPagesSweepReportModel

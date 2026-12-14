@@ -62,7 +62,13 @@ final readonly class PlannedTaskRecorder
         }
     }
 
-    /** @param \Closure(): VerdictReportInterface $work */
+    /**
+     * @template TReport of VerdictReportInterface
+     *
+     * @param \Closure(): TReport $work
+     *
+     * @return TReport
+     */
     public function recordAround(PlannedRunModel $run, \Closure $work): VerdictReportInterface
     {
         $started = $this->recordStarted($run);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Service\Outbound\Image\ImageVerificationSweep;
 use App\Service\Outbound\Image\Model\ImageVerificationBudgetModel;
 use App\Service\Outbound\Image\Model\ImageVerificationReportModel;
@@ -26,6 +27,11 @@ final readonly class ImageVerificationTickSweep implements MaintenanceSweepInter
         return $this->imageVerificationSweep->verifyDue(
             ImageVerificationBudgetModel::fromHalfTheRemainingTime($deadline, $this->clock->now(), self::MAX_SECONDS),
         );
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::ImageVerification];
     }
 
     public function idleReport(): ImageVerificationReportModel

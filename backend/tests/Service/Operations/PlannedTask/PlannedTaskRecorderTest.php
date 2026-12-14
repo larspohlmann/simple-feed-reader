@@ -75,7 +75,7 @@ final class PlannedTaskRecorderTest extends DbTestCase
         $run = $this->planned(PlannedTask::Digests);
 
         try {
-            $this->recorder->recordAround($run, static fn (): never => throw new \RuntimeException('it broke'));
+            $this->recorder->recordAround($run, static fn (): RunVerdict => self::breakWith('it broke'));
             self::fail('The exception must propagate.');
         } catch (\RuntimeException $exception) {
             self::assertSame('it broke', $exception->getMessage());
@@ -132,10 +132,10 @@ final class PlannedTaskRecorderTest extends DbTestCase
         $run = $this->planned(PlannedTask::Digests);
 
         try {
-            $this->recorder->recordAround($run, function (): never {
+            $this->recorder->recordAround($run, function (): RunVerdict {
                 $this->entityManager->close();
 
-                throw new \RuntimeException('broken after close');
+                return self::breakWith('broken after close');
             });
             self::fail('The exception must propagate.');
         } catch (\RuntimeException $exception) {
@@ -160,6 +160,11 @@ final class PlannedTaskRecorderTest extends DbTestCase
 
         $settingRows = $this->entityManager->getConnection()->fetchOne('SELECT COUNT(*) FROM instance_setting');
         self::assertEquals(0, $settingRows);
+    }
+
+    private static function breakWith(string $message): RunVerdict
+    {
+        throw new \RuntimeException($message);
     }
 
     private function planned(PlannedTask ...$tasks): PlannedRunModel

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Http\MaintenanceTickJson;
 use App\Service\Ingestion\Refresh\Model\RefreshReportModel;
 use App\Service\Operations\Logging\Loki\Model\LokiSpoolReportModel;
@@ -81,6 +82,32 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
         foreach ($this->wiredSweeps() as $name => $class) {
             self::assertSame($name, TaggedItemOf::index($class));
         }
+    }
+
+    public function testEveryTickSweepNamesAtLeastOnePlannedTask(): void
+    {
+        foreach ($this->wiredSweepServices() as $name => $sweep) {
+            self::assertNotSame([], $sweep->plannedTasks(), $name);
+        }
+    }
+
+    public function testTheSweepsTogetherNameEveryPlannedTaskTheTickDoesNotRecordItself(): void
+    {
+        $named = [];
+        foreach ($this->wiredSweepServices() as $sweep) {
+            array_push($named, ...$sweep->plannedTasks());
+        }
+        $recordedElsewhere = [PlannedTask::FailedMessagePurge, PlannedTask::Refresh, PlannedTask::MaintenanceTick];
+        $unnamed = array_values(array_filter(
+            PlannedTask::cases(),
+            static fn (PlannedTask $task): bool => !\in_array($task, [...$named, ...$recordedElsewhere], true),
+        ));
+
+        self::assertSame([], $unnamed);
+        self::assertCount(\count($named), array_unique(array_column(array_map(
+            static fn (PlannedTask $task): array => ['task' => $task->value],
+            $named,
+        ), 'task')));
     }
 
     public function testATickJsonMapperClaimsEverySweepsReport(): void
