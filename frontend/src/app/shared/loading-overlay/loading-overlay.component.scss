@@ -5,11 +5,20 @@
   position: absolute;
   inset: var(--loading-overlay-inset, 0);
   z-index: 2;
+}
+
+/* A host over a page that scrolls runs the page's length; the stage keeps the card centred in the
+   screen between the consumer's chrome, `--loading-overlay-top` and `--loading-overlay-bottom` (#2963). */
+.stage {
+  position: sticky;
+  top: var(--loading-overlay-top, 0);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
+  height: min(
+    100%,
+    100dvh - var(--loading-overlay-top, 0rem) - var(--loading-overlay-bottom, 0rem)
+  );
 }
 
 @include veil.host-fade;

@@ -577,7 +577,8 @@ Use them together: `transform var(--spring-duration) var(--spring)`.
 A panel sliding in across the screen (the article, story and linked-article overlays) takes the
 firmer `--spring-panel` / `--spring-panel-duration` instead: `spring(1400, 60)`, 1.5 % overshoot,
 settled in `0.24s` (#2945). The 6 % of `--spring` carries a full screen width about 23px too far
-on a phone.
+on a phone. The narrow sidebar drawer sits between the two on `--spring-drawer` /
+`--spring-drawer-duration`: `spring(700, 40)`, 2.7 % overshoot, `0.32s` (#2963).
 
 - **Springs:** entrances and settles: panels sliding in (article, story, linked
   article, action sheet, big player, the narrow sidebar drawer as it opens), the corner
@@ -591,6 +592,9 @@ on a phone.
   collapse and the spring (the #2941 settle did both).
 - **The loading overlay's card grows in on the spring (#2943),** from `scale(0.2)`,
   overshooting before it settles, and shrinks back on a plain ease as its veil fades out.
+  The card centres in the visible stretch between the consumer's chrome, not in the host:
+  a host over a page that scrolls runs the page's length, so a sticky `.stage` holds the
+  card, clear of `--loading-overlay-top` and `--loading-overlay-bottom` (#2963).
 - **A smooth jump lands on the spring (#2932, #2935):** back to top, a contents or
   related-articles jump in an article, a category jump on Discover. The scroll stays the
   browser's native smooth scroll, whose curve CSS cannot set. When it arrives,
