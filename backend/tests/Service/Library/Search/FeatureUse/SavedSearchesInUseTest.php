@@ -10,7 +10,6 @@ use App\Entity\SavedSearch;
 use App\Enum\PlannedTask;
 use App\Repository\SavedSearchRepository;
 use App\Service\Library\Search\FeatureUse\SavedSearchesInUse;
-use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Tests\DbTestCase;
 use App\Tests\Support\SeedsUsers;
 
@@ -30,28 +29,20 @@ final class SavedSearchesInUseTest extends DbTestCase
         self::assertFalse($this->check()->isInUse());
     }
 
-    public function testSavedSearchesAreNotInUseWithoutAnEntryToMatch(): void
+    public function testSavedSearchesAreInUseForASearchNothingIsPendingFor(): void
     {
-        $this->search();
-
-        self::assertFalse($this->check()->isInUse());
-    }
-
-    public function testSavedSearchesAreInUseForASearchBehindASettledEntry(): void
-    {
-        $this->settledEntry();
         $this->search();
 
         self::assertTrue($this->check()->isInUse());
     }
 
-    public function testSavedSearchesAreNotInUseOnceEverySearchCaughtUp(): void
+    public function testSavedSearchesAreInUseOnceEverySearchCaughtUp(): void
     {
         $entry = $this->settledEntry();
         $this->search()->advanceMatchedUpTo($entry->requireId());
         $this->entityManager->flush();
 
-        self::assertFalse($this->check()->isInUse());
+        self::assertTrue($this->check()->isInUse());
     }
 
     private function settledEntry(): Entry
@@ -78,10 +69,8 @@ final class SavedSearchesInUseTest extends DbTestCase
     private function check(): SavedSearchesInUse
     {
         $searches = self::getContainer()->get(SavedSearchRepository::class);
-        $ceiling = self::getContainer()->get(SettledCeiling::class);
         self::assertInstanceOf(SavedSearchRepository::class, $searches);
-        self::assertInstanceOf(SettledCeiling::class, $ceiling);
 
-        return new SavedSearchesInUse($searches, $ceiling);
+        return new SavedSearchesInUse($searches);
     }
 }

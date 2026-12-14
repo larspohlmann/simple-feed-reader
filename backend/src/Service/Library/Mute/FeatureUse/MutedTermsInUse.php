@@ -21,6 +21,6 @@ final readonly class MutedTermsInUse implements FeatureUseInterface
 
     public function isInUse(): bool
     {
-        return $this->mutedTerms->hasBackfilling();
+        return $this->mutedTerms->hasMutedTerm();
     }
 }

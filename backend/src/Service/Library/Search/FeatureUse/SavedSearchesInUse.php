@@ -7,14 +7,11 @@ namespace App\Service\Library\Search\FeatureUse;
 use App\Enum\PlannedTask;
 use App\Repository\SavedSearchRepository;
 use App\Service\Foundation\FeatureUse\FeatureUseInterface;
-use App\Service\Library\Search\Membership\SettledCeiling;
 
 final readonly class SavedSearchesInUse implements FeatureUseInterface
 {
-    public function __construct(
-        private SavedSearchRepository $searches,
-        private SettledCeiling $settledCeiling,
-    ) {
+    public function __construct(private SavedSearchRepository $searches)
+    {
     }
 
     public function plannedTasks(): array
@@ -24,6 +21,6 @@ final readonly class SavedSearchesInUse implements FeatureUseInterface
 
     public function isInUse(): bool
     {
-        return $this->searches->hasBelowMark($this->settledCeiling->readSettledCeiling());
+        return $this->searches->hasSavedSearch();
     }
 }

@@ -132,4 +132,13 @@ final class MutedTermRepository extends ServiceEntityRepository
             ->getQuery()
             ->getScalarResult();
     }
+
+    public function hasMutedTerm(): bool
+    {
+        return [] !== $this->createQueryBuilder('term')
+            ->select('term.id')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getSingleColumnResult();
+    }
 }

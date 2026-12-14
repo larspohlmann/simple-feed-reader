@@ -117,12 +117,10 @@ final class SavedSearchRepository extends ServiceEntityRepository implements Dig
         return $searches;
     }
 
-    public function hasBelowMark(int $ceiling): bool
+    public function hasSavedSearch(): bool
     {
         return [] !== $this->createQueryBuilder('s')
             ->select('s.id')
-            ->andWhere('s.matchedUpToEntryId < :ceiling')
-            ->setParameter('ceiling', $ceiling)
             ->setMaxResults(1)
             ->getQuery()
             ->getSingleColumnResult();

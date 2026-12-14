@@ -117,6 +117,18 @@ final class MutedTermRepositoryTest extends DbTestCase
         self::assertFalse($this->terms()->hasBackfilling());
     }
 
+    public function testHasMutedTermIgnoresWhetherTheBackfillIsDone(): void
+    {
+        self::assertFalse($this->terms()->hasMutedTerm());
+
+        $caughtUp = $this->persistMutedTerm($this->user, MutedTermKind::Words, 'done');
+        $caughtUp->startBackfillUpTo(10);
+        $caughtUp->advanceMatchedUpTo(10);
+        $this->entityManager->flush();
+
+        self::assertTrue($this->terms()->hasMutedTerm());
+    }
+
     public function testTheSameNormalizedTermTwiceForOneUserAndKindIsRefusedByTheDatabase(): void
     {
         $this->persistMutedTerm($this->user, MutedTermKind::Words, 'Bayern');

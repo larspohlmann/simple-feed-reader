@@ -37,14 +37,14 @@ final class MutedTermsInUseTest extends DbTestCase
         self::assertTrue($this->check()->isInUse());
     }
 
-    public function testMutedTermsAreNotInUseOnceEveryTermCaughtUp(): void
+    public function testMutedTermsAreInUseOnceEveryTermCaughtUp(): void
     {
         $term = $this->persistMutedTerm($this->user('muted-done@example.test'), MutedTermKind::Words, 'Bayern');
         $term->startBackfillUpTo(10);
         $term->advanceMatchedUpTo(10);
         $this->entityManager->flush();
 
-        self::assertFalse($this->check()->isInUse());
+        self::assertTrue($this->check()->isInUse());
     }
 
     private function check(): MutedTermsInUse
