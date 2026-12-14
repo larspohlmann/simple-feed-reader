@@ -132,3 +132,9 @@ services:
         autowire: true
         arguments:
             $pages: '@App\Tests\Support\ListCache\CountingEntryListPages'
+
+    # Nothing in the app reads the feature list as a whole, so the wiring test reads it through this id.
+    test.feature_uses:
+        class: IteratorIterator
+        public: true
+        arguments: [!tagged_iterator app.feature_use]

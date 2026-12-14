@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service\Operations\PlannedTask;
+
+use App\Enum\PlannedTask;
+use App\Service\Foundation\FeatureUse\FeatureUseInterface;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
+
+final readonly class PlannedTaskActivity
+{
+    /** @param iterable<FeatureUseInterface> $features */
+    public function __construct(
+        #[AutowireIterator('app.feature_use')]
+        private iterable $features,
+    ) {
+    }
+
+    public function isActive(PlannedTask $task): bool
+    {
+        $named = false;
+
+        foreach ($this->features as $feature) {
+            if (!in_array($task, $feature->plannedTasks(), true)) {
+                continue;
+            }
+
+            if ($feature->isInUse()) {
+                return true;
+            }
+
+            $named = true;
+        }
+
+        return !$named;
+    }
+}
