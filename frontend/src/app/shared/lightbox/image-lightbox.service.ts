@@ -54,6 +54,7 @@ export class ImageLightbox {
     this.registerElements(lightbox);
     this.correctPlaceholderSizes(lightbox);
     photoSwipe.on('destroy', () => this.release(lightbox));
+    photoSwipe.on('close', () => (photoSwipe.options.easing = PHOTOSWIPE_EASING));
     const closed = new Promise<void>((resolve) => photoSwipe.on('destroy', () => resolve()));
     photoSwipe.init();
     return { close: () => this.closeIfCurrent(photoSwipe), closed };
@@ -98,6 +99,7 @@ export class ImageLightbox {
       arrowNextSVG: symbol('chevron_right'),
       closeSVG: symbol('close'),
       zoomSVG: symbol('zoom_in'),
+      ...springTiming(),
     };
   }
 
@@ -203,4 +205,20 @@ function loadedSize(
 
 function symbol(name: string): string {
   return `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
+}
+
+/** PhotoSwipe's default, kept for closing: exits don't spring (#2934). */
+const PHOTOSWIPE_EASING = 'cubic-bezier(.4,0,.22,1)';
+
+function springTiming(): Pick<
+  PhotoSwipeOptions,
+  'easing' | 'showAnimationDuration' | 'zoomAnimationDuration'
+> {
+  const root = getComputedStyle(document.documentElement);
+  const duration = parseFloat(root.getPropertyValue('--spring-duration')) * 1000;
+  return {
+    easing: root.getPropertyValue('--spring').trim(),
+    showAnimationDuration: duration,
+    zoomAnimationDuration: duration,
+  };
 }

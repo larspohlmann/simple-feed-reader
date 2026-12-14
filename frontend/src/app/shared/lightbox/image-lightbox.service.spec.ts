@@ -101,6 +101,38 @@ describe('ImageLightbox', () => {
     expect(photoSwipe.init).toHaveBeenCalledTimes(1);
   });
 
+  describe('on the spring (#2934)', () => {
+    beforeEach(() => {
+      document.documentElement.style.setProperty('--spring', 'linear(0, 1.06, 1)');
+      document.documentElement.style.setProperty('--spring-duration', '0.53s');
+    });
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--spring');
+      document.documentElement.style.removeProperty('--spring-duration');
+    });
+
+    it('zooms open and zooms in on the spring', async () => {
+      await lightbox.open(galleryOf([slide()]));
+
+      expect(FakePhotoSwipe.latest().options).toMatchObject({
+        easing: 'linear(0, 1.06, 1)',
+        showAnimationDuration: 530,
+        zoomAnimationDuration: 530,
+      });
+    });
+
+    it('closes on PhotoSwipe’s own curve, as exits do', async () => {
+      await lightbox.open(galleryOf([slide()]));
+      const photoSwipe = FakePhotoSwipe.latest();
+
+      photoSwipe.dispatch('close');
+
+      expect(photoSwipe.options.easing).toBe('cubic-bezier(.4,0,.22,1)');
+      expect(photoSwipe.options).not.toHaveProperty('hideAnimationDuration');
+    });
+  });
+
   it('labels its controls in the active language', async () => {
     await lightbox.open(galleryOf([slide()]));
 
