@@ -64,6 +64,21 @@ describe('TasksSectionComponent', () => {
     return Array.from(fixture.nativeElement.querySelectorAll('tbody tr'));
   }
 
+  function names(fixture: ComponentFixture<TasksSectionComponent>): string[] {
+    return rows(fixture)
+      .filter((row) => !row.classList.contains('backlog'))
+      .map((row) => text(row.querySelector('th[scope=row]')));
+  }
+
+  function header(fixture: ComponentFixture<TasksSectionComponent>, cssClass: string): HTMLElement {
+    return fixture.nativeElement.querySelector(`thead th.${cssClass}`);
+  }
+
+  function clickHeader(fixture: ComponentFixture<TasksSectionComponent>, cssClass: string): void {
+    header(fixture, cssClass).querySelector('button')!.click();
+    fixture.detectChanges();
+  }
+
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-12-14T10:00:00Z') });
   });
@@ -100,7 +115,7 @@ describe('TasksSectionComponent', () => {
     expect(intervals).toEqual(['every 10 sec', 'every minute', 'every 5 min', 'hourly', 'daily']);
   });
 
-  it('shows each further backlog on a sub-row', () => {
+  it('shows every backlog of a task with several queues on its own row', () => {
     const fixture = show([
       task({
         task: 'recommendation_runs_advance',
@@ -111,19 +126,20 @@ describe('TasksSectionComponent', () => {
       }),
     ]);
 
-    const [main, sub] = rows(fixture);
-    expect(rows(fixture)).toHaveLength(2);
-    expect(text(main.querySelector('th[scope=row]'))).toBe(
-      'Advance recommendation runs Recommendation runs',
-    );
-    expect(text(main.querySelector('.waiting'))).toBe('3');
-    expect(text(main.querySelector('.oldest'))).toBe('3 hr. ago');
-    expect(sub.classList).toContain('backlog');
-    expect(text(sub.querySelector('th[scope=row]'))).toBe('Profile runs');
-    expect(text(sub.querySelector('.waiting'))).toBe('2');
-    expect(text(sub.querySelector('.expected'))).toBe('');
-    expect(text(sub.querySelector('.oldest'))).toBe('—');
-    expect(text(sub.querySelector('.status'))).toBe('');
+    const [main, first, second] = rows(fixture);
+    expect(rows(fixture)).toHaveLength(3);
+    expect(text(main.querySelector('th[scope=row]'))).toBe('Advance recommendation runs');
+    expect(text(main.querySelector('.waiting'))).toBe('');
+    expect(text(main.querySelector('.oldest'))).toBe('');
+    expect(first.classList).toContain('backlog');
+    expect(text(first.querySelector('th[scope=row]'))).toBe('Recommendation runs');
+    expect(text(first.querySelector('.waiting'))).toBe('3');
+    expect(text(first.querySelector('.oldest'))).toBe('3 hr. ago');
+    expect(text(second.querySelector('th[scope=row]'))).toBe('Profile runs');
+    expect(text(second.querySelector('.waiting'))).toBe('2');
+    expect(text(second.querySelector('.oldest'))).toBe('—');
+    expect(text(second.querySelector('.status'))).toBe('');
+    expect(text(second.querySelector('.expected'))).toBe('');
   });
 
   it('shows a dash for a task without backlog', () => {
@@ -150,18 +166,18 @@ describe('TasksSectionComponent', () => {
       }),
     ]);
 
-    const status = rows(fixture)[0].querySelector('.status')!;
-    expect(status.classList).toContain('late');
-    expect(text(status.querySelector('.verdict'))).toBe('Late');
-    expect(text(status.querySelector('.misses'))).toBe('Missed 4× (no time left)');
+    const row = rows(fixture)[0];
+    expect(row.classList).toContain('late');
+    expect(text(row.querySelector('.status .verdict'))).toBe('Late');
+    expect(text(row.querySelector('.task .misses'))).toBe('Missed 4× (no time left)');
   });
 
   it('marks a task whose backlog piles up', () => {
     const fixture = show([task({ status: 'piling_up' })]);
 
-    const status = rows(fixture)[0].querySelector('.status')!;
-    expect(status.classList).toContain('piling-up');
-    expect(text(status.querySelector('.verdict'))).toBe('Piling up');
+    const row = rows(fixture)[0];
+    expect(row.classList).toContain('piling-up');
+    expect(text(row.querySelector('.status .verdict'))).toBe('Piling up');
   });
 
   it('shows the misses without a reason when none was recorded', () => {
@@ -179,11 +195,11 @@ describe('TasksSectionComponent', () => {
       }),
     ]);
 
-    const status = rows(fixture)[0].querySelector('.status')!;
-    expect(status.classList).toContain('failing');
-    expect(text(status.querySelector('.verdict'))).toBe('Failing');
-    expect(text(status.querySelector('.failure'))).toBe('Connection refused');
-    expect(status.querySelector('.misses')).toBeNull();
+    const row = rows(fixture)[0];
+    expect(row.classList).toContain('failing');
+    expect(text(row.querySelector('.status .verdict'))).toBe('Failing');
+    expect(text(row.querySelector('.task .failure'))).toBe('Connection refused');
+    expect(row.querySelector('.misses')).toBeNull();
   });
 
   it('says a failing task reported a failure when it left no message', () => {
@@ -191,7 +207,7 @@ describe('TasksSectionComponent', () => {
       task({ status: 'failing', failedAt: '2026-12-14T09:59:30+00:00', failureMessage: null }),
     ]);
 
-    expect(text(rows(fixture)[0].querySelector('.status .failure'))).toBe('Reported a failure');
+    expect(text(rows(fixture)[0].querySelector('.task .failure'))).toBe('Reported a failure');
   });
 
   it('shows not finished for a run the backend calls unfinished', () => {
@@ -201,10 +217,91 @@ describe('TasksSectionComponent', () => {
     expect(notes).toEqual(['Not finished', '']);
   });
 
-  it('says never for a task that has not kept up yet', () => {
+  it('says not run yet for an on-time task that never started', () => {
     const fixture = show([task({ keptUpAt: null, startedAt: null, finishedAt: null })]);
 
-    expect(text(rows(fixture)[0].querySelector('.kept-up'))).toBe('Never');
+    const row = rows(fixture)[0];
+    expect(row.classList).toContain('not-run');
+    expect(text(row.querySelector('.status .verdict'))).toBe('Not run yet');
+    expect(text(row.querySelector('.kept-up'))).toBe('—');
+  });
+
+  it('keeps on time for a task that started but has not kept up yet', () => {
+    const fixture = show([task({ keptUpAt: null })]);
+
+    expect(text(rows(fixture)[0].querySelector('.status .verdict'))).toBe('On time');
+    expect(text(rows(fixture)[0].querySelector('.kept-up'))).toBe('—');
+  });
+
+  it('sorts by status, worst first, until a header is clicked', () => {
+    const fixture = show([
+      task({ task: 'digests', startedAt: null, keptUpAt: null }),
+      task({ task: 'refresh' }),
+      task({ task: 'trending', status: 'piling_up' }),
+      task({ task: 'story_ai', status: 'failing' }),
+      task({ task: 'transcripts', status: 'late' }),
+    ]);
+
+    expect(names(fixture)).toEqual([
+      'Story titles',
+      'Transcripts',
+      'Trending',
+      'Feed refresh',
+      'Digests',
+    ]);
+    expect(header(fixture, 'status').getAttribute('aria-sort')).toBe('ascending');
+    expect(text(header(fixture, 'status').querySelector('.sort-mark'))).toBe('▾');
+    expect(text(header(fixture, 'task').querySelector('.sort-mark'))).toBe('⇅');
+    expect(header(fixture, 'task').hasAttribute('aria-sort')).toBe(false);
+  });
+
+  it('sorts by the clicked column and reverses on a second click', () => {
+    const fixture = show([
+      task({ task: 'trending', expectedSeconds: 300 }),
+      task({ task: 'digests', expectedSeconds: 3600 }),
+      task({ task: 'link_cards', expectedSeconds: 60 }),
+    ]);
+
+    clickHeader(fixture, 'task');
+    expect(names(fixture)).toEqual(['Digests', 'Link cards', 'Trending']);
+    expect(header(fixture, 'task').getAttribute('aria-sort')).toBe('ascending');
+
+    clickHeader(fixture, 'task');
+    expect(names(fixture)).toEqual(['Trending', 'Link cards', 'Digests']);
+    expect(header(fixture, 'task').getAttribute('aria-sort')).toBe('descending');
+    expect(text(header(fixture, 'task').querySelector('.sort-mark'))).toBe('▴');
+
+    clickHeader(fixture, 'expected');
+    expect(names(fixture)).toEqual(['Link cards', 'Trending', 'Digests']);
+    expect(text(header(fixture, 'task').querySelector('.sort-mark'))).toBe('⇅');
+  });
+
+  it("keeps a task's queue rows under it when sorting by waiting", () => {
+    const fixture = show([
+      task({
+        task: 'refresh',
+        backlogs: [{ queue: 'due_feeds', waiting: 4, oldestQueuedAt: null }],
+      }),
+      task({
+        task: 'recommendation_runs_advance',
+        backlogs: [
+          { queue: 'recommendation_runs', waiting: 3, oldestQueuedAt: null },
+          { queue: 'profile_runs', waiting: 2, oldestQueuedAt: null },
+        ],
+      }),
+      task({ task: 'digests' }),
+    ]);
+
+    clickHeader(fixture, 'waiting');
+
+    expect(rows(fixture).map((row) => text(row.querySelector('th[scope=row]')))).toEqual([
+      'Advance recommendation runs',
+      'Recommendation runs',
+      'Profile runs',
+      'Feed refresh',
+      'Digests',
+    ]);
+    expect(header(fixture, 'waiting').getAttribute('aria-sort')).toBe('descending');
   });
 
   it('reloads on refresh', () => {

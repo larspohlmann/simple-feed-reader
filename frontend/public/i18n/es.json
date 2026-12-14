@@ -931,7 +931,6 @@
       "everyMinute": "cada minuto",
       "hourly": "cada hora",
       "daily": "a diario",
-      "never": "Nunca",
       "notFinished": "Sin terminar",
       "reportedFailure": "Informó de un fallo",
       "missed": "Perdida {{count}}×",
@@ -944,7 +943,8 @@
         "on_time": "A tiempo",
         "late": "Con retraso",
         "piling_up": "Se acumula",
-        "failing": "Fallando"
+        "failing": "Fallando",
+        "not_run": "Aún sin ejecutar"
       },
       "name": {
         "refresh": "Actualización de feeds",

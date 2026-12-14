@@ -931,7 +931,6 @@
       "everyMinute": "every minute",
       "hourly": "hourly",
       "daily": "daily",
-      "never": "Never",
       "notFinished": "Not finished",
       "reportedFailure": "Reported a failure",
       "missed": "Missed {{count}}×",
@@ -944,7 +943,8 @@
         "on_time": "On time",
         "late": "Late",
         "piling_up": "Piling up",
-        "failing": "Failing"
+        "failing": "Failing",
+        "not_run": "Not run yet"
       },
       "name": {
         "refresh": "Feed refresh",
