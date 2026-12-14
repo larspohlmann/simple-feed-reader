@@ -5,8 +5,9 @@ import { ReaderApi } from '../reader-api';
 import { RefreshScope } from '../query/query';
 import { RefreshProgress, RefreshReport } from '../models';
 
+const BUSY_RETRY_BUDGET_MS = 30_000;
 const BUSY_BACKOFF_MS = 1500;
-const MAX_BUSY_RETRIES = 5;
+export const MAX_BUSY_RETRIES = BUSY_RETRY_BUDGET_MS / BUSY_BACKOFF_MS;
 
 /** Why a refresh ended without fetching what it was asked to fetch. A union
  *  rather than a `Problem` because two of the three aren't HTTP failures at all

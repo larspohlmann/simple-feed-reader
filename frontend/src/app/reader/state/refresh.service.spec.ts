@@ -3,7 +3,7 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../core/api';
-import { RefreshService } from './refresh.service';
+import { MAX_BUSY_RETRIES, RefreshService } from './refresh.service';
 import { RefreshReport } from '../models';
 import { refreshReport } from '../../../testing/refresh-report';
 
@@ -219,7 +219,7 @@ describe('RefreshService', () => {
     const busy = report({ status: 'busy', progress: { done: 0, total: 0 }, remaining: 0 });
 
     // The first call plus MAX_BUSY_RETRIES more, all answered busy.
-    for (let attempt = 0; attempt <= 5; attempt++) {
+    for (let attempt = 0; attempt <= MAX_BUSY_RETRIES; attempt++) {
       ctrl.expectOne('https://api.test/api/refresh').flush(busy);
       tick(1500);
     }

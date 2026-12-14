@@ -156,6 +156,24 @@ describe('TasksSectionComponent', () => {
     expect(text(rows(fixture)[1].querySelector('.oldest'))).toBe('—');
   });
 
+  it('shows a dash where nothing is waiting', () => {
+    const fixture = show([
+      task({ backlogs: [{ queue: 'due_feeds', waiting: 0, oldestQueuedAt: null }] }),
+      task({
+        task: 'recommendation_runs_advance',
+        backlogs: [
+          { queue: 'recommendation_runs', waiting: 0, oldestQueuedAt: null },
+          { queue: 'profile_runs', waiting: 2, oldestQueuedAt: null },
+        ],
+      }),
+    ]);
+
+    const [single, , emptyQueue, busyQueue] = rows(fixture);
+    expect(text(single.querySelector('.waiting'))).toBe('—');
+    expect(text(emptyQueue.querySelector('.waiting'))).toBe('—');
+    expect(text(busyQueue.querySelector('.waiting'))).toBe('2');
+  });
+
   it('marks a late task and shows its misses and reason', () => {
     const fixture = show([
       task({

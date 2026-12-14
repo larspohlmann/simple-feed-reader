@@ -96,6 +96,23 @@ describe('sortTasks', () => {
     expect(order(tasks, 'waiting', true)).toEqual(['refresh', 'link_cards', 'digests']);
   });
 
+  it('sorts tasks with nothing waiting with those without a queue, last both ways', () => {
+    const tasks = [
+      task('transcripts', { backlogs: [queued(0, null)] }),
+      task('digests'),
+      task('refresh', { backlogs: [queued(4, null)] }),
+      task('link_cards', { backlogs: [queued(0, null), queued(0, null)] }),
+    ];
+
+    expect(order(tasks, 'waiting')).toEqual(['refresh', 'transcripts', 'digests', 'link_cards']);
+    expect(order(tasks, 'waiting', true)).toEqual([
+      'refresh',
+      'transcripts',
+      'digests',
+      'link_cards',
+    ]);
+  });
+
   it('sorts oldest by the oldest item across queues, empty queues last', () => {
     const tasks = [
       task('refresh', { backlogs: [queued(1, '2026-12-14T09:00:00+00:00')] }),

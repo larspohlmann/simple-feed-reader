@@ -11,6 +11,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Lock\Exception\LockAcquiringException;
 use Symfony\Component\Lock\Exception\LockConflictedException;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 
 final class SweepLockKeepaliveTest extends TestCase
 {
@@ -174,6 +176,17 @@ final class SweepLockKeepaliveTest extends TestCase
         $keepalive->beat();
 
         self::assertTrue($keepalive->isHoldingTheLock());
+    }
+
+    public function testReleasingFreesTheLockForTheNextSweep(): void
+    {
+        $lockFactory = new LockFactory(new InMemoryStore());
+        $lock = $lockFactory->createLock('sweep');
+        self::assertTrue($lock->acquire());
+
+        SweepLockKeepalive::holding($lock, $this->clock, $this->clock->now()->getTimestamp(), $this->logger)->release();
+
+        self::assertTrue($lockFactory->createLock('sweep')->acquire());
     }
 
     private function buildKeepalive(RefreshCountingLock $lock, int $secondsToDeadline): SweepLockKeepalive

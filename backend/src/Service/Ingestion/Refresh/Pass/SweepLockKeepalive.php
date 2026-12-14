@@ -87,6 +87,11 @@ final class SweepLockKeepalive
         $this->renew();
     }
 
+    public function release(): void
+    {
+        $this->lock->release();
+    }
+
     private function renew(): void
     {
         try {

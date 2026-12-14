@@ -19,9 +19,8 @@ export const SIDEBAR_POLL_IDLE_LIMIT_MS = 2 * 60 * 60 * 1000;
 export const SIDEBAR_HIDDEN_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
 /** The floor under the change marker (#720). Every tenth tick fetches counts
- *  even when the marker hasn't moved -- five minutes, the refresh worker's own
- *  period -- so a touch site nobody wrote degrades gracefully instead of
- *  freezing a badge; worst-case staleness never exceeds the refresh interval. */
+ *  even when the marker hasn't moved -- every five minutes -- so a touch site
+ *  nobody wrote leaves a badge at most five minutes stale instead of frozen. */
 export const SIDEBAR_POLL_MARKER_FLOOR_TICKS = 10;
 
 /** The static change marker the refresh moves on a real import (#720). Served

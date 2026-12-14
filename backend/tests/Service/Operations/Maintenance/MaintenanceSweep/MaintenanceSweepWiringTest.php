@@ -97,7 +97,12 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
         foreach ($this->wiredSweepServices() as $sweep) {
             array_push($named, ...$sweep->plannedTasks());
         }
-        $recordedElsewhere = [PlannedTask::FailedMessagePurge, PlannedTask::Refresh, PlannedTask::MaintenanceTick];
+        $recordedElsewhere = [
+            PlannedTask::FailedMessagePurge,
+            PlannedTask::EntryCleanup,
+            PlannedTask::Refresh,
+            PlannedTask::MaintenanceTick,
+        ];
         $unnamed = array_values(array_filter(
             PlannedTask::cases(),
             static fn (PlannedTask $task): bool => !\in_array($task, [...$named, ...$recordedElsewhere], true),
