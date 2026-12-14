@@ -11,14 +11,16 @@ use App\Tests\Support\PlannerProbeTable;
 
 final class RefreshPlannerStatisticsTest extends DbTestCase
 {
-    protected function setUp(): void
+    public function testTheDatabaseKeepingItsOwnStatisticsHasNothingDue(): void
     {
-        parent::setUp();
-        $this->skipUnlessSqlite();
+        $this->skipUnlessMySql();
+
+        self::assertSame(RunVerdict::NothingDue, $this->task()->__invoke());
     }
 
     public function testStatisticsTakenWhileATableWasTinyAreRetakenOnceRowsArrive(): void
     {
+        $this->skipUnlessSqlite();
         $connection = $this->entityManager->getConnection();
         PlannerProbeTable::createAnalyzedAtTwoRowsThenFilled($connection);
 

@@ -49,13 +49,14 @@ final class PlannedTaskRunListener implements ResetInterface
     public function onPostRun(PostRunEvent $event): void
     {
         $started = $this->takeStartedRun($event->getMessageContext()->id);
-        if (null === $started) {
+        $message = $event->getMessage();
+        if (null === $started || !$message instanceof ServiceCallMessage) {
             return;
         }
         $result = $event->getResult();
         if (!$result instanceof VerdictReportInterface) {
             throw new \LogicException(
-                sprintf('Scheduled task %s returned no verdict report.', $event->getMessage()::class),
+                sprintf('Scheduled service %s returned no verdict report.', $message->getServiceId()),
             );
         }
 
