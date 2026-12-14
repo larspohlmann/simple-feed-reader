@@ -194,6 +194,7 @@ describe('NotificationListComponent (#2240)', () => {
     expect(markSeen?.querySelector('app-pending-dots')).not.toBeNull();
     expect(markSeen?.querySelector('app-icon')).toBeNull();
     expect(markSeen?.getAttribute('aria-busy')).toBe('true');
+    expect(element.querySelector('app-loading-overlay.shown')).not.toBeNull();
     const request = http.expectOne(seenUrl);
     expect(request.request.body).toEqual({ network: 'bluesky', upTo: 9 });
     request.flush(null, { status: 204, statusText: 'No Content' });
@@ -203,6 +204,7 @@ describe('NotificationListComponent (#2240)', () => {
     expect(markSeen?.querySelector('app-pending-dots')).toBeNull();
     expect(markSeen?.querySelector('app-icon')?.getAttribute('name')).toBe('done_all');
     expect(markSeen?.hasAttribute('aria-busy')).toBe(false);
+    expect(element.querySelector('app-loading-overlay.shown')).toBeNull();
   });
 
   it('shows a reconnect hint per problem', () => {

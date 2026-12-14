@@ -55,7 +55,6 @@ import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progress-rail';
 import { PageScrollbar } from '../../../shared/page-scrollbar/page-scrollbar';
 import { prefersReducedMotion } from '../../../core/reduced-motion';
-import { heldFor } from '../../../core/held-for';
 import { FeedLanguage } from '../../feed-language';
 import { StoryContextDirective } from '../../trending/story-context';
 import { ListItem, leadOf, storyOf } from '../../state/list-item';
@@ -63,10 +62,6 @@ import { StoryTitleComponent } from '../../trending/story-title/story-title.comp
 import { ListSourceLineComponent } from '../list-source-line/list-source-line.component';
 import { ListDebug } from '../../state/list-debug';
 import { injectOffline } from '../../../offline/connectivity.service';
-
-// How long a reload or a command may run before it earns the overlay. One that
-// lands sooner would only flash it, which reads as a glitch rather than as progress.
-const WAIT_OVERLAY_DELAY_MS = 150;
 
 @Component({
   selector: 'app-entry-list',
@@ -263,13 +258,12 @@ export class EntryListComponent {
 
   /**
    * Whether the wait overlay is up. A reload keeps outgoing rows on screen
-   * (#254); past a delay, this says plainly that new content is coming. Only
-   * for a reload — the first load has skeletons, paging has its own footer —
+   * (#254); the overlay says from the click on that new content is coming (#2956).
+   * Only for a reload — the first load has skeletons, paging has its own footer —
    * or for a command of the shell's, which waits over an empty list too.
    */
-  readonly waitOverlay = heldFor(
+  readonly waitOverlay = computed(
     () => this.busy() || (this.reloadCue() && this.items().length > 0),
-    WAIT_OVERLAY_DELAY_MS,
   );
 
   private readonly readingFocus = new ListReadingFocus({

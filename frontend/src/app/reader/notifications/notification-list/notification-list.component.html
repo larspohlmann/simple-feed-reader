@@ -39,6 +39,8 @@
     }
   </div>
 
+  <app-loading-overlay frameTail [shown]="store.marking()" [label]="'common.loading' | transloco" />
+
   @if (cornerTrailing(); as trailing) {
     <div class="corner-cluster" frameTail [class.left-handed]="leftHanded()">
       <div class="end-corner">
