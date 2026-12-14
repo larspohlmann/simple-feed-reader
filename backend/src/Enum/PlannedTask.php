@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enum;
+
+enum PlannedTask: string
+{
+    case Refresh = 'refresh';
+    case Digests = 'digests';
+    case RecommendationRunsStart = 'recommendation_runs_start';
+    case ProfileRunsStart = 'profile_runs_start';
+    case RecommendationRunsAdvance = 'recommendation_runs_advance';
+    case ImageVerification = 'image_verification';
+    case LinkCards = 'link_cards';
+    case LinkResolutions = 'link_resolutions';
+    case Transcripts = 'transcripts';
+    case ProfileImages = 'profile_images';
+    case HiddenProfiles = 'hidden_profiles';
+    case SavedSearchMemberships = 'saved_search_memberships';
+    case YourStream = 'your_stream';
+    case MutedTerms = 'muted_terms';
+    case PrivateFeedSync = 'private_feed_sync';
+    case NotificationPoll = 'notification_poll';
+    case Trending = 'trending';
+    case YourStreamWords = 'your_stream_words';
+    case StoryAi = 'story_ai';
+    case PlannerStatistics = 'planner_statistics';
+    case ListPages = 'list_pages';
+    case FailedMessagePurge = 'failed_message_purge';
+    case MaintenanceTick = 'maintenance_tick';
+
+    public function frequencySeconds(): int
+    {
+        return match ($this) {
+            self::RecommendationRunsAdvance => 10,
+            self::ImageVerification,
+            self::LinkCards,
+            self::LinkResolutions,
+            self::Transcripts,
+            self::SavedSearchMemberships,
+            self::YourStream,
+            self::MutedTerms,
+            self::ListPages => 60,
+            self::Refresh,
+            self::RecommendationRunsStart,
+            self::ProfileRunsStart,
+            self::NotificationPoll,
+            self::Trending,
+            self::YourStreamWords,
+            self::StoryAi => 300,
+            self::ProfileImages,
+            self::HiddenProfiles,
+            self::PrivateFeedSync => 600,
+            self::Digests => 3600,
+            self::PlannerStatistics,
+            self::FailedMessagePurge => 86400,
+            self::MaintenanceTick => 0,
+        };
+    }
+
+    public function isSchedulerOnly(): bool
+    {
+        return $this === self::FailedMessagePurge;
+    }
+
+    public function isTickOnly(): bool
+    {
+        return $this === self::MaintenanceTick;
+    }
+}
