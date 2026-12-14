@@ -15,6 +15,8 @@ final readonly class ConnectionsSeeder implements AreaSeederInterface
 {
     private const int REFUSED_PROFILE_FEEDS = 5;
 
+    public const int MAIN_USER_WRITING_CONNECTION_ID = 1;
+
     /** Per connection: [id, user id, model, scoring protocol] */
     private const array CONNECTIONS = [
         [1, 1, 'perf-model-mini', null],
@@ -61,10 +63,6 @@ final readonly class ConnectionsSeeder implements AreaSeederInterface
                 [$connectionId, $userId],
             );
         }
-        $context->inserter->execute(
-            'UPDATE user_story_settings SET writing_connection_id = ? WHERE user_id = ?',
-            [1, 1],
-        );
         $this->seedSocialAccounts($context);
         $this->refuseProfileFeeds($context);
     }

@@ -59,9 +59,9 @@ final readonly class TrendingAndStreamSeeder implements AreaSeederInterface
             'time_window', 'built_at', 'entry_count', 'story_count', 'duration_ms', 'peak_memory_bytes',
             'active_feed_count', 'user_id',
         ], $stories->snapshotRows);
-        $context->inserter->insertRows('user_story_settings', ['titles_enabled', 'user_id'], [
-            [1, $context->mainUserId()],
-            [1, 3],
+        $context->inserter->insertRows('user_story_settings', ['titles_enabled', 'writing_connection_id', 'user_id'], [
+            [1, ConnectionsSeeder::MAIN_USER_WRITING_CONNECTION_ID, $context->mainUserId()],
+            [1, null, 3],
         ]);
     }
 
