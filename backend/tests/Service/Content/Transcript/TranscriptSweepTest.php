@@ -9,6 +9,7 @@ use App\Service\Content\Transcript\Model\TranscriptBudgetModel;
 use App\Service\Content\Transcript\Model\TranscriptSweepReportModel;
 use App\Service\Content\Transcript\TranscriptSource\TranscriptSourceInterface;
 use App\Service\Content\Transcript\TranscriptSweep;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Tests\DbTestCase;
 use App\Tests\Service\Library\Search\RecordingSearchIndexWriter;
 use App\Tests\Support\ScriptedTranscriptSource;
@@ -95,8 +96,34 @@ final class TranscriptSweepTest extends DbTestCase
 
         $report = $this->sweep()->sweep(TranscriptBudgetModel::fetches(0));
 
-        self::assertEquals(TranscriptSweepReportModel::none(), $report);
+        self::assertEquals(TranscriptSweepReportModel::outOfTime(), $report);
         self::assertSame('pending', $this->statusOf($row));
+    }
+
+    public function testAnEmptyBudgetWithDueWorkIsOutOfTime(): void
+    {
+        $this->fixtures->pendingTranscripts(1);
+
+        $report = $this->sweep()->sweep(TranscriptBudgetModel::fetches(0));
+
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
+    }
+
+    public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void
+    {
+        $report = $this->sweep()->sweep(TranscriptBudgetModel::fetches(0));
+
+        self::assertSame(RunVerdict::NothingDue, $report->runVerdict());
+    }
+
+    public function testAClaimedRowIsWorked(): void
+    {
+        $this->fixtures->pendingTranscripts(1);
+        $this->useSource(ScriptedTranscriptSource::refusing());
+
+        $report = $this->sweep()->sweep(TranscriptBudgetModel::fetches(1));
+
+        self::assertSame(RunVerdict::Worked, $report->runVerdict());
     }
 
     public function testTheReportLogsItsCounts(): void

@@ -35,7 +35,7 @@ final class TranscriptsTickSweepTest extends DbTestCase
 
         $report = $this->sweep($clock)->run($clock->now()->modify('+3 seconds'));
 
-        self::assertEquals(TranscriptSweepReportModel::none(), $report);
+        self::assertEquals(TranscriptSweepReportModel::outOfTime(), $report);
     }
 
     private function sweep(MockClock $clock): TranscriptsTickSweep

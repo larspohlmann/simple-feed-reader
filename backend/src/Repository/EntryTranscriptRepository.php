@@ -41,6 +41,11 @@ final class EntryTranscriptRepository extends ServiceEntityRepository implements
         return $rows;
     }
 
+    public function hasClaimable(\DateTimeImmutable $now): bool
+    {
+        return $this->due($now)->select('transcript.id')->setMaxResults(1)->getQuery()->getArrayResult() !== [];
+    }
+
     /**
      * A claim pushes nextAttemptAt one lease out by a conditional UPDATE, so of two callers racing for a row exactly
      * one sees it change. A holder outliving its lease may fill a row twice; both write the same transcript.

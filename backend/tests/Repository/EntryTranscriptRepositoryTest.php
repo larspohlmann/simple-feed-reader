@@ -40,6 +40,22 @@ final class EntryTranscriptRepositoryTest extends DbTestCase
         );
     }
 
+    public function testHasClaimableOnBothEngines(): void
+    {
+        $now = new \DateTimeImmutable('2026-10-27 12:00:00');
+        self::assertFalse($this->transcripts->hasClaimable($now));
+
+        [$backedOff, $failed, $due] = $this->fixtures->pendingTranscripts(3);
+        $backedOff->retryAfter($now);
+        $failed->fail();
+        $this->entityManager->flush();
+        self::assertTrue($this->transcripts->hasClaimable($now));
+
+        $this->transcripts->claim([$due], $now);
+        self::assertFalse($this->transcripts->hasClaimable($now));
+        self::assertTrue($this->transcripts->hasClaimable($now->modify('+6 minutes')));
+    }
+
     public function testARowIsClaimedOnceUntilItsLeaseRunsOut(): void
     {
         $now = new \DateTimeImmutable('2026-10-27 12:00:00');

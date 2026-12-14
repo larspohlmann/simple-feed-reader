@@ -35,6 +35,25 @@ final class SharedLinkResolutionRepositoryTest extends DbTestCase
         );
     }
 
+    public function testHasDuePendingOnBothEngines(): void
+    {
+        $now = new \DateTimeImmutable(self::NOW);
+        self::assertFalse($this->repository()->hasDuePending($now));
+
+        $linkId = $this->linkOf('https://n.pr/a');
+        self::assertTrue($this->repository()->hasDuePending($now));
+
+        $this->repository()->defer(
+            new PendingLinkModel($linkId, 'https://n.pr/a', 0),
+            new \DateTimeImmutable('2026-11-15 13:00:00'),
+        );
+        self::assertFalse($this->repository()->hasDuePending($now));
+        self::assertTrue($this->repository()->hasDuePending(new \DateTimeImmutable('2026-11-15 13:00:00')));
+
+        $this->repository()->settle(new PendingLinkModel($linkId, 'https://n.pr/a', 1), LinkLandingModel::unchanged());
+        self::assertFalse($this->repository()->hasDuePending(new \DateTimeImmutable('2026-11-15 14:00:00')));
+    }
+
     public function testASettledRowIsNotPending(): void
     {
         $linkId = $this->linkOf('https://n.pr/a');

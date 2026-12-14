@@ -22,7 +22,7 @@ final class LinkCardsTickSweepTest extends DbTestCase
 
     public function testLeavesThePostQueuedWhenLessThanOneFetchIsLeft(): void
     {
-        self::assertEquals(LinkCardSweepReportModel::none(), $this->reportWithinSecondsOfTheDeadline(7));
+        self::assertEquals(LinkCardSweepReportModel::outOfTime(), $this->reportWithinSecondsOfTheDeadline(7));
     }
 
     private function reportWithinSecondsOfTheDeadline(int $seconds): LinkCardSweepReportModel
