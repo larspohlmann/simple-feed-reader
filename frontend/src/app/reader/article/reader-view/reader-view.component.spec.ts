@@ -63,6 +63,7 @@ import {
 import { ConnectivityService } from '../../../offline/connectivity.service';
 import { ReaderApi } from '../../reader-api';
 import { RelatedArticlesApi } from '../related-articles/related-articles-api';
+import { RelatedTrail } from '../related-articles/related-trail';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { ArticlePageComponent } from '../article-page/article-page.component';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
@@ -257,6 +258,7 @@ describe('ReaderViewComponent', () => {
         { provide: LinkReaderNavigation, useValue: { layer: jest.fn() } },
         { provide: ReaderContentService, useValue: { load: loadMock, reload: reloadMock } },
         { provide: RelatedArticlesApi, useValue: { page: relatedArticlesMock } },
+        { provide: RelatedTrail, useValue: { takeReturn: () => false } },
         { provide: ReaderApi, useValue: {} },
         { provide: EntryBodyService, useValue: fakeBody },
         { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },

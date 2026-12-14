@@ -100,6 +100,45 @@ describe('RelatedTrail', () => {
     expect(trail.depth()).toBe(1);
   });
 
+  it('tells the article it stepped back to, once, that it was returned to (#2965)', () => {
+    setUp({ entry: 'A' });
+    trail.record();
+    routeTo({ entry: 'B' });
+    expect(trail.takeReturn()).toBe(false);
+
+    trail.stepBack();
+    routeTo({ entry: 'A' });
+
+    expect(trail.takeReturn()).toBe(true);
+    expect(trail.takeReturn()).toBe(false);
+  });
+
+  it('tells a return the article takes before the route has settled (#2965)', () => {
+    setUp({ entry: 'A' });
+    trail.record();
+    routeTo({ entry: 'B' });
+
+    trail.stepBack();
+    queryParams.next(convertToParamMap({ entry: 'A' }));
+
+    expect(trail.takeReturn()).toBe(true);
+    TestBed.tick();
+    expect(trail.takeReturn()).toBe(false);
+  });
+
+  it('forgets a return no article took once the reader moves on (#2965)', () => {
+    setUp({ entry: 'A', link: 'L' });
+    trail.record();
+    routeTo({ entry: 'A', link: 'M' });
+    trail.stepBack();
+    routeTo({ entry: 'A', link: 'L' });
+
+    routeTo({ entry: 'A' });
+    routeTo({ entry: 'A', link: 'L' });
+
+    expect(trail.takeReturn()).toBe(false);
+  });
+
   it('forgets the trail when the article closes to the list', () => {
     setUp({ entry: 'A' });
     trail.record();
