@@ -1874,6 +1874,7 @@
     "searchPhraseShort": "P",
     "searchPhraseHint": "Double quotes around the query match the exact phrase — the words together and in order. Remove them to search for each word anywhere.",
     "loadMore": "Load more",
+    "relatedArticles": "Related articles",
     "favorite": "Favorite",
     "like": {
       "bluesky": "Like on Bluesky",

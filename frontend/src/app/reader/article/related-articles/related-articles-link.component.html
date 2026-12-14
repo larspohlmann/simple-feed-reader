@@ -1,0 +1,6 @@
+@if (related.shown()) {
+  ·
+  <a class="related-link" href="#related" (click)="open($event)"
+    >{{ 'reader.relatedArticles' | transloco }} ({{ related.memberCount() }})</a
+  >
+}

@@ -1,0 +1,304 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { WritableSignal, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { EMPTY, NEVER, Observable, Subject, of, throwError } from 'rxjs';
+import { anEntry } from '../../../../testing/entry-testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
+import { PreferencesService } from '../../../core/preferences/preferences.service';
+import { ReaderApi } from '../../reader-api';
+import { EntryRowCache } from '../../state/entry-row-cache';
+import { RelatedArticlesPage, RelatedTarget } from './related-articles.models';
+import { RelatedArticles } from './related-articles';
+import { RelatedArticlesApi } from './related-articles-api';
+
+function aPage(ids: number[], nextCursor: string | null, memberCount = 3): RelatedArticlesPage {
+  return { entries: ids.map((id) => anEntry({ id })), nextCursor, memberCount };
+}
+
+const ENTRY_7: RelatedTarget = { kind: 'entry', id: 7 };
+const ENTRY_8: RelatedTarget = { kind: 'entry', id: 8 };
+
+describe('RelatedArticles', () => {
+  const relatedArticles = jest.fn();
+  const countAnswer = jest.fn<Observable<RelatedArticlesPage>, [RelatedTarget]>();
+  const entryStates = jest.fn();
+  const updateState = jest.fn();
+  let pages: Observable<RelatedArticlesPage>[];
+  let related: RelatedArticles;
+  let trendingEnabled: WritableSignal<boolean>;
+
+  const pageRequests = () =>
+    relatedArticles.mock.calls.filter((call: unknown[]) => call[2] === undefined);
+
+  beforeEach(() => {
+    pages = [];
+    countAnswer.mockReset().mockReturnValue(of(aPage([], null)));
+    relatedArticles
+      .mockReset()
+      .mockImplementation((target: RelatedTarget, _cursor: string | null, limit?: number) =>
+        limit === 1 ? countAnswer(target) : (pages.shift() ?? EMPTY),
+      );
+    entryStates.mockReset().mockReturnValue(of([]));
+    updateState.mockReset();
+    trendingEnabled = signal(true);
+    TestBed.configureTestingModule({
+      providers: [
+        RelatedArticles,
+        { provide: RelatedArticlesApi, useValue: { page: relatedArticles } },
+        { provide: ReaderApi, useValue: { entryStates, updateState } },
+        { provide: PreferencesService, useValue: { trendingEnabled } },
+        provideConnectivityForTest(),
+      ],
+    });
+    related = TestBed.inject(RelatedArticles);
+  });
+
+  it('only counts while collapsed', () => {
+    related.show(ENTRY_7);
+
+    expect(relatedArticles).toHaveBeenCalledTimes(1);
+    expect(relatedArticles).toHaveBeenCalledWith(ENTRY_7, null, 1);
+    expect(related.memberCount()).toBe(3);
+    expect(related.shown()).toBe(true);
+    expect(related.expanded()).toBe(false);
+    expect(related.items()).toEqual([]);
+    expect(related.hasMore()).toBe(false);
+    expect(entryStates).not.toHaveBeenCalled();
+  });
+
+  it('lists the first page when it first opens', () => {
+    pages.push(of(aPage([1, 2], 'next')));
+    related.show(ENTRY_7);
+
+    related.expand();
+
+    expect(relatedArticles).toHaveBeenLastCalledWith(ENTRY_7, null);
+    expect(related.items().map((entry) => entry.id)).toEqual([1, 2]);
+    expect(related.memberCount()).toBe(3);
+    expect(related.expanded()).toBe(true);
+    expect(related.hasMore()).toBe(true);
+  });
+
+  it('lists the first page once, however often it opens', () => {
+    pages.push(of(aPage([1], null)));
+    related.show(ENTRY_7);
+
+    related.toggle();
+    related.toggle();
+    related.toggle();
+    related.expand();
+
+    expect(pageRequests()).toHaveLength(1);
+    expect(related.items().map((entry) => entry.id)).toEqual([1]);
+  });
+
+  it('appends the next page on loadMore', () => {
+    pages.push(of(aPage([1, 2], 'next')), of(aPage([3], null)));
+    related.show(ENTRY_7);
+    related.expand();
+
+    related.loadMore();
+
+    expect(relatedArticles).toHaveBeenLastCalledWith(ENTRY_7, 'next');
+    expect(related.items().map((entry) => entry.id)).toEqual([1, 2, 3]);
+    expect(related.hasMore()).toBe(false);
+    expect(related.loadingMore()).toBe(false);
+  });
+
+  it('ignores loadMore without a further page', () => {
+    pages.push(of(aPage([1], null, 1)));
+    related.show(ENTRY_7);
+    related.expand();
+
+    related.loadMore();
+
+    expect(pageRequests()).toHaveLength(1);
+  });
+
+  it('collapses and clears when the target changes', () => {
+    pages.push(of(aPage([1], null)));
+    countAnswer.mockReturnValueOnce(of(aPage([], null))).mockReturnValueOnce(NEVER);
+    related.show(ENTRY_7);
+    related.expand();
+    expect(related.expanded()).toBe(true);
+
+    related.show(ENTRY_8);
+
+    expect(related.expanded()).toBe(false);
+    expect(related.items()).toEqual([]);
+    expect(related.shown()).toBe(false);
+  });
+
+  it('toggles expanded', () => {
+    related.show(ENTRY_7);
+
+    related.toggle();
+    expect(related.expanded()).toBe(true);
+    related.toggle();
+    expect(related.expanded()).toBe(false);
+  });
+
+  it('ignores a count for an article that is no longer open', () => {
+    const first = new Subject<RelatedArticlesPage>();
+    countAnswer.mockReturnValueOnce(first).mockReturnValueOnce(of(aPage([], null, 1)));
+    related.show(ENTRY_7);
+    related.show(ENTRY_8);
+
+    first.next(aPage([], null, 5));
+
+    expect(related.memberCount()).toBe(1);
+  });
+
+  it('ignores a page for an article that is no longer open', () => {
+    const first = new Subject<RelatedArticlesPage>();
+    pages.push(first);
+    related.show(ENTRY_7);
+    related.expand();
+    related.show(ENTRY_8);
+
+    first.next(aPage([1, 2], null));
+
+    expect(related.items()).toEqual([]);
+  });
+
+  it('shows nothing after an error', () => {
+    countAnswer.mockReturnValue(throwError(() => new Error('boom')));
+
+    expect(() => related.show(ENTRY_7)).not.toThrow();
+
+    expect(related.shown()).toBe(false);
+    expect(related.items()).toEqual([]);
+  });
+
+  it('shows nothing for a null target', () => {
+    related.show(null);
+    related.expand();
+
+    expect(relatedArticles).not.toHaveBeenCalled();
+    expect(related.shown()).toBe(false);
+  });
+
+  it("asks for the cards' own state, as a list does", () => {
+    pages.push(of(aPage([1, 2], null)));
+    related.show(ENTRY_7);
+
+    related.expand();
+
+    expect(entryStates).toHaveBeenCalledWith([1, 2]);
+  });
+
+  it("flips a card's star while the shell saves it and puts it back when the save fails", () => {
+    pages.push(of(aPage([1], null, 1)));
+    const save = new Subject<never>();
+    updateState.mockReturnValue(save);
+    const onFailed = jest.fn();
+    related.show(ENTRY_7);
+    related.expand();
+
+    TestBed.inject(EntryRowCache).saveState(1, { isFavorite: true }, { onFailed });
+    expect(related.items()[0].isFavorite).toBe(true);
+
+    save.error(new HttpErrorResponse({ status: 500 }));
+    expect(related.items()[0].isFavorite).toBe(false);
+    expect(onFailed).toHaveBeenCalled();
+  });
+
+  it('lets go of the cards of the article it no longer shows', () => {
+    pages.push(of(aPage([1], null, 1)));
+    related.show(ENTRY_7);
+    related.expand();
+
+    related.show(ENTRY_8);
+
+    expect(TestBed.inject(EntryRowCache).entry(1)).toBeNull();
+  });
+
+  it('keeps what it shows when the same target is shown again', () => {
+    pages.push(of(aPage([1], null)));
+    related.show({ kind: 'link', url: 'https://x.test/a' });
+    related.expand();
+
+    related.show({ kind: 'link', url: 'https://x.test/a' });
+
+    expect(relatedArticles).toHaveBeenCalledTimes(2);
+    expect(related.expanded()).toBe(true);
+    expect(related.items().map((entry) => entry.id)).toEqual([1]);
+  });
+
+  it('asks for nothing while Trending is off', () => {
+    trendingEnabled.set(false);
+
+    related.show(ENTRY_7);
+
+    expect(relatedArticles).not.toHaveBeenCalled();
+    expect(related.shown()).toBe(false);
+  });
+
+  it('follows Trending being switched on and off', () => {
+    trendingEnabled.set(false);
+    related.show(ENTRY_7);
+
+    trendingEnabled.set(true);
+    TestBed.tick();
+    expect(relatedArticles).toHaveBeenCalledWith(ENTRY_7, null, 1);
+    expect(related.shown()).toBe(true);
+
+    trendingEnabled.set(false);
+    TestBed.tick();
+    expect(related.shown()).toBe(false);
+  });
+
+  it('asks to be scrolled to only once its first page has arrived', () => {
+    const first = new Subject<RelatedArticlesPage>();
+    pages.push(first);
+    related.show(ENTRY_7);
+    const reveals = jest.fn();
+    related.revealed.subscribe(reveals);
+
+    related.reveal();
+    expect(related.expanded()).toBe(true);
+    expect(reveals).not.toHaveBeenCalled();
+
+    first.next(aPage([1], null));
+    expect(related.items().map((entry) => entry.id)).toEqual([1]);
+    expect(reveals).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks to be scrolled to at once when its first page is already there', () => {
+    pages.push(of(aPage([1], null)));
+    related.show(ENTRY_7);
+    related.toggle();
+    related.toggle();
+    const reveals = jest.fn();
+    related.revealed.subscribe(reveals);
+
+    related.reveal();
+
+    expect(reveals).toHaveBeenCalledTimes(1);
+    expect(pageRequests()).toHaveLength(1);
+  });
+
+  it('asks to be scrolled to even when its first page fails', () => {
+    pages.push(throwError(() => new Error('boom')));
+    related.show(ENTRY_7);
+    const reveals = jest.fn();
+    related.revealed.subscribe(reveals);
+
+    related.reveal();
+
+    expect(reveals).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a pending scroll when another article opens', () => {
+    pages.push(NEVER, of(aPage([2], null)));
+    related.show(ENTRY_7);
+    const reveals = jest.fn();
+    related.revealed.subscribe(reveals);
+    related.reveal();
+
+    related.show(ENTRY_8);
+    related.expand();
+
+    expect(reveals).not.toHaveBeenCalled();
+  });
+});

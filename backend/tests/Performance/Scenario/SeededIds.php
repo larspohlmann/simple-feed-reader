@@ -75,6 +75,34 @@ final readonly class SeededIds
         );
     }
 
+    public function findBusiestStoryEntryId(int $userId): int
+    {
+        return $this->requireId(
+            'SELECT MIN(member.entry_id) FROM trending_story_entry member'
+            . ' JOIN trending_story story ON story.id = member.story_id'
+            . ' WHERE story.user_id = :userId'
+            . ' GROUP BY member.story_id ORDER BY COUNT(*) DESC, member.story_id LIMIT 1',
+            ['userId' => $userId],
+            'a trending story member',
+        );
+    }
+
+    public function findBusiestStoryLinkUrl(int $userId): string
+    {
+        $url = $this->connection->fetchOne(
+            'SELECT link.url FROM trending_story_entry member'
+            . ' JOIN trending_story story ON story.id = member.story_id'
+            . ' JOIN shared_link link ON link.id = member.shared_link_id'
+            . ' WHERE story.user_id = :userId'
+            . ' GROUP BY member.story_id, link.url ORDER BY COUNT(*) DESC, member.story_id, link.url LIMIT 1',
+            ['userId' => $userId],
+        );
+
+        return is_string($url)
+            ? $url
+            : throw new \LogicException('The dataset holds no shared link in a story of user ' . $userId . '.');
+    }
+
     public function findBusiestNetwork(int $userId): SocialNetwork
     {
         $network = $this->connection->fetchOne(

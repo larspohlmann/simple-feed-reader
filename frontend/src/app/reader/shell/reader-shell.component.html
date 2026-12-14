@@ -259,8 +259,9 @@
         [entry]="entry"
         [tags]="openEntryTags()"
         [fullscreen]="fullscreen"
+        [returnsTo]="trail.returnsTo('list')"
         (openOriginal)="withOpen(entryActions.openOriginal)"
-        (back)="entryActions.closeEntry()"
+        (back)="trail.stepBack() || entryActions.closeEntry()"
       />
     } @else {
       <div class="placeholder text-scaled">
@@ -272,8 +273,8 @@
     @if (linkTarget()) {
       <app-link-reader
         [fullscreen]="fullscreen"
-        [returnsTo]="linkReturnsTo()"
-        (back)="linkNavigation.close()"
+        [returnsTo]="trail.returnsTo(linkReturnsTo())"
+        (back)="trail.stepBack() || linkNavigation.close()"
       />
     }
   </ng-template>

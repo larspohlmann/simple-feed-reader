@@ -51,6 +51,14 @@ function sameBody(left: ArticlePageBody | null, right: ArticlePageBody | null): 
   );
 }
 
+/** Where an article page's back button returns: the article it was opened from, or the list. */
+export type ArticleReturn = 'article' | 'list';
+
+export const ARTICLE_BACK_LABEL_KEYS: Readonly<Record<ArticleReturn, string>> = {
+  article: 'reader.backToArticle',
+  list: 'reader.backToList',
+};
+
 /** One article page — its layer, skeleton and reading aids — filled by a view through its source and slots. */
 @Component({
   selector: 'app-article-page',

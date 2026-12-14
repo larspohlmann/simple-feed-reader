@@ -31,6 +31,11 @@ export function sizedSvg(fill: string, width: number, height: number): string {
 export const INLINE_IMAGE =
   'data:image/svg+xml;base64,' + Buffer.from(sizedSvg('#8a8a86', 1200, 800)).toString('base64');
 
+/** The entry with a large, non-portrait inline image. */
+export function withInlineImage(entry: EntryDto): EntryDto {
+  return { ...entry, imageUrl: INLINE_IMAGE, imageWidth: 1200, imageHeight: 800 };
+}
+
 /** A large, non-portrait image on every entry so `hero` (>= 500px) and `wide`
  *  (>= 400px) both fit without demoting; seven entries across three sources
  *  spill a `wide` opener onto a second page whose template opens `hero`. */
@@ -44,10 +49,5 @@ export function imageEntries(entry: (id: number, source: string) => EntryDto): E
     'Der Spiegel',
     'Heise',
   ];
-  return sources.map((source, index) => ({
-    ...entry(index + 1, source),
-    imageUrl: INLINE_IMAGE,
-    imageWidth: 1200,
-    imageHeight: 800,
-  }));
+  return sources.map((source, index) => withInlineImage(entry(index + 1, source)));
 }

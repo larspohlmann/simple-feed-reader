@@ -2,7 +2,7 @@ import { Browser, expect, Page, test } from '@playwright/test';
 import { makeTag } from '../src/app/reader/testing/tag.factory';
 import { settleAnimations } from './support/animations';
 import { presetLocalStorage } from './support/auth';
-import { INLINE_IMAGE } from './support/images';
+import { INLINE_IMAGE, withInlineImage } from './support/images';
 import {
   AVATAR,
   FAVICON,
@@ -48,15 +48,14 @@ const LIST_ENTRIES = [
   entryWire({ id: 15, title: 'And one more', source: 'Golem' }),
 ];
 
-const SHORT_WITH_PICTURE = entryWire({
-  id: 16,
-  title: 'A short with a picture',
-  source: 'Tagesschau',
-  shortPlayerUrl: 'https://www.youtube.com/shorts/fixture16',
-  imageUrl: INLINE_IMAGE,
-  imageWidth: 1200,
-  imageHeight: 800,
-});
+const SHORT_WITH_PICTURE = withInlineImage(
+  entryWire({
+    id: 16,
+    title: 'A short with a picture',
+    source: 'Tagesschau',
+    shortPlayerUrl: 'https://www.youtube.com/shorts/fixture16',
+  }),
+);
 
 /** A run of eight from one feed folds into a source group, whose cards carry their pills and
  *  actions on the kicker line (see `magazine-compact-actions-flush.spec.ts`). */
