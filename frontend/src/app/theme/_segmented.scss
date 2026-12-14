@@ -69,7 +69,7 @@
     display: block;
     block-size: 100%;
     background: var(--accent-soft);
-    transition: inline-size 0.12s ease;
+    transition: inline-size var(--spring-duration) var(--spring);
   }
 
   @media (pointer: coarse) {

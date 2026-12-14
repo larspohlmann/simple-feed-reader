@@ -17,7 +17,7 @@
   color: var(--on-accent);
   cursor: pointer;
   box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
-  animation: corner-circle-in 0.15s ease-out;
+  animation: corner-circle-in var(--spring-duration) var(--spring);
 
   @keyframes corner-circle-in {
     from {

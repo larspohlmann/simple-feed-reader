@@ -621,7 +621,7 @@
 }
 
 @mixin drag-settle {
-  transition: transform 0.2s cubic-bezier(0, 0, 0.2, 1);
+  transition: transform var(--spring-duration) var(--spring);
 }
 
 /* An open group — a tag, or a network's people — on the recessed surface; its rows step in with it. */

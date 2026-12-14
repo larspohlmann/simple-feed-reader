@@ -102,4 +102,51 @@ describe('spring easing', () => {
       expect(declarationsFor(file, selector)).toContainEqual({ animation: 'none' });
     });
   });
+
+  describe('controls settle on the spring', () => {
+    const probe = (source: string, selector: string) =>
+      cssRules(compileScssSource(source, [THEME, join(THEME, '..', 'reader/shell/sidebar')]))
+        .filter((rule) => rule.selector === selector)
+        .map(({ declarations }) => declarations);
+
+    it('pops the corner circle buttons in on the spring', () => {
+      expect(
+        probe(
+          `@use 'corner-circle-button' as circle; .button { @include circle.corner-circle-button; }`,
+          '.button',
+        ),
+      ).toContainEqual(expect.objectContaining({ animation: `corner-circle-in ${SPRUNG}` }));
+    });
+
+    it('fills the stepper bar on the spring', () => {
+      expect(probe(`@use 'segmented'; @include segmented.stepper-bar;`, '.fill')).toContainEqual(
+        expect.objectContaining({ transition: `inline-size ${SPRUNG}` }),
+      );
+    });
+
+    it('settles a dropped sidebar row on the spring', () => {
+      expect(
+        probe(`@use 'sidebar-row' as row; .row { @include row.drag-settle; }`, '.row'),
+      ).toContainEqual({ transition: `transform ${SPRUNG}` });
+    });
+
+    it.each([
+      ['shared/toggle/toggle.component.scss', '.thumb'],
+      ['shared/disclosure/disclosure.component.scss', 'summary::before'],
+      [
+        'reader/shell/audio-player-bar/audio-playlist/audio-playlist.component.scss',
+        '.rows.cdk-drop-list-dragging .row:not(.cdk-drag-placeholder)',
+      ],
+    ])('%s %s moves on the spring', (file, selector) => {
+      expect(declarationsFor(file, selector)).toContainEqual(
+        expect.objectContaining({ transition: `transform ${SPRUNG}` }),
+      );
+    });
+
+    it('keeps the toggle track a plain colour fade', () => {
+      expect(declarationsFor('shared/toggle/toggle.component.scss', '.track')).toContainEqual(
+        expect.objectContaining({ transition: 'background 0.15s' }),
+      );
+    });
+  });
 });

@@ -103,5 +103,5 @@
 }
 
 .rows.cdk-drop-list-dragging .row:not(.cdk-drag-placeholder) {
-  transition: transform 200ms ease;
+  transition: transform var(--spring-duration) var(--spring);
 }
