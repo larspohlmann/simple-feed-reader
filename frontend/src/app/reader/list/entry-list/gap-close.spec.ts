@@ -26,8 +26,8 @@ describe('closeLeavingGaps (#2948)', () => {
       '<div class="row-slot leaving"><div class="row-slot-inner"></div></div><div class="row-slot"></div>';
     document.body.appendChild(rows);
     [slot, below] = Array.from(rows.children) as HTMLElement[];
-    below.style.setProperty('--spring-panel', 'linear(0, 1.015, 1)');
-    below.style.setProperty('--spring-panel-duration', '0.24s');
+    below.style.setProperty('--spring-glide', 'linear(0, 1.015, 1)');
+    below.style.setProperty('--spring-glide-duration', '0.24s');
     animate = jest.fn();
     below.animate = animate;
     layOut();

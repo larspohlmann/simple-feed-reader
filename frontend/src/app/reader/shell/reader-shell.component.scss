@@ -461,7 +461,7 @@ app-audio-player-bar {
 
 .body.is-narrow .sidebar.open {
   transform: translateX(0);
-  transition: transform var(--spring-drawer-duration) var(--spring-drawer);
+  transition: transform var(--spring-panel-duration) var(--spring-panel);
 }
 
 .body.is-narrow .backdrop {

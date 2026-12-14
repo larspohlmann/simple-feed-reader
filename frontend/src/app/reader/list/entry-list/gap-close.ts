@@ -7,7 +7,7 @@ interface Riser {
 
 /**
  * Once a leaving slot has faded, collapses it in one layout and glides the rows below up from
- * where they were on the panel spring (#2948): a transform, not a per-frame layout. Returns the removal.
+ * where they were on the glide spring (#2948): a transform, not a per-frame layout. Returns the removal.
  */
 export function closeLeavingGaps(rows: HTMLElement, reduceMotion: boolean): () => void {
   const glides = new WeakMap<Element, Animation>();
@@ -41,8 +41,8 @@ function collapseAndGlide(slot: Element, glides: WeakMap<Element, Animation>): v
 
   const style = getComputedStyle(risers[0].row);
   const timing = {
-    duration: parseFloat(style.getPropertyValue('--spring-panel-duration')) * 1000,
-    easing: style.getPropertyValue('--spring-panel').trim(),
+    duration: parseFloat(style.getPropertyValue('--spring-glide-duration')) * 1000,
+    easing: style.getPropertyValue('--spring-glide').trim(),
   };
   const rises = risers.map(({ row, before }) => before - row.getBoundingClientRect().top);
   risers.forEach(({ row }, index) => {

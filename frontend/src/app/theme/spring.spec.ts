@@ -26,7 +26,6 @@ const SPRING_700_40 =
 
 const SPRUNG = 'var(--spring-duration) var(--spring)';
 const PANEL_SPRUNG = 'var(--spring-panel-duration) var(--spring-panel)';
-const DRAWER_SPRUNG = 'var(--spring-drawer-duration) var(--spring-drawer)';
 
 const compiled = new Map<string, string>();
 const cssOf = (file: string) => {
@@ -51,15 +50,13 @@ describe('spring easing', () => {
     expect(tokens()).toContain(`--spring-impulse: ${SPRING_380_26_IMPULSE};`);
   });
 
-  it('declares the firmer spring(1400, 60) a sliding panel takes as --spring-panel (#2945)', () => {
-    expect(tokens()).toContain(
-      `--spring-panel: ${SPRING_1400_60}; --spring-panel-duration: 0.24s;`,
-    );
+  it('declares the spring(700, 40) a sliding panel takes as --spring-panel (#2966)', () => {
+    expect(tokens()).toContain(`--spring-panel: ${SPRING_700_40}; --spring-panel-duration: 0.32s;`);
   });
 
-  it('declares the milder spring(700, 40) the sidebar drawer takes as --spring-drawer (#2963)', () => {
+  it('declares the firmer spring(1400, 60) a closing gap glides on as --spring-glide (#2966)', () => {
     expect(tokens()).toContain(
-      `--spring-drawer: ${SPRING_700_40}; --spring-drawer-duration: 0.32s;`,
+      `--spring-glide: ${SPRING_1400_60}; --spring-glide-duration: 0.24s;`,
     );
   });
 
@@ -68,7 +65,7 @@ describe('spring easing', () => {
       '@supports not (transition-timing-function: linear(0, 1)) { :root { ' +
         '--spring: cubic-bezier(0.22, 1, 0.36, 1); --spring-duration: 0.28s; ' +
         '--spring-panel: cubic-bezier(0.22, 1, 0.36, 1); --spring-panel-duration: 0.28s; ' +
-        '--spring-drawer: cubic-bezier(0.22, 1, 0.36, 1); --spring-drawer-duration: 0.28s; } }',
+        '--spring-glide: cubic-bezier(0.22, 1, 0.36, 1); --spring-glide-duration: 0.28s; } }',
     );
   });
 
@@ -183,9 +180,9 @@ describe('spring easing', () => {
     describe('the sidebar drawer (#2930)', () => {
       const DRAWER = '.body.is-narrow .sidebar';
 
-      it('springs open on the milder drawer spring (#2963)', () => {
+      it('springs open on the panel spring (#2963, #2966)', () => {
         expect(declarationsFor(SHELL, `${DRAWER}.open`)).toContainEqual(
-          expect.objectContaining({ transition: `transform ${DRAWER_SPRUNG}` }),
+          expect.objectContaining({ transition: `transform ${PANEL_SPRUNG}` }),
         );
       });
 

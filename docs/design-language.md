@@ -574,21 +574,20 @@ Motion that brings something to rest runs on one spring, `spring(380, 26)`
 
 Use them together: `transform var(--spring-duration) var(--spring)`.
 
-A panel sliding in across the screen (the article, story and linked-article overlays) takes the
-firmer `--spring-panel` / `--spring-panel-duration` instead: `spring(1400, 60)`, 1.5 % overshoot,
-settled in `0.24s` (#2945). The 6 % of `--spring` carries a full screen width about 23px too far
-on a phone. The narrow sidebar drawer sits between the two on `--spring-drawer` /
-`--spring-drawer-duration`: `spring(700, 40)`, 2.7 % overshoot, `0.32s` (#2963).
+A panel sliding in across the screen (the article, story and linked-article overlays, and the
+narrow sidebar drawer as it opens) takes the firmer `--spring-panel` / `--spring-panel-duration`
+instead: `spring(700, 40)`, 2.7 % overshoot, settled in `0.32s` (#2963, #2966). The 6 % of
+`--spring` carries a full screen width about 23px too far on a phone.
 
 - **Springs:** entrances and settles: panels sliding in (article, story, linked
   article, action sheet, big player, the narrow sidebar drawer as it opens), the corner
   buttons appearing, the toggle knob, the disclosure chevron, the stepper fill, a dropped
   drag row, the pull-to-refresh rows and tray returning to rest or settling open (#2938).
-- **A gap closing glides on the panel spring (#2948).** A row leaving a saved view fades
+- **A gap closing glides on the glide spring (#2948, #2966).** A row leaving a saved view fades
   out (`row-leave`, opacity only), then `closeLeavingGaps()` collapses its slot in one
-  layout (`.collapsed`) and glides the rows below up from where they were on
-  `--spring-panel`: one transform, no per-frame layout. Never animate the slot's height
-  or the magazine's gap; that relayouts the whole list each frame and stalls between the
+  layout (`.collapsed`) and glides the rows below up from where they were on the firmer
+  `--spring-glide` (`spring(1400, 60)`, 1.5 %, `0.24s`): one transform, no per-frame
+  layout. Never animate the slot's height or the magazine's gap; that relayouts the whole list each frame and stalls between the
   collapse and the spring (the #2941 settle did both).
 - **The loading overlay's card grows in on the spring (#2943),** from `scale(0.2)`,
   overshooting before it settles, and shrinks back on a plain ease as its veil fades out.
