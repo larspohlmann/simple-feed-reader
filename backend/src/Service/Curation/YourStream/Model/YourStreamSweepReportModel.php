@@ -7,7 +7,6 @@ namespace App\Service\Curation\YourStream\Model;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Library\Search\Membership\Model\MarkGroupWalkReportModel;
-use App\Service\Library\Search\Membership\Support\WalkVerdict;
 
 final readonly class YourStreamSweepReportModel implements VerdictReportInterface
 {
@@ -38,9 +37,15 @@ final readonly class YourStreamSweepReportModel implements VerdictReportInterfac
 
     public function runVerdict(): RunVerdict
     {
-        return WalkVerdict::fromCounts(
+        return $this->toWalkReport()->runVerdict();
+    }
+
+    private function toWalkReport(): MarkGroupWalkReportModel
+    {
+        return new MarkGroupWalkReportModel(
             $this->usersSwept,
             $this->entriesScanned,
+            $this->matchesInserted,
             $this->caughtUp,
             $this->stoppedForTime,
         );

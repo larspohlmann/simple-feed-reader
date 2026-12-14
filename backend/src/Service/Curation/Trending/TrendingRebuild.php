@@ -59,10 +59,10 @@ final readonly class TrendingRebuild
     {
         $skippedForTime = 0;
         $countingMayStart = static function (int $expectedMilliseconds) use ($mayStart, &$skippedForTime): bool {
-            $may = $mayStart($expectedMilliseconds);
-            $skippedForTime += $may ? 0 : 1;
+            $isAllowed = $mayStart($expectedMilliseconds);
+            $skippedForTime += $isAllowed ? 0 : 1;
 
-            return $may;
+            return $isAllowed;
         };
         $now = $this->clock->now();
         [$dueBuilds, $dueTicks] = $this->collectDueWork($now);

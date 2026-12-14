@@ -6,7 +6,6 @@ namespace App\Service\Library\Search\Membership\Model;
 
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
-use App\Service\Library\Search\Membership\Support\WalkVerdict;
 
 final readonly class SavedSearchMembershipSweepReportModel implements VerdictReportInterface
 {
@@ -37,9 +36,15 @@ final readonly class SavedSearchMembershipSweepReportModel implements VerdictRep
 
     public function runVerdict(): RunVerdict
     {
-        return WalkVerdict::fromCounts(
+        return $this->toWalkReport()->runVerdict();
+    }
+
+    private function toWalkReport(): MarkGroupWalkReportModel
+    {
+        return new MarkGroupWalkReportModel(
             $this->searchesSwept,
             $this->entriesScanned,
+            $this->matchesInserted,
             $this->caughtUp,
             $this->stoppedForTime,
         );
