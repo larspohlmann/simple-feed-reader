@@ -88,7 +88,7 @@
                   }
                 </td>
                 <td class="waiting">
-                  @if (single) {
+                  @if (single && single.waiting > 0) {
                     {{ single.waiting }}
                   } @else if (!split) {
                     <span class="none">—</span>
@@ -111,7 +111,13 @@
                     </th>
                     <td class="expected"></td>
                     <td class="kept-up"></td>
-                    <td class="waiting">{{ backlog.waiting }}</td>
+                    <td class="waiting">
+                      @if (backlog.waiting > 0) {
+                        {{ backlog.waiting }}
+                      } @else {
+                        <span class="none">—</span>
+                      }
+                    </td>
                     <td class="oldest">
                       @if (backlog.oldestQueuedAt) {
                         {{ formatAgo(backlog.oldestQueuedAt) }}
