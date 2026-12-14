@@ -10,6 +10,16 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+### Highlights
+
+This release adds related articles, rising stories in Trending and deleting your own Lemmy posts.
+
+**Related articles.** An article that belongs to a Trending story now ends with a Related articles section: every other article on that story, newest first, in your magazine style. It starts collapsed; the Related articles link in the article's meta line opens it.
+
+**Trending: sagas and rising stories.** The 7-day view joins the events of one election, trial or strike into a single saga. Stories rank by how many sites cover them, and a story that gains sources fast is marked rising and listed first. Today now updates every 5 minutes.
+
+**Delete your Lemmy posts.** Your own Lemmy posts and comments get the same Delete action as your Bluesky and Mastodon posts. Deleting a post removes it on Lemmy and from your feeds.
+
 ## [v1.12.2] - 2026-12-13
 
 ## What's Changed
