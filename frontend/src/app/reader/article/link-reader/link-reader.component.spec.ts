@@ -37,7 +37,7 @@ import { provideConnectivityForTest } from '../../../../testing/connectivity-tes
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { ReaderApi } from '../../reader-api';
 import { RelatedArticlesApi } from '../related-articles/related-articles-api';
-import { RelatedTrail } from '../related-articles/related-trail';
+import { provideNoRelatedTrail } from '../../../../testing/related-articles-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
 
@@ -89,7 +89,7 @@ describe('LinkReaderComponent', () => {
         },
         NO_EMBED_DETAILS,
         { provide: RelatedArticlesApi, useValue: { page: relatedArticles } },
-        { provide: RelatedTrail, useValue: { takeReturn: () => false } },
+        provideNoRelatedTrail(),
         { provide: ReaderApi, useValue: {} },
         ...provideArticlePageStubs(),
       ],

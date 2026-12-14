@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { LinkCardDto, signedUrlOf } from '../link-card/link-card';
 import { linkParam } from '../query/link-param';
 
-/** Opens a link card's page in the reader; a section that remembers the jump provides its own. */
+/** Opens a link card's page in the reader. */
 export abstract class LinkReaderNavigation {
   /** A comment's card is in no store, so its title and image are known only from the click. */
   abstract readonly opened: Signal<LinkCardDto | null>;

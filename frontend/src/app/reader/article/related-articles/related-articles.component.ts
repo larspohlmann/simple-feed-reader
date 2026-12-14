@@ -38,6 +38,9 @@ export class RelatedArticlesComponent {
   protected readonly blockKey = listBlockKey;
   private readonly magazineStyle = inject(MagazineStyleService);
   protected readonly airy = this.magazineStyle.airy;
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  /** The section as the reading scope counts it: absent while it shows nothing. */
+  readonly section = computed(() => (this.related.shown() ? this.host : undefined));
   protected readonly blocks = computed(() =>
     planMagazine({
       items: this.related.items(),
@@ -47,7 +50,7 @@ export class RelatedArticlesComponent {
   );
 
   constructor() {
-    const element: HTMLElement = inject(ElementRef).nativeElement;
+    const element = this.host.nativeElement;
     const page = inject(ArticlePageComponent);
     const injector = inject(Injector);
     this.related.revealed

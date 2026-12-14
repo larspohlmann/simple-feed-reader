@@ -57,15 +57,26 @@ describe('RelatedArticles', () => {
     related = TestBed.inject(RelatedArticles);
   });
 
-  it('opens expanded on the article back stepped to, as the reader left it there (#2965)', () => {
+  it('reveals itself on the article back stepped to, as the reader left it there (#2965)', () => {
     takeReturn.mockReturnValue(true);
-    countAnswer.mockReturnValue(NEVER);
+    const revealed = jest.fn();
+    related.revealed.subscribe(revealed);
     pages.push(of(aPage([1, 2], null)));
 
     related.show(ENTRY_7);
 
     expect(related.expanded()).toBe(true);
     expect(related.items().map((item) => item.id)).toEqual([1, 2]);
+    expect(revealed).toHaveBeenCalledTimes(1);
+    expect(countAnswer).not.toHaveBeenCalled();
+  });
+
+  it('takes no return for a page with nothing to list', () => {
+    takeReturn.mockReturnValue(true);
+
+    related.show(null);
+
+    expect(takeReturn).not.toHaveBeenCalled();
   });
 
   it('only counts while collapsed', () => {

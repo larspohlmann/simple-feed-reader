@@ -1,6 +1,5 @@
 import {
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
@@ -54,14 +53,10 @@ export class LinkReaderComponent {
   protected readonly backLabelKeys = ARTICLE_BACK_LABEL_KEYS;
 
   private readonly related = inject(RelatedArticles);
-  private readonly relatedHost = viewChild(RelatedArticlesComponent, {
-    read: ElementRef<HTMLElement>,
-  });
+  private readonly relatedRow = viewChild(RelatedArticlesComponent);
+  private readonly relatedSection = computed(() => this.relatedRow()?.section());
   protected readonly trailingParts: readonly TrailingPart[] = [
-    {
-      query: computed(() => (this.related.shown() ? this.relatedHost() : undefined)),
-      joinsFocus: false,
-    },
+    { query: this.relatedSection, joinsFocus: false },
   ];
 
   constructor() {
