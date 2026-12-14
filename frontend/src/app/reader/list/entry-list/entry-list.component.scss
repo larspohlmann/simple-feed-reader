@@ -29,7 +29,7 @@
   /* `translate` composes with the inline reveal `transform` (#2917). */
   translate: 0 var(--app-bar-shift, 0);
   transition:
-    transform 0.2s ease,
+    transform var(--spring-duration) var(--spring),
     translate var(--bar-slide) ease;
 }
 
@@ -67,7 +67,7 @@
 
   /* Animates the reveal open/closed (snap-back, and the button-driven slide);
      removed under .dragging so the content tracks the finger 1:1. */
-  transition: transform 0.2s ease;
+  transition: transform var(--spring-duration) var(--spring);
 
   /* Reserves both floating bars, constant: tracks neither the app bar's hidden
      state nor this list's collapsed one, so the rows never move (#87). They
@@ -92,7 +92,7 @@ app-progress-rail {
   /* inert already blocks pointer and keyboard; this is the visible half. */
   opacity: 0.6;
   transition:
-    transform 0.2s ease,
+    transform var(--spring-duration) var(--spring),
     opacity 0.2s ease;
 }
 

@@ -148,6 +148,29 @@ describe('spring easing', () => {
     });
   });
 
+  describe('pull-to-refresh settles on the spring (#2938)', () => {
+    const LIST = 'reader/list/entry-list/entry-list.component.scss';
+
+    it.each([
+      ['.rows', `transform ${SPRUNG}`],
+      ['.rows.reloading', `transform ${SPRUNG}, opacity 0.2s ease`],
+      ['.pull-indicator', `transform ${SPRUNG}, translate var(--bar-slide) ease`],
+    ])('%s returns to rest on the spring', (selector, transition) => {
+      expect(declarationsFor(LIST, selector)).toContainEqual(
+        expect.objectContaining({ transition }),
+      );
+    });
+
+    it.each([
+      ['.rows.dragging', 'none'],
+      ['.pull-indicator.dragging', 'translate var(--bar-slide) ease'],
+    ])('%s still follows the finger exactly', (selector, transition) => {
+      expect(declarationsFor(LIST, selector)).toContainEqual(
+        expect.objectContaining({ transition }),
+      );
+    });
+  });
+
   describe('controls settle on the spring', () => {
     it('pops the corner circle buttons in on the spring', () => {
       expect(

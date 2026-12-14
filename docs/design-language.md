@@ -576,7 +576,8 @@ Use them together: `transform var(--spring-duration) var(--spring)`.
 
 - **Springs:** entrances and settles: panels sliding in (article, story, linked
   article, action sheet, big player), the corner buttons appearing, the toggle
-  knob, the disclosure chevron, the stepper fill, a dropped drag row.
+  knob, the disclosure chevron, the stepper fill, a dropped drag row, the
+  pull-to-refresh rows and tray returning to rest or settling open (#2938).
 - **Does not spring:** exits (a leaving panel or row must not bounce, and the
   list's close animations are timed against each other), motion that follows
   the scroll (`--bar-slide`), progress bars, colour and background fades, and
