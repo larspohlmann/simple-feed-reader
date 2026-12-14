@@ -48,8 +48,8 @@ A `PlannedTask` enum in a new module `Service/Operations/PlannedTask` names ever
 The rows follow the Scheduler tasks, the finer of the two drivers. Where one sweep does the work of several Scheduler
 tasks, the sweep records all of them: the `recommendations` sweep covers starting recommendation runs, starting
 profile runs and advancing both. `PurgeFailedMessages` exists only on the Scheduler. The feed refresh is a task of its
-own: `RefreshDueFeeds` on the Scheduler, the refresh step of `MaintenanceTick` on a poll install. The tick itself is a
-row too (poll installs only), so a cron that stops firing shows as late before anything else.
+own: `RefreshDueFeeds` on the Scheduler, the refresh step of `MaintenanceTick` on a poll install. The tick itself has no
+row (Lars: the concrete tasks, not the tick); a cron that stops firing shows as every task going late.
 
 Backlog owners, to be confirmed while planning: due feeds → refresh; transcripts → transcripts; image verification →
 image verification; the three share-enrichment kinds → link cards (`EntryCompletion` drains all three);
@@ -84,9 +84,8 @@ failure (time, message truncated to a safe length).
 ### Expected interval and status
 
 - **Per row, not per install** (my call): one install can run both drivers (`docs/docker-production.md` documents a
-  tick cron as the fallback for a stopped worker), so each row uses the driver of its own last attempt. A task only
-  one driver performs (the purge task: Scheduler; the tick row: tick) is hidden when that driver has made no attempt
-  on any row within a day; every other task shows, a never-run one as late.
+  tick cron as the fallback for a stopped worker), so each row uses the driver of its own last attempt. The purge task,
+  which only the Scheduler performs, is hidden when no row has a Scheduler attempt within a day; every other task shows, a never-run one as late.
 - Expected interval: the task's frequency when its last attempt came from the Scheduler; otherwise the larger of the
   frequency and the tick interval, a new setting `MAINTENANCE_TICK_INTERVAL_SECONDS` (default 300, matching the
   Strato cron).
