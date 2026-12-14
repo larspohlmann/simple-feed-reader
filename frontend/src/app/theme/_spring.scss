@@ -1,0 +1,11 @@
+// A panel that springs in from a screen edge overshoots past its rest; this paints
+// its own colour over the gap that opens behind it, off-screen while it rests (#2927).
+@mixin edge-strip($side, $colour) {
+  @if $side == right {
+    box-shadow: 20vw 0 0 0 $colour;
+  } @else if $side == bottom {
+    box-shadow: 0 20vh 0 0 $colour;
+  } @else {
+    @error 'edge-strip: $side is right or bottom, got #{$side}';
+  }
+}
