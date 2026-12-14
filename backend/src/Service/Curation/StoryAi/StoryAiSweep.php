@@ -41,9 +41,17 @@ final readonly class StoryAiSweep
     {
         $work = DueWorkModel::none();
         foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
-            foreach ($this->tasks as $task) {
-                $work = $work->plus($this->findDueWorkFor($task, $reader));
-            }
+            $work = $work->plus($this->findDueWorkForReader($reader));
+        }
+
+        return $work;
+    }
+
+    private function findDueWorkForReader(User $reader): DueWorkModel
+    {
+        $work = DueWorkModel::none();
+        foreach ($this->tasks as $task) {
+            $work = $work->plus($this->findDueWorkFor($task, $reader));
         }
 
         return $work;
@@ -64,7 +72,7 @@ final readonly class StoryAiSweep
         $report = StoryAiReportModel::none();
         foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
             if ($deadline !== null && $this->clock->now() >= $deadline) {
-                return $this->hasDueStory($reader) ? $report->addingLeftForTime(1) : $report;
+                return $report->addingLeftForTime($this->findDueWorkForReader($reader)->count);
             }
             $report = $report->plus($this->runFor($reader, $deadline));
         }
@@ -94,16 +102,5 @@ final readonly class StoryAiSweep
         }
 
         return $report;
-    }
-
-    private function hasDueStory(User $reader): bool
-    {
-        foreach ($this->tasks as $task) {
-            if ($task->findConnection($reader) !== null && $task->findDueStories($reader, $this->clock->now()) !== []) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
