@@ -39,10 +39,7 @@ final class PlannedTaskActivityWiringTest extends DbTestCase
     /** @return list<PlannedTask> */
     private function expectedInactiveTasks(): array
     {
-        $statisticsKeptByTheDatabase = !$this->entityManager->getConnection()->getDatabasePlatform()
-            instanceof SQLitePlatform;
-
-        return array_values(array_filter([
+        $featureBound = [
             PlannedTask::Digests,
             PlannedTask::RecommendationRunsStart,
             PlannedTask::ProfileRunsStart,
@@ -58,7 +55,11 @@ final class PlannedTaskActivityWiringTest extends DbTestCase
             PlannedTask::Trending,
             PlannedTask::YourStreamWords,
             PlannedTask::StoryAi,
-            $statisticsKeptByTheDatabase ? PlannedTask::PlannerStatistics : null,
-        ]));
+        ];
+        if ($this->entityManager->getConnection()->getDatabasePlatform() instanceof SQLitePlatform) {
+            return $featureBound;
+        }
+
+        return [...$featureBound, PlannedTask::PlannerStatistics];
     }
 }
