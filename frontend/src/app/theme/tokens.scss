@@ -280,6 +280,44 @@
     0
   );
 
+  /* spring(1400, 60): firmer and quicker, 1.5 % overshoot, for a panel sliding in across the screen (#2945). */
+  --spring-panel: linear(
+    0,
+    0.034,
+    0.116,
+    0.225,
+    0.342,
+    0.459,
+    0.567,
+    0.664,
+    0.746,
+    0.815,
+    0.871,
+    0.914,
+    0.947,
+    0.972,
+    0.989,
+    1.001,
+    1.008,
+    1.013,
+    1.014,
+    1.015,
+    1.014,
+    1.013,
+    1.011,
+    1.009,
+    1.008,
+    1.006,
+    1.005,
+    1.003,
+    1.002,
+    1.002,
+    1.001,
+    1.001,
+    1
+  );
+  --spring-panel-duration: 0.24s;
+
   /* The list frame overwrites this once it measures its pane bar; the
      default is what the `calc()`s add before that. Declared here rather than
      a var() fallback at each site so the arithmetic reads as arithmetic. */
@@ -315,6 +353,8 @@
   :root {
     --spring: cubic-bezier(0.22, 1, 0.36, 1);
     --spring-duration: 0.28s;
+    --spring-panel: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring-panel-duration: 0.28s;
   }
 }
 

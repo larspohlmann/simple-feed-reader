@@ -14,7 +14,13 @@ const SPRING_380_26_IMPULSE =
   '-0.001, -0.034, -0.053, -0.06, -0.06, -0.055, -0.047, -0.038, -0.029, -0.02, -0.013, -0.007, ' +
   '-0.003, 0, 0.002, 0.003, 0.004, 0.004, 0.003, 0)';
 
+const SPRING_1400_60 =
+  'linear(0, 0.034, 0.116, 0.225, 0.342, 0.459, 0.567, 0.664, 0.746, 0.815, 0.871, 0.914, ' +
+  '0.947, 0.972, 0.989, 1.001, 1.008, 1.013, 1.014, 1.015, 1.014, 1.013, 1.011, 1.009, ' +
+  '1.008, 1.006, 1.005, 1.003, 1.002, 1.002, 1.001, 1.001, 1)';
+
 const SPRUNG = 'var(--spring-duration) var(--spring)';
+const PANEL_SPRUNG = 'var(--spring-panel-duration) var(--spring-panel)';
 
 const compiled = new Map<string, string>();
 const cssOf = (file: string) => {
@@ -39,10 +45,17 @@ describe('spring easing', () => {
     expect(tokens()).toContain(`--spring-impulse: ${SPRING_380_26_IMPULSE};`);
   });
 
+  it('declares the firmer spring(1400, 60) a sliding panel takes as --spring-panel (#2945)', () => {
+    expect(tokens()).toContain(
+      `--spring-panel: ${SPRING_1400_60}; --spring-panel-duration: 0.24s;`,
+    );
+  });
+
   it('falls back to an ease-out where linear() is unsupported', () => {
     expect(tokens()).toContain(
       '@supports not (transition-timing-function: linear(0, 1)) { :root { ' +
-        '--spring: cubic-bezier(0.22, 1, 0.36, 1); --spring-duration: 0.28s; } }',
+        '--spring: cubic-bezier(0.22, 1, 0.36, 1); --spring-duration: 0.28s; ' +
+        '--spring-panel: cubic-bezier(0.22, 1, 0.36, 1); --spring-panel-duration: 0.28s; } }',
     );
   });
 
@@ -82,9 +95,9 @@ describe('spring easing', () => {
     const DARK = ':host-context([data-theme=dark])';
 
     it.each([
-      [SHELL, '.article-overlay', `article-enter ${SPRUNG}`],
-      [SHELL, '.main.split > .story-overlay > app-story-layer', `article-enter ${SPRUNG}`],
-      [SHELL, '.link-overlay', `article-enter ${SPRUNG}`],
+      [SHELL, '.article-overlay', `article-enter ${PANEL_SPRUNG}`],
+      [SHELL, '.main.split > .story-overlay > app-story-layer', `article-enter ${PANEL_SPRUNG}`],
+      [SHELL, '.link-overlay', `article-enter ${PANEL_SPRUNG}`],
       [SHEET, ':host', `sheet-enter ${SPRUNG}`],
       [PLAYER, ':host', `big-player-rise ${SPRUNG}`],
       [
