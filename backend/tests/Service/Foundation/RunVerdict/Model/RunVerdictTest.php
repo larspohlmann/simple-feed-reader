@@ -41,7 +41,7 @@ final class RunVerdictTest extends TestCase
     #[DataProvider('keptUpCases')]
     public function testKeptUpHoldsForWorkedAndNothingDueOnly(RunVerdict $verdict, bool $expected): void
     {
-        self::assertSame($expected, $verdict->keptUp());
+        self::assertSame($expected, $verdict->isKeptUp());
     }
 
     /** @return iterable<string, array{RunVerdict, bool}> */

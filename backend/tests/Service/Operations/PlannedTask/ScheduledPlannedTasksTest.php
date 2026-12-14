@@ -31,7 +31,11 @@ final class ScheduledPlannedTasksTest extends TestCase
             $task = new ScheduledPlannedTasks()->findTask($class);
             self::assertInstanceOf(PlannedTask::class, $task);
 
-            self::assertSame($task->frequencySeconds(), $this->secondsOf((string) $attribute->frequency), $class);
+            self::assertSame(
+                $task->frequencySeconds(),
+                $this->parseFrequencySeconds((string) $attribute->frequency),
+                $class,
+            );
         }
     }
 
@@ -40,7 +44,7 @@ final class ScheduledPlannedTasksTest extends TestCase
         self::assertNull(new ScheduledPlannedTasks()->findTask(WorkerSchedule::class));
     }
 
-    private function secondsOf(string $frequency): int
+    private function parseFrequencySeconds(string $frequency): int
     {
         $interval = \DateInterval::createFromDateString($frequency);
         self::assertNotFalse($interval);

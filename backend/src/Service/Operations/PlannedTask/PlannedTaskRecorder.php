@@ -40,10 +40,10 @@ final readonly class PlannedTaskRecorder
         $millis = (int) round(((float) $now->format('U.u') - (float) $started->startedAt->format('U.u')) * 1000);
         $verdict = $report->runVerdict();
         foreach ($this->buildEvents($started->run, $now) as $event) {
-            match ($verdict) {
-                RunVerdict::Worked, RunVerdict::NothingDue => $this->runs->saveKeptUp($event, $millis),
-                RunVerdict::OutOfTime => $this->runs->saveMiss($event, PlannedTaskMissReason::NoTimeLeft),
-                RunVerdict::Failed => $this->runs->saveFailure($event, null),
+            match (true) {
+                $verdict->isKeptUp() => $this->runs->saveKeptUp($event, $millis),
+                $verdict === RunVerdict::OutOfTime => $this->runs->saveMiss($event, PlannedTaskMissReason::NoTimeLeft),
+                default => $this->runs->saveFailure($event, null),
             };
         }
     }

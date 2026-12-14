@@ -63,12 +63,12 @@ final readonly class QueueDepths implements QueueDepthListInterface
             QueueName::DueFeeds => $this->feeds->dueBacklog(
                 new DueFeedCriteria($this->clock->now(), new EveryFeedTargetModel()),
             ),
-            QueueName::TrendingBuilds => self::countedAs($this->trendingRebuild->findDueWork()),
-            QueueName::StoryTitles => self::countedAs($this->storyAiSweep->findDueWork()),
+            QueueName::TrendingBuilds => self::buildCountedBacklog($this->trendingRebuild->findDueWork()),
+            QueueName::StoryTitles => self::buildCountedBacklog($this->storyAiSweep->findDueWork()),
         };
     }
 
-    private static function countedAs(DueWorkModel $work): QueueBacklogModel
+    private static function buildCountedBacklog(DueWorkModel $work): QueueBacklogModel
     {
         return QueueBacklogModel::counted($work->count, $work->oldestDueSince);
     }

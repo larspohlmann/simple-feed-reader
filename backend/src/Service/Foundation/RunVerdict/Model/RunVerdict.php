@@ -23,7 +23,7 @@ enum RunVerdict: string implements VerdictReportInterface
         return 0 === $workDone && $leftForTime > 0 ? self::OutOfTime : self::fromWorkDone($workDone);
     }
 
-    public function keptUp(): bool
+    public function isKeptUp(): bool
     {
         return $this === self::Worked || $this === self::NothingDue;
     }
