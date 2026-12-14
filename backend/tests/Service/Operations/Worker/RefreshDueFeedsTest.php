@@ -12,6 +12,7 @@ use App\Service\Operations\Worker\RefreshWarmUp;
 use App\Service\Outbound\Fetch\Model\FetchResponseModel;
 use App\Tests\DbTestCase;
 use App\Tests\Support\RefreshFetchers;
+use App\Tests\Support\SeedsOrphanedFeeds;
 use App\Tests\Support\SeedsUsers;
 use App\Tests\Support\StubPassFetcher;
 use Monolog\Handler\TestHandler;
@@ -20,6 +21,7 @@ use Monolog\Logger;
 /** Runs the container's real RefreshRunner with the pass and homepage fetchers swapped, to keep it off the network. */
 final class RefreshDueFeedsTest extends DbTestCase
 {
+    use SeedsOrphanedFeeds;
     use SeedsUsers;
 
     public function testFiringWithNoDueFeedsCompletesWithoutThrowing(): void
@@ -56,15 +58,11 @@ final class RefreshDueFeedsTest extends DbTestCase
 
     public function testFiringLeavesOrphanedFeedsToTheEntryCleanup(): void
     {
-        $orphan = new Feed('https://example.com/orphan/feed.xml');
-        $this->entityManager->persist($orphan);
-        $this->entityManager->flush();
-        $orphanId = $orphan->requireId();
+        $orphanId = $this->orphanedFeedId();
 
         $this->task()->__invoke();
 
-        $this->entityManager->clear();
-        self::assertNotNull($this->entityManager->getRepository(Feed::class)->find($orphanId));
+        self::assertTrue($this->isFeedStored($orphanId));
     }
 
     public function testAFreshWorkersFirstFiringTakesOnlyTheWarmUpBatch(): void
