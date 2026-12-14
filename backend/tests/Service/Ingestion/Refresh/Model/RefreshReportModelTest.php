@@ -55,4 +55,14 @@ final class RefreshReportModelTest extends TestCase
     {
         self::assertSame(RunVerdict::NothingDue, RefreshReportModel::finished(0, 0, 0, 0, 0, 0, 0, 0)->runVerdict());
     }
+
+    public function testOnlyNotModifiedFeedsAreWorked(): void
+    {
+        self::assertSame(RunVerdict::Worked, RefreshReportModel::finished(2, 0, 2, 0, 0, 0, 0, 0)->runVerdict());
+    }
+
+    public function testOnlyFailedFeedsAreWorked(): void
+    {
+        self::assertSame(RunVerdict::Worked, RefreshReportModel::finished(2, 0, 0, 2, 0, 0, 0, 0)->runVerdict());
+    }
 }

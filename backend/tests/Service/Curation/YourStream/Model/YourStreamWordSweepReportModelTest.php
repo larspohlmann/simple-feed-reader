@@ -24,4 +24,14 @@ final class YourStreamWordSweepReportModelTest extends TestCase
     {
         self::assertSame(RunVerdict::NothingDue, YourStreamWordSweepReportModel::none()->runVerdict());
     }
+
+    public function testOnlyBuiltWordsAreWorked(): void
+    {
+        self::assertSame(RunVerdict::Worked, (new YourStreamWordSweepReportModel(3, 0, 1, 0))->runVerdict());
+    }
+
+    public function testOnlyFailedWordsAreWorked(): void
+    {
+        self::assertSame(RunVerdict::Worked, (new YourStreamWordSweepReportModel(3, 0, 0, 1))->runVerdict());
+    }
 }
