@@ -9,6 +9,11 @@ const SPRING_380_26 =
   '1.057, 1.06, 1.057, 1.051, 1.042, 1.033, 1.024, 1.016, 1.01, 1.005, 1.001, 0.999, 0.997, ' +
   '0.997, 0.996, 0.997, 0.997, 0.997, 0.998, 0.999, 1)';
 
+const SPRING_380_26_IMPULSE =
+  'linear(0, 0.557, 0.87, 1, 0.999, 0.914, 0.781, 0.629, 0.477, 0.338, 0.219, 0.123, 0.051, ' +
+  '-0.001, -0.034, -0.053, -0.06, -0.06, -0.055, -0.047, -0.038, -0.029, -0.02, -0.013, -0.007, ' +
+  '-0.003, 0, 0.002, 0.003, 0.004, 0.004, 0.003, 0)';
+
 const SPRUNG = 'var(--spring-duration) var(--spring)';
 
 const compiled = new Map<string, string>();
@@ -28,6 +33,10 @@ describe('spring easing', () => {
 
   it('declares spring(380, 26) as the --spring token', () => {
     expect(tokens()).toContain(`--spring: ${SPRING_380_26}; --spring-duration: 0.53s;`);
+  });
+
+  it('declares the same spring struck from rest as --spring-impulse, ending where it began', () => {
+    expect(tokens()).toContain(`--spring-impulse: ${SPRING_380_26_IMPULSE};`);
   });
 
   it('falls back to an ease-out where linear() is unsupported', () => {
