@@ -288,7 +288,7 @@ app-reader-header.hidden {
 }
 
 /* The article's edge colour: the page beside the sheet, or the sheet where it fills a phone's width. */
-.article-overlay,
+.article-overlay:not(.story-overlay),
 .link-overlay {
   @include spring.edge-strip(right, var(--surface-0));
 
@@ -298,7 +298,7 @@ app-reader-header.hidden {
 }
 
 @media (width < bp.$bp-sm) {
-  :host-context([data-theme='dark']) .article-overlay,
+  :host-context([data-theme='dark']) .article-overlay:not(.story-overlay),
   :host-context([data-theme='dark']) .link-overlay {
     @include spring.edge-strip(right, var(--surface-read));
   }

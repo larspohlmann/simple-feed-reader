@@ -273,6 +273,14 @@
   }
 }
 
+// The video's ease-out stands in where linear() is unsupported (Safari before 17.2).
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring-duration: 0.28s;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --bar-slide: 0s;

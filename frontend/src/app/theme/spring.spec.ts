@@ -29,7 +29,10 @@ describe('spring easing', () => {
     const root = Object.assign(
       {},
       ...cssRules(compileScssFile(join(THEME, 'tokens.scss'), [THEME]))
-        .filter(({ selector }) => selector === ':root')
+        .filter(
+          ({ selector, declarations }) =>
+            selector === ':root' && !declarations['--spring']?.startsWith('cubic'),
+        )
         .map(({ declarations }) => declarations),
     );
 
@@ -37,15 +40,24 @@ describe('spring easing', () => {
     expect(root['--spring-duration']).toBe('0.53s');
   });
 
+  it('falls back to an ease-out where linear() is unsupported', () => {
+    const css = compileScssFile(join(THEME, 'tokens.scss'), [THEME]).replace(/\s+/g, ' ');
+
+    expect(css).toContain(
+      '@supports not (transition-timing-function: linear(0, 1)) { :root { ' +
+        '--spring: cubic-bezier(0.22, 1, 0.36, 1); --spring-duration: 0.28s; } }',
+    );
+  });
+
   it('paints a strip beyond the right edge without layout', () => {
     expect(stripOf('right', 'var(--surface-0)')).toEqual({
-      'box-shadow': '20vw 0 0 0 var(--surface-0)',
+      'box-shadow': '7vw 0 0 0 var(--surface-0)',
     });
   });
 
   it('paints a strip beyond the bottom edge without layout', () => {
     expect(stripOf('bottom', 'var(--surface-2)')).toEqual({
-      'box-shadow': '0 20vh 0 0 var(--surface-2)',
+      'box-shadow': '0 7vh 0 0 var(--surface-2)',
     });
   });
 
@@ -79,19 +91,27 @@ describe('spring easing', () => {
     });
 
     it.each([
-      [SHELL, '.article-overlay', '20vw 0 0 0 var(--surface-0)'],
-      [SHELL, '.article-overlay', '20vw 0 0 0 var(--surface-2)'],
-      [SHELL, `${DARK} .article-overlay`, '20vw 0 0 0 var(--surface-read)'],
-      [SHELL, '.link-overlay', '20vw 0 0 0 var(--surface-0)'],
-      [SHELL, '.link-overlay', '20vw 0 0 0 var(--surface-2)'],
-      [SHELL, `${DARK} .link-overlay`, '20vw 0 0 0 var(--surface-read)'],
-      [SHELL, '.main.split > .story-overlay > app-story-layer', '20vw 0 0 0 var(--surface-0)'],
-      [SHEET, ':host', '0 20vh 0 0 var(--surface-2)'],
-      [PLAYER, ':host', '0 20vh 0 0 var(--surface-0)'],
+      [SHELL, '.article-overlay:not(.story-overlay)', '7vw 0 0 0 var(--surface-0)'],
+      [SHELL, '.article-overlay:not(.story-overlay)', '7vw 0 0 0 var(--surface-2)'],
+      [SHELL, `${DARK} .article-overlay:not(.story-overlay)`, '7vw 0 0 0 var(--surface-read)'],
+      [SHELL, '.link-overlay', '7vw 0 0 0 var(--surface-0)'],
+      [SHELL, '.link-overlay', '7vw 0 0 0 var(--surface-2)'],
+      [SHELL, `${DARK} .link-overlay`, '7vw 0 0 0 var(--surface-read)'],
+      [SHELL, '.main.split > .story-overlay > app-story-layer', '7vw 0 0 0 var(--surface-0)'],
+      [SHEET, ':host', '0 7vh 0 0 var(--surface-2)'],
+      [PLAYER, ':host', '0 7vh 0 0 var(--surface-0)'],
     ])('%s %s fills its overshoot gap with %s', (file, selector, shadow) => {
       expect(declarationsFor(file, selector)).toContainEqual(
         expect.objectContaining({ 'box-shadow': shadow }),
       );
+    });
+
+    it('keeps the strip off the story column, which carries .article-overlay too', () => {
+      const shadows = cssRules(compileScssFile(join(THEME, '..', SHELL), [THEME]))
+        .filter((rule) => rule.selector.split(', ').includes('.article-overlay'))
+        .map(({ declarations }) => declarations['box-shadow']);
+
+      expect(shadows.filter(Boolean)).toEqual([]);
     });
 
     it.each([
