@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AdminApi } from '../../../admin/admin-api';
-import { PlannedTaskDto, TaskBacklogDto } from '../../../admin/admin.models';
+import { PlannedTaskDto } from '../../../admin/admin.models';
 import { Problem, parseProblem } from '../../../core/problem';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { relativeTime } from '../../../reader/format';
@@ -71,10 +71,6 @@ export class TasksSectionComponent {
 
   formatAgo(iso: string | null): string {
     return iso === null ? '—' : relativeTime(iso, this.language.lang());
-  }
-
-  furtherBacklogs(task: PlannedTaskDto): TaskBacklogDto[] {
-    return task.backlogs.slice(1);
   }
 
   private formatSpan(seconds: number): string {

@@ -30,7 +30,7 @@
         <tbody>
           @for (task of tasks(); track task.task) {
             @let interval = formatInterval(task.expectedSeconds);
-            @let further = furtherBacklogs(task);
+            @let further = task.backlogs.slice(1);
             @let first = task.backlogs[0];
             <tr [class.has-backlogs]="further.length > 0">
               <th scope="row">
