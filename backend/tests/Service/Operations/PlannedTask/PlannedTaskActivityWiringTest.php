@@ -6,28 +6,59 @@ namespace App\Tests\Service\Operations\PlannedTask;
 
 use App\Enum\PlannedTask;
 use App\Service\Foundation\FeatureUse\FeatureUseInterface;
-use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use App\Service\Operations\PlannedTask\PlannedTaskActivity;
+use App\Tests\DbTestCase;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 
-final class PlannedTaskActivityWiringTest extends KernelTestCase
+final class PlannedTaskActivityWiringTest extends DbTestCase
 {
     public function testEveryWiredFeatureNamesAtLeastOneTask(): void
     {
         $features = self::getContainer()->get('test.feature_uses');
         self::assertInstanceOf(\Traversable::class, $features);
 
-        $alwaysRunning = [
-            PlannedTask::Refresh,
-            PlannedTask::EntryCleanup,
-            PlannedTask::FailedMessagePurge,
-            PlannedTask::MaintenanceTick,
-        ];
-
         foreach ($features as $feature) {
             self::assertInstanceOf(FeatureUseInterface::class, $feature);
             self::assertNotEmpty($feature->plannedTasks(), $feature::class);
-            foreach ($feature->plannedTasks() as $task) {
-                self::assertNotContains($task, $alwaysRunning, $feature::class);
-            }
         }
+    }
+
+    public function testOnAnEmptyDatabaseExactlyTheFeatureBoundTasksAreInactive(): void
+    {
+        $activity = self::getContainer()->get(PlannedTaskActivity::class);
+        self::assertInstanceOf(PlannedTaskActivity::class, $activity);
+
+        $inactive = array_values(array_filter(
+            PlannedTask::cases(),
+            static fn (PlannedTask $task): bool => !$activity->isActive($task),
+        ));
+
+        self::assertSame($this->expectedInactiveTasks(), $inactive);
+    }
+
+    /** @return list<PlannedTask> */
+    private function expectedInactiveTasks(): array
+    {
+        $statisticsKeptByTheDatabase = !$this->entityManager->getConnection()->getDatabasePlatform()
+            instanceof SQLitePlatform;
+
+        return array_values(array_filter([
+            PlannedTask::Digests,
+            PlannedTask::RecommendationRunsStart,
+            PlannedTask::ProfileRunsStart,
+            PlannedTask::RecommendationRunsAdvance,
+            PlannedTask::LinkCards,
+            PlannedTask::ProfileImages,
+            PlannedTask::HiddenProfiles,
+            PlannedTask::SavedSearchMemberships,
+            PlannedTask::YourStream,
+            PlannedTask::MutedTerms,
+            PlannedTask::PrivateFeedSync,
+            PlannedTask::NotificationPoll,
+            PlannedTask::Trending,
+            PlannedTask::YourStreamWords,
+            PlannedTask::StoryAi,
+            $statisticsKeptByTheDatabase ? PlannedTask::PlannerStatistics : null,
+        ]));
     }
 }
