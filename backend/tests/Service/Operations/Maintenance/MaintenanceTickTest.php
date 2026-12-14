@@ -88,6 +88,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\ClockInterface as SymfonyClockInterface;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 
@@ -273,7 +274,8 @@ final class MaintenanceTickTest extends DbTestCase
                 return RecordingMaintenanceSweep::idle();
             }
         };
-        $tick = $this->tickOver($refreshRunner, ['throwing' => $throwing], $clock);
+        $spoolDirectory = $this->buildSpoolDirectory();
+        $tick = $this->tickWith($refreshRunner, ['throwing' => $throwing], $this->recorder(), $spoolDirectory);
 
         try {
             $tick->run();
@@ -284,6 +286,69 @@ final class MaintenanceTickTest extends DbTestCase
 
         self::assertSame('sweep broke', $this->recordOf(PlannedTask::Digests)->getFailureMessage());
         self::assertNotNull($this->recordOf(PlannedTask::MaintenanceTick)->getFailedAt());
+        self::assertSame([], glob($spoolDirectory . '/*.json'));
+    }
+
+    public function testAThrowingRecorderStillShipsTheLogSpoolAndRethrows(): void
+    {
+        $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
+        $refreshRunner = RefreshRunners::fromContainer(self::getContainer(), $this->entityManager, $clock)
+            ->build(new StubPassFetcher(), new StubFeedFetcher());
+        $runs = self::getContainer()->get(PlannedTaskRunRepository::class);
+        self::assertInstanceOf(PlannedTaskRunRepository::class, $runs);
+        $brokenClock = new class implements SymfonyClockInterface {
+            public function now(): \DateTimeImmutable
+            {
+                throw new \RuntimeException('recording broke');
+            }
+
+            public function sleep(float|int $seconds): void
+            {
+            }
+
+            public function withTimeZone(\DateTimeZone|string $timezone): static
+            {
+                return $this;
+            }
+        };
+        $spoolDirectory = $this->buildSpoolDirectory();
+        $tick = $this->tickWith($refreshRunner, [], new PlannedTaskRecorder($runs, $brokenClock), $spoolDirectory);
+
+        try {
+            $tick->run();
+            self::fail('The recording failure must propagate.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('recording broke', $exception->getMessage());
+        }
+
+        self::assertSame([], glob($spoolDirectory . '/*.json'));
+    }
+
+    private function buildSpoolDirectory(): string
+    {
+        $directory = sys_get_temp_dir() . '/loki-tick-' . bin2hex(random_bytes(4));
+        mkdir($directory);
+        file_put_contents($directory . '/batch.json', '[]');
+
+        return $directory;
+    }
+
+    /** @param array<string, MaintenanceSweepInterface> $sweeps */
+    private function tickWith(
+        RefreshRunner $refreshRunner,
+        array $sweeps,
+        PlannedTaskRecorder $recorder,
+        string $spoolDirectory,
+    ): MaintenanceTick {
+        return new MaintenanceTick(
+            $refreshRunner,
+            $sweeps,
+            new LokiSpoolShipper(new LokiClient(new MockHttpClient(), new StubLokiEndpoint()), $spoolDirectory),
+            new MockClock('2026-08-10 12:00:00', 'UTC'),
+            new ManagerReopener($this->registry()),
+            $recorder,
+            self::TICK_WINDOW_SECONDS,
+        );
     }
 
     private function recorder(): PlannedTaskRecorder

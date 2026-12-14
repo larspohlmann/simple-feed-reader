@@ -16,15 +16,16 @@ use App\Service\Operations\Logging\Loki\LokiSpoolShipper;
 use App\Service\Operations\Maintenance\MaintenanceSweep\MaintenanceSweepInterface;
 use App\Service\Operations\Maintenance\Model\MaintenanceSweepsModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceTickReportModel;
+use App\Service\Operations\Maintenance\Model\MaintenanceTickWorkModel;
 use App\Service\Operations\PlannedTask\Model\PlannedRunModel;
 use App\Service\Operations\PlannedTask\PlannedTaskRecorder;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
- * Refresh first, then the sweeps, then the log spool. A refresh that aborted on a persistence failure skips the
- * sweeps that tick: the database just failed, so they wait for the next one; the spool touches no EntityManager and
- * ships anyway. A sweep that closes the manager has it reset before the next one runs.
+ * Refresh first, then the sweeps; the log spool ships last, even when the work or its recording throws. A refresh
+ * that aborted on a persistence failure skips the sweeps that tick: the database just failed, so they wait for the
+ * next one. A sweep that closes the manager has it reset before the next one runs.
  */
 final readonly class MaintenanceTick
 {
@@ -45,13 +46,19 @@ final readonly class MaintenanceTick
 
     public function run(): MaintenanceTickReportModel
     {
-        return $this->plannedTaskRecorder->recordAround(
-            $this->tickRun(PlannedTask::MaintenanceTick),
-            fn (): MaintenanceTickReportModel => $this->runTick(),
-        );
+        try {
+            $work = $this->plannedTaskRecorder->recordAround(
+                $this->tickRun(PlannedTask::MaintenanceTick),
+                fn (): MaintenanceTickWorkModel => $this->runTick(),
+            );
+        } finally {
+            $logShipping = $this->logSpoolShipper->ship();
+        }
+
+        return new MaintenanceTickReportModel($work->refresh, $work->sweeps, $logShipping);
     }
 
-    private function runTick(): MaintenanceTickReportModel
+    private function runTick(): MaintenanceTickWorkModel
     {
         $deadline = $this->clock->now()->modify(\sprintf('+%d seconds', $this->tickWindowSeconds));
         $refresh = $this->plannedTaskRecorder->recordAround(
@@ -62,7 +69,7 @@ final readonly class MaintenanceTick
         );
         $sweeps = $refresh->isAborted() ? $this->skippedSweeps() : $this->sweep($deadline);
 
-        return new MaintenanceTickReportModel($refresh, $sweeps, $this->logSpoolShipper->ship());
+        return new MaintenanceTickWorkModel($refresh, $sweeps);
     }
 
     private function sweep(\DateTimeImmutable $deadline): MaintenanceSweepsModel
