@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Ingestion\Refresh;
 
-use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\RetentionRepository;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
+use App\Service\Ingestion\Refresh\Pass\SweepLockKeepalive;
 use App\Service\Ingestion\Refresh\RefreshHousekeeping;
 use App\Service\Ingestion\Retention\EntryPruner;
 use App\Tests\DbTestCase;
@@ -17,13 +17,17 @@ use App\Tests\Support\CanonicalItems;
 use App\Tests\Support\EntryIndexers;
 use App\Tests\Support\PostEnrichers;
 use App\Tests\Support\RecordingLogger;
+use App\Tests\Support\SeedsOrphanedFeeds;
 use App\Tests\Support\SubscriptionHistoryFixtures;
 use App\Tests\Support\ThreadChains;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 
 /** Pruning itself, and recording before it, are pinned by RefreshRunnerTest and CleanUpEntriesTest. */
 final class RefreshHousekeepingTest extends DbTestCase
 {
+    use SeedsOrphanedFeeds;
     use SubscriptionHistoryFixtures;
 
     private const string NOW = '2026-07-21 12:00:00';
@@ -38,12 +42,11 @@ final class RefreshHousekeepingTest extends DbTestCase
 
     public function testReclaimsOrphanedFeedsAndLogsHowMany(): void
     {
-        $orphanId = $this->orphanedFeed();
+        $orphanId = $this->orphanedFeedId();
 
         self::assertSame(1, $this->housekeeping()->reclaimOrphanedFeeds());
 
-        $this->entityManager->clear();
-        self::assertNull($this->entityManager->getRepository(Feed::class)->find($orphanId));
+        self::assertFalse($this->isFeedStored($orphanId));
         self::assertCount(1, $this->logger->records);
         self::assertSame('info', $this->logger->records[0]['level']);
         self::assertSame('Reclaimed orphaned feeds', $this->logger->records[0]['message']);
@@ -61,7 +64,7 @@ final class RefreshHousekeepingTest extends DbTestCase
     {
         $subscription = $this->subscriptionWithArrivals();
 
-        self::assertSame(6, $this->housekeeping()->recordSubscriptionHistory());
+        self::assertSame(6, $this->housekeeping()->recordHistoryAndPrune($this->heldKeepalive())->recorded);
 
         $subscriptionId = $subscription->requireId();
         $stored = $this->storedDays()->since([$subscriptionId], '2026-07-20');
@@ -74,9 +77,31 @@ final class RefreshHousekeepingTest extends DbTestCase
 
     public function testNothingToRecordLogsNothing(): void
     {
-        self::assertSame(0, $this->housekeeping()->recordSubscriptionHistory());
+        self::assertSame(0, $this->housekeeping()->recordHistoryAndPrune($this->heldKeepalive())->recorded);
 
         self::assertSame([], $this->logger->records);
+    }
+
+    public function testWithoutTheLockNeitherRecordsNorPrunes(): void
+    {
+        $this->subscriptionWithArrivals();
+
+        $work = $this->housekeeping()->recordHistoryAndPrune(SweepLockKeepalive::withoutLock());
+
+        self::assertSame([0, 0, 0], [$work->reclaimed, $work->recorded, $work->pruned]);
+        self::assertSame([], $this->logger->records);
+    }
+
+    public function testARunReclaimsThenRecordsAndReportsEachStep(): void
+    {
+        $orphanId = $this->orphanedFeedId();
+        $this->subscriptionWithArrivals();
+
+        $work = $this->housekeeping()->run($this->heldKeepalive());
+
+        self::assertSame([1, 6, 0], [$work->reclaimed, $work->recorded, $work->pruned]);
+        self::assertSame(7, $work->total());
+        self::assertFalse($this->isFeedStored($orphanId));
     }
 
     private function subscriptionWithArrivals(): Subscription
@@ -113,12 +138,12 @@ final class RefreshHousekeepingTest extends DbTestCase
         );
     }
 
-    private function orphanedFeed(): int
+    private function heldKeepalive(): SweepLockKeepalive
     {
-        $feed = new Feed('https://orphan.example.com/rss');
-        $this->entityManager->persist($feed);
-        $this->entityManager->flush();
+        $lock = new LockFactory(new InMemoryStore())->createLock('housekeeping');
+        self::assertTrue($lock->acquire());
+        $clock = new MockClock(self::NOW, 'UTC');
 
-        return $feed->requireId();
+        return SweepLockKeepalive::holding($lock, $clock, $clock->now()->getTimestamp(), $this->logger);
     }
 }

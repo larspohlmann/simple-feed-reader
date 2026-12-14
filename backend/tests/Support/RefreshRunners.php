@@ -21,6 +21,7 @@ use App\Service\Ingestion\Refresh\PassFetcher\PassFetcherInterface;
 use App\Service\Ingestion\Refresh\RefreshHousekeeping;
 use App\Service\Ingestion\Refresh\RefreshPassRecorder;
 use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
+use App\Service\Ingestion\Refresh\RefreshSweepLock;
 use App\Service\Ingestion\Retention\EntryPruner;
 use App\Service\Ingestion\Retention\RetentionSettings;
 use App\Service\Ingestion\Scraper\HtmlItemExtractor;
@@ -198,6 +199,7 @@ final readonly class RefreshRunners
                 new SubscriptionHistoryWiring($this->entityManager, $retentionSettings, $this->clock)->recorder(),
                 $this->logger,
             ),
+            new RefreshSweepLock($this->lockFactory, $this->clock, $this->logger),
             $this->lockFactory,
             $this->clock,
             $this->logger,

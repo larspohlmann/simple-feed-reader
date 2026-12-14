@@ -15,6 +15,7 @@ use App\Service\Ingestion\Refresh\Pass\RefreshPass;
 use App\Service\Ingestion\Refresh\Pass\SweepLockKeepalive;
 use App\Service\Ingestion\Refresh\RefreshHousekeeping;
 use App\Service\Ingestion\Refresh\RefreshPassRecorder;
+use App\Service\Ingestion\Refresh\RefreshSweepLock;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\Exception\ORMException;
 use Psr\Log\LoggerInterface;
@@ -28,8 +29,6 @@ use Symfony\Component\Lock\LockFactory;
  */
 final readonly class RefreshRunner implements RefreshRunnerInterface
 {
-    public const string LOCK_NAME = 'feed-refresh';
-    private const float LOCK_TTL_SECONDS = 60.0;
     private const int COOLDOWN_MINUTES = 5;
 
     public function __construct(
@@ -37,6 +36,7 @@ final readonly class RefreshRunner implements RefreshRunnerInterface
         private RefreshPassRecorder $passRecorder,
         private MissingFaviconResolver $missingFavicons,
         private RefreshHousekeeping $housekeeping,
+        private RefreshSweepLock $sweepLock,
         private LockFactory $lockFactory,
         private ClockInterface $clock,
         private LoggerInterface $logger,
@@ -52,17 +52,15 @@ final readonly class RefreshRunner implements RefreshRunnerInterface
             return $this->refresh($request, $now, SweepLockKeepalive::withoutLock());
         }
 
-        $lock = $this->lockFactory->createLock(self::LOCK_NAME, self::LOCK_TTL_SECONDS);
-        if (!$lock->acquire()) {
+        $keepalive = $this->sweepLock->acquire($request->deadlineFrom($now));
+        if (null === $keepalive) {
             return RefreshReportModel::busy();
         }
 
         try {
-            $keepalive = SweepLockKeepalive::holding($lock, $this->clock, $request->deadlineFrom($now), $this->logger);
-
             return $this->refresh($request, $now, $keepalive);
         } finally {
-            $lock->release();
+            $keepalive->release();
         }
     }
 
@@ -142,26 +140,8 @@ final readonly class RefreshRunner implements RefreshRunnerInterface
 
         return $pass->finished(
             $this->countRemaining($criteria, $pass),
-            $this->recordHistoryAndPrune($request, $keepalive),
+            $request->prune ? $this->housekeeping->recordHistoryAndPrune($keepalive)->pruned : 0,
         );
-    }
-
-    private function recordHistoryAndPrune(RefreshRequestModel $request, SweepLockKeepalive $keepalive): int
-    {
-        if (!$request->prune) {
-            return 0;
-        }
-
-        $keepalive->beat();
-        if (!$keepalive->isHoldingTheLock()) {
-            return 0;
-        }
-
-        // Before the prune: a day is recorded while every entry it counts still exists.
-        $this->housekeeping->recordSubscriptionHistory();
-        $keepalive->beat();
-
-        return $keepalive->isHoldingTheLock() ? $this->housekeeping->pruneEntries() : 0;
     }
 
     // Started feeds are excluded by id: a 429 writes no fetch time, so the due query alone would count a rationed

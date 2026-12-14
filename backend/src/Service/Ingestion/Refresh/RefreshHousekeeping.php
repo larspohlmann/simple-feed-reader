@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Service\Ingestion\Refresh;
 
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
+use App\Service\Ingestion\Refresh\Model\HousekeepingWorkModel;
+use App\Service\Ingestion\Refresh\Pass\SweepLockKeepalive;
 use App\Service\Ingestion\Retention\EntryPruner;
 use App\Service\Library\SubscriptionHistory\SubscriptionHistoryRecorder;
 use Psr\Log\LoggerInterface;
 
-/** The work only a pruning (maintenance) refresh or the worker's housekeeping does; a user refresh skips it. */
+/** What a pruning refresh does around its pass, and the worker's entry cleanup alone; a user refresh skips it. */
 final readonly class RefreshHousekeeping
 {
     public function __construct(
@@ -18,6 +20,13 @@ final readonly class RefreshHousekeeping
         private SubscriptionHistoryRecorder $history,
         private LoggerInterface $logger,
     ) {
+    }
+
+    public function run(SweepLockKeepalive $keepalive): HousekeepingWorkModel
+    {
+        $reclaimed = $this->reclaimOrphanedFeeds();
+
+        return $this->recordHistoryAndPrune($keepalive)->withReclaimed($reclaimed);
     }
 
     public function reclaimOrphanedFeeds(): int
@@ -30,7 +39,22 @@ final readonly class RefreshHousekeeping
         return $reclaimed;
     }
 
-    public function recordSubscriptionHistory(): int
+    public function recordHistoryAndPrune(SweepLockKeepalive $keepalive): HousekeepingWorkModel
+    {
+        $keepalive->beat();
+        if (!$keepalive->isHoldingTheLock()) {
+            return new HousekeepingWorkModel(0, 0, 0);
+        }
+
+        // Before the prune: a day is recorded while every entry it counts still exists.
+        $recorded = $this->recordSubscriptionHistory();
+        $keepalive->beat();
+        $pruned = $keepalive->isHoldingTheLock() ? $this->pruner->prune() : 0;
+
+        return new HousekeepingWorkModel(0, $recorded, $pruned);
+    }
+
+    private function recordSubscriptionHistory(): int
     {
         $recorded = $this->history->recordCompletedDays();
         if ($recorded > 0) {
@@ -38,10 +62,5 @@ final readonly class RefreshHousekeeping
         }
 
         return $recorded;
-    }
-
-    public function pruneEntries(): int
-    {
-        return $this->pruner->prune();
     }
 }

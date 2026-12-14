@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\Worker;
 
+use App\Entity\Entry;
 use App\Entity\Feed;
+use App\Entity\Subscription;
+use App\Entity\SubscriptionDay;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
-use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
+use App\Service\Ingestion\Refresh\RefreshSweepLock;
 use App\Service\Operations\Worker\CleanUpEntries;
 use App\Tests\DbTestCase;
-use Symfony\Component\Lock\LockFactory;
+use App\Tests\Support\SeedsOrphanedFeeds;
+use App\Tests\Support\SubscriptionHistoryFixtures;
 
-/** An orphaned feed stands in for the housekeeping as a whole; RefreshHousekeepingTest pins each step. */
 final class CleanUpEntriesTest extends DbTestCase
 {
+    use SeedsOrphanedFeeds;
+    use SubscriptionHistoryFixtures;
+
     public function testFiringWithNothingToCleanUpReportsNothingDue(): void
     {
         self::assertSame(RunVerdict::NothingDue, $this->task()->__invoke());
@@ -25,41 +31,64 @@ final class CleanUpEntriesTest extends DbTestCase
 
         self::assertSame(RunVerdict::Worked, $this->task()->__invoke());
 
+        self::assertFalse($this->isFeedStored($orphanId));
+    }
+
+    public function testFiringRecordsHistoryAndPrunesAnAncientEntry(): void
+    {
+        $subscription = $this->subscriptionOfNewUser('cleanup@example.com', '-3 days');
+        $ancient = $this->ancientEntryAmongRecentOnes($subscription->getFeed());
+
+        self::assertSame(RunVerdict::Worked, $this->task()->__invoke());
+
         $this->entityManager->clear();
-        self::assertNull($this->entityManager->getRepository(Feed::class)->find($orphanId));
+        self::assertNull($this->entityManager->find(Entry::class, $ancient->getId()));
+        self::assertGreaterThan(0, $this->recordedDays($subscription));
     }
 
     public function testFiringWhileARefreshHoldsTheLockDoesNothing(): void
     {
         $orphanId = $this->orphanedFeedId();
-        $lock = $this->lockFactory()->createLock(RefreshRunner::LOCK_NAME);
-        self::assertTrue($lock->acquire());
+        $keepalive = $this->sweepLock()->acquire(time());
+        self::assertNotNull($keepalive);
 
         try {
             self::assertSame(RunVerdict::NothingDue, $this->task()->__invoke());
         } finally {
-            $lock->release();
+            $keepalive->release();
         }
 
-        $this->entityManager->clear();
-        self::assertNotNull($this->entityManager->getRepository(Feed::class)->find($orphanId));
+        self::assertTrue($this->isFeedStored($orphanId));
     }
 
-    private function orphanedFeedId(): int
+    /** Twenty recent fillers hold the feed above EntryPruner's floor, so the ancient entry is prunable. */
+    private function ancientEntryAmongRecentOnes(Feed $feed): Entry
     {
-        $orphan = new Feed('https://orphan.example.com/rss');
-        $this->entityManager->persist($orphan);
+        $recent = new \DateTimeImmutable('-1 day');
+        for ($index = 0; $index < 20; ++$index) {
+            $this->arrival($feed, 'filler-' . $index, $recent->format('Y-m-d H:i:s'))->setPublishedAt($recent);
+        }
+
+        $ancientDate = new \DateTimeImmutable('-200 days');
+        $ancient = $this->arrival($feed, 'ancient', $ancientDate->format('Y-m-d H:i:s'));
+        $ancient->setPublishedAt($ancientDate);
         $this->entityManager->flush();
 
-        return $orphan->requireId();
+        return $ancient;
     }
 
-    private function lockFactory(): LockFactory
+    private function recordedDays(Subscription $subscription): int
     {
-        /** @var LockFactory $lockFactory */
-        $lockFactory = self::getContainer()->get(LockFactory::class);
+        return $this->entityManager->getRepository(SubscriptionDay::class)
+            ->count(['subscription' => $subscription->requireId()]);
+    }
 
-        return $lockFactory;
+    private function sweepLock(): RefreshSweepLock
+    {
+        /** @var RefreshSweepLock $sweepLock */
+        $sweepLock = self::getContainer()->get(RefreshSweepLock::class);
+
+        return $sweepLock;
     }
 
     private function task(): CleanUpEntries
