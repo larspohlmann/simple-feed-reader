@@ -29,10 +29,12 @@ final readonly class PrivateFeedSyncSweep
 
     public function sweep(PrivateFeedSyncBudgetModel $budget): PrivateFeedSyncReportModel
     {
-        $report = PrivateFeedSyncReportModel::none();
         if ($budget->isEmpty()) {
-            return $report;
+            return $this->socialAccounts->hasIdDueForSync($this->clock->now())
+                ? PrivateFeedSyncReportModel::outOfTime()
+                : PrivateFeedSyncReportModel::none();
         }
+        $report = PrivateFeedSyncReportModel::none();
         foreach ($this->socialAccounts->findIdsDueForSync($this->clock->now(), $budget->accounts) as $accountId) {
             $account = $this->socialAccounts->find($accountId);
             if (null !== $account) {

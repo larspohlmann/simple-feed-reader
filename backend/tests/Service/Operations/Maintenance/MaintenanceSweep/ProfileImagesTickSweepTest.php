@@ -31,7 +31,7 @@ final class ProfileImagesTickSweepTest extends DbTestCase
 
     public function testLeavesThePicturesForLaterWhenLessThanOneCallIsLeft(): void
     {
-        self::assertEquals(ProfileImageSweepReportModel::none(), $this->reportWithinSecondsOfTheDeadline(19));
+        self::assertEquals(ProfileImageSweepReportModel::outOfTime(), $this->reportWithinSecondsOfTheDeadline(19));
     }
 
     private function reportWithinSecondsOfTheDeadline(int $seconds): ProfileImageSweepReportModel

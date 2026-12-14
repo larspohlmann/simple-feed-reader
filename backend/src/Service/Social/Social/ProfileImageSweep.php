@@ -25,8 +25,13 @@ final readonly class ProfileImageSweep
 
     public function sweep(ProfileCallBudgetModel $budget): ProfileImageSweepReportModel
     {
-        $report = ProfileImageSweepReportModel::none();
         $now = $this->clock->now();
+        if ($budget->isEmpty()) {
+            return $this->hasSourceDue($now)
+                ? ProfileImageSweepReportModel::outOfTime()
+                : ProfileImageSweepReportModel::none();
+        }
+        $report = ProfileImageSweepReportModel::none();
         foreach ($this->sources as $source) {
             if ($budget->isEmpty()) {
                 break;
@@ -38,5 +43,16 @@ final readonly class ProfileImageSweep
         $this->entityManager->flush();
 
         return $report;
+    }
+
+    private function hasSourceDue(\DateTimeImmutable $now): bool
+    {
+        foreach ($this->sources as $source) {
+            if ($source->hasDue($now)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

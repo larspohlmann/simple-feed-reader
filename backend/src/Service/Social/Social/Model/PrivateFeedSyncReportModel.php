@@ -4,19 +4,37 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Social\Model;
 
-final readonly class PrivateFeedSyncReportModel
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+
+final readonly class PrivateFeedSyncReportModel implements VerdictReportInterface
 {
     public function __construct(
         public int $checked,
         public int $skipped,
         public int $added,
         public int $removed,
+        public bool $stoppedForTime = false,
     ) {
     }
 
     public static function none(): self
     {
         return new self(0, 0, 0, 0);
+    }
+
+    public static function outOfTime(): self
+    {
+        return new self(0, 0, 0, 0, true);
+    }
+
+    public function runVerdict(): RunVerdict
+    {
+        if ($this->stoppedForTime) {
+            return RunVerdict::OutOfTime;
+        }
+
+        return RunVerdict::fromWorkDone($this->checked);
     }
 
     #[\NoDiscard]

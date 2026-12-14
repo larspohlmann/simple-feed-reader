@@ -36,6 +36,11 @@ final readonly class BlueskyProfilePictures implements ProfilePictureSourceInter
     ) {
     }
 
+    public function hasDue(\DateTimeImmutable $now): bool
+    {
+        return $this->feeds->hasProfileFeedWithImageDue(SocialNetwork::Bluesky, $now->modify(self::REFRESH_AFTER));
+    }
+
     public function refresh(ProfileCallBudgetModel $budget, \DateTimeImmutable $now): ProfileImageSweepReportModel
     {
         if ($budget->isEmpty() || $this->appView->isThrottled()) {

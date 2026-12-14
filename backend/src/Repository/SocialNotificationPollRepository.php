@@ -8,6 +8,7 @@ use App\Entity\SocialAccount;
 use App\Entity\SocialNotificationPoll;
 use App\Enum\SocialAccountStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -25,26 +26,38 @@ final class SocialNotificationPollRepository extends ServiceEntityRepository
     /** @return list<int> ids of connected accounts unchecked for five minutes, never checked first; active owners only */
     public function findAccountIdsDue(\DateTimeImmutable $now, int $limit): array
     {
+        /** @var list<int|string> $ids */
+        $ids = $this->dueAccounts($now)
+            ->addSelect('COALESCE(poll.checkedAt, :epoch) AS HIDDEN checkOrder')
+            ->setParameter('epoch', new \DateTimeImmutable('@0'))
+            ->orderBy('checkOrder', 'ASC')
+            ->addOrderBy('sa.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map(intval(...), $ids);
+    }
+
+    public function hasAccountDue(\DateTimeImmutable $now): bool
+    {
+        return $this->dueAccounts($now)->setMaxResults(1)->getQuery()->getSingleColumnResult() !== [];
+    }
+
+    private function dueAccounts(\DateTimeImmutable $now): QueryBuilder
+    {
         $qb = $this->getEntityManager()->createQueryBuilder()
             ->select('sa.id')
-            ->addSelect('COALESCE(poll.checkedAt, :epoch) AS HIDDEN checkOrder')
             ->from(SocialAccount::class, 'sa')
             ->join('sa.user', 'owner')
             ->leftJoin(SocialNotificationPoll::class, 'poll', 'ON', 'poll.socialAccount = sa')
             ->andWhere('sa.status = :connected')
             ->andWhere('poll.checkedAt IS NULL OR poll.checkedAt < :checkedBefore')
             ->setParameter('connected', SocialAccountStatus::Connected)
-            ->setParameter('checkedBefore', $now->modify(self::DUE_AFTER))
-            ->setParameter('epoch', new \DateTimeImmutable('@0'))
-            ->orderBy('checkOrder', 'ASC')
-            ->addOrderBy('sa.id', 'ASC')
-            ->setMaxResults($limit);
+            ->setParameter('checkedBefore', $now->modify(self::DUE_AFTER));
         ActiveAccountDql::restrict($qb, 'owner', $now);
 
-        /** @var list<int|string> $ids */
-        $ids = $qb->getQuery()->getSingleColumnResult();
-
-        return array_map(intval(...), $ids);
+        return $qb;
     }
 
     public function ensureStamp(SocialAccount $account): SocialNotificationPoll

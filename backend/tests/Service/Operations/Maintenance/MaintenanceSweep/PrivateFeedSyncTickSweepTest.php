@@ -46,7 +46,7 @@ final class PrivateFeedSyncTickSweepTest extends DbTestCase
     {
         $report = $this->sweep->run($this->clock->now()->modify('+4 seconds'));
 
-        self::assertEquals(PrivateFeedSyncReportModel::none(), $report);
+        self::assertEquals(PrivateFeedSyncReportModel::outOfTime(), $report);
         self::assertSame(0, $this->network->calls);
     }
 

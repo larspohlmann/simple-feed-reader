@@ -48,7 +48,7 @@ final class NotificationPollTickSweepTest extends DbTestCase
     {
         $report = $this->sweep->run($this->clock->now()->modify('+4 seconds'));
 
-        self::assertEquals(NotificationPollReportModel::none(), $report);
+        self::assertEquals(NotificationPollReportModel::outOfTime(), $report);
         self::assertSame([], $this->source->fetchedIdentities);
     }
 
