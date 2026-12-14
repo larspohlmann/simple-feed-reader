@@ -263,6 +263,12 @@ final class PlannedTaskOverviewTest extends TestCase
         $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
 
         self::assertContains(PlannedTask::FailedMessagePurge, $this->listedTasks());
+    }
+
+    public function testTheEntryCleanupShowsWithARecentSchedulerRun(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
+
         self::assertContains(PlannedTask::EntryCleanup, $this->listedTasks());
     }
 
