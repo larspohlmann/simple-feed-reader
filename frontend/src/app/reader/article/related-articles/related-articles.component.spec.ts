@@ -18,6 +18,7 @@ import { ArticlePageComponent } from '../article-page/article-page.component';
 import { RelatedArticles } from './related-articles';
 import { RelatedArticlesComponent } from './related-articles.component';
 import { RelatedEntryActions } from './related-entry-actions';
+import { RelatedLinkNavigation } from './related-link-navigation';
 import { RelatedTrail } from './related-trail';
 
 describe('RelatedArticlesComponent', () => {
@@ -67,6 +68,14 @@ describe('RelatedArticlesComponent', () => {
 
     expect(fixture.debugElement.injector.get(EntryActionHandler)).toBeInstanceOf(
       RelatedEntryActions,
+    );
+  });
+
+  it('opens its link cards in the reader through the navigation that remembers the trail (#2965)', () => {
+    const fixture = mount();
+
+    expect(fixture.debugElement.injector.get(LinkReaderNavigation)).toBeInstanceOf(
+      RelatedLinkNavigation,
     );
   });
 
