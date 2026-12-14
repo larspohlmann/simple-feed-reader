@@ -97,16 +97,8 @@ final class TranscriptSweepTest extends DbTestCase
         $report = $this->sweep()->sweep(TranscriptBudgetModel::fetches(0));
 
         self::assertEquals(TranscriptSweepReportModel::outOfTime(), $report);
-        self::assertSame('pending', $this->statusOf($row));
-    }
-
-    public function testAnEmptyBudgetWithDueWorkIsOutOfTime(): void
-    {
-        $this->fixtures->pendingTranscripts(1);
-
-        $report = $this->sweep()->sweep(TranscriptBudgetModel::fetches(0));
-
         self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
+        self::assertSame('pending', $this->statusOf($row));
     }
 
     public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void

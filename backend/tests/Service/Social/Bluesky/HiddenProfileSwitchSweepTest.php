@@ -352,17 +352,10 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
         $rusty = new HiddenProfileModel(BlueskyProfiles::RUSTY, 'Rusty');
         $this->profileVisibility->remember([BlueskyProfiles::RUSTY], [BlueskyProfiles::RUSTY => $rusty]);
 
-        self::assertEquals(HiddenProfileSwitchReportModel::outOfTime(), $this->sweep(0));
+        $report = $this->sweep(0);
+        self::assertEquals(HiddenProfileSwitchReportModel::outOfTime(), $report);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
         self::assertSame([], $this->hiddenProfiles->asked);
-    }
-
-    public function testAnEmptyBudgetWithDueWorkIsOutOfTime(): void
-    {
-        $user = $this->user('switch-out-of-time@example.test');
-        $this->blueskyAccountOf($user);
-        $this->rssSubscription($user);
-
-        self::assertSame(RunVerdict::OutOfTime, $this->sweep(0)->runVerdict());
     }
 
     public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void

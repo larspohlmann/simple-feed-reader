@@ -203,16 +203,8 @@ final class NotificationPollSweepTest extends DbTestCase
         $report = $this->sweep($source)->sweep(NotificationPollBudgetModel::accounts(0));
 
         self::assertEquals(NotificationPollReportModel::outOfTime(), $report);
-        self::assertSame([], $source->fetchedIdentities);
-    }
-
-    public function testAnEmptyBudgetWithDueWorkIsOutOfTime(): void
-    {
-        $this->account('did:plc:late');
-
-        $report = $this->sweep(new StubNotificationSource())->sweep(NotificationPollBudgetModel::accounts(0));
-
         self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
+        self::assertSame([], $source->fetchedIdentities);
     }
 
     public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void

@@ -44,7 +44,7 @@ final class RefusedProfileSubscriptionRepository extends ServiceEntityRepository
         return $subscriptions;
     }
 
-    public function hasOnRefusedBlueskyProfileFeeds(): bool
+    public function hasSubscriptionOnRefusedBlueskyProfileFeed(): bool
     {
         return $this->refusedBlueskyProfileFeeds()
             ->select('s.id')

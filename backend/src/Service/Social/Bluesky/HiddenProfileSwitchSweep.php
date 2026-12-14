@@ -49,7 +49,7 @@ final readonly class HiddenProfileSwitchSweep
             return HiddenProfileSwitchReportModel::none();
         }
         if ($budget->isEmpty()) {
-            return $this->refusedSubscriptions->hasOnRefusedBlueskyProfileFeeds()
+            return $this->refusedSubscriptions->hasSubscriptionOnRefusedBlueskyProfileFeed()
                 ? HiddenProfileSwitchReportModel::outOfTime()
                 : HiddenProfileSwitchReportModel::none();
         }

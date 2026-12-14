@@ -37,7 +37,7 @@ final class SocialAccountSyncRepository extends ServiceEntityRepository
         return array_map(intval(...), $ids);
     }
 
-    public function hasIdDueForSync(\DateTimeImmutable $now): bool
+    public function hasAccountDueForSync(\DateTimeImmutable $now): bool
     {
         return $this->dueForSync($now)->setMaxResults(1)->getQuery()->getSingleColumnResult() !== [];
     }

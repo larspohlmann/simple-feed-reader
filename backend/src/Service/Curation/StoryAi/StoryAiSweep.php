@@ -41,7 +41,7 @@ final readonly class StoryAiSweep
         $report = StoryAiReportModel::none();
         foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
             if ($deadline !== null && $this->clock->now() >= $deadline) {
-                return $this->stoppedAtDeadline($report, $reader);
+                return $this->hasStoppedAtDeadline($report, $reader);
             }
             $report = $report->plus($this->runFor($reader, $deadline));
         }
@@ -73,7 +73,7 @@ final readonly class StoryAiSweep
         return $report;
     }
 
-    private function stoppedAtDeadline(StoryAiReportModel $report, User $reader): StoryAiReportModel
+    private function hasStoppedAtDeadline(StoryAiReportModel $report, User $reader): StoryAiReportModel
     {
         return $this->hasDueStory($reader) ? $report->withStoppedForTime() : $report;
     }

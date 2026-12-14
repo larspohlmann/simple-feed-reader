@@ -129,16 +129,8 @@ final class LinkResolutionSweepTest extends DbTestCase
         $report = $this->sweep([])->resolvePending(LinkResolutionBudgetModel::links(0));
 
         self::assertEquals(LinkResolutionReportModel::outOfTime(), $report);
-        self::assertSame([], $this->wiring->requests);
-    }
-
-    public function testAnEmptyBudgetWithDueWorkIsOutOfTime(): void
-    {
-        $this->linkOf('https://n.pr/a');
-
-        $report = $this->sweep([])->resolvePending(LinkResolutionBudgetModel::links(0));
-
         self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
+        self::assertSame([], $this->wiring->requests);
     }
 
     public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void

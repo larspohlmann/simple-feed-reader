@@ -50,17 +50,17 @@ final class SocialAccountSyncRepositoryTest extends DbTestCase
         self::assertSame([$never->requireId()], $this->syncs()->findIdsDueForSync($now, 1));
     }
 
-    public function testHasIdDueForSyncOnBothEngines(): void
+    public function testHasAccountDueForSyncOnBothEngines(): void
     {
         $now = new \DateTimeImmutable('2026-10-17 12:00:00');
-        self::assertFalse($this->syncs()->hasIdDueForSync($now));
+        self::assertFalse($this->syncs()->hasAccountDueForSync($now));
 
         $account = SocialAccounts::blueskyAs($this->owner, 'did:plc:has-due');
         $account->recordSync($now->modify('-10 minutes'));
         $this->entityManager->persist($account);
         $this->entityManager->flush();
-        self::assertFalse($this->syncs()->hasIdDueForSync($now));
-        self::assertTrue($this->syncs()->hasIdDueForSync($now->modify('+1 hour')));
+        self::assertFalse($this->syncs()->hasAccountDueForSync($now));
+        self::assertTrue($this->syncs()->hasAccountDueForSync($now->modify('+1 hour')));
     }
 
     public function testALemmyAccountIsDueForSync(): void

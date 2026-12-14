@@ -57,16 +57,8 @@ final class LinkCardSweepTest extends DbTestCase
         $report = $this->sweep->sweep(LinkCardBudgetModel::fetches(0));
 
         self::assertEquals(LinkCardSweepReportModel::outOfTime(), $report);
-        self::assertSame(0, $this->client->getRequestsCount());
-    }
-
-    public function testAnEmptyBudgetWithDueWorkIsOutOfTime(): void
-    {
-        $this->queuedPost('https://mastodon.test/@a.rss', 1);
-
-        $report = $this->sweep->sweep(LinkCardBudgetModel::fetches(0));
-
         self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
+        self::assertSame(0, $this->client->getRequestsCount());
     }
 
     public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void
