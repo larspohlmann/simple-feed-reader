@@ -63,12 +63,15 @@ function sortKey(
     case 'keptUp':
       return task.keptUpAt === null ? null : Date.parse(task.keptUpAt);
     case 'waiting':
-      return task.backlogs.length === 0
-        ? null
-        : -task.backlogs.reduce((total, backlog) => total + backlog.waiting, 0);
+      return waitingKey(task);
     case 'oldest':
       return oldestQueuedTime(task);
   }
+}
+
+function waitingKey(task: PlannedTaskDto): number | null {
+  const waiting = task.backlogs.reduce((total, backlog) => total + backlog.waiting, 0);
+  return waiting === 0 ? null : -waiting;
 }
 
 function oldestQueuedTime(task: PlannedTaskDto): number | null {
