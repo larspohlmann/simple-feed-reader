@@ -210,14 +210,15 @@ export const SETTINGS_ROUTES: Routes = [
           ),
       },
       {
-        path: 'admin/queues',
-        title: sectionLabelKey('admin/queues'),
+        path: 'admin/tasks',
+        title: sectionLabelKey('admin/tasks'),
         canActivate: [adminGuard],
         loadComponent: () =>
-          import('./admin/queues/queues-section.component').then(
-            (module) => module.QueuesSectionComponent,
+          import('./admin/tasks/tasks-section.component').then(
+            (module) => module.TasksSectionComponent,
           ),
       },
+      { path: 'admin/queues', redirectTo: 'admin/tasks', pathMatch: 'full' },
       {
         path: 'admin/mail',
         title: sectionLabelKey('admin/mail'),

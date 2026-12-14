@@ -2,36 +2,83 @@
   margin-bottom: var(--space-4);
 }
 
-.queues {
+.tasks {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-sm);
 }
 
-.queues th,
-.queues td {
+.tasks th,
+.tasks td {
   padding: var(--row-pad-y) var(--row-pad-x);
   border-bottom: 1px solid var(--border);
   text-align: left;
+  vertical-align: top;
 
   // body's `anywhere` lets the auto table layout squeeze a column below its longest word.
   overflow-wrap: break-word;
 }
 
-.queues thead th {
+.tasks thead th {
   color: var(--text-secondary);
   font-weight: normal;
 }
 
-.queues .waiting {
+.tasks tbody th {
+  font-weight: normal;
+}
+
+// A task's sub-rows belong to it: no rule between the task and its further backlogs.
+.tasks .has-backlogs > *,
+.tasks .backlog:has(+ .backlog) > * {
+  border-bottom-color: transparent;
+}
+
+.tasks .backlog th {
+  padding-left: calc(var(--row-pad-x) + var(--space-4));
+}
+
+.tasks .queue,
+.tasks .backlog th {
+  color: var(--text-secondary);
+}
+
+.tasks .queue,
+.tasks .unfinished,
+.tasks .failure,
+.tasks .misses {
+  display: block;
+}
+
+.tasks .waiting {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.queues .oldest {
+.tasks .expected,
+.tasks .kept-up,
+.tasks .oldest {
   color: var(--text-secondary);
 }
 
-.queues tbody .oldest {
+.tasks tbody .expected,
+.tasks tbody .kept-up,
+.tasks tbody .oldest {
   white-space: nowrap;
+}
+
+.tasks .unfinished,
+.tasks .failure,
+.tasks .misses {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+.tasks .status.late .verdict,
+.tasks .status.piling-up .verdict {
+  color: var(--warning);
+}
+
+.tasks .status.failing .verdict {
+  color: var(--danger);
 }

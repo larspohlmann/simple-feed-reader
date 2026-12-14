@@ -915,14 +915,61 @@
         "piaCredentials": "Private Internet Access necesita un nombre de usuario y una contraseña de proxy generados aparte, no los de inicio de sesión de tu cuenta."
       }
     },
-    "queues": {
-      "title": "Colas",
+    "tasks": {
+      "title": "Tareas en segundo plano",
       "refresh": "Actualizar",
-      "loading": "Cargando colas",
-      "queue": "Cola",
-      "waiting": "En espera",
-      "oldest": "Más antiguo",
+      "loading": "Cargando tareas en segundo plano",
+      "column": {
+        "task": "Tarea",
+        "expected": "Previsto",
+        "keptUp": "Al día por última vez",
+        "waiting": "En espera",
+        "oldest": "Más antiguo",
+        "status": "Estado"
+      },
+      "every": "cada {{interval}}",
+      "hourly": "cada hora",
+      "daily": "a diario",
+      "never": "Nunca",
+      "notFinished": "Sin terminar",
+      "missed": "Perdida {{count}}×",
+      "missedBecause": "Perdida {{count}}× ({{reason}})",
+      "missReason": {
+        "no_time_left": "sin tiempo",
+        "refresh_aborted": "actualización cancelada"
+      },
+      "status": {
+        "on_time": "A tiempo",
+        "late": "Con retraso",
+        "piling_up": "Se acumula",
+        "failing": "Fallando"
+      },
       "name": {
+        "refresh": "Actualización de feeds",
+        "digests": "Resúmenes",
+        "recommendation_runs_start": "Iniciar ejecuciones de recomendaciones",
+        "profile_runs_start": "Iniciar ejecuciones de perfil",
+        "recommendation_runs_advance": "Avanzar ejecuciones de recomendaciones",
+        "image_verification": "Verificación de imágenes",
+        "link_cards": "Tarjetas de enlace",
+        "link_resolutions": "Resolución de enlaces cortos",
+        "transcripts": "Transcripciones",
+        "profile_images": "Imágenes de perfil",
+        "hidden_profiles": "Perfiles ocultos",
+        "saved_search_memberships": "Resultados de búsquedas guardadas",
+        "your_stream": "Tu flujo",
+        "muted_terms": "Términos silenciados",
+        "private_feed_sync": "Sincronización de feeds privados",
+        "notification_poll": "Consulta de notificaciones",
+        "trending": "Tendencias",
+        "your_stream_words": "Palabras de Tu flujo",
+        "story_ai": "Títulos de noticias",
+        "planner_statistics": "Estadísticas del planificador",
+        "list_pages": "Páginas de lista",
+        "failed_message_purge": "Limpieza de mensajes fallidos",
+        "maintenance_tick": "Tick de mantenimiento"
+      },
+      "queue": {
         "failed_messages": "Mensajes fallidos del worker",
         "recommendation_runs": "Ejecuciones de recomendaciones",
         "profile_runs": "Ejecuciones de perfil",
@@ -931,7 +978,9 @@
         "share_enrichment_link_cards": "Tarjetas de enlace",
         "share_enrichment_self_thread": "Hilos de autorrespuestas",
         "transcripts": "Transcripciones",
-        "due_feeds": "Feeds pendientes de actualizar"
+        "due_feeds": "Feeds pendientes de actualizar",
+        "trending_builds": "Cálculos de Tendencias",
+        "story_titles": "Títulos de noticias"
       }
     },
     "retention": {

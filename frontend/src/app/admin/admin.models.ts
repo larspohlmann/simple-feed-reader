@@ -121,12 +121,58 @@ export type QueueNameDto =
   | 'share_enrichment_link_cards'
   | 'share_enrichment_self_thread'
   | 'transcripts'
-  | 'due_feeds';
+  | 'due_feeds'
+  | 'trending_builds'
+  | 'story_titles';
 
-export interface QueueDepthDto {
+export interface TaskBacklogDto {
   queue: QueueNameDto;
   waiting: number;
   oldestQueuedAt: string | null;
+}
+
+export type PlannedTaskNameDto =
+  | 'refresh'
+  | 'digests'
+  | 'recommendation_runs_start'
+  | 'profile_runs_start'
+  | 'recommendation_runs_advance'
+  | 'image_verification'
+  | 'link_cards'
+  | 'link_resolutions'
+  | 'transcripts'
+  | 'profile_images'
+  | 'hidden_profiles'
+  | 'saved_search_memberships'
+  | 'your_stream'
+  | 'muted_terms'
+  | 'private_feed_sync'
+  | 'notification_poll'
+  | 'trending'
+  | 'your_stream_words'
+  | 'story_ai'
+  | 'planner_statistics'
+  | 'list_pages'
+  | 'failed_message_purge'
+  | 'maintenance_tick';
+
+export type PlannedTaskStatusDto = 'on_time' | 'late' | 'piling_up' | 'failing';
+
+export interface PlannedTaskDto {
+  task: PlannedTaskNameDto;
+  status: PlannedTaskStatusDto;
+  expectedSeconds: number;
+  driver: 'scheduler' | 'tick' | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  keptUpAt: string | null;
+  keptUpMillis: number | null;
+  missedAt: string | null;
+  missReason: 'no_time_left' | 'refresh_aborted' | null;
+  missesSinceKeptUp: number;
+  failedAt: string | null;
+  failureMessage: string | null;
+  backlogs: TaskBacklogDto[];
 }
 
 export type SelfUpdatePhase = 'idle' | 'requested' | 'running' | 'succeeded' | 'failed';

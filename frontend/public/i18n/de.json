@@ -915,14 +915,61 @@
         "piaCredentials": "Private Internet Access benötigt einen separat erzeugten Proxy-Benutzernamen und ein Proxy-Passwort — nicht deine Kontoanmeldedaten."
       }
     },
-    "queues": {
-      "title": "Warteschlangen",
+    "tasks": {
+      "title": "Hintergrundaufgaben",
       "refresh": "Aktualisieren",
-      "loading": "Warteschlangen werden geladen",
-      "queue": "Warteschlange",
-      "waiting": "Wartend",
-      "oldest": "Ältestes",
+      "loading": "Hintergrundaufgaben werden geladen",
+      "column": {
+        "task": "Aufgabe",
+        "expected": "Erwartet",
+        "keptUp": "Zuletzt aufgeholt",
+        "waiting": "Wartend",
+        "oldest": "Ältestes",
+        "status": "Status"
+      },
+      "every": "alle {{interval}}",
+      "hourly": "stündlich",
+      "daily": "täglich",
+      "never": "Nie",
+      "notFinished": "Nicht beendet",
+      "missed": "{{count}}× verpasst",
+      "missedBecause": "{{count}}× verpasst ({{reason}})",
+      "missReason": {
+        "no_time_left": "keine Zeit übrig",
+        "refresh_aborted": "Aktualisierung abgebrochen"
+      },
+      "status": {
+        "on_time": "Pünktlich",
+        "late": "Verspätet",
+        "piling_up": "Staut sich",
+        "failing": "Schlägt fehl"
+      },
       "name": {
+        "refresh": "Feed-Aktualisierung",
+        "digests": "Digests",
+        "recommendation_runs_start": "Empfehlungsläufe starten",
+        "profile_runs_start": "Profilläufe starten",
+        "recommendation_runs_advance": "Empfehlungsläufe fortsetzen",
+        "image_verification": "Bildprüfung",
+        "link_cards": "Linkkarten",
+        "link_resolutions": "Kurzlinks auflösen",
+        "transcripts": "Transkripte",
+        "profile_images": "Profilbilder",
+        "hidden_profiles": "Ausgeblendete Profile",
+        "saved_search_memberships": "Treffer gespeicherter Suchen",
+        "your_stream": "Dein Stream",
+        "muted_terms": "Stummgeschaltete Begriffe",
+        "private_feed_sync": "Private Feeds synchronisieren",
+        "notification_poll": "Benachrichtigungen abrufen",
+        "trending": "Im Trend",
+        "your_stream_words": "Wörter für Deinen Stream",
+        "story_ai": "Story-Titel",
+        "planner_statistics": "Planer-Statistik",
+        "list_pages": "Listenseiten",
+        "failed_message_purge": "Fehlgeschlagene Nachrichten aufräumen",
+        "maintenance_tick": "Wartungs-Tick"
+      },
+      "queue": {
         "failed_messages": "Fehlgeschlagene Worker-Nachrichten",
         "recommendation_runs": "Empfehlungsläufe",
         "profile_runs": "Profilläufe",
@@ -931,7 +978,9 @@
         "share_enrichment_link_cards": "Linkkarten",
         "share_enrichment_self_thread": "Eigene Antwort-Threads",
         "transcripts": "Transkripte",
-        "due_feeds": "Fällige Feeds"
+        "due_feeds": "Fällige Feeds",
+        "trending_builds": "Trend-Berechnungen",
+        "story_titles": "Story-Titel"
       }
     },
     "retention": {
