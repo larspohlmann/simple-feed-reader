@@ -1,6 +1,7 @@
 <app-article-page
   [fullscreen]="fullscreen()"
   [backLabel]="backLabelKeys[returnsTo()] | transloco"
+  [trailing]="trailingParts"
   (back)="back.emit()"
 >
   <span pageByline>{{ source.nameplate() }}</span>

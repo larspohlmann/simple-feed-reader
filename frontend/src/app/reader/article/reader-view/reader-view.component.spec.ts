@@ -1321,6 +1321,22 @@ describe('ReaderViewComponent', () => {
       expect(host.querySelector('.reader')!.classList).toContain('with-tail');
     });
 
+    it('re-measures the reading scope when the related section expands (#2965)', () => {
+      relatedArticlesMock.mockReturnValue(
+        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 3 }),
+      );
+      const fixture = mount(entry());
+      const host = stubGeometry(fixture, 400, 800);
+      expect(host.querySelector('.reader')!.classList).not.toContain('with-tail');
+
+      const related = host.querySelector('app-related-articles') as HTMLElement;
+      related.getBoundingClientRect = () => ({ top: 400, bottom: 2400 }) as DOMRect;
+      MockResizeObserver.instances.find((observer) => observer.targets.has(related))!.fire();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.reader')!.classList).toContain('with-tail');
+    });
+
     it('re-measures the reading scope when the toolbar’s reservation moves the article', () => {
       const fixture = mount(entry());
       const host = stubGeometry(fixture, 400, 800);

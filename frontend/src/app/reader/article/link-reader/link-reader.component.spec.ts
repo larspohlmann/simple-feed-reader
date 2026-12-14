@@ -5,7 +5,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { NO_EMBED_DETAILS } from '../../../../testing/embed-details-testing';
-import { installMockResizeObserver } from '../../../../testing/resize-observer-testing';
+import {
+  MockResizeObserver,
+  installMockResizeObserver,
+} from '../../../../testing/resize-observer-testing';
 import { scrollerOf, trackScrollTop } from '../../../../testing/scroll-testing';
 import { A_READER_TOKEN, aLinkCard } from '../../../../testing/entry-testing';
 import { ReaderContent } from '../../models';
@@ -484,6 +487,16 @@ describe('LinkReaderComponent', () => {
       expect(element.querySelector('.meta a.related-link')!.textContent).toContain(
         'Related articles (2)',
       );
+    });
+
+    it('re-measures where the reading scope ends as the section grows (#2965)', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+
+      const section = elementOf(fixture).querySelector('article app-related-articles')!;
+      expect(
+        MockResizeObserver.instances.some((observer) => observer.targets.has(section)),
+      ).toBe(true);
     });
   });
 });
