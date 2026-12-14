@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\PlannedTask;
 
-use App\Entity\PlannedTaskRun;
-use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskMissReason;
 use App\Repository\PlannedTaskRunRepository;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Operations\PlannedTask\Model\PlannedRunModel;
+use App\Service\Operations\PlannedTask\Model\PlannedTaskEventModel;
+use App\Service\Operations\PlannedTask\Model\StartedRunModel;
 use Symfony\Component\Clock\ClockInterface;
 
 final readonly class PlannedTaskRecorder
@@ -21,68 +21,66 @@ final readonly class PlannedTaskRecorder
     ) {
     }
 
-    public function recordStarted(PlannedRunModel $run): void
+    public function recordStarted(PlannedRunModel $run): StartedRunModel
     {
-        $now = $this->clock->now();
-        $this->recordEach($run, static fn (PlannedTaskRun $record) => $record->markStarted($run->driver, $now));
+        $started = new StartedRunModel($run, $this->clock->now());
+        foreach ($this->buildEvents($run, $started->startedAt) as $event) {
+            $this->runs->saveStarted($event);
+        }
+
+        return $started;
     }
 
-    public function recordFinished(PlannedRunModel $run, VerdictReportInterface $report): void
+    public function recordFinished(StartedRunModel $started, VerdictReportInterface $report): void
     {
         $now = $this->clock->now();
+        $millis = (int) round(((float) $now->format('U.u') - (float) $started->startedAt->format('U.u')) * 1000);
         $verdict = $report->runVerdict();
-        $this->recordEach($run, static function (PlannedTaskRun $record) use ($run, $verdict, $now): void {
+        foreach ($this->buildEvents($started->run, $now) as $event) {
             match ($verdict) {
-                RunVerdict::Worked, RunVerdict::NothingDue => $record->markKeptUp($run->driver, $now),
-                RunVerdict::OutOfTime => $record->markMissed($run->driver, PlannedTaskMissReason::NoTimeLeft, $now),
-                RunVerdict::Failed => $record->markFailed($run->driver, 'reported failure', $now),
+                RunVerdict::Worked, RunVerdict::NothingDue => $this->runs->saveKeptUp($event, $millis),
+                RunVerdict::OutOfTime => $this->runs->saveMiss($event, PlannedTaskMissReason::NoTimeLeft),
+                RunVerdict::Failed => $this->runs->saveFailure($event, 'reported failure'),
             };
-        });
+        }
     }
 
-    public function recordFailure(PlannedRunModel $run, \Throwable $exception): void
+    public function recordFailure(StartedRunModel $started, \Throwable $exception): void
     {
-        $now = $this->clock->now();
-        $this->recordEach(
-            $run,
-            static fn (PlannedTaskRun $record) => $record->markFailed($run->driver, $exception->getMessage(), $now),
-        );
+        foreach ($this->buildEvents($started->run, $this->clock->now()) as $event) {
+            $this->runs->saveFailure($event, $exception->getMessage());
+        }
     }
 
     public function recordMissed(PlannedRunModel $run, PlannedTaskMissReason $reason): void
     {
-        $now = $this->clock->now();
-        $this->recordEach($run, static fn (PlannedTaskRun $record) => $record->markMissed($run->driver, $reason, $now));
+        foreach ($this->buildEvents($run, $this->clock->now()) as $event) {
+            $this->runs->saveMiss($event, $reason);
+        }
     }
 
     /** @param \Closure(): VerdictReportInterface $work */
     public function recordAround(PlannedRunModel $run, \Closure $work): VerdictReportInterface
     {
-        $this->recordStarted($run);
+        $started = $this->recordStarted($run);
         try {
             $report = $work();
         } catch (\Throwable $exception) {
-            $this->recordFailure($run, $exception);
+            $this->recordFailure($started, $exception);
 
             throw $exception;
         }
-        $this->recordFinished($run, $report);
+        $this->recordFinished($started, $report);
 
         return $report;
     }
 
-    /** @param \Closure(PlannedTaskRun): void $change */
-    private function recordEach(PlannedRunModel $run, \Closure $change): void
+    /** @return list<PlannedTaskEventModel> */
+    private function buildEvents(PlannedRunModel $run, \DateTimeImmutable $at): array
     {
-        foreach ($run->tasks as $task) {
-            $record = $this->loadOrCreate($task, $run);
-            $change($record);
-            $this->runs->saveRun($record);
-        }
-    }
-
-    private function loadOrCreate(PlannedTask $task, PlannedRunModel $run): PlannedTaskRun
-    {
-        return $this->runs->findByTask($task) ?? new PlannedTaskRun($task, $run->driver);
+        return array_map(
+            static fn ($task): PlannedTaskEventModel => new PlannedTaskEventModel($task, $run->driver, $at),
+            $run->tasks,
+        );
     }
 }

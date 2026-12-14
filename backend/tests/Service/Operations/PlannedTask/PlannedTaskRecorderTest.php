@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Operations\PlannedTask;
 
+use App\Entity\InstanceSetting;
 use App\Entity\PlannedTaskRun;
 use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskDriver;
@@ -31,10 +32,11 @@ final class PlannedTaskRecorderTest extends DbTestCase
     {
         $run = $this->planned(PlannedTask::Refresh);
         $this->recorder->recordMissed($run, PlannedTaskMissReason::RefreshAborted);
-        $this->recorder->recordStarted($run);
+        $started = $this->recorder->recordStarted($run);
+        $this->entityManager->clear();
         $this->clock->modify('+2 seconds');
 
-        $this->recorder->recordFinished($run, RunVerdict::NothingDue);
+        $this->recorder->recordFinished($started, RunVerdict::NothingDue);
 
         $record = $this->recordOf(PlannedTask::Refresh);
         self::assertEquals($this->clock->now(), $record->getKeptUpAt());
@@ -46,12 +48,11 @@ final class PlannedTaskRecorderTest extends DbTestCase
     public function testOutOfTimeCountsAMissAndKeepsKeptUp(): void
     {
         $run = $this->planned(PlannedTask::Refresh);
-        $this->recorder->recordStarted($run);
-        $this->recorder->recordFinished($run, RunVerdict::Worked);
+        $this->recorder->recordFinished($this->recorder->recordStarted($run), RunVerdict::Worked);
         $keptUpAt = $this->clock->now();
         $this->clock->modify('+5 minutes');
 
-        $this->recorder->recordFinished($run, RunVerdict::OutOfTime);
+        $this->recorder->recordFinished($this->recorder->recordStarted($run), RunVerdict::OutOfTime);
 
         $record = $this->recordOf(PlannedTask::Refresh);
         self::assertSame(PlannedTaskMissReason::NoTimeLeft, $record->getMissReason());
@@ -61,7 +62,10 @@ final class PlannedTaskRecorderTest extends DbTestCase
 
     public function testAFailedVerdictRecordsAFailure(): void
     {
-        $this->recorder->recordFinished($this->planned(PlannedTask::Trending), RunVerdict::Failed);
+        $this->recorder->recordFinished(
+            $this->recorder->recordStarted($this->planned(PlannedTask::Trending)),
+            RunVerdict::Failed,
+        );
 
         self::assertSame('reported failure', $this->recordOf(PlannedTask::Trending)->getFailureMessage());
     }
@@ -96,33 +100,66 @@ final class PlannedTaskRecorderTest extends DbTestCase
 
     public function testALongFailureMessageIsTruncated(): void
     {
-        $this->recorder->recordFailure(
-            $this->planned(PlannedTask::Digests),
-            new \RuntimeException(str_repeat('x', 600)),
-        );
+        $started = $this->recorder->recordStarted($this->planned(PlannedTask::Digests));
+        $this->recorder->recordFailure($started, new \RuntimeException(str_repeat('ü', 600)));
 
-        self::assertSame(500, mb_strlen((string) $this->recordOf(PlannedTask::Digests)->getFailureMessage()));
+        $message = (string) $this->recordOf(PlannedTask::Digests)->getFailureMessage();
+        self::assertSame(500, mb_strlen($message));
+        self::assertTrue(mb_check_encoding($message, 'UTF-8'));
     }
 
     public function testOneRunRecordsEveryTaskItNames(): void
     {
-        $this->recorder->recordFinished(
-            $this->planned(PlannedTask::LinkCards, PlannedTask::Transcripts),
-            RunVerdict::Worked,
-        );
+        $started = $this->recorder->recordStarted($this->planned(PlannedTask::LinkCards, PlannedTask::Transcripts));
+        $this->recorder->recordFinished($started, RunVerdict::Worked);
 
         self::assertSame(['link_cards', 'transcripts'], $this->sortedKeys());
     }
 
     public function testTheDriverIsTheLastAttempts(): void
     {
-        $this->recorder->recordFinished($this->planned(PlannedTask::Refresh), RunVerdict::Worked);
-        $this->recorder->recordFinished(
+        $this->recorder->recordMissed($this->planned(PlannedTask::Refresh), PlannedTaskMissReason::NoTimeLeft);
+        $this->recorder->recordMissed(
             new PlannedRunModel(PlannedTaskDriver::Tick, [PlannedTask::Refresh]),
-            RunVerdict::Worked,
+            PlannedTaskMissReason::NoTimeLeft,
         );
 
         self::assertSame(PlannedTaskDriver::Tick, $this->recordOf(PlannedTask::Refresh)->getDriver());
+    }
+
+    public function testAFailureIsRecordedAndRethrownAfterTheWorkClosedTheEntityManager(): void
+    {
+        $run = $this->planned(PlannedTask::Digests);
+
+        try {
+            $this->recorder->recordAround($run, function (): never {
+                $this->entityManager->close();
+
+                throw new \RuntimeException('broken after close');
+            });
+            self::fail('The exception must propagate.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('broken after close', $exception->getMessage());
+        }
+
+        $failure = $this->entityManager->getConnection()->fetchOne(
+            'SELECT failure_message FROM planned_task_run WHERE task = ?',
+            ['digests'],
+        );
+        self::assertSame('broken after close', $failure);
+    }
+
+    public function testRecordingPersistsNoPendingEntityChange(): void
+    {
+        $this->entityManager->persist(new InstanceSetting());
+
+        $this->recorder->recordFinished(
+            $this->recorder->recordStarted($this->planned(PlannedTask::Digests)),
+            RunVerdict::Worked,
+        );
+
+        $settingRows = $this->entityManager->getConnection()->fetchOne('SELECT COUNT(*) FROM instance_setting');
+        self::assertEquals(0, $settingRows);
     }
 
     private function planned(PlannedTask ...$tasks): PlannedRunModel
