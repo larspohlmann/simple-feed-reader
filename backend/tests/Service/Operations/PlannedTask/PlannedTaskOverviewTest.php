@@ -142,8 +142,8 @@ final class PlannedTaskOverviewTest extends TestCase
     public function testARunStartedAfterItsLastFinishIsNotOnTime(): void
     {
         $run = $this->keptUp(PlannedTask::Transcripts, '-130 seconds');
-        $this->stamp($run, 'startedAt', '-121 seconds');
-        $this->stamp($run, 'finishedAt', '-130 seconds');
+        $this->stamp($run, 'startedAt', '-361 seconds');
+        $this->stamp($run, 'finishedAt', '-370 seconds');
         $this->runs[PlannedTask::Transcripts->value] = $run;
 
         self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::Transcripts));
@@ -278,6 +278,46 @@ final class PlannedTaskOverviewTest extends TestCase
         self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Refresh));
     }
 
+    public function testAShortTaskGetsFiveMinutesOfSlackBeforeItIsLate(): void
+    {
+        $this->runs[PlannedTask::RecommendationRunsAdvance->value] = $this->keptUp(
+            PlannedTask::RecommendationRunsAdvance,
+            '-310 seconds',
+        );
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::RecommendationRunsAdvance));
+    }
+
+    public function testAShortTaskPastItsSlackIsLate(): void
+    {
+        $this->runs[PlannedTask::RecommendationRunsAdvance->value] = $this->keptUp(
+            PlannedTask::RecommendationRunsAdvance,
+            '-311 seconds',
+        );
+
+        self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::RecommendationRunsAdvance));
+    }
+
+    public function testAnUnfinishedRunExactlyAtTheLateLimitIsOnTime(): void
+    {
+        $run = $this->keptUp(PlannedTask::Transcripts, '-100 seconds');
+        $this->stamp($run, 'startedAt', '-360 seconds');
+        $this->stamp($run, 'finishedAt', null);
+        $this->runs[PlannedTask::Transcripts->value] = $run;
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Transcripts));
+    }
+
+    public function testAShortTasksBacklogGetsTheSameSlack(): void
+    {
+        $this->runs[PlannedTask::Transcripts->value] = $this->keptUp(PlannedTask::Transcripts, '-10 seconds');
+        $this->depths = [
+            new QueueDepthModel(QueueName::Transcripts, QueueBacklogModel::counted(2, $this->at('-360 seconds'))),
+        ];
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Transcripts));
+    }
+
     public function testABacklogExactlyTwiceTheIntervalOldIsOnTime(): void
     {
         $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
@@ -288,10 +328,10 @@ final class PlannedTaskOverviewTest extends TestCase
         self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Refresh));
     }
 
-    public function testAnUnfinishedRunOlderThanTwiceTheIntervalIsLate(): void
+    public function testAnUnfinishedRunOlderThanTheLateLimitIsLate(): void
     {
         $run = $this->keptUp(PlannedTask::Transcripts, '-100 seconds');
-        $this->stamp($run, 'startedAt', '-121 seconds');
+        $this->stamp($run, 'startedAt', '-361 seconds');
         $this->stamp($run, 'finishedAt', null);
         $this->runs[PlannedTask::Transcripts->value] = $run;
 

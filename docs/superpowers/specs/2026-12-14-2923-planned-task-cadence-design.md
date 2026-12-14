@@ -96,9 +96,11 @@ failure (time, message truncated to a safe length).
   `QueueName` case.
 - Status, first match wins:
   - **Failing**: the last attempt failed.
-  - **Late**: no run that kept up within twice the expected interval, or none ever. The row says how many misses happened since
-    the last work and the last miss reason.
-  - **Piling up**: a backlog's oldest waiting item is older than twice the expected interval.
+  - **Late**: no run that kept up within the late limit, max(2 × expected, expected + 300 s), or none ever (a serial
+    worker runs short tasks behind long ones). The row says how many misses happened since the last work and the last
+    miss reason.
+  - **Piling up**: a backlog's oldest waiting item is older than the same late limit; failed messages (kept 30 days)
+    and active recommendation/profile runs (in progress, not waiting) still show their backlog but never pile up.
   - **On time** otherwise.
 
 ### Endpoint and page

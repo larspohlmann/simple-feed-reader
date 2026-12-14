@@ -18,6 +18,7 @@ final readonly class PlannedTaskOverview
 {
     private const string DRIVER_SILENCE = '-24 hours';
     private const int LATE_FACTOR = 2;
+    private const int LATE_SLACK_SECONDS = 300;
 
     public function __construct(
         private PlannedTaskRunsInterface $runs,
@@ -86,7 +87,7 @@ final readonly class PlannedTaskOverview
         array $backlogs,
         \DateTimeImmutable $now,
     ): PlannedTaskStatus {
-        $limit = self::LATE_FACTOR * $expected;
+        $limit = max(self::LATE_FACTOR * $expected, $expected + self::LATE_SLACK_SECONDS);
         if ($run !== null && $this->hasFailedLastAttempt($run)) {
             return PlannedTaskStatus::Failing;
         }
