@@ -86,7 +86,7 @@ final class YourStreamStateRepository extends ServiceEntityRepository
         $qb = $this->getEntityManager()->createQueryBuilder()
             ->select('owner.id AS userId')
             ->from(User::class, 'owner')
-            ->leftJoin(YourStreamState::class, 'state', Join::WITH, 'state.user = owner')
+            ->leftJoin(YourStreamState::class, 'state', Join::ON, 'state.user = owner')
             ->andWhere('state.user IS NULL OR state.wordsCheckedAt IS NULL OR state.wordsCheckedAt < :checkedBefore')
             ->setParameter('checkedBefore', $checkedBefore)
             ->orderBy('state.wordsCheckedAt', 'ASC')
