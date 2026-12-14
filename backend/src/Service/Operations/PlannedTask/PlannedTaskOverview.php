@@ -125,7 +125,7 @@ final readonly class PlannedTaskOverview
     private function isPilingUp(array $backlogs, int $limit, \DateTimeImmutable $now): bool
     {
         foreach ($backlogs as $depth) {
-            $oldest = $depth->backlog->oldestQueuedAt;
+            $oldest = $depth->queue->isOldestAWait() ? $depth->backlog->oldestQueuedAt : null;
             if ($oldest !== null && $now->getTimestamp() - $oldest->getTimestamp() > $limit) {
                 return true;
             }

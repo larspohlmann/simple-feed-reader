@@ -17,4 +17,12 @@ enum QueueName: string
     case DueFeeds = 'due_feeds';
     case TrendingBuilds = 'trending_builds';
     case StoryTitles = 'story_titles';
+
+    public function isOldestAWait(): bool
+    {
+        return match ($this) {
+            self::FailedMessages, self::RecommendationRuns, self::ProfileRuns => false,
+            default => true,
+        };
+    }
 }

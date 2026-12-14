@@ -86,6 +86,49 @@ final class PlannedTaskOverviewTest extends TestCase
         );
     }
 
+    public function testAnOldTranscriptIsPilingUp(): void
+    {
+        $this->runs[PlannedTask::Transcripts->value] = $this->keptUp(PlannedTask::Transcripts, '-10 seconds');
+        $this->depths = [
+            new QueueDepthModel(QueueName::Transcripts, QueueBacklogModel::counted(2, $this->at('-1 day'))),
+        ];
+
+        self::assertSame(PlannedTaskStatus::PilingUp, $this->statusOf(PlannedTask::Transcripts));
+    }
+
+    public function testAnOldFailedMessageIsNotPilingUp(): void
+    {
+        $this->runs[PlannedTask::FailedMessagePurge->value] = $this->keptUp(
+            PlannedTask::FailedMessagePurge,
+            '-1 hour',
+        );
+        $this->depths = [
+            new QueueDepthModel(QueueName::FailedMessages, QueueBacklogModel::counted(3, $this->at('-29 days'))),
+        ];
+
+        $model = $this->modelOf(PlannedTask::FailedMessagePurge);
+
+        self::assertSame(PlannedTaskStatus::OnTime, $model->status);
+        self::assertSame(3, $model->backlogs[0]->backlog->waiting);
+    }
+
+    public function testAnOldActiveRunIsNotPilingUp(): void
+    {
+        $this->runs[PlannedTask::RecommendationRunsAdvance->value] = $this->keptUp(
+            PlannedTask::RecommendationRunsAdvance,
+            '-5 seconds',
+        );
+        $this->depths = [
+            new QueueDepthModel(QueueName::RecommendationRuns, QueueBacklogModel::counted(1, $this->at('-1 hour'))),
+            new QueueDepthModel(QueueName::ProfileRuns, QueueBacklogModel::counted(1, $this->at('-1 hour'))),
+        ];
+
+        $model = $this->modelOf(PlannedTask::RecommendationRunsAdvance);
+
+        self::assertSame(PlannedTaskStatus::OnTime, $model->status);
+        self::assertCount(2, $model->backlogs);
+    }
+
     public function testAYoungBacklogIsOnTime(): void
     {
         $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 seconds');
