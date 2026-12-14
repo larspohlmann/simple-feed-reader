@@ -23,10 +23,6 @@ final readonly class ListPagesSweepReportModel implements VerdictReportInterface
 
     public function runVerdict(): RunVerdict
     {
-        if (0 === $this->rebuiltUsers && $this->deferredUsers > 0) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($this->rebuiltUsers);
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->rebuiltUsers, $this->deferredUsers);
     }
 }

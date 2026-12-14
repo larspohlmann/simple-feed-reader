@@ -15,10 +15,6 @@ final readonly class ListCacheTickReportModel implements VerdictReportInterface
 
     public function runVerdict(): RunVerdict
     {
-        if (0 === $this->rebuild->rebuiltUsers && $this->rebuild->deferredUsers > 0) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($this->rebuild->rebuiltUsers);
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->rebuild->rebuiltUsers, $this->rebuild->deferredUsers);
     }
 }

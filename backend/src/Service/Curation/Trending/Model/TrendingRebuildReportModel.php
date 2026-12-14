@@ -32,12 +32,10 @@ final readonly class TrendingRebuildReportModel implements VerdictReportInterfac
 
     public function runVerdict(): RunVerdict
     {
-        $started = \count($this->builds) + \count($this->ticks);
-        if (0 === $started && $this->skippedForTime > 0) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($started);
+        return RunVerdict::fromWorkDoneAndLeftForTime(
+            \count($this->builds) + \count($this->ticks),
+            $this->skippedForTime,
+        );
     }
 
     /**

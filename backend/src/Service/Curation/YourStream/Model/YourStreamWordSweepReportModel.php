@@ -49,11 +49,6 @@ final readonly class YourStreamWordSweepReportModel implements VerdictReportInte
 
     public function runVerdict(): RunVerdict
     {
-        $touched = $this->checked + $this->built + $this->failed;
-        if (0 === $touched && $this->due > 0) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($touched);
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->checked + $this->built + $this->failed, $this->due);
     }
 }

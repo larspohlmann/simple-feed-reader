@@ -25,12 +25,10 @@ final readonly class ImageVerificationReportModel implements VerdictReportInterf
 
     public function runVerdict(): RunVerdict
     {
-        $processed = $this->measured + $this->kept + $this->dropped + $this->retried;
-        if (0 === $processed && $this->skippedForTime > 0) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($processed);
+        return RunVerdict::fromWorkDoneAndLeftForTime(
+            $this->measured + $this->kept + $this->dropped + $this->retried,
+            $this->skippedForTime,
+        );
     }
 
     /** @return array{measured: int, kept: int, dropped: int, retried: int} */

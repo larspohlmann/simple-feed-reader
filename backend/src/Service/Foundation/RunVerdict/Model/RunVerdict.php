@@ -18,6 +18,11 @@ enum RunVerdict: string implements VerdictReportInterface
         return $items > 0 ? self::Worked : self::NothingDue;
     }
 
+    public static function fromWorkDoneAndLeftForTime(int $workDone, int $leftForTime): self
+    {
+        return 0 === $workDone && $leftForTime > 0 ? self::OutOfTime : self::fromWorkDone($workDone);
+    }
+
     public function keptUp(): bool
     {
         return $this === self::Worked || $this === self::NothingDue;
