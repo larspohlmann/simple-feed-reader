@@ -57,6 +57,25 @@ describe('closeLeavingGaps (#2948)', () => {
     );
   });
 
+  it('glides a row from just below the screen that the gap lifts into view, gap included', () => {
+    const lifted = document.createElement('div');
+    rows.appendChild(lifted);
+    lifted.animate = jest.fn();
+    slot.getBoundingClientRect = () => ({ top: 600, height: 100 }) as DOMRect;
+    below.getBoundingClientRect = () =>
+      ({ top: slot.classList.contains('collapsed') ? 600 : 720 }) as DOMRect;
+    lifted.getBoundingClientRect = () =>
+      ({ top: slot.classList.contains('collapsed') ? 760 : 880 }) as DOMRect;
+    stop = closeLeavingGaps(rows, false);
+
+    end(slot, 'row-leave');
+
+    expect(lifted.animate).toHaveBeenCalledWith(
+      [{ transform: 'translateY(120px)' }, { transform: 'none' }],
+      expect.anything(),
+    );
+  });
+
   it.each([
     ['another animation on the slot', () => slot, 'magazine-gap-close'],
     ['the fade of something inside the row', () => slot.firstElementChild!, 'row-leave'],

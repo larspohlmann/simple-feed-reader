@@ -51,12 +51,17 @@ function collapseAndGlide(slot: Element, glides: WeakMap<Element, Animation>): v
   });
 }
 
-/** The rows after the slot that are on screen now or will be once its gap closes. */
+/** The rows after the slot that are on screen now or will be once its gap, the gap between rows included, closes. */
 function risersAfter(slot: Element): Riser[] {
+  const first = slot.nextElementSibling;
+  if (first === null) return [];
+  const slotTop = slot.getBoundingClientRect().top;
   const reach =
-    (slot.ownerDocument.defaultView?.innerHeight ?? 0) + slot.getBoundingClientRect().height;
+    (slot.ownerDocument.defaultView?.innerHeight ?? 0) +
+    first.getBoundingClientRect().top -
+    slotTop;
   const risers: Riser[] = [];
-  for (let row = slot.nextElementSibling; row !== null; row = row.nextElementSibling) {
+  for (let row: Element | null = first; row !== null; row = row.nextElementSibling) {
     const before = row.getBoundingClientRect().top;
     if (before >= reach) break;
     if (row instanceof HTMLElement) risers.push({ row, before });
