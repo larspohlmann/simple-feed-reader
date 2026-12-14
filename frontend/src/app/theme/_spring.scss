@@ -1,0 +1,22 @@
+@use 'list-chrome';
+
+// A panel that springs in from a screen edge overshoots past its rest; a strip in its edge colour,
+// off-screen while it rests, covers the gap (#2927). Under the panel's length, or a band opens; 7 clears the 6 % overshoot.
+$strip-offset: 7;
+
+@mixin edge-strip-right($colour) {
+  box-shadow: #{$strip-offset}vw 0 0 0 $colour;
+}
+
+@mixin edge-strip-bottom($colour) {
+  box-shadow: 0 #{$strip-offset}vh 0 0 $colour;
+}
+
+// The sheet's colour while it fills a column $width wide, else the page's: a negative spread
+// shrinks the sheet strip away and uncovers the page strip. An overflow of exactly 0 leaves a gutter.
+@mixin sheet-edge-strip($sheet, $measure, $width) {
+  box-shadow:
+    #{$strip-offset}vw 0 0
+      clamp(-100vw, (list-chrome.sheet-overflow($measure, $width) - 1px) * 1000, 0px) $sheet,
+    #{$strip-offset}vw 0 0 0 var(--surface-0);
+}

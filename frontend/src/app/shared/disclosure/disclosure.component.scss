@@ -35,7 +35,7 @@ summary::before {
   border-top: 0.3em solid transparent;
   border-bottom: 0.3em solid transparent;
   border-left: 0.4em solid currentcolor;
-  transition: transform 0.15s ease;
+  transition: transform var(--spring-duration) var(--spring);
 }
 
 details[open] > summary::before {

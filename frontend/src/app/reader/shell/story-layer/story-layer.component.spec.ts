@@ -1,6 +1,7 @@
 import {
   Component,
   InjectionToken,
+  computed,
   TemplateRef,
   inject,
   input,
@@ -34,6 +35,7 @@ import { StoryLayerComponent } from './story-layer.component';
 import { StoryListContext } from './story-list-context';
 import { ArticleGestures } from '../../article/article-layer/article-gestures.service';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
+import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
 
 const LISTS = new InjectionToken<EntryListStubComponent[]>('LISTS', {
   providedIn: 'root',
@@ -110,6 +112,7 @@ describe('StoryLayerComponent (#2329)', () => {
     error: signal(null),
     nextCursor: signal<string | null>(null),
   };
+  const magazineStyle = signal<'boxed' | 'airy'>('boxed');
   const title = signal<string | null>(null);
   const synopsis = signal<string | null>(null);
   const sources = signal<StorySources | null>(null);
@@ -135,6 +138,10 @@ describe('StoryLayerComponent (#2329)', () => {
       providers: [
         ...provideConnectivityForTest(),
         ListCover,
+        {
+          provide: MagazineStyleService,
+          useValue: { airy: computed(() => magazineStyle() === 'airy') },
+        },
         { provide: StoryOverlay, useValue: { close, open: overlayOpen, returnsToList } },
         { provide: TrendingHideAction, useValue: { run: hideRun } },
         { provide: ListOrderService, useValue: { set: setOrder } },
@@ -258,6 +265,31 @@ describe('StoryLayerComponent (#2329)', () => {
     expect(element.querySelector('app-story-title')).not.toBeNull();
     expect(element.querySelector('a.story-link')).toBeNull();
     expect(element.querySelector('.story-card')).toBeNull();
+  });
+
+  describe('the airy sheet its edge strip matches (#2927)', () => {
+    afterEach(() => magazineStyle.set('boxed'));
+
+    it('marks itself airy while its list is the airy magazine', () => {
+      magazineStyle.set('airy');
+      const fixture = mountFixture();
+      fixture.componentRef.setInput('layout', 'magazine');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).classList).toContain('airy');
+    });
+
+    it.each([
+      ['list', 'airy'],
+      ['magazine', 'boxed'],
+    ] as const)('is not airy as a %s list in the %s style', (layout, style) => {
+      magazineStyle.set(style);
+      const fixture = mountFixture();
+      fixture.componentRef.setInput('layout', layout);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).classList).not.toContain('airy');
+    });
   });
 
   it('lets rows leave its own list', () => {

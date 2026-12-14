@@ -20,6 +20,7 @@ import { ListPreferences } from '../../list/list-preferences.service';
 import { ListOrderService } from '../../list/list-order.service';
 import { SubscriptionTagDto } from '../../models';
 import { ReadingLayout } from '../../reading-layout.service';
+import { MagazineStyleService } from '../../../core/preferences/magazine-style.service';
 import { FollowedStoryVisit } from '../../state/followed-story-visit';
 import { ListContext } from '../../state/list-context';
 import { OpenStory } from '../../state/open-story';
@@ -66,10 +67,15 @@ const NO_PULL_BACK = signal<ScrollHost | undefined>(undefined);
   host: {
     '[style.transform]': 'gestures.swipeTransform()',
     '[style.transition]': 'gestures.snapTransition()',
+    '[class.airy]': 'isAiry()',
   },
 })
 export class StoryLayerComponent {
   readonly layout = input<ReadingLayout>('list');
+  private readonly magazineStyle = inject(MagazineStyleService);
+  protected readonly isAiry = computed(
+    () => this.layout() === 'magazine' && this.magazineStyle.airy(),
+  );
   /** The immersive layout below the wide breakpoint, where the article's back-swipe applies. */
   readonly fullscreen = input(false);
   readonly feedTags = input<Map<number, SubscriptionTagDto[]>>(new Map());

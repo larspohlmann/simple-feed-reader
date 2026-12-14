@@ -41,6 +41,15 @@ describe('MagazineStyleService', () => {
     expect(make().style()).toBe('boxed');
   });
 
+  it('answers whether the magazine is airy, following the style', () => {
+    const service = make();
+    expect(service.airy()).toBe(false);
+
+    service.set('airy');
+
+    expect(service.airy()).toBe(true);
+  });
+
   it('starts from the cache, so the first frame is never wrong', () => {
     localStorage.setItem(MAGAZINE_STYLE_KEY, 'airy');
 
