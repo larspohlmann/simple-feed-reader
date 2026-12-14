@@ -31,6 +31,10 @@ final class PlannedTaskRunListener implements ResetInterface
     #[AsEventListener]
     public function onPreRun(PreRunEvent $event): void
     {
+        if ($event->shouldCancel()) {
+            return;
+        }
+
         $message = $event->getMessage();
         if (!$message instanceof ServiceCallMessage) {
             return;
