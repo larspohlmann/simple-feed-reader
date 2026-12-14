@@ -18,6 +18,7 @@ use App\Service\Operations\Maintenance\Model\MaintenanceSweepsModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceTickReportModel;
 use App\Service\Operations\Maintenance\Model\MaintenanceTickWorkModel;
 use App\Service\Operations\PlannedTask\Model\PlannedRunModel;
+use App\Service\Operations\PlannedTask\PlannedTaskActivity;
 use App\Service\Operations\PlannedTask\PlannedTaskRecorder;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -40,6 +41,7 @@ final readonly class MaintenanceTick
         private ClockInterface $clock,
         private ManagerReopener $managerReopener,
         private PlannedTaskRecorder $plannedTaskRecorder,
+        private PlannedTaskActivity $plannedTaskActivity,
         private int $tickWindowSeconds,
     ) {
     }
@@ -76,9 +78,16 @@ final readonly class MaintenanceTick
     {
         $reports = [];
         foreach ($this->sweeps as $name => $sweep) {
+            $activeTasks = $this->findActiveTasks($sweep);
+            if ([] === $activeTasks) {
+                $reports[$name] = $sweep->idleReport();
+
+                continue;
+            }
+
             $this->managerReopener->ensureManagerOpen();
             $reports[$name] = $this->plannedTaskRecorder->recordAround(
-                $this->tickRun(...$sweep->plannedTasks()),
+                $this->tickRun(...$activeTasks),
                 static fn (): VerdictReportInterface => $sweep->run($deadline),
             );
         }
@@ -90,14 +99,26 @@ final readonly class MaintenanceTick
     {
         $reports = [];
         foreach ($this->sweeps as $name => $sweep) {
-            $this->plannedTaskRecorder->recordMissed(
-                $this->tickRun(...$sweep->plannedTasks()),
-                PlannedTaskMissReason::RefreshAborted,
-            );
+            $activeTasks = $this->findActiveTasks($sweep);
+            if ([] !== $activeTasks) {
+                $this->plannedTaskRecorder->recordMissed(
+                    $this->tickRun(...$activeTasks),
+                    PlannedTaskMissReason::RefreshAborted,
+                );
+            }
             $reports[$name] = $sweep->idleReport();
         }
 
         return MaintenanceSweepsModel::skippedAfterAbortedRefresh($reports);
+    }
+
+    /** @return list<PlannedTask> */
+    private function findActiveTasks(MaintenanceSweepInterface $sweep): array
+    {
+        return array_values(array_filter(
+            $sweep->plannedTasks(),
+            fn (PlannedTask $task): bool => $this->plannedTaskActivity->isActive($task),
+        ));
     }
 
     private function tickRun(PlannedTask ...$tasks): PlannedRunModel
