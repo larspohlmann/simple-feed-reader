@@ -21,7 +21,6 @@ import { FaviconComponent } from '../../../shared/favicon/favicon.component';
 import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
 import { WarningBoxComponent } from '../../../shared/warning-box/warning-box.component';
 import { ReadingWidthService } from '../../../core/preferences/reading-width.service';
-import { prefersReducedMotion } from '../../../core/reduced-motion';
 import { ArticleLayerComponent } from '../article-layer/article-layer.component';
 import { ArticleContentComponent } from '../article-content/article-content.component';
 import { PaywallNoticeComponent } from '../paywall-notice/paywall-notice.component';
@@ -105,7 +104,6 @@ export class ArticlePageComponent {
   );
   private readonly restore = inject(ArticleScrollRestore);
   private readonly lightbox = inject(ArticleLightbox);
-  private readonly reduceMotion = prefersReducedMotion();
 
   private readonly slots = contentChildren(ArticlePageSlotDirective);
   protected readonly notices = this.slotNamed('notices');
@@ -174,10 +172,7 @@ export class ArticlePageComponent {
     if (!scroller || !target) return;
     this.restore.abort(); // a jump takes over from any in-flight restore
     const top = scroller.toContentY(target.getBoundingClientRect().top);
-    scroller.scrollTo({
-      top: Math.max(0, top - scroller.scrollPaddingTop()),
-      behavior: this.reduceMotion ? 'auto' : 'smooth',
-    });
+    this.layer()?.jumpTo(Math.max(0, top - scroller.scrollPaddingTop()));
   }
 
   protected onDecorated(host: HTMLElement): void {

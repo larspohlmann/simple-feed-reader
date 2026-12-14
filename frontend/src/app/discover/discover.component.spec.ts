@@ -230,6 +230,30 @@ describe('DiscoverComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/']);
   });
 
+  it('jumps to a section and lands it on the spring (#2935)', () => {
+    const local = mountWith(MULTI);
+    const element = local.nativeElement as HTMLElement;
+    const body = element.querySelector('.body') as HTMLElement;
+    Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 3000 });
+    Object.defineProperty(body, 'clientHeight', { configurable: true, value: 800 });
+    body.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
+    const scrollTo = jest.fn();
+    body.scrollTo = scrollTo as unknown as typeof body.scrollTo;
+    const science = element.querySelector('[data-category-id="2"]') as HTMLElement;
+    science.getBoundingClientRect = () => ({ top: 700 }) as DOMRect;
+    const sections = element.querySelector('main.sections') as HTMLElement;
+    const animate = jest.fn();
+    sections.animate = animate;
+
+    local.componentInstance.onJump(2);
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'smooth' });
+    expect(animate).not.toHaveBeenCalled();
+    body.scrollTop = 600;
+    body.dispatchEvent(new Event('scroll'));
+    expect(animate).toHaveBeenCalledTimes(1);
+  });
+
   it('wires the scroll-spy to the sections that render after the catalog loads', () => {
     // The catalog arrives async, so the sections signal is empty on the first
     // frame. Prove the observer re-observes once they render — a wiring that
