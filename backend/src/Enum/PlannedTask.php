@@ -28,6 +28,7 @@ enum PlannedTask: string
     case PlannerStatistics = 'planner_statistics';
     case ListPages = 'list_pages';
     case FailedMessagePurge = 'failed_message_purge';
+    case EntryCleanup = 'entry_cleanup';
     case MaintenanceTick = 'maintenance_tick';
 
     public function frequencySeconds(): int
@@ -41,14 +42,15 @@ enum PlannedTask: string
             self::SavedSearchMemberships,
             self::YourStream,
             self::MutedTerms,
-            self::ListPages => 60,
-            self::Refresh,
+            self::ListPages,
+            self::Refresh => 60,
             self::RecommendationRunsStart,
             self::ProfileRunsStart,
             self::NotificationPoll,
             self::Trending,
             self::YourStreamWords,
-            self::StoryAi => 300,
+            self::StoryAi,
+            self::EntryCleanup => 300,
             self::ProfileImages,
             self::HiddenProfiles,
             self::PrivateFeedSync => 600,
@@ -62,7 +64,8 @@ enum PlannedTask: string
     public function soleDriver(): ?PlannedTaskDriver
     {
         return match ($this) {
-            self::FailedMessagePurge => PlannedTaskDriver::Scheduler,
+            self::FailedMessagePurge,
+            self::EntryCleanup => PlannedTaskDriver::Scheduler,
             self::MaintenanceTick => PlannedTaskDriver::Tick,
             default => null,
         };

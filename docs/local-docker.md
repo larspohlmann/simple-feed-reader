@@ -32,7 +32,7 @@ Nine services, started with one command from the repository root:
 | Meilisearch — full-content entry search, dashboard and API | http://127.0.0.1:7700 (key `dev-master-key-not-a-secret`) |
 | Grafana — provisioned with the "Application logs" dashboard | http://localhost:3000 (login `admin`/`admin`) |
 | Loki — log storage behind Grafana, fed by the app | 127.0.0.1:3100 |
-| Worker — the scheduled background jobs: recommendation runs, due scheduled runs, 5-minute feed refresh sweep, digest mails, saved-search memberships, failure-transport purge | `docker compose logs -f worker` |
+| Worker — the scheduled background jobs: recommendation runs, due scheduled runs, feed refresh sweep every minute, old-entry cleanup every 5 minutes, digest mails, saved-search memberships, failure-transport purge | `docker compose logs -f worker` |
 
 The app answers searches from the database whenever Meilisearch is absent or
 unreachable, so stopping this container degrades search rather than breaking
@@ -46,8 +46,9 @@ time, the index is empty until you run it once:
 > a dev stack that does not run the worker does not represent production. But
 > it is a real worker against your real `feedreader` database:
 >
-> - Every **5 minutes** it refreshes all due feeds, takes the **global refresh
->   lock**, and prunes old entries. A test that holds or expects that lock can
+> - Every **minute** it refreshes due feeds and takes the **global refresh
+>   lock**; every **5 minutes** it takes the same lock again and prunes old
+>   entries. A test that holds or expects that lock can
 >   fail for reasons that have nothing to do with your change.
 > - It makes **unattended outbound HTTP requests** to every feed you subscribe
 >   to, for as long as the stack is up.

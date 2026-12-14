@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Service\Ingestion\Refresh;
 
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
-use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
+use App\Service\Ingestion\Refresh\Model\HousekeepingWorkModel;
+use App\Service\Ingestion\Refresh\Pass\SweepLockKeepalive;
 use App\Service\Ingestion\Retention\EntryPruner;
 use App\Service\Library\SubscriptionHistory\SubscriptionHistoryRecorder;
 use Psr\Log\LoggerInterface;
 
-/** The work only a pruning (maintenance) refresh does; a user-triggered refresh skips it to stay fast. */
+/** What a pruning refresh does around its pass, and the worker's entry cleanup alone; a user refresh skips it. */
 final readonly class RefreshHousekeeping
 {
     public function __construct(
@@ -21,32 +22,45 @@ final readonly class RefreshHousekeeping
     ) {
     }
 
-    public function reclaimOrphanedFeeds(RefreshRequestModel $request): void
+    public function run(SweepLockKeepalive $keepalive): HousekeepingWorkModel
     {
-        if (!$request->prune) {
-            return;
-        }
+        $reclaimed = $this->reclaimOrphanedFeeds();
 
+        return $this->recordHistoryAndPrune($keepalive)->withReclaimed($reclaimed);
+    }
+
+    public function reclaimOrphanedFeeds(): int
+    {
         $reclaimed = $this->orphanedFeeds->reclaimAll();
         if ($reclaimed > 0) {
             $this->logger->info('Reclaimed orphaned feeds', ['count' => $reclaimed]);
         }
+
+        return $reclaimed;
     }
 
-    public function recordSubscriptionHistory(RefreshRequestModel $request): void
+    public function recordHistoryAndPrune(SweepLockKeepalive $keepalive): HousekeepingWorkModel
     {
-        if (!$request->prune) {
-            return;
+        $keepalive->beat();
+        if (!$keepalive->isHoldingTheLock()) {
+            return new HousekeepingWorkModel(0, 0, 0);
         }
 
+        // Before the prune: a day is recorded while every entry it counts still exists.
+        $recorded = $this->recordSubscriptionHistory();
+        $keepalive->beat();
+        $pruned = $keepalive->isHoldingTheLock() ? $this->pruner->prune() : 0;
+
+        return new HousekeepingWorkModel(0, $recorded, $pruned);
+    }
+
+    private function recordSubscriptionHistory(): int
+    {
         $recorded = $this->history->recordCompletedDays();
         if ($recorded > 0) {
             $this->logger->info('Recorded subscription history days', ['count' => $recorded]);
         }
-    }
 
-    public function pruneEntries(RefreshRequestModel $request): int
-    {
-        return $request->prune ? $this->pruner->prune() : 0;
+        return $recorded;
     }
 }

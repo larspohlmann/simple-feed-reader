@@ -1,4 +1,4 @@
-import { PlannedTaskDto, PlannedTaskStatusDto } from '../../../admin/admin.models';
+import { PlannedTaskDto, PlannedTaskStatusDto, TaskBacklogDto } from '../../../admin/admin.models';
 
 export type TaskSortColumn = 'status' | 'task' | 'expected' | 'keptUp' | 'waiting' | 'oldest';
 
@@ -21,6 +21,12 @@ const SEVERITY: Record<TaskVerdict, number> = {
 
 export function taskVerdict(task: PlannedTaskDto): TaskVerdict {
   return task.status === 'on_time' && task.startedAt === null ? 'not_run' : task.status;
+}
+
+/** Null when nothing waits, so an idle queue shows and sorts like a task without one. */
+export function waitingTotal(backlogs: readonly TaskBacklogDto[]): number | null {
+  const waiting = backlogs.reduce((total, backlog) => total + backlog.waiting, 0);
+  return waiting === 0 ? null : waiting;
 }
 
 export function isDescendingByDefault(column: TaskSortColumn): boolean {
@@ -62,10 +68,10 @@ function sortKey(
       return task.expectedSeconds;
     case 'keptUp':
       return task.keptUpAt === null ? null : Date.parse(task.keptUpAt);
-    case 'waiting':
-      return task.backlogs.length === 0
-        ? null
-        : -task.backlogs.reduce((total, backlog) => total + backlog.waiting, 0);
+    case 'waiting': {
+      const waiting = waitingTotal(task.backlogs);
+      return waiting === null ? null : -waiting;
+    }
     case 'oldest':
       return oldestQueuedTime(task);
   }

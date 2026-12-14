@@ -154,6 +154,7 @@ export type PlannedTaskNameDto =
   | 'planner_statistics'
   | 'list_pages'
   | 'failed_message_purge'
+  | 'entry_cleanup'
   | 'maintenance_tick';
 
 export type PlannedTaskStatusDto = 'on_time' | 'late' | 'piling_up' | 'failing';

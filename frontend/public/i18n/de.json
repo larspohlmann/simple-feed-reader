@@ -969,6 +969,7 @@
         "planner_statistics": "Planer-Statistik",
         "list_pages": "Listenseiten",
         "failed_message_purge": "Fehlgeschlagene Nachrichten aufräumen",
+        "entry_cleanup": "Alte Einträge aufräumen",
         "maintenance_tick": "Wartungs-Tick"
       },
       "queue": {
