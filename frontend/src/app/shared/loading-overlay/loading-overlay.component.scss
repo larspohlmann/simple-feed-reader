@@ -18,8 +18,22 @@
   @include veil.card;
 
   box-shadow: var(--shadow-1, 0 1px 4px rgb(0 0 0 / 15%));
+  transform: scale(0.2);
+  transition: transform 0.2s ease;
 
   @include glass-rim.ring;
+}
+
+:host(.shown) .card {
+  transform: none;
+  transition: transform var(--spring-duration) var(--spring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  :host(.shown) .card {
+    transition: none;
+  }
 }
 
 .label {

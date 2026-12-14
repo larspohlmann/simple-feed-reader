@@ -583,6 +583,8 @@ Use them together: `transform var(--spring-duration) var(--spring)`.
   below it carry on up by `--space-5` and spring back (`dipOnSpring()`, as the jump
   landings do). A collapsing height can't overshoot below zero, so the spring shows
   in the rows that close the gap, not in the leaving row.
+- **The loading overlay's card grows in on the spring (#2943),** from `scale(0.2)`,
+  overshooting before it settles, and shrinks back on a plain ease as its veil fades out.
 - **A smooth jump lands on the spring (#2932, #2935):** back to top, a contents or
   related-articles jump in an article, a category jump on Discover. The scroll stays the
   browser's native smooth scroll, whose curve CSS cannot set. When it arrives,
