@@ -1,5 +1,6 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/corner-circle-button' as circle;
+@use '../../theme/spring';
 @use '../../theme/page-chrome';
 
 $layer-slide: 0.22s;
@@ -451,7 +452,7 @@ app-audio-player-bar {
   max-width: calc(100% - var(--space-7));
   padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-2) + var(--space-0));
   border-right: 1px solid var(--border);
-  box-shadow: var(--drawer-shadow);
+  box-shadow: spring.strip-left(var(--airy-sheet, var(--surface-0))), var(--drawer-shadow);
 
   /* The extra step parks the shadow off-screen with the sheet. */
   transform: translateX(calc(-100% - var(--space-6)));
@@ -460,6 +461,7 @@ app-audio-player-bar {
 
 .body.is-narrow .sidebar.open {
   transform: translateX(0);
+  transition: transform var(--spring-duration) var(--spring);
 }
 
 .body.is-narrow .backdrop {

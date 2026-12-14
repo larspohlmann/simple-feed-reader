@@ -51,6 +51,12 @@ describe('spring easing', () => {
     ]);
   });
 
+  it('names a strip beyond the left edge, to sit beside other shadows', () => {
+    expect(
+      probe(`@use 'spring'; .panel { box-shadow: spring.strip-left(var(--fill)); }`, '.panel'),
+    ).toEqual([{ 'box-shadow': '-7vw 0 0 0 var(--fill)' }]);
+  });
+
   it('measures how far the sheet overflows its column', () => {
     expect(
       probe(
@@ -137,6 +143,30 @@ describe('spring easing', () => {
         .map(({ declarations }) => declarations['box-shadow']);
 
       expect(shadows.filter(Boolean)).toEqual([]);
+    });
+
+    describe('the sidebar drawer (#2930)', () => {
+      const DRAWER = '.body.is-narrow .sidebar';
+
+      it('springs open', () => {
+        expect(declarationsFor(SHELL, `${DRAWER}.open`)).toContainEqual(
+          expect.objectContaining({ transition: `transform ${SPRUNG}` }),
+        );
+      });
+
+      it('closes on its plain ease, as exits do', () => {
+        expect(declarationsFor(SHELL, DRAWER)).toContainEqual(
+          expect.objectContaining({ transition: 'transform 0.2s ease' }),
+        );
+      });
+
+      it('fills the gap at the left edge in its own colour, beside its shadow', () => {
+        expect(declarationsFor(SHELL, DRAWER)).toContainEqual(
+          expect.objectContaining({
+            'box-shadow': '-7vw 0 0 0 var(--airy-sheet, var(--surface-0)), var(--drawer-shadow)',
+          }),
+        );
+      });
     });
 
     it.each([
