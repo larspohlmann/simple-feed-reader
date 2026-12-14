@@ -23,8 +23,11 @@ Background tasks page (#2923) showed the refresh as piling up.
   firings still take 10 and 25 (`RefreshWarmUp`, #1419); the ramp now spans two minutes instead of ten.
 - The 120 s budget stays. `WorkerSchedule` sets `processOnlyLastMissedRun(true)`, so a firing that overruns its
   minute is followed by one catch-up firing, not one per missed minute; the run lock keeps firings from overlapping.
-- Housekeeping now runs each minute: orphan reclaim, favicon resolution, `remaining`, subscription history and the
-  entry prune. Each is cheap when it has nothing to do; the plan measures an idle firing on dev to confirm.
+- Favicon resolution and `remaining` run each minute. Orphan reclaim, subscription history and the entry prune
+  include full-table statements, too costly on SQLite every minute: the worker refresh asks `withoutPruning()`, and a
+  new `CleanUpEntries` worker task (`PlannedTask::EntryCleanup`, Scheduler-only) runs them every 5 minutes under the
+  same `feed-refresh` lock, skipping a firing while a refresh holds it. Strato's tick and `app:refresh` still prune
+  inside their refresh.
 - The Background tasks page reads the interval from `PlannedTask::frequencySeconds()`, which
   `ScheduledPlannedTasksTest` keeps in step with the attribute: `Refresh` moves to 60 s. A Scheduler-driven refresh
   then shows `every minute` and is late after `max(2 × 60, 60 + 300)` = 360 s. A tick-driven refresh (Strato) keeps

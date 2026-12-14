@@ -6,6 +6,7 @@ namespace App\Tests\Service\Operations\Worker;
 
 use App\Service\Operations\Worker\AdvanceRecommendationRuns;
 use App\Service\Operations\Worker\BackfillMutedTerms;
+use App\Service\Operations\Worker\CleanUpEntries;
 use App\Service\Operations\Worker\CompleteQueuedLinkCards;
 use App\Service\Operations\Worker\CompleteQueuedTranscripts;
 use App\Service\Operations\Worker\PollSocialNotifications;
@@ -43,7 +44,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
         self::bootKernel();
         $recurringMessages = self::workerSchedule()->getRecurringMessages();
 
-        self::assertCount(22, $recurringMessages);
+        self::assertCount(23, $recurringMessages);
         $cadences = [];
         foreach ($recurringMessages as $recurring) {
             $cadences[self::taskOf($recurring)] = (string) $recurring->getTrigger();
@@ -52,6 +53,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
         self::assertEquals([
             AdvanceRecommendationRuns::class => 'every 10 seconds',
             BackfillMutedTerms::class => 'every 1 minute',
+            CleanUpEntries::class => 'every 5 minutes',
             CompleteQueuedLinkCards::class => 'every 1 minute',
             CompleteQueuedTranscripts::class => 'every 1 minute',
             PollSocialNotifications::class => 'every 5 minutes',

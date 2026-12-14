@@ -9,8 +9,6 @@ use App\Entity\Subscription;
 use App\Repository\OrphanedFeedRepository;
 use App\Repository\RetentionRepository;
 use App\Service\Ingestion\Feed\OrphanedFeedReclaimer;
-use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
-use App\Service\Ingestion\Refresh\Model\RefreshTarget\EveryFeedTargetModel;
 use App\Service\Ingestion\Refresh\RefreshHousekeeping;
 use App\Service\Ingestion\Retention\EntryPruner;
 use App\Tests\DbTestCase;
@@ -23,7 +21,7 @@ use App\Tests\Support\SubscriptionHistoryFixtures;
 use App\Tests\Support\ThreadChains;
 use Symfony\Component\Clock\MockClock;
 
-/** Pruning itself, and recording before it, are pinned by RefreshRunnerTest against a whole run. */
+/** Pruning itself, and recording before it, are pinned by RefreshRunnerTest and CleanUpEntriesTest. */
 final class RefreshHousekeepingTest extends DbTestCase
 {
     use SubscriptionHistoryFixtures;
@@ -38,11 +36,11 @@ final class RefreshHousekeepingTest extends DbTestCase
         $this->logger = new RecordingLogger();
     }
 
-    public function testAPruningRequestReclaimsOrphanedFeedsAndLogsHowMany(): void
+    public function testReclaimsOrphanedFeedsAndLogsHowMany(): void
     {
         $orphanId = $this->orphanedFeed();
 
-        $this->housekeeping()->reclaimOrphanedFeeds(RefreshRequestModel::allDue(30));
+        self::assertSame(1, $this->housekeeping()->reclaimOrphanedFeeds());
 
         $this->entityManager->clear();
         self::assertNull($this->entityManager->getRepository(Feed::class)->find($orphanId));
@@ -52,29 +50,18 @@ final class RefreshHousekeepingTest extends DbTestCase
         self::assertSame(['count' => 1], $this->logger->records[0]['context']);
     }
 
-    public function testAUserRequestLeavesOrphanedFeedsAlone(): void
-    {
-        $orphanId = $this->orphanedFeed();
-
-        $this->housekeeping()->reclaimOrphanedFeeds(RefreshRequestModel::forUser(1, new EveryFeedTargetModel(), 30));
-
-        $this->entityManager->clear();
-        self::assertNotNull($this->entityManager->getRepository(Feed::class)->find($orphanId));
-        self::assertSame([], $this->logger->records);
-    }
-
     public function testNothingToReclaimLogsNothing(): void
     {
-        $this->housekeeping()->reclaimOrphanedFeeds(RefreshRequestModel::allDue(30));
+        self::assertSame(0, $this->housekeeping()->reclaimOrphanedFeeds());
 
         self::assertSame([], $this->logger->records);
     }
 
-    public function testAPruningRequestRecordsSubscriptionHistoryAndLogsHowMany(): void
+    public function testRecordsSubscriptionHistoryAndLogsHowMany(): void
     {
         $subscription = $this->subscriptionWithArrivals();
 
-        $this->housekeeping()->recordSubscriptionHistory(RefreshRequestModel::allDue(30));
+        self::assertSame(6, $this->housekeeping()->recordSubscriptionHistory());
 
         $subscriptionId = $subscription->requireId();
         $stored = $this->storedDays()->since([$subscriptionId], '2026-07-20');
@@ -85,24 +72,10 @@ final class RefreshHousekeepingTest extends DbTestCase
         self::assertSame(['count' => 6], $this->logger->records[0]['context']);
     }
 
-    public function testAPruningRequestWithNothingToRecordLogsNothing(): void
+    public function testNothingToRecordLogsNothing(): void
     {
-        $this->housekeeping()->recordSubscriptionHistory(RefreshRequestModel::allDue(30));
+        self::assertSame(0, $this->housekeeping()->recordSubscriptionHistory());
 
-        self::assertSame([], $this->logger->records);
-    }
-
-    public function testAUserRequestRecordsNothing(): void
-    {
-        $this->subscriptionWithArrivals();
-
-        $this->housekeeping()->recordSubscriptionHistory(RefreshRequestModel::forUser(
-            1,
-            new EveryFeedTargetModel(),
-            30,
-        ));
-
-        self::assertSame([], $this->storedDays()->findAll());
         self::assertSame([], $this->logger->records);
     }
 

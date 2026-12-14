@@ -10,7 +10,10 @@ use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
-/** Delegates straight to RefreshRunner: nothing here re-derives `remaining` or second-guesses the runner's report. */
+/**
+ * Delegates straight to RefreshRunner: nothing here re-derives `remaining` or second-guesses the runner's report.
+ * Pruning is CleanUpEntries' job, every five minutes rather than every minute.
+ */
 #[AsPeriodicTask(frequency: '1 minute', schedule: 'worker')]
 final readonly class RefreshDueFeeds
 {
@@ -30,7 +33,9 @@ final readonly class RefreshDueFeeds
 
     public function __invoke(): VerdictReportInterface
     {
-        $request = RefreshRequestModel::allDue(self::BUDGET_SECONDS)->limitedTo($this->warmUp->nextBatchLimit());
+        $request = RefreshRequestModel::allDue(self::BUDGET_SECONDS)
+            ->withoutPruning()
+            ->limitedTo($this->warmUp->nextBatchLimit());
         $report = $this->refreshRunner->run($request);
 
         // 'busy' is healthy here: a user-driven refresh holds the global lock

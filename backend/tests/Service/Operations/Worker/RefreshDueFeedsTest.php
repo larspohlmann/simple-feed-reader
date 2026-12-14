@@ -54,6 +54,19 @@ final class RefreshDueFeedsTest extends DbTestCase
         self::assertNotNull($refreshed->getLastFetchedAt());
     }
 
+    public function testFiringLeavesOrphanedFeedsToTheEntryCleanup(): void
+    {
+        $orphan = new Feed('https://example.com/orphan/feed.xml');
+        $this->entityManager->persist($orphan);
+        $this->entityManager->flush();
+        $orphanId = $orphan->requireId();
+
+        $this->task()->__invoke();
+
+        $this->entityManager->clear();
+        self::assertNotNull($this->entityManager->getRepository(Feed::class)->find($orphanId));
+    }
+
     public function testAFreshWorkersFirstFiringTakesOnlyTheWarmUpBatch(): void
     {
         $subscriber = $this->user('backlog@example.com');

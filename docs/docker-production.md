@@ -481,7 +481,8 @@ but it signs every user out.
 - **The worker** — the `worker` container consumes the `scheduler_worker`
   transport, fed by the `#[AsPeriodicTask]` task classes in `App\Service\Operations\Worker`: it advances active
   recommendation runs every 10 seconds, starts due scheduled recommendation
-  runs every 5 minutes, sweeps due feeds every minute, sends due digest
+  runs every 5 minutes, sweeps due feeds every minute, prunes old entries
+  every 5 minutes, sends due digest
   mails every hour, fills saved-search memberships every minute, rebuilds the
   due Trending windows every 5 minutes, and once a day purges failed messages
   older than 30 days. Watch it with

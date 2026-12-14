@@ -7,6 +7,7 @@ namespace App\Service\Operations\PlannedTask;
 use App\Enum\PlannedTask;
 use App\Service\Operations\Worker\AdvanceRecommendationRuns;
 use App\Service\Operations\Worker\BackfillMutedTerms;
+use App\Service\Operations\Worker\CleanUpEntries;
 use App\Service\Operations\Worker\CompleteQueuedLinkCards;
 use App\Service\Operations\Worker\CompleteQueuedTranscripts;
 use App\Service\Operations\Worker\PollSocialNotifications;
@@ -55,6 +56,7 @@ final readonly class ScheduledPlannedTasks
             RefreshPlannerStatistics::class => PlannedTask::PlannerStatistics,
             RebuildListPages::class => PlannedTask::ListPages,
             PurgeFailedMessages::class => PlannedTask::FailedMessagePurge,
+            CleanUpEntries::class => PlannedTask::EntryCleanup,
             default => null,
         };
     }

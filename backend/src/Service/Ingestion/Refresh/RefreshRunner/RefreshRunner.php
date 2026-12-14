@@ -28,7 +28,7 @@ use Symfony\Component\Lock\LockFactory;
  */
 final readonly class RefreshRunner implements RefreshRunnerInterface
 {
-    private const string LOCK_NAME = 'feed-refresh';
+    public const string LOCK_NAME = 'feed-refresh';
     private const float LOCK_TTL_SECONDS = 60.0;
     private const int COOLDOWN_MINUTES = 5;
 
@@ -72,7 +72,9 @@ final readonly class RefreshRunner implements RefreshRunnerInterface
         \DateTimeImmutable $now,
         SweepLockKeepalive $keepalive,
     ): RefreshReportModel {
-        $this->housekeeping->reclaimOrphanedFeeds($request);
+        if ($request->prune) {
+            $this->housekeeping->reclaimOrphanedFeeds();
+        }
 
         $criteria = $this->dueCriteria($request, $now);
         $feeds = $this->feeds->findDue($criteria, $request->batchLimit);
@@ -146,16 +148,20 @@ final readonly class RefreshRunner implements RefreshRunnerInterface
 
     private function recordHistoryAndPrune(RefreshRequestModel $request, SweepLockKeepalive $keepalive): int
     {
+        if (!$request->prune) {
+            return 0;
+        }
+
         $keepalive->beat();
         if (!$keepalive->isHoldingTheLock()) {
             return 0;
         }
 
         // Before the prune: a day is recorded while every entry it counts still exists.
-        $this->housekeeping->recordSubscriptionHistory($request);
+        $this->housekeeping->recordSubscriptionHistory();
         $keepalive->beat();
 
-        return $keepalive->isHoldingTheLock() ? $this->housekeeping->pruneEntries($request) : 0;
+        return $keepalive->isHoldingTheLock() ? $this->housekeeping->pruneEntries() : 0;
     }
 
     // Started feeds are excluded by id: a 429 writes no fetch time, so the due query alone would count a rationed
