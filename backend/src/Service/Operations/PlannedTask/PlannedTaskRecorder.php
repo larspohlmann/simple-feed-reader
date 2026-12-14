@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\PlannedTask;
 
+use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskMissReason;
 use App\Repository\PlannedTaskRunRepository;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
@@ -15,6 +16,8 @@ use Symfony\Component\Clock\ClockInterface;
 
 final readonly class PlannedTaskRecorder
 {
+    private const int FAILURE_MESSAGE_LENGTH = 500;
+
     public function __construct(
         private PlannedTaskRunRepository $runs,
         private ClockInterface $clock,
@@ -48,7 +51,7 @@ final readonly class PlannedTaskRecorder
     public function recordFailure(StartedRunModel $started, \Throwable $exception): void
     {
         foreach ($this->buildEvents($started->run, $this->clock->now()) as $event) {
-            $this->runs->saveFailure($event, $exception->getMessage());
+            $this->runs->saveFailure($event, $this->truncateMessage($exception->getMessage()));
         }
     }
 
@@ -79,8 +82,13 @@ final readonly class PlannedTaskRecorder
     private function buildEvents(PlannedRunModel $run, \DateTimeImmutable $at): array
     {
         return array_map(
-            static fn ($task): PlannedTaskEventModel => new PlannedTaskEventModel($task, $run->driver, $at),
+            static fn (PlannedTask $task): PlannedTaskEventModel => new PlannedTaskEventModel($task, $run->driver, $at),
             $run->tasks,
         );
+    }
+
+    private function truncateMessage(string $message): string
+    {
+        return mb_substr(mb_scrub($message), 0, self::FAILURE_MESSAGE_LENGTH);
     }
 }

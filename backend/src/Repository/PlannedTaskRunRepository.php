@@ -11,14 +11,12 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
- * Every write is one native upsert of its own columns, so recording needs no entity manager state.
+ * Writes are native upserts, never through the unit of work.
  *
  * @extends ServiceEntityRepository<PlannedTaskRun>
  */
 final class PlannedTaskRunRepository extends ServiceEntityRepository
 {
-    private const int FAILURE_MESSAGE_LENGTH = 500;
-
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, PlannedTaskRun::class);
@@ -52,45 +50,47 @@ final class PlannedTaskRunRepository extends ServiceEntityRepository
 
     public function saveMiss(PlannedTaskEventModel $event, PlannedTaskMissReason $reason): void
     {
-        $this->upsert($event, [
-            'missed_at' => NaiveUtc::format($event->at),
-            'miss_reason' => $reason->value,
-            'misses_since_kept_up' => 1,
-            'finished_at' => NaiveUtc::format($event->at),
-        ], 'misses_since_kept_up = misses_since_kept_up + 1');
+        $this->upsert(
+            $event,
+            [
+                'missed_at' => NaiveUtc::format($event->at),
+                'miss_reason' => $reason->value,
+                'finished_at' => NaiveUtc::format($event->at),
+            ],
+            ', misses_since_kept_up = misses_since_kept_up + 1',
+            ['misses_since_kept_up' => 1],
+        );
     }
 
     public function saveFailure(PlannedTaskEventModel $event, string $message): void
     {
         $this->upsert($event, [
             'failed_at' => NaiveUtc::format($event->at),
-            'failure_message' => mb_substr(mb_scrub($message), 0, self::FAILURE_MESSAGE_LENGTH),
+            'failure_message' => $message,
             'finished_at' => NaiveUtc::format($event->at),
         ]);
     }
 
-    /** @param array<string, string|int|null> $values */
-    private function upsert(PlannedTaskEventModel $event, array $values, ?string $missCounterUpdate = null): void
-    {
-        $values = ['task' => $event->task->value, 'driver' => $event->driver->value] + $values;
+    /**
+     * @param array<string, string|int|null> $updated   columns the incoming row overwrites
+     * @param array<string, int>             $insertOnly columns only a new row takes
+     */
+    private function upsert(
+        PlannedTaskEventModel $event,
+        array $updated,
+        string $extraAssignment = '',
+        array $insertOnly = [],
+    ): void {
+        $updated = ['driver' => $event->driver->value] + $updated;
+        $values = ['task' => $event->task->value] + $updated + $insertOnly;
         $connection = $this->getEntityManager()->getConnection();
-        $isMySql = DatabasePlatform::isMySql($connection);
-        $assignments = [];
-        foreach (array_keys($values) as $column) {
-            if ($column === 'task') {
-                continue;
-            }
-            $assignments[] = $column === 'misses_since_kept_up' && $missCounterUpdate !== null
-                ? $missCounterUpdate
-                : \sprintf($isMySql ? '%1$s = VALUES(%1$s)' : '%1$s = excluded.%1$s', $column);
-        }
         $connection->executeStatement(
             \sprintf(
-                'INSERT INTO planned_task_run (%s) VALUES (%s) %s %s',
+                'INSERT INTO planned_task_run (%s) VALUES (%s) %s%s',
                 implode(', ', array_keys($values)),
                 implode(', ', array_fill(0, \count($values), '?')),
-                $isMySql ? 'ON DUPLICATE KEY UPDATE' : 'ON CONFLICT (task) DO UPDATE SET',
-                implode(', ', $assignments),
+                DatabasePlatform::buildUpsertClause($connection, ['task'], array_keys($updated)),
+                $extraAssignment,
             ),
             array_values($values),
         );
