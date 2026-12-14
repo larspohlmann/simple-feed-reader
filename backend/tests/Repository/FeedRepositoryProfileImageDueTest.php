@@ -57,6 +57,21 @@ final class FeedRepositoryProfileImageDueTest extends DbTestCase
         self::assertNotContains($community, $bluesky);
     }
 
+    public function testHasProfileFeedWithImageDueOnBothEngines(): void
+    {
+        $before = new \DateTimeImmutable(self::CHECKED_BEFORE);
+        self::assertFalse($this->feeds()->hasProfileFeedWithImageDue(SocialNetwork::Bluesky, $before));
+
+        $this->feed('https://bsky.app/profile/recent.bsky.social/rss', '2026-10-10T00:00:00Z');
+        $this->feed('https://bsky.app/profile/orphan.bsky.social/rss', null, subscribed: false);
+        $this->feed('https://lemmy.world/feeds/u/lars_pohlmann.xml', null);
+        self::assertFalse($this->feeds()->hasProfileFeedWithImageDue(SocialNetwork::Bluesky, $before));
+        self::assertTrue($this->feeds()->hasProfileFeedWithImageDue(SocialNetwork::Lemmy, $before));
+
+        $this->feed('https://bsky.app/profile/old.bsky.social/rss', '2026-09-01T00:00:00Z');
+        self::assertTrue($this->feeds()->hasProfileFeedWithImageDue(SocialNetwork::Bluesky, $before));
+    }
+
     public function testItHandsOutAtMostTheLimit(): void
     {
         $this->feed('https://bsky.app/profile/a.bsky.social/rss', null);

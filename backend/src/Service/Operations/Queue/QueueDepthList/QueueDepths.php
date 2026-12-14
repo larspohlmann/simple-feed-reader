@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Operations\Queue;
+namespace App\Service\Operations\Queue\QueueDepthList;
 
 use App\Enum\ShareEnrichmentKind;
 use App\Repository\DueFeedCriteria;
@@ -13,13 +13,16 @@ use App\Repository\PendingImageVerificationRepository;
 use App\Repository\ProfileRunRepository;
 use App\Repository\RecommendationRunRepository;
 use App\Repository\ShareEnrichmentBacklogRepository;
+use App\Service\Curation\StoryAi\Model\DueWorkModel;
+use App\Service\Curation\StoryAi\StoryAiSweep;
+use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Ingestion\Refresh\Model\RefreshTarget\EveryFeedTargetModel;
 use App\Service\Operations\Queue\Model\QueueBacklogModel;
 use App\Service\Operations\Queue\Model\QueueDepthModel;
 use App\Service\Operations\Queue\Model\QueueName;
 
-final readonly class QueueDepths
+final readonly class QueueDepths implements QueueDepthListInterface
 {
     public function __construct(
         private FailedMessageRepository $failedMessages,
@@ -29,6 +32,8 @@ final readonly class QueueDepths
         private ShareEnrichmentBacklogRepository $shareEnrichments,
         private EntryTranscriptRepository $transcripts,
         private FeedRepository $feeds,
+        private TrendingRebuild $trendingRebuild,
+        private StoryAiSweep $storyAiSweep,
         private NaiveUtcClock $clock,
     ) {
     }
@@ -58,6 +63,13 @@ final readonly class QueueDepths
             QueueName::DueFeeds => $this->feeds->dueBacklog(
                 new DueFeedCriteria($this->clock->now(), new EveryFeedTargetModel()),
             ),
+            QueueName::TrendingBuilds => self::buildCountedBacklog($this->trendingRebuild->findDueWork()),
+            QueueName::StoryTitles => self::buildCountedBacklog($this->storyAiSweep->findDueWork()),
         };
+    }
+
+    private static function buildCountedBacklog(DueWorkModel $work): QueueBacklogModel
+    {
+        return QueueBacklogModel::counted($work->count, $work->oldestDueSince);
     }
 }

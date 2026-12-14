@@ -4,18 +4,35 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Bluesky\Model;
 
-final readonly class HiddenProfileSwitchReportModel
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+
+final readonly class HiddenProfileSwitchReportModel implements VerdictReportInterface
 {
     public function __construct(
         public int $started,
         public int $finished,
         public int $waiting = 0,
+        public int $leftForTime = 0,
     ) {
     }
 
     public static function none(): self
     {
         return new self(0, 0);
+    }
+
+    public static function outOfTime(): self
+    {
+        return new self(0, 0, 0, 1);
+    }
+
+    public function runVerdict(): RunVerdict
+    {
+        return RunVerdict::fromWorkDoneAndLeftForTime(
+            $this->started + $this->finished + $this->waiting,
+            $this->leftForTime,
+        );
     }
 
     #[\NoDiscard]

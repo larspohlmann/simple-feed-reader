@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Social\Social\Model\ProfileCallBudgetModel;
 use App\Service\Social\Social\ProfileImageSweep;
 use Psr\Log\LoggerInterface;
@@ -20,9 +21,11 @@ final readonly class RefreshProfileImages
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->profileImageSweep->sweep(ProfileCallBudgetModel::calls(self::CALLS));
         $this->logger->info('Worker profile picture sweep finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

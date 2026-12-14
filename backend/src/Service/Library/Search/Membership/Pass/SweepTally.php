@@ -12,6 +12,7 @@ final class SweepTally
     private int $membersSwept = 0;
     private int $entriesScanned = 0;
     private int $matchesInserted = 0;
+    private bool $stoppedForTime = false;
 
     public function __construct(public readonly \DateTimeImmutable $deadline)
     {
@@ -28,13 +29,30 @@ final class SweepTally
         $this->matchesInserted += $inserted;
     }
 
+    public function recordDeadlineReached(): void
+    {
+        $this->stoppedForTime = true;
+    }
+
     public function caughtUp(): MarkGroupWalkReportModel
     {
-        return new MarkGroupWalkReportModel($this->membersSwept, $this->entriesScanned, $this->matchesInserted, true);
+        return new MarkGroupWalkReportModel(
+            $this->membersSwept,
+            $this->entriesScanned,
+            $this->matchesInserted,
+            true,
+            false,
+        );
     }
 
     public function stoppedShort(): MarkGroupWalkReportModel
     {
-        return new MarkGroupWalkReportModel($this->membersSwept, $this->entriesScanned, $this->matchesInserted, false);
+        return new MarkGroupWalkReportModel(
+            $this->membersSwept,
+            $this->entriesScanned,
+            $this->matchesInserted,
+            false,
+            $this->stoppedForTime,
+        );
     }
 }

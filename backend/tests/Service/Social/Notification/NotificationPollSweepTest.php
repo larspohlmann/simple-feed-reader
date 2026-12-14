@@ -14,6 +14,7 @@ use App\Entity\User;
 use App\Enum\SocialAccountStatus;
 use App\Enum\SocialNotificationKind;
 use App\Repository\SocialNotificationPollRepository;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Social\Notification\Model\FetchedNotificationModel;
 use App\Service\Social\Notification\Model\NotificationPageModel;
@@ -201,8 +202,33 @@ final class NotificationPollSweepTest extends DbTestCase
 
         $report = $this->sweep($source)->sweep(NotificationPollBudgetModel::accounts(0));
 
-        self::assertEquals(NotificationPollReportModel::none(), $report);
+        self::assertEquals(NotificationPollReportModel::outOfTime(), $report);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
         self::assertSame([], $source->fetchedIdentities);
+    }
+
+    public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void
+    {
+        $report = $this->sweep(new StubNotificationSource())->sweep(NotificationPollBudgetModel::accounts(0));
+
+        self::assertSame(RunVerdict::NothingDue, $report->runVerdict());
+    }
+
+    public function testAPolledAccountIsWorked(): void
+    {
+        $this->account('did:plc:worked');
+
+        $report = $this->sweep(new StubNotificationSource())->sweep(NotificationPollBudgetModel::accounts(1));
+
+        self::assertSame(RunVerdict::Worked, $report->runVerdict());
+    }
+
+    public function testPruningAloneIsNotWork(): void
+    {
+        self::assertSame(
+            RunVerdict::NothingDue,
+            NotificationPollReportModel::none()->withPruned(5)->runVerdict(),
+        );
     }
 
     public function testContextIsLookedUpOnlyForNewRows(): void

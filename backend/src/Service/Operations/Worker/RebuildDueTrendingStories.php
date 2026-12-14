@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Operations\Worker;
 
 use App\Service\Curation\Trending\TrendingRebuild;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
@@ -17,9 +18,11 @@ final readonly class RebuildDueTrendingStories
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->trendingRebuild->rebuildDue();
         $this->logger->info('Worker trending rebuild finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

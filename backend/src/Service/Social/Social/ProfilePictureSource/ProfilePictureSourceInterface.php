@@ -13,6 +13,8 @@ interface ProfilePictureSourceInterface
 {
     public const string REFRESH_AFTER = '-7 days';
 
+    public function hasDue(\DateTimeImmutable $now): bool;
+
     /** Records pictures on the due feeds of its network; never flushes. */
     public function refresh(ProfileCallBudgetModel $budget, \DateTimeImmutable $now): ProfileImageSweepReportModel;
 }

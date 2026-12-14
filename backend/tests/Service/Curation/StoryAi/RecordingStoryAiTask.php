@@ -11,6 +11,7 @@ use App\Service\Curation\Ai\Exception\ProviderRateLimitedException;
 use App\Service\Curation\StoryAi\Model\StoryAiOutcomeModel;
 use App\Service\Curation\StoryAi\Pass\StoryAiPass;
 use App\Service\Curation\StoryAi\StoryAiTask\StoryAiTaskInterface;
+use Symfony\Component\Clock\MockClock;
 
 /** A story AI task that records which stories the sweep ran, and is rate limited on the stories it is told. */
 final class RecordingStoryAiTask implements StoryAiTaskInterface
@@ -32,6 +33,8 @@ final class RecordingStoryAiTask implements StoryAiTaskInterface
         private readonly ?AiProviderSettings $connection,
         private readonly array $dueStoryIdsByUser,
         private readonly array $rateLimitedStoryByUser = [],
+        private readonly ?MockClock $advancing = null,
+        private readonly ?\DateTimeImmutable $dueSince = null,
     ) {
     }
 
@@ -47,11 +50,11 @@ final class RecordingStoryAiTask implements StoryAiTaskInterface
         return $this->connection;
     }
 
-    public function dueStoryIds(User $user, \DateTimeImmutable $now): array
+    public function findDueStories(User $user, \DateTimeImmutable $now): array
     {
         $this->dueAskedFor[] = $user->requireId();
 
-        return $this->dueStoryIdsByUser[$user->requireId()] ?? [];
+        return array_fill_keys($this->dueStoryIdsByUser[$user->requireId()] ?? [], $this->dueSince ?? $now);
     }
 
     /** @return StoryAiOutcomeModel<mixed> */
@@ -59,6 +62,7 @@ final class RecordingStoryAiTask implements StoryAiTaskInterface
     {
         $userId = $pass->user->requireId();
         $this->runs[] = [$userId, $storyId];
+        $this->advancing?->sleep(60);
         if (($this->rateLimitedStoryByUser[$userId] ?? null) === $storyId) {
             throw new ProviderRateLimitedException(20);
         }

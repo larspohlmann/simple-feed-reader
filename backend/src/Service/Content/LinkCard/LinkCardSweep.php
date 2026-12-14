@@ -21,7 +21,9 @@ final readonly class LinkCardSweep
     public function sweep(LinkCardBudgetModel $budget): LinkCardSweepReportModel
     {
         if ($budget->isEmpty()) {
-            return LinkCardSweepReportModel::none();
+            return $this->enrichments->hasClaimableLinkCards($this->clock->now())
+                ? LinkCardSweepReportModel::outOfTime()
+                : LinkCardSweepReportModel::none();
         }
 
         $queued = $this->enrichments->findClaimableLinkCards($this->clock->now(), $budget->fetches);

@@ -28,7 +28,7 @@ final readonly class ReaderWindows
 
     public function loadWindow(int $userId, TrendingWindow $window): ReaderWindowModel
     {
-        [$reader] = $this->cut($userId, $window);
+        [$reader] = $this->cut($userId, $window, $this->findShorterWindowStories($userId, $window));
 
         return $reader;
     }
@@ -41,19 +41,53 @@ final readonly class ReaderWindows
      */
     public function shownStories(int $userId, TrendingWindow $window): array
     {
-        [$reader, $widest] = $this->cut($userId, $window);
+        return $this->addShownUpTo($userId, $window, [])[$window->value];
+    }
 
-        return array_values(array_filter(
+    /**
+     * The stories the reader is shown in every window, each window ranked once.
+     *
+     * @return array<string, list<RankedStoryModel>> keyed by the window's value
+     */
+    public function collectShownStoriesByWindow(int $userId): array
+    {
+        $shown = [];
+        foreach (TrendingWindow::cases() as $window) {
+            $shown = $this->addShownUpTo($userId, $window, $shown);
+        }
+
+        return $shown;
+    }
+
+    /**
+     * @param array<string, list<RankedStoryModel>> $shown the windows already ranked
+     *
+     * @return array<string, list<RankedStoryModel>> $shown with this window and every shorter one
+     */
+    private function addShownUpTo(int $userId, TrendingWindow $window, array $shown): array
+    {
+        if (isset($shown[$window->value])) {
+            return $shown;
+        }
+        $shorter = $window->shorterWindow();
+        $leftOut = null;
+        if ($shorter !== null) {
+            $shown = $this->addShownUpTo($userId, $shorter, $shown);
+            $leftOut = $this->buildShorterWindowStories($shorter, $shown[$shorter->value]);
+        }
+        [$reader, $widest] = $this->cut($userId, $window, $leftOut);
+        $shown[$window->value] = array_values(array_filter(
             $widest,
             static fn (RankedStoryModel $story): bool => $story->rising
                 || $story->outletCount >= $reader->minimumOutlets,
         ));
+
+        return $shown;
     }
 
     /** @return array{ReaderWindowModel, list<RankedStoryModel>} */
-    private function cut(int $userId, TrendingWindow $window): array
+    private function cut(int $userId, TrendingWindow $window, ?ShorterWindowStoriesModel $leftOut): array
     {
-        $leftOut = $this->findShorterWindowStories($userId, $window);
         $atMultipleSources = new ReaderWindowModel(
             $userId,
             $window,
@@ -99,7 +133,16 @@ final readonly class ReaderWindows
         if ($shorter === null) {
             return null;
         }
-        $storyIds = RankedStoryModel::collectStoryIds($this->shownStories($userId, $shorter));
+
+        return $this->buildShorterWindowStories($shorter, $this->shownStories($userId, $shorter));
+    }
+
+    /** @param list<RankedStoryModel> $shownInShorter */
+    private function buildShorterWindowStories(
+        TrendingWindow $shorter,
+        array $shownInShorter,
+    ): ?ShorterWindowStoriesModel {
+        $storyIds = RankedStoryModel::collectStoryIds($shownInShorter);
         if ($storyIds === []) {
             return null;
         }

@@ -237,10 +237,20 @@ final class StoryTitleTaskTest extends DbTestCase
         $this->storyLastSeen(self::BEFORE_THE_WEEK, 3);
         $this->startRecordingQueries();
 
-        $due = $this->task()->dueStoryIds($this->reader, $this->clock->now());
+        $due = $this->task()->findDueStories($this->reader, $this->clock->now());
 
         self::assertSame([], $due);
         self::assertSame([], $this->recordedQueriesMatching('/trending_story_hide/'));
+    }
+
+    public function testEachWindowIsRankedOnceWhenFindingDueStories(): void
+    {
+        $this->shownStory(3);
+        $this->startRecordingQueries();
+
+        $this->task()->findDueStories($this->reader, $this->clock->now());
+
+        self::assertCount(\count(TrendingWindow::cases()), $this->recordedQueriesMatching('/\) AS rising FROM \(/'));
     }
 
     public function testTheTitleInputIsCleaned(): void

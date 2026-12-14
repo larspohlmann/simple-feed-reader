@@ -79,12 +79,12 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
         $now = $this->now();
         $due = $this->service(TrendingStoryRepository::class)->findStoriesDueForTitle(
             $user->requireId(),
-            new StoryTitleCutoffsModel($now->modify('-1 hour'), $now->modify('-6 hours')),
+            new StoryTitleCutoffsModel($now, new \DateInterval('PT1H'), new \DateInterval('PT6H')),
             min(array_map(static fn (TrendingWindow $window) => $window->startBefore($now), TrendingWindow::cases())),
         );
         self::assertNotSame([], $due, 'The dataset holds no story due for a title.');
 
-        $this->assertScenario(ScenarioKind::Background, static fn () => $task->dueStoryIds($user, $now));
+        $this->assertScenario(ScenarioKind::Background, static fn () => $task->findDueStories($user, $now));
     }
 
     public function testYourStreamWords(): void

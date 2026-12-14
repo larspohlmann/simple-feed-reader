@@ -915,14 +915,63 @@
         "piaCredentials": "Private Internet Access exige un nom d'utilisateur et un mot de passe de proxy générés séparément — pas les identifiants de votre compte."
       }
     },
-    "queues": {
-      "title": "Files d'attente",
+    "tasks": {
+      "title": "Tâches de fond",
       "refresh": "Actualiser",
-      "loading": "Chargement des files d'attente",
-      "queue": "File",
-      "waiting": "En attente",
-      "oldest": "Plus ancien",
+      "loading": "Chargement des tâches de fond",
+      "column": {
+        "task": "Tâche",
+        "expected": "Prévu",
+        "keptUp": "Dernière mise à jour",
+        "waiting": "En attente",
+        "oldest": "Plus ancien",
+        "status": "Statut"
+      },
+      "every": "toutes les {{interval}}",
+      "everyMinute": "chaque minute",
+      "hourly": "toutes les heures",
+      "daily": "chaque jour",
+      "never": "Jamais",
+      "notFinished": "Non terminée",
+      "reportedFailure": "A signalé un échec",
+      "missed": "Manquée {{count}}×",
+      "missedBecause": "Manquée {{count}}× ({{reason}})",
+      "missReason": {
+        "no_time_left": "plus de temps",
+        "refresh_aborted": "actualisation interrompue"
+      },
+      "status": {
+        "on_time": "À l'heure",
+        "late": "En retard",
+        "piling_up": "S'accumule",
+        "failing": "En échec"
+      },
       "name": {
+        "refresh": "Actualisation des flux",
+        "digests": "Digests",
+        "recommendation_runs_start": "Lancer les cycles de recommandations",
+        "profile_runs_start": "Lancer les cycles de profil",
+        "recommendation_runs_advance": "Avancer les cycles de recommandations",
+        "image_verification": "Vérification des images",
+        "link_cards": "Cartes de lien",
+        "link_resolutions": "Résolution des liens courts",
+        "transcripts": "Transcriptions",
+        "profile_images": "Images de profil",
+        "hidden_profiles": "Profils masqués",
+        "saved_search_memberships": "Résultats des recherches enregistrées",
+        "your_stream": "Votre fil",
+        "muted_terms": "Termes masqués",
+        "private_feed_sync": "Synchronisation des flux privés",
+        "notification_poll": "Relève des notifications",
+        "trending": "Tendances",
+        "your_stream_words": "Mots de Votre fil",
+        "story_ai": "Titres des sujets",
+        "planner_statistics": "Statistiques du planificateur",
+        "list_pages": "Pages de liste",
+        "failed_message_purge": "Nettoyage des messages en échec",
+        "maintenance_tick": "Tick de maintenance"
+      },
+      "queue": {
         "failed_messages": "Messages du worker en échec",
         "recommendation_runs": "Cycles de recommandations",
         "profile_runs": "Cycles de profil",
@@ -931,7 +980,9 @@
         "share_enrichment_link_cards": "Cartes de lien",
         "share_enrichment_self_thread": "Fils d'auto-réponses",
         "transcripts": "Transcriptions",
-        "due_feeds": "Flux à actualiser"
+        "due_feeds": "Flux à actualiser",
+        "trending_builds": "Calculs des tendances",
+        "story_titles": "Titres des sujets"
       }
     },
     "retention": {

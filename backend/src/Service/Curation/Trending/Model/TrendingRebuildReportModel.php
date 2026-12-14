@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\Trending\Model;
 
-final readonly class TrendingRebuildReportModel
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+
+final readonly class TrendingRebuildReportModel implements VerdictReportInterface
 {
     /**
      * @param list<TrendingBuildReportModel> $builds
      * @param list<TrendingTickReportModel> $ticks
      */
-    public function __construct(public array $builds, public array $ticks = [])
+    public function __construct(public array $builds, public array $ticks = [], public int $skippedForTime = 0)
     {
     }
 
@@ -25,6 +28,14 @@ final readonly class TrendingRebuildReportModel
             static fn (TrendingBuildReportModel $build): int => $build->storyCount,
             $this->builds,
         ));
+    }
+
+    public function runVerdict(): RunVerdict
+    {
+        return RunVerdict::fromWorkDoneAndLeftForTime(
+            \count($this->builds) + \count($this->ticks),
+            $this->skippedForTime,
+        );
     }
 
     /**

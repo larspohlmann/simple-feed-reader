@@ -211,6 +211,7 @@ writes none of them.
 | `CatalogFeed` | The shared discovery catalog. Each instance holds its own copy. |
 | `WorkerHeartbeat` | The liveness record of the processes that drive "For you" runs: the worker, a drainer and the cron sweep. It is a machine record, not your data. |
 | `MailSendFailure` | The record of automated e-mails the instance failed to send. It is a machine record, not your data. |
+| `PlannedTaskRun` | When each planned task last ran, kept up, missed or failed. It is a machine record, not your data. |
 | `ShareEnrichment` | The queue of entries whose embed or link cards are still to come. It is a machine record, not your data. |
 | `EntryTranscript` | An episode's transcript, fetched from the URL its feed declares. A restored episode has no transcript, since a backup carries no transcript declaration. |
 | `CanonicalItem` | The one row every feed's copy of a social post shares, with the post's score and counts. A restore, like ingest, finds or creates it again for each copy it writes, so restored copies of one post still show as one. |

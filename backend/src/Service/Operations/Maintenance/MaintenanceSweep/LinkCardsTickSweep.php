@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Service\Content\LinkCard\LinkCardSweep;
 use App\Service\Content\LinkCard\Model\LinkCardBudgetModel;
 use App\Service\Content\LinkCard\Model\LinkCardSweepReportModel;
@@ -24,6 +25,11 @@ final readonly class LinkCardsTickSweep implements MaintenanceSweepInterface
         return $this->linkCardSweep->sweep(
             LinkCardBudgetModel::fittingBefore($deadline, $this->clock->now(), LinkCardBudgetModel::largestPass()),
         );
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::LinkCards];
     }
 
     public function idleReport(): LinkCardSweepReportModel

@@ -22,6 +22,7 @@ use App\Repository\EntryTwinRepository;
 use App\Repository\RefusedProfileSubscriptionRepository;
 use App\Repository\SocialAccountRepository;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Library\SavedPosts\SavedStateMover;
 use App\Service\Library\SavedPosts\Support\SavedFeedUrl;
 use App\Service\Library\Subscription\SubscriptionService;
@@ -351,8 +352,34 @@ final class HiddenProfileSwitchSweepTest extends DbTestCase
         $rusty = new HiddenProfileModel(BlueskyProfiles::RUSTY, 'Rusty');
         $this->profileVisibility->remember([BlueskyProfiles::RUSTY], [BlueskyProfiles::RUSTY => $rusty]);
 
-        self::assertEquals(HiddenProfileSwitchReportModel::none(), $this->sweep(0));
+        $report = $this->sweep(0);
+        self::assertEquals(HiddenProfileSwitchReportModel::outOfTime(), $report);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
         self::assertSame([], $this->hiddenProfiles->asked);
+    }
+
+    public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void
+    {
+        self::assertSame(RunVerdict::NothingDue, $this->sweep(0)->runVerdict());
+    }
+
+    public function testAPausedCursorIsNothingDueEvenOnAnEmptyBudget(): void
+    {
+        $user = $this->user('switch-paused@example.test');
+        $this->blueskyAccountOf($user);
+        $this->rssSubscription($user);
+        $this->cursor->pauseFor('+1 hour');
+
+        self::assertSame(RunVerdict::NothingDue, $this->sweep(0)->runVerdict());
+    }
+
+    public function testAMovedSubscriptionIsWorked(): void
+    {
+        $user = $this->user('switch-worked@example.test');
+        $this->blueskyAccountOf($user);
+        $this->rssSubscription($user);
+
+        self::assertSame(RunVerdict::Worked, $this->sweep(1)->runVerdict());
     }
 
     public function testAFullAccountKeepsItsRssFeedAndTheSkipIsLogged(): void

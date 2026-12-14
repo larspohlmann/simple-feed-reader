@@ -135,18 +135,21 @@ final class TrendingStoryRepository extends ServiceEntityRepository
 
     /**
      * The user's stories seen at or after $seenSince that are untitled and last tried before the retry cutoff, or
-     * titled before the re-title cutoff and doubled since.
+     * titled before the re-title cutoff and doubled since, each with the moment it became due: its last attempt plus
+     * the wait for its state (retry when untitled, re-title when titled), or its first_seen when never tried.
      *
-     * @return list<int>
+     * @return array<int, \DateTimeImmutable> by story id, ascending
      */
     public function findStoriesDueForTitle(
         int $userId,
         StoryTitleCutoffsModel $cutoffs,
         \DateTimeImmutable $seenSince,
     ): array {
-        /** @var list<int|string> $storyIds */
-        $storyIds = $this->getEntityManager()->getConnection()->fetchFirstColumn(
-            'SELECT story.id FROM trending_story story WHERE story.user_id = :user AND story.last_seen >= :seenSince'
+        /** @var list<array{id: int|string, untitled: int|string, first_seen: string, attempted_at: ?string}> $rows */
+        $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            'SELECT story.id, story.first_seen, story.llm_title_attempted_at AS attempted_at,'
+            . ' CASE WHEN story.llm_title IS NULL THEN 1 ELSE 0 END AS untitled'
+            . ' FROM trending_story story WHERE story.user_id = :user AND story.last_seen >= :seenSince'
             . ' AND ((story.llm_title IS NULL AND (story.llm_title_attempted_at IS NULL'
             . ' OR story.llm_title_attempted_at <= :retryBefore))'
             . ' OR (story.llm_title IS NOT NULL AND story.llm_title_attempted_at <= :retitleBefore'
@@ -165,8 +168,15 @@ final class TrendingStoryRepository extends ServiceEntityRepository
                 'seenSince' => Types::DATETIME_IMMUTABLE,
             ],
         );
+        $dueSince = [];
+        foreach ($rows as $row) {
+            $wait = (int) $row['untitled'] === 1 ? $cutoffs->retryAfter : $cutoffs->retitleAfter;
+            $dueSince[(int) $row['id']] = $row['attempted_at'] === null
+                ? NaiveUtc::parse($row['first_seen'])
+                : NaiveUtc::parse($row['attempted_at'])->add($wait);
+        }
 
-        return array_map(static fn (int|string $storyId): int => (int) $storyId, $storyIds);
+        return $dueSince;
     }
 
     public function recordHeading(int $storyId, StoryHeadingModel $heading, \DateTimeImmutable $attemptedAt): void

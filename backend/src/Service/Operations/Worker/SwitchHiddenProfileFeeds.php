@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Social\Bluesky\HiddenProfileSwitchSweep;
 use App\Service\Social\Social\Model\ProfileCallBudgetModel;
 use Psr\Log\LoggerInterface;
@@ -20,9 +21,11 @@ final readonly class SwitchHiddenProfileFeeds
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->hiddenProfileSwitchSweep->sweep(ProfileCallBudgetModel::calls(self::CALLS));
         $this->logger->info('Worker hidden-profile switch finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

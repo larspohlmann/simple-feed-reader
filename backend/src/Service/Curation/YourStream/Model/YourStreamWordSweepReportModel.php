@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\YourStream\Model;
 
-final readonly class YourStreamWordSweepReportModel
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+
+final readonly class YourStreamWordSweepReportModel implements VerdictReportInterface
 {
     public function __construct(public int $due, public int $checked, public int $built, public int $failed)
     {
@@ -42,5 +45,10 @@ final readonly class YourStreamWordSweepReportModel
     public function toLogContext(): array
     {
         return ['due' => $this->due, 'checked' => $this->checked, 'built' => $this->built, 'failed' => $this->failed];
+    }
+
+    public function runVerdict(): RunVerdict
+    {
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->checked + $this->built + $this->failed, $this->due);
     }
 }

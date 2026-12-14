@@ -28,6 +28,7 @@ use App\Service\Curation\Recommendation\Run\TickLockTtl;
 use App\Service\Curation\Recommendation\Run\TickPhases;
 use App\Service\Curation\Recommendation\Run\UserTickLock;
 use App\Service\Curation\Recommendation\Run\WorkerPresence;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\Worker\AdvanceRecommendationRuns;
 use App\Service\Operations\Worker\WorkerRunSweep;
 use App\Tests\DbTestCase;
@@ -64,7 +65,7 @@ final class AdvanceRecommendationRunsTest extends DbTestCase
 
     public function testFiringTouchesTheHeartbeatEvenWithNoRuns(): void
     {
-        $this->task()->__invoke();
+        self::assertSame(RunVerdict::NothingDue, $this->task()->__invoke());
 
         self::assertTrue($this->presence()->hasPersistentRecommendationWorker());
     }
@@ -105,7 +106,7 @@ final class AdvanceRecommendationRunsTest extends DbTestCase
 
         // Snapshot firing: moves the run from pending into running with its
         // single batch frozen, and makes no provider call yet.
-        $this->task()->__invoke();
+        self::assertSame(RunVerdict::Worked, $this->task()->__invoke());
         $run = $this->activeRun($user);
         self::assertSame(RunStatus::Running, $run->getStatus());
         $batch = $run->getCandidateBatches()[0] ?? [];

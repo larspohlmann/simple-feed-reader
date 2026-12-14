@@ -15,6 +15,10 @@ use Doctrine\Persistence\ManagerRegistry;
 /** @extends ServiceEntityRepository<SharedLinkResolution> */
 final class SharedLinkResolutionRepository extends ServiceEntityRepository
 {
+    private const string DUE_PENDING = ' FROM shared_link_resolution resolution'
+        . ' JOIN shared_link link ON link.id = resolution.shared_link_id'
+        . " WHERE resolution.status = 'pending' AND (resolution.retry_at IS NULL OR resolution.retry_at <= ?)";
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, SharedLinkResolution::class);
@@ -25,9 +29,7 @@ final class SharedLinkResolutionRepository extends ServiceEntityRepository
     {
         /** @var list<array{shared_link_id: int|string, url: string, attempts: int|string}> $rows */
         $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
-            'SELECT resolution.shared_link_id, link.url, resolution.attempts FROM shared_link_resolution resolution'
-            . ' JOIN shared_link link ON link.id = resolution.shared_link_id'
-            . " WHERE resolution.status = 'pending' AND (resolution.retry_at IS NULL OR resolution.retry_at <= ?)"
+            'SELECT resolution.shared_link_id, link.url, resolution.attempts' . self::DUE_PENDING
             . ' ORDER BY resolution.shared_link_id LIMIT ' . $limit,
             [$now->format('Y-m-d H:i:s')],
         );
@@ -39,6 +41,14 @@ final class SharedLinkResolutionRepository extends ServiceEntityRepository
                 (int) $row['attempts'],
             ),
             $rows,
+        );
+    }
+
+    public function hasDuePending(\DateTimeImmutable $now): bool
+    {
+        return false !== $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT 1' . self::DUE_PENDING . ' LIMIT 1',
+            [$now->format('Y-m-d H:i:s')],
         );
     }
 

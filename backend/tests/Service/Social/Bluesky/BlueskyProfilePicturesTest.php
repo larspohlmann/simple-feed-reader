@@ -11,6 +11,8 @@ use App\Entity\User;
 use App\Enum\SocialFeedKind;
 use App\Enum\SourceFormat;
 use App\Repository\FeedRepository;
+use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Outbound\Fetch\Exception\FeedUnreachableException;
 use App\Service\Outbound\Fetch\HostThrottle;
 use App\Service\Social\Bluesky\BlueskyProfilePictures;
@@ -20,6 +22,7 @@ use App\Service\Social\Bluesky\ProfileVisibilityCache;
 use App\Service\Social\BlueskyPost\AppViewClient;
 use App\Service\Social\Social\Model\ProfileCallBudgetModel;
 use App\Service\Social\Social\Model\ProfileImageSweepReportModel;
+use App\Service\Social\Social\ProfileImageSweep;
 use App\Tests\DbTestCase;
 use App\Tests\Support\BlueskyProfiles;
 use App\Tests\Support\RecordingLogger;
@@ -170,6 +173,43 @@ final class BlueskyProfilePicturesTest extends DbTestCase
         self::assertNull($feed->getImageCheckedAt());
         self::assertSame(0, $report->checked);
         self::assertSame(1, $report->calls);
+    }
+
+    public function testAThrottledAppViewOnAnEmptyBudgetIsNothingDue(): void
+    {
+        $this->profileFeed('alice.bsky.social');
+        $this->throttle()->record(self::GET_PROFILES, 60);
+        $feeds = $this->entityManager->getRepository(Feed::class);
+        self::assertInstanceOf(FeedRepository::class, $feeds);
+        $source = new BlueskyProfilePictures(
+            $feeds,
+            new AppViewClient($this->fetcher, $this->throttle()),
+            new NullLogger(),
+            $this->profileVisibility,
+        );
+        $sweep = new ProfileImageSweep([$source], $this->entityManager, new NaiveUtcClock($this->clock));
+
+        $report = $sweep->sweep(ProfileCallBudgetModel::calls(0));
+
+        self::assertSame(RunVerdict::NothingDue, $report->runVerdict());
+    }
+
+    public function testAnUnthrottledAppViewOnAnEmptyBudgetIsOutOfTime(): void
+    {
+        $this->profileFeed('alice.bsky.social');
+        $feeds = $this->entityManager->getRepository(Feed::class);
+        self::assertInstanceOf(FeedRepository::class, $feeds);
+        $source = new BlueskyProfilePictures(
+            $feeds,
+            new AppViewClient($this->fetcher, $this->throttle()),
+            new NullLogger(),
+            $this->profileVisibility,
+        );
+        $sweep = new ProfileImageSweep([$source], $this->entityManager, new NaiveUtcClock($this->clock));
+
+        $report = $sweep->sweep(ProfileCallBudgetModel::calls(0));
+
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
     }
 
     public function testAThrottledAppViewIsNotAsked(): void

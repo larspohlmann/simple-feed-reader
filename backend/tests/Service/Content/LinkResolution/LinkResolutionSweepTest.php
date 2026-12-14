@@ -13,6 +13,7 @@ use App\Service\Content\LinkResolution\LinkResolutionSweep;
 use App\Service\Content\LinkResolution\Model\LinkResolutionBudgetModel;
 use App\Service\Content\LinkResolution\Model\LinkResolutionReportModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LinkLandingWiring;
 use App\Tests\Support\RecordingLogger;
@@ -127,8 +128,26 @@ final class LinkResolutionSweepTest extends DbTestCase
 
         $report = $this->sweep([])->resolvePending(LinkResolutionBudgetModel::links(0));
 
-        self::assertEquals(LinkResolutionReportModel::none(), $report);
+        self::assertEquals(LinkResolutionReportModel::outOfTime(), $report);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
         self::assertSame([], $this->wiring->requests);
+    }
+
+    public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void
+    {
+        $report = $this->sweep([])->resolvePending(LinkResolutionBudgetModel::links(0));
+
+        self::assertSame(RunVerdict::NothingDue, $report->runVerdict());
+    }
+
+    public function testAConsideredLinkIsWorked(): void
+    {
+        $this->linkOf('https://n.pr/a');
+
+        $report = $this->sweep([LinkLandingWiring::answer(Response::HTTP_OK)])
+            ->resolvePending(LinkResolutionBudgetModel::links(5));
+
+        self::assertSame(RunVerdict::Worked, $report->runVerdict());
     }
 
     public function testATransientFailureIsRetriedAnHourLater(): void

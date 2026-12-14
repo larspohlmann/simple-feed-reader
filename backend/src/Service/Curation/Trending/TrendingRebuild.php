@@ -8,6 +8,7 @@ use App\Enum\TrendingWindow;
 use App\Repository\TrendingEntryRepository;
 use App\Repository\TrendingSnapshotRepository;
 use App\Repository\UserRepository;
+use App\Service\Curation\StoryAi\Model\DueWorkModel;
 use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\DueTrendingBuildModel;
 use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
@@ -54,24 +55,73 @@ final readonly class TrendingRebuild
         });
     }
 
+    /** A build is due since its interval ran out or news arrived, whichever came later; a tick since its first news. */
+    public function findDueWork(): DueWorkModel
+    {
+        [$dueBuilds, $dueTicks] = $this->collectDueWork($this->clock->now());
+        $work = DueWorkModel::none();
+        foreach ($dueBuilds as $due) {
+            $work = $work->plus(new DueWorkModel(1, $this->findBuildDueSince($due)));
+        }
+        foreach ($dueTicks as $due) {
+            $work = $work->plus(new DueWorkModel(1, $this->findTickDueSince($due)));
+        }
+
+        return $work;
+    }
+
+    private function findBuildDueSince(DueTrendingBuildModel $due): ?\DateTimeImmutable
+    {
+        $builtAt = $due->lastBuilds->findBuiltAt($due->window);
+        if ($builtAt === null) {
+            return null;
+        }
+        $firstNews = $this->entries->findFirstEntryCreatedAfter($due->userId, $builtAt);
+        $intervalEnds = $builtAt->modify(\sprintf('+%d seconds', $due->window->rebuildIntervalSeconds()));
+
+        return $firstNews === null ? $intervalEnds : max($intervalEnds, $firstNews);
+    }
+
+    private function findTickDueSince(DueTrendingBuildModel $due): ?\DateTimeImmutable
+    {
+        $updatedAt = $due->lastBuilds->findUpdatedAt($due->window);
+        if ($updatedAt === null) {
+            return null;
+        }
+
+        return $this->entries->findFirstWindowNewsAfter(
+            $due->userId,
+            $updatedAt,
+            $due->window->startBefore($this->clock->now()),
+        );
+    }
+
     /** @param \Closure(int $expectedMilliseconds): bool $mayStart asked just before each due tick or build */
     private function rebuildDueWhere(\Closure $mayStart): TrendingRebuildReportModel
     {
+        $skippedForTime = 0;
+        $countingMayStart = static function (int $expectedMilliseconds) use ($mayStart, &$skippedForTime): bool {
+            $isAllowed = $mayStart($expectedMilliseconds);
+            $skippedForTime += $isAllowed ? 0 : 1;
+
+            return $isAllowed;
+        };
         $now = $this->clock->now();
         [$dueBuilds, $dueTicks] = $this->collectDueWork($now);
         $isOverdue = static fn (DueTrendingBuildModel $due): bool => $due->isOverdueAt($now);
-        $overdueBuilds = $this->runBuilds(array_filter($dueBuilds, $isOverdue), $mayStart);
+        $overdueBuilds = $this->runBuilds(array_filter($dueBuilds, $isOverdue), $countingMayStart);
         $ticks = [];
         foreach ($dueTicks as $due) {
-            if ($mayStart($due->lastBuilds->expectedTickMilliseconds())) {
+            if ($countingMayStart($due->lastBuilds->expectedTickMilliseconds())) {
                 $ticks[] = $this->runUnlessBusy('tick', $due, fn () => $this->dayTick->tick($due->userId));
             }
         }
         $otherBuilds = array_filter($dueBuilds, static fn (DueTrendingBuildModel $due): bool => !$isOverdue($due));
 
         return new TrendingRebuildReportModel(
-            [...$overdueBuilds, ...$this->runBuilds($otherBuilds, $mayStart)],
+            [...$overdueBuilds, ...$this->runBuilds($otherBuilds, $countingMayStart)],
             array_values(array_filter($ticks)),
+            $skippedForTime,
         );
     }
 

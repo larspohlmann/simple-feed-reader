@@ -52,6 +52,21 @@ final class ShareEnrichmentRepositoryTest extends DbTestCase
         self::assertSame(['https://news.test/old', 'https://mastodon.test/@a/mid'], self::guidsOf($rows));
     }
 
+    public function testHasClaimableLinkCardsOnBothEngines(): void
+    {
+        $feed = $this->feed('https://mastodon.test/@a.rss');
+        $this->queued($feed, 'at://did:plc:a/app.bsky.feed.post/appview', '2026-10-10 08:00:00');
+        $held = $this->queuedLinkPost($feed, 'https://mastodon.test/@a/held', '2026-10-10 09:00:00');
+        $this->entityManager->flush();
+        $this->repository()->claim([$held], $this->now());
+        self::assertFalse($this->repository()->hasClaimableLinkCards($this->now()));
+
+        $this->queuedLinkPost($feed, 'https://mastodon.test/@a/due', '2026-10-10 10:00:00');
+        $this->entityManager->flush();
+
+        self::assertTrue($this->repository()->hasClaimableLinkCards($this->now()));
+    }
+
     public function testSplitsAFeedsRowsOfAKindAtTheGiveUpCutoff(): void
     {
         $feed = $this->feed('https://bsky.app/profile/a/rss');

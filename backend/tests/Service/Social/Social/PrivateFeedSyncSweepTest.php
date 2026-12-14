@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Enum\PrivateFeedSyncSkip;
 use App\Enum\SocialAccountStatus;
 use App\Enum\UserStatus;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Social\Social\Model\NetworkCandidatesModel;
 use App\Service\Social\Social\Model\NetworkCollectionsModel;
 use App\Service\Social\Social\Model\PrivateFeedSyncBudgetModel;
@@ -93,6 +94,33 @@ final class PrivateFeedSyncSweepTest extends DbTestCase
 
         self::assertSame(0, $report->checked);
         self::assertSame(0, $network->calls);
+    }
+
+    public function testAnEmptyBudgetWithDueWorkIsOutOfTime(): void
+    {
+        $this->accountOf($this->user, 'did:plc:sweep-1');
+        $this->entityManager->flush();
+
+        $report = $this->sweepOver(self::quietNetwork())->sweep(PrivateFeedSyncBudgetModel::accounts(0));
+
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
+    }
+
+    public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void
+    {
+        $report = $this->sweepOver(self::quietNetwork())->sweep(PrivateFeedSyncBudgetModel::accounts(0));
+
+        self::assertSame(RunVerdict::NothingDue, $report->runVerdict());
+    }
+
+    public function testACheckedAccountIsWorked(): void
+    {
+        $this->accountOf($this->user, 'did:plc:sweep-1');
+        $this->entityManager->flush();
+
+        $report = $this->sweepOver(self::quietNetwork())->sweep(PrivateFeedSyncBudgetModel::accounts(1));
+
+        self::assertSame(RunVerdict::Worked, $report->runVerdict());
     }
 
     public function testOnlyActiveUsersAccountsAreChecked(): void

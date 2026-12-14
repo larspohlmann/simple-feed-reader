@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Enum;
+
+use App\Enum\PlannedTask;
+use App\Enum\PlannedTaskDriver;
+use PHPUnit\Framework\TestCase;
+
+final class PlannedTaskTest extends TestCase
+{
+    public function testOnlyThePurgeHasTheSchedulerAndOnlyTheTickHasTheTickAsSoleDriver(): void
+    {
+        $soleDrivers = [];
+        foreach (PlannedTask::cases() as $task) {
+            $soleDrivers[$task->value] = $task->soleDriver();
+        }
+
+        self::assertSame(
+            [
+                PlannedTask::FailedMessagePurge->value => PlannedTaskDriver::Scheduler,
+                PlannedTask::MaintenanceTick->value => PlannedTaskDriver::Tick,
+            ],
+            array_filter($soleDrivers),
+        );
+    }
+
+    public function testFrequenciesMatchThePlannedCadence(): void
+    {
+        self::assertSame(10, PlannedTask::RecommendationRunsAdvance->frequencySeconds());
+        self::assertSame(3600, PlannedTask::Digests->frequencySeconds());
+        self::assertSame(86400, PlannedTask::PlannerStatistics->frequencySeconds());
+        self::assertSame(0, PlannedTask::MaintenanceTick->frequencySeconds());
+    }
+}

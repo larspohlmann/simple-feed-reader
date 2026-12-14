@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Repository\PlannerStatisticsRepository;
 use App\Service\Operations\Maintenance\Model\PlannerStatisticsRefresh;
 use Doctrine\DBAL\Exception as DbalException;
@@ -36,8 +37,11 @@ final readonly class PlannerStatisticsTickSweep implements MaintenanceSweepInter
             return PlannerStatisticsRefresh::Skipped;
         }
         $refreshedToday = $this->refreshedCache->getItem(self::REFRESHED_KEY);
-        if ($refreshedToday->isHit() || !$this->fitsBefore($deadline)) {
+        if ($refreshedToday->isHit()) {
             return PlannerStatisticsRefresh::Skipped;
+        }
+        if (!$this->fitsBefore($deadline)) {
+            return PlannerStatisticsRefresh::SkippedForTime;
         }
 
         $this->refreshedCache->save($refreshedToday->set(true)->expiresAfter(self::ONE_DAY_SECONDS));
@@ -50,6 +54,11 @@ final readonly class PlannerStatisticsTickSweep implements MaintenanceSweepInter
         }
 
         return PlannerStatisticsRefresh::Refreshed;
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::PlannerStatistics];
     }
 
     public function idleReport(): PlannerStatisticsRefresh

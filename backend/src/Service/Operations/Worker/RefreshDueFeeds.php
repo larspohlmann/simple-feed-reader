@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Ingestion\Refresh\Model\RefreshRequestModel;
 use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
 use Psr\Log\LoggerInterface;
@@ -27,7 +28,7 @@ final readonly class RefreshDueFeeds
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $request = RefreshRequestModel::allDue(self::BUDGET_SECONDS)->limitedTo($this->warmUp->nextBatchLimit());
         $report = $this->refreshRunner->run($request);
@@ -35,5 +36,7 @@ final readonly class RefreshDueFeeds
         // 'busy' is healthy here: a user-driven refresh holds the global lock
         // and is doing the same work; this firing simply yields to it.
         $this->logger->info('Worker refresh sweep finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

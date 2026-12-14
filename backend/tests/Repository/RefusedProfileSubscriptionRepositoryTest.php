@@ -69,6 +69,18 @@ final class RefusedProfileSubscriptionRepositoryTest extends DbTestCase
         self::assertSame([], $this->subscriptions()->findOnRefusedBlueskyProfileFeeds(null, 10));
     }
 
+    public function testHasSubscriptionOnRefusedBlueskyProfileFeedOnBothEngines(): void
+    {
+        $user = $this->user('refused-has@example.test');
+        self::assertFalse($this->subscriptions()->hasSubscriptionOnRefusedBlueskyProfileFeed());
+
+        $this->subscribe($user, self::PROFILE, 'HTTP 403');
+        self::assertFalse($this->subscriptions()->hasSubscriptionOnRefusedBlueskyProfileFeed());
+
+        $this->blueskyAccountOf($user);
+        self::assertTrue($this->subscriptions()->hasSubscriptionOnRefusedBlueskyProfileFeed());
+    }
+
     public function testTheLimitHolds(): void
     {
         $user = $this->user('refused-limit@example.test');

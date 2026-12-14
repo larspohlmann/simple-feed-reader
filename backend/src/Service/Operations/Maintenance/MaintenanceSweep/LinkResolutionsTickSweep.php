@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Service\Content\LinkResolution\LinkResolutionSweep;
 use App\Service\Content\LinkResolution\Model\LinkResolutionBudgetModel;
 use App\Service\Content\LinkResolution\Model\LinkResolutionReportModel;
@@ -24,6 +25,11 @@ final readonly class LinkResolutionsTickSweep implements MaintenanceSweepInterfa
         return $this->linkResolutionSweep->resolvePending(
             LinkResolutionBudgetModel::fittingBefore($deadline, $this->clock->now()),
         );
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::LinkResolutions];
     }
 
     public function idleReport(): LinkResolutionReportModel

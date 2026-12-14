@@ -4,19 +4,33 @@ declare(strict_types=1);
 
 namespace App\Service\Social\Notification\Model;
 
-final readonly class NotificationPollReportModel
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+
+final readonly class NotificationPollReportModel implements VerdictReportInterface
 {
     public function __construct(
         public int $accounts,
         public int $failed,
         public int $newRows,
         public int $pruned,
+        public int $leftForTime = 0,
     ) {
     }
 
     public static function none(): self
     {
         return new self(0, 0, 0, 0);
+    }
+
+    public static function outOfTime(): self
+    {
+        return new self(0, 0, 0, 0, 1);
+    }
+
+    public function runVerdict(): RunVerdict
+    {
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->accounts, $this->leftForTime);
     }
 
     #[\NoDiscard]

@@ -69,6 +69,8 @@ final readonly class MarkGroupWalker
     {
         while ($mark < $stopAt) {
             if ($this->clock->now() >= $tally->deadline) {
+                $tally->recordDeadlineReached();
+
                 return false;
             }
             $chunk = $this->entries->idsBetween($mark, $stopAt, self::CHUNK);

@@ -21,11 +21,13 @@ final readonly class TranscriptSweep
 
     public function sweep(TranscriptBudgetModel $budget): TranscriptSweepReportModel
     {
+        $now = $this->clock->now();
         if ($budget->isEmpty()) {
-            return TranscriptSweepReportModel::none();
+            return $this->transcripts->hasClaimable($now)
+                ? TranscriptSweepReportModel::outOfTime()
+                : TranscriptSweepReportModel::none();
         }
 
-        $now = $this->clock->now();
         $claimed = $this->transcripts->claim($this->transcripts->findClaimable($now, $budget->fetches), $now);
         $filled = $this->completion->complete($claimed, TranscriptBudgetModel::FETCH_SECONDS);
 

@@ -34,6 +34,11 @@ final readonly class LemmyProfilePictures implements ProfilePictureSourceInterfa
     ) {
     }
 
+    public function hasDue(\DateTimeImmutable $now): bool
+    {
+        return $this->feeds->hasProfileFeedWithImageDue(SocialNetwork::Lemmy, $now->modify(self::REFRESH_AFTER));
+    }
+
     public function refresh(ProfileCallBudgetModel $budget, \DateTimeImmutable $now): ProfileImageSweepReportModel
     {
         $due = $this->feeds->findProfileFeedsWithImageDue(

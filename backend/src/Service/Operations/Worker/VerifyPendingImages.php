@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Outbound\Image\ImageVerificationSweep;
 use App\Service\Outbound\Image\Model\ImageVerificationBudgetModel;
 use Psr\Log\LoggerInterface;
@@ -20,9 +21,11 @@ final readonly class VerifyPendingImages
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->imageVerificationSweep->verifyDue(ImageVerificationBudgetModel::seconds(self::PASS_SECONDS));
         $this->logger->info('Worker image verification sweep finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

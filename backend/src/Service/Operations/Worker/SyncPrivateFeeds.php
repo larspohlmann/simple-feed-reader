@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Worker;
 
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Social\Social\Model\PrivateFeedSyncBudgetModel;
 use App\Service\Social\Social\PrivateFeedSyncSweep;
 use Psr\Log\LoggerInterface;
@@ -20,9 +21,11 @@ final readonly class SyncPrivateFeeds
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->privateFeedSyncSweep->sweep(PrivateFeedSyncBudgetModel::accounts(self::ACCOUNTS));
         $this->logger->info('Worker private feed sync finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

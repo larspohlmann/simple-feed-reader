@@ -30,10 +30,12 @@ final readonly class NotificationPollSweep
 
     public function sweep(NotificationPollBudgetModel $budget): NotificationPollReportModel
     {
-        $report = NotificationPollReportModel::none();
         if ($budget->isEmpty()) {
-            return $report;
+            return $this->polls->hasAccountDue($this->clock->now())
+                ? NotificationPollReportModel::outOfTime()
+                : NotificationPollReportModel::none();
         }
+        $report = NotificationPollReportModel::none();
         foreach ($this->polls->findAccountIdsDue($this->clock->now(), $budget->accounts) as $accountId) {
             $account = $this->socialAccounts->find($accountId);
             if (null !== $account) {

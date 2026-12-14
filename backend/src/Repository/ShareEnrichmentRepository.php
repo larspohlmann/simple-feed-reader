@@ -65,14 +65,22 @@ final class ShareEnrichmentRepository extends ServiceEntityRepository
     public function findClaimableLinkCards(\DateTimeImmutable $now, int $limit): array
     {
         /** @var list<ShareEnrichment> $rows */
-        $rows = $this->claimable($now)
-            ->andWhere('pending.kind = :kind')
-            ->setParameter('kind', ShareEnrichmentKind::LinkCards)
+        $rows = $this->claimableLinkCards($now)
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
 
         return $rows;
+    }
+
+    public function hasClaimableLinkCards(\DateTimeImmutable $now): bool
+    {
+        return $this->claimableLinkCards($now)
+            ->select('pending.id')
+            ->resetDQLPart('orderBy')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getArrayResult() !== [];
     }
 
     /**
@@ -211,6 +219,13 @@ final class ShareEnrichmentRepository extends ServiceEntityRepository
         $rows = $query->getQuery()->getResult();
 
         return $rows;
+    }
+
+    private function claimableLinkCards(\DateTimeImmutable $now): QueryBuilder
+    {
+        return $this->claimable($now)
+            ->andWhere('pending.kind = :kind')
+            ->setParameter('kind', ShareEnrichmentKind::LinkCards);
     }
 
     private function claimable(\DateTimeImmutable $now): QueryBuilder

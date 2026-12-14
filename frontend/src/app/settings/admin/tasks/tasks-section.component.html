@@ -1,0 +1,102 @@
+<app-settings-stack>
+  <app-settings-group icon="stacks" [title]="'settings.tasks.title' | transloco">
+    <div groupActions class="refresh">
+      <app-button (click)="load()" [disabled]="loading()">
+        {{ 'settings.tasks.refresh' | transloco }}
+      </app-button>
+    </div>
+
+    @if (loading()) {
+      <app-skeleton class="state" [label]="'settings.tasks.loading' | transloco" [rows]="9" />
+    } @else if (error()) {
+      <app-error-banner
+        class="state"
+        [message]="error()!.detail || error()!.title"
+        [actionLabel]="'admin.retry' | transloco"
+        (action)="load()"
+      />
+    } @else {
+      <table class="tasks">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'settings.tasks.column.task' | transloco }}</th>
+            <th scope="col" class="expected">{{ 'settings.tasks.column.expected' | transloco }}</th>
+            <th scope="col" class="kept-up">{{ 'settings.tasks.column.keptUp' | transloco }}</th>
+            <th scope="col" class="waiting">{{ 'settings.tasks.column.waiting' | transloco }}</th>
+            <th scope="col" class="oldest">{{ 'settings.tasks.column.oldest' | transloco }}</th>
+            <th scope="col" class="status">{{ 'settings.tasks.column.status' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (task of tasks(); track task.task) {
+            @let interval = formatInterval(task.expectedSeconds);
+            @let further = task.backlogs.slice(1);
+            @let first = task.backlogs[0];
+            <tr [class.has-backlogs]="further.length > 0">
+              <th scope="row">
+                {{ 'settings.tasks.name.' + task.task | transloco }}
+                @if (further.length > 0) {
+                  <span class="queue">{{ 'settings.tasks.queue.' + first.queue | transloco }}</span>
+                }
+              </th>
+              <td class="expected">{{ interval.key | transloco: interval.params }}</td>
+              <td class="kept-up">
+                @if (task.keptUpAt === null) {
+                  {{ 'settings.tasks.never' | transloco }}
+                } @else {
+                  {{ formatAgo(task.keptUpAt) }}
+                }
+                @if (task.unfinished) {
+                  <span class="unfinished">{{ 'settings.tasks.notFinished' | transloco }}</span>
+                }
+              </td>
+              <td class="waiting">{{ first ? first.waiting : '—' }}</td>
+              <td class="oldest">{{ formatAgo(first ? first.oldestQueuedAt : null) }}</td>
+              <td
+                class="status"
+                [class.late]="task.status === 'late'"
+                [class.piling-up]="task.status === 'piling_up'"
+                [class.failing]="task.status === 'failing'"
+              >
+                <span class="verdict">{{
+                  'settings.tasks.status.' + task.status | transloco
+                }}</span>
+                @if (task.failedAt !== null && task.status === 'failing') {
+                  <span class="failure">{{
+                    task.failureMessage ?? ('settings.tasks.reportedFailure' | transloco)
+                  }}</span>
+                }
+                @if (task.missesSinceKeptUp > 0) {
+                  <span class="misses">
+                    @if (task.missReason === null) {
+                      {{ 'settings.tasks.missed' | transloco: { count: task.missesSinceKeptUp } }}
+                    } @else {
+                      {{
+                        'settings.tasks.missedBecause'
+                          | transloco
+                            : {
+                                count: task.missesSinceKeptUp,
+                                reason: 'settings.tasks.missReason.' + task.missReason | transloco,
+                              }
+                      }}
+                    }
+                  </span>
+                }
+              </td>
+            </tr>
+            @for (backlog of further; track backlog.queue) {
+              <tr class="backlog">
+                <th scope="row">{{ 'settings.tasks.queue.' + backlog.queue | transloco }}</th>
+                <td class="expected"></td>
+                <td class="kept-up"></td>
+                <td class="waiting">{{ backlog.waiting }}</td>
+                <td class="oldest">{{ formatAgo(backlog.oldestQueuedAt) }}</td>
+                <td class="status"></td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    }
+  </app-settings-group>
+</app-settings-stack>

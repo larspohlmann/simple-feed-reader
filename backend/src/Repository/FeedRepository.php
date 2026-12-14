@@ -205,19 +205,35 @@ final class FeedRepository extends ServiceEntityRepository implements RestoreFee
         \DateTimeImmutable $checkedBefore,
         int $limit,
     ): array {
+        /** @var list<Feed> $feeds */
+        $feeds = $this->profileFeedsWithImageDue($network, $checkedBefore)
+            ->orderBy('f.imageCheckedAt', 'ASC')
+            ->addOrderBy('f.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return $feeds;
+    }
+
+    public function hasProfileFeedWithImageDue(SocialNetwork $network, \DateTimeImmutable $checkedBefore): bool
+    {
+        return $this->profileFeedsWithImageDue($network, $checkedBefore)
+            ->select('f.id')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getArrayResult() !== [];
+    }
+
+    private function profileFeedsWithImageDue(SocialNetwork $network, \DateTimeImmutable $checkedBefore): QueryBuilder
+    {
         $qb = $this->createQueryBuilder('f')
             ->andWhere(sprintf('EXISTS (SELECT s.id FROM %s s WHERE s.feed = f)', Subscription::class))
             ->andWhere('f.imageCheckedAt IS NULL OR f.imageCheckedAt < :checkedBefore')
-            ->setParameter('checkedBefore', $checkedBefore)
-            ->orderBy('f.imageCheckedAt', 'ASC')
-            ->addOrderBy('f.id', 'ASC')
-            ->setMaxResults($limit);
+            ->setParameter('checkedBefore', $checkedBefore);
         NetworkScopeDql::restrict($qb, 'f', NetworkScope::profiles($network));
 
-        /** @var list<Feed> $feeds */
-        $feeds = $qb->getQuery()->getResult();
-
-        return $feeds;
+        return $qb;
     }
 
     private function dueQueryBuilder(DueFeedCriteria $criteria): QueryBuilder

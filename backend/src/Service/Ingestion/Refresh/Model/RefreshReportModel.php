@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\Ingestion\Refresh\Model;
 
-final readonly class RefreshReportModel
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+
+final readonly class RefreshReportModel implements VerdictReportInterface
 {
     public const string STATUS_ABORTED = 'aborted';
 
@@ -98,5 +101,17 @@ final readonly class RefreshReportModel
             'remaining' => $this->remaining,
             'pruned' => $this->pruned,
         ];
+    }
+
+    public function runVerdict(): RunVerdict
+    {
+        if ($this->isAborted()) {
+            return RunVerdict::Failed;
+        }
+        if (self::STATUS_BUSY === $this->status) {
+            return RunVerdict::Worked;
+        }
+
+        return RunVerdict::fromWorkDone($this->fetched + $this->notModified + $this->failed + $this->throttled);
     }
 }

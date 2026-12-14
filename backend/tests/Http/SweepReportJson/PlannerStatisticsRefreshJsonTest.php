@@ -15,6 +15,7 @@ final class PlannerStatisticsRefreshJsonTest extends TestCase
         self::assertSame(
             [
                 ['refreshed' => false, 'failed' => false],
+                ['refreshed' => false, 'failed' => false],
                 ['refreshed' => true, 'failed' => false],
                 ['refreshed' => false, 'failed' => true],
             ],

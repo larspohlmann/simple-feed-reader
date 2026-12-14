@@ -4,15 +4,36 @@ declare(strict_types=1);
 
 namespace App\Service\Curation\StoryAi\Model;
 
-final readonly class StoryAiReportModel
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+
+final readonly class StoryAiReportModel implements VerdictReportInterface
 {
-    public function __construct(public int $usable, public int $unusable, public int $failed)
-    {
+    public function __construct(
+        public int $usable,
+        public int $unusable,
+        public int $failed,
+        public int $leftForTime = 0,
+    ) {
     }
 
     public static function none(): self
     {
         return new self(0, 0, 0);
+    }
+
+    #[\NoDiscard]
+    public function addingLeftForTime(int $leftForTime): self
+    {
+        return clone($this, ['leftForTime' => $this->leftForTime + $leftForTime]);
+    }
+
+    public function runVerdict(): RunVerdict
+    {
+        return RunVerdict::fromWorkDoneAndLeftForTime(
+            $this->usable + $this->unusable + $this->failed,
+            $this->leftForTime,
+        );
     }
 
     /** @param StoryAiOutcomeModel<mixed> $outcome */
@@ -33,6 +54,7 @@ final readonly class StoryAiReportModel
             $this->usable + $other->usable,
             $this->unusable + $other->unusable,
             $this->failed + $other->failed,
+            $this->leftForTime + $other->leftForTime,
         );
     }
 

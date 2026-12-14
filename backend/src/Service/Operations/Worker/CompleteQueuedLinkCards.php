@@ -6,6 +6,7 @@ namespace App\Service\Operations\Worker;
 
 use App\Service\Content\LinkCard\LinkCardSweep;
 use App\Service\Content\LinkCard\Model\LinkCardBudgetModel;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
@@ -20,9 +21,11 @@ final readonly class CompleteQueuedLinkCards
     ) {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
         $report = $this->linkCardSweep->sweep(LinkCardBudgetModel::fetches(self::FETCHES));
         $this->logger->info('Worker link-card sweep finished.', ['report' => $report->toLogContext()]);
+
+        return $report;
     }
 }

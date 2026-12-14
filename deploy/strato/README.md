@@ -173,7 +173,9 @@ while the URL 404s. Verification step 1 is what catches that.
 
    Also set `MAINTENANCE_TICK_SECONDS=150` (#1876). The committed default of 25 s fits a host
    that cuts requests at 30 s and leaves the image-verification and transcript queues draining
-   slowly here; the cron's `curl --max-time` must exceed it.
+   slowly here; the cron's `curl --max-time` must exceed it. A cron other than every 5 minutes
+   also sets `MAINTENANCE_TICK_INTERVAL_SECONDS` (#2923, default 300), which the admin Background
+   tasks page uses to judge whether a task is late.
 9. **Remove the placeholder `current`** — `~/simplefeedreader/current` exists on the host
    as a **real directory**, holding a placeholder `public/index.html` from before this
    deployment was built. It has to be gone before the first deploy:

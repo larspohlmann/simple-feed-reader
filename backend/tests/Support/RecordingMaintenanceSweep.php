@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
+use App\Enum\PlannedTask;
 use App\Service\Operations\Maintenance\MaintenanceSweep\MaintenanceSweepInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
 
@@ -14,24 +15,38 @@ final class RecordingMaintenanceSweep implements MaintenanceSweepInterface
     /** @var list<\DateTimeImmutable> */
     public array $deadlines = [];
 
-    public static function ran(): \stdClass
+    /** @var list<PlannedTask> */
+    private array $tasks;
+
+    public function __construct(PlannedTask ...$tasks)
     {
-        return (object) ['ran' => true];
+        $this->tasks = [] === $tasks ? [PlannedTask::Digests] : array_values($tasks);
     }
 
-    public static function idle(): \stdClass
+    public static function ran(): RecordingSweepReport
     {
-        return (object) ['ran' => false];
+        return new RecordingSweepReport(true);
     }
 
-    public function run(\DateTimeImmutable $deadline): \stdClass
+    public static function idle(): RecordingSweepReport
+    {
+        return new RecordingSweepReport(false);
+    }
+
+    /** @return list<PlannedTask> */
+    public function plannedTasks(): array
+    {
+        return $this->tasks;
+    }
+
+    public function run(\DateTimeImmutable $deadline): RecordingSweepReport
     {
         $this->deadlines[] = $deadline;
 
         return self::ran();
     }
 
-    public function idleReport(): \stdClass
+    public function idleReport(): RecordingSweepReport
     {
         return self::idle();
     }

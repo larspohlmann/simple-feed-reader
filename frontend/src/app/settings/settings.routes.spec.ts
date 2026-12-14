@@ -2,6 +2,7 @@ import { Route, Router, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { hasTranslation } from '../../testing/translation-keys';
 import { adminGuard } from '../core/auth/admin.guard';
+import { AuthService } from '../core/auth/auth.service';
 import { SETTINGS_ROUTES } from './settings.routes';
 
 describe('SETTINGS_ROUTES', () => {
@@ -89,6 +90,20 @@ describe('SETTINGS_ROUTES', () => {
     await router.navigateByUrl('/about');
 
     expect(router.url).toBe('/statistics');
+  });
+
+  it('redirects admin/queues to admin/tasks', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(SETTINGS_ROUTES),
+        { provide: AuthService, useValue: { user: () => ({}), isAdmin: () => true } },
+      ],
+    });
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/admin/queues');
+
+    expect(router.url).toBe('/admin/tasks');
   });
 });
 

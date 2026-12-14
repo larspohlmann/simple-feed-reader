@@ -12,7 +12,7 @@ import {
   BundledCatalogInfo,
   CatalogImportCounts,
   ImportMode,
-  QueueDepthDto,
+  PlannedTaskDto,
   RedisDecision,
   SelfUpdateStatusDto,
 } from './admin.models';
@@ -22,8 +22,8 @@ export class AdminApi {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE_URL);
 
-  queues(): Observable<{ queues: QueueDepthDto[] }> {
-    return this.http.get<{ queues: QueueDepthDto[] }>(`${this.base}/api/admin/queues`);
+  tasks(): Observable<{ tasks: PlannedTaskDto[] }> {
+    return this.http.get<{ tasks: PlannedTaskDto[] }>(`${this.base}/api/admin/tasks`);
   }
 
   listUsers(): Observable<{ users: AdminUserDto[] }> {

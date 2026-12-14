@@ -9,6 +9,7 @@ use App\Entity\Feed;
 use App\Entity\SavedSearch;
 use App\Entity\User;
 use App\Repository\SavedSearchEntryMembershipRepository;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Library\Search\Exception\SearchEngineUnavailableException;
 use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
@@ -177,6 +178,8 @@ final class SavedSearchMembershipSweepTest extends DbTestCase
         $report = $this->sweep($matcher, $clock)->sweep(SweepBudgetModel::seconds(6));
 
         self::assertFalse($report->caughtUp);
+        self::assertTrue($report->stoppedForTime);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
         self::assertSame([], $matcher->calls);
         self::assertSame(0, $report->entriesScanned);
         self::assertSame(0, $this->markOf($search));
@@ -193,6 +196,8 @@ final class SavedSearchMembershipSweepTest extends DbTestCase
         $report = $this->sweep($matcher, logger: $logger)->sweep(SweepBudgetModel::seconds(10));
 
         self::assertFalse($report->caughtUp);
+        self::assertFalse($report->stoppedForTime);
+        self::assertSame(RunVerdict::Failed, $report->runVerdict());
         self::assertSame(0, $report->matchesInserted);
         self::assertSame(0, $this->markOf($search));
         self::assertSame([], $this->memberEntryIds($search));

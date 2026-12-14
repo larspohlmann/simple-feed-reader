@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Repository\UserRepository;
 use App\Service\Curation\StoryAi\StoryAiSweep;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Tests\DbTestCase;
 use App\Tests\Support\RecommendationRunFixtures;
 use App\Tests\Support\SeedsUsers;
@@ -82,13 +83,96 @@ final class StoryAiSweepTest extends DbTestCase
     public function testNoReaderIsWalkedAfterTheDeadline(): void
     {
         $first = $this->activeReader('sweep-late-first@example.test');
-        $second = $this->activeReader('sweep-late-second@example.test');
+        $this->activeReader('sweep-late-second@example.test');
         $task = new RecordingStoryAiTask($this->connectionOf($first), [$first->requireId() => [3]]);
 
         $this->sweep($task)->runDueBefore($this->clock->now()->modify('-1 second'));
 
-        self::assertSame([], $task->connectionAskedFor);
-        self::assertNotSame($first, $second);
+        self::assertSame([], $task->runs);
+        self::assertSame([$first->requireId()], $task->connectionAskedFor);
+    }
+
+    public function testADeadlineThatStopsTheWalkWithAReaderDueIsOutOfTime(): void
+    {
+        $reader = $this->activeReader('sweep-out-of-time@example.test');
+        $task = new RecordingStoryAiTask($this->connectionOf($reader), [$reader->requireId() => [3]]);
+
+        $report = $this->sweep($task)->runDueBefore($this->clock->now()->modify('-1 second'));
+
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
+    }
+
+    public function testADeadlineThatStopsTheWalkWithNothingDueIsNothingDue(): void
+    {
+        $reader = $this->activeReader('sweep-late-idle@example.test');
+        $task = new RecordingStoryAiTask($this->connectionOf($reader), []);
+
+        $report = $this->sweep($task)->runDueBefore($this->clock->now()->modify('-1 second'));
+
+        self::assertSame(RunVerdict::NothingDue, $report->runVerdict());
+    }
+
+    public function testADueStoryOfAReaderWithoutAConnectionIsNotWaitingForTime(): void
+    {
+        $reader = $this->activeReader('sweep-late-no-connection@example.test');
+        $task = new RecordingStoryAiTask(null, [$reader->requireId() => [3]]);
+
+        $report = $this->sweep($task)->runDueBefore($this->clock->now()->modify('-1 second'));
+
+        self::assertSame(RunVerdict::NothingDue, $report->runVerdict());
+    }
+
+    public function testADeadlineThatLapsesBetweenStoriesLeavesTheRestOutOfTime(): void
+    {
+        $reader = $this->activeReader('sweep-lapse@example.test');
+        $task = new RecordingStoryAiTask(
+            $this->connectionOf($reader),
+            [$reader->requireId() => [3, 5]],
+            advancing: $this->clock,
+        );
+
+        $report = $this->sweep($task)->runDueBefore($this->clock->now()->modify('+30 seconds'));
+
+        self::assertSame([[$reader->requireId(), 3]], $task->runs);
+        self::assertSame(RunVerdict::Worked, $report->runVerdict());
+        self::assertSame(1, $report->leftForTime);
+    }
+
+    public function testADeadlineThatLapsesAfterTheLastStoryIsNotOutOfTime(): void
+    {
+        $reader = $this->activeReader('sweep-lapse-last@example.test');
+        $task = new RecordingStoryAiTask(
+            $this->connectionOf($reader),
+            [$reader->requireId() => [3]],
+            advancing: $this->clock,
+        );
+
+        $report = $this->sweep($task)->runDueBefore($this->clock->now()->modify('+30 seconds'));
+
+        self::assertSame(0, $report->leftForTime);
+    }
+
+    public function testARateLimitIsNotOutOfTime(): void
+    {
+        $reader = $this->activeReader('sweep-limit-verdict@example.test');
+        $task = new RecordingStoryAiTask(
+            $this->connectionOf($reader),
+            [$reader->requireId() => [3, 5, 7]],
+            [$reader->requireId() => 5],
+        );
+
+        $report = $this->sweep($task)->runDue();
+
+        self::assertSame(0, $report->leftForTime);
+        self::assertSame(RunVerdict::Worked, $report->runVerdict());
+    }
+
+    public function testARunStoryIsWorkedWithNoDeadline(): void
+    {
+        $reader = $this->activeReader('sweep-worked@example.test');
+        $task = new RecordingStoryAiTask($this->connectionOf($reader), [$reader->requireId() => [3]]);
+
+        self::assertSame(RunVerdict::Worked, $this->sweep($task)->runDue()->runVerdict());
     }
 
     public function testEveryTaggedTaskRuns(): void
@@ -116,6 +200,39 @@ final class StoryAiSweepTest extends DbTestCase
         $this->sweep($task)->runDue();
 
         self::assertSame([], $task->runs);
+    }
+
+    public function testDueStoriesAreCountedWithTheOldestDueTime(): void
+    {
+        $first = $this->activeReader('sweep-work-first@example.test');
+        $second = $this->activeReader('sweep-work-second@example.test');
+        $later = new RecordingStoryAiTask(
+            $this->connectionOf($first),
+            [$first->requireId() => [3, 5]],
+            dueSince: new \DateTimeImmutable('2031-05-14 08:00:00'),
+        );
+        $earlier = new RecordingStoryAiTask(
+            $this->connectionOf($second),
+            [$second->requireId() => [7]],
+            dueSince: new \DateTimeImmutable('2031-05-14 06:30:00'),
+        );
+
+        $work = $this->sweep($later, $earlier)->findDueWork();
+
+        self::assertSame(3, $work->count);
+        self::assertEquals(new \DateTimeImmutable('2031-05-14 06:30:00'), $work->oldestDueSince);
+        self::assertSame([], $later->runs);
+    }
+
+    public function testNothingDueIsNoWork(): void
+    {
+        $reader = $this->activeReader('sweep-work-idle@example.test');
+        $task = new RecordingStoryAiTask($this->connectionOf($reader), []);
+
+        $work = $this->sweep($task)->findDueWork();
+
+        self::assertSame(0, $work->count);
+        self::assertNull($work->oldestDueSince);
     }
 
     private function activeReader(string $email): User

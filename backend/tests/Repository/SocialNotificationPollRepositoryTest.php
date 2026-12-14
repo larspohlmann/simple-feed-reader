@@ -55,6 +55,18 @@ final class SocialNotificationPollRepositoryTest extends DbTestCase
         self::assertSame([$never->requireId(), $sixMinutesAgo->requireId()], $due);
     }
 
+    public function testHasAccountDueOnBothEngines(): void
+    {
+        $now = new \DateTimeImmutable(self::NOW);
+        self::assertFalse($this->polls->hasAccountDue($now));
+
+        $account = $this->account($this->users->create('poll-has-owner@example.test'), 'did:plc:has');
+        $this->checked($account, '2026-11-17 11:58:00');
+        $this->entityManager->flush();
+        self::assertFalse($this->polls->hasAccountDue($now));
+        self::assertTrue($this->polls->hasAccountDue($now->modify('+4 minutes')));
+    }
+
     public function testTheLimitCutsTheOldestFirstList(): void
     {
         $owner = $this->users->create('poll-limit-owner@example.test');

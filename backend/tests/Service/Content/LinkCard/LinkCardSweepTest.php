@@ -9,6 +9,7 @@ use App\Entity\Feed;
 use App\Service\Content\LinkCard\LinkCardSweep;
 use App\Service\Content\LinkCard\Model\LinkCardBudgetModel;
 use App\Service\Content\LinkCard\Model\LinkCardSweepReportModel;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LinkCardSweepWiring;
 use App\Tests\Support\PostEnrichers;
@@ -55,8 +56,25 @@ final class LinkCardSweepTest extends DbTestCase
 
         $report = $this->sweep->sweep(LinkCardBudgetModel::fetches(0));
 
-        self::assertEquals(new LinkCardSweepReportModel(0, 0), $report);
+        self::assertEquals(LinkCardSweepReportModel::outOfTime(), $report);
+        self::assertSame(RunVerdict::OutOfTime, $report->runVerdict());
         self::assertSame(0, $this->client->getRequestsCount());
+    }
+
+    public function testAnEmptyBudgetWithNothingDueIsNothingDue(): void
+    {
+        $report = $this->sweep->sweep(LinkCardBudgetModel::fetches(0));
+
+        self::assertSame(RunVerdict::NothingDue, $report->runVerdict());
+    }
+
+    public function testACompletedItemIsWorked(): void
+    {
+        $this->queuedPost('https://mastodon.test/@a.rss', 1);
+
+        $report = $this->sweep->sweep(LinkCardBudgetModel::fetches(1));
+
+        self::assertSame(RunVerdict::Worked, $report->runVerdict());
     }
 
     /** Queued `10 - $order` minutes ago, so a lower order is older; one shared link, in a feed of its own. */

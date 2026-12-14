@@ -48,6 +48,11 @@ final readonly class HiddenProfileSwitchSweep
         if ($this->cursor->isPaused()) {
             return HiddenProfileSwitchReportModel::none();
         }
+        if ($budget->isEmpty()) {
+            return $this->refusedSubscriptions->hasSubscriptionOnRefusedBlueskyProfileFeed()
+                ? HiddenProfileSwitchReportModel::outOfTime()
+                : HiddenProfileSwitchReportModel::none();
+        }
         $selection = $this->selected(new RefusedSubscriptionSelection(
             $budget->calls * AppViewClient::URIS_PER_CALL,
             self::MAX_MOVES,

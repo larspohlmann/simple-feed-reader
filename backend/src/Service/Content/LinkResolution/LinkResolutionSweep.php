@@ -33,6 +33,12 @@ final readonly class LinkResolutionSweep
 
     public function resolvePending(LinkResolutionBudgetModel $budget): LinkResolutionReportModel
     {
+        if ($budget->isEmpty()) {
+            return $this->linkResolutions->hasDuePending($this->clock->now())
+                ? LinkResolutionReportModel::outOfTime()
+                : LinkResolutionReportModel::none();
+        }
+
         $report = LinkResolutionReportModel::none();
         foreach ($this->linkResolutions->findDuePending($this->clock->now(), $budget->links) as $link) {
             if (!$budget->fitsAfter($report->seconds)) {

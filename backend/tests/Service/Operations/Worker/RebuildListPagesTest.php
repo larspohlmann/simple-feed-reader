@@ -13,6 +13,7 @@ use App\Enum\ListCacheStore;
 use App\Http\EntryListPageJson;
 use App\Repository\EntryQuery;
 use App\Repository\RetentionRepository;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Ingestion\Ingest\EntryIngestor;
 use App\Service\Ingestion\Ingest\Pass\FeedIngestContext;
 use App\Service\Ingestion\Parser\Model\ParsedEntryModel;
@@ -36,7 +37,7 @@ final class RebuildListPagesTest extends ApiTestCase
         [$user, $subscription] = $this->warmUnreadList($this->createFilesystemClient(), 'new-entry-tick@example.com');
 
         $entryId = $this->ingestEntry($subscription);
-        $this->task()();
+        self::assertSame(RunVerdict::Worked, $this->task()()->runVerdict());
 
         $page = $this->assertCachedUnreadPageMatchesDb($user);
         self::assertStringContainsString('"id":' . $entryId . ',', $page);
@@ -95,6 +96,13 @@ final class RebuildListPagesTest extends ApiTestCase
 
         self::assertStringContainsString('"id":' . $entryId . ',', $this->assertCachedUnreadPageMatchesDb($kept));
         self::assertNotContains($deletedId, $this->opens()->findUsersWithOpens());
+    }
+
+    public function testATickWithNoDirtyUserHasNothingDue(): void
+    {
+        self::bootKernel();
+
+        self::assertSame(RunVerdict::NothingDue, $this->task()()->runVerdict());
     }
 
     private function createFilesystemClient(): KernelBrowser

@@ -915,14 +915,63 @@
         "piaCredentials": "Private Internet Access needs a separately generated proxy username and password — not your account login."
       }
     },
-    "queues": {
-      "title": "Queues",
+    "tasks": {
+      "title": "Background tasks",
       "refresh": "Refresh",
-      "loading": "Loading queues",
-      "queue": "Queue",
-      "waiting": "Waiting",
-      "oldest": "Oldest",
+      "loading": "Loading background tasks",
+      "column": {
+        "task": "Task",
+        "expected": "Expected",
+        "keptUp": "Last kept up",
+        "waiting": "Waiting",
+        "oldest": "Oldest",
+        "status": "Status"
+      },
+      "every": "every {{interval}}",
+      "everyMinute": "every minute",
+      "hourly": "hourly",
+      "daily": "daily",
+      "never": "Never",
+      "notFinished": "Not finished",
+      "reportedFailure": "Reported a failure",
+      "missed": "Missed {{count}}×",
+      "missedBecause": "Missed {{count}}× ({{reason}})",
+      "missReason": {
+        "no_time_left": "no time left",
+        "refresh_aborted": "refresh aborted"
+      },
+      "status": {
+        "on_time": "On time",
+        "late": "Late",
+        "piling_up": "Piling up",
+        "failing": "Failing"
+      },
       "name": {
+        "refresh": "Feed refresh",
+        "digests": "Digests",
+        "recommendation_runs_start": "Start recommendation runs",
+        "profile_runs_start": "Start profile runs",
+        "recommendation_runs_advance": "Advance recommendation runs",
+        "image_verification": "Image verification",
+        "link_cards": "Link cards",
+        "link_resolutions": "Short link resolution",
+        "transcripts": "Transcripts",
+        "profile_images": "Profile images",
+        "hidden_profiles": "Hidden profiles",
+        "saved_search_memberships": "Saved search matches",
+        "your_stream": "Your stream",
+        "muted_terms": "Muted terms",
+        "private_feed_sync": "Private feed sync",
+        "notification_poll": "Notification check",
+        "trending": "Trending",
+        "your_stream_words": "Your stream words",
+        "story_ai": "Story titles",
+        "planner_statistics": "Planner statistics",
+        "list_pages": "List pages",
+        "failed_message_purge": "Failed message cleanup",
+        "maintenance_tick": "Maintenance tick"
+      },
+      "queue": {
         "failed_messages": "Failed worker messages",
         "recommendation_runs": "Recommendation runs",
         "profile_runs": "Profile runs",
@@ -931,7 +980,9 @@
         "share_enrichment_link_cards": "Link cards",
         "share_enrichment_self_thread": "Self-reply threads",
         "transcripts": "Transcripts",
-        "due_feeds": "Feeds due for refresh"
+        "due_feeds": "Feeds due for refresh",
+        "trending_builds": "Trending builds",
+        "story_titles": "Story titles"
       }
     },
     "retention": {

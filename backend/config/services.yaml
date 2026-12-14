@@ -12,6 +12,9 @@ parameters:
     # The request window a worker-less install's cron tick must fit (#1876).
     maintenance_tick_seconds: '%env(int:MAINTENANCE_TICK_SECONDS)%'
 
+    # How often the host's cron fires the tick: what a tick-driven planned task can keep up with (#2923).
+    maintenance_tick_interval_seconds: '%env(int:MAINTENANCE_TICK_INTERVAL_SECONDS)%'
+
     # In-flight requests to one host: many Substack, YouTube or shared-CDN feeds would otherwise burst one origin
     # into a 429. Two still lets the global cap fill with other hosts.
     fetch_host_concurrency: 2
@@ -232,6 +235,10 @@ services:
     App\Service\Outbound\Fetch\ConcurrentRequestEngine:
         arguments:
             $concurrency: '%fetch_concurrency%'
+
+    App\Service\Operations\PlannedTask\PlannedTaskOverview:
+        arguments:
+            $tickIntervalSeconds: '%maintenance_tick_interval_seconds%'
 
     App\Service\Operations\Maintenance\MaintenanceTick:
         arguments:

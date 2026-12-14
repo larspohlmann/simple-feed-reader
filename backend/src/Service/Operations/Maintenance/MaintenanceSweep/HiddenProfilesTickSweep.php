@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Operations\Maintenance\MaintenanceSweep;
 
+use App\Enum\PlannedTask;
 use App\Service\Social\Bluesky\HiddenProfileSwitchSweep;
 use App\Service\Social\Bluesky\Model\HiddenProfileSwitchReportModel;
 use App\Service\Social\Social\Model\ProfileCallBudgetModel;
@@ -26,6 +27,11 @@ final readonly class HiddenProfilesTickSweep implements MaintenanceSweepInterfac
         return $this->hiddenProfileSwitchSweep->sweep(
             ProfileCallBudgetModel::fittingBefore($deadline, $this->clock->now(), self::MAX_CALLS),
         );
+    }
+
+    public function plannedTasks(): array
+    {
+        return [PlannedTask::HiddenProfiles];
     }
 
     public function idleReport(): HiddenProfileSwitchReportModel

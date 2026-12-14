@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Service\Operations\Worker;
 
 use App\Service\Curation\Recommendation\Run\Model\RecommendationDriverKind;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /**
@@ -18,8 +20,8 @@ final readonly class AdvanceRecommendationRuns
     {
     }
 
-    public function __invoke(): void
+    public function __invoke(): VerdictReportInterface
     {
-        $this->sweep->sweep(RecommendationDriverKind::PersistentWorker);
+        return RunVerdict::fromWorkDone($this->sweep->sweep(RecommendationDriverKind::PersistentWorker));
     }
 }

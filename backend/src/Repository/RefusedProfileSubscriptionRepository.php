@@ -12,6 +12,7 @@ use App\Enum\SourceFormat;
 use App\Service\Outbound\Fetch\Exception\FeedUnreachableException;
 use App\Service\Social\Bluesky\Model\RefusedFeedPositionModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -26,21 +27,8 @@ final class RefusedProfileSubscriptionRepository extends ServiceEntityRepository
     /** @return list<Subscription> in feed, then subscription order, starting after $after */
     public function findOnRefusedBlueskyProfileFeeds(?RefusedFeedPositionModel $after, int $limit): array
     {
-        $queryBuilder = $this->createQueryBuilder('s')
+        $queryBuilder = $this->refusedBlueskyProfileFeeds()
             ->addSelect('f')
-            ->join('s.feed', 'f')
-            ->andWhere('f.network = :bluesky')
-            ->andWhere('f.sourceFormat = :xml')
-            ->andWhere('f.fetchSchedule.lastErrorMessage LIKE :forbidden')
-            ->andWhere(sprintf(
-                'EXISTS (SELECT sa.id FROM %s sa WHERE sa.user = s.user AND sa.network = :bluesky'
-                . ' AND sa.status = :connected)',
-                SocialAccount::class,
-            ))
-            ->setParameter('bluesky', SocialNetwork::Bluesky)
-            ->setParameter('xml', SourceFormat::XML)
-            ->setParameter('forbidden', '%' . FeedUnreachableException::STATUS_MARKER . Response::HTTP_FORBIDDEN)
-            ->setParameter('connected', SocialAccountStatus::Connected)
             ->orderBy('f.id', 'ASC')
             ->addOrderBy('s.id', 'ASC')
             ->setMaxResults($limit);
@@ -54,5 +42,32 @@ final class RefusedProfileSubscriptionRepository extends ServiceEntityRepository
         $subscriptions = $queryBuilder->getQuery()->getResult();
 
         return $subscriptions;
+    }
+
+    public function hasSubscriptionOnRefusedBlueskyProfileFeed(): bool
+    {
+        return $this->refusedBlueskyProfileFeeds()
+            ->select('s.id')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getArrayResult() !== [];
+    }
+
+    private function refusedBlueskyProfileFeeds(): QueryBuilder
+    {
+        return $this->createQueryBuilder('s')
+            ->join('s.feed', 'f')
+            ->andWhere('f.network = :bluesky')
+            ->andWhere('f.sourceFormat = :xml')
+            ->andWhere('f.fetchSchedule.lastErrorMessage LIKE :forbidden')
+            ->andWhere(sprintf(
+                'EXISTS (SELECT sa.id FROM %s sa WHERE sa.user = s.user AND sa.network = :bluesky'
+                . ' AND sa.status = :connected)',
+                SocialAccount::class,
+            ))
+            ->setParameter('bluesky', SocialNetwork::Bluesky)
+            ->setParameter('xml', SourceFormat::XML)
+            ->setParameter('forbidden', '%' . FeedUnreachableException::STATUS_MARKER . Response::HTTP_FORBIDDEN)
+            ->setParameter('connected', SocialAccountStatus::Connected);
     }
 }

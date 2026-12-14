@@ -7,6 +7,7 @@ namespace App\Service\Curation\StoryAi;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use App\Service\Curation\Ai\Exception\ProviderRateLimitedException;
+use App\Service\Curation\StoryAi\Model\DueWorkModel;
 use App\Service\Curation\StoryAi\Model\StoryAiReportModel;
 use App\Service\Curation\StoryAi\Pass\StoryAiPass;
 use App\Service\Curation\StoryAi\StoryAiTask\StoryAiTaskInterface;
@@ -36,12 +37,42 @@ final readonly class StoryAiSweep
         return $this->runDueUntil($deadline);
     }
 
+    public function findDueWork(): DueWorkModel
+    {
+        $work = DueWorkModel::none();
+        foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
+            $work = $work->plus($this->findDueWorkForReader($reader));
+        }
+
+        return $work;
+    }
+
+    private function findDueWorkForReader(User $reader): DueWorkModel
+    {
+        $work = DueWorkModel::none();
+        foreach ($this->tasks as $task) {
+            $work = $work->plus($this->findDueWorkFor($task, $reader));
+        }
+
+        return $work;
+    }
+
+    private function findDueWorkFor(StoryAiTaskInterface $task, User $reader): DueWorkModel
+    {
+        if ($task->findConnection($reader) === null) {
+            return DueWorkModel::none();
+        }
+        $dueStories = $task->findDueStories($reader, $this->clock->now());
+
+        return $dueStories === [] ? DueWorkModel::none() : new DueWorkModel(\count($dueStories), min($dueStories));
+    }
+
     private function runDueUntil(?\DateTimeImmutable $deadline): StoryAiReportModel
     {
         $report = StoryAiReportModel::none();
         foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
             if ($deadline !== null && $this->clock->now() >= $deadline) {
-                break;
+                return $report->addingLeftForTime($this->findDueWorkForReader($reader)->count);
             }
             $report = $report->plus($this->runFor($reader, $deadline));
         }
@@ -58,10 +89,10 @@ final readonly class StoryAiSweep
                 continue;
             }
             $pass = new StoryAiPass($reader, $connection, $task->task(), $deadline);
-            if ($pass->isPastDeadline($this->clock->now())) {
-                return $report;
-            }
-            foreach ($this->dueStoriesBeforeTheDeadline($task, $pass) as $storyId) {
+            foreach (array_keys($task->findDueStories($reader, $this->clock->now())) as $storyId) {
+                if ($pass->isPastDeadline($this->clock->now())) {
+                    return $report->addingLeftForTime(1);
+                }
                 try {
                     $report = $report->counting($task->run($pass, $storyId));
                 } catch (ProviderRateLimitedException) {
@@ -71,16 +102,5 @@ final readonly class StoryAiSweep
         }
 
         return $report;
-    }
-
-    /** @return \Generator<int, int> */
-    private function dueStoriesBeforeTheDeadline(StoryAiTaskInterface $task, StoryAiPass $pass): \Generator
-    {
-        foreach ($task->dueStoryIds($pass->user, $this->clock->now()) as $storyId) {
-            if ($pass->isPastDeadline($this->clock->now())) {
-                return;
-            }
-            yield $storyId;
-        }
     }
 }
