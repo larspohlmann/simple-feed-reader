@@ -1033,6 +1033,48 @@ final class TrendingStoryRepositoryTest extends DbTestCase
         self::assertSame([$story->requireId()], $this->findDueAtNoon());
     }
 
+    public function testAStoryNeverTriedIsDueSinceItFirstAppeared(): void
+    {
+        $story = $this->storyOf([[$this->articleFeed('first'), 'first.example']]);
+        $this->markFirstSeen($story, '2031-05-14 09:00:00');
+
+        self::assertSame([$story->requireId() => '2031-05-14 09:00:00'], $this->findDueSinceAtNoon());
+    }
+
+    public function testAnUntitledStoryIsDueAnHourAfterItsLastTryAndATitledOneSixHoursAfterItsTitle(): void
+    {
+        $untitled = $this->storyOf([[$this->articleFeed('first'), 'first.example']]);
+        $this->recordTitle($untitled, null, null, '2031-05-14 09:00:00');
+        $titled = $this->storyOf([
+            [$this->articleFeed('second'), 'second.example'],
+            [$this->articleFeed('third'), 'third.example'],
+        ]);
+        $this->recordTitle($titled, 'Hafenstreik', 1, '2031-05-14 04:30:00');
+
+        self::assertSame(
+            [$untitled->requireId() => '2031-05-14 10:00:00', $titled->requireId() => '2031-05-14 10:30:00'],
+            $this->findDueSinceAtNoon(),
+        );
+    }
+
+    /** @return array<int, string> */
+    private function findDueSinceAtNoon(): array
+    {
+        return array_map(
+            static fn (\DateTimeImmutable $dueSince): string => $dueSince->format('Y-m-d H:i:s'),
+            $this->findDue(),
+        );
+    }
+
+    private function markFirstSeen(TrendingStory $story, string $firstSeen): void
+    {
+        $this->entityManager->flush();
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE trending_story SET first_seen = ? WHERE id = ?',
+            [$firstSeen, $story->requireId()],
+        );
+    }
+
     private function recordTitle(TrendingStory $story, ?string $title, ?int $memberCount, string $attemptedAt): void
     {
         $this->entityManager->flush();
@@ -1063,11 +1105,18 @@ final class TrendingStoryRepositoryTest extends DbTestCase
     /** @return list<int> */
     private function findDueAtNoon(): array
     {
+        return array_keys($this->findDue());
+    }
+
+    /** @return array<int, \DateTimeImmutable> */
+    private function findDue(): array
+    {
         return $this->stories()->findStoriesDueForTitle(
             $this->reader->requireId(),
             new StoryTitleCutoffsModel(
-                new \DateTimeImmutable('2031-05-14 11:00:00'),
-                new \DateTimeImmutable('2031-05-14 06:00:00'),
+                new \DateTimeImmutable('2031-05-14 12:00:00'),
+                new \DateInterval('PT1H'),
+                new \DateInterval('PT6H'),
             ),
             new \DateTimeImmutable('2031-05-07 00:00:00'),
         );

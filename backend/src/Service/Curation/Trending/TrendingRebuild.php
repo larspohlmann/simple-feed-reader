@@ -8,6 +8,7 @@ use App\Enum\TrendingWindow;
 use App\Repository\TrendingEntryRepository;
 use App\Repository\TrendingSnapshotRepository;
 use App\Repository\UserRepository;
+use App\Service\Curation\StoryAi\Model\DueWorkModel;
 use App\Service\Curation\Trending\Exception\TrendingBuildBusyException;
 use App\Service\Curation\Trending\Model\DueTrendingBuildModel;
 use App\Service\Curation\Trending\Model\TrendingBuildReportModel;
@@ -52,6 +53,20 @@ final readonly class TrendingRebuild
 
             return $remaining > 0 && $remaining >= $expectedMilliseconds;
         });
+    }
+
+    public function findDueWork(): DueWorkModel
+    {
+        [$dueBuilds, $dueTicks] = $this->collectDueWork($this->clock->now());
+        $work = DueWorkModel::none();
+        foreach ($dueBuilds as $due) {
+            $work = $work->plus(new DueWorkModel(1, $due->findBuildDueSince()));
+        }
+        foreach ($dueTicks as $due) {
+            $work = $work->plus(new DueWorkModel(1, $due->findTickDueSince()));
+        }
+
+        return $work;
     }
 
     /** @param \Closure(int $expectedMilliseconds): bool $mayStart asked just before each due tick or build */

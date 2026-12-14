@@ -7,6 +7,7 @@ namespace App\Service\Curation\StoryAi;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use App\Service\Curation\Ai\Exception\ProviderRateLimitedException;
+use App\Service\Curation\StoryAi\Model\DueWorkModel;
 use App\Service\Curation\StoryAi\Model\StoryAiReportModel;
 use App\Service\Curation\StoryAi\Pass\StoryAiPass;
 use App\Service\Curation\StoryAi\StoryAiTask\StoryAiTaskInterface;
@@ -36,6 +37,28 @@ final readonly class StoryAiSweep
         return $this->runDueUntil($deadline);
     }
 
+    public function findDueWork(): DueWorkModel
+    {
+        $work = DueWorkModel::none();
+        foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
+            foreach ($this->tasks as $task) {
+                $work = $work->plus($this->findDueWorkOf($task, $reader));
+            }
+        }
+
+        return $work;
+    }
+
+    private function findDueWorkOf(StoryAiTaskInterface $task, User $reader): DueWorkModel
+    {
+        if ($task->findConnection($reader) === null) {
+            return DueWorkModel::none();
+        }
+        $dueStories = $task->findDueStories($reader, $this->clock->now());
+
+        return $dueStories === [] ? DueWorkModel::none() : new DueWorkModel(\count($dueStories), min($dueStories));
+    }
+
     private function runDueUntil(?\DateTimeImmutable $deadline): StoryAiReportModel
     {
         $report = StoryAiReportModel::none();
@@ -58,7 +81,7 @@ final readonly class StoryAiSweep
                 continue;
             }
             $pass = new StoryAiPass($reader, $connection, $task->task(), $deadline);
-            foreach ($task->dueStoryIds($reader, $this->clock->now()) as $storyId) {
+            foreach (array_keys($task->findDueStories($reader, $this->clock->now())) as $storyId) {
                 if ($pass->isPastDeadline($this->clock->now())) {
                     return $report->withStoppedForTime();
                 }
@@ -76,7 +99,7 @@ final readonly class StoryAiSweep
     private function hasDueStory(User $reader): bool
     {
         foreach ($this->tasks as $task) {
-            if ($task->findConnection($reader) !== null && $task->dueStoryIds($reader, $this->clock->now()) !== []) {
+            if ($task->findConnection($reader) !== null && $task->findDueStories($reader, $this->clock->now()) !== []) {
                 return true;
             }
         }

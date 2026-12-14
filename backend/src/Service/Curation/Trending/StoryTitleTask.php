@@ -28,9 +28,9 @@ final readonly class StoryTitleTask implements StoryAiTaskInterface
 {
     private const int HEADLINES = 12;
 
-    private const string RETRY_AFTER = '-1 hour';
+    private const string RETRY_AFTER = 'PT1H';
 
-    private const string RETITLE_AFTER = '-6 hours';
+    private const string RETITLE_AFTER = 'PT6H';
 
     public function __construct(
         private StorySettingsProvider $storySettings,
@@ -55,18 +55,22 @@ final readonly class StoryTitleTask implements StoryAiTaskInterface
     }
 
     /** Ranks the reader's windows only when a story a window could show is due at all. */
-    public function dueStoryIds(User $user, \DateTimeImmutable $now): array
+    public function findDueStories(User $user, \DateTimeImmutable $now): array
     {
         $due = $this->stories->findStoriesDueForTitle(
             $user->requireId(),
-            new StoryTitleCutoffsModel($now->modify(self::RETRY_AFTER), $now->modify(self::RETITLE_AFTER)),
+            new StoryTitleCutoffsModel(
+                $now,
+                new \DateInterval(self::RETRY_AFTER),
+                new \DateInterval(self::RETITLE_AFTER),
+            ),
             self::earliestWindowStart($now),
         );
         if ($due === []) {
             return [];
         }
 
-        return array_values(array_intersect($due, $this->collectShownStoryIds($user->requireId())));
+        return array_intersect_key($due, array_flip($this->collectShownStoryIds($user->requireId())));
     }
 
     /** @return StoryAiOutcomeModel<mixed> */

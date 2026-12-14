@@ -20,8 +20,8 @@ interface StoryAiTaskInterface
     /** The connection this task calls for the user; null skips the user for this task. */
     public function findConnection(User $user): ?AiProviderSettings;
 
-    /** @return list<int> */
-    public function dueStoryIds(User $user, \DateTimeImmutable $now): array;
+    /** @return array<int, \DateTimeImmutable> the due story ids in the order to run them, each with when it became due */
+    public function findDueStories(User $user, \DateTimeImmutable $now): array;
 
     /**
      * Applies the result, or stamps the attempt, itself; a ProviderRateLimitedException stops the user's sweep.

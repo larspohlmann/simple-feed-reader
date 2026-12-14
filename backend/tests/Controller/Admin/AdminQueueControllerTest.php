@@ -46,6 +46,8 @@ final class AdminQueueControllerTest extends ApiTestCase
                 'share_enrichment_self_thread',
                 'transcripts',
                 'due_feeds',
+                'trending_builds',
+                'story_titles',
             ],
             array_column($this->queues(), 'queue'),
         );

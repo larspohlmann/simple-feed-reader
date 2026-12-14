@@ -21,6 +21,11 @@ final readonly class QueueBacklogModel
         );
     }
 
+    public static function counted(int $waiting, ?\DateTimeImmutable $oldestQueuedAt): self
+    {
+        return new self($waiting, $oldestQueuedAt);
+    }
+
     public static function none(): self
     {
         return new self(0, null);

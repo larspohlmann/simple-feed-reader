@@ -34,6 +34,7 @@ final class RecordingStoryAiTask implements StoryAiTaskInterface
         private readonly array $dueStoryIdsByUser,
         private readonly array $rateLimitedStoryByUser = [],
         private readonly ?MockClock $advancing = null,
+        private readonly ?\DateTimeImmutable $dueSince = null,
     ) {
     }
 
@@ -49,11 +50,11 @@ final class RecordingStoryAiTask implements StoryAiTaskInterface
         return $this->connection;
     }
 
-    public function dueStoryIds(User $user, \DateTimeImmutable $now): array
+    public function findDueStories(User $user, \DateTimeImmutable $now): array
     {
         $this->dueAskedFor[] = $user->requireId();
 
-        return $this->dueStoryIdsByUser[$user->requireId()] ?? [];
+        return array_fill_keys($this->dueStoryIdsByUser[$user->requireId()] ?? [], $this->dueSince ?? $now);
     }
 
     /** @return StoryAiOutcomeModel<mixed> */

@@ -237,7 +237,7 @@ final class StoryTitleTaskTest extends DbTestCase
         $this->storyLastSeen(self::BEFORE_THE_WEEK, 3);
         $this->startRecordingQueries();
 
-        $due = $this->task()->dueStoryIds($this->reader, $this->clock->now());
+        $due = $this->task()->findDueStories($this->reader, $this->clock->now());
 
         self::assertSame([], $due);
         self::assertSame([], $this->recordedQueriesMatching('/trending_story_hide/'));

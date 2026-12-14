@@ -15,4 +15,6 @@ enum QueueName: string
     case ShareEnrichmentSelfThread = 'share_enrichment_self_thread';
     case Transcripts = 'transcripts';
     case DueFeeds = 'due_feeds';
+    case TrendingBuilds = 'trending_builds';
+    case StoryTitles = 'story_titles';
 }

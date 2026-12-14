@@ -13,6 +13,9 @@ use App\Repository\PendingImageVerificationRepository;
 use App\Repository\ProfileRunRepository;
 use App\Repository\RecommendationRunRepository;
 use App\Repository\ShareEnrichmentBacklogRepository;
+use App\Service\Curation\StoryAi\Model\DueWorkModel;
+use App\Service\Curation\StoryAi\StoryAiSweep;
+use App\Service\Curation\Trending\TrendingRebuild;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Ingestion\Refresh\Model\RefreshTarget\EveryFeedTargetModel;
 use App\Service\Operations\Queue\Model\QueueBacklogModel;
@@ -29,6 +32,8 @@ final readonly class QueueDepths
         private ShareEnrichmentBacklogRepository $shareEnrichments,
         private EntryTranscriptRepository $transcripts,
         private FeedRepository $feeds,
+        private TrendingRebuild $trendingRebuild,
+        private StoryAiSweep $storyAiSweep,
         private NaiveUtcClock $clock,
     ) {
     }
@@ -58,6 +63,13 @@ final readonly class QueueDepths
             QueueName::DueFeeds => $this->feeds->dueBacklog(
                 new DueFeedCriteria($this->clock->now(), new EveryFeedTargetModel()),
             ),
+            QueueName::TrendingBuilds => self::countedAs($this->trendingRebuild->findDueWork()),
+            QueueName::StoryTitles => self::countedAs($this->storyAiSweep->findDueWork()),
         };
+    }
+
+    private static function countedAs(DueWorkModel $work): QueueBacklogModel
+    {
+        return QueueBacklogModel::counted($work->count, $work->oldestDueSince);
     }
 }

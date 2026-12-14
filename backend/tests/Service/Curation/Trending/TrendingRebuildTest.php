@@ -614,6 +614,45 @@ final class TrendingRebuildTest extends DbTestCase
         self::assertSame([$busy->requireId()], self::tickedUsersOf($rebuild->rebuildDue()));
     }
 
+    public function testDueWorkCountsDueBuildsAndTicks(): void
+    {
+        $builder = $this->activeOwner();
+        $this->persistSnapshot($builder, TrendingWindow::Day, '2031-05-14 12:00:00', 0);
+        $this->persistSnapshot($builder, TrendingWindow::Week, '2031-05-14 12:00:00', 0);
+        $this->newsFor($builder, '2031-05-14 12:03:00');
+        $this->loggedInReader('never-built@example.test');
+        $clock = new MockClock('2031-05-14 12:05:00', 'UTC');
+
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+
+        self::assertSame(3, $work->count);
+        self::assertSame('2031-05-14 12:00:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
+    }
+
+    public function testABuildIsDueSinceItsLastBuildPlusTheInterval(): void
+    {
+        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 09:30:00');
+        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 08:00:00');
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+
+        self::assertSame(2, $work->count);
+        self::assertSame('2031-05-14 10:30:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
+    }
+
+    public function testNothingDueIsAnEmptyBacklog(): void
+    {
+        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 11:59:30');
+        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 11:59:30');
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+
+        self::assertSame(0, $work->count);
+        self::assertNull($work->oldestDueSince);
+    }
+
     private function loggedInReader(string $email): User
     {
         $reader = (new TrendingFixtures($this->entityManager))->reader($email);
