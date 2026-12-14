@@ -12,8 +12,8 @@
 
   @include spring.sheet-edge-strip(
     var(--sheet),
-    var(--surface-0),
-    list-chrome.sheet-overflow(var(--sheet-measure, var(--magazine-measure)), 100cqw)
+    var(--sheet-measure, var(--magazine-measure)),
+    100cqw
   );
 
   display: block;
@@ -25,17 +25,6 @@
 
 :host-context([data-theme='dark']) {
   --sheet: var(--surface-read);
-}
-
-/* Full width's measure is a percentage, which a shadow cannot resolve: it fills the column up to bp-md. */
-:host([data-reading-width='full']) {
-  @include spring.edge-strip(right, var(--sheet));
-}
-
-@container article-page (width > #{bp.$bp-md}) {
-  :host([data-reading-width='full']) {
-    @include spring.edge-strip(right, var(--surface-0));
-  }
 }
 
 /* The article layer the return swipe moves.
@@ -72,14 +61,6 @@
   min-height: 100%;
   padding-top: var(--reader-top);
   background-color: var(--surface-0);
-}
-
-/* Full width keeps a gutter of page beside the sheet, as the other widths do, once
-   the pane is wider than a phone; there the sheet fills the column at every width. */
-@container reader-pane (width > #{bp.$bp-md}) {
-  :host([data-reading-width='full']) .reader {
-    --sheet-measure: calc(100% - 4 * var(--space-5));
-  }
 }
 
 /* Split pane: the shell's bar floats over this panel and the toolbar hangs

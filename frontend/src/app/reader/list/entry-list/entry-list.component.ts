@@ -356,7 +356,7 @@ export class EntryListComponent {
    *  a boxed account never takes a dependency on `items()` at all (#723). */
   protected readonly isAiryMagazine = computed(
     () =>
-      this.magazineStyle.style() === 'airy' &&
+      this.magazineStyle.airy() &&
       this.layout() === 'magazine' &&
       !(this.loading() && this.items().length === 0) &&
       this.content.visibleEntryCount() !== 0,

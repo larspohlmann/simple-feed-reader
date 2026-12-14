@@ -74,7 +74,7 @@ export class StoryLayerComponent {
   readonly layout = input<ReadingLayout>('list');
   private readonly magazineStyle = inject(MagazineStyleService);
   protected readonly isAiry = computed(
-    () => this.layout() === 'magazine' && this.magazineStyle.style() === 'airy',
+    () => this.layout() === 'magazine' && this.magazineStyle.airy(),
   );
   /** The immersive layout below the wide breakpoint, where the article's back-swipe applies. */
   readonly fullscreen = input(false);

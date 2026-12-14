@@ -3,7 +3,6 @@
 @use '../../../theme/icon-lead';
 @use '../../../theme/type';
 
-/* The article layer measures its edge strip against this width (#2927). */
 :host {
   display: block;
   height: 100%;
@@ -22,9 +21,18 @@ app-article-layer[data-reading-width='wide'] {
   );
 }
 
+/* In cqw rather than %, so the layer's edge strip can resolve it too (#2927). */
 app-article-layer[data-reading-width='full'] {
   --article-measure: none;
-  --sheet-measure: 100%;
+  --sheet-measure: 100cqw;
+}
+
+/* Full width keeps a gutter of page beside the sheet, as the other widths do, once
+   the pane is wider than a phone; there the sheet fills the column at every width. */
+@container article-page (width > #{bp.$bp-md}) {
+  app-article-layer[data-reading-width='full'] {
+    --sheet-measure: calc(100cqw - 4 * var(--space-5));
+  }
 }
 
 article {

@@ -1,11 +1,10 @@
-@use '../../../theme/list-chrome';
 @use '../../../theme/spring';
 
 /* Opaque, as the article's sliding frame is: a back-swipe moves it aside to show the pinned list beneath. */
 :host {
   --story-sheet: var(--surface-2);
 
-  @include spring.edge-strip(right, var(--surface-0));
+  @include spring.edge-strip-right(var(--surface-0));
 
   display: block;
   background: var(--surface-0);
@@ -22,8 +21,8 @@
 :host(.airy) {
   @include spring.sheet-edge-strip(
     var(--story-sheet),
-    var(--surface-0),
-    list-chrome.sheet-overflow(var(--magazine-measure), var(--list-column-width, 100vw))
+    var(--magazine-measure),
+    var(--list-column-width, 100vw)
   );
 }
 

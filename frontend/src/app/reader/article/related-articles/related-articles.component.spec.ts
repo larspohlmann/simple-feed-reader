@@ -1,4 +1,4 @@
-import { WritableSignal, signal } from '@angular/core';
+import { WritableSignal, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
@@ -41,7 +41,10 @@ describe('RelatedArticlesComponent', () => {
         provideRouter([]),
         { provide: RelatedArticles, useValue: related },
         { provide: RelatedTrail, useValue: { record: jest.fn() } },
-        { provide: MagazineStyleService, useValue: { style: magazineStyle } },
+        {
+          provide: MagazineStyleService,
+          useValue: { airy: computed(() => magazineStyle() === 'airy') },
+        },
         { provide: ArticlePageComponent, useValue: { scrollToElement } },
       ],
     });

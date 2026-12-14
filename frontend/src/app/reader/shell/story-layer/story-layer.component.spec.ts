@@ -1,6 +1,7 @@
 import {
   Component,
   InjectionToken,
+  computed,
   TemplateRef,
   inject,
   input,
@@ -137,7 +138,10 @@ describe('StoryLayerComponent (#2329)', () => {
       providers: [
         ...provideConnectivityForTest(),
         ListCover,
-        { provide: MagazineStyleService, useValue: { style: magazineStyle } },
+        {
+          provide: MagazineStyleService,
+          useValue: { airy: computed(() => magazineStyle() === 'airy') },
+        },
         { provide: StoryOverlay, useValue: { close, open: overlayOpen, returnsToList } },
         { provide: TrendingHideAction, useValue: { run: hideRun } },
         { provide: ListOrderService, useValue: { set: setOrder } },

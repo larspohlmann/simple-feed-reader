@@ -43,3 +43,10 @@ export function rulesBySelector(css: string): Record<string, Declarations> {
     cssRules(css).map(({ selector, declarations }) => [selector, declarations]),
   );
 }
+
+/** Every declaration block whose selector list names `selector`, across media and container blocks. */
+export function declarationsMatching(css: string, selector: string): Declarations[] {
+  return cssRules(css)
+    .filter((rule) => rule.selector.split(', ').includes(selector))
+    .map(({ declarations }) => declarations);
+}

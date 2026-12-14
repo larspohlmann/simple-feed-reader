@@ -21,7 +21,7 @@ $item-inset: max(var(--row-pad-y), #{icon-lead.line-offset(var(--tap-target))});
   max-height: 90vh;
   max-height: 90dvh;
 
-  @include spring.edge-strip(bottom, var(--surface-2));
+  @include spring.edge-strip-bottom(var(--surface-2));
 
   animation: sheet-enter var(--spring-duration) var(--spring);
 }

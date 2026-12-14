@@ -1,7 +1,8 @@
 import { join } from 'node:path';
-import { compileScssFile, compileScssSource, cssRules, rulesBySelector } from './sass-testing';
+import { compileScssFile, compileScssSource, cssRules, declarationsMatching } from './sass-testing';
 
 const THEME = __dirname;
+const LOAD_PATHS = [THEME, join(THEME, '..', 'reader/shell/sidebar')];
 
 const SPRING_380_26 =
   'linear(0, 0.045, 0.156, 0.299, 0.451, 0.597, 0.725, 0.832, 0.915, 0.976, 1.018, 1.044, ' +
@@ -10,80 +11,53 @@ const SPRING_380_26 =
 
 const SPRUNG = 'var(--spring-duration) var(--spring)';
 
+const compiled = new Map<string, string>();
+const cssOf = (file: string) => {
+  if (!compiled.has(file)) compiled.set(file, compileScssFile(join(THEME, '..', file), [THEME]));
+  return compiled.get(file)!;
+};
+
 const declarationsFor = (file: string, selector: string) =>
-  cssRules(compileScssFile(join(THEME, '..', file), [THEME]))
-    .filter((rule) => rule.selector.split(', ').includes(selector))
-    .map(({ declarations }) => declarations);
-
-const unpadded = (value: string) => value.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
-
-const stripOf = (side: string, colour: string) =>
-  rulesBySelector(
-    compileScssSource(`@use 'spring'; .panel { @include spring.edge-strip(${side}, ${colour}); }`, [
-      THEME,
-    ]),
-  )['.panel'];
+  declarationsMatching(cssOf(file), selector);
+const probe = (source: string, selector: string) =>
+  declarationsMatching(compileScssSource(source, LOAD_PATHS), selector);
 
 describe('spring easing', () => {
-  it('declares spring(380, 26) as the --spring token', () => {
-    const root = Object.assign(
-      {},
-      ...cssRules(compileScssFile(join(THEME, 'tokens.scss'), [THEME]))
-        .filter(
-          ({ selector, declarations }) =>
-            selector === ':root' && !declarations['--spring']?.startsWith('cubic'),
-        )
-        .map(({ declarations }) => declarations),
-    );
+  const tokens = () =>
+    cssOf('theme/tokens.scss').replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
 
-    expect(unpadded(root['--spring'])).toBe(SPRING_380_26);
-    expect(root['--spring-duration']).toBe('0.53s');
+  it('declares spring(380, 26) as the --spring token', () => {
+    expect(tokens()).toContain(`--spring: ${SPRING_380_26}; --spring-duration: 0.53s;`);
   });
 
   it('falls back to an ease-out where linear() is unsupported', () => {
-    const css = compileScssFile(join(THEME, 'tokens.scss'), [THEME]).replace(/\s+/g, ' ');
-
-    expect(css).toContain(
+    expect(tokens()).toContain(
       '@supports not (transition-timing-function: linear(0, 1)) { :root { ' +
         '--spring: cubic-bezier(0.22, 1, 0.36, 1); --spring-duration: 0.28s; } }',
     );
   });
 
-  it('paints a strip beyond the right edge without layout', () => {
-    expect(stripOf('right', 'var(--surface-0)')).toEqual({
-      'box-shadow': '7vw 0 0 0 var(--surface-0)',
-    });
+  it.each([
+    ['edge-strip-right(var(--surface-0))', '7vw 0 0 0 var(--surface-0)'],
+    ['edge-strip-bottom(var(--surface-2))', '0 7vh 0 0 var(--surface-2)'],
+    [
+      'sheet-edge-strip(var(--sheet), var(--m), 100cqw)',
+      '7vw 0 0 clamp(-100vw, (var(--m) + 4 * var(--space-5) - 100cqw - 1px) * 1000, 0px) var(--sheet), ' +
+        '7vw 0 0 0 var(--surface-0)',
+    ],
+  ])('spring.%s paints %s', (call, shadow) => {
+    expect(probe(`@use 'spring'; .panel { @include spring.${call}; }`, '.panel')).toEqual([
+      { 'box-shadow': shadow },
+    ]);
   });
 
   it('measures how far the sheet overflows its column', () => {
-    const rules = rulesBySelector(
-      compileScssSource(
+    expect(
+      probe(
         `@use 'list-chrome'; .probe { width: list-chrome.sheet-overflow(var(--m), 100cqw); }`,
-        [THEME],
+        '.probe',
       ),
-    );
-
-    expect(rules['.probe']).toEqual({ width: 'calc(var(--m) + 4 * var(--space-5) - 100cqw)' });
-  });
-
-  it('shows the sheet strip only while the sheet overflows, over a page strip', () => {
-    const rules = rulesBySelector(
-      compileScssSource(
-        `@use 'spring'; .panel { @include spring.sheet-edge-strip(var(--sheet), var(--surface-0), var(--overflow)); }`,
-        [THEME],
-      ),
-    );
-
-    expect(rules['.panel']).toEqual({
-      'box-shadow':
-        '7vw 0 0 clamp(-100vw, var(--overflow) * 1000, 0px) var(--sheet), 7vw 0 0 0 var(--surface-0)',
-    });
-  });
-
-  it('paints a strip beyond the bottom edge without layout', () => {
-    expect(stripOf('bottom', 'var(--surface-2)')).toEqual({
-      'box-shadow': '0 7vh 0 0 var(--surface-2)',
-    });
+    ).toEqual([{ width: 'calc(var(--m) + 4 * var(--space-5) - 100cqw)' }]);
   });
 
   describe('panels spring in', () => {
@@ -117,15 +91,14 @@ describe('spring easing', () => {
 
     const ARTICLE = 'reader/article/article-layer/article-layer.component.scss';
     const STORY = 'reader/shell/story-layer/story-layer.component.scss';
+    const PAGE = 'reader/article/article-page/article-page.component.scss';
     const SHEET_FILLS =
-      'clamp(-100vw, calc(var(--sheet-measure, var(--magazine-measure)) + 4 * var(--space-5) - 100cqw) * 1000, 0px)';
+      'clamp(-100vw, (var(--sheet-measure, var(--magazine-measure)) + 4 * var(--space-5) - 100cqw - 1px) * 1000, 0px)';
     const STORY_SHEET_FILLS =
-      'clamp(-100vw, calc(var(--magazine-measure) + 4 * var(--space-5) - var(--list-column-width, 100vw)) * 1000, 0px)';
+      'clamp(-100vw, (var(--magazine-measure) + 4 * var(--space-5) - var(--list-column-width, 100vw) - 1px) * 1000, 0px)';
 
     it.each([
       [ARTICLE, ':host', `7vw 0 0 ${SHEET_FILLS} var(--sheet), 7vw 0 0 0 var(--surface-0)`],
-      [ARTICLE, ':host([data-reading-width=full])', '7vw 0 0 0 var(--sheet)'],
-      [ARTICLE, ':host([data-reading-width=full])', '7vw 0 0 0 var(--surface-0)'],
       [STORY, ':host', '7vw 0 0 0 var(--surface-0)'],
       [
         STORY,
@@ -145,17 +118,19 @@ describe('spring easing', () => {
       [ARTICLE, DARK, { '--sheet': 'var(--surface-read)' }],
       [STORY, ':host', { '--story-sheet': 'var(--surface-2)' }],
       [STORY, DARK, { '--story-sheet': 'var(--surface-read)' }],
+      [PAGE, ':host', { container: 'article-page/inline-size' }],
+      [PAGE, 'app-article-layer[data-reading-width=full]', { '--sheet-measure': '100cqw' }],
       [
-        'reader/article/article-page/article-page.component.scss',
-        ':host',
-        { container: 'article-page/inline-size' },
+        PAGE,
+        'app-article-layer[data-reading-width=full]',
+        { '--sheet-measure': 'calc(100cqw - 4 * var(--space-5))' },
       ],
     ])('%s %s declares %o', (file, selector, declaration) => {
       expect(declarationsFor(file, selector)).toContainEqual(expect.objectContaining(declaration));
     });
 
     it('leaves the overlays to the layers they hold, so the shell paints no strip', () => {
-      const shadows = cssRules(compileScssFile(join(THEME, '..', SHELL), [THEME]))
+      const shadows = cssRules(cssOf(SHELL))
         .filter((rule) =>
           rule.selector.split(', ').some((part) => /overlay|app-story-layer/.test(part)),
         )
@@ -174,11 +149,6 @@ describe('spring easing', () => {
   });
 
   describe('controls settle on the spring', () => {
-    const probe = (source: string, selector: string) =>
-      cssRules(compileScssSource(source, [THEME, join(THEME, '..', 'reader/shell/sidebar')]))
-        .filter((rule) => rule.selector === selector)
-        .map(({ declarations }) => declarations);
-
     it('pops the corner circle buttons in on the spring', () => {
       expect(
         probe(

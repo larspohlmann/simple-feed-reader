@@ -17,7 +17,7 @@
   background: var(--surface-0);
   color: var(--text-primary);
 
-  @include spring.edge-strip(bottom, var(--surface-0));
+  @include spring.edge-strip-bottom(var(--surface-0));
 
   animation: big-player-rise var(--spring-duration) var(--spring);
 }

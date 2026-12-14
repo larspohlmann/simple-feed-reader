@@ -32,7 +32,7 @@ export class RelatedArticlesComponent {
   protected readonly related = inject(RelatedArticles);
   protected readonly blockKey = listBlockKey;
   private readonly magazineStyle = inject(MagazineStyleService);
-  protected readonly airy = computed(() => this.magazineStyle.style() === 'airy');
+  protected readonly airy = this.magazineStyle.airy;
   protected readonly blocks = computed(() =>
     planMagazine({
       items: this.related.items(),
