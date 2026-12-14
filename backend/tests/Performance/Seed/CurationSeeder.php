@@ -209,8 +209,8 @@ final readonly class CurationSeeder implements AreaSeederInterface
         );
         $context->inserter->insertRows(
             'user_recommendation_settings',
-            ['id', 'user_id'],
-            [[1, $context->mainUserId()]],
+            ['id', 'user_id', 'auto_generate_interval_hours', 'profile_interval_hours', 'profile_connection_id'],
+            [[1, $context->mainUserId(), 6, 24, null], [2, 2, 12, 168, 3], [3, 3, null, null, null]],
         );
     }
 

@@ -6,7 +6,6 @@ namespace App\Tests\Performance\Scenario;
 
 use App\Entity\Feed;
 use App\Entity\RecommendationSettings;
-use App\Enum\PlannedTask;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\TrendingWindow;
 use App\Repository\CollapseScope;
@@ -27,10 +26,10 @@ use App\Service\Curation\YourStream\InterestArticles;
 use App\Service\Curation\YourStream\YourStreamBackground;
 use App\Service\Curation\YourStream\YourStreamSweep;
 use App\Service\Curation\YourStream\YourStreamWordBuilder\YourStreamWordBuilder;
+use App\Service\Foundation\FeatureUse\FeatureUseInterface;
 use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
-use App\Service\Operations\PlannedTask\PlannedTaskActivity;
 use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 use Doctrine\DBAL\ArrayParameterType;
@@ -151,13 +150,19 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
         });
     }
 
-    public function testPlannedTaskActivity(): void
+    public function testFeatureUseChecks(): void
     {
-        $activity = $this->service(PlannedTaskActivity::class);
+        $wired = self::getContainer()->get('test.feature_uses');
+        self::assertInstanceOf(\Traversable::class, $wired);
+        $features = array_values(array_filter(
+            iterator_to_array($wired, false),
+            static fn (mixed $feature): bool => $feature instanceof FeatureUseInterface,
+        ));
+        self::assertNotSame([], $features);
 
-        $this->assertScenario(ScenarioKind::Background, static function () use ($activity): void {
-            foreach (PlannedTask::cases() as $task) {
-                $activity->isActive($task);
+        $this->assertScenario(ScenarioKind::Background, static function () use ($features): void {
+            foreach ($features as $feature) {
+                $feature->isInUse();
             }
         });
     }

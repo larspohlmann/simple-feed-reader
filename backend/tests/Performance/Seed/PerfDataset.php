@@ -73,6 +73,7 @@ final readonly class PerfDataset
             new ReadingStateSeeder(),
             new TagsAndMutesSeeder(),
             new SocialAndHistorySeeder(),
+            new ConnectionsSeeder(),
             new CurationSeeder(),
             new TrendingAndStreamSeeder(),
         ];
