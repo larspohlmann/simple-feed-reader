@@ -46,7 +46,7 @@ import { listBlockKey } from './hidden-overlay';
 import { ListContent } from './list-content';
 import { PullToRefresh } from './pull-to-refresh';
 import { ListScrollState } from './list-scroll-state';
-import { settleClosingGaps } from './gap-settle';
+import { closeLeavingGaps } from './gap-close';
 import { ListReadingFocus } from './list-reading-focus';
 import { EstimatedListBottom } from './estimated-list-bottom';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
@@ -299,10 +299,10 @@ export class EntryListComponent {
   );
 
   // Outside the zone: every animation in every row ends here, and none of them is the template's business.
-  private readonly _settleGaps = effect((onCleanup) => {
+  private readonly _closeGaps = effect((onCleanup) => {
     const rows = this.rows()?.nativeElement;
-    if (!rows || this.reduceMotion) return;
-    onCleanup(this.zone.runOutsideAngular(() => settleClosingGaps(rows)));
+    if (!rows) return;
+    onCleanup(this.zone.runOutsideAngular(() => closeLeavingGaps(rows, this.reduceMotion)));
   });
 
   // Re-observe whenever the sentinel appears/disappears (hasMore toggles it).

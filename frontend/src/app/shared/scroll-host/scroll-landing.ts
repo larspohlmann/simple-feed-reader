@@ -43,7 +43,7 @@ export function bounceOnArrival(
 }
 
 /** The spring's overshoot on content that just stopped, carrying on the way it moved. */
-export function dipOnSpring(targets: readonly HTMLElement[], movedUp: boolean): void {
+function dipOnSpring(targets: readonly HTMLElement[], movedUp: boolean): void {
   if (targets.length === 0) return;
   const style = getComputedStyle(targets[0]);
   const space = style.getPropertyValue('--space-5').trim();

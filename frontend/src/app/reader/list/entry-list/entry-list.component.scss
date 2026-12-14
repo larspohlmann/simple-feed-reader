@@ -97,8 +97,9 @@ app-progress-rail {
 }
 
 /* One row's slot: a single-track grid. When a row leaves its saved view,
-   `.leaving` runs `row-leave`, collapsing the track 1fr -> 0fr (no guess at
-   row height needed). `forwards` holds it collapsed until a reload. */
+   `.leaving` fades it; once faded, `.collapsed` (added by `closeLeavingGaps`)
+   drops the track 1fr -> 0fr in one layout while the rows below glide up on
+   a transform (#2948). Both hold until a reload. */
 .row-slot {
   display: grid;
   grid-template-rows: 1fr;
@@ -122,54 +123,29 @@ app-story-title {
 
 .row-slot.leaving {
   pointer-events: none;
-  animation: row-leave 0.26s ease forwards;
+  animation: row-leave 0.12s ease forwards;
 }
 
 @keyframes row-leave {
-  0% {
-    grid-template-rows: 1fr;
-    opacity: 1;
-  }
-
-  46% {
-    grid-template-rows: 1fr;
+  to {
     opacity: 0;
   }
+}
 
-  100% {
-    grid-template-rows: 0fr;
-    opacity: 0;
-  }
+.row-slot.leaving.collapsed {
+  grid-template-rows: 0fr;
 }
 
 /* The magazine column's flex `gap` can't shrink around a collapsed row, which
    would leave a double gap. Pulling the slot up by one gap closes it. The
    list layout has no such gap (rows carry their own border), so it's plain. */
-.magazine-slot.leaving {
-  animation:
-    row-leave 0.26s ease forwards,
-    magazine-gap-close 0.26s ease forwards;
+.magazine-slot.leaving.collapsed {
+  margin-top: calc(-1 * var(--magazine-gap));
 }
 
-/* Reuses `row-leave` for collapse/fade, adding the gap close on top (held
-   until 46% so they move together). The gap is a variable because airy
-   widens it — a hardcoded close would leave half a gap behind. */
-@keyframes magazine-gap-close {
-  0%,
-  46% {
-    margin-top: 0;
-  }
-
-  100% {
-    margin-top: calc(-1 * var(--magazine-gap));
-  }
-}
-
-/* Honour a reduced-motion preference: collapse to the removed state with no
-   fade or slide. `forwards` still holds it collapsed. */
+/* The collapse still follows the fade; only the fade is skipped. */
 @media (prefers-reduced-motion: reduce) {
-  .row-slot.leaving,
-  .magazine-slot.leaving {
+  .row-slot.leaving {
     animation-duration: 1ms;
   }
 }
@@ -252,21 +228,6 @@ app-story-title {
   --airy-sheet-fill: var(--surface-read);
 }
 
-/* Neither is overflowing content, so `row-leave`'s collapse alone leaves them
-   as a residual band — this zeroes both, on `magazine-gap-close`'s timing. */
-@keyframes magazine-rule-pad-close {
-  0%,
-  46% {
-    border-top-width: 1px;
-    padding-top: var(--magazine-gap);
-  }
-
-  100% {
-    border-top-width: 0;
-    padding-top: 0;
-  }
-}
-
 /* `:not(.leaving)` with `~`, not `+`: a slot whose only predecessors are
    collapsing draws no rule — the removed-first-entry case. On the inner
    wrapper, not the slot, so leaving can zero it (#723). */
@@ -278,16 +239,10 @@ app-story-title {
     padding-top: var(--magazine-gap);
   }
 
-  &.leaving > .row-slot-inner {
-    animation: magazine-rule-pad-close 0.26s ease forwards;
-  }
-
-  /* Kept after the shorthand it overrides — an earlier `animation-duration`
-     would lose to that `animation` shorthand on source order alone. */
-  @media (prefers-reduced-motion: reduce) {
-    &.leaving > .row-slot-inner {
-      animation-duration: 1ms;
-    }
+  /* Neither is overflowing content, so the track's collapse alone leaves them as a band. */
+  &.leaving.collapsed > .row-slot-inner {
+    border-top-width: 0;
+    padding-top: 0;
   }
 }
 
