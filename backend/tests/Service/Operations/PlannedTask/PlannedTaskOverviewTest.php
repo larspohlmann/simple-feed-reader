@@ -272,6 +272,13 @@ final class PlannedTaskOverviewTest extends TestCase
         self::assertContains(PlannedTask::FailedMessagePurge, $this->listedTasks());
     }
 
+    public function testAPurgeTaskWithAnEmptyBacklogStaysHiddenWithoutSchedulerRuns(): void
+    {
+        $this->depths = [new QueueDepthModel(QueueName::FailedMessages, QueueBacklogModel::counted(0, null))];
+
+        self::assertNotContains(PlannedTask::FailedMessagePurge, $this->listedTasks());
+    }
+
     public function testAMissedOnlySchedulerRowKeepsThePurgeTaskVisible(): void
     {
         $this->runs[PlannedTask::Refresh->value] = $this->attemptOnly(PlannedTask::Refresh, 'missedAt');
