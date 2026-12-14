@@ -85,7 +85,7 @@ final class AdminTaskControllerTest extends ApiTestCase
         $advance = $tasks['recommendation_runs_advance'];
         self::assertNull($advance['driver']);
         self::assertNull($advance['startedAt']);
-        self::assertSame('late', $advance['status']);
+        self::assertSame('on_time', $advance['status']);
         $runs = array_column($advance['backlogs'], null, 'queue')['recommendation_runs'];
         self::assertSame(1, $runs['waiting']);
         self::assertSame('2026-10-28T07:00:00+00:00', $runs['oldestQueuedAt']);

@@ -44,10 +44,41 @@ final class PlannedTaskOverviewTest extends TestCase
         self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::Refresh));
     }
 
-    public function testANeverRunTaskIsLate(): void
+    public function testANeverRunTaskIsNotLateBeforeAnythingWasRecorded(): void
     {
-        self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::Refresh));
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Refresh));
         self::assertNull($this->modelOf(PlannedTask::Refresh)->run);
+    }
+
+    public function testADailyNeverRunTaskIsNotLateWhenRecordingBeganMinutesAgo(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 minutes');
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::PlannerStatistics));
+    }
+
+    public function testADailyNeverRunTaskIsLateWhenRecordingBeganDaysAgo(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-3 days');
+
+        self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::PlannerStatistics));
+    }
+
+    public function testAMinutelyNeverRunTaskIsLateWhenRecordingBeganMinutesAgo(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 minutes');
+
+        self::assertSame(60, $this->modelOf(PlannedTask::Transcripts)->expectedSeconds);
+        self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::Transcripts));
+    }
+
+    public function testRecordingBeganAtTheEarliestStartOfAnyRow(): void
+    {
+        $this->runs[PlannedTask::Refresh->value] = $this->keptUp(PlannedTask::Refresh, '-10 minutes');
+        $this->runs[PlannedTask::Digests->value] = $this->keptUp(PlannedTask::Digests, '-3 days');
+        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-1 minute');
+
+        self::assertSame(PlannedTaskStatus::Late, $this->statusOf(PlannedTask::PlannerStatistics));
     }
 
     public function testAFailedLastAttemptIsFailing(): void

@@ -36,6 +36,7 @@ final readonly class PlannedTaskOverview
         $now = $this->clock->now();
         $depths = $this->queueDepths->all();
         $newestDriver = $this->findNewestDriver($runs);
+        $recordingBegan = $this->findRecordingBegan($runs);
         $models = [];
         foreach (PlannedTask::cases() as $task) {
             $backlogs = $this->pickBacklogs($task, $depths);
@@ -48,7 +49,7 @@ final readonly class PlannedTaskOverview
                 $task,
                 $run,
                 $expected,
-                $this->decideStatus($run, $expected, $backlogs, $now),
+                $this->decideStatus($run, $this->buildLateSince($expected, $now), $backlogs, $recordingBegan),
                 $backlogs,
             );
         }
@@ -80,21 +81,27 @@ final readonly class PlannedTaskOverview
         ));
     }
 
+    private function buildLateSince(int $expected, \DateTimeImmutable $now): \DateTimeImmutable
+    {
+        $limit = max(self::LATE_FACTOR * $expected, $expected + self::LATE_SLACK_SECONDS);
+
+        return $now->modify(\sprintf('-%d seconds', $limit));
+    }
+
     /** @param list<QueueDepthModel> $backlogs */
     private function decideStatus(
         ?PlannedTaskRun $run,
-        int $expected,
+        \DateTimeImmutable $lateSince,
         array $backlogs,
-        \DateTimeImmutable $now,
+        ?\DateTimeImmutable $recordingBegan,
     ): PlannedTaskStatus {
-        $limit = max(self::LATE_FACTOR * $expected, $expected + self::LATE_SLACK_SECONDS);
         if ($run !== null && $this->hasFailedLastAttempt($run)) {
             return PlannedTaskStatus::Failing;
         }
-        if ($run === null || $this->isLate($run, $limit, $now)) {
+        if ($this->isLate($run, $lateSince, $recordingBegan)) {
             return PlannedTaskStatus::Late;
         }
-        if ($this->isPilingUp($backlogs, $limit, $now)) {
+        if ($this->isPilingUp($backlogs, $lateSince)) {
             return PlannedTaskStatus::PilingUp;
         }
 
@@ -109,25 +116,29 @@ final readonly class PlannedTaskOverview
         return $failedAt !== null && ($startedAt === null || $failedAt >= $startedAt);
     }
 
-    private function isLate(PlannedTaskRun $run, int $limit, \DateTimeImmutable $now): bool
-    {
+    private function isLate(
+        ?PlannedTaskRun $run,
+        \DateTimeImmutable $lateSince,
+        ?\DateTimeImmutable $recordingBegan,
+    ): bool {
+        if ($run === null) {
+            return $recordingBegan !== null && $recordingBegan < $lateSince;
+        }
         $keptUpAt = $run->getKeptUpAt();
-        if ($keptUpAt === null || $now->getTimestamp() - $keptUpAt->getTimestamp() > $limit) {
+        if ($keptUpAt === null || $keptUpAt < $lateSince) {
             return true;
         }
         $startedAt = $run->getStartedAt();
 
-        return $startedAt !== null
-            && $run->isUnfinished()
-            && $now->getTimestamp() - $startedAt->getTimestamp() > $limit;
+        return $startedAt !== null && $run->isUnfinished() && $startedAt < $lateSince;
     }
 
     /** @param list<QueueDepthModel> $backlogs */
-    private function isPilingUp(array $backlogs, int $limit, \DateTimeImmutable $now): bool
+    private function isPilingUp(array $backlogs, \DateTimeImmutable $lateSince): bool
     {
         foreach ($backlogs as $depth) {
             $oldest = $depth->queue->isOldestAWait() ? $depth->backlog->oldestQueuedAt : null;
-            if ($oldest !== null && $now->getTimestamp() - $oldest->getTimestamp() > $limit) {
+            if ($oldest !== null && $oldest < $lateSince) {
                 return true;
             }
         }
@@ -185,6 +196,17 @@ final readonly class PlannedTaskOverview
         }
 
         return $newest;
+    }
+
+    /** @param array<string, PlannedTaskRun> $runs */
+    private function findRecordingBegan(array $runs): ?\DateTimeImmutable
+    {
+        $starts = array_filter(array_map(
+            static fn (PlannedTaskRun $run): ?\DateTimeImmutable => $run->getStartedAt(),
+            $runs,
+        ));
+
+        return $starts === [] ? null : min($starts);
     }
 
     private function findLastAttemptAt(PlannedTaskRun $run): ?\DateTimeImmutable
