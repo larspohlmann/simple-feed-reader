@@ -49,6 +49,13 @@ final readonly class PlannedTaskRecorder
         }
     }
 
+    public function recordIdle(PlannedRunModel $run): void
+    {
+        foreach ($this->buildEvents($run, $this->clock->now()) as $event) {
+            $this->runs->saveIdle($event);
+        }
+    }
+
     public function recordFailure(StartedRunModel $started, \Throwable $exception): void
     {
         foreach ($this->buildEvents($started->run, $this->clock->now()) as $event) {

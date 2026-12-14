@@ -58,13 +58,14 @@ check is always active.
 **Scheduler.** A listener on Symfony Scheduler's `PreRunEvent` maps the message to its task
 (`ScheduledPlannedTasks::findTask`) and calls `shouldCancel(true)` for an inactive one; Symfony then rejects the
 message without handling it. It runs before `PlannedTaskRunListener::onPreRun` (higher priority), and that listener
-records nothing for a cancelled event, so a cancelled firing leaves no started-but-unfinished run.
+records nothing for a cancelled event. The cancelling listener records a finished nothing-due run for the task
+(one upsert, never a started run or a miss), so a task that comes back into use is on time, not Late.
 
 **Strato's tick.** `MaintenanceTick` skips a sweep none of whose `plannedTasks()` is active: it does not run it and
-records no run for it, like the Scheduler path.
+records a finished nothing-due run for its tasks, like the Scheduler path.
 
 **Page.** `PlannedTaskOverview` drops inactive tasks, whatever their backlog. A task that later comes back into use
-shows again with its old run row.
+shows again with the idle run its last firing recorded.
 
 **Settled details** (each marked as Claude's call, from the builder check):
 
@@ -85,8 +86,8 @@ shows again with its old run row.
   text-capable connection in one query; it shares the DQL helper, not the Trending check class, so no feature
   module depends on another.
 - *Tick, skipped sweep (call).* An inactive sweep reports its `idleReport()`, so the tick's JSON keeps its shape
-  (iOS client, e2e), and records no run — also on the refresh-aborted path, which today records a miss for every
-  sweep: an inactive sweep's tasks get no miss.
+  (iOS client, e2e), and records a finished nothing-due run for its tasks, never a started run or a miss. On the
+  refresh-aborted path, which records a miss for every active sweep, an inactive sweep's tasks get nothing.
 - *Tick, partly active sweep (call).* A sweep that keeps up several tasks runs when any of them is active and
   records runs only for its active tasks.
 

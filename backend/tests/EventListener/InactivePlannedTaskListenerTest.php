@@ -6,8 +6,13 @@ namespace App\Tests\EventListener;
 
 use App\Entity\User;
 use App\Enum\PlannedTask;
+use App\Enum\PlannedTaskDriver;
 use App\Enum\UserStatus;
+use App\Repository\PlannedTaskRunRepository;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Operations\PlannedTask\Model\PlannedTaskEventModel;
+use App\Service\Operations\PlannedTask\Model\PlannedTaskStatus;
+use App\Service\Operations\PlannedTask\PlannedTaskOverview;
 use App\Service\Operations\Worker\RebuildDueTrendingStories;
 use App\Service\Operations\Worker\RefreshDueFeeds;
 use App\Service\Operations\Worker\WorkerSchedule;
@@ -47,11 +52,19 @@ final class InactivePlannedTaskListenerTest extends DbTestCase
         self::assertFalse($event->shouldCancel());
     }
 
-    public function testACancelledFiringRecordsNoRun(): void
+    public function testACancelledFiringRecordsAFinishedNothingDueRun(): void
     {
         $this->dispatchPreRun(new ServiceCallMessage(RebuildDueTrendingStories::class), 'firing-4');
 
-        self::assertEquals(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM planned_task_run'));
+        $run = $this->connection()->fetchAllAssociative('SELECT * FROM planned_task_run');
+        self::assertCount(1, $run);
+        self::assertSame(PlannedTask::Trending->value, $run[0]['task']);
+        self::assertSame(PlannedTaskDriver::Scheduler->value, $run[0]['driver']);
+        self::assertNotNull($run[0]['kept_up_at']);
+        self::assertSame($run[0]['kept_up_at'], $run[0]['started_at']);
+        self::assertSame($run[0]['kept_up_at'], $run[0]['finished_at']);
+        self::assertNull($run[0]['missed_at']);
+        self::assertEquals(0, $run[0]['misses_since_kept_up']);
     }
 
     public function testACancelledFiringLeavesTheNextTasksRunRecorded(): void
@@ -63,11 +76,28 @@ final class InactivePlannedTaskListenerTest extends DbTestCase
         $this->dispatcher()->dispatch(new PreRunEvent($this->schedule(), $context, $message));
         $this->dispatcher()->dispatch(new PostRunEvent($this->schedule(), $context, $message, RunVerdict::Worked));
 
-        self::assertEquals(1, $this->connection()->fetchOne('SELECT COUNT(*) FROM planned_task_run'));
+        self::assertEquals(2, $this->connection()->fetchOne('SELECT COUNT(*) FROM planned_task_run'));
         self::assertNotNull($this->connection()->fetchOne(
             'SELECT kept_up_at FROM planned_task_run WHERE task = ?',
             [PlannedTask::Refresh->value],
         ));
+    }
+
+    public function testATaskComingBackIntoUseAfterACancelledFiringIsOnTime(): void
+    {
+        $this->runs()->saveKeptUp(
+            new PlannedTaskEventModel(
+                PlannedTask::Trending,
+                PlannedTaskDriver::Scheduler,
+                new \DateTimeImmutable('-3 hours', new \DateTimeZone('UTC')),
+            ),
+            1000,
+        );
+        $this->dispatchPreRun(new ServiceCallMessage(RebuildDueTrendingStories::class), 'firing-7');
+
+        $this->persistRecentlyLoggedInReader();
+
+        self::assertSame(PlannedTaskStatus::OnTime, $this->listedStatusOf(PlannedTask::Trending));
     }
 
     private function persistRecentlyLoggedInReader(): void
@@ -111,6 +141,27 @@ final class InactivePlannedTaskListenerTest extends DbTestCase
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
 
         return $dispatcher;
+    }
+
+    private function listedStatusOf(PlannedTask $task): PlannedTaskStatus
+    {
+        $overview = self::getContainer()->get(PlannedTaskOverview::class);
+        self::assertInstanceOf(PlannedTaskOverview::class, $overview);
+        foreach ($overview->list() as $model) {
+            if ($model->task === $task) {
+                return $model->status;
+            }
+        }
+
+        self::fail($task->value . ' is not listed');
+    }
+
+    private function runs(): PlannedTaskRunRepository
+    {
+        $runs = self::getContainer()->get(PlannedTaskRunRepository::class);
+        self::assertInstanceOf(PlannedTaskRunRepository::class, $runs);
+
+        return $runs;
     }
 
     private function connection(): Connection

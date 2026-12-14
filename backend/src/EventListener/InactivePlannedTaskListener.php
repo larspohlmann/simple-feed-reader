@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\EventListener;
 
+use App\Enum\PlannedTaskDriver;
+use App\Service\Operations\PlannedTask\Model\PlannedRunModel;
 use App\Service\Operations\PlannedTask\PlannedTaskActivity;
+use App\Service\Operations\PlannedTask\PlannedTaskRecorder;
 use App\Service\Operations\PlannedTask\ScheduledPlannedTasks;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Scheduler\Event\PreRunEvent;
@@ -15,6 +18,7 @@ final readonly class InactivePlannedTaskListener
     public function __construct(
         private PlannedTaskActivity $activity,
         private ScheduledPlannedTasks $scheduledTasks,
+        private PlannedTaskRecorder $recorder,
     ) {
     }
 
@@ -30,8 +34,11 @@ final readonly class InactivePlannedTaskListener
             return;
         }
 
-        if (!$this->activity->isActive($task)) {
-            $event->shouldCancel(true);
+        if ($this->activity->isActive($task)) {
+            return;
         }
+
+        $event->shouldCancel(true);
+        $this->recorder->recordIdle(new PlannedRunModel(PlannedTaskDriver::Scheduler, [$task]));
     }
 }

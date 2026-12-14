@@ -55,6 +55,24 @@ final class PlannedTaskRunRepositoryTest extends DbTestCase
         self::assertSame(1500, $loaded->getKeptUpMillis());
     }
 
+    public function testAnIdleUpsertIsAFinishedKeptUpRunThatResetsTheMisses(): void
+    {
+        $at = new \DateTimeImmutable('2026-12-14 10:00:00');
+        $this->repository()->saveKeptUp($this->event($at), 1500);
+        $this->repository()->saveMiss($this->event($at->modify('+5 seconds')), PlannedTaskMissReason::NoTimeLeft);
+
+        $this->repository()->saveIdle($this->event($at->modify('+10 seconds')));
+
+        $this->entityManager->clear();
+        $loaded = $this->repository()->findAllByTask()['link_cards'];
+        self::assertEquals($at->modify('+10 seconds'), $loaded->getStartedAt());
+        self::assertEquals($at->modify('+10 seconds'), $loaded->getKeptUpAt());
+        self::assertEquals($at->modify('+10 seconds'), $loaded->getFinishedAt());
+        self::assertFalse($loaded->isUnfinished());
+        self::assertSame(0, $loaded->getKeptUpMillis());
+        self::assertSame(0, $loaded->getMissesSinceKeptUp());
+    }
+
     public function testAFailureWithoutAMessageClearsTheEarlierMessage(): void
     {
         $at = new \DateTimeImmutable('2026-12-14 10:00:00');

@@ -53,11 +53,13 @@ final class PlannedTaskOverviewTest extends TestCase
         self::assertContains(PlannedTask::Trending, $this->listedTasks());
     }
 
-    public function testATaskComingBackIntoUseShowsItsOldRun(): void
+    public function testATaskComingBackIntoUseAfterIdleFiringsIsOnTimeDespiteAnOlderFailure(): void
     {
-        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-3 hours');
+        $run = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $this->stamp($run, 'failedAt', '-3 hours');
+        $this->runs[PlannedTask::Trending->value] = $run;
 
-        self::assertEquals($this->at('-3 hours'), $this->modelOf(PlannedTask::Trending)->run?->getStartedAt());
+        self::assertSame(PlannedTaskStatus::OnTime, $this->statusOf(PlannedTask::Trending));
     }
 
     public function testARecentKeptUpRunIsOnTime(): void

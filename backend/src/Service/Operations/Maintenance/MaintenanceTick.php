@@ -78,14 +78,15 @@ final readonly class MaintenanceTick
     {
         $reports = [];
         foreach ($this->sweeps as $name => $sweep) {
+            $this->managerReopener->ensureManagerOpen();
             $activeTasks = $this->findActiveTasks($sweep);
             if ([] === $activeTasks) {
+                $this->plannedTaskRecorder->recordIdle($this->tickRun(...$sweep->plannedTasks()));
                 $reports[$name] = $sweep->idleReport();
 
                 continue;
             }
 
-            $this->managerReopener->ensureManagerOpen();
             $reports[$name] = $this->plannedTaskRecorder->recordAround(
                 $this->tickRun(...$activeTasks),
                 static fn (): VerdictReportInterface => $sweep->run($deadline),

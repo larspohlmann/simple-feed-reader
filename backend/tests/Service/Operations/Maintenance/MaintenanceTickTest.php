@@ -255,7 +255,7 @@ final class MaintenanceTickTest extends DbTestCase
         self::assertNotNull($this->recordOf(PlannedTask::Refresh)->getFailedAt());
     }
 
-    public function testAnInactiveSweepDoesNotRunAndRecordsNothing(): void
+    public function testAnInactiveSweepDoesNotRunAndRecordsAFinishedIdleRun(): void
     {
         $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
         $trending = new RecordingMaintenanceSweep(PlannedTask::Trending);
@@ -274,7 +274,12 @@ final class MaintenanceTickTest extends DbTestCase
         self::assertCount(1, $digests->deadlines);
         self::assertEquals(RecordingMaintenanceSweep::idle(), $report->sweeps->reports['trending']);
         self::assertEquals(RecordingMaintenanceSweep::ran(), $report->sweeps->reports['digests']);
-        self::assertNull($this->findRecordOf(PlannedTask::Trending));
+        $trendingRecord = $this->recordOf(PlannedTask::Trending);
+        self::assertSame(PlannedTaskDriver::Tick, $trendingRecord->getDriver());
+        self::assertNotNull($trendingRecord->getKeptUpAt());
+        self::assertEquals($trendingRecord->getKeptUpAt(), $trendingRecord->getStartedAt());
+        self::assertFalse($trendingRecord->isUnfinished());
+        self::assertNull($trendingRecord->getMissedAt());
         self::assertNotNull($this->findRecordOf(PlannedTask::Digests));
     }
 
