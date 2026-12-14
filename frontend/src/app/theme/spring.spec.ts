@@ -55,6 +55,31 @@ describe('spring easing', () => {
     });
   });
 
+  it('measures how far the sheet overflows its column', () => {
+    const rules = rulesBySelector(
+      compileScssSource(
+        `@use 'list-chrome'; .probe { width: list-chrome.sheet-overflow(var(--m), 100cqw); }`,
+        [THEME],
+      ),
+    );
+
+    expect(rules['.probe']).toEqual({ width: 'calc(var(--m) + 4 * var(--space-5) - 100cqw)' });
+  });
+
+  it('shows the sheet strip only while the sheet overflows, over a page strip', () => {
+    const rules = rulesBySelector(
+      compileScssSource(
+        `@use 'spring'; .panel { @include spring.sheet-edge-strip(var(--sheet), var(--surface-0), var(--overflow)); }`,
+        [THEME],
+      ),
+    );
+
+    expect(rules['.panel']).toEqual({
+      'box-shadow':
+        '7vw 0 0 clamp(-100vw, var(--overflow) * 1000, 0px) var(--sheet), 7vw 0 0 0 var(--surface-0)',
+    });
+  });
+
   it('paints a strip beyond the bottom edge without layout', () => {
     expect(stripOf('bottom', 'var(--surface-2)')).toEqual({
       'box-shadow': '0 7vh 0 0 var(--surface-2)',
@@ -90,14 +115,23 @@ describe('spring easing', () => {
       );
     });
 
+    const ARTICLE = 'reader/article/article-layer/article-layer.component.scss';
+    const STORY = 'reader/shell/story-layer/story-layer.component.scss';
+    const SHEET_FILLS =
+      'clamp(-100vw, calc(var(--sheet-measure, var(--magazine-measure)) + 4 * var(--space-5) - 100cqw) * 1000, 0px)';
+    const STORY_SHEET_FILLS =
+      'clamp(-100vw, calc(var(--magazine-measure) + 4 * var(--space-5) - var(--list-column-width, 100vw)) * 1000, 0px)';
+
     it.each([
-      [SHELL, '.article-overlay:not(.story-overlay)', '7vw 0 0 0 var(--surface-0)'],
-      [SHELL, '.article-overlay:not(.story-overlay)', '7vw 0 0 0 var(--surface-2)'],
-      [SHELL, `${DARK} .article-overlay:not(.story-overlay)`, '7vw 0 0 0 var(--surface-read)'],
-      [SHELL, '.link-overlay', '7vw 0 0 0 var(--surface-0)'],
-      [SHELL, '.link-overlay', '7vw 0 0 0 var(--surface-2)'],
-      [SHELL, `${DARK} .link-overlay`, '7vw 0 0 0 var(--surface-read)'],
-      [SHELL, '.main.split > .story-overlay > app-story-layer', '7vw 0 0 0 var(--surface-0)'],
+      [ARTICLE, ':host', `7vw 0 0 ${SHEET_FILLS} var(--sheet), 7vw 0 0 0 var(--surface-0)`],
+      [ARTICLE, ':host([data-reading-width=full])', '7vw 0 0 0 var(--sheet)'],
+      [ARTICLE, ':host([data-reading-width=full])', '7vw 0 0 0 var(--surface-0)'],
+      [STORY, ':host', '7vw 0 0 0 var(--surface-0)'],
+      [
+        STORY,
+        ':host(.airy)',
+        `7vw 0 0 ${STORY_SHEET_FILLS} var(--story-sheet), 7vw 0 0 0 var(--surface-0)`,
+      ],
       [SHEET, ':host', '0 7vh 0 0 var(--surface-2)'],
       [PLAYER, ':host', '0 7vh 0 0 var(--surface-0)'],
     ])('%s %s fills its overshoot gap with %s', (file, selector, shadow) => {
@@ -106,9 +140,25 @@ describe('spring easing', () => {
       );
     });
 
-    it('keeps the strip off the story column, which carries .article-overlay too', () => {
+    it.each([
+      [ARTICLE, ':host', { '--sheet': 'var(--surface-2)' }],
+      [ARTICLE, DARK, { '--sheet': 'var(--surface-read)' }],
+      [STORY, ':host', { '--story-sheet': 'var(--surface-2)' }],
+      [STORY, DARK, { '--story-sheet': 'var(--surface-read)' }],
+      [
+        'reader/article/article-page/article-page.component.scss',
+        ':host',
+        { container: 'article-page/inline-size' },
+      ],
+    ])('%s %s declares %o', (file, selector, declaration) => {
+      expect(declarationsFor(file, selector)).toContainEqual(expect.objectContaining(declaration));
+    });
+
+    it('leaves the overlays to the layers they hold, so the shell paints no strip', () => {
       const shadows = cssRules(compileScssFile(join(THEME, '..', SHELL), [THEME]))
-        .filter((rule) => rule.selector.split(', ').includes('.article-overlay'))
+        .filter((rule) =>
+          rule.selector.split(', ').some((part) => /overlay|app-story-layer/.test(part)),
+        )
         .map(({ declarations }) => declarations['box-shadow']);
 
       expect(shadows.filter(Boolean)).toEqual([]);

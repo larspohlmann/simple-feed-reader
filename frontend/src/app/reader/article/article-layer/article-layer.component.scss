@@ -2,16 +2,40 @@
 @use '../../../theme/corner-circle-button' as circle;
 @use '../../../theme/list-chrome';
 @use '../../../theme/icon-lead';
+@use '../../../theme/spring';
 
 /* `clip`, not `hidden`: the return swipe's overflow is cut without the host
    becoming a scroller the chrome would sit in (#1332). Isolated so the back-to-top
    button's z-index stays under a layer stacked over this one (#1664). */
 :host {
+  --sheet: var(--surface-2);
+
+  @include spring.sheet-edge-strip(
+    var(--sheet),
+    var(--surface-0),
+    list-chrome.sheet-overflow(var(--sheet-measure, var(--magazine-measure)), 100cqw)
+  );
+
   display: block;
   position: relative;
   height: 100%;
   overflow: clip;
   isolation: isolate;
+}
+
+:host-context([data-theme='dark']) {
+  --sheet: var(--surface-read);
+}
+
+/* Full width's measure is a percentage, which a shadow cannot resolve: it fills the column up to bp-md. */
+:host([data-reading-width='full']) {
+  @include spring.edge-strip(right, var(--sheet));
+}
+
+@container article-page (width > #{bp.$bp-md}) {
+  :host([data-reading-width='full']) {
+    @include spring.edge-strip(right, var(--surface-0));
+  }
 }
 
 /* The article layer the return swipe moves.
@@ -42,18 +66,12 @@
 /* Opaque and full-height so this overlay hides the still-mounted list until a
    swipe slides it aside. Reserves the chrome floating above it (#87). */
 .reader {
-  --sheet: var(--surface-2);
-
   @include list-chrome.sheet-column(var(--sheet), var(--sheet-measure, var(--magazine-measure)));
 
   position: relative;
   min-height: 100%;
   padding-top: var(--reader-top);
   background-color: var(--surface-0);
-}
-
-:host-context([data-theme='dark']) .reader {
-  --sheet: var(--surface-read);
 }
 
 /* Full width keeps a gutter of page beside the sheet, as the other widths do, once

@@ -1,6 +1,5 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/corner-circle-button' as circle;
-@use '../../theme/spring';
 @use '../../theme/page-chrome';
 
 $layer-slide: 0.22s;
@@ -207,8 +206,6 @@ app-reader-header.hidden {
 }
 
 .main.split > .story-overlay > app-story-layer {
-  @include spring.edge-strip(right, var(--surface-0));
-
   animation: article-enter var(--spring-duration) var(--spring);
 }
 
@@ -285,23 +282,6 @@ app-reader-header.hidden {
   inset: 0;
   z-index: 1;
   animation: article-enter var(--spring-duration) var(--spring);
-}
-
-/* The article's edge colour: the page beside the sheet, or the sheet where it fills a phone's width. */
-.article-overlay:not(.story-overlay),
-.link-overlay {
-  @include spring.edge-strip(right, var(--surface-0));
-
-  @media (width < bp.$bp-sm) {
-    @include spring.edge-strip(right, var(--surface-2));
-  }
-}
-
-@media (width < bp.$bp-sm) {
-  :host-context([data-theme='dark']) .article-overlay:not(.story-overlay),
-  :host-context([data-theme='dark']) .link-overlay {
-    @include spring.edge-strip(right, var(--surface-read));
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

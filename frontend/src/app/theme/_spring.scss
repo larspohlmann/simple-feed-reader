@@ -10,3 +10,11 @@
     @error 'edge-strip: $side is right or bottom, got #{$side}';
   }
 }
+
+// A strip in the sheet's colour while $overflow is positive (the sheet fills the column), else the page's:
+// a negative spread shrinks the top shadow away and uncovers the page strip beneath it.
+@mixin sheet-edge-strip($sheet, $page, $overflow) {
+  box-shadow:
+    7vw 0 0 clamp(-100vw, #{$overflow} * 1000, 0px) $sheet,
+    7vw 0 0 0 $page;
+}
