@@ -494,9 +494,9 @@ describe('LinkReaderComponent', () => {
       reply(fixture, linkedPage);
 
       const section = elementOf(fixture).querySelector('article app-related-articles')!;
-      expect(
-        MockResizeObserver.instances.some((observer) => observer.targets.has(section)),
-      ).toBe(true);
+      expect(MockResizeObserver.instances.some((observer) => observer.targets.has(section))).toBe(
+        true,
+      );
     });
   });
 });

@@ -1,10 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { A_READER_TOKEN, aLinkCard } from '../../../testing/entry-testing';
-import {
-  LinkReaderNavigation,
-  RoutedLinkReaderNavigation,
-} from './link-reader-navigation.service';
+import { LinkReaderNavigation, RoutedLinkReaderNavigation } from './link-reader-navigation.service';
 
 describe('RoutedLinkReaderNavigation', () => {
   const navigate = jest.fn().mockResolvedValue(true);

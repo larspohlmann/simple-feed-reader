@@ -13,10 +13,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { EntryActionHandler } from '../entry/entry-actions/entry-action-handler';
-import {
-  LinkReaderNavigation,
-  RoutedLinkReaderNavigation,
-} from './link-reader-navigation.service';
+import { LinkReaderNavigation, provideLinkNavigation } from './link-reader-navigation.service';
 import { ReaderRouteState } from './reader-route-state.service';
 import { ListHeading } from './list-heading.service';
 import { EntryStateActions } from './entry-state-actions.service';
@@ -125,7 +122,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     { provide: PreviewProgress, useExisting: PendingEntriesPoll },
     ReaderRouteState,
     ...provideRouteList(),
-    { provide: LinkReaderNavigation, useClass: RoutedLinkReaderNavigation },
+    provideLinkNavigation(),
     ListHeading,
     EntryStateActions,
     ...provideTrendingStoryActions(),

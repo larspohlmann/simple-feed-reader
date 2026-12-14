@@ -42,3 +42,8 @@ export class RoutedLinkReaderNavigation extends LinkReaderNavigation {
     });
   }
 }
+
+export const provideLinkNavigation = () => ({
+  provide: LinkReaderNavigation,
+  useClass: RoutedLinkReaderNavigation,
+});
