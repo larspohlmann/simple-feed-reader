@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace App\Controller\Admin;
 
-use App\Http\Admin\QueueDepthsJson;
-use App\Service\Operations\Queue\QueueDepthList\QueueDepths;
+use App\Http\Admin\PlannedTasksJson;
+use App\Service\Operations\PlannedTask\PlannedTaskOverview;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
-#[Route('/api/admin/queues')]
-final readonly class AdminQueueController
+#[Route('/api/admin/tasks')]
+final readonly class AdminTaskController
 {
-    public function __construct(private QueueDepths $depths)
+    public function __construct(private PlannedTaskOverview $overview)
     {
     }
 
-    #[Route('', name: 'api_admin_queues', methods: ['GET'])]
+    #[Route('', name: 'api_admin_tasks', methods: ['GET'])]
     public function list(): JsonResponse
     {
-        return new JsonResponse(QueueDepthsJson::from($this->depths->all()));
+        return new JsonResponse(PlannedTasksJson::from($this->overview->list()));
     }
 }

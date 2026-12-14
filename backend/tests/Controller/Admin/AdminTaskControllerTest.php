@@ -6,13 +6,20 @@ namespace App\Tests\Controller\Admin;
 
 use App\Entity\RecommendationRun;
 use App\Entity\User;
+use App\Enum\PlannedTask;
+use App\Enum\PlannedTaskDriver;
+use App\Http\Admin\PlannedTasksJson;
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Operations\PlannedTask\Model\PlannedRunModel;
+use App\Service\Operations\PlannedTask\PlannedTaskRecorder;
 use App\Tests\Support\ApiTestCase;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
-final class AdminQueueControllerTest extends ApiTestCase
+/** @phpstan-import-type TaskJson from PlannedTasksJson */
+final class AdminTaskControllerTest extends ApiTestCase
 {
-    private const string QUEUES = '/api/admin/queues';
+    private const string TASKS = '/api/admin/tasks';
 
     private KernelBrowser $client;
 
@@ -25,43 +32,60 @@ final class AdminQueueControllerTest extends ApiTestCase
 
     public function testWithoutATokenIsRejected(): void
     {
-        $this->client->request('GET', self::QUEUES);
+        $this->client->request('GET', self::TASKS);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
     }
 
-    public function testAnAdminSeesEveryQueueInOrder(): void
+    public function testAReaderIsForbidden(): void
     {
-        $this->getAs($this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN']));
+        $this->getAs($this->factory()->create('reader@example.com'));
 
-        self::assertResponseIsSuccessful();
-        self::assertSame(
-            [
-                'failed_messages',
-                'recommendation_runs',
-                'profile_runs',
-                'image_verification',
-                'share_enrichment_appview',
-                'share_enrichment_link_cards',
-                'share_enrichment_self_thread',
-                'transcripts',
-                'due_feeds',
-                'trending_builds',
-                'story_titles',
-            ],
-            array_column($this->queues(), 'queue'),
-        );
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
     }
 
-    public function testAQueueReportsItsCountAndOldestTime(): void
+    public function testTheOldQueuesRouteIsGone(): void
+    {
+        $this->client->request(
+            'GET',
+            '/api/admin/queues',
+            server: $this->bearerFor($this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN'])),
+        );
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    public function testAnAdminGetsEveryVisibleTaskWithItsStatusAndBacklogs(): void
     {
         $admin = $this->factory()->create('boss@example.com', roles: ['ROLE_ADMIN']);
         $this->entityManager()->persist(new RecommendationRun($admin, new \DateTimeImmutable('2026-10-28 07:00:00')));
         $this->entityManager()->flush();
+        $recorder = self::getContainer()->get(PlannedTaskRecorder::class);
+        self::assertInstanceOf(PlannedTaskRecorder::class, $recorder);
+        $started = $recorder->recordStarted(new PlannedRunModel(PlannedTaskDriver::Scheduler, [PlannedTask::Refresh]));
+        $recorder->recordFinished($started, RunVerdict::Worked);
 
         $this->getAs($admin);
 
-        $runs = array_column($this->queues(), null, 'queue')['recommendation_runs'];
+        self::assertResponseIsSuccessful();
+        $tasks = array_column($this->tasks(), null, 'task');
+        $refresh = $tasks['refresh'];
+        self::assertSame('scheduler', $refresh['driver']);
+        self::assertSame('on_time', $refresh['status']);
+        self::assertSame(0, $refresh['missesSinceKeptUp']);
+        self::assertNotNull($refresh['startedAt']);
+        self::assertNotNull($refresh['finishedAt']);
+        self::assertNotNull($refresh['keptUpAt']);
+        self::assertNull($refresh['missedAt']);
+        self::assertNull($refresh['missReason']);
+        self::assertNull($refresh['failedAt']);
+        self::assertNull($refresh['failureMessage']);
+        self::assertSame(['due_feeds'], array_column($refresh['backlogs'], 'queue'));
+        $advance = $tasks['recommendation_runs_advance'];
+        self::assertNull($advance['driver']);
+        self::assertNull($advance['startedAt']);
+        self::assertSame('late', $advance['status']);
+        $runs = array_column($advance['backlogs'], null, 'queue')['recommendation_runs'];
         self::assertSame(1, $runs['waiting']);
         self::assertSame('2026-10-28T07:00:00+00:00', $runs['oldestQueuedAt']);
     }
@@ -70,17 +94,17 @@ final class AdminQueueControllerTest extends ApiTestCase
     {
         $this->client->request(
             'GET',
-            self::QUEUES,
+            self::TASKS,
             server: $this->bearerFor($user),
         );
     }
 
-    /** @return list<array{queue: string, waiting: int, oldestQueuedAt: ?string}> */
-    private function queues(): array
+    /** @return list<TaskJson> */
+    private function tasks(): array
     {
-        /** @var list<array{queue: string, waiting: int, oldestQueuedAt: ?string}> $queues */
-        $queues = $this->payload($this->client)['queues'];
+        /** @var list<TaskJson> $tasks */
+        $tasks = $this->payload($this->client)['tasks'];
 
-        return $queues;
+        return $tasks;
     }
 }
