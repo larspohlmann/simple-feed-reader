@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -13,6 +14,7 @@ import {
 import { ScrollHosts } from '../../../shared/scroll-host/scroll-hosts.service';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
+import { bounceOnArrivalAtTop } from '../../../shared/scroll-host/top-landing';
 import { ProgressRailComponent } from '../../../shared/progress-rail/progress-rail.component';
 import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progress-rail';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -63,6 +65,8 @@ export class ArticleLayerComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly reduceMotion = prefersReducedMotion();
   private readonly scrollerRef = viewChild<ElementRef<HTMLElement>>('scroller');
+  private readonly readerRef = viewChild<ElementRef<HTMLElement>>('reader');
+  private stopLanding: () => void = () => undefined;
   private readonly scrollHosts = inject(ScrollHosts);
   private readonly pageLayer = inject(PageLayer, { optional: true });
   /** The overlay's article owns the page (#2038); the split pane scrolls its own box. */
@@ -88,6 +92,7 @@ export class ArticleLayerComponent {
   private lastToolbarScrollTop = 0;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopLanding());
     this.gestures.connect({
       fullscreen: this.fullscreen,
       scroller: this.scroller,
@@ -112,7 +117,13 @@ export class ArticleLayerComponent {
   }
 
   scrollToTop(heading: HTMLElement | undefined): void {
-    this.scroller()?.scrollTo({ top: 0, behavior: this.reduceMotion ? 'auto' : 'smooth' });
+    const scroller = this.scroller();
+    scroller?.scrollTo({ top: 0, behavior: this.reduceMotion ? 'auto' : 'smooth' });
+    this.stopLanding();
+    const reader = this.readerRef()?.nativeElement;
+    if (scroller && reader && !this.reduceMotion) {
+      this.stopLanding = bounceOnArrivalAtTop(scroller, reader);
+    }
     // The unmounting button would drop focus to <body>; without preventScroll focus() cancels the scroll.
     heading?.focus({ preventScroll: true });
   }

@@ -28,6 +28,7 @@
   </div>
   <div #scroller class="scroller" [class.scrollbar-hidden]="progressRail().replacesScrollbar()">
     <div
+      #reader
       class="reader"
       [class.with-tail]="withTail()"
       [style.transform]="gestures.pullTransform()"

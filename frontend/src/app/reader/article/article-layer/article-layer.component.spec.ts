@@ -282,6 +282,22 @@ describe('ArticleLayerComponent', () => {
     expect(document.activeElement).toBe(heading);
     heading.remove();
   });
+  it('dips the article on the spring once the jump lands at the top (#2932)', () => {
+    scrollTo(1200);
+    const reader = element.querySelector('.reader') as HTMLElement;
+    const animate = jest.fn();
+    reader.animate = animate;
+    const scroller = scrollerOf(fixture);
+    scroller.scrollTo = jest.fn() as unknown as typeof scroller.scrollTo;
+    const layer = fixture.debugElement.query(By.directive(ArticleLayerComponent))
+      .componentInstance as ArticleLayerComponent;
+
+    layer.scrollToTop(undefined);
+    expect(animate).not.toHaveBeenCalled();
+    scrollTo(0);
+
+    expect(animate).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ArticleLayerComponent on the page (#2038)', () => {

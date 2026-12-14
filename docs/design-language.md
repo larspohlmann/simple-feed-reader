@@ -577,6 +577,11 @@ Use them together: `transform var(--spring-duration) var(--spring)`.
 - **Springs:** entrances and settles: panels sliding in (article, story, linked
   article, action sheet, big player), the corner buttons appearing, the toggle
   knob, the disclosure chevron, the stepper fill, a dropped drag row.
+- **A jump to the top lands on the spring (#2932).** The scroll stays the browser's
+  native smooth scroll, whose curve CSS cannot set. When it arrives,
+  `bounceOnArrivalAtTop()` (`shared/scroll-host/top-landing.ts`) dips the content by
+  `--space-5` on `--spring-impulse`: the same spring struck from rest, which ends where
+  it began.
 - **Does not spring:** exits (a leaving panel or row must not bounce, and the
   list's close animations are timed against each other), motion that follows
   the scroll (`--bar-slide`), progress bars, colour and background fades, and
