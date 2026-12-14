@@ -203,13 +203,28 @@ jobs:
             # a connection that has silently died should not hold the job open.
             printf '  ServerAliveInterval 15\n'
             printf '  ServerAliveCountMax 8\n'
+            # One login for the whole job: Strato's front end can refuse a share
+            # of new logins (#2924), so every later ssh and rsync rides the
+            # connection the next step opens instead of logging in again.
+            printf '  ControlMaster auto\n'
+            printf '  ControlPath ~/.ssh/cm-%%C\n'
+            printf '  ControlPersist yes\n'
           } > ~/.ssh/config
           chmod 600 ~/.ssh/config
 
-      # Fails before the build rather than after it if the key, the host key, or
-      # the account is wrong.
-      - name: Check the SSH connection
-        run: ssh strato true
+      # Opens the shared connection, and fails before the build rather than after
+      # it if the key, the host key, or the account is wrong. Only this login is
+      # retried: it has run nothing yet, so a retry can never repeat a command.
+      - name: Open the SSH connection
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3 4 5 6 7 8; do
+            ssh strato true && exit 0
+            echo "::warning::SSH login ${attempt}/8 failed; retrying in $((attempt * 5)) s"
+            sleep $((attempt * 5))
+          done
+          echo "!!! Eight SSH logins failed: a wrong key, host key or account fails every time." >&2
+          exit 1
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
