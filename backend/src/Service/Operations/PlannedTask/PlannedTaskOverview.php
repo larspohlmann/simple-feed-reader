@@ -116,10 +116,10 @@ final readonly class PlannedTaskOverview
             return true;
         }
         $startedAt = $run->getStartedAt();
-        $finishedAt = $run->getFinishedAt();
-        $isUnfinished = $startedAt !== null && ($finishedAt === null || $startedAt > $finishedAt);
 
-        return $isUnfinished && $now->getTimestamp() - $startedAt->getTimestamp() > $limit;
+        return $startedAt !== null
+            && $run->isUnfinished()
+            && $now->getTimestamp() - $startedAt->getTimestamp() > $limit;
     }
 
     /** @param list<QueueDepthModel> $backlogs */

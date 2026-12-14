@@ -46,7 +46,7 @@
                 } @else {
                   {{ formatAgo(task.keptUpAt) }}
                 }
-                @if (isUnfinished(task)) {
+                @if (task.unfinished) {
                   <span class="unfinished">{{ 'settings.tasks.notFinished' | transloco }}</span>
                 }
               </td>

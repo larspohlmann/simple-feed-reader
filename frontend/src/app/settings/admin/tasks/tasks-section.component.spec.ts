@@ -43,6 +43,7 @@ describe('TasksSectionComponent', () => {
       driver: 'scheduler',
       startedAt: '2026-12-14T09:58:00+00:00',
       finishedAt: '2026-12-14T09:59:00+00:00',
+      unfinished: false,
       keptUpAt: '2026-12-14T09:59:00+00:00',
       keptUpMillis: 1200,
       missedAt: null,
@@ -193,15 +194,11 @@ describe('TasksSectionComponent', () => {
     expect(text(rows(fixture)[0].querySelector('.status .failure'))).toBe('Reported a failure');
   });
 
-  it('shows not finished for a run started after its last finish', () => {
-    const fixture = show([
-      task({ startedAt: '2026-12-14T09:59:50+00:00', finishedAt: '2026-12-14T09:59:00+00:00' }),
-      task({ task: 'digests', startedAt: '2026-12-14T09:59:50+00:00', finishedAt: null }),
-      task({ task: 'trending' }),
-    ]);
+  it('shows not finished for a run the backend calls unfinished', () => {
+    const fixture = show([task({ unfinished: true }), task({ task: 'trending' })]);
 
     const notes = rows(fixture).map((row) => text(row.querySelector('.unfinished')));
-    expect(notes).toEqual(['Not finished', 'Not finished', '']);
+    expect(notes).toEqual(['Not finished', '']);
   });
 
   it('says never for a task that has not kept up yet', () => {

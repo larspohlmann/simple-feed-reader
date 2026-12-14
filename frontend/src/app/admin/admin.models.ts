@@ -165,6 +165,7 @@ export interface PlannedTaskDto {
   driver: 'scheduler' | 'tick' | null;
   startedAt: string | null;
   finishedAt: string | null;
+  unfinished: boolean;
   keptUpAt: string | null;
   keptUpMillis: number | null;
   missedAt: string | null;

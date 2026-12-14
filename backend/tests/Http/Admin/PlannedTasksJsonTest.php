@@ -34,6 +34,7 @@ final class PlannedTasksJsonTest extends DbTestCase
         self::assertSame('scheduler', $task['driver']);
         self::assertSame('2026-12-14T10:05:00+00:00', $task['startedAt']);
         self::assertSame('2026-12-14T10:05:03+00:00', $task['finishedAt']);
+        self::assertFalse($task['unfinished']);
         self::assertSame('2026-12-14T10:00:02+00:00', $task['keptUpAt']);
         self::assertSame(2000, $task['keptUpMillis']);
         self::assertSame('2026-12-14T10:05:03+00:00', $task['missedAt']);
@@ -62,6 +63,15 @@ final class PlannedTasksJsonTest extends DbTestCase
         self::assertNull($task['missReason']);
     }
 
+    public function testARunStartedAfterItsLastFinishIsUnfinished(): void
+    {
+        $runs = $this->repository();
+        $runs->saveKeptUp($this->event(PlannedTask::Refresh, '2026-12-14 10:00:02'), 2000);
+        $runs->saveStarted($this->event(PlannedTask::Refresh, '2026-12-14 10:05:00'));
+
+        self::assertTrue($this->taskJson(PlannedTask::Refresh, PlannedTaskStatus::OnTime)['unfinished']);
+    }
+
     public function testATaskThatNeverRanHasNoRunFieldsAndNoMisses(): void
     {
         $json = PlannedTasksJson::from([
@@ -74,6 +84,7 @@ final class PlannedTasksJsonTest extends DbTestCase
         self::assertNull($task['driver']);
         self::assertNull($task['startedAt']);
         self::assertNull($task['finishedAt']);
+        self::assertFalse($task['unfinished']);
         self::assertNull($task['keptUpAt']);
         self::assertNull($task['keptUpMillis']);
         self::assertNull($task['missedAt']);
@@ -83,7 +94,7 @@ final class PlannedTasksJsonTest extends DbTestCase
         self::assertNull($task['failureMessage']);
     }
 
-    /** @return array{task: string, status: string, expectedSeconds: int, driver: ?string, startedAt: ?string, finishedAt: ?string, keptUpAt: ?string, keptUpMillis: ?int, missedAt: ?string, missReason: ?string, missesSinceKeptUp: int, failedAt: ?string, failureMessage: ?string, backlogs: list<array{queue: string, waiting: int, oldestQueuedAt: ?string}>} */
+    /** @return array{task: string, status: string, expectedSeconds: int, driver: ?string, startedAt: ?string, finishedAt: ?string, unfinished: bool, keptUpAt: ?string, keptUpMillis: ?int, missedAt: ?string, missReason: ?string, missesSinceKeptUp: int, failedAt: ?string, failureMessage: ?string, backlogs: list<array{queue: string, waiting: int, oldestQueuedAt: ?string}>} */
     private function taskJson(PlannedTask $task, PlannedTaskStatus $status): array
     {
         $this->entityManager->clear();

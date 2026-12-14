@@ -73,11 +73,6 @@ export class TasksSectionComponent {
     return iso === null ? '—' : relativeTime(iso, this.language.lang());
   }
 
-  isUnfinished(task: PlannedTaskDto): boolean {
-    if (task.startedAt === null) return false;
-    return task.finishedAt === null || Date.parse(task.startedAt) > Date.parse(task.finishedAt);
-  }
-
   furtherBacklogs(task: PlannedTaskDto): TaskBacklogDto[] {
     return task.backlogs.slice(1);
   }

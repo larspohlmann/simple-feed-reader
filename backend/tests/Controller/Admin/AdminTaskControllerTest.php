@@ -75,6 +75,7 @@ final class AdminTaskControllerTest extends ApiTestCase
         self::assertSame(0, $refresh['missesSinceKeptUp']);
         self::assertNotNull($refresh['startedAt']);
         self::assertNotNull($refresh['finishedAt']);
+        self::assertFalse($refresh['unfinished']);
         self::assertNotNull($refresh['keptUpAt']);
         self::assertNull($refresh['missedAt']);
         self::assertNull($refresh['missReason']);

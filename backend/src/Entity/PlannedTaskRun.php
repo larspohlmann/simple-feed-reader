@@ -109,4 +109,9 @@ final class PlannedTaskRun
     {
         return $this->failureMessage;
     }
+
+    public function isUnfinished(): bool
+    {
+        return $this->startedAt !== null && ($this->finishedAt === null || $this->startedAt > $this->finishedAt);
+    }
 }
