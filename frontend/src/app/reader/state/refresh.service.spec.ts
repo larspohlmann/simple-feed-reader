@@ -211,15 +211,15 @@ describe('RefreshService', () => {
     expect(service.failure()).toBeNull();
   }));
 
-  // Retrying longer is not the fix: a CLI sweep holds the lock for its whole
-  // budget. The user has to be told, or the spinner just stops (#119).
+  // About 30 s outlasts a typical worker firing, but a CLI sweep holds the lock for its
+  // whole budget. The user has to be told, or the spinner just stops (#119).
   it('records a busy failure once the retry budget is spent', fakeAsync(() => {
     const done = jest.fn();
     service.run(done);
     const busy = report({ status: 'busy', progress: { done: 0, total: 0 }, remaining: 0 });
 
     // The first call plus MAX_BUSY_RETRIES more, all answered busy.
-    for (let attempt = 0; attempt <= 5; attempt++) {
+    for (let attempt = 0; attempt <= 20; attempt++) {
       ctrl.expectOne('https://api.test/api/refresh').flush(busy);
       tick(1500);
     }

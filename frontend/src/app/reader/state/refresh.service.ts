@@ -5,8 +5,9 @@ import { ReaderApi } from '../reader-api';
 import { RefreshScope } from '../query/query';
 import { RefreshProgress, RefreshReport } from '../models';
 
+// About 30 s in all: long enough to outlast a typical worker refresh firing that holds the lock.
 const BUSY_BACKOFF_MS = 1500;
-const MAX_BUSY_RETRIES = 5;
+const MAX_BUSY_RETRIES = 20;
 
 /** Why a refresh ended without fetching what it was asked to fetch. A union
  *  rather than a `Problem` because two of the three aren't HTTP failures at all
