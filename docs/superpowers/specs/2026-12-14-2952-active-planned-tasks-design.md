@@ -89,7 +89,7 @@ shows again with the idle run its last firing recorded.
   (iOS client, e2e), and records a finished nothing-due run for its tasks, never a started run or a miss. On the
   refresh-aborted path, which records a miss for every active sweep, an inactive sweep's tasks get nothing.
 - *Tick, partly active sweep (call).* A sweep that keeps up several tasks runs when any of them is active and
-  records runs only for its active tasks.
+  records its run for its active tasks and a finished nothing-due run for its inactive ones.
 
 ## Framework check
 
