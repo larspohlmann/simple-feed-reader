@@ -104,10 +104,10 @@ final class MaintenanceSweepWiringTest extends KernelTestCase
         ));
 
         self::assertSame([], $unnamed);
-        self::assertCount(\count($named), array_unique(array_column(array_map(
-            static fn (PlannedTask $task): array => ['task' => $task->value],
+        self::assertCount(\count($named), array_unique(array_map(
+            static fn (PlannedTask $task): string => $task->value,
             $named,
-        ), 'task')));
+        )));
     }
 
     public function testATickJsonMapperClaimsEverySweepsReport(): void

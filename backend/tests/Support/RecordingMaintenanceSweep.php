@@ -15,6 +15,14 @@ final class RecordingMaintenanceSweep implements MaintenanceSweepInterface
     /** @var list<\DateTimeImmutable> */
     public array $deadlines = [];
 
+    /** @var list<PlannedTask> */
+    private array $tasks;
+
+    public function __construct(PlannedTask ...$tasks)
+    {
+        $this->tasks = [] === $tasks ? [PlannedTask::Digests] : array_values($tasks);
+    }
+
     public static function ran(): RecordingSweepReport
     {
         return new RecordingSweepReport(true);
@@ -28,7 +36,7 @@ final class RecordingMaintenanceSweep implements MaintenanceSweepInterface
     /** @return list<PlannedTask> */
     public function plannedTasks(): array
     {
-        return [PlannedTask::Digests];
+        return $this->tasks;
     }
 
     public function run(\DateTimeImmutable $deadline): RecordingSweepReport

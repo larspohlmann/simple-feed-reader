@@ -46,7 +46,7 @@ final readonly class MaintenanceTick
     public function run(): MaintenanceTickReportModel
     {
         return $this->plannedTaskRecorder->recordAround(
-            $this->plannedRun(PlannedTask::MaintenanceTick),
+            $this->tickRun(PlannedTask::MaintenanceTick),
             fn (): MaintenanceTickReportModel => $this->runTick(),
         );
     }
@@ -55,7 +55,7 @@ final readonly class MaintenanceTick
     {
         $deadline = $this->clock->now()->modify(\sprintf('+%d seconds', $this->tickWindowSeconds));
         $refresh = $this->plannedTaskRecorder->recordAround(
-            $this->plannedRun(PlannedTask::Refresh),
+            $this->tickRun(PlannedTask::Refresh),
             fn (): RefreshReportModel => $this->refreshRunner->run(
                 RefreshRequestModel::allDue(self::REFRESH_BUDGET_SECONDS),
             ),
@@ -71,7 +71,7 @@ final readonly class MaintenanceTick
         foreach ($this->sweeps as $name => $sweep) {
             $this->managerReopener->ensureManagerOpen();
             $reports[$name] = $this->plannedTaskRecorder->recordAround(
-                new PlannedRunModel(PlannedTaskDriver::Tick, $sweep->plannedTasks()),
+                $this->tickRun(...$sweep->plannedTasks()),
                 static fn (): VerdictReportInterface => $sweep->run($deadline),
             );
         }
@@ -84,7 +84,7 @@ final readonly class MaintenanceTick
         $reports = [];
         foreach ($this->sweeps as $name => $sweep) {
             $this->plannedTaskRecorder->recordMissed(
-                new PlannedRunModel(PlannedTaskDriver::Tick, $sweep->plannedTasks()),
+                $this->tickRun(...$sweep->plannedTasks()),
                 PlannedTaskMissReason::RefreshAborted,
             );
             $reports[$name] = $sweep->idleReport();
@@ -93,8 +93,8 @@ final readonly class MaintenanceTick
         return MaintenanceSweepsModel::skippedAfterAbortedRefresh($reports);
     }
 
-    private function plannedRun(PlannedTask $task): PlannedRunModel
+    private function tickRun(PlannedTask ...$tasks): PlannedRunModel
     {
-        return new PlannedRunModel(PlannedTaskDriver::Tick, [$task]);
+        return new PlannedRunModel(PlannedTaskDriver::Tick, array_values($tasks));
     }
 }
