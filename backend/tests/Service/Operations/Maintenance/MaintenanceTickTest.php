@@ -344,7 +344,9 @@ final class MaintenanceTickTest extends DbTestCase
 
     private static function activityWithout(PlannedTask $first, PlannedTask ...$others): PlannedTaskActivity
     {
-        return new PlannedTaskActivity([new class ([$first, ...$others]) implements FeatureUseInterface {
+        $tasks = array_merge([$first], array_values($others));
+
+        return new PlannedTaskActivity([new class ($tasks) implements FeatureUseInterface {
             /** @param non-empty-list<PlannedTask> $tasks */
             public function __construct(private readonly array $tasks)
             {
