@@ -10,6 +10,7 @@ use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskDriver;
 use App\Enum\PlannedTaskMissReason;
 use App\Repository\PlannedTaskRunRepository;
+use App\Service\Foundation\Clock\NaiveUtcClock;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Operations\PlannedTask\Model\PlannedRunModel;
 use App\Service\Operations\PlannedTask\PlannedTaskRecorder;
@@ -25,7 +26,7 @@ final class PlannedTaskRecorderTest extends DbTestCase
     {
         parent::setUp();
         $this->clock = new MockClock('2026-12-14 10:00:00', 'UTC');
-        $this->recorder = new PlannedTaskRecorder($this->repository(), $this->clock);
+        $this->recorder = new PlannedTaskRecorder($this->repository(), new NaiveUtcClock($this->clock));
     }
 
     public function testAKeptUpRunSetsKeptUpAndResetsMisses(): void

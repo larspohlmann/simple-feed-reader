@@ -312,7 +312,8 @@ final class MaintenanceTickTest extends DbTestCase
             }
         };
         $spoolDirectory = $this->buildSpoolDirectory();
-        $tick = $this->tickWith($refreshRunner, [], new PlannedTaskRecorder($runs, $brokenClock), $spoolDirectory);
+        $recorder = new PlannedTaskRecorder($runs, new NaiveUtcClock($brokenClock));
+        $tick = $this->tickWith($refreshRunner, [], $recorder, $spoolDirectory);
 
         try {
             $tick->run();

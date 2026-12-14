@@ -7,12 +7,13 @@ namespace App\Service\Operations\PlannedTask;
 use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskMissReason;
 use App\Repository\PlannedTaskRunRepository;
+use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Foundation\Clock\Support\ElapsedSeconds;
 use App\Service\Foundation\RunVerdict\Model\RunVerdict;
 use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 use App\Service\Operations\PlannedTask\Model\PlannedRunModel;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskEventModel;
 use App\Service\Operations\PlannedTask\Model\StartedRunModel;
-use Symfony\Component\Clock\ClockInterface;
 
 final readonly class PlannedTaskRecorder
 {
@@ -20,7 +21,7 @@ final readonly class PlannedTaskRecorder
 
     public function __construct(
         private PlannedTaskRunRepository $runs,
-        private ClockInterface $clock,
+        private NaiveUtcClock $clock,
     ) {
     }
 
@@ -37,7 +38,7 @@ final readonly class PlannedTaskRecorder
     public function recordFinished(StartedRunModel $started, VerdictReportInterface $report): void
     {
         $now = $this->clock->now();
-        $millis = (int) round(((float) $now->format('U.u') - (float) $started->startedAt->format('U.u')) * 1000);
+        $millis = (int) round(ElapsedSeconds::between($started->startedAt, $now) * 1000);
         $verdict = $report->runVerdict();
         foreach ($this->buildEvents($started->run, $now) as $event) {
             match (true) {
