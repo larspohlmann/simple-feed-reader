@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Turn the admin Queues page into "Background tasks": one row per planned task with its expected interval, when it last kept up, its backlogs and a status, recorded from the Scheduler, the maintenance tick and the external maintenance entry points.
+**Goal:** Turn the admin Queues page into "Background tasks": one row per planned task with its expected interval, when it last kept up, its backlogs and a status, recorded from the Scheduler and the maintenance tick.
 
-**Architecture:** Every task run yields a `RunVerdict` (worked, nothing due, out of time, failed) from the report it already builds. A recorder in a new `Service/Operations/PlannedTask` module upserts one `planned_task_run` row per task, fed by a Scheduler event listener, by `MaintenanceTick` per sweep, and by the maintenance endpoints and drain command. An overview service joins those rows with the backlogs (`Operations/Queue`, extended by trending and story AI) and computes a status; `GET /api/admin/tasks` serves it to a renamed Angular section.
+**Architecture:** Every task run yields a `RunVerdict` (worked, nothing due, out of time, failed) from the report it already builds. A recorder in a new `Service/Operations/PlannedTask` module upserts one `planned_task_run` row per task, fed by a Scheduler event listener and by `MaintenanceTick` per sweep. An overview service joins those rows with the backlogs (`Operations/Queue`, extended by trending and story AI) and computes a status; `GET /api/admin/tasks` serves it to a renamed Angular section.
 
 **Tech Stack:** Symfony 8.1 (Scheduler events, Doctrine ORM/DBAL, migrations on MySQL and SQLite), PHPUnit 12, Angular 20 standalone components with signals, Transloco, Jest.
 
@@ -95,7 +95,6 @@ These sweeps return `none()` on an empty budget before their due query, so an em
 - `Service/Social/Social/PrivateFeedSyncSweep.php` (l.33) — Worked if `checked > 0`.
 - `Service/Social/Social/ProfileImageSweep.php` (l.31) — throttled stays NothingDue; Worked if `checked > 0`.
 - `Service/Curation/StoryAi/StoryAiSweep.php` — out of time when a due story is known and not started (the generator stop, l.80) or when the reader loop stops at l.43 and the next reader has a due story (`StoryAiTaskInterface::dueStoryIds` for that reader); a rate-limit stop is not time. Report gains `bool $stoppedForTime`. Worked if `usable + unusable + failed > 0`.
-- `Service/Content/LinkCard/…LinkCardDrain` report (the model `/maintenance/link-cards/drain` returns) — `fromWorkDone(<its completed count>)`.
 
 - [ ] **Step 1: Write the failing tests** — for each sweep: `test_an_empty_budget_with_due_work_is_out_of_time`, `test_an_empty_budget_with_nothing_due_is_nothing_due`, `test_a_completed_item_is_worked`; repository tests `test_has_due_…_on_both_engines` for each new existence query (the native leg covers SQLite; add each test to the MySQL leg's run in Step 4).
 - [ ] **Step 2: Run** them — Expected: FAIL.
@@ -115,7 +114,7 @@ These sweeps return `none()` on an empty budget before their due query, so an em
 **Interfaces:**
 - Produces: `enum PlannedTask: string` with these cases and `public function frequencySeconds(): int`:
   `refresh` 300, `digests` 3600, `recommendation_runs_start` 300, `profile_runs_start` 300, `recommendation_runs_advance` 10, `image_verification` 60, `link_cards` 60, `link_resolutions` 60, `transcripts` 60, `profile_images` 600, `hidden_profiles` 600, `saved_search_memberships` 60, `your_stream` 60, `muted_terms` 60, `private_feed_sync` 600, `notification_poll` 300, `trending` 300, `your_stream_words` 300, `story_ai` 300, `planner_statistics` 86400, `list_pages` 60, `failed_message_purge` 86400, `maintenance_tick` 0 (its interval is the setting). Plus `public function isSchedulerOnly(): bool` (`failed_message_purge`) and `public function isTickOnly(): bool` (`maintenance_tick`).
-- Produces: `enum PlannedTaskDriver: string { Scheduler='scheduler'; Tick='tick'; External='external' }`, `enum PlannedTaskMissReason: string { NoTimeLeft='no_time_left'; RefreshAborted='refresh_aborted' }`.
+- Produces: `enum PlannedTaskDriver: string { Scheduler='scheduler'; Tick='tick' }`, `enum PlannedTaskMissReason: string { NoTimeLeft='no_time_left'; RefreshAborted='refresh_aborted' }`.
 - Produces: `final readonly class PlannedRunModel { __construct(public PlannedTaskDriver $driver, public array $tasks /* list<PlannedTask> */) }`.
 - Produces on `PlannedTaskRecorder`:
   - `recordStarted(PlannedRunModel $run): void`
@@ -146,20 +145,19 @@ These sweeps return `none()` on an empty budget before their due query, so an em
 - [ ] **Step 4: Run** — Expected: PASS. Then restart the worker (`docker compose restart worker`), wait one minute, and check `planned_task_run` in the dev database has rows with driver `scheduler`. Scan today's dev log for errors.
 - [ ] **Step 5: Commit** `feat(#2923): record scheduler runs of the planned tasks`
 
-### Task 7: Tick and external runs recorded
+### Task 7: Tick runs recorded
 
 **Files:**
 - Modify: `backend/src/Service/Operations/Maintenance/MaintenanceSweep/MaintenanceSweepInterface.php` — add `public function plannedTasks(): array` (`list<PlannedTask>`); each `*TickSweep` returns its task(s) (`recommendations` → the three recommendation/profile tasks; on a poll install they share the sweep's verdict). Narrow `run()`'s return type to `VerdictReportInterface`.
 - Modify: `backend/src/Service/Operations/Maintenance/MaintenanceTick.php` — `recordAround` the whole tick as `maintenance_tick` (Worked when it completes), the refresh as `refresh`, and each sweep as its tasks, driver `Tick`; on an aborted refresh every sweep's tasks get `recordMissed(RefreshAborted)` instead of running.
-- Modify: `backend/src/Controller/MaintenanceController.php` — `refresh`, `sweepRecommendations`, `drainLinkCards` go through `recordAround` with driver `External` (`tick` already records inside `MaintenanceTick`). Keep the actions thin: the closure is a single delegation.
-- Modify: `backend/src/Command/RecommendationDrainCommand.php` — same, driver `External`, the three recommendation tasks.
-- Test: `backend/tests/Service/Operations/Maintenance/MaintenanceTickTest.php`, `backend/tests/Controller/MaintenanceControllerTest.php`, the command test.
+- Test: `backend/tests/Service/Operations/Maintenance/MaintenanceTickTest.php`.
+- No recording in the other maintenance endpoints or the drain command (Lars: no extra code for poll installs where avoidable); the `External` driver case is dropped from Task 5.
 
-- [ ] **Step 1: Write the failing tests** — `test_each_sweep_records_its_tasks`, `test_an_aborted_refresh_records_a_miss_for_every_sweep`, `test_a_throwing_sweep_is_recorded_and_rethrown`, `test_the_tick_records_itself`, `test_every_tick_sweep_names_at_least_one_planned_task` (and together they cover every `PlannedTask` except `failed_message_purge`); controller: `test_the_refresh_endpoint_records_an_external_run`; command: `test_the_drain_records_an_external_run`.
+- [ ] **Step 1: Write the failing tests** — `test_each_sweep_records_its_tasks`, `test_an_aborted_refresh_records_a_miss_for_every_sweep`, `test_a_throwing_sweep_is_recorded_and_rethrown`, `test_the_tick_records_itself`, `test_every_tick_sweep_names_at_least_one_planned_task` (and together they cover every `PlannedTask` except `failed_message_purge`, `refresh` and `maintenance_tick`).
 - [ ] **Step 2: Run** — Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** — Expected: PASS; cs + stan + md on the changed files.
-- [ ] **Step 5: Commit** `feat(#2923): record tick and external runs of the planned tasks`
+- [ ] **Step 5: Commit** `feat(#2923): record tick runs of the planned tasks`
 
 ### Task 8: Trending and story AI backlogs
 

@@ -77,10 +77,9 @@ failure (time, message truncated to a safe length).
 - **Killed request.** Nothing extra: a started time later than the finished time is a run that never finished.
 - **Refresh outcomes** (my call): `busy` (another refresh holds the lock) is work, since feeds are being refreshed;
   `aborted` is a failure on the refresh row, on both drivers, although `RefreshDueFeeds` does not throw for it.
-- **Other entry points** (my call): the maintenance endpoints and CLI commands that perform a planned task on their
-  own (`/maintenance/refresh`, `/maintenance/recommendations/sweep`, `/maintenance/link-cards/drain`, the drain
-  commands) record too, with the driver `external`, so an install whose cron uses them does not show those tasks as
-  late. Client polling through `RecommendationPollDriver` does not record: it is not planned work.
+- **Other entry points** (Lars: no extra code for poll installs where avoidable): only the Scheduler and
+  `MaintenanceTick` record. An install whose cron calls `/maintenance/refresh` or the drains instead of the tick shows
+  those tasks as late.
 
 ### Expected interval and status
 
