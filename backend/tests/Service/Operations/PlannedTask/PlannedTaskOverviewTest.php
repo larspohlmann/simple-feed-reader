@@ -8,8 +8,10 @@ use App\Entity\PlannedTaskRun;
 use App\Enum\PlannedTask;
 use App\Enum\PlannedTaskDriver;
 use App\Service\Foundation\Clock\NaiveUtcClock;
+use App\Service\Foundation\FeatureUse\FeatureUseInterface;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskStatus;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskStatusModel;
+use App\Service\Operations\PlannedTask\PlannedTaskActivity;
 use App\Service\Operations\PlannedTask\PlannedTaskBacklogs;
 use App\Service\Operations\PlannedTask\PlannedTaskOverview;
 use App\Service\Operations\PlannedTask\PlannedTaskRuns\PlannedTaskRunsInterface;
@@ -29,6 +31,34 @@ final class PlannedTaskOverviewTest extends TestCase
 
     /** @var list<QueueDepthModel> */
     private array $depths = [];
+
+    /** @var list<PlannedTask> */
+    private array $inactive = [];
+
+    public function testAnInactiveTaskIsHiddenEvenWithWaitingWork(): void
+    {
+        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+        $this->depths = [
+            new QueueDepthModel(QueueName::TrendingBuilds, QueueBacklogModel::counted(4, $this->at('-601 seconds'))),
+        ];
+        $this->inactive = [PlannedTask::Trending];
+
+        self::assertNotContains(PlannedTask::Trending, $this->listedTasks());
+    }
+
+    public function testAnActiveTaskStillShows(): void
+    {
+        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-10 seconds');
+
+        self::assertContains(PlannedTask::Trending, $this->listedTasks());
+    }
+
+    public function testATaskComingBackIntoUseShowsItsOldRun(): void
+    {
+        $this->runs[PlannedTask::Trending->value] = $this->keptUp(PlannedTask::Trending, '-3 hours');
+
+        self::assertEquals($this->at('-3 hours'), $this->modelOf(PlannedTask::Trending)->run?->getStartedAt());
+    }
 
     public function testARecentKeptUpRunIsOnTime(): void
     {
@@ -586,8 +616,33 @@ final class PlannedTaskOverviewTest extends TestCase
                 }
             },
             new PlannedTaskBacklogs(),
+            $this->activity(),
             new NaiveUtcClock(new MockClock(self::NOW, 'UTC')),
             300,
         );
+    }
+
+    private function activity(): PlannedTaskActivity
+    {
+        if ($this->inactive === []) {
+            return new PlannedTaskActivity([]);
+        }
+
+        return new PlannedTaskActivity([new class ($this->inactive) implements FeatureUseInterface {
+            /** @param non-empty-list<PlannedTask> $tasks */
+            public function __construct(private readonly array $tasks)
+            {
+            }
+
+            public function plannedTasks(): array
+            {
+                return $this->tasks;
+            }
+
+            public function isInUse(): bool
+            {
+                return false;
+            }
+        }]);
     }
 }

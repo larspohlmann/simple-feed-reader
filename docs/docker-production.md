@@ -492,7 +492,7 @@ but it signs every user out.
   recommendation run advances only while a tab polls it — this stack sets no
   `DRAIN_PHP_CLI_BINARY`, so no on-demand drainer starts — and scheduled feed
   refresh, scheduled recommendation runs, digests, the saved-search sweep and
-  the Trending rebuild pause. Feeds still refresh manually. A cron calling `POST /maintenance/tick`
+  the Trending rebuild pause. A task whose feature nobody uses neither runs nor shows on the Background tasks page. Feeds still refresh manually. A cron calling `POST /maintenance/tick`
   with `MAINTENANCE_TOKEN` does the same jobs meanwhile
   ([for-you-scheduling.md](for-you-scheduling.md#one-call-for-everything)).
 - **Compose refuses to start and names a variable** — that value is empty in

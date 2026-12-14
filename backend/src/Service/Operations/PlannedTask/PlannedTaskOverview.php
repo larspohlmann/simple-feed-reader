@@ -24,6 +24,7 @@ final readonly class PlannedTaskOverview
         private PlannedTaskRunsInterface $runs,
         private QueueDepthListInterface $queueDepths,
         private PlannedTaskBacklogs $taskBacklogs,
+        private PlannedTaskActivity $activity,
         private NaiveUtcClock $clock,
         private int $tickIntervalSeconds,
     ) {
@@ -39,6 +40,9 @@ final readonly class PlannedTaskOverview
         $recordingBegan = $this->findRecordingBegan($runs);
         $models = [];
         foreach (PlannedTask::cases() as $task) {
+            if (!$this->activity->isActive($task)) {
+                continue;
+            }
             $backlogs = $this->pickBacklogs($task, $depths);
             if ($this->isHidden($task, $runs, $now, $backlogs)) {
                 continue;

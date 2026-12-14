@@ -6,6 +6,7 @@ namespace App\Tests\Performance\Scenario;
 
 use App\Entity\Feed;
 use App\Entity\RecommendationSettings;
+use App\Enum\PlannedTask;
 use App\Enum\ShareEnrichmentKind;
 use App\Enum\TrendingWindow;
 use App\Repository\CollapseScope;
@@ -29,6 +30,7 @@ use App\Service\Curation\YourStream\YourStreamWordBuilder\YourStreamWordBuilder;
 use App\Service\Library\Search\Membership\MarkGroupWalker;
 use App\Service\Library\Search\Membership\SettledCeiling;
 use App\Service\Operations\Maintenance\MaintenanceSweep\SavedSearchMembershipsTickSweep;
+use App\Service\Operations\PlannedTask\PlannedTaskActivity;
 use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
 use Doctrine\DBAL\ArrayParameterType;
@@ -146,6 +148,17 @@ final class BackgroundSweepScenarioTest extends PerfTestCase
         $this->assertScenario(ScenarioKind::Background, static function () use ($ceiling, $sweep, $deadline): void {
             $ceiling->readSettledCeiling();
             $sweep->run($deadline);
+        });
+    }
+
+    public function testPlannedTaskActivity(): void
+    {
+        $activity = $this->service(PlannedTaskActivity::class);
+
+        $this->assertScenario(ScenarioKind::Background, static function () use ($activity): void {
+            foreach (PlannedTask::cases() as $task) {
+                $activity->isActive($task);
+            }
         });
     }
 
