@@ -107,6 +107,38 @@ final readonly class TrendingEntryRepository
         return $found !== false;
     }
 
+    /** When the first entry reached the user's Trending feeds after $after; null when none did. */
+    public function findFirstEntryCreatedAfter(int $userId, \DateTimeImmutable $after): ?\DateTimeImmutable
+    {
+        $first = $this->entityManager->getConnection()->fetchOne(
+            'SELECT MIN(created.created_at) FROM subscription included'
+            . ' JOIN entry created ON created.feed_id = included.feed_id'
+            . ' WHERE ' . self::includedByUser() . ' AND created.created_at > :after',
+            ['user' => $userId, 'after' => NaiveUtc::format($after)],
+            ['user' => ParameterType::INTEGER],
+        );
+
+        return \is_string($first) ? NaiveUtc::parse($first) : null;
+    }
+
+    /** When the first root entry dated at or after $since reached the user's Trending feeds after $after. */
+    public function findFirstWindowNewsAfter(
+        int $userId,
+        \DateTimeImmutable $after,
+        \DateTimeImmutable $since,
+    ): ?\DateTimeImmutable {
+        $first = $this->entityManager->getConnection()->fetchOne(
+            'SELECT MIN(created.created_at) FROM subscription included'
+            . ' JOIN entry created ON created.feed_id = included.feed_id'
+            . ' WHERE ' . self::includedByUser() . ' AND created.created_at > :after'
+            . ' AND created.effective_date >= :since AND ' . ThreadRootSql::buildRootOnly('created'),
+            ['user' => $userId, 'after' => NaiveUtc::format($after), 'since' => NaiveUtc::format($since)],
+            ['user' => ParameterType::INTEGER],
+        );
+
+        return \is_string($first) ? NaiveUtc::parse($first) : null;
+    }
+
     /** Whether a root entry dated at or after $since reached the user's Trending feeds after $after. */
     public function hasWindowNewsAfter(int $userId, \DateTimeImmutable $after, \DateTimeImmutable $since): bool
     {

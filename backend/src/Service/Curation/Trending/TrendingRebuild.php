@@ -55,18 +55,45 @@ final readonly class TrendingRebuild
         });
     }
 
+    /** A build is due since its interval ran out or news arrived, whichever came later; a tick since its first news. */
     public function findDueWork(): DueWorkModel
     {
         [$dueBuilds, $dueTicks] = $this->collectDueWork($this->clock->now());
         $work = DueWorkModel::none();
         foreach ($dueBuilds as $due) {
-            $work = $work->plus(new DueWorkModel(1, $due->findBuildDueSince()));
+            $work = $work->plus(new DueWorkModel(1, $this->findBuildDueSince($due)));
         }
         foreach ($dueTicks as $due) {
-            $work = $work->plus(new DueWorkModel(1, $due->findTickDueSince()));
+            $work = $work->plus(new DueWorkModel(1, $this->findTickDueSince($due)));
         }
 
         return $work;
+    }
+
+    private function findBuildDueSince(DueTrendingBuildModel $due): ?\DateTimeImmutable
+    {
+        $builtAt = $due->lastBuilds->findBuiltAt($due->window);
+        if ($builtAt === null) {
+            return null;
+        }
+        $firstNews = $this->entries->findFirstEntryCreatedAfter($due->userId, $builtAt);
+        $intervalEnds = $builtAt->modify(\sprintf('+%d seconds', $due->window->rebuildIntervalSeconds()));
+
+        return $firstNews === null ? $intervalEnds : max($intervalEnds, $firstNews);
+    }
+
+    private function findTickDueSince(DueTrendingBuildModel $due): ?\DateTimeImmutable
+    {
+        $updatedAt = $due->lastBuilds->findUpdatedAt($due->window);
+        if ($updatedAt === null) {
+            return null;
+        }
+
+        return $this->entries->findFirstWindowNewsAfter(
+            $due->userId,
+            $updatedAt,
+            $due->window->startBefore($this->clock->now()),
+        );
     }
 
     /** @param \Closure(int $expectedMilliseconds): bool $mayStart asked just before each due tick or build */

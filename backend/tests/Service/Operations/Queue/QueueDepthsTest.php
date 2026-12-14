@@ -5,23 +5,11 @@ declare(strict_types=1);
 namespace App\Tests\Service\Operations\Queue;
 
 use App\Service\Operations\Queue\Model\QueueDepthModel;
-use App\Service\Operations\Queue\Model\QueueName;
 use App\Service\Operations\Queue\QueueDepths;
 use App\Tests\DbTestCase;
 
 final class QueueDepthsTest extends DbTestCase
 {
-    public function testTheNewQueuesAreListed(): void
-    {
-        $queues = array_map(
-            static fn (QueueDepthModel $depth): QueueName => $depth->queue,
-            $this->depths()->all(),
-        );
-
-        self::assertContains(QueueName::TrendingBuilds, $queues);
-        self::assertContains(QueueName::StoryTitles, $queues);
-    }
-
     public function testNoActiveReaderLeavesBothNewBacklogsEmpty(): void
     {
         $byQueue = array_column(

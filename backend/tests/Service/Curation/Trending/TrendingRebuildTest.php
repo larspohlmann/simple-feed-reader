@@ -626,19 +626,48 @@ final class TrendingRebuildTest extends DbTestCase
         $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
 
         self::assertSame(3, $work->count);
-        self::assertSame('2031-05-14 12:00:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
+        self::assertSame('2031-05-14 12:03:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
     }
 
-    public function testABuildIsDueSinceItsLastBuildPlusTheInterval(): void
+    public function testATickIsDueSinceTheFirstNewsAfterTheLastTickNotSinceTheTick(): void
     {
-        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 09:30:00');
-        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 08:00:00');
+        $owner = $this->activeOwner();
+        $this->persistSnapshot($owner, TrendingWindow::Day, '2031-05-14 11:30:00', 0);
+        $this->persistSnapshot($owner, TrendingWindow::Week, '2031-05-14 11:30:00', 0);
+        $this->recordTick($owner, '2031-05-14 08:00:00', 0);
+        $this->newsFor($owner, '2031-05-14 11:55:00');
         $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
 
         $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
 
-        self::assertSame(2, $work->count);
+        self::assertSame(1, $work->count);
+        self::assertSame('2031-05-14 11:55:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
+    }
+
+    public function testABuildIsDueSinceTheLaterOfItsIntervalAndTheFirstNewsAfterIt(): void
+    {
+        $owner = $this->activeOwner();
+        $this->persistSnapshot($owner, TrendingWindow::Day, '2031-05-14 09:30:00', 0);
+        $this->persistSnapshot($owner, TrendingWindow::Week, '2031-05-14 11:30:00', 0);
+        $this->newsFor($owner, '2031-05-14 09:45:00');
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+
+        self::assertSame(1, $work->count);
         self::assertSame('2031-05-14 10:30:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
+    }
+
+    public function testABuildWhoseNewsCameAfterItsIntervalIsDueSinceTheNews(): void
+    {
+        $this->snapshotBuiltAt(TrendingWindow::Day, '2031-05-14 09:30:00');
+        $this->snapshotBuiltAt(TrendingWindow::Week, '2031-05-14 11:30:00');
+        $clock = new MockClock('2031-05-14 12:00:00', 'UTC');
+
+        $work = TrendingWiring::rebuild($this->entityManager, $this->registry(), $clock)->findDueWork();
+
+        self::assertSame(1, $work->count);
+        self::assertSame('2031-05-14 11:59:00', $work->oldestDueSince?->format('Y-m-d H:i:s'));
     }
 
     public function testNothingDueIsAnEmptyBacklog(): void

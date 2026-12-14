@@ -172,16 +172,11 @@ final class TrendingStoryRepository extends ServiceEntityRepository
         foreach ($rows as $row) {
             $wait = (int) $row['untitled'] === 1 ? $cutoffs->retryAfter : $cutoffs->retitleAfter;
             $dueSince[(int) $row['id']] = $row['attempted_at'] === null
-                ? self::utc($row['first_seen'])
-                : self::utc($row['attempted_at'])->add($wait);
+                ? NaiveUtc::parse($row['first_seen'])
+                : NaiveUtc::parse($row['attempted_at'])->add($wait);
         }
 
         return $dueSince;
-    }
-
-    private static function utc(string $stored): \DateTimeImmutable
-    {
-        return new \DateTimeImmutable($stored, new \DateTimeZone('UTC'));
     }
 
     public function recordHeading(int $storyId, StoryHeadingModel $heading, \DateTimeImmutable $attemptedAt): void

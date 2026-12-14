@@ -206,18 +206,22 @@ final class StoryAiSweepTest extends DbTestCase
     {
         $first = $this->activeReader('sweep-work-first@example.test');
         $second = $this->activeReader('sweep-work-second@example.test');
-        $task = new RecordingStoryAiTask(
+        $later = new RecordingStoryAiTask(
             $this->connectionOf($first),
-            [$first->requireId() => [3, 5], $second->requireId() => [7]],
+            [$first->requireId() => [3, 5]],
             dueSince: new \DateTimeImmutable('2031-05-14 08:00:00'),
         );
-        $this->connectionOf($second);
+        $earlier = new RecordingStoryAiTask(
+            $this->connectionOf($second),
+            [$second->requireId() => [7]],
+            dueSince: new \DateTimeImmutable('2031-05-14 06:30:00'),
+        );
 
-        $work = $this->sweep($task)->findDueWork();
+        $work = $this->sweep($later, $earlier)->findDueWork();
 
         self::assertSame(3, $work->count);
-        self::assertEquals(new \DateTimeImmutable('2031-05-14 08:00:00'), $work->oldestDueSince);
-        self::assertSame([], $task->runs);
+        self::assertEquals(new \DateTimeImmutable('2031-05-14 06:30:00'), $work->oldestDueSince);
+        self::assertSame([], $later->runs);
     }
 
     public function testNothingDueIsNoWork(): void

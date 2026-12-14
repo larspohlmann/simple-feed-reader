@@ -42,14 +42,14 @@ final readonly class StoryAiSweep
         $work = DueWorkModel::none();
         foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
             foreach ($this->tasks as $task) {
-                $work = $work->plus($this->findDueWorkOf($task, $reader));
+                $work = $work->plus($this->findDueWorkFor($task, $reader));
             }
         }
 
         return $work;
     }
 
-    private function findDueWorkOf(StoryAiTaskInterface $task, User $reader): DueWorkModel
+    private function findDueWorkFor(StoryAiTaskInterface $task, User $reader): DueWorkModel
     {
         if ($task->findConnection($reader) === null) {
             return DueWorkModel::none();
