@@ -45,6 +45,7 @@ import { listBlockKey } from './hidden-overlay';
 import { ListContent } from './list-content';
 import { PullToRefresh } from './pull-to-refresh';
 import { ListScrollState } from './list-scroll-state';
+import { isRowLeave, settleRowsBelow } from './gap-settle';
 import { ListReadingFocus } from './list-reading-focus';
 import { EstimatedListBottom } from './estimated-list-bottom';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
@@ -369,6 +370,12 @@ export class EntryListComponent {
   scrollToTop(): void {
     if (!this.scrolling.scrollToTop()) return;
     this.header()?.focusTitle();
+  }
+
+  onRowCollapsed(event: AnimationEvent): void {
+    const slot = event.target as Element;
+    if (!isRowLeave(event.animationName) || !slot.classList.contains('row-slot')) return;
+    if (!this.reduceMotion) settleRowsBelow(slot);
   }
 
   onMarkAboveRead(): void {

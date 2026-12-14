@@ -25,7 +25,8 @@ export function bounceOnArrival(
     const top = scroller.scrollTop;
     if (Math.abs(end - top) <= ARRIVAL_SLACK_PX || travelsDown === top > end) {
       cancel();
-      dip(target, travelsDown);
+      // Scrolling down carries the content up.
+      dipOnSpring(target, travelsDown);
     } else if (travelsDown ? top < lastTop : top > lastTop) {
       cancel();
     } else {
@@ -42,11 +43,11 @@ export function bounceOnArrival(
   return cancel;
 }
 
-/** Scrolling down moves the content up, so its overshoot points up too. */
-function dip(target: HTMLElement, travelsDown: boolean): void {
+/** The spring's overshoot on content that just stopped, carrying on the way it moved. */
+export function dipOnSpring(target: HTMLElement, movedUp: boolean): void {
   const style = getComputedStyle(target);
   const space = style.getPropertyValue('--space-5').trim();
-  const depth = travelsDown ? `calc(-1 * ${space})` : space;
+  const depth = movedUp ? `calc(-1 * ${space})` : space;
   try {
     target.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${depth})` }], {
       duration: parseFloat(style.getPropertyValue('--spring-duration')) * 1000,
