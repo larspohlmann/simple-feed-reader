@@ -243,6 +243,43 @@
   );
   --spring-duration: 0.53s;
 
+  /* The same spring struck from rest: out to 1 and back to 0, a dip that ends where it began (#2932). */
+  --spring-impulse: linear(
+    0,
+    0.557,
+    0.87,
+    1,
+    0.999,
+    0.914,
+    0.781,
+    0.629,
+    0.477,
+    0.338,
+    0.219,
+    0.123,
+    0.051,
+    -0.001,
+    -0.034,
+    -0.053,
+    -0.06,
+    -0.06,
+    -0.055,
+    -0.047,
+    -0.038,
+    -0.029,
+    -0.02,
+    -0.013,
+    -0.007,
+    -0.003,
+    0,
+    0.002,
+    0.003,
+    0.004,
+    0.004,
+    0.003,
+    0
+  );
+
   /* The list frame overwrites this once it measures its pane bar; the
      default is what the `calc()`s add before that. Declared here rather than
      a var() fallback at each site so the arithmetic reads as arithmetic. */

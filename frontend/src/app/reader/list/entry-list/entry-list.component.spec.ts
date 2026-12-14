@@ -2226,6 +2226,46 @@ describe('EntryListComponent', () => {
       expect(fixture.componentInstance.collapsed()).toBe(false);
     });
 
+    describe('the landing at the top (#2932)', () => {
+      function scrollingRows(fixture: ReturnType<typeof mount>, from: number) {
+        const rows = (fixture.nativeElement as HTMLElement).querySelector('.rows') as HTMLElement;
+        let top = from;
+        Object.defineProperty(rows, 'scrollTop', { configurable: true, get: () => top });
+        rows.scrollTo = jest.fn() as unknown as typeof rows.scrollTo;
+        const animate = jest.fn();
+        rows.animate = animate;
+        const scrollTo = (next: number) => {
+          top = next;
+          rows.dispatchEvent(new Event('scroll'));
+        };
+        return { animate, scrollTo };
+      }
+
+      it('dips the rows on the spring once the smooth scroll lands', () => {
+        const fixture = mount();
+        const rows = scrollingRows(fixture, 1200);
+
+        fixture.componentInstance.scrollToTop();
+        rows.scrollTo(600);
+        expect(rows.animate).not.toHaveBeenCalled();
+        rows.scrollTo(0);
+
+        expect(rows.animate).toHaveBeenCalledTimes(1);
+      });
+
+      it('lands once when the button is pressed again on the way up', () => {
+        const fixture = mount();
+        const rows = scrollingRows(fixture, 1200);
+
+        fixture.componentInstance.scrollToTop();
+        rows.scrollTo(600);
+        fixture.componentInstance.scrollToTop();
+        rows.scrollTo(0);
+
+        expect(rows.animate).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('does nothing when there is no scroll container yet', () => {
       const fixture = mount({ items: [] });
       memory.save.mockClear();
