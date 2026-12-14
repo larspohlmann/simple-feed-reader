@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\AiProviderSettings;
 use App\Entity\ReadingSettings;
+use App\Entity\StorySettings;
 use App\Entity\User;
 use App\Enum\UserStatus;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Service\Identity\Auth\UserByEmail\UserByEmailInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
@@ -185,6 +188,28 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
             ->getOneOrNullResult();
 
         return null !== $found;
+    }
+
+    /**
+     * Whether an active Trending reader has titles on and a connection that writes them: the story settings' pick,
+     * else the active one, ready to write text, as StorySettingsProvider::findTitleConnection() decides.
+     */
+    public function hasActiveTrendingReaderWithTitleConnection(\DateTimeImmutable $now): bool
+    {
+        $qb = $this->restrictToActiveTrendingReaders($this->createQueryBuilder('u'), $now)
+            ->leftJoin(StorySettings::class, 'story', Join::WITH, 'story.user = u')
+            ->join(
+                AiProviderSettings::class,
+                'writer',
+                Join::WITH,
+                'writer.id = COALESCE(IDENTITY(story.writingConnection), IDENTITY(u.activeAiProviderSettings))',
+            )
+            ->andWhere('story.titlesEnabled = true OR story.user IS NULL')
+            ->select('u.id')
+            ->setMaxResults(1);
+        ReadyAiConnectionDql::restrictToReadyToWriteText($qb, 'writer');
+
+        return [] !== $qb->getQuery()->getArrayResult();
     }
 
     private function restrictToActiveTrendingReaders(QueryBuilder $qb, \DateTimeImmutable $now): QueryBuilder
