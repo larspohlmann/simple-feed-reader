@@ -71,6 +71,15 @@ final class PlannedTaskActivityTest extends TestCase
         self::assertSame([PlannedTask::ProfileRunsStart, PlannedTask::Trending], $activity->findInactiveTasks());
     }
 
+    public function testAFeatureInUseKeepsEveryTaskItNamesActive(): void
+    {
+        $activity = new PlannedTaskActivity([
+            $this->feature([PlannedTask::YourStream, PlannedTask::YourStreamWords], true),
+        ]);
+
+        self::assertSame([], $activity->findInactiveTasks());
+    }
+
     public function testListingTheInactiveTasksAsksEachFeatureOnce(): void
     {
         $feature = new UnusedFeatureUse(PlannedTask::Trending, PlannedTask::Digests);
