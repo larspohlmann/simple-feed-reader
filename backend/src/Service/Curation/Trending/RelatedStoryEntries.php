@@ -8,7 +8,6 @@ use App\Entity\User;
 use App\Repository\EntryListPage;
 use App\Repository\ReadingSettingsRepository;
 use App\Repository\RelatedStoryEntryListRepository;
-use App\Repository\RelatedStoryExclusion;
 use App\Repository\RelatedStoryListQuery;
 use App\Service\Curation\Trending\Model\RelatedStoryEntriesModel;
 use App\Service\Foundation\Url\UrlNormalizer;

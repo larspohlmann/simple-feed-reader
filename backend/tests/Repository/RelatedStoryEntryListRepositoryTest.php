@@ -256,7 +256,10 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
 
     private function linkHash(): string
     {
-        return $this->normalizer->hash(self::LINK) ?? self::fail('The link has no URL hash.');
+        $hash = $this->normalizer->hash(self::LINK);
+        self::assertNotNull($hash);
+
+        return $hash;
     }
 
     private function twoStories(): RelatedStoryListQuery
