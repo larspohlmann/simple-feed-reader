@@ -1658,6 +1658,37 @@ describe('ReaderViewComponent', () => {
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 580 }));
   });
 
+  it('dips the article on the spring once a contents jump lands (#2935)', async () => {
+    const fixture = mount(entryWithBody('<h2>A</h2><p>a</p><h2>B</h2><p>b</p><h2>C</h2><p>c</p>'));
+    await Promise.resolve();
+    fixture.detectChanges();
+    const scroller = scrollerOf(fixture);
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 3000 });
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 });
+    const heading = scroller.querySelector('.content h2:last-of-type') as HTMLElement;
+    heading.getBoundingClientRect = () => ({ top: 700 }) as DOMRect;
+    scroller.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    scroller.scrollTo = jest.fn() as unknown as typeof scroller.scrollTo;
+    const reader = scroller.querySelector('.reader') as HTMLElement;
+    const animate = jest.fn();
+    reader.animate = animate;
+    const restoreCss = stubCssEscape();
+
+    try {
+      const element = fixture.nativeElement as HTMLElement;
+      element.querySelector<HTMLButtonElement>('.reader-panel__toggle')!.click();
+      fixture.detectChanges();
+      element.querySelector<HTMLButtonElement>('.toc-list li:last-child button')!.click();
+    } finally {
+      restoreCss();
+    }
+    expect(animate).not.toHaveBeenCalled();
+    scroller.scrollTop = 700;
+    scroller.dispatchEvent(new Event('scroll'));
+
+    expect(animate).toHaveBeenCalledTimes(1);
+  });
+
   describe('full-screen toolbar hide-on-scroll', () => {
     function fullscreenMount() {
       const fixture = TestBed.createComponent(ReaderViewComponent);

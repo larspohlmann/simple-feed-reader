@@ -14,7 +14,7 @@ import {
 import { ScrollHosts } from '../../../shared/scroll-host/scroll-hosts.service';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { bounceOnArrivalAtTop } from '../../../shared/scroll-host/top-landing';
+import { bounceOnArrival } from '../../../shared/scroll-host/scroll-landing';
 import { ProgressRailComponent } from '../../../shared/progress-rail/progress-rail.component';
 import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progress-rail';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -117,15 +117,20 @@ export class ArticleLayerComponent {
   }
 
   scrollToTop(heading: HTMLElement | undefined): void {
+    this.jumpTo(0);
+    // The unmounting button would drop focus to <body>; without preventScroll focus() cancels the scroll.
+    heading?.focus({ preventScroll: true });
+  }
+
+  /** A smooth jump that lands on the spring (#2932, #2935). */
+  jumpTo(top: number): void {
     const scroller = this.scroller();
-    scroller?.scrollTo({ top: 0, behavior: this.reduceMotion ? 'auto' : 'smooth' });
+    scroller?.scrollTo({ top, behavior: this.reduceMotion ? 'auto' : 'smooth' });
     this.stopLanding();
     const reader = this.readerRef()?.nativeElement;
     if (scroller && reader && !this.reduceMotion) {
-      this.stopLanding = bounceOnArrivalAtTop(scroller, reader);
+      this.stopLanding = bounceOnArrival(scroller, reader, top);
     }
-    // The unmounting button would drop focus to <body>; without preventScroll focus() cancels the scroll.
-    heading?.focus({ preventScroll: true });
   }
 
   private onScroll(scrollTop: number): void {
