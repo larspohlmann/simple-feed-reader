@@ -575,8 +575,9 @@ Motion that brings something to rest runs on one spring, `spring(380, 26)`
 Use them together: `transform var(--spring-duration) var(--spring)`.
 
 - **Springs:** entrances and settles: panels sliding in (article, story, linked
-  article, action sheet, big player, the narrow sidebar drawer as it opens), the corner buttons appearing, the toggle
-  knob, the disclosure chevron, the stepper fill, a dropped drag row.
+  article, action sheet, big player, the narrow sidebar drawer as it opens), the corner
+  buttons appearing, the toggle knob, the disclosure chevron, the stepper fill, a dropped
+  drag row, the pull-to-refresh rows and tray returning to rest or settling open (#2938).
 - **A smooth jump lands on the spring (#2932, #2935):** back to top, a contents or
   related-articles jump in an article, a category jump on Discover. The scroll stays the
   browser's native smooth scroll, whose curve CSS cannot set. When it arrives,
