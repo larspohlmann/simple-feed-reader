@@ -98,6 +98,23 @@ final class YourStreamStateRepositoryTest extends DbTestCase
         ));
     }
 
+    public function testHasAnyEnabledHoldsForAnActiveAccountWithTheStreamOn(): void
+    {
+        $this->account('default@example.com');
+
+        self::assertTrue($this->sets()->hasAnyEnabled(new \DateTimeImmutable(self::NOW)));
+    }
+
+    public function testHasAnyEnabledIsFalseWhenTheOnlyAccountsAreOffSuspendedOrOutOfTrial(): void
+    {
+        $this->storeTuning($this->account('off@example.com'), false);
+        $this->account('suspended@example.com')->suspend();
+        $this->account('trial@example.com')->setTrialEndsAt(new \DateTimeImmutable('2026-11-01 00:00:00'));
+        $this->entityManager->flush();
+
+        self::assertFalse($this->sets()->hasAnyEnabled(new \DateTimeImmutable(self::NOW)));
+    }
+
     private function sets(): YourStreamStateRepository
     {
         $sets = self::getContainer()->get(YourStreamStateRepository::class);

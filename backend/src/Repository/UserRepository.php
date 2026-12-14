@@ -10,6 +10,7 @@ use App\Enum\UserStatus;
 use App\Repository\Exception\RecordNotFoundException;
 use App\Service\Identity\Auth\UserByEmail\UserByEmailInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Security\User\UserLoaderInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -167,16 +168,32 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     public function activeTrendingReaders(\DateTimeImmutable $now): array
     {
         /** @var list<User> $readers */
-        $readers = $this->createQueryBuilder('u')
-            ->leftJoin(ReadingSettings::class, 'settings', 'ON', 'settings.user = u')
-            ->andWhere('u.lastLoginAt >= :since')
-            ->andWhere('settings.trendingEnabled = true OR settings.user IS NULL')
-            ->setParameter('since', $now->modify(\sprintf('-%d days', self::TRENDING_ACTIVE_DAYS)))
+        $readers = $this->restrictToActiveTrendingReaders($this->createQueryBuilder('u'), $now)
             ->orderBy('u.id', 'ASC')
             ->getQuery()
             ->getResult();
 
         return $readers;
+    }
+
+    public function hasActiveTrendingReader(\DateTimeImmutable $now): bool
+    {
+        $found = $this->restrictToActiveTrendingReaders($this->createQueryBuilder('u'), $now)
+            ->select('u.id')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return null !== $found;
+    }
+
+    private function restrictToActiveTrendingReaders(QueryBuilder $qb, \DateTimeImmutable $now): QueryBuilder
+    {
+        return $qb
+            ->leftJoin(ReadingSettings::class, 'settings', 'ON', 'settings.user = u')
+            ->andWhere('u.lastLoginAt >= :since')
+            ->andWhere('settings.trendingEnabled = true OR settings.user IS NULL')
+            ->setParameter('since', $now->modify(\sprintf('-%d days', self::TRENDING_ACTIVE_DAYS)));
     }
 
     public function countByStatus(UserStatus $status): int

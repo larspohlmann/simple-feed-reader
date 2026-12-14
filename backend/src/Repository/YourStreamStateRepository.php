@@ -100,6 +100,18 @@ final class YourStreamStateRepository extends ServiceEntityRepository
         return array_map(static fn (array $row): int => (int) $row['userId'], $rows);
     }
 
+    public function hasAnyEnabled(\DateTimeImmutable $now): bool
+    {
+        $qb = $this->getEntityManager()->createQueryBuilder()
+            ->select('owner.id')
+            ->from(User::class, 'owner')
+            ->setMaxResults(1);
+        ActiveAccountDql::restrict($qb, 'owner', $now);
+        YourStreamSettingsDql::restrictToEnabled($qb, 'owner');
+
+        return null !== $qb->getQuery()->getOneOrNullResult();
+    }
+
     /** @param list<int> $userIds */
     public function advanceMarks(array $userIds, int $entryId): void
     {

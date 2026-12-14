@@ -62,6 +62,20 @@ final class UserRepositoryTest extends DbTestCase
         );
     }
 
+    public function testHasActiveTrendingReaderAgreesWithTheReadersTheSweepServes(): void
+    {
+        $now = new \DateTimeImmutable('2031-05-14 12:00:00');
+        $old = $this->persist('old@example.com', UserStatus::Active);
+        $old->setLastLoginAt($now->modify('-15 days'));
+        $this->entityManager->flush();
+        self::assertFalse($this->users()->hasActiveTrendingReader($now));
+
+        $recent = $this->persist('recent@example.com', UserStatus::Active);
+        $recent->setLastLoginAt($now->modify('-14 days'));
+        $this->entityManager->flush();
+        self::assertTrue($this->users()->hasActiveTrendingReader($now));
+    }
+
     public function testFindActiveAdminsReturnsOnlyActiveRoleAdminUsers(): void
     {
         $activeAdmin = $this->persist('admin@example.com', UserStatus::Active, 'ROLE_ADMIN');

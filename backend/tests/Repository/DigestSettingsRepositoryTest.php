@@ -33,6 +33,23 @@ final class DigestSettingsRepositoryTest extends DbTestCase
         self::assertTrue($rows[0]->isEnabled());
     }
 
+    public function testHasAnyDigestEnabledNeedsAnActiveVerifiedAccountWithTheDigestOn(): void
+    {
+        $now = new \DateTimeImmutable('2026-11-27 10:00:00');
+        $unverified = $this->user('unverified@example.com');
+        $this->repository()->forUser($unverified)->setEnabled(true);
+        $this->entityManager->flush();
+        self::assertFalse($this->repository()->hasAnyDigestEnabled($now));
+
+        $unverified->markEmailVerified($now);
+        $this->entityManager->flush();
+        self::assertTrue($this->repository()->hasAnyDigestEnabled($now));
+
+        $unverified->suspend();
+        $this->entityManager->flush();
+        self::assertFalse($this->repository()->hasAnyDigestEnabled($now));
+    }
+
     public function testTheRecipientsUsersAreFetchedWithTheirRows(): void
     {
         $user = $this->user('joined@example.com');
