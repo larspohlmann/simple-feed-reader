@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -17,6 +18,9 @@ import { Problem, parseProblem } from '../core/problem';
 import { IconComponent } from '../shared/icon/icon.component';
 import { TagGlyphComponent } from '../shared/tag-glyph/tag-glyph.component';
 import { OverlayPanelComponent } from '../shared/overlay-panel/overlay-panel.component';
+import { ScrollHosts } from '../shared/scroll-host/scroll-hosts.service';
+import { bounceOnArrival } from '../shared/scroll-host/scroll-landing';
+import { prefersReducedMotion } from '../core/reduced-motion';
 import { SubscriptionsStore } from '../reader/state/subscriptions.store';
 import { TagsStore } from '../reader/state/tags.store';
 import { ActiveCategory } from './active-category';
@@ -70,6 +74,11 @@ export class DiscoverComponent implements OnDestroy {
   readonly catalogEmpty = computed(() => this.catalog.resolved() && !this.catalog.hasEntries());
 
   private readonly sections = viewChildren<ElementRef<HTMLElement>>('section');
+  private readonly sectionList = viewChild<ElementRef<HTMLElement>>('sectionList');
+  private readonly panel = viewChild.required(OverlayPanelComponent);
+  private readonly scrollHosts = inject(ScrollHosts);
+  private readonly reduceMotion = prefersReducedMotion();
+  private stopLanding: () => void = () => undefined;
   private observer: IntersectionObserver | null = null;
   private settleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -138,6 +147,7 @@ export class DiscoverComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.observer?.disconnect();
     if (this.settleTimer) clearTimeout(this.settleTimer);
+    this.stopLanding();
   }
 
   onJump(categoryId: number): void {
@@ -145,10 +155,20 @@ export class DiscoverComponent implements OnDestroy {
     const target = this.sections().find(
       (section) => Number(section.nativeElement.dataset['categoryId']) === categoryId,
     );
-    target?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (target) this.jumpTo(target.nativeElement);
 
     if (this.settleTimer) clearTimeout(this.settleTimer);
     this.settleTimer = setTimeout(() => this.active.settled(), JUMP_SETTLE_MS);
+  }
+
+  private jumpTo(section: HTMLElement): void {
+    const scroller = this.scrollHosts.forElement(this.panel().body().nativeElement);
+    const top =
+      scroller.toContentY(section.getBoundingClientRect().top) - scroller.scrollPaddingTop();
+    scroller.scrollTo({ top, behavior: this.reduceMotion ? 'auto' : 'smooth' });
+    this.stopLanding();
+    const list = this.sectionList()?.nativeElement;
+    if (list && !this.reduceMotion) this.stopLanding = bounceOnArrival(scroller, list, top);
   }
 
   onSkip(): void {

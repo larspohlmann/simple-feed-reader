@@ -1,4 +1,11 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  input,
+  viewChild,
+} from '@angular/core';
 
 let nextId = 0;
 
@@ -40,6 +47,9 @@ export class OverlayPanelComponent {
 
   /** Opt into the full-screen phone layout; an ordinary dialog stays a centred card. */
   readonly fillOnMobile = input(false, { transform: booleanAttribute });
+
+  /** The scrolling body, for a consumer that jumps within it. */
+  readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
 
   /** Ties the panel to its heading; unique so several panels can coexist. */
   protected readonly headingId = `overlay-panel-heading-${nextId++}`;

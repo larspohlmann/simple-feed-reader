@@ -575,14 +575,15 @@ Motion that brings something to rest runs on one spring, `spring(380, 26)`
 Use them together: `transform var(--spring-duration) var(--spring)`.
 
 - **Springs:** entrances and settles: panels sliding in (article, story, linked
-  article, action sheet, big player), the corner buttons appearing, the toggle
-  knob, the disclosure chevron, the stepper fill, a dropped drag row, the
-  pull-to-refresh rows and tray returning to rest or settling open (#2938).
-- **A jump to the top lands on the spring (#2932).** The scroll stays the browser's
-  native smooth scroll, whose curve CSS cannot set. When it arrives,
-  `bounceOnArrivalAtTop()` (`shared/scroll-host/top-landing.ts`) dips the content by
-  `--space-5` on `--spring-impulse`: the same spring struck from rest, which ends where
-  it began.
+  article, action sheet, big player, the narrow sidebar drawer as it opens), the corner
+  buttons appearing, the toggle knob, the disclosure chevron, the stepper fill, a dropped
+  drag row, the pull-to-refresh rows and tray returning to rest or settling open (#2938).
+- **A smooth jump lands on the spring (#2932, #2935):** back to top, a contents or
+  related-articles jump in an article, a category jump on Discover. The scroll stays the
+  browser's native smooth scroll, whose curve CSS cannot set. When it arrives,
+  `bounceOnArrival()` (`shared/scroll-host/scroll-landing.ts`) dips the content by
+  `--space-5` on `--spring-impulse`, the way it was travelling: the same spring struck
+  from rest, which ends where it began.
 - **Does not spring:** exits (a leaving panel or row must not bounce, and the
   list's close animations are timed against each other), motion that follows
   the scroll (`--bar-slide`), progress bars, colour and background fades, and
@@ -590,7 +591,7 @@ Use them together: `transform var(--spring-duration) var(--spring)`.
 
 **Edge strips.** A panel springing in from a screen edge overshoots past its
 rest and opens a gap at that edge. `spring.edge-strip-right($colour)` or `edge-strip-bottom($colour)`
-(`theme/_spring.scss`) fills it with a `box-shadow` in the colour the panel
+(`theme/_spring.scss`; `spring.strip-left($colour)` returns the value, for a panel that keeps a shadow of its own, as the drawer does) fills it with a `box-shadow` in the colour the panel
 shows at that edge. A shadow adds no layout or scroll height, and stays
 off-screen while the panel rests. A panel on a sheet (`list-chrome.sheet-column`)
 shows the sheet at its edge only while the sheet fills its column, so it takes

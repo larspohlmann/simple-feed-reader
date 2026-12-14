@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { bounceOnArrivalAtTop } from '../../../shared/scroll-host/top-landing';
+import { bounceOnArrival } from '../../../shared/scroll-host/scroll-landing';
 import { LayoutService } from '../../layout.service';
 import { ListScrollMemory } from '../../scroll/list-scroll-memory';
 import { nextHeaderHidden } from '../../scroll/header-scroll';
@@ -197,7 +197,7 @@ export class ListScrollState {
   private landOnTop(scroller: ScrollHost): void {
     this.stopLanding();
     if (this.options.reduceMotion) return;
-    this.stopLanding = bounceOnArrivalAtTop(scroller, scroller.content);
+    this.stopLanding = bounceOnArrival(scroller, scroller.content, 0);
   }
 
   cancelSettle(): void {

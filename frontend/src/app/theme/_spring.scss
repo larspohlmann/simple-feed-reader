@@ -4,6 +4,10 @@
 // off-screen while it rests, covers the gap (#2927). Under the panel's length, or a band opens; 7 clears the 6 % overshoot.
 $strip-offset: 7;
 
+@function strip-left($colour) {
+  @return -#{$strip-offset}vw 0 0 0 $colour;
+}
+
 @mixin edge-strip-right($colour) {
   box-shadow: #{$strip-offset}vw 0 0 0 $colour;
 }

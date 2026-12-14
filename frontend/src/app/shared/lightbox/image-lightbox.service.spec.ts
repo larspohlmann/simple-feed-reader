@@ -101,6 +101,49 @@ describe('ImageLightbox', () => {
     expect(photoSwipe.init).toHaveBeenCalledTimes(1);
   });
 
+  describe('on the spring (#2934)', () => {
+    beforeEach(() => {
+      document.documentElement.style.setProperty('--spring', 'linear(0, 1.06, 1)');
+      document.documentElement.style.setProperty('--spring-duration', '0.53s');
+    });
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty('--spring');
+      document.documentElement.style.removeProperty('--spring-duration');
+    });
+
+    it('opens on PhotoSwipe’s own fade: a spring cannot show in opacity', async () => {
+      await lightbox.open(galleryOf([slide()]));
+
+      const { options } = FakePhotoSwipe.latest();
+      expect(options).not.toHaveProperty('easing');
+      expect(options).not.toHaveProperty('showAnimationDuration');
+    });
+
+    it('zooms on the spring once it is open', async () => {
+      await lightbox.open(galleryOf([slide()]));
+      const photoSwipe = FakePhotoSwipe.latest();
+
+      photoSwipe.dispatch('openingAnimationEnd');
+
+      expect(photoSwipe.options).toMatchObject({
+        easing: 'linear(0, 1.06, 1)',
+        zoomAnimationDuration: 530,
+      });
+    });
+
+    it('closes on PhotoSwipe’s own curve, as exits do', async () => {
+      await lightbox.open(galleryOf([slide()]));
+      const photoSwipe = FakePhotoSwipe.latest();
+      photoSwipe.dispatch('openingAnimationEnd');
+
+      photoSwipe.dispatch('close');
+
+      expect(photoSwipe.options.easing).toBe('cubic-bezier(.4,0,.22,1)');
+      expect(photoSwipe.options).not.toHaveProperty('hideAnimationDuration');
+    });
+  });
+
   it('labels its controls in the active language', async () => {
     await lightbox.open(galleryOf([slide()]));
 

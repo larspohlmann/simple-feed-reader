@@ -33,7 +33,7 @@
       (jump)="onJump($event)"
     />
 
-    <main class="sections">
+    <main #sectionList class="sections">
       <p class="subtitle">{{ 'discover.subtitle' | transloco }}</p>
 
       @if (error()) {
