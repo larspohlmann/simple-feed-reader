@@ -112,12 +112,22 @@ describe('ImageLightbox', () => {
       document.documentElement.style.removeProperty('--spring-duration');
     });
 
-    it('zooms open and zooms in on the spring', async () => {
+    it('opens on PhotoSwipe’s own fade: a spring cannot show in opacity', async () => {
       await lightbox.open(galleryOf([slide()]));
 
-      expect(FakePhotoSwipe.latest().options).toMatchObject({
+      const { options } = FakePhotoSwipe.latest();
+      expect(options).not.toHaveProperty('easing');
+      expect(options).not.toHaveProperty('showAnimationDuration');
+    });
+
+    it('zooms on the spring once it is open', async () => {
+      await lightbox.open(galleryOf([slide()]));
+      const photoSwipe = FakePhotoSwipe.latest();
+
+      photoSwipe.dispatch('openingAnimationEnd');
+
+      expect(photoSwipe.options).toMatchObject({
         easing: 'linear(0, 1.06, 1)',
-        showAnimationDuration: 530,
         zoomAnimationDuration: 530,
       });
     });
@@ -125,6 +135,7 @@ describe('ImageLightbox', () => {
     it('closes on PhotoSwipe’s own curve, as exits do', async () => {
       await lightbox.open(galleryOf([slide()]));
       const photoSwipe = FakePhotoSwipe.latest();
+      photoSwipe.dispatch('openingAnimationEnd');
 
       photoSwipe.dispatch('close');
 

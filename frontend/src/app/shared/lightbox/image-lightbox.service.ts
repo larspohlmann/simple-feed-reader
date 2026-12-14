@@ -54,7 +54,7 @@ export class ImageLightbox {
     this.registerElements(lightbox);
     this.correctPlaceholderSizes(lightbox);
     photoSwipe.on('destroy', () => this.release(lightbox));
-    photoSwipe.on('close', () => (photoSwipe.options.easing = PHOTOSWIPE_EASING));
+    this.springZooms(photoSwipe);
     const closed = new Promise<void>((resolve) => photoSwipe.on('destroy', () => resolve()));
     photoSwipe.init();
     return { close: () => this.closeIfCurrent(photoSwipe), closed };
@@ -99,8 +99,14 @@ export class ImageLightbox {
       arrowNextSVG: symbol('chevron_right'),
       closeSVG: symbol('close'),
       zoomSVG: symbol('zoom_in'),
-      ...springTiming(),
+      zoomAnimationDuration: spring().duration,
     };
+  }
+
+  /** One easing serves opening, zooming and closing; only the zoom between them springs. */
+  private springZooms(photoSwipe: PhotoSwipe): void {
+    photoSwipe.on('openingAnimationEnd', () => (photoSwipe.options.easing = spring().easing));
+    photoSwipe.on('close', () => (photoSwipe.options.easing = PHOTOSWIPE_EASING));
   }
 
   private registerElements({ photoSwipe, gallery }: OpenLightbox): void {
@@ -210,15 +216,10 @@ function symbol(name: string): string {
 /** PhotoSwipe's default, kept for closing: exits don't spring (#2934). */
 const PHOTOSWIPE_EASING = 'cubic-bezier(.4,0,.22,1)';
 
-function springTiming(): Pick<
-  PhotoSwipeOptions,
-  'easing' | 'showAnimationDuration' | 'zoomAnimationDuration'
-> {
+function spring(): { easing: string; duration: number } {
   const root = getComputedStyle(document.documentElement);
-  const duration = parseFloat(root.getPropertyValue('--spring-duration')) * 1000;
   return {
     easing: root.getPropertyValue('--spring').trim(),
-    showAnimationDuration: duration,
-    zoomAnimationDuration: duration,
+    duration: parseFloat(root.getPropertyValue('--spring-duration')) * 1000,
   };
 }
