@@ -70,7 +70,7 @@ final class RecommendationSettingsRepository extends ServiceEntityRepository
         $qb = $this->scheduledProfiles($now)->join(
             AiProviderSettings::class,
             'connection',
-            Join::WITH,
+            Join::ON,
             'connection.id = COALESCE(IDENTITY(s.profileConnection), IDENTITY(owner.activeAiProviderSettings))',
         );
         ReadyAiConnectionDql::restrictToReadyToWriteText($qb, 'connection');

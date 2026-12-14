@@ -194,11 +194,11 @@ final class UserRepository extends ServiceEntityRepository implements UserLoader
     public function hasActiveTrendingReaderWithTitleConnection(\DateTimeImmutable $now): bool
     {
         $qb = $this->restrictToActiveTrendingReaders($this->createQueryBuilder('u'), $now)
-            ->leftJoin(StorySettings::class, 'story', Join::WITH, 'story.user = u')
+            ->leftJoin(StorySettings::class, 'story', Join::ON, 'story.user = u')
             ->join(
                 AiProviderSettings::class,
                 'writer',
-                Join::WITH,
+                Join::ON,
                 'writer.id = COALESCE(IDENTITY(story.writingConnection), IDENTITY(u.activeAiProviderSettings))',
             )
             ->andWhere('story.titlesEnabled = true OR (story.user IS NULL AND :titlesDefault = true)')
