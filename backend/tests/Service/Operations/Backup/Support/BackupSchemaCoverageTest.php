@@ -29,6 +29,7 @@ use App\Entity\MailServerSettings;
 use App\Entity\MutedEntry;
 use App\Entity\MutedTerm;
 use App\Entity\NetworkExclusion;
+use App\Entity\PlannedTaskRun;
 use App\Entity\PrivateFeedSyncChange;
 use App\Entity\ProfileRun;
 use App\Entity\ProxyServerSettings;
@@ -164,6 +165,8 @@ final class BackupSchemaCoverageTest extends DbTestCase
             . 'scheme, and a restore finds or creates the row.',
         WorkerHeartbeat::class => 'Liveness telemetry for the "For you" run drivers, one row per '
             . 'RecommendationDriverKind.',
+        PlannedTaskRun::class => 'When each planned task last ran, kept up, missed or failed (#2923); '
+            . 'operational telemetry, rewritten on every run.',
         MailSendFailure::class => 'The instance\'s automated-mail failure log (#882); operational telemetry, '
             . 'cleared on the next successful send.',
         ShareEnrichment::class => 'The instance\'s queue of entries whose embed or link cards are still to come '
