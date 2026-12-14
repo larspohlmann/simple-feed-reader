@@ -80,8 +80,8 @@ final readonly class MaintenanceTick
         foreach ($this->sweeps as $name => $sweep) {
             $this->managerReopener->ensureManagerOpen();
             $activeTasks = $this->findActiveTasks($sweep);
+            $this->recordIdleTasks($sweep, $activeTasks);
             if ([] === $activeTasks) {
-                $this->plannedTaskRecorder->recordIdle($this->tickRun(...$sweep->plannedTasks()));
                 $reports[$name] = $sweep->idleReport();
 
                 continue;
@@ -120,6 +120,18 @@ final readonly class MaintenanceTick
             $sweep->plannedTasks(),
             fn (PlannedTask $task): bool => $this->plannedTaskActivity->isActive($task),
         ));
+    }
+
+    /** @param list<PlannedTask> $activeTasks */
+    private function recordIdleTasks(MaintenanceSweepInterface $sweep, array $activeTasks): void
+    {
+        $idleTasks = array_filter(
+            $sweep->plannedTasks(),
+            static fn (PlannedTask $task): bool => !in_array($task, $activeTasks, true),
+        );
+        if ([] !== $idleTasks) {
+            $this->plannedTaskRecorder->recordIdle($this->tickRun(...$idleTasks));
+        }
     }
 
     private function tickRun(PlannedTask ...$tasks): PlannedRunModel

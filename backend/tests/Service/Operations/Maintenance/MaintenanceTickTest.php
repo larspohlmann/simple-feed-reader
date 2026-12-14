@@ -283,7 +283,7 @@ final class MaintenanceTickTest extends DbTestCase
         self::assertNotNull($this->findRecordOf(PlannedTask::Digests));
     }
 
-    public function testAPartlyActiveSweepRunsAndRecordsOnlyItsActiveTasks(): void
+    public function testAPartlyActiveSweepRunsAndKeepsItsInactiveTasksRowsCurrent(): void
     {
         $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
         $sweep = new RecordingMaintenanceSweep(
@@ -293,6 +293,7 @@ final class MaintenanceTickTest extends DbTestCase
         );
         $refreshRunner = RefreshRunners::fromContainer(self::getContainer(), $this->entityManager, $clock)
             ->build(new StubPassFetcher(), new StubFeedFetcher());
+        $tickStartedAt = $this->wholeSecondNow();
 
         $this->tickOver(
             $refreshRunner,
@@ -302,9 +303,15 @@ final class MaintenanceTickTest extends DbTestCase
         )->run();
 
         self::assertCount(1, $sweep->deadlines);
-        self::assertNotNull($this->findRecordOf(PlannedTask::RecommendationRunsAdvance));
-        self::assertNull($this->findRecordOf(PlannedTask::RecommendationRunsStart));
-        self::assertNull($this->findRecordOf(PlannedTask::ProfileRunsStart));
+        self::assertNotNull($this->recordOf(PlannedTask::RecommendationRunsAdvance)->getKeptUpAt());
+        foreach ([PlannedTask::RecommendationRunsStart, PlannedTask::ProfileRunsStart] as $task) {
+            $record = $this->recordOf($task);
+            self::assertSame(PlannedTaskDriver::Tick, $record->getDriver(), $task->value);
+            self::assertGreaterThanOrEqual($tickStartedAt, $record->getKeptUpAt(), $task->value);
+            self::assertLessThanOrEqual($this->wholeSecondNow(), $record->getKeptUpAt(), $task->value);
+            self::assertFalse($record->isUnfinished(), $task->value);
+            self::assertNull($record->getMissedAt(), $task->value);
+        }
     }
 
     public function testAnAbortedRefreshRecordsNoMissForAnInactiveSweep(): void
@@ -367,6 +374,11 @@ final class MaintenanceTickTest extends DbTestCase
                 return false;
             }
         }]);
+    }
+
+    private function wholeSecondNow(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable(gmdate('Y-m-d H:i:s'), new \DateTimeZone('UTC'));
     }
 
     private function findRecordOf(PlannedTask $task): ?PlannedTaskRun
