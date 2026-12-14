@@ -19,7 +19,7 @@ final readonly class PlannedTaskActivity
 
     public function isActive(PlannedTask $task): bool
     {
-        $named = false;
+        $hasCheck = false;
 
         foreach ($this->features as $feature) {
             if (!in_array($task, $feature->plannedTasks(), true)) {
@@ -30,9 +30,9 @@ final readonly class PlannedTaskActivity
                 return true;
             }
 
-            $named = true;
+            $hasCheck = true;
         }
 
-        return !$named;
+        return !$hasCheck;
     }
 }
