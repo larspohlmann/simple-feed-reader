@@ -152,11 +152,7 @@ final readonly class PlannedTaskOverview
      */
     private function isHidden(PlannedTask $task, array $runs, \DateTimeImmutable $now, array $backlogs): bool
     {
-        $soleDriver = match (true) {
-            $task->isSchedulerOnly() => PlannedTaskDriver::Scheduler,
-            $task->isTickOnly() => PlannedTaskDriver::Tick,
-            default => null,
-        };
+        $soleDriver = $task->soleDriver();
         if ($soleDriver === null || $this->hasWaitingWork($backlogs)) {
             return false;
         }

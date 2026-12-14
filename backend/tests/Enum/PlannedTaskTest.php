@@ -5,20 +5,25 @@ declare(strict_types=1);
 namespace App\Tests\Enum;
 
 use App\Enum\PlannedTask;
+use App\Enum\PlannedTaskDriver;
 use PHPUnit\Framework\TestCase;
 
 final class PlannedTaskTest extends TestCase
 {
-    public function testOnlyThePurgeIsSchedulerOnlyAndOnlyTheTickIsTickOnly(): void
+    public function testOnlyThePurgeHasTheSchedulerAndOnlyTheTickHasTheTickAsSoleDriver(): void
     {
-        $schedulerOnly = array_filter(
-            PlannedTask::cases(),
-            static fn (PlannedTask $task): bool => $task->isSchedulerOnly(),
-        );
-        $tickOnly = array_filter(PlannedTask::cases(), static fn (PlannedTask $task): bool => $task->isTickOnly());
+        $soleDrivers = [];
+        foreach (PlannedTask::cases() as $task) {
+            $soleDrivers[$task->value] = $task->soleDriver();
+        }
 
-        self::assertSame([PlannedTask::FailedMessagePurge], array_values($schedulerOnly));
-        self::assertSame([PlannedTask::MaintenanceTick], array_values($tickOnly));
+        self::assertSame(
+            [
+                PlannedTask::FailedMessagePurge->value => PlannedTaskDriver::Scheduler,
+                PlannedTask::MaintenanceTick->value => PlannedTaskDriver::Tick,
+            ],
+            array_filter($soleDrivers),
+        );
     }
 
     public function testFrequenciesMatchThePlannedCadence(): void

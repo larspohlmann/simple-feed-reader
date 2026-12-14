@@ -59,13 +59,12 @@ enum PlannedTask: string
         };
     }
 
-    public function isSchedulerOnly(): bool
+    public function soleDriver(): ?PlannedTaskDriver
     {
-        return $this === self::FailedMessagePurge;
-    }
-
-    public function isTickOnly(): bool
-    {
-        return $this === self::MaintenanceTick;
+        return match ($this) {
+            self::FailedMessagePurge => PlannedTaskDriver::Scheduler,
+            self::MaintenanceTick => PlannedTaskDriver::Tick,
+            default => null,
+        };
     }
 }

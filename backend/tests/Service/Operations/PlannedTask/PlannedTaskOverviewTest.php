@@ -296,7 +296,7 @@ final class PlannedTaskOverviewTest extends TestCase
         self::assertSame(
             array_values(array_filter(
                 PlannedTask::cases(),
-                static fn (PlannedTask $task): bool => !$task->isSchedulerOnly(),
+                static fn (PlannedTask $task): bool => $task->soleDriver() !== PlannedTaskDriver::Scheduler,
             )),
             $listed,
         );
