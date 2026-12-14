@@ -40,6 +40,6 @@ final readonly class WeekStoryBuildPolicy implements StoryBuildPolicyInterface
 
     public function prune(StoryBuildModel $build): int
     {
-        return $this->history->pruneUnfollowedOutside($build);
+        return $this->history->pruneUnfollowedLoneStoriesOutside($build);
     }
 }

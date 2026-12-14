@@ -110,15 +110,19 @@ final readonly class TrendingStoryHistoryRepository
         return $storyIdByEntry;
     }
 
-    /** No future group can overlap a story without a member in the build's week; one a reader follows stays. */
-    public function pruneUnfollowedOutside(StoryBuildModel $build): int
+    /**
+     * A story outside the week still relates its articles (#2921) until retention leaves it fewer than two members;
+     * one a reader follows stays.
+     */
+    public function pruneUnfollowedLoneStoriesOutside(StoryBuildModel $build): int
     {
         return (int) $this->connection()->executeStatement(
             'DELETE FROM trending_story WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM trending_story_follow follower'
             . ' WHERE follower.story_id = trending_story.id)'
             . ' AND NOT EXISTS (SELECT 1 FROM trending_story_entry member'
             . ' JOIN entry recent ON recent.id = member.entry_id'
-            . ' WHERE member.story_id = trending_story.id AND recent.effective_date >= ?)',
+            . ' WHERE member.story_id = trending_story.id AND recent.effective_date >= ?)'
+            . ' AND (SELECT COUNT(*) FROM trending_story_entry kept WHERE kept.story_id = trending_story.id) < 2',
             [$build->userId, NaiveUtc::format($build->since)],
         );
     }

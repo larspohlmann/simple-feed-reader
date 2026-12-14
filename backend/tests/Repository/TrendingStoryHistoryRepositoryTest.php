@@ -583,7 +583,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
             ),
             $this->build(TrendingWindow::Week),
         );
-        $pruned = $this->history()->pruneUnfollowedOutside($this->build(TrendingWindow::Week));
+        $pruned = $this->history()->pruneUnfollowedLoneStoriesOutside($this->build(TrendingWindow::Week));
 
         self::assertSame(1, $pruned);
         self::assertSame([$story->requireId(), $followed->requireId()], $this->storyIds());
@@ -778,24 +778,30 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         self::assertSame(301, $this->placedCount());
     }
 
-    public function testPruningDeletesUnfollowedStoriesWithNoMemberInTheWeek(): void
+    public function testPruningDeletesUnfollowedStoriesThatRelateNoTwoArticlesAndHaveNoMemberInTheWeek(): void
     {
         $feed = $this->fixtures->feed('prune');
         $old = $this->fixtures->entry($feed, 'Old', '2031-05-07 11:59:59');
+        $older = $this->fixtures->entry($feed, 'Older', '2031-04-01 08:00:00');
         $onTheStart = $this->fixtures->entry($feed, 'On the start', '2031-05-07 12:00:00');
         $gone = $this->fixtures->story(TrendingWindow::Week, '2031-05-08 00:00:00', $old);
         $followed = $this->fixtures->story(TrendingWindow::Week, '2031-05-08 00:00:00', $old);
         $kept = $this->fixtures->story(TrendingWindow::Week, '2031-05-08 00:00:00', $old, $onTheStart);
+        $oldPair = $this->fixtures->story(TrendingWindow::Week, '2031-05-08 00:00:00', $older, $old);
+        $recentSingle = $this->fixtures->story(TrendingWindow::Week, '2031-05-08 00:00:00', $onTheStart);
         $empty = $this->fixtures->story(TrendingWindow::Week, '2031-05-08 00:00:00', $old);
         $this->entityManager->getConnection()
             ->executeStatement('DELETE FROM trending_story_entry WHERE story_id = ?', [$empty->requireId()]);
         $this->fixtures->follow($this->fixtures->reader('follower@example.com'), $followed, '2031-05-08 00:00:00');
         $this->fixtures->hide($this->fixtures->reader('hider@example.com'), $gone);
 
-        $pruned = $this->history()->pruneUnfollowedOutside($this->build(TrendingWindow::Week));
+        $pruned = $this->history()->pruneUnfollowedLoneStoriesOutside($this->build(TrendingWindow::Week));
 
         self::assertSame(2, $pruned);
-        self::assertSame([$followed->requireId(), $kept->requireId()], $this->storyIds());
+        self::assertSame(
+            [$followed->requireId(), $kept->requireId(), $oldPair->requireId(), $recentSingle->requireId()],
+            $this->storyIds(),
+        );
         self::assertSame([], $this->hides());
     }
 
@@ -970,7 +976,7 @@ final class TrendingStoryHistoryRepositoryTest extends DbTestCase
         $this->fixtures->story(TrendingWindow::Week, '2031-05-08 00:00:00', $old);
         $othersStory = $this->fixtures->storyOf($other, TrendingWindow::Week, '2031-05-08 00:00:00', $old);
 
-        $pruned = $this->history()->pruneUnfollowedOutside($this->build(TrendingWindow::Week));
+        $pruned = $this->history()->pruneUnfollowedLoneStoriesOutside($this->build(TrendingWindow::Week));
 
         self::assertSame(1, $pruned);
         self::assertSame([$othersStory->requireId()], $this->storyIds());
