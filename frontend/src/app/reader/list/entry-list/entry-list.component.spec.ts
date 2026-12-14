@@ -1876,6 +1876,73 @@ describe('EntryListComponent', () => {
     expect(groupIds).not.toContain(15);
   });
 
+  describe('the gap a leaving row closes (#2941)', () => {
+    function collapse(slot: Element, animationName: string): void {
+      const event = new Event('animationend', { bubbles: true });
+      Object.defineProperty(event, 'animationName', { value: animationName });
+      slot.dispatchEvent(event);
+    }
+
+    function slotsOf(fixture: ComponentFixture<EntryListComponent>) {
+      const slots = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.row-slot'),
+      );
+      const animated = slots.map((slot) => {
+        const animate = jest.fn();
+        slot.animate = animate;
+        return animate;
+      });
+      return { slots, animated };
+    }
+
+    it.each(['list', 'magazine'])(
+      'settles the %s rows below on the spring once the slot has collapsed',
+      (layout) => {
+        const fixture = mount({
+          layout,
+          items: [entry(1), entry(2), entry(3)],
+          leavingIds: new Set([1]),
+        });
+        const { slots, animated } = slotsOf(fixture);
+
+        collapse(slots[0], 'row-leave');
+
+        expect(animated[0]).not.toHaveBeenCalled();
+        expect(animated[1]).toHaveBeenCalledTimes(1);
+        expect(animated[2]).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each([
+      [
+        'the collapse under the name Angular scopes it to',
+        '_ngcontent-ng-c3263687865_row-leave',
+        1,
+      ],
+      ['not the magazine gap closing beside it', '_ngcontent-ng-c3263687865_magazine-gap-close', 0],
+    ])('settles on %s', (_case, animationName, settles) => {
+      const fixture = mount({
+        layout: 'magazine',
+        items: [entry(1), entry(2)],
+        leavingIds: new Set([1]),
+      });
+      const { slots, animated } = slotsOf(fixture);
+
+      collapse(slots[0], animationName);
+
+      expect(animated[1]).toHaveBeenCalledTimes(settles);
+    });
+
+    it('ignores an animation inside a row ending', () => {
+      const fixture = mount({ items: [entry(1), entry(2)], leavingIds: new Set([1]) });
+      const { slots, animated } = slotsOf(fixture);
+
+      collapse(slots[0].querySelector('.row-slot-inner')!, 'row-leave');
+
+      expect(animated[1]).not.toHaveBeenCalled();
+    });
+  });
+
   it('renders flat rows when layout is list', () => {
     const element = mount({ layout: 'list' }).nativeElement as HTMLElement;
     expect(element.querySelectorAll('app-entry-row').length).toBe(2);

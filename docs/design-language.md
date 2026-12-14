@@ -578,13 +578,18 @@ Use them together: `transform var(--spring-duration) var(--spring)`.
   article, action sheet, big player, the narrow sidebar drawer as it opens), the corner
   buttons appearing, the toggle knob, the disclosure chevron, the stepper fill, a dropped
   drag row, the pull-to-refresh rows and tray returning to rest or settling open (#2938).
+- **A gap closing settles on the spring (#2941).** A row leaving a saved view still
+  fades and collapses on its own timing, but once it has collapsed, the rows on screen
+  below it carry on up by `--space-5` and spring back (`dipOnSpring()`, as the jump
+  landings do). A collapsing height can't overshoot below zero, so the spring shows
+  in the rows that close the gap, not in the leaving row.
 - **A smooth jump lands on the spring (#2932, #2935):** back to top, a contents or
   related-articles jump in an article, a category jump on Discover. The scroll stays the
   browser's native smooth scroll, whose curve CSS cannot set. When it arrives,
   `bounceOnArrival()` (`shared/scroll-host/scroll-landing.ts`) dips the content by
   `--space-5` on `--spring-impulse`, the way it was travelling: the same spring struck
   from rest, which ends where it began.
-- **Does not spring:** exits (a leaving panel or row must not bounce, and the
+- **Does not spring:** exits (a leaving panel or row must not bounce itself, and the
   list's close animations are timed against each other), motion that follows
   the scroll (`--bar-slide`), progress bars, colour and background fades, and
   loops (spinner, pulses, marquee).
