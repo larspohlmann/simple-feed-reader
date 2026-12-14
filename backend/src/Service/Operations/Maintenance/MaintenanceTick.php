@@ -69,6 +69,7 @@ final readonly class MaintenanceTick
                 RefreshRequestModel::allDue(self::REFRESH_BUDGET_SECONDS),
             ),
         );
+        $this->managerReopener->ensureManagerOpen();
         $inactiveTasks = $this->plannedTaskActivity->findInactiveTasks();
         $sweeps = $refresh->isAborted()
             ? $this->skippedSweeps($inactiveTasks)
