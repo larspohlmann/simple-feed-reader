@@ -38,9 +38,7 @@ final readonly class FailoverRequestSender
      */
     public function send(string $method, string $url, GuardedUrlModel $guarded, array $options): ResponseInterface
     {
-        return $this->sendWithFailover(
-            new FailoverRequest(RepeatSafety::fromMethod($method), $method, $url, $guarded, $options),
-        );
+        return $this->sendWithFailover(FailoverRequest::fromMethod($method, $url, $guarded, $options));
     }
 
     /**
@@ -56,9 +54,7 @@ final readonly class FailoverRequestSender
         GuardedUrlModel $guarded,
         array $options,
     ): ResponseInterface {
-        return $this->sendWithFailover(
-            new FailoverRequest(RepeatSafety::Repeatable, $method, $url, $guarded, $options),
-        );
+        return $this->sendWithFailover(FailoverRequest::fromRepeatableMethod($method, $url, $guarded, $options));
     }
 
     private function sendWithFailover(FailoverRequest $request): ResponseInterface
@@ -89,9 +85,7 @@ final readonly class FailoverRequestSender
         GuardedUrlModel $guarded,
         array $options,
     ): ResponseInterface {
-        return $this->sendDirect(
-            new FailoverRequest(RepeatSafety::fromMethod($method), $method, $url, $guarded, $options),
-        );
+        return $this->sendDirect(FailoverRequest::fromMethod($method, $url, $guarded, $options));
     }
 
     /**
@@ -108,7 +102,7 @@ final readonly class FailoverRequestSender
         GuardedUrlModel $guarded,
         array $options,
     ): ResponseInterface {
-        return $this->sendDirect(new FailoverRequest(RepeatSafety::Repeatable, $method, $url, $guarded, $options));
+        return $this->sendDirect(FailoverRequest::fromRepeatableMethod($method, $url, $guarded, $options));
     }
 
     private function sendDirect(FailoverRequest $request): ResponseInterface
@@ -148,7 +142,6 @@ final readonly class FailoverRequestSender
      */
     private function attemptProxied(FailoverRequest $request, ProxyConfigModel $proxy): ResponseInterface
     {
-        $repeatSafety = $request->repeatSafety;
         $response = $this->httpClient->request($request->method, $request->url, $request->buildProxiedOptions($proxy));
 
         try {
@@ -157,16 +150,16 @@ final readonly class FailoverRequestSender
             $response->cancel();
             // With fallback off, going direct would leak the real server IP the proxy hides.
             $mayGoDirect = $proxy->directFallback
-                && $this->failover->allowsRetryAfterFailure($repeatSafety, $response, $transportError);
+                && $this->failover->allowsRetryAfterFailure($request->repeatSafety, $response, $transportError);
             if (!$mayGoDirect) {
-                throw $this->buildSurfacedError($repeatSafety, $response, $transportError);
+                throw $this->buildSurfacedError($request->repeatSafety, $response, $transportError);
             }
 
             throw new ProxiedAttemptFailedException(previous: $transportError);
         }
 
         // A CDN/WAF refusal of the proxy's egress IP may still be served directly, but only with fallback on.
-        if ($proxy->directFallback && $this->failover->allowsRetryAfterStatus($repeatSafety, $status)) {
+        if ($proxy->directFallback && $this->failover->allowsRetryAfterStatus($request->repeatSafety, $status)) {
             $response->cancel();
 
             throw new ProxiedAttemptFailedException();
@@ -178,8 +171,7 @@ final readonly class FailoverRequestSender
     /** @throws TransportExceptionInterface when the final family's connection fails */
     private function sendPinnedFamilies(FailoverRequest $request): ResponseInterface
     {
-        $repeatSafety = $request->repeatSafety;
-        $finalAttempt = $request->pinnedAttemptCount() - 1;
+        $finalAttempt = $request->finalPinnedAttempt();
 
         for ($index = 0; $index <= $finalAttempt; $index++) {
             $response = $this->httpClient->request(
@@ -197,15 +189,15 @@ final readonly class FailoverRequestSender
                 $response->cancel();
                 if (
                     $canFailOver
-                    && $this->failover->allowsRetryAfterFailure($repeatSafety, $response, $transportError)
+                    && $this->failover->allowsRetryAfterFailure($request->repeatSafety, $response, $transportError)
                 ) {
                     continue;
                 }
 
-                throw $this->buildSurfacedError($repeatSafety, $response, $transportError);
+                throw $this->buildSurfacedError($request->repeatSafety, $response, $transportError);
             }
 
-            if ($canFailOver && $this->failover->allowsRetryAfterStatus($repeatSafety, $status)) {
+            if ($canFailOver && $this->failover->allowsRetryAfterStatus($request->repeatSafety, $status)) {
                 $response->cancel();
 
                 continue;

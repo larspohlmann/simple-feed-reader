@@ -22,6 +22,22 @@ final readonly class FailoverRequest
     ) {
     }
 
+    /** @param array<string, mixed> $options */
+    public static function fromMethod(string $method, string $url, GuardedUrlModel $guarded, array $options): self
+    {
+        return new self(RepeatSafety::fromMethod($method), $method, $url, $guarded, $options);
+    }
+
+    /** @param array<string, mixed> $options */
+    public static function fromRepeatableMethod(
+        string $method,
+        string $url,
+        GuardedUrlModel $guarded,
+        array $options,
+    ): self {
+        return new self(RepeatSafety::Repeatable, $method, $url, $guarded, $options);
+    }
+
     /** @return array<string, mixed> */
     public function buildProxiedOptions(ProxyConfigModel $proxy): array
     {
@@ -34,8 +50,8 @@ final readonly class FailoverRequest
         return EgressOptions::merge($this->options, EgressOptions::pinned($this->guarded, $pinAttempt));
     }
 
-    public function pinnedAttemptCount(): int
+    public function finalPinnedAttempt(): int
     {
-        return \count($this->guarded->pinnedAddressAttempts());
+        return \count($this->guarded->pinnedAddressAttempts()) - 1;
     }
 }
