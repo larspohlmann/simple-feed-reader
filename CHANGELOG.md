@@ -10,6 +10,15 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.13.2] - 2026-12-14
+
+## What's Changed
+* Article slide on the drawer's spring(700, 40) (#2966) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2967
+* fix(#2965): back from related link cards, related section on return, progress rail by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2968
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.13.1...v1.13.2
+
 ## [v1.13.1] - 2026-12-14
 
 ## What's Changed
