@@ -40,7 +40,6 @@ final class DigestSettingsRepository extends ServiceEntityRepository implements 
         return $rows;
     }
 
-    /** Whether the sweep has anyone to mail: an enabled row on an active account with a verified address. */
     public function hasAnyDigestEnabled(\DateTimeImmutable $now): bool
     {
         $qb = $this->createQueryBuilder('d')
