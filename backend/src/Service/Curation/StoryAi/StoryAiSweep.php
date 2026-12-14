@@ -64,7 +64,7 @@ final readonly class StoryAiSweep
         $report = StoryAiReportModel::none();
         foreach ($this->users->activeTrendingReaders($this->clock->now()) as $reader) {
             if ($deadline !== null && $this->clock->now() >= $deadline) {
-                return $this->hasDueStory($reader) ? $report->withStoppedForTime() : $report;
+                return $this->hasDueStory($reader) ? $report->addingLeftForTime(1) : $report;
             }
             $report = $report->plus($this->runFor($reader, $deadline));
         }
@@ -83,7 +83,7 @@ final readonly class StoryAiSweep
             $pass = new StoryAiPass($reader, $connection, $task->task(), $deadline);
             foreach (array_keys($task->findDueStories($reader, $this->clock->now())) as $storyId) {
                 if ($pass->isPastDeadline($this->clock->now())) {
-                    return $report->withStoppedForTime();
+                    return $report->addingLeftForTime(1);
                 }
                 try {
                     $report = $report->counting($task->run($pass, $storyId));

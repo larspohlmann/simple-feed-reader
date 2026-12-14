@@ -13,7 +13,7 @@ final readonly class ProfileImageSweepReportModel implements VerdictReportInterf
         public int $checked,
         public int $changed,
         public int $calls = 0,
-        public bool $stoppedForTime = false,
+        public int $leftForTime = 0,
     ) {
     }
 
@@ -24,16 +24,12 @@ final readonly class ProfileImageSweepReportModel implements VerdictReportInterf
 
     public static function outOfTime(): self
     {
-        return new self(0, 0, 0, true);
+        return new self(0, 0, 0, 1);
     }
 
     public function runVerdict(): RunVerdict
     {
-        if ($this->stoppedForTime) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($this->checked);
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->checked, $this->leftForTime);
     }
 
     #[\NoDiscard]

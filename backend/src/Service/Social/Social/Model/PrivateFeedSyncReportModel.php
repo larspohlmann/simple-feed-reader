@@ -14,7 +14,7 @@ final readonly class PrivateFeedSyncReportModel implements VerdictReportInterfac
         public int $skipped,
         public int $added,
         public int $removed,
-        public bool $stoppedForTime = false,
+        public int $leftForTime = 0,
     ) {
     }
 
@@ -25,16 +25,12 @@ final readonly class PrivateFeedSyncReportModel implements VerdictReportInterfac
 
     public static function outOfTime(): self
     {
-        return new self(0, 0, 0, 0, true);
+        return new self(0, 0, 0, 0, 1);
     }
 
     public function runVerdict(): RunVerdict
     {
-        if ($this->stoppedForTime) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($this->checked);
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->checked, $this->leftForTime);
     }
 
     #[\NoDiscard]

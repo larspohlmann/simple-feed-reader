@@ -13,7 +13,7 @@ final readonly class HiddenProfileSwitchReportModel implements VerdictReportInte
         public int $started,
         public int $finished,
         public int $waiting = 0,
-        public bool $stoppedForTime = false,
+        public int $leftForTime = 0,
     ) {
     }
 
@@ -24,16 +24,15 @@ final readonly class HiddenProfileSwitchReportModel implements VerdictReportInte
 
     public static function outOfTime(): self
     {
-        return new self(0, 0, 0, true);
+        return new self(0, 0, 0, 1);
     }
 
     public function runVerdict(): RunVerdict
     {
-        if ($this->stoppedForTime) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return $this->isIdle() ? RunVerdict::NothingDue : RunVerdict::Worked;
+        return RunVerdict::fromWorkDoneAndLeftForTime(
+            $this->started + $this->finished + $this->waiting,
+            $this->leftForTime,
+        );
     }
 
     #[\NoDiscard]

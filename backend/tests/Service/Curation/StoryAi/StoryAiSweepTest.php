@@ -135,7 +135,7 @@ final class StoryAiSweepTest extends DbTestCase
 
         self::assertSame([[$reader->requireId(), 3]], $task->runs);
         self::assertSame(RunVerdict::Worked, $report->runVerdict());
-        self::assertTrue($report->stoppedForTime);
+        self::assertSame(1, $report->leftForTime);
     }
 
     public function testADeadlineThatLapsesAfterTheLastStoryIsNotOutOfTime(): void
@@ -149,7 +149,7 @@ final class StoryAiSweepTest extends DbTestCase
 
         $report = $this->sweep($task)->runDueBefore($this->clock->now()->modify('+30 seconds'));
 
-        self::assertFalse($report->stoppedForTime);
+        self::assertSame(0, $report->leftForTime);
     }
 
     public function testARateLimitIsNotOutOfTime(): void
@@ -163,7 +163,7 @@ final class StoryAiSweepTest extends DbTestCase
 
         $report = $this->sweep($task)->runDue();
 
-        self::assertFalse($report->stoppedForTime);
+        self::assertSame(0, $report->leftForTime);
         self::assertSame(RunVerdict::Worked, $report->runVerdict());
     }
 

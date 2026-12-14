@@ -17,7 +17,7 @@ final readonly class LinkResolutionReportModel implements VerdictReportInterface
         public int $unresolved,
         public int $deferred,
         public float $seconds,
-        public bool $stoppedForTime = false,
+        public int $leftForTime = 0,
     ) {
     }
 
@@ -28,16 +28,12 @@ final readonly class LinkResolutionReportModel implements VerdictReportInterface
 
     public static function outOfTime(): self
     {
-        return new self(0, 0, 0, 0, 0, 0.0, true);
+        return new self(0, 0, 0, 0, 0, 0.0, 1);
     }
 
     public function runVerdict(): RunVerdict
     {
-        if ($this->stoppedForTime) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($this->considered);
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->considered, $this->leftForTime);
     }
 
     #[\NoDiscard]

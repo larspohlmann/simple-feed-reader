@@ -14,7 +14,7 @@ final readonly class NotificationPollReportModel implements VerdictReportInterfa
         public int $failed,
         public int $newRows,
         public int $pruned,
-        public bool $stoppedForTime = false,
+        public int $leftForTime = 0,
     ) {
     }
 
@@ -25,16 +25,12 @@ final readonly class NotificationPollReportModel implements VerdictReportInterfa
 
     public static function outOfTime(): self
     {
-        return new self(0, 0, 0, 0, true);
+        return new self(0, 0, 0, 0, 1);
     }
 
     public function runVerdict(): RunVerdict
     {
-        if ($this->stoppedForTime) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($this->accounts);
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->accounts, $this->leftForTime);
     }
 
     #[\NoDiscard]

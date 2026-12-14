@@ -9,7 +9,7 @@ use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
 
 final readonly class TranscriptSweepReportModel implements VerdictReportInterface
 {
-    public function __construct(public int $claimed, public int $filled, public bool $stoppedForTime = false)
+    public function __construct(public int $claimed, public int $filled, public int $leftForTime = 0)
     {
     }
 
@@ -20,16 +20,12 @@ final readonly class TranscriptSweepReportModel implements VerdictReportInterfac
 
     public static function outOfTime(): self
     {
-        return new self(0, 0, true);
+        return new self(0, 0, 1);
     }
 
     public function runVerdict(): RunVerdict
     {
-        if ($this->stoppedForTime) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($this->claimed);
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->claimed, $this->leftForTime);
     }
 
     /** @return array{claimed: int, filled: int} */

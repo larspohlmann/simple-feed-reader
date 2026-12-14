@@ -13,7 +13,7 @@ final readonly class StoryAiReportModel implements VerdictReportInterface
         public int $usable,
         public int $unusable,
         public int $failed,
-        public bool $stoppedForTime = false,
+        public int $leftForTime = 0,
     ) {
     }
 
@@ -23,19 +23,17 @@ final readonly class StoryAiReportModel implements VerdictReportInterface
     }
 
     #[\NoDiscard]
-    public function withStoppedForTime(): self
+    public function addingLeftForTime(int $leftForTime): self
     {
-        return clone($this, ['stoppedForTime' => true]);
+        return clone($this, ['leftForTime' => $this->leftForTime + $leftForTime]);
     }
 
     public function runVerdict(): RunVerdict
     {
-        $processed = $this->usable + $this->unusable + $this->failed;
-        if (0 === $processed && $this->stoppedForTime) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($processed);
+        return RunVerdict::fromWorkDoneAndLeftForTime(
+            $this->usable + $this->unusable + $this->failed,
+            $this->leftForTime,
+        );
     }
 
     /** @param StoryAiOutcomeModel<mixed> $outcome */
@@ -56,7 +54,7 @@ final readonly class StoryAiReportModel implements VerdictReportInterface
             $this->usable + $other->usable,
             $this->unusable + $other->unusable,
             $this->failed + $other->failed,
-            $this->stoppedForTime || $other->stoppedForTime,
+            $this->leftForTime + $other->leftForTime,
         );
     }
 

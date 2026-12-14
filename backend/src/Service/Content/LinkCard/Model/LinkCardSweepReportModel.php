@@ -12,7 +12,7 @@ final readonly class LinkCardSweepReportModel implements VerdictReportInterface
     public function __construct(
         public int $considered,
         public int $completed,
-        public bool $stoppedForTime = false,
+        public int $leftForTime = 0,
     ) {
     }
 
@@ -23,16 +23,12 @@ final readonly class LinkCardSweepReportModel implements VerdictReportInterface
 
     public static function outOfTime(): self
     {
-        return new self(0, 0, true);
+        return new self(0, 0, 1);
     }
 
     public function runVerdict(): RunVerdict
     {
-        if ($this->stoppedForTime) {
-            return RunVerdict::OutOfTime;
-        }
-
-        return RunVerdict::fromWorkDone($this->completed);
+        return RunVerdict::fromWorkDoneAndLeftForTime($this->completed, $this->leftForTime);
     }
 
     /** @return array{considered: int, completed: int} */
