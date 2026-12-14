@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Service\Operations\Queue;
+namespace App\Service\Operations\Queue\QueueDepthList;
 
 use App\Enum\ShareEnrichmentKind;
 use App\Repository\DueFeedCriteria;
@@ -22,7 +22,7 @@ use App\Service\Operations\Queue\Model\QueueBacklogModel;
 use App\Service\Operations\Queue\Model\QueueDepthModel;
 use App\Service\Operations\Queue\Model\QueueName;
 
-final readonly class QueueDepths
+final readonly class QueueDepths implements QueueDepthListInterface
 {
     public function __construct(
         private FailedMessageRepository $failedMessages,

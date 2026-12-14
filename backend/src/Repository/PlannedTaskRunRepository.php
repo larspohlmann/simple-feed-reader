@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Entity\PlannedTaskRun;
 use App\Enum\PlannedTaskMissReason;
 use App\Service\Operations\PlannedTask\Model\PlannedTaskEventModel;
+use App\Service\Operations\PlannedTask\PlannedTaskRuns\PlannedTaskRunsInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -15,7 +16,7 @@ use Doctrine\Persistence\ManagerRegistry;
  *
  * @extends ServiceEntityRepository<PlannedTaskRun>
  */
-final class PlannedTaskRunRepository extends ServiceEntityRepository
+final class PlannedTaskRunRepository extends ServiceEntityRepository implements PlannedTaskRunsInterface
 {
     public function __construct(ManagerRegistry $registry)
     {

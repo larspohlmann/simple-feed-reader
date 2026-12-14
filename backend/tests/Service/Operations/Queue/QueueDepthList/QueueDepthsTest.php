@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Service\Operations\Queue;
+namespace App\Tests\Service\Operations\Queue\QueueDepthList;
 
 use App\Service\Operations\Queue\Model\QueueDepthModel;
-use App\Service\Operations\Queue\QueueDepths;
+use App\Service\Operations\Queue\QueueDepthList\QueueDepths;
 use App\Tests\DbTestCase;
 
 final class QueueDepthsTest extends DbTestCase
