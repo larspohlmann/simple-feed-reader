@@ -594,7 +594,9 @@ on a phone. The narrow sidebar drawer sits between the two on `--spring-drawer` 
   overshooting before it settles, and shrinks back on a plain ease as its veil fades out.
   The card centres in the visible stretch between the consumer's chrome, not in the host:
   a host over a page that scrolls runs the page's length, so a sticky `.stage` holds the
-  card, clear of `--loading-overlay-top` and `--loading-overlay-bottom` (#2963).
+  card, clear of `--loading-overlay-top` and `--loading-overlay-bottom` (#2963). A list
+  insets it at `list-chrome.$header-edge`, the header's current lower edge, not
+  `$header-clear`, which reserves the tallest header and left the card low on a scrolled phone.
 - **A smooth jump lands on the spring (#2932, #2935):** back to top, a contents or
   related-articles jump in an article, a category jump on Discover. The scroll stays the
   browser's native smooth scroll, whose curve CSS cannot set. When it arrives,

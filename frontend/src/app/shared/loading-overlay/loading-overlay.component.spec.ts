@@ -72,6 +72,17 @@ describe('LoadingOverlayComponent', () => {
       );
     });
 
+    it.each([
+      'reader/list/entry-list/entry-list.component.scss',
+      'reader/notifications/notification-list/notification-list.component.scss',
+    ])("starts %s's overlay at the header's current edge, collapsed and retracted too", (file) => {
+      expect(declarationsFor(file, 'app-loading-overlay')).toContainEqual({
+        '--loading-overlay-inset':
+          'calc(var(--app-bar-h, var(--bar-h)) + var(--list-bar-current-h) + ' +
+          'var(--app-bar-shift, 0rem)) 0 0',
+      });
+    });
+
     it('keeps an article page clear of its chrome, as the page scrolls under the overlay', () => {
       expect(
         declarationsFor(

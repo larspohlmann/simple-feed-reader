@@ -275,10 +275,10 @@ app-story-title {
 }
 
 /* The shared overlay sits over the dimmed outgoing rows. Inset below the list
-   header so the bar stays readable while it is up, and so "centred" means
-   centred in the rows the reader is looking at rather than in the whole host. */
+   header as it stands, so the bar stays readable while it is up and the card
+   centres in what is on screen below it (#2963). */
 app-loading-overlay {
-  --loading-overlay-inset: #{list-chrome.$header-clear} 0 0;
+  --loading-overlay-inset: #{list-chrome.$header-edge} 0 0;
 }
 
 .foot {
