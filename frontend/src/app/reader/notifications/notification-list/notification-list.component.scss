@@ -19,7 +19,7 @@
 }
 
 app-loading-overlay {
-  --loading-overlay-inset: #{list-chrome.$header-clear} 0 0;
+  --loading-overlay-inset: #{list-chrome.$header-edge} 0 0;
 }
 
 :host-context([data-theme='dark']) .rows {

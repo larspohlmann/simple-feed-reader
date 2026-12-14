@@ -35,6 +35,11 @@ app-article-layer[data-reading-width='full'] {
   }
 }
 
+app-loading-overlay {
+  --loading-overlay-top: var(--reader-top);
+  --loading-overlay-bottom: var(--audio-bar-h, 0rem);
+}
+
 article {
   position: relative;
   max-width: var(--article-measure);

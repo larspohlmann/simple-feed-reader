@@ -19,8 +19,14 @@ const SPRING_1400_60 =
   '0.947, 0.972, 0.989, 1.001, 1.008, 1.013, 1.014, 1.015, 1.014, 1.013, 1.011, 1.009, ' +
   '1.008, 1.006, 1.005, 1.003, 1.002, 1.002, 1.001, 1.001, 1)';
 
+const SPRING_700_40 =
+  'linear(0, 0.031, 0.107, 0.209, 0.323, 0.438, 0.548, 0.647, 0.734, 0.807, 0.867, 0.916, ' +
+  '0.953, 0.98, 1, 1.013, 1.021, 1.025, 1.027, 1.026, 1.024, 1.021, 1.018, 1.015, 1.012, ' +
+  '1.01, 1.007, 1.005, 1.004, 1.002, 1.001, 1.001, 1)';
+
 const SPRUNG = 'var(--spring-duration) var(--spring)';
 const PANEL_SPRUNG = 'var(--spring-panel-duration) var(--spring-panel)';
+const DRAWER_SPRUNG = 'var(--spring-drawer-duration) var(--spring-drawer)';
 
 const compiled = new Map<string, string>();
 const cssOf = (file: string) => {
@@ -51,11 +57,18 @@ describe('spring easing', () => {
     );
   });
 
+  it('declares the milder spring(700, 40) the sidebar drawer takes as --spring-drawer (#2963)', () => {
+    expect(tokens()).toContain(
+      `--spring-drawer: ${SPRING_700_40}; --spring-drawer-duration: 0.32s;`,
+    );
+  });
+
   it('falls back to an ease-out where linear() is unsupported', () => {
     expect(tokens()).toContain(
       '@supports not (transition-timing-function: linear(0, 1)) { :root { ' +
         '--spring: cubic-bezier(0.22, 1, 0.36, 1); --spring-duration: 0.28s; ' +
-        '--spring-panel: cubic-bezier(0.22, 1, 0.36, 1); --spring-panel-duration: 0.28s; } }',
+        '--spring-panel: cubic-bezier(0.22, 1, 0.36, 1); --spring-panel-duration: 0.28s; ' +
+        '--spring-drawer: cubic-bezier(0.22, 1, 0.36, 1); --spring-drawer-duration: 0.28s; } }',
     );
   });
 
@@ -170,9 +183,9 @@ describe('spring easing', () => {
     describe('the sidebar drawer (#2930)', () => {
       const DRAWER = '.body.is-narrow .sidebar';
 
-      it('springs open', () => {
+      it('springs open on the milder drawer spring (#2963)', () => {
         expect(declarationsFor(SHELL, `${DRAWER}.open`)).toContainEqual(
-          expect.objectContaining({ transition: `transform ${SPRUNG}` }),
+          expect.objectContaining({ transition: `transform ${DRAWER_SPRUNG}` }),
         );
       });
 

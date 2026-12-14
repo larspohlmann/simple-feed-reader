@@ -1,6 +1,8 @@
-<div class="card">
-  @if (label()) {
-    <span class="label">{{ label() }}</span>
-  }
-  <app-spinner [size]="spinnerSize()" [decorative]="true" [animate]="shown()" />
+<div class="stage">
+  <div class="card">
+    @if (label()) {
+      <span class="label">{{ label() }}</span>
+    }
+    <app-spinner [size]="spinnerSize()" [decorative]="true" [animate]="shown()" />
+  </div>
 </div>
