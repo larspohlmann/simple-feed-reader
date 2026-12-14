@@ -16,7 +16,6 @@ const MINUTE = 60;
 const HOUR = 3_600;
 const DAY = 86_400;
 
-/** How often a task is meant to run, as a translation key and its parameters. */
 export interface IntervalLabel {
   key: string;
   params: Record<string, string>;
@@ -66,6 +65,7 @@ export class TasksSectionComponent {
   formatInterval(seconds: number): IntervalLabel {
     if (seconds === DAY) return { key: 'settings.tasks.daily', params: {} };
     if (seconds === HOUR) return { key: 'settings.tasks.hourly', params: {} };
+    if (seconds === MINUTE) return { key: 'settings.tasks.everyMinute', params: {} };
     return { key: 'settings.tasks.every', params: { interval: this.formatSpan(seconds) } };
   }
 

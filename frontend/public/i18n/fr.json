@@ -928,6 +928,7 @@
         "status": "Statut"
       },
       "every": "toutes les {{interval}}",
+      "everyMinute": "chaque minute",
       "hourly": "toutes les heures",
       "daily": "chaque jour",
       "never": "Jamais",

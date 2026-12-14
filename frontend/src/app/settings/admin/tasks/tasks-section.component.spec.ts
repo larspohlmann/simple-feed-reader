@@ -86,6 +86,19 @@ describe('TasksSectionComponent', () => {
     expect(text(rows(fixture)[0].querySelector('.kept-up'))).toBe('1 min. ago');
   });
 
+  it('shows the expected interval in words', () => {
+    const fixture = show([
+      task({ task: 'recommendation_runs_advance', expectedSeconds: 10 }),
+      task({ task: 'link_cards', expectedSeconds: 60 }),
+      task({ task: 'refresh', expectedSeconds: 300 }),
+      task({ task: 'digests', expectedSeconds: 3600 }),
+      task({ task: 'planner_statistics', expectedSeconds: 86400 }),
+    ]);
+
+    const intervals = rows(fixture).map((row) => text(row.querySelector('.expected')));
+    expect(intervals).toEqual(['every 10 sec', 'every minute', 'every 5 min', 'hourly', 'daily']);
+  });
+
   it('shows each further backlog on a sub-row', () => {
     const fixture = show([
       task({
@@ -140,6 +153,20 @@ describe('TasksSectionComponent', () => {
     expect(status.classList).toContain('late');
     expect(text(status.querySelector('.verdict'))).toBe('Late');
     expect(text(status.querySelector('.misses'))).toBe('Missed 4× (no time left)');
+  });
+
+  it('marks a task whose backlog piles up', () => {
+    const fixture = show([task({ status: 'piling_up' })]);
+
+    const status = rows(fixture)[0].querySelector('.status')!;
+    expect(status.classList).toContain('piling-up');
+    expect(text(status.querySelector('.verdict'))).toBe('Piling up');
+  });
+
+  it('shows the misses without a reason when none was recorded', () => {
+    const fixture = show([task({ status: 'late', missesSinceKeptUp: 2, missReason: null })]);
+
+    expect(text(rows(fixture)[0].querySelector('.misses'))).toBe('Missed 2×');
   });
 
   it('shows the failure message of a failing task', () => {

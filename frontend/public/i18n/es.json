@@ -928,6 +928,7 @@
         "status": "Estado"
       },
       "every": "cada {{interval}}",
+      "everyMinute": "cada minuto",
       "hourly": "cada hora",
       "daily": "a diario",
       "never": "Nunca",
@@ -979,7 +980,7 @@
         "share_enrichment_self_thread": "Hilos de autorrespuestas",
         "transcripts": "Transcripciones",
         "due_feeds": "Feeds pendientes de actualizar",
-        "trending_builds": "Cálculos de Tendencias",
+        "trending_builds": "Cálculos de tendencias",
         "story_titles": "Títulos de noticias"
       }
     },
