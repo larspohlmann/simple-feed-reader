@@ -10,6 +10,8 @@ lives in the git log and the merged pull requests.
 
 ## [Unreleased]
 
+## [v1.13.0] - 2026-12-14
+
 ### Highlights
 
 This release adds related articles, rising stories in Trending and deleting your own Lemmy posts.
@@ -19,6 +21,42 @@ This release adds related articles, rising stories in Trending and deleting your
 **Trending: sagas and rising stories.** The 7-day view joins the events of one election, trial or strike into a single saga. Stories rank by how many sites cover them, and a story that gains sources fast is marked rising and listed first. Today now updates every 5 minutes.
 
 **Delete your Lemmy posts.** Your own Lemmy posts and comments get the same Delete action as your Bluesky and Mastodon posts. Deleting a post removes it on Lemmy and from your feeds.
+
+## What's Changed
+* Delete your own Lemmy posts and comments by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2904
+* Trending: merge at 30 %, created dates from member joins, fresher fallback titles (#2906 step 1) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2907
+* Trending: the 7-day view joins events into sagas (#2906 step 2) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2908
+* Trending: count sources by site, rank by coverage (#2906 step 3) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2909
+* Trending marks rising stories and ranks them first (#2906) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2910
+* Discussion links from entry bodies, and the article's own site in article view (#2911) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2912
+* Fix the sidebar on MariaDB and give the Trending badge its own endpoint by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2915
+* Trending: 5-minute day ticks on stored analyses, rarer full builds (#2906) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2916
+* fix(#2917): the refreshing pill follows the collapsing list header by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2918
+* Related articles from an article's Trending stories (#2919) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2920
+* Keep trending stories past the week so related articles reach older articles by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2922
+* Strato deploy: share one retried SSH login across the job by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2925
+* fix(#2926): bump Angular to 20.3.36 and apply npm audit fix by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2928
+* Spring easing for entrance and settle animations by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2929
+* Spring the landing when scroll-to-top arrives by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2933
+* Spring the lightbox zoom by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2936
+* Spring the landing of heading and section jumps by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2937
+* Spring the sidebar drawer when it slides in by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2931
+* Spring the pull-to-refresh return by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2940
+* Spring the rows closing the gap when an entry leaves a list by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2942
+* Admin: show every planned task's cadence beside its backlog (#2923) by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2939
+* Grow the loading overlay card in on the spring by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2944
+* Firmer, quicker spring for the article slide-in by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2946
+* Close a leaving row's gap in one smooth, composited motion by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2950
+* Background tasks table: status first, sortable columns by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2949
+* Worker refresh every minute, entry cleanup in its own 5-minute task by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2954
+* refactor(#2953): remove the two real phptramp tramp-data chains by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2955
+* fix(#2956): wait overlay on the click, and over notifications' mark all read by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2957
+* fix(#2958): update backend dependencies that composer audit flags by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2959
+* Run and show only planned tasks whose feature is in use by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2960
+* docs(#2961): highlights for v1.13.0 by @larspohlmann in https://github.com/larspohlmann/simple-feed-reader/pull/2962
+
+
+**Full Changelog**: https://github.com/larspohlmann/simple-feed-reader/compare/v1.12.2...v1.13.0
 
 ## [v1.12.2] - 2026-12-13
 
