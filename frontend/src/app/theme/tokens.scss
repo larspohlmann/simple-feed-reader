@@ -280,8 +280,8 @@
     0
   );
 
-  /* spring(1400, 60): firmer and quicker, 1.5 % overshoot, for a panel sliding in across the screen (#2945). */
-  --spring-panel: linear(
+  /* spring(1400, 60): firmer and quicker, 1.5 % overshoot, for rows gliding up into a closed gap (#2948). */
+  --spring-glide: linear(
     0,
     0.034,
     0.116,
@@ -316,10 +316,10 @@
     1.001,
     1
   );
-  --spring-panel-duration: 0.24s;
+  --spring-glide-duration: 0.24s;
 
-  /* spring(700, 40): between the two, 2.7 % overshoot, for the sidebar drawer (#2963). */
-  --spring-drawer: linear(
+  /* spring(700, 40): 2.7 % overshoot, for a panel sliding in: the article overlays and the drawer (#2966). */
+  --spring-panel: linear(
     0,
     0.031,
     0.107,
@@ -354,7 +354,7 @@
     1.001,
     1
   );
-  --spring-drawer-duration: 0.32s;
+  --spring-panel-duration: 0.32s;
 
   /* The list frame overwrites this once it measures its pane bar; the
      default is what the `calc()`s add before that. Declared here rather than
@@ -393,8 +393,8 @@
     --spring-duration: 0.28s;
     --spring-panel: cubic-bezier(0.22, 1, 0.36, 1);
     --spring-panel-duration: 0.28s;
-    --spring-drawer: cubic-bezier(0.22, 1, 0.36, 1);
-    --spring-drawer-duration: 0.28s;
+    --spring-glide: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring-glide-duration: 0.28s;
   }
 }
 
