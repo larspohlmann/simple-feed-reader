@@ -13,6 +13,7 @@ final readonly class PlannedTaskStatusModel
     /** @param list<QueueDepthModel> $backlogs */
     public function __construct(
         public PlannedTask $task,
+        /** @noinspection AutowireWrongClass Built with new, never autowired */
         public ?PlannedTaskRun $run,
         public int $expectedSeconds,
         public PlannedTaskStatus $status,
