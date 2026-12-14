@@ -43,7 +43,7 @@ final readonly class PlannedTaskRecorder
             match ($verdict) {
                 RunVerdict::Worked, RunVerdict::NothingDue => $this->runs->saveKeptUp($event, $millis),
                 RunVerdict::OutOfTime => $this->runs->saveMiss($event, PlannedTaskMissReason::NoTimeLeft),
-                RunVerdict::Failed => $this->runs->saveFailure($event, 'reported failure'),
+                RunVerdict::Failed => $this->runs->saveFailure($event, null),
             };
         }
     }

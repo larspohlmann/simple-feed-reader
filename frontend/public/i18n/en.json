@@ -933,6 +933,7 @@
       "daily": "daily",
       "never": "Never",
       "notFinished": "Not finished",
+      "reportedFailure": "Reported a failure",
       "missed": "Missed {{count}}×",
       "missedBecause": "Missed {{count}}× ({{reason}})",
       "missReason": {

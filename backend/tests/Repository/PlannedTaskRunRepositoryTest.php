@@ -55,6 +55,19 @@ final class PlannedTaskRunRepositoryTest extends DbTestCase
         self::assertSame(1500, $loaded->getKeptUpMillis());
     }
 
+    public function testAFailureWithoutAMessageClearsTheEarlierMessage(): void
+    {
+        $at = new \DateTimeImmutable('2026-12-14 10:00:00');
+        $this->repository()->saveFailure($this->event($at), 'boom');
+
+        $this->repository()->saveFailure($this->event($at->modify('+5 seconds')), null);
+
+        $this->entityManager->clear();
+        $loaded = $this->repository()->findAllByTask()['link_cards'];
+        self::assertEquals($at->modify('+5 seconds'), $loaded->getFailedAt());
+        self::assertNull($loaded->getFailureMessage());
+    }
+
     private function event(\DateTimeImmutable $at): PlannedTaskEventModel
     {
         return new PlannedTaskEventModel(PlannedTask::LinkCards, PlannedTaskDriver::Tick, $at);

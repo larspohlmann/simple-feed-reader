@@ -63,7 +63,7 @@ final class PlannedTaskRunRepository extends ServiceEntityRepository implements 
         );
     }
 
-    public function saveFailure(PlannedTaskEventModel $event, string $message): void
+    public function saveFailure(PlannedTaskEventModel $event, ?string $message): void
     {
         $this->upsert($event, [
             'failed_at' => NaiveUtc::format($event->at),

@@ -60,14 +60,16 @@ final class PlannedTaskRecorderTest extends DbTestCase
         self::assertEquals($keptUpAt, $record->getKeptUpAt());
     }
 
-    public function testAFailedVerdictRecordsAFailure(): void
+    public function testAFailedVerdictRecordsAFailureWithoutAMessage(): void
     {
-        $this->recorder->recordFinished(
-            $this->recorder->recordStarted($this->planned(PlannedTask::Trending)),
-            RunVerdict::Failed,
-        );
+        $run = $this->planned(PlannedTask::Trending);
+        $this->recorder->recordFailure($this->recorder->recordStarted($run), new \RuntimeException('an earlier break'));
 
-        self::assertSame('reported failure', $this->recordOf(PlannedTask::Trending)->getFailureMessage());
+        $this->recorder->recordFinished($this->recorder->recordStarted($run), RunVerdict::Failed);
+
+        $record = $this->recordOf(PlannedTask::Trending);
+        self::assertEquals($this->clock->now(), $record->getFailedAt());
+        self::assertNull($record->getFailureMessage());
     }
 
     public function testRecordAroundRethrowsAfterRecordingTheFailure(): void

@@ -933,6 +933,7 @@
       "daily": "chaque jour",
       "never": "Jamais",
       "notFinished": "Non terminée",
+      "reportedFailure": "A signalé un échec",
       "missed": "Manquée {{count}}×",
       "missedBecause": "Manquée {{count}}× ({{reason}})",
       "missReason": {

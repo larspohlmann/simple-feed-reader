@@ -185,6 +185,14 @@ describe('TasksSectionComponent', () => {
     expect(status.querySelector('.misses')).toBeNull();
   });
 
+  it('says a failing task reported a failure when it left no message', () => {
+    const fixture = show([
+      task({ status: 'failing', failedAt: '2026-12-14T09:59:30+00:00', failureMessage: null }),
+    ]);
+
+    expect(text(rows(fixture)[0].querySelector('.status .failure'))).toBe('Reported a failure');
+  });
+
   it('shows not finished for a run started after its last finish', () => {
     const fixture = show([
       task({ startedAt: '2026-12-14T09:59:50+00:00', finishedAt: '2026-12-14T09:59:00+00:00' }),

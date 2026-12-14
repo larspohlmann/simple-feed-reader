@@ -61,8 +61,10 @@
                 <span class="verdict">{{
                   'settings.tasks.status.' + task.status | transloco
                 }}</span>
-                @if (task.failureMessage !== null && task.status === 'failing') {
-                  <span class="failure">{{ task.failureMessage }}</span>
+                @if (task.failedAt !== null && task.status === 'failing') {
+                  <span class="failure">{{
+                    task.failureMessage ?? ('settings.tasks.reportedFailure' | transloco)
+                  }}</span>
                 }
                 @if (task.missesSinceKeptUp > 0) {
                   <span class="misses">
