@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service\Library\Mute\Model;
 
-final readonly class MutedTermBackfillReportModel
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+
+final readonly class MutedTermBackfillReportModel implements VerdictReportInterface
 {
     public function __construct(
         public int $termsSwept,
@@ -30,5 +33,10 @@ final readonly class MutedTermBackfillReportModel
             'entriesMuted' => $this->entriesMuted,
             'caughtUp' => $this->caughtUp,
         ];
+    }
+
+    public function runVerdict(): RunVerdict
+    {
+        return RunVerdict::fromWorkDone($this->termsSwept);
     }
 }

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Service\Outbound\Mail\Digest\Model;
 
+use App\Service\Foundation\RunVerdict\Model\RunVerdict;
+use App\Service\Foundation\RunVerdict\VerdictReport\VerdictReportInterface;
+
 /** The outcome of one SendDueDigests sweep, for the worker/tick log line. */
-final readonly class DigestSweepReportModel
+final readonly class DigestSweepReportModel implements VerdictReportInterface
 {
     public function __construct(
         public int $considered,
@@ -23,5 +26,10 @@ final readonly class DigestSweepReportModel
     public function toLogContext(): array
     {
         return ['considered' => $this->considered, 'sent' => $this->sent, 'skippedEmpty' => $this->skippedEmpty];
+    }
+
+    public function runVerdict(): RunVerdict
+    {
+        return RunVerdict::fromWorkDone($this->sent + $this->skippedEmpty);
     }
 }
