@@ -1,6 +1,7 @@
 import {
   Component,
   ElementRef,
+  NgZone,
   TemplateRef,
   computed,
   effect,
@@ -45,7 +46,7 @@ import { listBlockKey } from './hidden-overlay';
 import { ListContent } from './list-content';
 import { PullToRefresh } from './pull-to-refresh';
 import { ListScrollState } from './list-scroll-state';
-import { isRowLeave, settleRowsBelow } from './gap-settle';
+import { settleClosingGaps } from './gap-settle';
 import { ListReadingFocus } from './list-reading-focus';
 import { EstimatedListBottom } from './estimated-list-bottom';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
@@ -216,6 +217,7 @@ export class EntryListComponent {
   protected readonly marksAboveFold = computed(() => offersMarkAboveRead(this.selection()));
 
   private readonly reduceMotion = prefersReducedMotion();
+  private readonly zone = inject(NgZone);
   private readonly screen = inject(LayoutService);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly autoplay = inject(ListAutoplayCoordinator);
@@ -296,6 +298,13 @@ export class EntryListComponent {
     this.host.nativeElement,
   );
 
+  // Outside the zone: every animation in every row ends here, and none of them is the template's business.
+  private readonly _settleGaps = effect((onCleanup) => {
+    const rows = this.rows()?.nativeElement;
+    if (!rows || this.reduceMotion) return;
+    onCleanup(this.zone.runOutsideAngular(() => settleClosingGaps(rows)));
+  });
+
   // Re-observe whenever the sentinel appears/disappears (hasMore toggles it).
   private readonly _wire = effect((onCleanup) => {
     const node = this.sentinel()?.nativeElement;
@@ -370,12 +379,6 @@ export class EntryListComponent {
   scrollToTop(): void {
     if (!this.scrolling.scrollToTop()) return;
     this.header()?.focusTitle();
-  }
-
-  onRowCollapsed(event: AnimationEvent): void {
-    const slot = event.target as Element;
-    if (!isRowLeave(event.animationName) || !slot.classList.contains('row-slot')) return;
-    if (!this.reduceMotion) settleRowsBelow(slot);
   }
 
   onMarkAboveRead(): void {

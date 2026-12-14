@@ -25,8 +25,7 @@ export function bounceOnArrival(
     const top = scroller.scrollTop;
     if (Math.abs(end - top) <= ARRIVAL_SLACK_PX || travelsDown === top > end) {
       cancel();
-      // Scrolling down carries the content up.
-      dipOnSpring(target, travelsDown);
+      dipOnSpring([target], travelsDown);
     } else if (travelsDown ? top < lastTop : top > lastTop) {
       cancel();
     } else {
@@ -44,15 +43,22 @@ export function bounceOnArrival(
 }
 
 /** The spring's overshoot on content that just stopped, carrying on the way it moved. */
-export function dipOnSpring(target: HTMLElement, movedUp: boolean): void {
-  const style = getComputedStyle(target);
+export function dipOnSpring(targets: readonly HTMLElement[], movedUp: boolean): void {
+  if (targets.length === 0) return;
+  const style = getComputedStyle(targets[0]);
   const space = style.getPropertyValue('--space-5').trim();
   const depth = movedUp ? `calc(-1 * ${space})` : space;
+  const timing = {
+    duration: parseFloat(style.getPropertyValue('--spring-duration')) * 1000,
+    easing: style.getPropertyValue('--spring-impulse').trim(),
+  };
   try {
-    target.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${depth})` }], {
-      duration: parseFloat(style.getPropertyValue('--spring-duration')) * 1000,
-      easing: style.getPropertyValue('--spring-impulse').trim(),
-    });
+    for (const target of targets) {
+      target.animate(
+        [{ transform: 'translateY(0)' }, { transform: `translateY(${depth})` }],
+        timing,
+      );
+    }
   } catch (error) {
     // A browser without linear() rejects the easing; it lands without the dip.
     if (!(error instanceof TypeError)) throw error;

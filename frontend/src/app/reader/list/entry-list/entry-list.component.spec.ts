@@ -1913,16 +1913,14 @@ describe('EntryListComponent', () => {
       },
     );
 
-    it('recognises the collapse under the name Angular scopes it to', () => {
-      const fixture = mount({ items: [entry(1), entry(2)], leavingIds: new Set([1]) });
-      const { slots, animated } = slotsOf(fixture);
-
-      collapse(slots[0], '_ngcontent-ng-c3263687865_row-leave');
-
-      expect(animated[1]).toHaveBeenCalledTimes(1);
-    });
-
-    it('waits for the collapse, not the magazine gap closing beside it', () => {
+    it.each([
+      [
+        'the collapse under the name Angular scopes it to',
+        '_ngcontent-ng-c3263687865_row-leave',
+        1,
+      ],
+      ['not the magazine gap closing beside it', '_ngcontent-ng-c3263687865_magazine-gap-close', 0],
+    ])('settles on %s', (_case, animationName, settles) => {
       const fixture = mount({
         layout: 'magazine',
         items: [entry(1), entry(2)],
@@ -1930,9 +1928,9 @@ describe('EntryListComponent', () => {
       });
       const { slots, animated } = slotsOf(fixture);
 
-      collapse(slots[0], 'magazine-gap-close');
+      collapse(slots[0], animationName);
 
-      expect(animated[1]).not.toHaveBeenCalled();
+      expect(animated[1]).toHaveBeenCalledTimes(settles);
     });
 
     it('ignores an animation inside a row ending', () => {
