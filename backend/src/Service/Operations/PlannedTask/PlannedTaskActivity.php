@@ -35,4 +35,23 @@ final readonly class PlannedTaskActivity
 
         return !$hasCheck;
     }
+
+    /** @return list<PlannedTask> */
+    public function findInactiveTasks(): array
+    {
+        $checkedTasks = [];
+        $usedTasks = [];
+        foreach ($this->features as $feature) {
+            $checkedTasks = [...$checkedTasks, ...$feature->plannedTasks()];
+            if ($feature->isInUse()) {
+                $usedTasks = [...$usedTasks, ...$feature->plannedTasks()];
+            }
+        }
+
+        return array_values(array_filter(
+            PlannedTask::cases(),
+            static fn (PlannedTask $task): bool => in_array($task, $checkedTasks, true)
+                && !in_array($task, $usedTasks, true),
+        ));
+    }
 }

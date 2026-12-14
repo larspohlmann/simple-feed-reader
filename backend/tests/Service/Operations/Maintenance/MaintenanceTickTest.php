@@ -21,7 +21,6 @@ use App\Service\Curation\Recommendation\Run\ForYouSweep;
 use App\Service\Curation\StoryAi\StoryAiSweep;
 use App\Service\Curation\Trending\Model\TrendingRebuildReportModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
-use App\Service\Foundation\FeatureUse\FeatureUseInterface;
 use App\Service\Foundation\Persistence\ManagerReopener;
 use App\Service\Ingestion\Refresh\RefreshRunner\RefreshRunner;
 use App\Service\Operations\Logging\Loki\LokiClient;
@@ -86,6 +85,7 @@ use App\Tests\Support\StubSocialCandidates;
 use App\Tests\Support\TaggedItemOf;
 use App\Tests\Support\TickingClock;
 use App\Tests\Support\TrendingWiring;
+use App\Tests\Support\UnusedFeatureUse;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Log\NullLogger;
@@ -354,26 +354,47 @@ final class MaintenanceTickTest extends DbTestCase
         self::assertSame(['trending', 'digests'], array_keys($report->sweeps->reports));
     }
 
+    public function testATickAsksEachFeatureOnceForAllItsSweeps(): void
+    {
+        $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
+        $feature = new UnusedFeatureUse(PlannedTask::Trending, PlannedTask::Digests);
+        $refreshRunner = RefreshRunners::fromContainer(self::getContainer(), $this->entityManager, $clock)
+            ->build(new StubPassFetcher(), new StubFeedFetcher());
+
+        $this->tickOver(
+            $refreshRunner,
+            [
+                'trending' => new RecordingMaintenanceSweep(PlannedTask::Trending),
+                'digests' => new RecordingMaintenanceSweep(PlannedTask::Digests),
+            ],
+            $clock,
+            new PlannedTaskActivity([$feature]),
+        )->run();
+
+        self::assertSame(1, $feature->questions);
+    }
+
+    public function testAnAbortedTickAsksEachFeatureOnceForAllItsSweeps(): void
+    {
+        $clock = new MockClock('2026-08-10 12:00:00', 'UTC');
+        $feature = new UnusedFeatureUse(PlannedTask::Trending, PlannedTask::Digests);
+
+        $this->tickOver(
+            $this->abortingRefreshRunner($clock),
+            [
+                'trending' => new RecordingMaintenanceSweep(PlannedTask::Trending),
+                'digests' => new RecordingMaintenanceSweep(PlannedTask::Digests),
+            ],
+            $clock,
+            new PlannedTaskActivity([$feature]),
+        )->run();
+
+        self::assertSame(1, $feature->questions);
+    }
+
     private static function activityWithout(PlannedTask $first, PlannedTask ...$others): PlannedTaskActivity
     {
-        $tasks = array_merge([$first], array_values($others));
-
-        return new PlannedTaskActivity([new class ($tasks) implements FeatureUseInterface {
-            /** @param non-empty-list<PlannedTask> $tasks */
-            public function __construct(private readonly array $tasks)
-            {
-            }
-
-            public function plannedTasks(): array
-            {
-                return $this->tasks;
-            }
-
-            public function isInUse(): bool
-            {
-                return false;
-            }
-        }]);
+        return new PlannedTaskActivity([new UnusedFeatureUse($first, ...$others)]);
     }
 
     private function wholeSecondNow(): \DateTimeImmutable

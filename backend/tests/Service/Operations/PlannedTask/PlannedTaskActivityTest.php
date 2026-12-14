@@ -7,6 +7,7 @@ namespace App\Tests\Service\Operations\PlannedTask;
 use App\Enum\PlannedTask;
 use App\Service\Foundation\FeatureUse\FeatureUseInterface;
 use App\Service\Operations\PlannedTask\PlannedTaskActivity;
+use App\Tests\Support\UnusedFeatureUse;
 use PHPUnit\Framework\TestCase;
 
 final class PlannedTaskActivityTest extends TestCase
@@ -57,6 +58,26 @@ final class PlannedTaskActivityTest extends TestCase
         };
 
         self::assertTrue((new PlannedTaskActivity([$feature]))->isActive(PlannedTask::Refresh));
+    }
+
+    public function testTheInactiveTasksAreThoseEveryNamingFeatureLeavesUnused(): void
+    {
+        $activity = new PlannedTaskActivity([
+            $this->feature([PlannedTask::Trending], false),
+            $this->feature([PlannedTask::RecommendationRunsAdvance, PlannedTask::ProfileRunsStart], false),
+            $this->feature([PlannedTask::RecommendationRunsAdvance], true),
+        ]);
+
+        self::assertSame([PlannedTask::ProfileRunsStart, PlannedTask::Trending], $activity->findInactiveTasks());
+    }
+
+    public function testListingTheInactiveTasksAsksEachFeatureOnce(): void
+    {
+        $feature = new UnusedFeatureUse(PlannedTask::Trending, PlannedTask::Digests);
+
+        (new PlannedTaskActivity([$feature]))->findInactiveTasks();
+
+        self::assertSame(1, $feature->questions);
     }
 
     /** @param non-empty-list<PlannedTask> $tasks */

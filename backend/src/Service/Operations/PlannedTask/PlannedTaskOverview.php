@@ -38,9 +38,10 @@ final readonly class PlannedTaskOverview
         $depths = $this->queueDepths->all();
         $newestDriver = $this->findNewestDriver($runs);
         $recordingBegan = $this->findRecordingBegan($runs);
+        $inactiveTasks = $this->activity->findInactiveTasks();
         $models = [];
         foreach (PlannedTask::cases() as $task) {
-            if (!$this->activity->isActive($task)) {
+            if (in_array($task, $inactiveTasks, true)) {
                 continue;
             }
             $backlogs = $this->pickBacklogs($task, $depths);

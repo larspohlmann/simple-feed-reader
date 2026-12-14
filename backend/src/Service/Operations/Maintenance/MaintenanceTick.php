@@ -69,18 +69,24 @@ final readonly class MaintenanceTick
                 RefreshRequestModel::allDue(self::REFRESH_BUDGET_SECONDS),
             ),
         );
-        $sweeps = $refresh->isAborted() ? $this->skippedSweeps() : $this->sweep($deadline);
+        $inactiveTasks = $this->plannedTaskActivity->findInactiveTasks();
+        $sweeps = $refresh->isAborted()
+            ? $this->skippedSweeps($inactiveTasks)
+            : $this->sweep($deadline, $inactiveTasks);
 
         return new MaintenanceTickWorkModel($refresh, $sweeps);
     }
 
-    private function sweep(\DateTimeImmutable $deadline): MaintenanceSweepsModel
+    /** @param list<PlannedTask> $inactiveTasks */
+    private function sweep(\DateTimeImmutable $deadline, array $inactiveTasks): MaintenanceSweepsModel
     {
         $reports = [];
         foreach ($this->sweeps as $name => $sweep) {
             $this->managerReopener->ensureManagerOpen();
-            $activeTasks = $this->findActiveTasks($sweep);
-            $this->recordIdleTasks($sweep, $activeTasks);
+            [$activeTasks, $idleTasks] = $this->splitByActivity($sweep, $inactiveTasks);
+            if ([] !== $idleTasks) {
+                $this->plannedTaskRecorder->recordIdle($this->tickRun(...$idleTasks));
+            }
             if ([] === $activeTasks) {
                 $reports[$name] = $sweep->idleReport();
 
@@ -96,11 +102,12 @@ final readonly class MaintenanceTick
         return MaintenanceSweepsModel::ran($reports);
     }
 
-    private function skippedSweeps(): MaintenanceSweepsModel
+    /** @param list<PlannedTask> $inactiveTasks */
+    private function skippedSweeps(array $inactiveTasks): MaintenanceSweepsModel
     {
         $reports = [];
         foreach ($this->sweeps as $name => $sweep) {
-            $activeTasks = $this->findActiveTasks($sweep);
+            [$activeTasks] = $this->splitByActivity($sweep, $inactiveTasks);
             if ([] !== $activeTasks) {
                 $this->plannedTaskRecorder->recordMissed(
                     $this->tickRun(...$activeTasks),
@@ -113,25 +120,25 @@ final readonly class MaintenanceTick
         return MaintenanceSweepsModel::skippedAfterAbortedRefresh($reports);
     }
 
-    /** @return list<PlannedTask> */
-    private function findActiveTasks(MaintenanceSweepInterface $sweep): array
+    /**
+     * @param list<PlannedTask> $inactiveTasks
+     *
+     * @return array{list<PlannedTask>, list<PlannedTask>}
+     */
+    private function splitByActivity(MaintenanceSweepInterface $sweep, array $inactiveTasks): array
     {
-        return array_values(array_filter(
-            $sweep->plannedTasks(),
-            fn (PlannedTask $task): bool => $this->plannedTaskActivity->isActive($task),
-        ));
-    }
+        $activeTasks = [];
+        $idleTasks = [];
+        foreach ($sweep->plannedTasks() as $task) {
+            if (in_array($task, $inactiveTasks, true)) {
+                $idleTasks[] = $task;
 
-    /** @param list<PlannedTask> $activeTasks */
-    private function recordIdleTasks(MaintenanceSweepInterface $sweep, array $activeTasks): void
-    {
-        $idleTasks = array_filter(
-            $sweep->plannedTasks(),
-            static fn (PlannedTask $task): bool => !in_array($task, $activeTasks, true),
-        );
-        if ([] !== $idleTasks) {
-            $this->plannedTaskRecorder->recordIdle($this->tickRun(...$idleTasks));
+                continue;
+            }
+            $activeTasks[] = $task;
         }
+
+        return [$activeTasks, $idleTasks];
     }
 
     private function tickRun(PlannedTask ...$tasks): PlannedRunModel
