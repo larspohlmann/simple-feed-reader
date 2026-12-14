@@ -28,6 +28,7 @@ final class PlannedTaskTest extends TestCase
 
     public function testFrequenciesMatchThePlannedCadence(): void
     {
+        self::assertSame(60, PlannedTask::Refresh->frequencySeconds());
         self::assertSame(10, PlannedTask::RecommendationRunsAdvance->frequencySeconds());
         self::assertSame(3600, PlannedTask::Digests->frequencySeconds());
         self::assertSame(86400, PlannedTask::PlannerStatistics->frequencySeconds());

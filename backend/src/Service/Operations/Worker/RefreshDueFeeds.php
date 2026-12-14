@@ -11,13 +11,13 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Scheduler\Attribute\AsPeriodicTask;
 
 /** Delegates straight to RefreshRunner: nothing here re-derives `remaining` or second-guesses the runner's report. */
-#[AsPeriodicTask(frequency: '5 minutes', schedule: 'worker')]
+#[AsPeriodicTask(frequency: '1 minute', schedule: 'worker')]
 final readonly class RefreshDueFeeds
 {
     /**
      * Generous compared with the HTTP endpoints' 20-25 s: the worker has no
      * FastCGI window to fit. Feeds the budget skips are picked up by the next
-     * five-minute firing, so the cap only bounds one firing's work.
+     * firing, so the cap only bounds one firing's work.
      */
     private const int BUDGET_SECONDS = 120;
 

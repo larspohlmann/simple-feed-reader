@@ -58,7 +58,7 @@ final class WorkerScheduleWiringTest extends KernelTestCase
             PurgeFailedMessages::class => 'every 1 day',
             RebuildDueTrendingStories::class => 'every 5 minutes',
             RebuildListPages::class => 'every 1 minute',
-            RefreshDueFeeds::class => 'every 5 minutes',
+            RefreshDueFeeds::class => 'every 1 minute',
             RefreshPlannerStatistics::class => 'every 1 day',
             RefreshProfileImages::class => 'every 10 minutes',
             RefreshYourStreamWords::class => 'every 5 minutes',
@@ -120,6 +120,27 @@ final class WorkerScheduleWiringTest extends KernelTestCase
             static fn (object $message): bool => self::isCallTo($message, AdvanceRecommendationRuns::class),
         );
         self::assertCount(1, $sweeps);
+    }
+
+    public function testARefreshFiringThatOverrunsItsMinuteIsFollowedByOneCatchUp(): void
+    {
+        self::bootKernel();
+        $schedule = self::workerSchedule()->stateful(new ArrayAdapter());
+        $clock = new MockClock('2026-08-07 00:00:00');
+
+        iterator_to_array((new MessageGenerator($schedule, 'worker', $clock))->getMessages(), false);
+
+        $clock->modify('+3 minutes 30 seconds');
+        $secondGeneration = iterator_to_array(
+            (new MessageGenerator($schedule, 'worker', $clock))->getMessages(),
+            false,
+        );
+
+        $refreshes = array_filter(
+            $secondGeneration,
+            static fn (object $message): bool => self::isCallTo($message, RefreshDueFeeds::class),
+        );
+        self::assertCount(1, $refreshes);
     }
 
     private static function workerSchedule(): Schedule
