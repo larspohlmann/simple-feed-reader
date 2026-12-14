@@ -25,8 +25,10 @@ Background tasks page (#2923) showed the refresh as piling up.
   minute is followed by one catch-up firing, not one per missed minute; the run lock keeps firings from overlapping.
 - Housekeeping now runs each minute: orphan reclaim, favicon resolution, `remaining`, subscription history and the
   entry prune. Each is cheap when it has nothing to do; the plan measures an idle firing on dev to confirm.
-- The Background tasks page needs no change: the expected interval comes from the attribute (`every minute`), and
-  the late limit becomes `max(2 × 60, 60 + 300)` = 360 s.
+- The Background tasks page reads the interval from `PlannedTask::frequencySeconds()`, which
+  `ScheduledPlannedTasksTest` keeps in step with the attribute: `Refresh` moves to 60 s. A Scheduler-driven refresh
+  then shows `every minute` and is late after `max(2 × 60, 60 + 300)` = 360 s. A tick-driven refresh (Strato) keeps
+  `max(60, MAINTENANCE_TICK_INTERVAL_SECONDS)` = 300 s, as before.
 - Docs: the cadence sentence in `docs/docker-production.md` and the `RefreshDueFeeds` docblock.
 
 ## Non-goals
