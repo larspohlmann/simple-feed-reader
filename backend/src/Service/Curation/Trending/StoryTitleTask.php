@@ -134,10 +134,8 @@ final readonly class StoryTitleTask implements StoryAiTaskInterface
     private function collectShownStoryIds(int $userId): array
     {
         return array_merge([], ...array_map(
-            fn (TrendingWindow $window): array => RankedStoryModel::collectStoryIds(
-                $this->readerWindows->shownStories($userId, $window),
-            ),
-            TrendingWindow::cases(),
+            RankedStoryModel::collectStoryIds(...),
+            array_values($this->readerWindows->collectShownStoriesByWindow($userId)),
         ));
     }
 }
