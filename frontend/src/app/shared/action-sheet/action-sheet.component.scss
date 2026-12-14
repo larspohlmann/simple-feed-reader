@@ -1,4 +1,5 @@
 @use '../../theme/glass-rim';
+@use '../../theme/spring';
 @use '../../theme/icon-lead';
 @use '../../theme/menu-items';
 
@@ -19,7 +20,10 @@ $item-inset: max(var(--row-pad-y), #{icon-lead.line-offset(var(--tap-target))});
 
   max-height: 90vh;
   max-height: 90dvh;
-  animation: sheet-enter 0.2s ease-out;
+
+  @include spring.edge-strip(bottom, var(--surface-2));
+
+  animation: sheet-enter var(--spring-duration) var(--spring);
 }
 
 /* Sits after the menu in the DOM so the first action takes the initial focus, not the close button. */

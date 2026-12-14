@@ -8,6 +8,13 @@ const SPRING_380_26 =
   '1.057, 1.06, 1.057, 1.051, 1.042, 1.033, 1.024, 1.016, 1.01, 1.005, 1.001, 0.999, 0.997, ' +
   '0.997, 0.996, 0.997, 0.997, 0.997, 0.998, 0.999, 1)';
 
+const SPRUNG = 'var(--spring-duration) var(--spring)';
+
+const declarationsFor = (file: string, selector: string) =>
+  cssRules(compileScssFile(join(THEME, '..', file), [THEME]))
+    .filter((rule) => rule.selector.split(', ').includes(selector))
+    .map(({ declarations }) => declarations);
+
 const unpadded = (value: string) => value.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
 
 const stripOf = (side: string, colour: string) =>
@@ -39,6 +46,60 @@ describe('spring easing', () => {
   it('paints a strip beyond the bottom edge without layout', () => {
     expect(stripOf('bottom', 'var(--surface-2)')).toEqual({
       'box-shadow': '0 20vh 0 0 var(--surface-2)',
+    });
+  });
+
+  describe('panels spring in', () => {
+    const SHELL = 'reader/shell/reader-shell.component.scss';
+    const SHEET = 'shared/action-sheet/action-sheet.component.scss';
+    const PLAYER = 'reader/shell/audio-player-bar/big-player/big-player.component.scss';
+    const DARK = ':host-context([data-theme=dark])';
+
+    it.each([
+      [SHELL, '.article-overlay', `article-enter ${SPRUNG}`],
+      [SHELL, '.main.split > .story-overlay > app-story-layer', `article-enter ${SPRUNG}`],
+      [SHELL, '.link-overlay', `article-enter ${SPRUNG}`],
+      [SHEET, ':host', `sheet-enter ${SPRUNG}`],
+      [PLAYER, ':host', `big-player-rise ${SPRUNG}`],
+      [
+        SHELL,
+        '.main:not(.split) > .article-overlay.article-leave',
+        'article-leave 0.22s ease-in forwards',
+      ],
+      [SHELL, '.main.split > .story-overlay.article-leave', 'story-column-hold 0.22s linear'],
+      [
+        SHELL,
+        '.main.split > .story-overlay.article-leave > app-story-layer',
+        'article-leave 0.22s ease-in forwards',
+      ],
+    ])('%s %s animates as %s', (file, selector, animation) => {
+      expect(declarationsFor(file, selector)).toContainEqual(
+        expect.objectContaining({ animation }),
+      );
+    });
+
+    it.each([
+      [SHELL, '.article-overlay', '20vw 0 0 0 var(--surface-0)'],
+      [SHELL, '.article-overlay', '20vw 0 0 0 var(--surface-2)'],
+      [SHELL, `${DARK} .article-overlay`, '20vw 0 0 0 var(--surface-read)'],
+      [SHELL, '.link-overlay', '20vw 0 0 0 var(--surface-0)'],
+      [SHELL, '.link-overlay', '20vw 0 0 0 var(--surface-2)'],
+      [SHELL, `${DARK} .link-overlay`, '20vw 0 0 0 var(--surface-read)'],
+      [SHELL, '.main.split > .story-overlay > app-story-layer', '20vw 0 0 0 var(--surface-0)'],
+      [SHEET, ':host', '0 20vh 0 0 var(--surface-2)'],
+      [PLAYER, ':host', '0 20vh 0 0 var(--surface-0)'],
+    ])('%s %s fills its overshoot gap with %s', (file, selector, shadow) => {
+      expect(declarationsFor(file, selector)).toContainEqual(
+        expect.objectContaining({ 'box-shadow': shadow }),
+      );
+    });
+
+    it.each([
+      [SHELL, '.link-overlay'],
+      [SHEET, ':host'],
+      [PLAYER, ':host'],
+    ])('%s %s still drops its animation under reduced motion', (file, selector) => {
+      expect(declarationsFor(file, selector)).toContainEqual({ animation: 'none' });
     });
   });
 });

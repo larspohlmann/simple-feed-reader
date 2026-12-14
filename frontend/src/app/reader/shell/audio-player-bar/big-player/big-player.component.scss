@@ -1,5 +1,6 @@
 @use '../../../../theme/breakpoints' as bp;
 @use '../../../../theme/glass-rim';
+@use '../../../../theme/spring';
 @use '../../../../theme/glossy';
 
 :host {
@@ -15,7 +16,10 @@
     calc(var(--space-5) + env(safe-area-inset-bottom));
   background: var(--surface-0);
   color: var(--text-primary);
-  animation: big-player-rise 0.25s ease-out;
+
+  @include spring.edge-strip(bottom, var(--surface-0));
+
+  animation: big-player-rise var(--spring-duration) var(--spring);
 }
 
 @media (width >= bp.$bp-sm) {
