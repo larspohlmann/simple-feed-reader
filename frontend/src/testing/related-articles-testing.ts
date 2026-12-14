@@ -1,6 +1,13 @@
 import { computed, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { EntryDto } from '../app/reader/models';
+import { RelatedTrail } from '../app/reader/article/related-articles/related-trail';
+
+/** A `RelatedTrail` with no jump behind it, for hosts of a real `RelatedArticles`. */
+export const provideNoRelatedTrail = () => ({
+  provide: RelatedTrail,
+  useValue: { takeReturn: () => false },
+});
 
 /** A hand-driven stand-in for `RelatedArticles`: its signals are set directly. */
 export class FakeRelatedArticles {

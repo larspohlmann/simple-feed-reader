@@ -17,6 +17,7 @@ import { EntryStatesLoader } from '../../state/entry-states-loader';
 import { HeldItem } from '../../state/held-item';
 import { RelatedArticlesApi } from './related-articles-api';
 import { RelatedArticlesPage, RelatedTarget } from './related-articles.models';
+import { RelatedTrail } from './related-trail';
 
 interface PageRequest {
   target: RelatedTarget | null;
@@ -33,6 +34,7 @@ export class RelatedArticles {
   private readonly api = inject(RelatedArticlesApi);
   private readonly rows = inject(EntryRowCache);
   private readonly states = inject(EntryStatesLoader);
+  private readonly trail = inject(RelatedTrail);
   private readonly trendingEnabled = inject(PreferencesService).trendingEnabled;
   private readonly requests = new Subject<PageRequest>();
   private readonly revealRequests = new Subject<void>();
@@ -109,7 +111,8 @@ export class RelatedArticles {
     this.expandedState.set(false);
     this.firstPage = 'unasked';
     this.revealPending = false;
-    this.requests.next({ target, cursor: null, countOnly: true });
+    if (target !== null && this.trail.takeReturn()) this.reveal();
+    else this.requests.next({ target, cursor: null, countOnly: true });
   }
 
   private requestFirstPage(): void {

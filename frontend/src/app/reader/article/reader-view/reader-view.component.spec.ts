@@ -40,6 +40,7 @@ import { aThreadPost } from '../../../../testing/thread-testing';
 import { aLinkCard, aQuotedPost, anEntry, anEntryComment } from '../../../../testing/entry-testing';
 import {
   MockResizeObserver,
+  fireResizeOf,
   installMockResizeObserver,
   resizeTo,
 } from '../../../../testing/resize-observer-testing';
@@ -63,6 +64,7 @@ import {
 import { ConnectivityService } from '../../../offline/connectivity.service';
 import { ReaderApi } from '../../reader-api';
 import { RelatedArticlesApi } from '../related-articles/related-articles-api';
+import { provideNoRelatedTrail } from '../../../../testing/related-articles-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { ArticlePageComponent } from '../article-page/article-page.component';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
@@ -257,6 +259,7 @@ describe('ReaderViewComponent', () => {
         { provide: LinkReaderNavigation, useValue: { layer: jest.fn() } },
         { provide: ReaderContentService, useValue: { load: loadMock, reload: reloadMock } },
         { provide: RelatedArticlesApi, useValue: { page: relatedArticlesMock } },
+        provideNoRelatedTrail(),
         { provide: ReaderApi, useValue: {} },
         { provide: EntryBodyService, useValue: fakeBody },
         { provide: ArticleSummaryApi, useValue: { generate: jest.fn() } },
@@ -1314,6 +1317,22 @@ describe('ReaderViewComponent', () => {
 
       cards.getBoundingClientRect = () => ({ top: 400, bottom: 2400 }) as DOMRect;
       MockResizeObserver.instances.find((observer) => observer.targets.has(cards))!.fire();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.reader')!.classList).toContain('with-tail');
+    });
+
+    it('re-measures the reading scope when the related section expands (#2965)', () => {
+      relatedArticlesMock.mockReturnValue(
+        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 3 }),
+      );
+      const fixture = mount(entry());
+      const host = stubGeometry(fixture, 400, 800);
+      expect(host.querySelector('.reader')!.classList).not.toContain('with-tail');
+
+      const related = host.querySelector('app-related-articles') as HTMLElement;
+      related.getBoundingClientRect = () => ({ top: 400, bottom: 2400 }) as DOMRect;
+      fireResizeOf(related);
       fixture.detectChanges();
 
       expect(host.querySelector('.reader')!.classList).toContain('with-tail');

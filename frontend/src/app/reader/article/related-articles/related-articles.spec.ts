@@ -10,6 +10,7 @@ import { EntryRowCache } from '../../state/entry-row-cache';
 import { RelatedArticlesPage, RelatedTarget } from './related-articles.models';
 import { RelatedArticles } from './related-articles';
 import { RelatedArticlesApi } from './related-articles-api';
+import { RelatedTrail } from './related-trail';
 
 function aPage(ids: number[], nextCursor: string | null, memberCount = 3): RelatedArticlesPage {
   return { entries: ids.map((id) => anEntry({ id })), nextCursor, memberCount };
@@ -26,6 +27,7 @@ describe('RelatedArticles', () => {
   let pages: Observable<RelatedArticlesPage>[];
   let related: RelatedArticles;
   let trendingEnabled: WritableSignal<boolean>;
+  const takeReturn = jest.fn<boolean, []>();
 
   const pageRequests = () =>
     relatedArticles.mock.calls.filter((call: unknown[]) => call[2] === undefined);
@@ -41,16 +43,40 @@ describe('RelatedArticles', () => {
     entryStates.mockReset().mockReturnValue(of([]));
     updateState.mockReset();
     trendingEnabled = signal(true);
+    takeReturn.mockReset().mockReturnValue(false);
     TestBed.configureTestingModule({
       providers: [
         RelatedArticles,
         { provide: RelatedArticlesApi, useValue: { page: relatedArticles } },
         { provide: ReaderApi, useValue: { entryStates, updateState } },
         { provide: PreferencesService, useValue: { trendingEnabled } },
+        { provide: RelatedTrail, useValue: { takeReturn } },
         provideConnectivityForTest(),
       ],
     });
     related = TestBed.inject(RelatedArticles);
+  });
+
+  it('reveals itself on the article back stepped to, as the reader left it there (#2965)', () => {
+    takeReturn.mockReturnValue(true);
+    const revealed = jest.fn();
+    related.revealed.subscribe(revealed);
+    pages.push(of(aPage([1, 2], null)));
+
+    related.show(ENTRY_7);
+
+    expect(related.expanded()).toBe(true);
+    expect(related.items().map((item) => item.id)).toEqual([1, 2]);
+    expect(revealed).toHaveBeenCalledTimes(1);
+    expect(countAnswer).not.toHaveBeenCalled();
+  });
+
+  it('takes no return for a page with nothing to list', () => {
+    takeReturn.mockReturnValue(true);
+
+    related.show(null);
+
+    expect(takeReturn).not.toHaveBeenCalled();
   });
 
   it('only counts while collapsed', () => {

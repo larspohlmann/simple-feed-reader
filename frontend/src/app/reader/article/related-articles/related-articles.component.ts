@@ -18,6 +18,8 @@ import { EntryActionHandler } from '../../entry/entry-actions/entry-action-handl
 import { ArticlePageComponent } from '../article-page/article-page.component';
 import { RelatedArticles } from './related-articles';
 import { RelatedEntryActions } from './related-entry-actions';
+import { RelatedLinkNavigation } from './related-link-navigation';
+import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
 
 /** The article footer's collapsed magazine of the other articles in the reader's stories. */
 @Component({
@@ -26,13 +28,19 @@ import { RelatedEntryActions } from './related-entry-actions';
   templateUrl: './related-articles.component.html',
   styleUrl: './related-articles.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [{ provide: EntryActionHandler, useClass: RelatedEntryActions }],
+  providers: [
+    { provide: EntryActionHandler, useClass: RelatedEntryActions },
+    { provide: LinkReaderNavigation, useClass: RelatedLinkNavigation },
+  ],
 })
 export class RelatedArticlesComponent {
   protected readonly related = inject(RelatedArticles);
   protected readonly blockKey = listBlockKey;
   private readonly magazineStyle = inject(MagazineStyleService);
   protected readonly airy = this.magazineStyle.airy;
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  /** The section as the reading scope counts it: absent while it shows nothing. */
+  readonly section = computed(() => (this.related.shown() ? this.host : undefined));
   protected readonly blocks = computed(() =>
     planMagazine({
       items: this.related.items(),
@@ -42,7 +50,7 @@ export class RelatedArticlesComponent {
   );
 
   constructor() {
-    const element: HTMLElement = inject(ElementRef).nativeElement;
+    const element = this.host.nativeElement;
     const page = inject(ArticlePageComponent);
     const injector = inject(Injector);
     this.related.revealed

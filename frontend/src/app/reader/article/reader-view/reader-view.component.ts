@@ -139,6 +139,8 @@ export class ReaderViewComponent implements OnChanges {
   private readonly threadReplies = viewChild(ThreadRepliesComponent, {
     read: ElementRef<HTMLElement>,
   });
+  private readonly relatedRow = viewChild(RelatedArticlesComponent);
+  private readonly relatedSection = computed(() => this.relatedRow()?.section());
   private readonly socialCountsRow = viewChild(SocialCountsComponent);
   private readonly socialCounts = computed(() => this.socialCountsRow()?.host);
   private readonly comments = inject(CommentsService);
@@ -153,6 +155,7 @@ export class ReaderViewComponent implements OnChanges {
     { query: this.linkCards, joinsFocus: false },
     { query: this.threadReplies, joinsFocus: false },
     { query: this.socialCounts, joinsFocus: false },
+    { query: this.relatedSection, joinsFocus: false },
     {
       query: this.commentsSection,
       joinsFocus: true,

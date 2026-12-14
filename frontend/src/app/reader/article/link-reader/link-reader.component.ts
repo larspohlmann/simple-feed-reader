@@ -1,4 +1,13 @@
-import { Component, effect, inject, input, output, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ARTICLE_BACK_LABEL_KEYS,
@@ -13,6 +22,7 @@ import { ArticlePageSlotDirective } from '../article-page/article-page-slot.dire
 import { RelatedArticles } from '../related-articles/related-articles';
 import { RelatedArticlesComponent } from '../related-articles/related-articles.component';
 import { RelatedArticlesLinkComponent } from '../related-articles/related-articles-link.component';
+import { type TrailingPart } from '../reading/reading-scope.service';
 
 /** A link card's page in the reader, with only the chrome a page that is no entry has. */
 @Component({
@@ -43,6 +53,11 @@ export class LinkReaderComponent {
   protected readonly backLabelKeys = ARTICLE_BACK_LABEL_KEYS;
 
   private readonly related = inject(RelatedArticles);
+  private readonly relatedRow = viewChild(RelatedArticlesComponent);
+  private readonly relatedSection = computed(() => this.relatedRow()?.section());
+  protected readonly trailingParts: readonly TrailingPart[] = [
+    { query: this.relatedSection, joinsFocus: false },
+  ];
 
   constructor() {
     effect(() => {

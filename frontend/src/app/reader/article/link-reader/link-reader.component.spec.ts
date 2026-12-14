@@ -5,7 +5,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { NO_EMBED_DETAILS } from '../../../../testing/embed-details-testing';
-import { installMockResizeObserver } from '../../../../testing/resize-observer-testing';
+import {
+  MockResizeObserver,
+  installMockResizeObserver,
+} from '../../../../testing/resize-observer-testing';
 import { scrollerOf, trackScrollTop } from '../../../../testing/scroll-testing';
 import { A_READER_TOKEN, aLinkCard } from '../../../../testing/entry-testing';
 import { ReaderContent } from '../../models';
@@ -34,6 +37,7 @@ import { provideConnectivityForTest } from '../../../../testing/connectivity-tes
 import { SummaryAvailabilityService } from '../../../core/summary-availability.service';
 import { ReaderApi } from '../../reader-api';
 import { RelatedArticlesApi } from '../related-articles/related-articles-api';
+import { provideNoRelatedTrail } from '../../../../testing/related-articles-testing';
 import { PreferencesService } from '../../../core/preferences/preferences.service';
 import { RelatedArticlesPage } from '../related-articles/related-articles.models';
 
@@ -85,6 +89,7 @@ describe('LinkReaderComponent', () => {
         },
         NO_EMBED_DETAILS,
         { provide: RelatedArticlesApi, useValue: { page: relatedArticles } },
+        provideNoRelatedTrail(),
         { provide: ReaderApi, useValue: {} },
         ...provideArticlePageStubs(),
       ],
@@ -481,6 +486,16 @@ describe('LinkReaderComponent', () => {
       expect(toggle.textContent).toContain('Related articles · 2');
       expect(element.querySelector('.meta a.related-link')!.textContent).toContain(
         'Related articles (2)',
+      );
+    });
+
+    it('re-measures where the reading scope ends as the section grows (#2965)', () => {
+      const fixture = mount();
+      reply(fixture, linkedPage);
+
+      const section = elementOf(fixture).querySelector('article app-related-articles')!;
+      expect(MockResizeObserver.instances.some((observer) => observer.targets.has(section))).toBe(
+        true,
       );
     });
   });

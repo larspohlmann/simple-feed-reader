@@ -27,6 +27,7 @@ export class RelatedTrail {
   private readonly stops = signal<readonly TrailStop[]>([]);
   /** The route change this trail caused itself: `'jump'` accepts any, a stop only that one. */
   private expected: TrailStop | 'jump' | null = null;
+  private returnedTo: TrailStop | null = null;
 
   readonly depth: Signal<number> = computed(() => this.stops().length);
 
@@ -49,12 +50,20 @@ export class RelatedTrail {
     this.expected = 'jump';
   }
 
+  /** Whether the open article is the one back just stepped to; true once, for the first to ask. */
+  takeReturn(): boolean {
+    const returned = this.returnedTo !== null && sameStop(this.returnedTo, this.current());
+    this.returnedTo = null;
+    return returned;
+  }
+
   stepBack(): boolean {
     const stops = this.stops();
     const previous = stops.at(-1);
     if (previous === undefined) return false;
     this.stops.set(stops.slice(0, -1));
     this.expected = previous;
+    this.returnedTo = previous;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { entry: previous.entry, link: previous.link },
@@ -66,7 +75,9 @@ export class RelatedTrail {
   private follow(current: TrailStop): void {
     const expected = this.expected;
     this.expected = null;
-    if (expected === 'jump' || (expected !== null && sameStop(expected, current))) return;
+    const returned = expected !== null && expected !== 'jump' && sameStop(expected, current);
+    if (!returned) this.returnedTo = null;
+    if (expected === 'jump' || returned) return;
     this.stops.set([]);
   }
 }
