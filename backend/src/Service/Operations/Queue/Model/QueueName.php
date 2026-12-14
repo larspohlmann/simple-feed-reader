@@ -26,7 +26,12 @@ enum QueueName: string
             self::ProfileRuns,
             self::ShareEnrichmentAppView,
             self::ShareEnrichmentSelfThread => false,
-            default => true,
+            self::ImageVerification,
+            self::ShareEnrichmentLinkCards,
+            self::Transcripts,
+            self::DueFeeds,
+            self::TrendingBuilds,
+            self::StoryTitles => true,
         };
     }
 }
