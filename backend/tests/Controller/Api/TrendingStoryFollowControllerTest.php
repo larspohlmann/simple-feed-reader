@@ -69,6 +69,7 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
         [$alpha, $beta] = $this->followedFeeds($reader);
         $read = $this->fixtures->entry($alpha, 'Read', '2031-05-14 09:00:00');
         $unread = $this->fixtures->entry($beta, 'Unread', '2031-05-14 08:00:00');
+        $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $read);
         $partlyRead = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:30:00', $read, $unread);
         $readThrough = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $read);
         $this->follow($partlyRead);

@@ -1914,6 +1914,7 @@ describe('ReaderShellComponent', () => {
     fixture.detectChanges();
     ctrl.expectNone((request) => request.url.endsWith('/entries/1/state'));
     expect(answerRelatedArticles()).toBe(1);
+    answerFollowedStories(1);
     ctrl.verify();
   });
 
