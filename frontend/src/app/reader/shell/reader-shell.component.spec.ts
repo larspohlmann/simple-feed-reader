@@ -1262,12 +1262,26 @@ describe('ReaderShellComponent', () => {
     const trailOf = (fixture: ComponentFixture<ReaderShellComponent>) =>
       fixture.debugElement.injector.get(RelatedTrail);
 
+    function jumpToRelated(fixture: ComponentFixture<ReaderShellComponent>) {
+      trailOf(fixture).record();
+      qp.next(convertToParamMap({ entry: '2' }));
+      fixture.detectChanges();
+      const next = { ...entry, id: 2, isHidden: true, isViewed: true };
+      ctrl.expectOne('https://api.test/api/entries/2').flush({
+        entry: { ...next, contentHtml: '<p>Next</p>' },
+        completed: { id: 2 },
+      });
+      fixture.detectChanges();
+      answerStates(next);
+      answerRelatedArticles(1);
+    }
+
     const triggerBack = (fixture: ComponentFixture<ReaderShellComponent>) =>
       fixture.debugElement.query(By.directive(ReaderViewComponent)).triggerEventHandler('back');
 
     it('steps back to the previous article instead of closing', () => {
       const fixture = openViewedArticle();
-      trailOf(fixture).record();
+      jumpToRelated(fixture);
       const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
       const closeEntry = jest.spyOn(fixture.componentInstance.entryActions, 'closeEntry');
 
@@ -1296,7 +1310,7 @@ describe('ReaderShellComponent', () => {
       const fixture = openViewedArticle();
       TestBed.inject(SidebarVisibilityService).hide();
       fixture.detectChanges();
-      trailOf(fixture).record();
+      jumpToRelated(fixture);
 
       (
         (fixture.nativeElement as HTMLElement).querySelector(
@@ -1315,8 +1329,7 @@ describe('ReaderShellComponent', () => {
         fixture.debugElement.query(By.directive(ReaderViewComponent)).componentInstance;
       expect(reader().returnsTo()).toBe('list');
 
-      trailOf(fixture).record();
-      fixture.detectChanges();
+      jumpToRelated(fixture);
 
       expect(reader().returnsTo()).toBe('article');
     });
