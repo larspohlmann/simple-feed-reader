@@ -52,9 +52,7 @@ final readonly class SavedSearchResultFill
     /** @return list<int> */
     private function findNewestResultIds(User $owner, SearchTermsModel $terms): array
     {
-        $result = $this->search->search(
-            EntrySearchQuery::forSavedSearch($owner->requireId(), $terms),
-        );
+        $result = $this->search->search(EntrySearchQuery::forSavedSearch($owner->requireId(), $terms));
 
         return EntryListRow::collectEntryIds($result->rows);
     }
