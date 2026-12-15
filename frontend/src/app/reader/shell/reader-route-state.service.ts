@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, computed, effect, inject, untracked } from '@an
 import { ActivatedRoute, Params, Router, convertToParamMap } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Observable, Subject } from 'rxjs';
+import { TokenStore } from '../../core/auth/token.store';
 import { Problem, parseProblem } from '../../core/problem';
 import { ReaderApi } from '../reader-api';
 import { EntryBodyService } from '../article/content/entry-body.service';
@@ -35,6 +36,7 @@ export class ReaderRouteState {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(ReaderApi);
+  private readonly signedIn = inject(TokenStore).isAuthenticated;
   private readonly bodyService = inject(EntryBodyService);
   private readonly rows = inject(EntryRowCache);
   private readonly routeEntries = inject(EntriesStore);
@@ -137,7 +139,7 @@ export class ReaderRouteState {
   }
 
   private fetchUnlistedEntry(id: number | null, entries: EntriesStore): void {
-    if (id == null || isListed(entries, id) || entries.entry(id)) return;
+    if (!this.signedIn() || id == null || isListed(entries, id) || entries.entry(id)) return;
     const adoptState = this.rows.detailStateAdopter(id);
     this.api.entry(id).subscribe({
       next: (response) => {
@@ -147,7 +149,8 @@ export class ReaderRouteState {
       },
       error: (error: HttpErrorResponse) =>
         void this.holdStoredEntry(id, entries, adoptState).then((held) => {
-          if (!held) this.unavailableEntries.next({ id, problem: parseProblem(error) });
+          if (!held && this.signedIn())
+            this.unavailableEntries.next({ id, problem: parseProblem(error) });
         }),
     });
   }

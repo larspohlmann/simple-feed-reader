@@ -209,6 +209,7 @@ describe('ReaderShellComponent', () => {
     };
     sessionStorage.clear(); // OnboardingSkip persists here; don't leak across tests
     localStorage.clear(); // LanguageService caches the lang; a de test must not leak into the next
+    localStorage.setItem('sfr.jwt', 'signed.in.token');
     auth.isAdmin.mockReturnValue(false); // default non-admin; a test opting in overrides it
     // Reset the #624 offer state too: a test below sets passkeyOfferAnswered
     // to false and calls the two marking methods, and neither must leak into
@@ -1716,6 +1717,38 @@ describe('ReaderShellComponent', () => {
         expect(showProblem).not.toHaveBeenCalled();
         expect(navigate).not.toHaveBeenCalled();
         expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e2']);
+      });
+    });
+
+    describe('signing out', () => {
+      async function signOut(fixture: Shell) {
+        const navigate = navigations();
+        const showProblem = jest.spyOn(TestBed.inject(ToastService), 'showProblem');
+        TestBed.inject(TokenStore).clear();
+        fixture.detectChanges();
+        const asked = ctrl.match((request) => /\/entries\/\d+$/.test(request.url));
+        asked.forEach((request) => request.flush(null, { status: 401, statusText: 'err' }));
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+        return {
+          asked: asked.length,
+          toasts: showProblem.mock.calls.length,
+          navigations: navigate.mock.calls.length,
+        };
+      }
+
+      it('asks for no article again, and goes nowhere', async () => {
+        const fixture = openFirst();
+        jumpTo(fixture, 2);
+
+        expect(await signOut(fixture)).toEqual({ asked: 0, toasts: 0, navigations: 0 });
+      });
+
+      it('goes nowhere when the next article’s answer is what ended the session', async () => {
+        const fixture = openFirst();
+        startJump(fixture, { entry: '2' });
+
+        expect(await signOut(fixture)).toEqual({ asked: 1, toasts: 0, navigations: 0 });
       });
     });
 

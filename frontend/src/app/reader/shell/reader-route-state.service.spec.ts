@@ -60,6 +60,7 @@ describe('ReaderRouteState', () => {
   const settle = () => new Promise((resolve) => setTimeout(resolve));
 
   beforeEach(() => {
+    localStorage.setItem('sfr.jwt', 'signed.in.token');
     openedCard.mockReset().mockReturnValue(null);
     detailAnswer = new Subject();
     held = new Map();
