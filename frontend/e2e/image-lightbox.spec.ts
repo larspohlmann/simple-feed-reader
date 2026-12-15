@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Locator, Page } from '@playwright/test';
 import { signInWithLayout } from './support/auth';
 import { sizedSvg } from './support/images';
 import { entryWire, stubOneArticle } from './support/reader';
@@ -43,9 +43,9 @@ async function stubImages(page: Page): Promise<void> {
   });
 }
 
-async function openArticle(page: Page) {
+async function openArticle(page: Page, body = BODY) {
   await stubImages(page);
-  await stubOneArticle(page, entry, BODY);
+  await stubOneArticle(page, entry, body);
   await page.reload();
   await page.getByText(TITLE, { exact: false }).first().click();
   const pane = page.locator('app-reader-view');
@@ -53,6 +53,21 @@ async function openArticle(page: Page) {
   const pictures = pane.locator('.content img.lightbox-picture');
   await expect(pictures).toHaveCount(2);
   return pictures;
+}
+
+async function currentPictureBox(page: Page): Promise<{ y: number; height: number }> {
+  return page.locator('.app-lightbox .pswp__img').evaluateAll((images) => {
+    const middle = window.innerWidth / 2;
+    const rects = images.map((image) => image.getBoundingClientRect());
+    const current = rects.find((rect) => rect.left <= middle && rect.right >= middle);
+    return { y: current?.top ?? NaN, height: current?.height ?? NaN };
+  });
+}
+
+async function distanceFromPictureMiddle(page: Page, arrow: Locator): Promise<number> {
+  const picture = await currentPictureBox(page);
+  const button = (await arrow.boundingBox())!;
+  return Math.abs(button.y + button.height / 2 - (picture.y + picture.height / 2));
 }
 
 test.describe('Image lightbox', () => {
@@ -69,14 +84,27 @@ test.describe('Image lightbox', () => {
     const caption = lightbox.locator('.app-lightbox-caption');
     await expect(caption).toHaveText('First caption');
 
-    const imageBox = await lightbox.locator('.pswp__img').evaluateAll((images) => {
-      const middle = window.innerWidth / 2;
-      const rects = images.map((image) => image.getBoundingClientRect());
-      const current = rects.find((rect) => rect.left <= middle && rect.right >= middle)!;
-      return { y: current.top, height: current.height };
-    });
+    const imageBox = await currentPictureBox(page);
     const captionBox = await caption.boundingBox();
-    expect(captionBox!.y).toBeGreaterThanOrEqual(imageBox!.y + imageBox!.height - 1);
+    expect(captionBox!.y).toBeGreaterThanOrEqual(imageBox.y + imageBox.height - 1);
+  });
+
+  test('centres the arrows on each picture, however long its caption', async ({ page }) => {
+    expect(await signInWithLayout(page, 'list')).toBe(true);
+    const longCaption = 'A caption long enough to wrap over several lines. '.repeat(12);
+    const pictures = await openArticle(page, BODY.replace('First caption', longCaption));
+    await pictures.first().click();
+
+    const lightbox = page.locator('.app-lightbox');
+    const next = lightbox.locator('.pswp__button--arrow--next');
+    await expect.poll(() => distanceFromPictureMiddle(page, next)).toBeLessThanOrEqual(1);
+    expect((await lightbox.locator('.app-lightbox-caption').boundingBox())!.height).toBeGreaterThan(
+      60,
+    );
+
+    await next.click();
+    const previous = lightbox.locator('.pswp__button--arrow--prev');
+    await expect.poll(() => distanceFromPictureMiddle(page, previous)).toBeLessThanOrEqual(1);
   });
 
   test('opens a body picture at the versions its data-srcset lists', async ({ page }) => {

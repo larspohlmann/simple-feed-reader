@@ -86,7 +86,7 @@ describe('LinkReaderComponent', () => {
     loadTarget = jest.fn(() => replies);
     reloadTarget = jest.fn(() => replies);
     relatedArticles = jest.fn(() =>
-      of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0 }),
+      of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0, story: null }),
     );
     TestBed.configureTestingModule({
       imports: [LinkReaderComponent, provideTranslocoTesting()],
@@ -536,7 +536,7 @@ describe('LinkReaderComponent', () => {
   describe('related story articles (#2919)', () => {
     beforeEach(() =>
       relatedArticles.mockReturnValue(
-        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 2 }),
+        of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 2, story: null }),
       ),
     );
 

@@ -54,6 +54,7 @@ describe('registerCaptionElement', () => {
     index: 0,
     pan: { x: 0, y: bottom - 400 * zoomLevel },
     height: 400,
+    panAreaSize: { x: 1000, y: 800 },
     currZoomLevel: zoomLevel,
     zoomLevels: { initial: 1 },
     content: { element: document.createElement('img') },

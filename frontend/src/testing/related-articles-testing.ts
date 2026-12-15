@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { EntryDto } from '../app/reader/models';
+import { StoryRef } from '../app/reader/trending/trending.models';
 import { RelatedTrail } from '../app/reader/article/related-articles/related-trail';
 
 /** A `RelatedTrail` with no jump behind it, for hosts of a real `RelatedArticles`. */
@@ -13,6 +14,7 @@ export const provideNoRelatedTrail = () => ({
 export class FakeRelatedArticles {
   readonly items = signal<EntryDto[]>([]);
   readonly memberCount = signal(0);
+  readonly story = signal<StoryRef | null>(null);
   readonly loadingMore = signal(false);
   readonly expanded = signal(false);
   readonly hasMore = signal(false);

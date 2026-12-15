@@ -14,10 +14,22 @@ final readonly class RelatedStoryPage
     {
     }
 
-    /** @return array{entries: list<array<string, mixed>>, nextCursor: string|null, memberCount: int} */
+    /**
+     * @return array{
+     *     entries: list<array<string, mixed>>,
+     *     nextCursor: string|null,
+     *     memberCount: int,
+     *     story: array{id: int, followed: bool}|null,
+     * }
+     */
     public function from(RelatedStoryEntriesModel $result, int $limit): array
     {
         return $this->entryPage->from($result->rows, $limit, EntryListSort::PublishedDate)
-            + ['memberCount' => $result->memberCount];
+            + [
+                'memberCount' => $result->memberCount,
+                'story' => $result->story === null
+                    ? null
+                    : ['id' => $result->story->storyId, 'followed' => $result->story->followed],
+            ];
     }
 }
