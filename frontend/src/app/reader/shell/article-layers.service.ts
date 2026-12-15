@@ -1,5 +1,7 @@
 import { Injectable, Signal, computed, inject, linkedSignal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { onIdentityChange } from '../../core/auth/session-identity';
+import { ToastService } from '../../shared/toast/toast.service';
 import { ArticleReturn } from '../article/article-page/article-page.component';
 import { RelatedTrail, TrailStop } from '../article/related-articles/related-trail';
 import { LinkCardDto } from '../link-card/link-card';
@@ -8,7 +10,7 @@ import { SignedUrl, signedUrlFromParam } from '../query/link-param';
 import { entryIdFromParam } from '../query/slug';
 import { EntryStateActions } from './entry-state-actions.service';
 import { injectListOnScreen } from './list-cover';
-import { ReaderRouteState } from './reader-route-state.service';
+import { ReaderRouteState, UnavailableEntry } from './reader-route-state.service';
 
 interface LayerBase {
   /** The stop's place in the chain. */
@@ -37,6 +39,7 @@ export class ArticleLayers {
   private readonly routeState = inject(ReaderRouteState);
   private readonly entryActions = inject(EntryStateActions);
   private readonly list = injectListOnScreen();
+  private readonly toast = inject(ToastService);
 
   /** The chain's entries; one the list drops keeps its last known version. */
   private readonly entries = linkedSignal<ReadonlyMap<number, EntryDto | null>, EntriesById>({
@@ -64,6 +67,9 @@ export class ArticleLayers {
 
   constructor() {
     onIdentityChange(() => this.entries.set(new Map()));
+    this.routeState.entryUnavailable$
+      .pipe(takeUntilDestroyed())
+      .subscribe((unavailable) => this.leaveUnavailable(unavailable));
   }
 
   /** Leaves the layer back was pressed on, which is not the current stop while the next one loads. */
@@ -73,6 +79,14 @@ export class ArticleLayers {
     } else if (!this.trail.stepBackFrom(layer.depth)) {
       this.entryActions.closeEntry();
     }
+  }
+
+  /** Back to the article still on screen, so the URL names it and its card can ask for the next one again. */
+  private leaveUnavailable({ id, problem }: UnavailableEntry): void {
+    const isCurrent = entryIdOf(this.trail.chain().at(-1)) === id;
+    if (!isCurrent || this.trail.depth() === 0 || this.currentStop().length > 0) return;
+    this.toast.showProblem(problem);
+    this.trail.stepBack();
   }
 
   private findChainEntries(): ReadonlyMap<number, EntryDto | null> {

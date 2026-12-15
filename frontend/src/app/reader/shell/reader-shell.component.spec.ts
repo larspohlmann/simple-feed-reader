@@ -12,6 +12,8 @@ import {
 } from '@angular/common/http/testing';
 import {
   ActivatedRoute,
+  NavigationSkipped,
+  NavigationSkippedCode,
   NavigationStart,
   Router,
   Event as RouterEvent,
@@ -1498,6 +1500,59 @@ describe('ReaderShellComponent', () => {
       expect(ctrl.match(() => true).map((request) => request.request.url)).toEqual([]);
     });
 
+    it('keeps the articles the browser goes back through', () => {
+      const fixture = openFirst();
+      jumpTo(fixture, 2);
+      jumpTo(fixture, 3);
+      const [first, second] = overlays(fixture).map(readerIn);
+
+      routeTo(fixture, { entry: '2' });
+      expect(overlays(fixture)).toHaveLength(2);
+      expect(readerIn(overlays(fixture)[0])).toBe(first);
+      expect(readerIn(overlays(fixture)[1])).toBe(second);
+      expect(pinned(fixture)).toEqual([true, false]);
+
+      routeTo(fixture, { entry: '1' });
+      expect(overlays(fixture)).toHaveLength(1);
+      expect(readerIn(overlays(fixture)[0])).toBe(first);
+    });
+
+    it('leaves no article over a list opened after a card was tapped twice', () => {
+      const fixture = openFirst();
+      startJump(fixture, { entry: '2' });
+
+      trailOf(fixture).record();
+      (TestBed.inject(Router).events as Subject<RouterEvent>).next(
+        new NavigationSkipped(2, '/?entry=2', '', NavigationSkippedCode.IgnoredSameUrlNavigation),
+      );
+      routeTo(fixture, { tag: '5' });
+
+      expect(overlays(fixture)).toEqual([]);
+      expect(list(fixture).classList).not.toContain('page-pinned');
+    });
+
+    it('goes back to the left article when the next one fails, so its card asks again', async () => {
+      const fixture = openFirst();
+      const left = readerIn(overlays(fixture)[0]);
+      const navigate = navigations();
+      const showProblem = jest.spyOn(TestBed.inject(ToastService), 'showProblem');
+      startJump(fixture, { entry: '2' });
+
+      ctrl
+        .expectOne('https://api.test/api/entries/2')
+        .flush({ type: 'x', title: 'Broken', status: 500 }, { status: 500, statusText: 'err' });
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(showProblem).toHaveBeenCalledWith(expect.objectContaining({ title: 'Broken' }));
+      expect(lastNavigation(navigate)).toEqual({ entry: '1', link: null });
+      routeTo(fixture, { entry: '1' });
+
+      expect(overlays(fixture)).toHaveLength(1);
+      expect(readerIn(overlays(fixture)[0])).toBe(left);
+
+      jumpTo(fixture, 2);
+      expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e2']);
+    });
+
     it('stacks a related article over a link reader', () => {
       const fixture = openFirst({ entry: '1', link: LINK });
       const linkReader = overlays(fixture)[1].querySelector('app-link-reader');
@@ -1582,6 +1637,30 @@ describe('ReaderShellComponent', () => {
       fixture.detectChanges();
 
       expect(left.entry()).toMatchObject({ id: 1, isFavorite: true });
+    });
+
+    it('reopens the related section in the split view when the next article fails', async () => {
+      screen.isWide.set(true);
+      const fixture = boot({ isHidden: true, isViewed: true });
+      fixture.componentInstance.layout.set('pane');
+      routeTo(fixture, { entry: '1' });
+      answerRelated(3);
+      fixture.detectChanges();
+      navigations();
+      const pane = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.reader')!;
+      expect(relatedToggleIn(pane).getAttribute('aria-expanded')).toBe('false');
+
+      startJump(fixture, { entry: '2' });
+      expect(readerIn(pane)).toBeNull();
+      ctrl
+        .expectOne('https://api.test/api/entries/2')
+        .flush(null, { status: 500, statusText: 'err' });
+      await new Promise((resolve) => setTimeout(resolve));
+      routeTo(fixture, { entry: '1' });
+      answerRelated(3);
+      fixture.detectChanges();
+
+      expect(relatedToggleIn(pane).getAttribute('aria-expanded')).toBe('true');
     });
 
     it('shows the current article alone in the split view', () => {

@@ -1,6 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, Params, Router, convertToParamMap } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Observable, Subject } from 'rxjs';
+import { Problem, parseProblem } from '../../core/problem';
 import { ReaderApi } from '../reader-api';
 import { EntryBodyService } from '../article/content/entry-body.service';
 import { EntriesStore } from '../state/entries.store';
@@ -20,6 +23,12 @@ import { TrendingWindowService } from '../trending/trending-window.service';
 import { PreferencesService } from '../../core/preferences/preferences.service';
 import { ListCover } from './list-cover';
 import { OfflineReading } from '../../offline/reading/offline-reading.service';
+
+/** An article neither the server nor the offline library could give. */
+export interface UnavailableEntry {
+  readonly id: number;
+  readonly problem: Problem;
+}
 
 @Injectable()
 export class ReaderRouteState {
@@ -64,6 +73,8 @@ export class ReaderRouteState {
     const open = this.entryId();
     return new Set(open === null ? ids : [...ids, open]);
   });
+  private readonly unavailableEntries = new Subject<UnavailableEntry>();
+  readonly entryUnavailable$: Observable<UnavailableEntry> = this.unavailableEntries.asObservable();
   readonly storyId = computed(() => this.parsed().storyId);
 
   readonly openEntry = computed(() => {
@@ -133,22 +144,28 @@ export class ReaderRouteState {
         entries.holdUnlisted(response.entry, adoptState);
         this.bodyService.seed(response.entry.id, response.entry, response.aiSummary);
       },
-      error: () => void this.holdStoredEntry(id, entries, adoptState),
+      error: (error: HttpErrorResponse) =>
+        void this.holdStoredEntry(id, entries, adoptState).then((held) => {
+          if (!held) this.unavailableEntries.next({ id, problem: parseProblem(error) });
+        }),
     });
   }
 
+  /** Whether the offline library holds the entry. */
   private async holdStoredEntry(
     id: number,
     entries: EntriesStore,
     adoptState: DetailStateAdopter,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const [entry, body] = await Promise.all([
       this.offlineReading.findEntry(id),
       this.offlineReading.findBody(id),
     ]);
-    if (entry === null || !this.keptEntryIds().has(id)) return;
+    if (entry === null) return false;
+    if (!this.keptEntryIds().has(id)) return true;
     entries.holdUnlisted(entry, adoptState);
     if (body !== null) this.bodyService.seed(id, body.detail, body.aiSummary);
+    return true;
   }
 }
 

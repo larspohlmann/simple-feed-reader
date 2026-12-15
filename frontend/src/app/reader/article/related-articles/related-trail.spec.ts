@@ -1,6 +1,16 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Params, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationError,
+  Params,
+  Router,
+  Event as RouterEvent,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { RelatedTrail, TrailStop } from './related-trail';
 
 function stop(entry: string, link: string | null = null): TrailStop {
@@ -10,6 +20,7 @@ function stop(entry: string, link: string | null = null): TrailStop {
 describe('RelatedTrail', () => {
   let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let navigate: jest.Mock;
+  let routerEvents: Subject<RouterEvent>;
   let trail: RelatedTrail;
 
   function routeTo(params: Params): void {
@@ -20,11 +31,12 @@ describe('RelatedTrail', () => {
   function setUp(initial: Params): void {
     queryParams = new BehaviorSubject(convertToParamMap(initial));
     navigate = jest.fn(() => Promise.resolve(true));
+    routerEvents = new Subject();
     TestBed.configureTestingModule({
       providers: [
         RelatedTrail,
         { provide: ActivatedRoute, useValue: { queryParamMap: queryParams.asObservable() } },
-        { provide: Router, useValue: { navigate } },
+        { provide: Router, useValue: { navigate, events: routerEvents } },
       ],
     });
     trail = TestBed.inject(RelatedTrail);
@@ -281,5 +293,132 @@ describe('RelatedTrail', () => {
     routeTo({});
 
     expect(trail.depth()).toBe(0);
+  });
+
+  describe('when the browser goes back', () => {
+    function openThree(): void {
+      setUp({ entry: 'A' });
+      trail.record();
+      routeTo({ entry: 'B' });
+      trail.record();
+      routeTo({ entry: 'C' });
+    }
+
+    it('cuts the chain to the article it lands on', () => {
+      openThree();
+
+      routeTo({ entry: 'B' });
+      expect(trail.chain()).toEqual([stop('A'), stop('B')]);
+
+      routeTo({ entry: 'A' });
+      expect(trail.chain()).toEqual([stop('A')]);
+    });
+
+    it('cuts the chain past several articles at once', () => {
+      openThree();
+
+      routeTo({ entry: 'A' });
+
+      expect(trail.chain()).toEqual([stop('A')]);
+    });
+
+    it('cuts to the nearest of two stops at one article', () => {
+      setUp({ entry: 'A' });
+      for (const entry of ['B', 'A', 'C']) {
+        trail.record();
+        routeTo({ entry });
+      }
+
+      routeTo({ entry: 'A' });
+
+      expect(trail.chain()).toEqual([stop('A'), stop('B'), stop('A')]);
+    });
+  });
+
+  describe('a jump the router never makes', () => {
+    const CLOSED: TrailStop = { entry: null, link: null };
+
+    it.each([
+      ['fails', () => new NavigationError(1, '/?entry=B', new Error('chunk'))],
+      [
+        'is cancelled',
+        () => new NavigationCancel(1, '/?entry=B', '', NavigationCancellationCode.GuardRejected),
+      ],
+    ])('is forgotten when the navigation %s', (_outcome, event) => {
+      setUp({ entry: 'A' });
+      trail.record();
+
+      routerEvents.next(event());
+      routeTo({ entry: 'X' });
+
+      expect(trail.chain()).toEqual([stop('X')]);
+    });
+
+    it('is still expected when a newer navigation supersedes it', () => {
+      setUp({ entry: 'A' });
+      trail.record();
+
+      routerEvents.next(
+        new NavigationCancel(
+          1,
+          '/?entry=B',
+          '',
+          NavigationCancellationCode.SupersededByNewNavigation,
+        ),
+      );
+      routeTo({ entry: 'B' });
+
+      expect(trail.chain()).toEqual([stop('A'), stop('B')]);
+    });
+
+    it('never puts the closed reader into a chain, above an article or beneath one', () => {
+      setUp({ entry: 'A' });
+      trail.record();
+      routeTo({});
+      expect(trail.chain()).toEqual([CLOSED]);
+
+      trail.record();
+      routeTo({ entry: 'X' });
+
+      expect(trail.chain()).toEqual([stop('X')]);
+    });
+  });
+
+  describe('on the real router', () => {
+    let router: Router;
+
+    beforeEach(async () => {
+      TestBed.configureTestingModule({ providers: [RelatedTrail, provideRouter([])] });
+      router = TestBed.inject(Router);
+      await router.navigateByUrl('/?entry=A');
+      trail = TestBed.inject(RelatedTrail);
+      TestBed.tick();
+    });
+
+    const open = (entry: string) => router.navigate([], { queryParams: { entry } });
+
+    function tapRelated(entry: string): Promise<boolean> {
+      trail.record();
+      return open(entry);
+    }
+
+    it('appends a double-tapped article once', async () => {
+      const first = tapRelated('B');
+      await Promise.all([first, tapRelated('B')]);
+      TestBed.tick();
+
+      expect(trail.chain()).toEqual([stop('A'), stop('B')]);
+    });
+
+    it('forgets a jump to the article already on its way', async () => {
+      await tapRelated('B');
+      TestBed.tick();
+      await tapRelated('B');
+
+      await open('X');
+      TestBed.tick();
+
+      expect(trail.chain()).toEqual([stop('X')]);
+    });
   });
 });

@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
+import { Subject } from 'rxjs';
+import { ToastService } from '../../shared/toast/toast.service';
 import { A_READER_TOKEN, aLinkCard, anEntry } from '../../../testing/entry-testing';
 import { TokenStore } from '../../core/auth/token.store';
 import { RelatedTrail, TrailStop } from '../article/related-articles/related-trail';
@@ -9,7 +11,7 @@ import { ListContext } from '../state/list-context';
 import { ArticleLayer, ArticleLayers } from './article-layers.service';
 import { EntryStateActions } from './entry-state-actions.service';
 import { ListCover } from './list-cover';
-import { ReaderRouteState } from './reader-route-state.service';
+import { ReaderRouteState, UnavailableEntry } from './reader-route-state.service';
 
 const FIRST = anEntry({ id: 1, title: 'A' });
 const SECOND = anEntry({ id: 2, title: 'B' });
@@ -30,6 +32,9 @@ describe('ArticleLayers', () => {
   const stepBackFrom = jest.fn<boolean, [number]>();
   const closeLinkAt = jest.fn();
   const closeEntry = jest.fn();
+  const stepBack = jest.fn();
+  const showProblem = jest.fn();
+  let unavailable: Subject<UnavailableEntry>;
   let layers: ArticleLayers;
 
   beforeEach(() => {
@@ -38,6 +43,9 @@ describe('ArticleLayers', () => {
     stepBackFrom.mockReset().mockImplementation((depth) => depth > 0);
     closeLinkAt.mockReset();
     closeEntry.mockReset();
+    stepBack.mockReset();
+    showProblem.mockReset();
+    unavailable = new Subject();
     chain = signal<readonly TrailStop[]>([CLOSED]);
     loaded = signal<readonly EntryDto[]>([FIRST, SECOND, THIRD]);
     const entries = { entry: (id: number) => loaded().find((entry) => entry.id === id) ?? null };
@@ -46,9 +54,10 @@ describe('ArticleLayers', () => {
         ArticleLayers,
         {
           provide: RelatedTrail,
-          useValue: { chain, depth: () => chain().length - 1, stepBackFrom, closeLinkAt },
+          useValue: { chain, depth: () => chain().length - 1, stepBack, stepBackFrom, closeLinkAt },
         },
-        { provide: ReaderRouteState, useValue: { findLinkCard } },
+        { provide: ReaderRouteState, useValue: { findLinkCard, entryUnavailable$: unavailable } },
+        { provide: ToastService, useValue: { showProblem } },
         { provide: EntryStateActions, useValue: { closeEntry } },
         { provide: ListContext, useValue: { entries } },
         { provide: ListCover, useValue: { list: signal(null) } },
@@ -192,6 +201,56 @@ describe('ArticleLayers', () => {
     loaded.set([FIRST, SECOND]);
 
     expect(layers.currentEntry()).toMatchObject({ key: '1:entry', entry: SECOND });
+  });
+
+  describe('when the next article cannot be loaded', () => {
+    const problem = { type: 'gone', title: 'Gone', status: 404 } as UnavailableEntry['problem'];
+    const fail = (entry: EntryDto) => unavailable.next({ id: entry.id, problem });
+
+    function expectNoStepBack(): void {
+      expect(stepBack).not.toHaveBeenCalled();
+      expect(showProblem).not.toHaveBeenCalled();
+    }
+
+    it('steps back to the article left and says why', () => {
+      loaded.set([FIRST]);
+      chain.set([at(FIRST), at(SECOND)]);
+
+      fail(SECOND);
+
+      expect(stepBack).toHaveBeenCalledTimes(1);
+      expect(showProblem).toHaveBeenCalledWith(problem);
+    });
+
+    it('changes nothing outside a chain', () => {
+      loaded.set([]);
+      chain.set([at(FIRST)]);
+
+      fail(FIRST);
+
+      expectNoStepBack();
+    });
+
+    it('changes nothing once the reader is at another article', () => {
+      loaded.set([FIRST]);
+      chain.set([at(FIRST), at(THIRD)]);
+
+      fail(SECOND);
+
+      expectNoStepBack();
+    });
+
+    it('leaves an article alone that is still on screen, or that a link covers', () => {
+      chain.set([at(FIRST), at(SECOND)]);
+      expect(keys()).toEqual(['0:entry', '1:entry']);
+      loaded.set([FIRST]);
+      fail(SECOND);
+
+      chain.set([at(FIRST), at(THIRD, LINK)]);
+      fail(THIRD);
+
+      expectNoStepBack();
+    });
   });
 
   describe('back', () => {

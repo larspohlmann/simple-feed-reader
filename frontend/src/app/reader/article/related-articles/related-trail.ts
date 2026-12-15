@@ -1,6 +1,15 @@
 import { Injectable, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationCancellationCode,
+  NavigationError,
+  NavigationSkipped,
+  Router,
+  Event as RouterEvent,
+  convertToParamMap,
+} from '@angular/router';
 import { ArticleReturn } from '../article-page/article-page.component';
 
 /** An open article as its raw query params name it; `link` is the link reader over it. */
@@ -41,6 +50,9 @@ export class RelatedTrail {
     effect(() => {
       const current = this.current();
       untracked(() => this.follow(current));
+    });
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (leavesRouteUnchanged(event)) this.expected = null;
     });
   }
 
@@ -103,14 +115,31 @@ export class RelatedTrail {
     this.expected = null;
     const returned = expected !== null && expected !== 'jump' && sameStop(expected.stop, current);
     if (!returned) this.returnedTo = null;
-    const chain = this.chain();
-    const top = chain.at(-1);
-    if (returned) this.openChain.set([...expected.kept, current]);
-    else if (top?.entry != null && top.entry === current.entry)
-      this.openChain.set([...chain.slice(0, -1), current]);
-    else if (expected === 'jump') this.openChain.set([...chain, current]);
-    else this.openChain.set([current]);
+    const beneath = returned ? expected.kept : this.findStopsBeneath(current, expected === 'jump');
+    this.openChain.set([...beneath, current]);
   }
+
+  /** A route nobody asked for that names an open stop is the browser going back to it. */
+  private findStopsBeneath(current: TrailStop, jumped: boolean): readonly TrailStop[] {
+    const chain = this.chain().filter(isOpen);
+    if (!isOpen(current)) return [];
+    const top = chain.at(-1);
+    if (top?.entry != null && top.entry === current.entry) return chain.slice(0, -1);
+    if (jumped) return chain;
+    const reopened = chain.map((stop) => sameStop(stop, current)).lastIndexOf(true);
+    return chain.slice(0, Math.max(0, reopened));
+  }
+}
+
+function isOpen(stop: TrailStop): boolean {
+  return stop.entry !== null || stop.link !== null;
+}
+
+/** A superseded navigation is none: the newer one may be the second tap on the same card. */
+function leavesRouteUnchanged(event: RouterEvent): boolean {
+  if (event instanceof NavigationCancel)
+    return event.code !== NavigationCancellationCode.SupersededByNewNavigation;
+  return event instanceof NavigationSkipped || event instanceof NavigationError;
 }
 
 function sameStop(left: TrailStop, right: TrailStop): boolean {

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -17,7 +18,7 @@ import { OfflineReading } from '../../offline/reading/offline-reading.service';
 import { RelatedTrail, TrailStop } from '../article/related-articles/related-trail';
 import { LinkReaderNavigation } from './link-reader-navigation.service';
 import { ListCover } from './list-cover';
-import { ReaderRouteState } from './reader-route-state.service';
+import { ReaderRouteState, UnavailableEntry } from './reader-route-state.service';
 
 describe('ReaderRouteState', () => {
   const STORED = anEntry({ id: 514, isKept: true, title: 'Stored' });
@@ -126,6 +127,29 @@ describe('ReaderRouteState', () => {
 
     expect(entries.holdUnlisted).not.toHaveBeenCalled();
     expect(seed).not.toHaveBeenCalled();
+  });
+
+  it('tells which article could not be loaded, and why', async () => {
+    const failures: UnavailableEntry[] = [];
+    TestBed.inject(ReaderRouteState).entryUnavailable$.subscribe((failure) =>
+      failures.push(failure),
+    );
+    findEntry.mockResolvedValue(null);
+    detailAnswer.error(
+      new HttpErrorResponse({ status: 404, error: { type: 'gone', title: 'Gone', status: 404 } }),
+    );
+    await settle();
+
+    expect(failures).toEqual([{ id: 514, problem: expect.objectContaining({ title: 'Gone' }) }]);
+  });
+
+  it('reports no article the library holds', async () => {
+    const reported = jest.fn();
+    TestBed.inject(ReaderRouteState).entryUnavailable$.subscribe(reported);
+    detailAnswer.error(new HttpErrorResponse({ status: 0 }));
+    await settle();
+
+    expect(reported).not.toHaveBeenCalled();
   });
 
   it('finds a link’s card by the click, then on the entry beneath it, then on a listed entry', () => {
