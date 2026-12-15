@@ -1,4 +1,4 @@
-import { WritableSignal, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -17,9 +17,8 @@ import { LinkCardDto } from '../../link-card/link-card';
 import { ReaderContentService } from '../content/reader-content.service';
 import { SignedUrl } from '../../query/link-param';
 import { LinkReaderComponent } from './link-reader.component';
-import { LinkArticleSource } from './link-article-source.service';
 import { ArticlePageComponent } from '../article-page/article-page.component';
-import { ReaderRouteState } from '../../shell/reader-route-state.service';
+import { OpenLinkTitle } from '../../shell/open-link-title';
 import {
   longArticleHtml,
   provideArticlePageStubs,
@@ -61,10 +60,6 @@ describe('LinkReaderComponent', () => {
   let loadTarget: jest.Mock;
   let reloadTarget: jest.Mock;
   let relatedArticles: jest.Mock;
-  let routeState: {
-    linkTarget: WritableSignal<SignedUrl | null>;
-    openLinkCard: WritableSignal<LinkCardDto | null>;
-  };
 
   beforeEach(() => {
     sessionStorage.clear();
@@ -75,14 +70,12 @@ describe('LinkReaderComponent', () => {
     relatedArticles = jest.fn(() =>
       of<RelatedArticlesPage>({ entries: [], nextCursor: null, memberCount: 0 }),
     );
-    routeState = { linkTarget: signal(null), openLinkCard: signal(null) };
     TestBed.configureTestingModule({
       imports: [LinkReaderComponent, provideTranslocoTesting()],
       providers: [
         ...provideConnectivityForTest(),
         provideAccountIdentity(),
-        LinkArticleSource,
-        { provide: ReaderRouteState, useValue: routeState },
+        OpenLinkTitle,
         {
           provide: ReaderContentService,
           useValue: { load: loadTarget, reload: reloadTarget, findKeptSummary: () => null },
@@ -101,8 +94,8 @@ describe('LinkReaderComponent', () => {
     returnsTo: 'article' | 'list' = 'article',
   ): ComponentFixture<LinkReaderComponent> {
     const fixture = TestBed.createComponent(LinkReaderComponent);
-    routeState.linkTarget.set(FIRST_LINK);
-    routeState.openLinkCard.set(card);
+    fixture.componentRef.setInput('target', FIRST_LINK);
+    fixture.componentRef.setInput('card', card);
     fixture.componentRef.setInput('returnsTo', returnsTo);
     fixture.detectChanges();
     return fixture;
@@ -245,14 +238,74 @@ describe('LinkReaderComponent', () => {
     );
   });
 
-  it('loads the link the route opens, and the next one when that changes', () => {
+  it('loads its link, and the next one when that changes', () => {
     const fixture = mount();
     expect(loadTarget).toHaveBeenCalledWith(FIRST_LINK);
 
-    routeState.linkTarget.set(SECOND_LINK);
+    fixture.componentRef.setInput('target', SECOND_LINK);
     fixture.detectChanges();
 
     expect(loadTarget).toHaveBeenLastCalledWith(SECOND_LINK);
+  });
+
+  describe('several at once (#2969)', () => {
+    const secondPage = aReaderArticle({
+      url: SECOND_LINK.url,
+      title: 'The second story',
+      contentHtml: '<p>SECOND PAGE</p>',
+    });
+
+    function mountTarget(target: SignedUrl, page: ReaderContent) {
+      loadTarget.mockReturnValueOnce(of(page));
+      const fixture = TestBed.createComponent(LinkReaderComponent);
+      fixture.componentRef.setInput('target', target);
+      fixture.componentRef.setInput('card', null);
+      fixture.componentRef.setInput('returnsTo', 'article');
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    const tabTitle = () => TestBed.inject(OpenLinkTitle).title();
+
+    it('two link readers each keep their own page', () => {
+      const first = mountTarget(FIRST_LINK, linkedPage);
+      const second = mountTarget(SECOND_LINK, secondPage);
+      first.detectChanges();
+
+      expect(elementOf(first).querySelector('h1')!.textContent).toContain('The extracted story');
+      expect(elementOf(first).querySelector('.content')!.textContent).toContain('LINKED PAGE');
+      expect(elementOf(second).querySelector('h1')!.textContent).toContain('The second story');
+      expect(elementOf(second).querySelector('.content')!.textContent).toContain('SECOND PAGE');
+    });
+
+    it('leaves the tab to the link above once covered, and takes it back uncovered', () => {
+      const below = mountTarget(FIRST_LINK, linkedPage);
+      expect(tabTitle()).toBe('The extracted story');
+      const above = mountTarget(SECOND_LINK, secondPage);
+
+      below.componentRef.setInput('covered', true);
+      below.detectChanges();
+      expect(tabTitle()).toBe('The second story');
+
+      above.destroy();
+      expect(tabTitle()).toBe('');
+      below.componentRef.setInput('covered', false);
+      below.detectChanges();
+      expect(tabTitle()).toBe('The extracted story');
+    });
+
+    it('keeps the title of the link above when covered or closed, even one that reads the same', () => {
+      const samePage = { ...secondPage, title: linkedPage.title };
+      const below = mountTarget(FIRST_LINK, linkedPage);
+      mountTarget(SECOND_LINK, samePage);
+
+      below.componentRef.setInput('covered', true);
+      below.detectChanges();
+      expect(tabTitle()).toBe(samePage.title);
+
+      below.destroy();
+      expect(tabTitle()).toBe(samePage.title);
+    });
   });
 
   it('reloads the open link from the toolbar', () => {
@@ -426,7 +479,7 @@ describe('LinkReaderComponent', () => {
       select(elementOf(fixture).querySelector('.content p')!.firstChild!, 'Linked page words');
       collapse();
 
-      routeState.linkTarget.set({ ...FIRST_LINK });
+      fixture.componentRef.setInput('target', { ...FIRST_LINK });
       fixture.detectChanges();
 
       const selection = fixture.debugElement

@@ -5429,14 +5429,13 @@ describe('ReaderShellComponent', () => {
       expect(fixture.componentInstance.articleFullscreen()).toBe(true);
     });
 
-    it('resolves the open link card from a listed entry by its url, or null when none carries it', () => {
+    it('finds the card of a link on a listed entry by its url, or null when none carries it', () => {
       const fixture = boot({ linkCards: [aLinkCard({ title: 'Stored card' })] });
       openLink(fixture, { link: LINK });
-      const routeState = fixture.debugElement.injector.get(ReaderRouteState);
-      expect(routeState.openLinkCard()?.title).toBe('Stored card');
+      expect(linkReaderOf(fixture).card()?.title).toBe('Stored card');
 
       openLink(fixture, { link: UNKNOWN_LINK });
-      expect(routeState.openLinkCard()).toBeNull();
+      expect(linkReaderOf(fixture).card()).toBeNull();
     });
 
     it('prefers the card just opened over listed ones, even when no listed entry carries it', () => {
@@ -5447,8 +5446,7 @@ describe('ReaderShellComponent', () => {
 
       openLink(fixture, { link: linkParam(signedUrlOf(opened)) });
 
-      const routeState = fixture.debugElement.injector.get(ReaderRouteState);
-      expect(routeState.openLinkCard()?.title).toBe('Clicked card');
+      expect(linkReaderOf(fixture).card()?.title).toBe('Clicked card');
     });
   });
   describe("a Trending story's list over the list (#2329)", () => {

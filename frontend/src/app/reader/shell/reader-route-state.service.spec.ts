@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Subject, of } from 'rxjs';
-import { anEntry } from '../../../testing/entry-testing';
+import { A_READER_TOKEN, aLinkCard, anEntry } from '../../../testing/entry-testing';
 import { EntryBodyService } from '../article/content/entry-body.service';
 import { ListPreferences } from '../list/list-preferences.service';
 import { EntryDto } from '../models';
@@ -54,10 +54,12 @@ describe('ReaderRouteState', () => {
   let findEntry: jest.Mock;
   let findBody: jest.Mock;
   const adoptState = jest.fn();
+  const openedCard = jest.fn();
 
   const settle = () => new Promise((resolve) => setTimeout(resolve));
 
   beforeEach(() => {
+    openedCard.mockReset().mockReturnValue(null);
     detailAnswer = new Subject();
     held = new Map();
     chain = signal<readonly TrailStop[]>([{ entry: '514-stored', link: null }]);
@@ -95,7 +97,7 @@ describe('ReaderRouteState', () => {
             ready: signal(true),
           },
         },
-        { provide: LinkReaderNavigation, useValue: { opened: signal(null) } },
+        { provide: LinkReaderNavigation, useValue: { openedCard } },
         {
           provide: AccountViewContext,
           useValue: { context: signal({ trending: false, trendingWindow: '24h' }) },
@@ -124,6 +126,24 @@ describe('ReaderRouteState', () => {
 
     expect(entries.holdUnlisted).not.toHaveBeenCalled();
     expect(seed).not.toHaveBeenCalled();
+  });
+
+  it('finds a link’s card by the click, then on the entry beneath it, then on a listed entry', () => {
+    const target = { url: 'https://news.test/story', token: A_READER_TOKEN };
+    const entryWithCard = (id: number, title: string) =>
+      anEntry({ id, linkCards: [aLinkCard({ url: target.url, title })] });
+    const beneath = entryWithCard(1, 'Beneath');
+    const routeState = TestBed.inject(ReaderRouteState);
+
+    expect(routeState.findLinkCard(target, anEntry({ id: 3 }))).toBeNull();
+
+    entries.entries.set([entryWithCard(2, 'Listed')]);
+    expect(routeState.findLinkCard(target, null)?.title).toBe('Listed');
+    expect(routeState.findLinkCard(target, beneath)?.title).toBe('Beneath');
+
+    openedCard.mockReturnValue(aLinkCard({ url: target.url, title: 'Clicked' }));
+    expect(routeState.findLinkCard(target, beneath)?.title).toBe('Clicked');
+    expect(openedCard).toHaveBeenLastCalledWith(target.url);
   });
 
   describe('the chain of related articles', () => {

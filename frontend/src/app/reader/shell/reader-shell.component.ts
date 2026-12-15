@@ -28,6 +28,7 @@ import { provideRouteList } from './route-list-context';
 import { ListContext } from '../state/list-context';
 import { RefreshActions } from './refresh-actions.service';
 import { ListReload } from './list-reload.service';
+import { OpenLinkTitle } from './open-link-title';
 import { ReaderTabTitle } from './reader-tab-title.service';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -57,7 +58,6 @@ import { EntryListComponent } from '../list/entry-list/entry-list.component';
 import { NotificationListComponent } from '../notifications/notification-list/notification-list.component';
 import { ReaderViewComponent } from '../article/reader-view/reader-view.component';
 import { LinkReaderComponent } from '../article/link-reader/link-reader.component';
-import { LinkArticleSource } from '../article/link-reader/link-article-source.service';
 import { RelatedTrail } from '../article/related-articles/related-trail';
 import { AudioPlayerBarComponent } from './audio-player-bar/audio-player-bar.component';
 import { ManageActions } from '../feeds/manage/manage-actions.service';
@@ -133,7 +133,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     StoryOverlay,
     RefreshActions,
     ListReload,
-    LinkArticleSource,
+    OpenLinkTitle,
     ReaderTabTitle,
     RelatedTrail,
     { provide: EntryActionHandler, useExisting: EntryStateActions },
@@ -178,7 +178,7 @@ export class ReaderShellComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly listOrder = inject(ListOrderService);
   protected readonly listPreferences = inject(ListPreferences);
   protected readonly routeList = inject(ListContext);
-  private readonly routeState = inject(ReaderRouteState);
+  protected readonly routeState = inject(ReaderRouteState);
   readonly selection = this.routeState.selection;
   readonly entryId = this.routeState.entryId;
   readonly openEntry = this.routeState.openEntry;

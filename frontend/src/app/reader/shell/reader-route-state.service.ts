@@ -11,7 +11,9 @@ import { entryIdFromParam } from '../query/slug';
 import { RelatedTrail } from '../article/related-articles/related-trail';
 import { sameSelection, trendingWindowOf } from '../query/query';
 import { AccountViewContext } from '../query/account-view-context';
-import { signedUrlFromParam, sameSignedUrl } from '../query/link-param';
+import { SignedUrl, signedUrlFromParam, sameSignedUrl } from '../query/link-param';
+import { EntryDto } from '../models';
+import { LinkCardDto } from '../link-card/link-card';
 import { linkCardWithUrl } from '../link-card/link-card-with-url';
 import { LinkReaderNavigation } from './link-reader-navigation.service';
 import { TrendingWindowService } from '../trending/trending-window.service';
@@ -67,19 +69,6 @@ export class ReaderRouteState {
     equal: sameSignedUrl,
   });
 
-  /** The open link's card: the one just clicked, else the first listed card with its URL; null on a deep link to neither. */
-  readonly openLinkCard = computed(() => {
-    const target = this.linkTarget();
-    if (target === null) return null;
-    const opened = this.linkNavigation.opened();
-    if (opened?.url === target.url) return opened;
-    const open = this.openEntry();
-    return (
-      (open && linkCardWithUrl([open], target.url)) ??
-      linkCardWithUrl(this.entries().entries(), target.url)
-    );
-  });
-
   readonly openEntry = computed(() => {
     const id = this.entryId();
     return id == null ? null : this.entries().entry(id);
@@ -117,6 +106,15 @@ export class ReaderRouteState {
       if (window === null) return;
       untracked(() => this.trendingWindow.set(window));
     });
+  }
+
+  /** The card opened by click, else the one on the entry beneath the link, else the first listed one. */
+  findLinkCard(target: SignedUrl, entry: EntryDto | null): LinkCardDto | null {
+    return (
+      this.linkNavigation.openedCard(target.url) ??
+      (entry && linkCardWithUrl([entry], target.url)) ??
+      linkCardWithUrl(this.entries().entries(), target.url)
+    );
   }
 
   /** So the URL says what the parse opened. */

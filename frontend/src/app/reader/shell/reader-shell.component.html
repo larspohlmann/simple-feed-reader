@@ -270,8 +270,10 @@
     }
   </ng-template>
   <ng-template #linkPane let-fullscreen="fullscreen">
-    @if (linkTarget()) {
+    @if (linkTarget(); as target) {
       <app-link-reader
+        [target]="target"
+        [card]="routeState.findLinkCard(target, openEntry())"
         [fullscreen]="fullscreen"
         [returnsTo]="trail.returnsTo(linkReturnsTo())"
         (back)="trail.stepBack() || linkNavigation.close()"

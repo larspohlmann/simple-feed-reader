@@ -23,7 +23,7 @@ describe('RoutedLinkReaderNavigation', () => {
   const card = aLinkCard({ url: 'https://news.test/a' });
   const param = `${A_READER_TOKEN}~https://news.test/a`;
 
-  it('layers the card over the open post and remembers it', () => {
+  it('layers the card over the open post', () => {
     navigation.layer(card);
 
     expect(navigate).toHaveBeenCalledWith([], {
@@ -31,7 +31,6 @@ describe('RoutedLinkReaderNavigation', () => {
       queryParams: { link: param },
       queryParamsHandling: 'merge',
     });
-    expect(navigation.opened()).toBe(card);
   });
 
   it('opens the card alone, dropping the post', () => {
@@ -42,7 +41,17 @@ describe('RoutedLinkReaderNavigation', () => {
       queryParams: { link: param, entry: null },
       queryParamsHandling: 'merge',
     });
-    expect(navigation.opened()).toBe(card);
+  });
+
+  it('remembers each opened card by its URL', () => {
+    const other = aLinkCard({ url: 'https://news.test/b' });
+
+    navigation.layer(card);
+    navigation.openAlone(other);
+
+    expect(navigation.openedCard(card.url)).toBe(card);
+    expect(navigation.openedCard(other.url)).toBe(other);
+    expect(navigation.openedCard('https://news.test/unopened')).toBeNull();
   });
 
   it('closes the card', () => {

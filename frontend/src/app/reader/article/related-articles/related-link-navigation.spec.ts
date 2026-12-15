@@ -1,4 +1,4 @@
-import { Injector, signal } from '@angular/core';
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { aLinkCard } from '../../../../testing/entry-testing';
 import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service';
@@ -7,9 +7,8 @@ import { RelatedTrail } from './related-trail';
 
 describe('RelatedLinkNavigation', () => {
   const calls: string[] = [];
-  const opened = signal(null);
   const shell = {
-    opened,
+    openedCard: jest.fn(),
     layer: jest.fn(() => calls.push('layer')),
     openAlone: jest.fn(() => calls.push('openAlone')),
     close: jest.fn(() => calls.push('close')),
@@ -47,12 +46,19 @@ describe('RelatedLinkNavigation', () => {
     expect(shell.layer).toHaveBeenCalledWith(card);
   });
 
-  it('closes through the shell without recording, and shows the shell its opened card', () => {
+  it('closes through the shell without recording', () => {
     const navigation = setUp();
 
     navigation.close();
 
     expect(calls).toEqual(['close']);
-    expect(navigation.opened).toBe(opened);
+  });
+
+  it('finds an opened card through the shell', () => {
+    const navigation = setUp();
+    shell.openedCard.mockReturnValue(card);
+
+    expect(navigation.openedCard(card.url)).toBe(card);
+    expect(shell.openedCard).toHaveBeenCalledWith(card.url);
   });
 });
