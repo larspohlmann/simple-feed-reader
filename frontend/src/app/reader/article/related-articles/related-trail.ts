@@ -66,7 +66,12 @@ export class RelatedTrail {
   stepBackFrom(depth: number): boolean {
     const previous = this.chain()[depth - 1];
     if (depth < 1 || previous === undefined) return false;
-    this.expected = { stop: previous, kept: this.chain().slice(0, depth - 1) };
+    const kept = this.chain().slice(0, depth - 1);
+    if (sameStop(previous, this.current())) {
+      this.openChain.set([...kept, previous]);
+      return true;
+    }
+    this.expected = { stop: previous, kept };
     this.returnedTo = previous;
     this.navigateTo(previous);
     return true;
@@ -76,7 +81,12 @@ export class RelatedTrail {
     const stop = this.chain()[depth];
     if (stop === undefined) return;
     const withoutLink: TrailStop = { entry: stop.entry, link: null };
-    this.expected = { stop: withoutLink, kept: this.chain().slice(0, depth) };
+    const kept = this.chain().slice(0, depth);
+    if (sameStop(withoutLink, this.current())) {
+      this.openChain.set([...kept, withoutLink]);
+      return;
+    }
+    this.expected = { stop: withoutLink, kept };
     this.navigateTo(withoutLink);
   }
 

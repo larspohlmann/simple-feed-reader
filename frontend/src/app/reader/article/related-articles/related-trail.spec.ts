@@ -133,7 +133,7 @@ describe('RelatedTrail', () => {
   it('forgets a return no article took once the reader moves on (#2965)', () => {
     setUp({ entry: 'A', link: 'L' });
     trail.record();
-    routeTo({ entry: 'A', link: 'M' });
+    routeTo({ entry: 'B' });
     trail.stepBack();
     routeTo({ entry: 'A', link: 'L' });
 
@@ -231,6 +231,19 @@ describe('RelatedTrail', () => {
     routeTo({ entry: 'B' });
 
     expect(trail.chain()).toEqual([stop('A'), stop('B')]);
+  });
+
+  it('cuts the chain at once when closing a link that is not open', () => {
+    setUp({ entry: 'A' });
+    trail.record();
+    routeTo({ entry: 'B' });
+
+    trail.closeLinkAt(1);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(trail.chain()).toEqual([stop('A'), stop('B')]);
+    routeTo({ entry: 'X' });
+
+    expect(trail.chain()).toEqual([stop('X')]);
   });
 
   it('forgets a step back the route never made', () => {
