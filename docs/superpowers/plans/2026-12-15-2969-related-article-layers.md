@@ -43,15 +43,18 @@
 - `readonly chain: Signal<readonly TrailStop[]>`: never empty, the current stop last.
 - `depth` is `chain().length - 1`. `record()`, `stepBack()`, `takeReturn()` and `returnsTo()` keep their signatures.
 - `stepBackFrom(depth: number): boolean`: goes to the stop beneath `depth` and, once the route has changed, cuts the chain there; false at depth 0. `stepBack()` is `stepBackFrom(this.depth())`.
+- `closeLinkAt(depth: number): void`: goes to that stop's entry without its link and cuts the chain to it.
 
 - [ ] **Step 1: Failing tests**
   - `'keeps the chain until the route has changed'`: at A, `record()` leaves `chain()` at `[A]`; after `routeTo(B)` it is `[A, B]`; `stepBack()` leaves it there; after `routeTo(A)` it is `[A]`.
   - `'starts a new chain when the route changes any other way'`: `[A, B]`, then `routeTo(X)` gives `[X]`.
   - `'keeps the chain when a link opens or closes over the current article'`: from `[A, B]`, `routeTo(B + link L)` gives `[A, B+L]`, and `routeTo(B)` gives `[A, B]`.
+  - `'a jump that keeps the entry layers its link on the current stop'`: at A, `record()`, `routeTo(A + link L)` gives `[A+L]`, not two stops.
+  - `'closes the link of a stop below the top'`: from `[A+L, B]`, `closeLinkAt(0)` navigates to `{ entry: 'A', link: null }` and ends at `[A]`.
   - `'steps back from a stop below the top'`: from `[A, B, C]`, `stepBackFrom(1)` navigates to A and ends at `[A]`; `stepBackFrom(0)` is false and navigates nowhere.
   - `'steps back once for a double tap on back'`: from `[A, B, C]`, `stepBack()` twice before the route changes navigates to B both times and ends at `[A, B]`.
 - [ ] **Step 2:** Run the spec; the new tests fail.
-- [ ] **Step 3:** Replace `stops` with `chain`. `record()` only sets `expected = 'jump'`. `follow(current)` appends on a jump, cuts the chain on an expected return, replaces the top stop when the change keeps its (non-null) entry, else sets `[current]`.
+- [ ] **Step 3:** Replace `stops` with `chain`. `record()` only sets `expected = 'jump'`. `follow(current)` in this order: cuts the chain on an expected return, replaces the top stop when the change keeps its (non-null) entry, appends on a jump, else sets `[current]`.
 - [ ] **Step 4:** The spec passes, the existing cases included. Commit.
 
 ### Task 2: The store holds every unlisted article of the chain
@@ -125,7 +128,7 @@ Rules: a stop gives its entry layer, then its link layer. A stop whose entry has
   - `'back from an article whose next one is still loading leaves that article'`: at A with B's entry unanswered, A's back closes to the list; at `[A, B]` with C unanswered, B's back uncovers A.
   - `'shows the current article alone in the split view'`.
 - [ ] **Step 3:** Run; they fail.
-- [ ] **Step 4:** Implement the service. Replace the two full-screen `@if` overlays with one `@for (layer of articleLayers.layers(); track layer.key)`. Give `readerPane` and `linkPane` their entry, target, card, `covered` and `returnsTo` through the outlet context; the split branch passes the current stop's. Each layer's `(back)` calls `trail.stepBackFrom(layer.depth)` before its close, so back always leaves the article it was pressed on; a link over its own entry (`0:link` over `0:entry`, or any depth) closes only the link when the stop was not itself opened as one by a jump. `articleFullscreen` reads `layers().length > 0`. Move `openEntryTags` to a per-entry lookup.
+- [ ] **Step 4:** Implement the service. Replace the two full-screen `@if` overlays with one `@for (layer of articleLayers.layers(); track layer.key)`. Give `readerPane` and `linkPane` their entry, target, card, `covered` and `returnsTo` through the outlet context; the split branch passes the current stop's. Each layer's `(back)` calls `ArticleLayers.back(layer: ArticleLayer): void`, so back always leaves the layer it was pressed on: a link over its own stop's entry calls `trail.closeLinkAt(depth)`; any other layer calls `trail.stepBackFrom(depth)`, or at depth 0 closes to the list through `entryActions.closeEntry()`. The split branch goes through the same method. `articleFullscreen` reads `layers().length > 0`. Move `openEntryTags` to a per-entry lookup.
 - [ ] **Step 5:** Service and shell specs pass. Commit.
 
 ### Task 5: A covered article goes quiet
