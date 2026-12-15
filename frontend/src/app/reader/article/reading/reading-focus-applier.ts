@@ -1,5 +1,5 @@
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { type FocusCurve, focusOpacityForSpan } from './reading-focus';
+import { type FocusCurve, focusOpacityForSpan, isDisplayed } from './reading-focus';
 import type { FocusUnit, UnitStrategy } from './reading-sections';
 
 export interface ReadingFocusConfig {
@@ -83,7 +83,9 @@ export class ReadingFocusApplier {
     this.frame = 0;
   }
 
+  /** Showing again resizes the content, so a pass skipped while it has no box is made up for then. */
   private recompute(): void {
+    if (!isDisplayed(this.config.scroller.content)) return;
     const dropped = this.regroup();
     this.applyOpacities(this.measureOpacities());
     for (const element of dropped) element.style.opacity = '';

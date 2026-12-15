@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
 import { LanguageService } from '../../../core/i18n/language.service';
-import { ARTICLE_FOCUS_CURVE, needsReadingTail, readingBlocks } from './reading-focus';
+import { ARTICLE_FOCUS_CURVE, isDisplayed, needsReadingTail, readingBlocks } from './reading-focus';
 import { type ReadingFocusBinding, bindReadingFocus } from './reading-focus-binding';
 import { sectionedUnits } from './reading-sections';
 
@@ -35,11 +35,6 @@ export interface ReadingScopeParts {
 
 function isPresent(element: HTMLElement | undefined): element is HTMLElement {
   return element !== undefined;
-}
-
-function isDisplayed(element: HTMLElement): boolean {
-  const { width, height } = element.getBoundingClientRect();
-  return width !== 0 || height !== 0;
 }
 
 /** The article's reading scope — the body and the sections below it: the reading-focus

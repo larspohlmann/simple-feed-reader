@@ -44,6 +44,7 @@ import {
   elementScrollHost,
   restorePageScroll,
   trackPageScrollTop,
+  layOutElements,
 } from '../../../../testing/scroll-testing';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { provideEntryActionsContext } from '../../../../testing/entry-actions-testing';
@@ -2696,7 +2697,12 @@ describe('EntryListComponent', () => {
   // #462: rows that appear after mount get the focus pass too, not only a
   // scroll, a resize or the first frame; they must not stay undimmed.
   describe('reading focus', () => {
-    beforeEach(() => localStorage.setItem('sfr.readingFocus', 'true'));
+    let restoreLayout: () => void;
+    beforeEach(() => {
+      localStorage.setItem('sfr.readingFocus', 'true');
+      restoreLayout = layOutElements();
+    });
+    afterEach(() => restoreLayout());
 
     const loaded = [entry(1), entry(2), entry(3)];
 
@@ -2810,7 +2816,12 @@ describe('EntryListComponent', () => {
   // #501: rendering a whole load-more page in one tick stalls the main thread
   // for hundreds of ms on a long list; iOS keeps scrolling into unpainted rows.
   describe('load-more reveal', () => {
-    beforeEach(() => localStorage.setItem('sfr.readingFocus', 'true'));
+    let restoreLayout: () => void;
+    beforeEach(() => {
+      localStorage.setItem('sfr.readingFocus', 'true');
+      restoreLayout = layOutElements();
+    });
+    afterEach(() => restoreLayout());
 
     const rowCount = (fixture: ComponentFixture<EntryListComponent>): number =>
       (fixture.nativeElement as HTMLElement).querySelectorAll('.rows app-entry-row').length;

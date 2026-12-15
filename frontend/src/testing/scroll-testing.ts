@@ -16,6 +16,14 @@ export function trackScrollTop(element: HTMLElement): { top: number } {
   return state;
 }
 
+/** Give every element a box: jsdom lays none out, and one without a box counts as not displayed. Returns the restore. */
+export function layOutElements(): () => void {
+  const spy = jest
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockReturnValue({ top: 0, bottom: 10, width: 300, height: 10 } as DOMRect);
+  return () => spy.mockRestore();
+}
+
 /** Make the document the page scroller with a settable offset; undo with `restorePageScroll`. */
 export function trackPageScrollTop(): { top: number } {
   const root = document.documentElement;

@@ -11,12 +11,17 @@ import {
 const frames = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
+function placeAt(element: HTMLElement, top: number, height: number, width = 300): void {
+  element.getBoundingClientRect = () => ({ top, bottom: top + height, width, height }) as DOMRect;
+}
+
 function scrollerWith(count: number): {
   element: HTMLElement;
   scroller: ScrollHost;
   blocks: () => HTMLElement[];
 } {
   const element = document.createElement('div');
+  placeAt(element, 0, 600);
   for (let index = 0; index < count; index++)
     element.appendChild(document.createElement('article'));
   const blocks = (): HTMLElement[] => Array.from(element.children) as HTMLElement[];
@@ -156,6 +161,31 @@ it('refresh() re-observes newly added blocks', async () => {
   expect(observer().targets.has(added)).toBe(true);
   expect(added.style.opacity).not.toBe('');
   applier.destroy();
+});
+
+describe('while the content is not displayed (#2969)', () => {
+  it('keeps the opacities it last measured, and measures again once it shows', async () => {
+    const { element, scroller, blocks } = scrollerWith(1);
+    Object.defineProperty(element, 'clientHeight', { value: 600, configurable: true });
+    const [block] = blocks();
+    placeAt(block, 300, 20);
+    const applier = new ReadingFocusApplier({ scroller, blocks, curve: LIST_FOCUS_CURVE });
+    await frames();
+    expect(block.style.opacity).toBe('1');
+
+    placeAt(element, 0, 0, 0);
+    placeAt(block, 0, 0, 0);
+    observer().fire();
+    await frames();
+    expect(block.style.opacity).toBe('1');
+
+    placeAt(element, 0, 600);
+    placeAt(block, 580, 20);
+    observer().fire();
+    await frames();
+    expect(Number(block.style.opacity)).toBeLessThan(1);
+    applier.destroy();
+  });
 });
 
 it('picks up a row revealed between two refreshes on the next scroll', async () => {
