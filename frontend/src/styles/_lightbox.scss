@@ -8,7 +8,7 @@
   --pswp-error-text-color: var(--on-media-scrim);
 
   .pswp__button--arrow {
-    top: var(--lightbox-picture-middle, 50%);
+    top: 50%;
     width: var(--tap-target);
     height: var(--tap-target);
     margin-top: calc(var(--tap-target) / -2);
@@ -86,51 +86,30 @@
 
   .app-lightbox-caption,
   .app-lightbox-caption-measurer {
-    --caption-padding-top: var(--space-2);
-    --caption-padding-bottom: var(--space-2);
+    // Whole lines only: at most seven, and no more than a fifth of the viewport.
+    --caption-text-height: min(7lh, round(down, 20% - 2 * var(--space-2), 1lh));
 
     position: absolute;
     left: 50%;
     box-sizing: border-box;
     width: max-content;
     max-width: min(100% - 2 * var(--space-4), 60rem);
-    max-height: calc(
-      7 * 1em * var(--lh-normal) + var(--caption-padding-top) + var(--caption-padding-bottom)
-    );
+    max-height: calc(var(--caption-text-height) + 2 * var(--space-2));
     overflow-y: auto;
     padding: 0 var(--space-3);
 
     // Borders, not padding: a scroll box clips at its padding edge, so padding would show part of the next line.
-    border-top: var(--caption-padding-top) solid transparent;
-    border-bottom: var(--caption-padding-bottom) solid transparent;
+    border-top: var(--space-2) solid transparent;
+    border-bottom: var(--space-2) solid transparent;
     color: var(--on-media-scrim);
     line-height: var(--lh-normal);
     text-align: center;
     transform: translateX(-50%);
-
-    &.overlay {
-      --caption-padding-top: var(--space-6);
-      --caption-padding-bottom: var(--space-4);
-
-      right: 0;
-      bottom: 0;
-      left: 0;
-      width: auto;
-      max-width: none;
-      background: linear-gradient(to top, var(--media-scrim-strong), transparent) border-box;
-      transform: none;
-    }
-
-    &.hidden {
-      display: none;
-    }
   }
 
   .app-lightbox-caption {
-    --caption-fade-to: var(--lightbox-scrim);
-
-    &.overlay {
-      --caption-fade-to: var(--media-scrim-strong);
+    &.hidden {
+      display: none;
     }
 
     &.more-below::after {
@@ -142,7 +121,7 @@
       justify-content: center;
       height: calc(2 * var(--icon-lg));
       margin-top: calc(-2 * var(--icon-lg));
-      background: linear-gradient(to bottom, transparent, var(--caption-fade-to) 70%);
+      background: linear-gradient(to bottom, transparent, var(--lightbox-scrim) 70%);
       font-family: 'Material Symbols Outlined', sans-serif;
       font-size: calc(1.5 * var(--icon-lg));
       font-feature-settings: 'liga';

@@ -1,5 +1,6 @@
-import { test, expect, Locator, Page } from '@playwright/test';
+import { test, expect, Page } from '@playwright/test';
 import { signInWithLayout } from './support/auth';
+import { boxOf, centreY } from './support/geometry';
 import { sizedSvg } from './support/images';
 import { entryWire, stubOneArticle } from './support/reader';
 
@@ -64,10 +65,9 @@ async function currentPictureBox(page: Page): Promise<{ y: number; height: numbe
   });
 }
 
-async function distanceFromPictureMiddle(page: Page, arrow: Locator): Promise<number> {
+async function distanceFromViewportMiddle(page: Page): Promise<number> {
   const picture = await currentPictureBox(page);
-  const button = (await arrow.boundingBox())!;
-  return Math.abs(button.y + button.height / 2 - (picture.y + picture.height / 2));
+  return Math.abs(picture.y + picture.height / 2 - DESKTOP.height / 2);
 }
 
 test.describe('Image lightbox', () => {
@@ -89,22 +89,47 @@ test.describe('Image lightbox', () => {
     expect(captionBox!.y).toBeGreaterThanOrEqual(imageBox.y + imageBox.height - 1);
   });
 
-  test('centres the arrows on each picture, however long its caption', async ({ page }) => {
+  test('keeps pictures and arrows at one height, however long the caption', async ({ page }) => {
     expect(await signInWithLayout(page, 'list')).toBe(true);
-    const longCaption = 'A caption long enough to wrap over several lines. '.repeat(12);
+    const longCaption = 'A caption long enough to wrap over several lines. '.repeat(8);
     const pictures = await openArticle(page, BODY.replace('First caption', longCaption));
     await pictures.first().click();
 
     const lightbox = page.locator('.app-lightbox');
+    const caption = lightbox.locator('.app-lightbox-caption');
     const next = lightbox.locator('.pswp__button--arrow--next');
-    await expect.poll(() => distanceFromPictureMiddle(page, next)).toBeLessThanOrEqual(1);
-    expect((await lightbox.locator('.app-lightbox-caption').boundingBox())!.height).toBeGreaterThan(
-      60,
-    );
+    await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
+    const longCaptionBox = await boxOf(caption);
+    const pictureBox = await currentPictureBox(page);
+    expect(longCaptionBox.height).toBeGreaterThan(60);
+    expect(longCaptionBox.y).toBeGreaterThanOrEqual(pictureBox.y + pictureBox.height - 1);
+    const nextCentre = await centreY(next);
 
     await next.click();
-    const previous = lightbox.locator('.pswp__button--arrow--prev');
-    await expect.poll(() => distanceFromPictureMiddle(page, previous)).toBeLessThanOrEqual(1);
+    await expect(caption).toHaveText('Second title');
+    await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
+    expect(await centreY(lightbox.locator('.pswp__button--arrow--prev'))).toBe(nextCentre);
+    expect(nextCentre).toBeCloseTo(DESKTOP.height / 2, 0);
+  });
+
+  test('scrolls a very long caption below the picture, cut at a whole line', async ({ page }) => {
+    expect(await signInWithLayout(page, 'list')).toBe(true);
+    const endlessCaption = 'A caption that goes on and on and on. '.repeat(60);
+    const pictures = await openArticle(page, BODY.replace('First caption', endlessCaption));
+    await pictures.first().click();
+
+    const caption = page.locator('.app-lightbox .app-lightbox-caption');
+    await expect(caption).toHaveClass(/more-below/);
+    await expect.poll(() => distanceFromViewportMiddle(page)).toBeLessThanOrEqual(1);
+    const pictureBox = await currentPictureBox(page);
+    const captionBox = await boxOf(caption);
+    expect(captionBox.y).toBeGreaterThanOrEqual(pictureBox.y + pictureBox.height - 1);
+    expect(captionBox.y + captionBox.height).toBeLessThanOrEqual(DESKTOP.height);
+    const shownLines = await caption.evaluate(
+      (element) => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight),
+    );
+    expect(shownLines).toBeGreaterThanOrEqual(2);
+    expect(shownLines).toBeCloseTo(Math.round(shownLines), 1);
   });
 
   test('opens a body picture at the versions its data-srcset lists', async ({ page }) => {

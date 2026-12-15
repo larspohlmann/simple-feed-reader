@@ -1,60 +1,13 @@
 import type PhotoSwipe from 'photoswipe';
 import { FakePhotoSwipe, FakeSlide } from '../../../testing/fake-photoswipe';
-import { placeCaption, registerCaptionElement } from './lightbox-caption';
+import { registerCaptionElement } from './lightbox-caption';
 import { LightboxCaption } from './lightbox-slide';
-
-describe('placeCaption', () => {
-  it('places the caption right under the image', () => {
-    expect(
-      placeCaption({
-        imageBottom: 500,
-        viewportHeight: 800,
-        captionHeight: 60,
-        zoomedPastFit: false,
-      }),
-    ).toEqual({ kind: 'below', top: 500 });
-  });
-
-  it('still fits when it ends at the viewport edge', () => {
-    expect(
-      placeCaption({
-        imageBottom: 740,
-        viewportHeight: 800,
-        captionHeight: 60,
-        zoomedPastFit: false,
-      }),
-    ).toEqual({ kind: 'below', top: 740 });
-  });
-
-  it('lays it over the bottom when there is no room', () => {
-    expect(
-      placeCaption({
-        imageBottom: 760,
-        viewportHeight: 800,
-        captionHeight: 60,
-        zoomedPastFit: false,
-      }),
-    ).toEqual({ kind: 'overlay' });
-  });
-
-  it('hides it while zoomed past fit', () => {
-    expect(
-      placeCaption({
-        imageBottom: 500,
-        viewportHeight: 800,
-        captionHeight: 60,
-        zoomedPastFit: true,
-      }),
-    ).toEqual({ kind: 'hidden' });
-  });
-});
 
 describe('registerCaptionElement', () => {
   const slideEndingAt = (bottom: number, zoomLevel = 1): FakeSlide => ({
     index: 0,
     pan: { x: 0, y: bottom - 400 * zoomLevel },
     height: 400,
-    panAreaSize: { x: 1000, y: 800 },
     currZoomLevel: zoomLevel,
     zoomLevels: { initial: 1 },
     content: { element: document.createElement('img') },
@@ -119,27 +72,26 @@ describe('registerCaptionElement', () => {
     expect(caption.classList).not.toContain('hidden');
   });
 
-  it('measures itself unhidden when resized while zoomed past fit', () => {
+  it('measures its scroll room unhidden when resized while zoomed past fit', () => {
     const photoSwipe = openWith(['A cat']);
     const caption = photoSwipe.uiElement('caption');
-    Object.defineProperty(caption, 'offsetHeight', {
+    Object.defineProperty(caption, 'scrollHeight', {
       get: () => (caption.classList.contains('hidden') ? 0 : 60),
     });
-    photoSwipe.currSlide = slideEndingAt(window.innerHeight - 30, 2);
+    photoSwipe.currSlide = slideEndingAt(300, 2);
     photoSwipe.dispatch('zoomPanUpdate');
+
     photoSwipe.dispatch('resize');
 
-    photoSwipe.currSlide = slideEndingAt(window.innerHeight - 30);
-    photoSwipe.dispatch('zoomPanUpdate');
-
-    expect(caption.classList).toContain('overlay');
+    expect(caption.classList).toContain('more-below');
+    expect(caption.classList).toContain('hidden');
   });
 
   it('touches neither layout nor classes on a pan frame that changes no placement', () => {
     const photoSwipe = openWith(['A cat']);
     const caption = photoSwipe.uiElement('caption');
     const measured = jest.fn(() => 60);
-    Object.defineProperty(caption, 'offsetHeight', { get: measured });
+    Object.defineProperty(caption, 'scrollHeight', { get: measured });
     const toggle = jest.spyOn(caption.classList, 'toggle');
     photoSwipe.currSlide = slideEndingAt(300, 2);
 
@@ -148,19 +100,8 @@ describe('registerCaptionElement', () => {
     photoSwipe.dispatch('zoomPanUpdate');
 
     expect(measured).not.toHaveBeenCalled();
-    expect(toggle).toHaveBeenCalledTimes(2);
+    expect(toggle).toHaveBeenCalledTimes(1);
     expect(caption.classList).toContain('hidden');
-  });
-
-  it('moves over the viewport bottom when a resize leaves no room', () => {
-    const photoSwipe = openWith(['A cat']);
-    const caption = photoSwipe.uiElement('caption');
-    photoSwipe.currSlide = slideEndingAt(window.innerHeight + 1);
-
-    photoSwipe.dispatch('resize');
-
-    expect(caption.classList).toContain('overlay');
-    expect(caption.style.top).toBe('');
   });
 
   it('repositions once the slide finishes loading', () => {
@@ -228,12 +169,9 @@ describe('registerCaptionElement', () => {
     expect(caption.classList).toContain('hidden');
   });
 
-  describe('reserves room for the caption under the picture', () => {
+  describe('reserves the caption height above and below the picture', () => {
     const viewport = { x: 1000, y: 900 };
-    const captionHeights = new Map([
-      ['A cat', 60],
-      ['A long story', 400],
-    ]);
+    const captionHeights = new Map([['A cat', 60]]);
     let measured: jest.SpyInstance<number, []>;
 
     beforeEach(() => {
@@ -248,40 +186,37 @@ describe('registerCaptionElement', () => {
       measured.mockRestore();
     });
 
-    const reservedBottom = (photoSwipe: FakePhotoSwipe, index: number, size = viewport) =>
+    const reservedRoom = (photoSwipe: FakePhotoSwipe, index: number, size = viewport) =>
       photoSwipe.options.paddingFn?.(size, {}, index);
 
-    it('reserves the slide caption height at the bottom', () => {
+    it('reserves it on both sides, so every picture keeps the same middle', () => {
       const photoSwipe = openWith(['A cat', null]);
 
-      expect(reservedBottom(photoSwipe, 0)).toEqual({ top: 0, right: 0, bottom: 60, left: 0 });
-      expect(reservedBottom(photoSwipe, 1)).toMatchObject({ bottom: 0 });
+      expect(reservedRoom(photoSwipe, 0)).toEqual({ top: 60, right: 0, bottom: 60, left: 0 });
+      expect(reservedRoom(photoSwipe, 1)).toMatchObject({ top: 0, bottom: 0 });
     });
 
     it('measures off-screen, leaving the shown caption alone', () => {
       const photoSwipe = openWith(['First', 'A cat']);
 
-      reservedBottom(photoSwipe, 1);
+      reservedRoom(photoSwipe, 1);
 
       expect(photoSwipe.uiElement('caption').textContent).toBe('First');
     });
 
-    it('reserves nothing for a caption taller than a third of the viewport', () => {
-      const photoSwipe = openWith(['A long story']);
-
-      expect(reservedBottom(photoSwipe, 0)).toMatchObject({ bottom: 0 });
-    });
-
-    it('measures a caption once per viewport width', () => {
+    it('measures a caption once per viewport size', () => {
       const photoSwipe = openWith(['A cat']);
       measured.mockClear();
 
-      reservedBottom(photoSwipe, 0);
-      reservedBottom(photoSwipe, 0);
+      reservedRoom(photoSwipe, 0);
+      reservedRoom(photoSwipe, 0);
       expect(measured).toHaveBeenCalledTimes(1);
 
-      reservedBottom(photoSwipe, 0, { x: 400, y: 900 });
+      reservedRoom(photoSwipe, 0, { x: 400, y: 900 });
       expect(measured).toHaveBeenCalledTimes(2);
+
+      reservedRoom(photoSwipe, 0, { x: 400, y: 500 });
+      expect(measured).toHaveBeenCalledTimes(3);
     });
   });
 });
