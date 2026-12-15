@@ -103,13 +103,16 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
         self::assertTrue($this->latestStory($userId, $storyIds)->followed);
     }
 
-    /** @param list<int> $storyIds */
-    private function latestStory(int $userId, array $storyIds): RelatedStoryModel
+    public function testFindLatestJoinedStoryIgnoresAnotherReadersStory(): void
     {
-        $story = $this->related->findLatestJoinedStory($userId, $storyIds);
-        self::assertNotNull($story);
+        $reader = $this->fixtures->reader('related-latest-mine@example.com');
+        $other = $this->fixtures->reader('related-latest-other@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $entry = $fixtures->entry($fixtures->feed('alpha'), 'Entry', '2031-05-14 08:00:00');
+        $mine = $fixtures->story(TrendingWindow::Day, '2031-05-14 07:00:00', $entry)->requireId();
+        $theirs = $fixtures->storyOf($other, TrendingWindow::Day, '2031-05-14 09:00:00', $entry)->requireId();
 
-        return $story;
+        self::assertSame($mine, $this->latestStory($reader->requireId(), [$mine, $theirs])->storyId);
     }
 
     public function testFindLatestJoinedStoryFindsNoneWithoutStories(): void
@@ -321,6 +324,15 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
 
         self::assertSame(['Three', 'Two'], $this->titles($first));
         self::assertSame(['One'], $this->titles($second));
+    }
+
+    /** @param list<int> $storyIds */
+    private function latestStory(int $userId, array $storyIds): RelatedStoryModel
+    {
+        $story = $this->related->findLatestJoinedStory($userId, $storyIds);
+        self::assertNotNull($story);
+
+        return $story;
     }
 
     private function linkHash(): string
