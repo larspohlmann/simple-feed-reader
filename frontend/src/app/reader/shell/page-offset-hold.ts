@@ -5,7 +5,7 @@ import type { ScrollHost } from '../../shared/scroll-host/scroll-host';
 
 export const HOLD_MS = 600;
 const SAME_OFFSET_PX = 2;
-export const USER_TAKEOVER_EVENTS = ['touchstart', 'wheel', 'pointerdown', 'keydown'];
+const USER_TAKEOVER_EVENTS = ['touchstart', 'wheel', 'pointerdown', 'keydown'];
 
 export interface PageOffsetHandoff {
   readonly from: number;
@@ -23,7 +23,6 @@ export class PageOffsetHold {
   private readonly zone = inject(NgZone);
   private readonly scrollHosts = inject(ScrollHosts);
   private current: AbortController | null = null;
-  private last: { readonly origins: readonly number[]; readonly to: number } | null = null;
   /** The offset before the frame's first hand-off: WebKit returns there when several layers leave at once. */
   private frameOrigin: number | null = null;
 
@@ -36,7 +35,6 @@ export class PageOffsetHold {
   handOff({ from, to }: PageOffsetHandoff): void {
     this.release();
     const origins = [this.rememberFrameOrigin(from), from];
-    this.last = { origins, to };
     this.page.scrollTop = to;
     let cutShort = !sameOffset(this.page.scrollTop, to);
     const handoff = new AbortController();
@@ -74,14 +72,6 @@ export class PageOffsetHold {
       );
       frame = this.view.requestAnimationFrame(step);
     });
-  }
-
-  /** Whether something other than WebKit's return scrolled the page off `top`, the last offset handed off. */
-  scrolledAwayFrom(top: number): boolean {
-    if (this.last?.to !== top) return false;
-    const end = this.end();
-    const isThere = sameOffset(this.page.scrollTop, Math.min(top, end));
-    return !isThere && !this.returnedTo(this.last.origins, top, end);
   }
 
   private release(): void {

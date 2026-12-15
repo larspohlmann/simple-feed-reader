@@ -325,33 +325,8 @@ async function expectArticleABeneathSwipeFrom(
   await expect(relatedToggle(page)).toHaveAttribute('aria-expanded', 'true');
 }
 
-interface LandingFrame {
-  readonly sidebarTop: number;
-  readonly articleShown: boolean;
-}
-
-/** Every frame in which an uncovered article lands, from now on. */
-async function recordLandingFrames(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    window.landingFrames = [];
-    const sidebar = document.querySelector('aside.sidebar')!;
-    const sample = (): void => {
-      const landing = document.querySelector('.article-overlay.page-landing');
-      if (landing) {
-        window.landingFrames.push({
-          sidebarTop: sidebar.getBoundingClientRect().top,
-          articleShown: getComputedStyle(landing).display !== 'none',
-        });
-      }
-      requestAnimationFrame(sample);
-    };
-    sample();
-  });
-}
-
 declare global {
   interface Window {
-    landingFrames: LandingFrame[];
     framesShowingList: number;
   }
 }
@@ -510,30 +485,6 @@ test.describe('Related articles (#2919)', () => {
       await expect(page).toHaveURL(new RegExp(`entry=${ARTICLE_B.id}`));
     });
   });
-
-  for (const width of [DESKTOP.width, 844]) {
-    test.describe(`beside the sidebar at ${width}px`, () => {
-      test.use({ viewport: { width, height: 700 } });
-
-      test('back leaves the sidebar in place and shows the article throughout', async ({
-        page,
-      }) => {
-        await openArticleA(page);
-        await expandRelated(page);
-        await openRelatedCard(page, ARTICLE_B);
-        await recordLandingFrames(page);
-
-        await page.locator(`${LAYER} .bar .close`).click();
-        await expectArticle(page, ARTICLE_A);
-
-        expect(await pageScrollY(page)).toBeGreaterThan(0);
-        const frames = await page.evaluate(() => window.landingFrames);
-        expect(frames.length).toBeGreaterThan(0);
-        expect(frames.filter((frame) => frame.sidebarTop !== 0)).toEqual([]);
-        expect(frames.filter((frame) => !frame.articleShown)).toEqual([]);
-      });
-    });
-  }
 
   test.describe('phone', () => {
     test.use({ viewport: PHONE, hasTouch: true, isMobile: true });

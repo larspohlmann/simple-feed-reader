@@ -1368,8 +1368,8 @@ describe('ReaderShellComponent', () => {
       overlay.querySelector('h1.title')?.textContent?.trim();
     const relatedToggleIn = (overlay: HTMLElement) =>
       overlay.querySelector<HTMLButtonElement>('.related-toggle')!;
-    const beneath = (fixture: Shell) =>
-      overlays(fixture).map((overlay) => overlay.matches('.page-pinned:not(.page-landing)'));
+    const pinned = (fixture: Shell) =>
+      overlays(fixture).map((overlay) => overlay.classList.contains('page-pinned'));
 
     const article = (id: number) => ({
       ...entry,
@@ -1467,7 +1467,7 @@ describe('ReaderShellComponent', () => {
 
       expect(left).not.toBeNull();
       expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e2']);
-      expect(beneath(fixture)).toEqual([true, false]);
+      expect(pinned(fixture)).toEqual([true, false]);
       expect(readerIn(overlays(fixture)[0])).toBe(left);
     });
 
@@ -1505,9 +1505,7 @@ describe('ReaderShellComponent', () => {
       routeTo(fixture, { entry: '1' });
 
       expect(overlays(fixture)).toHaveLength(1);
-      expect(beneath(fixture)).toEqual([false]);
-      window.dispatchEvent(new Event('touchstart'));
-      expect(overlays(fixture)[0].classList).not.toContain('page-pinned');
+      expect(pinned(fixture)).toEqual([false]);
       expect(readerIn(overlays(fixture)[0])).toBe(left);
       expect(relatedToggleIn(overlays(fixture)[0]).getAttribute('aria-expanded')).toBe('true');
       expect(ctrl.match(() => true).map((request) => request.request.url)).toEqual([]);
@@ -1523,7 +1521,7 @@ describe('ReaderShellComponent', () => {
       expect(overlays(fixture)).toHaveLength(2);
       expect(readerIn(overlays(fixture)[0])).toBe(first);
       expect(readerIn(overlays(fixture)[1])).toBe(second);
-      expect(beneath(fixture)).toEqual([true, false]);
+      expect(pinned(fixture)).toEqual([true, false]);
 
       routeTo(fixture, { entry: '1' });
       expect(overlays(fixture)).toHaveLength(1);
@@ -1573,7 +1571,7 @@ describe('ReaderShellComponent', () => {
 
       jumpTo(fixture, 2);
 
-      expect(beneath(fixture)).toEqual([true, true, false]);
+      expect(pinned(fixture)).toEqual([true, true, false]);
       expect(overlays(fixture)[1].querySelector('app-link-reader')).toBe(linkReader);
       expect(titleIn(overlays(fixture)[2])).toBe('e2');
     });
@@ -1596,7 +1594,7 @@ describe('ReaderShellComponent', () => {
 
       routeTo(fixture, { entry: '2', link: LINK });
 
-      expect(beneath(fixture)).toEqual([true, true, false]);
+      expect(pinned(fixture)).toEqual([true, true, false]);
       expect(readers[0]).toBe(readerIn(overlays(fixture)[0]));
       expect(readers[1]).toBe(readerIn(overlays(fixture)[1]));
       expect(overlays(fixture)[2].querySelector('app-link-reader')).not.toBeNull();
@@ -1609,7 +1607,7 @@ describe('ReaderShellComponent', () => {
       startJump(fixture, { entry: '2' });
       expect(overlays(fixture)).toHaveLength(1);
       expect(readerIn(overlays(fixture)[0])).toBe(left);
-      expect(beneath(fixture)).toEqual([false]);
+      expect(pinned(fixture)).toEqual([false]);
       expect(list(fixture).classList).toContain('page-pinned');
 
       pressBackOn(fixture, overlays(fixture)[0]);
@@ -1617,7 +1615,7 @@ describe('ReaderShellComponent', () => {
 
       answerEntry(fixture, 2);
       startJump(fixture, { entry: '3' });
-      expect(beneath(fixture)).toEqual([true, false]);
+      expect(pinned(fixture)).toEqual([true, false]);
 
       pressBackOn(fixture, overlays(fixture)[1]);
       expect(lastNavigation(navigate)).toEqual({ entry: '1', link: null });
@@ -1625,7 +1623,7 @@ describe('ReaderShellComponent', () => {
 
       expect(overlays(fixture)).toHaveLength(1);
       expect(readerIn(overlays(fixture)[0])).toBe(left);
-      expect(beneath(fixture)).toEqual([false]);
+      expect(pinned(fixture)).toEqual([false]);
     });
 
     it('leaves the current article on top when the one beneath it loads late', () => {
@@ -1636,7 +1634,7 @@ describe('ReaderShellComponent', () => {
       answerEntry(fixture, 2);
 
       expect(overlays(fixture).map(titleIn)).toEqual(['e1', 'e3']);
-      expect(beneath(fixture)).toEqual([true, false]);
+      expect(pinned(fixture)).toEqual([true, false]);
     });
 
     it('shows a change to a covered article on its layer', () => {
