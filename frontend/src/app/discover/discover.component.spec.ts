@@ -2,6 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
+import { spyOnSpringJump } from '../../testing/scroll-testing';
 import { provideTranslocoTesting } from '../../testing/transloco-testing';
 import { API_BASE_URL } from '../core/api';
 import { CatalogCategoryDto } from '../reader/feeds/catalog/catalog.models';
@@ -234,24 +235,19 @@ describe('DiscoverComponent', () => {
     const local = mountWith(MULTI);
     const element = local.nativeElement as HTMLElement;
     const body = element.querySelector('.body') as HTMLElement;
-    Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 3000 });
-    Object.defineProperty(body, 'clientHeight', { configurable: true, value: 800 });
     body.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
-    const scrollTo = jest.fn();
-    body.scrollTo = scrollTo as unknown as typeof body.scrollTo;
+    const springJump = spyOnSpringJump();
     const science = element.querySelector('[data-category-id="2"]') as HTMLElement;
     science.getBoundingClientRect = () => ({ top: 700 }) as DOMRect;
-    const sections = element.querySelector('main.sections') as HTMLElement;
-    const animate = jest.fn();
-    sections.animate = animate;
 
     local.componentInstance.onJump(2);
 
-    expect(scrollTo).toHaveBeenCalledWith({ top: 600, behavior: 'smooth' });
-    expect(animate).not.toHaveBeenCalled();
-    body.scrollTop = 600;
-    body.dispatchEvent(new Event('scroll'));
-    expect(animate).toHaveBeenCalledTimes(1);
+    expect(springJump).toHaveBeenCalledWith(
+      expect.objectContaining({ content: body }),
+      element.querySelector('main.sections'),
+      600,
+    );
+    springJump.mockRestore();
   });
 
   it('wires the scroll-spy to the sections that render after the catalog loads', () => {

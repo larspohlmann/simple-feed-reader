@@ -18,7 +18,7 @@ import { ReadingWidthService } from '../../../core/preferences/reading-width.ser
 import { SharingService } from '../../../core/preferences/sharing.service';
 import { ArticlePageSlotDirective } from './article-page-slot.directive';
 import { ArticlePageComponent } from './article-page.component';
-import { scrollerOf, stubCssEscape } from '../../../../testing/scroll-testing';
+import { spyOnSpringJump, stubCssEscape } from '../../../../testing/scroll-testing';
 import { ArticleLightbox } from '../lightbox/article-lightbox.service';
 import { noAutoplayRegion, provideArticlePage } from './provide-article-page';
 import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
@@ -443,9 +443,7 @@ describe('ArticlePageComponent', () => {
     );
     await Promise.resolve();
     rerender();
-    const scroller = scrollerOf(fixture);
-    const scrollTo = jest.fn();
-    scroller.scrollTo = scrollTo;
+    const springJump = spyOnSpringJump();
     const heading = element.querySelector('.content h2') as HTMLElement;
     heading.getBoundingClientRect = () => ({ top: 700 }) as DOMRect;
     const restoreCss = stubCssEscape();
@@ -458,6 +456,7 @@ describe('ArticlePageComponent', () => {
       restoreCss();
     }
 
-    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 700 }));
+    expect(springJump).toHaveBeenCalledWith(expect.anything(), expect.anything(), 700);
+    springJump.mockRestore();
   });
 });

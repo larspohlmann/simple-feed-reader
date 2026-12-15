@@ -44,6 +44,7 @@ import {
   elementScrollHost,
   restorePageScroll,
   trackPageScrollTop,
+  spyOnSpringJump,
 } from '../../../../testing/scroll-testing';
 import { provideAccountIdentity } from '../../../../testing/account-identity-testing';
 import { provideEntryActionsContext } from '../../../../testing/entry-actions-testing';
@@ -2129,13 +2130,16 @@ describe('EntryListComponent', () => {
   });
 
   describe('back to top', () => {
-    /** Stub the scroller: jsdom implements neither scrollTo nor real scrolling. */
-    function stubScroller(fixture: ReturnType<typeof mount>) {
-      const rows = (fixture.nativeElement as HTMLElement).querySelector('.rows') as HTMLElement;
-      const scrollTo = jest.fn();
-      rows.scrollTo = scrollTo as unknown as typeof rows.scrollTo;
-      return { scrollTo };
-    }
+    let springJump: ReturnType<typeof spyOnSpringJump>;
+
+    beforeEach(() => (springJump = spyOnSpringJump()));
+    afterEach(() => springJump.mockRestore());
+
+    const expectJumpToTop = (fixture: ReturnType<typeof mount>): void => {
+      const rows = (fixture.nativeElement as HTMLElement).querySelector('.rows');
+      expect(springJump).toHaveBeenCalledTimes(1);
+      expect(springJump).toHaveBeenCalledWith(expect.objectContaining({ content: rows }), rows, 0);
+    };
 
     it('renders the corner slot right of the button (#1997)', () => {
       const tb = topBlockTemplate();
@@ -2165,20 +2169,18 @@ describe('EntryListComponent', () => {
 
     it('scrolls the container to the top, expands the bar and forgets the offset', () => {
       const fixture = mount();
-      const { scrollTo } = stubScroller(fixture);
       fixture.componentInstance.collapsed.set(true);
       memory.save.mockClear();
 
       fixture.componentInstance.scrollToTop();
 
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+      expectJumpToTop(fixture);
       expect(fixture.componentInstance.collapsed()).toBe(false);
       expect(memory.save).toHaveBeenCalledWith({ kind: 'all', unread: true }, 0);
     });
 
     it('clicking the button scrolls to the top', () => {
       const fixture = mount();
-      const { scrollTo } = stubScroller(fixture);
       fixture.componentInstance.scrolling.onScroll(900);
       fixture.detectChanges();
 
@@ -2187,13 +2189,12 @@ describe('EntryListComponent', () => {
           'app-to-top-button button',
         ) as HTMLButtonElement
       ).click();
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+      expectJumpToTop(fixture);
     });
 
     // #98: a keyboard or screen-reader user lands on the title along with the jump.
     it('moves focus to the list title instead of dropping it to the body', () => {
       const fixture = mount();
-      stubScroller(fixture);
       fixture.componentInstance.scrolling.onScroll(900);
       fixture.detectChanges();
 
@@ -2212,61 +2213,19 @@ describe('EntryListComponent', () => {
       // The magazine branch renders a different #rows element; scrollToTop has to
       // resolve the live one at call time rather than caching it.
       const fixture = mount({ layout: 'magazine' });
-      const { scrollTo } = stubScroller(fixture);
 
       fixture.componentInstance.scrollToTop();
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+      expectJumpToTop(fixture);
     });
 
     it('keeps the bar expanded as the smooth scroll travels back up', () => {
       const fixture = mount();
-      stubScroller(fixture);
       fixture.componentInstance.scrolling.onScroll(3000);
       fixture.componentInstance.scrollToTop();
       // The animation's own first event, still deep in the list. Against a zeroed
       // baseline this would read as a 2900px scroll *down* and re-collapse the bar.
       fixture.componentInstance.scrolling.onScroll(2900);
       expect(fixture.componentInstance.collapsed()).toBe(false);
-    });
-
-    describe('the landing at the top (#2932)', () => {
-      function scrollingRows(fixture: ReturnType<typeof mount>, from: number) {
-        const rows = (fixture.nativeElement as HTMLElement).querySelector('.rows') as HTMLElement;
-        let top = from;
-        Object.defineProperty(rows, 'scrollTop', { configurable: true, get: () => top });
-        rows.scrollTo = jest.fn() as unknown as typeof rows.scrollTo;
-        const animate = jest.fn();
-        rows.animate = animate;
-        const scrollTo = (next: number) => {
-          top = next;
-          rows.dispatchEvent(new Event('scroll'));
-        };
-        return { animate, scrollTo };
-      }
-
-      it('dips the rows on the spring once the smooth scroll lands', () => {
-        const fixture = mount();
-        const rows = scrollingRows(fixture, 1200);
-
-        fixture.componentInstance.scrollToTop();
-        rows.scrollTo(600);
-        expect(rows.animate).not.toHaveBeenCalled();
-        rows.scrollTo(0);
-
-        expect(rows.animate).toHaveBeenCalledTimes(1);
-      });
-
-      it('lands once when the button is pressed again on the way up', () => {
-        const fixture = mount();
-        const rows = scrollingRows(fixture, 1200);
-
-        fixture.componentInstance.scrollToTop();
-        rows.scrollTo(600);
-        fixture.componentInstance.scrollToTop();
-        rows.scrollTo(0);
-
-        expect(rows.animate).toHaveBeenCalledTimes(1);
-      });
     });
 
     it('does nothing when there is no scroll container yet', () => {

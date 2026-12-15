@@ -1,6 +1,5 @@
 import {
   Component,
-  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -14,7 +13,7 @@ import {
 import { ScrollHosts } from '../../../shared/scroll-host/scroll-hosts.service';
 import { PageLayer } from '../../../shared/scroll-host/page-layer';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { bounceOnArrival } from '../../../shared/scroll-host/scroll-landing';
+import { SpringJump } from '../../../shared/scroll-host/spring-jump.service';
 import { ProgressRailComponent } from '../../../shared/progress-rail/progress-rail.component';
 import { ScrollProgressRail } from '../../../shared/progress-rail/scroll-progress-rail';
 import { IconComponent } from '../../../shared/icon/icon.component';
@@ -25,7 +24,6 @@ import {
   ToTopButtonComponent,
 } from '../../../shared/to-top-button/to-top-button.component';
 import { HandednessService } from '../../../core/preferences/handedness.service';
-import { prefersReducedMotion } from '../../../core/reduced-motion';
 import { nextHeaderHidden } from '../../scroll/header-scroll';
 import { ArticleGestures } from './article-gestures.service';
 
@@ -41,7 +39,7 @@ import { ArticleGestures } from './article-gestures.service';
     SpinnerComponent,
     ToTopButtonComponent,
   ],
-  providers: [ArticleGestures],
+  providers: [ArticleGestures, SpringJump],
   templateUrl: './article-layer.component.html',
   styleUrl: './article-layer.component.scss',
   host: { '[class.on-page]': 'onPage' },
@@ -63,10 +61,9 @@ export class ArticleLayerComponent {
   readonly barResized = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly reduceMotion = prefersReducedMotion();
   private readonly scrollerRef = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly readerRef = viewChild<ElementRef<HTMLElement>>('reader');
-  private stopLanding: () => void = () => undefined;
+  private readonly springJump = inject(SpringJump);
   private readonly scrollHosts = inject(ScrollHosts);
   private readonly pageLayer = inject(PageLayer, { optional: true });
   /** The overlay's article owns the page (#2038); the split pane scrolls its own box. */
@@ -92,7 +89,6 @@ export class ArticleLayerComponent {
   private lastToolbarScrollTop = 0;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.stopLanding());
     this.gestures.connect({
       fullscreen: this.fullscreen,
       scroller: this.scroller,
@@ -125,12 +121,8 @@ export class ArticleLayerComponent {
   /** A smooth jump that lands on the spring (#2932, #2935). */
   jumpTo(top: number): void {
     const scroller = this.scroller();
-    scroller?.scrollTo({ top, behavior: this.reduceMotion ? 'auto' : 'smooth' });
-    this.stopLanding();
     const reader = this.readerRef()?.nativeElement;
-    if (scroller && reader && !this.reduceMotion) {
-      this.stopLanding = bounceOnArrival(scroller, reader, top);
-    }
+    if (scroller && reader) this.springJump.start(scroller, reader, top);
   }
 
   private onScroll(scrollTop: number): void {
@@ -152,6 +144,7 @@ export class ArticleLayerComponent {
   }
 
   private reset(): void {
+    this.springJump.stop();
     this.gestures.settle();
     this.showToTop.set(false);
     this.toolbarHidden.set(false);

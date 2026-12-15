@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { ElementScrollHost } from '../app/shared/scroll-host/scroll-host';
 import type { ScrollHost } from '../app/shared/scroll-host/scroll-host';
 import { ScrollHosts } from '../app/shared/scroll-host/scroll-hosts.service';
+import { SpringJump } from '../app/shared/scroll-host/spring-jump.service';
 
 /** Make an element's scrollTop a plain settable value, since jsdom does no layout. */
 export function trackScrollTop(element: HTMLElement): { top: number } {
@@ -53,4 +54,9 @@ export class ElementBackedScrollHosts extends ScrollHosts {
   override forPage(content: HTMLElement): ScrollHost {
     return this.forElement(content);
   }
+}
+
+/** Records the jumps a component asks for: jsdom has neither layout nor `CSS.supports`. */
+export function spyOnSpringJump(): jest.SpyInstance<void, Parameters<SpringJump['start']>> {
+  return jest.spyOn(SpringJump.prototype, 'start').mockImplementation();
 }

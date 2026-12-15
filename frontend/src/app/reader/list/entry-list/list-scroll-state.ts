@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { ScrollHost } from '../../../shared/scroll-host/scroll-host';
-import { bounceOnArrival } from '../../../shared/scroll-host/scroll-landing';
+import { SpringJump } from '../../../shared/scroll-host/spring-jump.service';
 import { LayoutService } from '../../layout.service';
 import { ListScrollMemory } from '../../scroll/list-scroll-memory';
 import { nextHeaderHidden } from '../../scroll/header-scroll';
@@ -26,7 +26,6 @@ export interface ListScrollStateOptions {
   readonly selection: Signal<Selection>;
   readonly loading: Signal<boolean>;
   readonly layout: Signal<ReadingLayout>;
-  readonly reduceMotion: boolean;
   /** A fresh load finished and its rows are on screen. */
   readonly onReloaded: () => void;
 }
@@ -38,6 +37,7 @@ export class ListScrollState {
   private readonly screen = inject(LayoutService);
   private readonly scroll = inject(ListScrollMemory);
   private readonly zone = inject(NgZone);
+  private readonly springJump = inject(SpringJump);
 
   // On narrow layouts the list header collapses to a slim bar on scroll-down,
   // expanding on scroll-up (always expanded on wide screens). The shell's app
@@ -110,7 +110,6 @@ export class ListScrollState {
   // Re-assert each frame until heights stabilize; aborts on a real user scroll.
   private settleRaf = 0;
   private settleAbort = false;
-  private stopLanding: () => void = () => undefined;
 
   constructor(private readonly options: ListScrollStateOptions) {
     // A wheel or touch drag over the list is the user scrolling: it cancels an in-flight restore.
@@ -119,7 +118,6 @@ export class ListScrollState {
     host.addEventListener('touchmove', this.onUserScrollIntent, { passive: true, capture: true });
     inject(DestroyRef).onDestroy(() => {
       this.cancelSettle();
-      this.stopLanding();
       host.removeEventListener('wheel', this.onUserScrollIntent, { capture: true });
       host.removeEventListener('touchmove', this.onUserScrollIntent, { capture: true });
     });
@@ -150,8 +148,7 @@ export class ListScrollState {
     // A scroll restore in flight re-asserts its own target every frame; the
     // user's jump has to win.
     this.cancelSettle();
-    scroller.scrollTo({ top: 0, behavior: this.options.reduceMotion ? 'auto' : 'smooth' });
-    this.landOnTop(scroller);
+    this.springJump.start(scroller, scroller.content, 0);
     // Say the bar is expanded now rather than waiting for a scroll event: the
     // tap expands it immediately instead of ~300ms later, and an interrupted
     // scroll gesture (wheel/touch — see cancelSettle) may never reach 0 at all.
@@ -168,6 +165,7 @@ export class ListScrollState {
 
   /** Land at the top at once, with the bar expanded. */
   landAtTop(): void {
+    this.springJump.stop();
     this.collapsed.set(false);
     const scroller = this.options.scroller();
     if (!scroller) return;
@@ -181,6 +179,7 @@ export class ListScrollState {
   }
 
   applyScroll(scroller: ScrollHost, top: number): void {
+    this.springJump.stop();
     this.cancelSettle();
     // Assign even for 0 — the scroller outlives a view switch (outgoing list
     // stays rendered, #254), so "no remembered offset" must put it back at the
@@ -192,12 +191,6 @@ export class ListScrollState {
     // Only a target below the fold can be nudged off by late layout; the top is
     // where scroll-anchoring holds content anyway, so it needs no settle window.
     if (top > 0) this.settleTo(scroller, top);
-  }
-
-  private landOnTop(scroller: ScrollHost): void {
-    this.stopLanding();
-    if (this.options.reduceMotion) return;
-    this.stopLanding = bounceOnArrival(scroller, scroller.content, 0);
   }
 
   cancelSettle(): void {
