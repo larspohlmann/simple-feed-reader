@@ -284,7 +284,7 @@ describe('SidebarComponent', () => {
       return element;
     };
 
-    it('orders the first group All items, Favorites, Kept and the second Saved searches, Followed stories, For you, Your stream, Trending', () => {
+    it('orders the first group All items, Favorites, Kept and the second Saved searches, For you, Your stream, Trending, Followed stories', () => {
       const fixture = mount({
         yourStream: { available: true, unreadCount: 0, entryCount: 9 },
         savedSearches: [
@@ -313,10 +313,10 @@ describe('SidebarComponent', () => {
       expect(rowLabels(first)).toEqual(['All items', 'Favorites', 'Kept']);
       expect(rowLabels(second)).toEqual([
         'Saved searches',
-        'Followed stories',
         'For you',
         'Your stream',
         'Trending',
+        'Followed stories',
       ]);
     });
 
@@ -494,11 +494,11 @@ describe('SidebarComponent', () => {
     const trendingNav = (element: HTMLElement): HTMLAnchorElement | null =>
       element.querySelector<HTMLAnchorElement>('.nav.trending');
 
-    it('closes the second group, even while nothing trends, with no badge', () => {
+    it('closes the second group while no story is followed, even while nothing trends, with no badge', () => {
       const element = mount().nativeElement as HTMLElement;
       const [, second] = [...element.querySelectorAll('.views-group')];
 
-      expect(second.lastElementChild?.querySelector('.nav')).toBe(trendingNav(element));
+      expect([...second.querySelectorAll('.nav')].at(-1)).toBe(trendingNav(element));
       expect(trendingNav(element)?.querySelector('.count')).toBeNull();
     });
 
