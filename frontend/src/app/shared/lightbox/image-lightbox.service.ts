@@ -2,6 +2,7 @@ import { inject, Injectable, NgZone } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import type PhotoSwipe from 'photoswipe';
 import type { PhotoSwipeOptions, SlideData } from 'photoswipe';
+import { keepArrowsOnPictureMiddle } from './lightbox-arrows';
 import { registerCaptionElement } from './lightbox-caption';
 import { registerPositionElement, SlidePlace } from './lightbox-position';
 import { LightboxGallery, LightboxSession, LightboxSlide } from './lightbox-slide';
@@ -115,6 +116,7 @@ export class ImageLightbox {
       label: this.transloco.translate('lightbox.positionLabel', place),
     }));
     registerCaptionElement(photoSwipe, (index) => gallery.slides[index]?.caption ?? null);
+    keepArrowsOnPictureMiddle(photoSwipe);
   }
 
   private correctPlaceholderSizes(lightbox: OpenLightbox): void {

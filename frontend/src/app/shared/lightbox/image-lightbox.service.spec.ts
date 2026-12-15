@@ -405,6 +405,7 @@ describe('ImageLightbox', () => {
       index: 2,
       pan: { x: 0, y: 0 },
       height: 600,
+      panAreaSize: { x: 1000, y: 800 },
       currZoomLevel: 1,
       zoomLevels: { initial: 1 },
       content: { element: loadedImage(1600, 900) },
