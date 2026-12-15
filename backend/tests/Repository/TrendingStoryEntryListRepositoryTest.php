@@ -69,6 +69,54 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
         );
     }
 
+    public function testUnreadMembersAreGroupedByTheStoryAskedFor(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-unread@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $feed = $fixtures->feed('alpha');
+        $shared = $fixtures->entry($feed, 'In both stories', '2031-05-14 08:00:00');
+        $alone = $fixtures->entry($feed, 'In the second story', '2031-05-14 08:10:00');
+        $first = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $shared);
+        $second = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $shared, $alone);
+        $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $alone);
+
+        self::assertSame(
+            [
+                $first->requireId() => [$shared->requireId()],
+                $second->requireId() => [$shared->requireId(), $alone->requireId()],
+            ],
+            $this->entries->findUnreadMemberIdsByStory(
+                $reader->requireId(),
+                [$first->requireId(), $second->requireId()],
+            ),
+        );
+    }
+
+    public function testACopyHidesAnUnreadMemberOnlyInsideItsOwnStory(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-unread-copies@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $shown = $this->copyOf($fixtures->feed('alpha'), 'Shown');
+        $copy = $this->copyOf($fixtures->feed('beta'), 'Copy');
+        $both = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $shown, $copy);
+        $copyOnly = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $copy);
+
+        self::assertSame(
+            [$both->requireId() => [$shown->requireId()], $copyOnly->requireId() => [$copy->requireId()]],
+            $this->entries->findUnreadMemberIdsByStory(
+                $reader->requireId(),
+                [$both->requireId(), $copyOnly->requireId()],
+            ),
+        );
+    }
+
+    public function testUnreadMembersOfNoStoriesAreNone(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-unread-none@example.com');
+
+        self::assertSame([], $this->entries->findUnreadMemberIdsByStory($reader->requireId(), []));
+    }
+
     public function testJoinedAtByEntryReadsALaterCrossPost(): void
     {
         $reader = $this->fixtures->reader('story-entry-list-joined-at-cross-post@example.com');

@@ -66,6 +66,23 @@ final readonly class SeededIds
         return array_map(self::toId(...), $ids);
     }
 
+    /** @return non-empty-list<int> */
+    public function findBusiestStoryIds(int $userId, int $count): array
+    {
+        $ids = $this->connection->fetchFirstColumn(
+            'SELECT story.id FROM trending_story story'
+            . ' JOIN trending_story_entry member ON member.story_id = story.id'
+            . ' WHERE story.user_id = :userId'
+            . ' GROUP BY story.id ORDER BY COUNT(*) DESC, story.id LIMIT ' . $count,
+            ['userId' => $userId],
+        );
+        if ($ids === []) {
+            throw new \LogicException('The dataset holds no trending story for user ' . $userId . '.');
+        }
+
+        return array_map(self::toId(...), $ids);
+    }
+
     public function findFirstTrendingStoryId(int $userId): int
     {
         return $this->requireId(

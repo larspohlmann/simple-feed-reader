@@ -14,6 +14,7 @@ use App\Service\Curation\Trending\Model\StoryLifespanModel;
 use App\Service\Curation\Trending\Model\StorySourcesModel;
 use App\Service\Curation\Trending\Model\TrendingStoryTallyModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\QueryBuilder;
@@ -109,6 +110,45 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
         $row = $qb->getQuery()->getSingleResult();
 
         return new TrendingStoryTallyModel((int) $row['memberCount'], (int) $row['unreadCount']);
+    }
+
+    /**
+     * The unread ones among the members countMembersAndUnread() counts, for several stories at once.
+     *
+     * @param list<int> $storyIds
+     *
+     * @return array<int, list<int>> ascending entry ids by story; a story with none unread has no key
+     */
+    public function findUnreadMemberIdsByStory(int $userId, array $storyIds): array
+    {
+        if ($storyIds === []) {
+            return [];
+        }
+
+        $qb = $this->projection->unreadEntriesQueryBuilder($userId)
+            ->select('IDENTITY(followed.story) AS storyId', 'e.id AS entryId')
+            ->join(TrendingStoryEntry::class, 'followed', 'ON', 'followed.entry = e')
+            ->andWhere('followed.story IN (:stories)')
+            ->setParameter('stories', $storyIds, ArrayParameterType::INTEGER)
+            ->orderBy('e.id');
+        ThreadRootDql::restrict($qb, EntryAliases::primary());
+        MutedEntryDql::restrict($qb, EntryAliases::primary());
+        $this->collapse->apply(
+            $qb,
+            CollapseScope::fromScope(static function (QueryBuilder $copies, EntryAliases $aliases): void {
+                self::restrictToStory($copies, $aliases, 'followed.story');
+            }),
+            $userId,
+        );
+
+        /** @var list<array{storyId: int|string, entryId: int|string}> $rows */
+        $rows = $qb->getQuery()->getArrayResult();
+        $idsByStory = [];
+        foreach ($rows as $row) {
+            $idsByStory[(int) $row['storyId']][] = (int) $row['entryId'];
+        }
+
+        return $idsByStory;
     }
 
     /** The story's sources and shares over all its members, as its page lists them, counted as Trending counts a window's. */
@@ -253,12 +293,18 @@ final class TrendingStoryEntryListRepository extends ServiceEntityRepository
     /** On the primary alias and inside the collapse subquery alike, or a collapsed copy punches a hole in the page. */
     private function applyMembership(QueryBuilder $qb, EntryAliases $aliases): void
     {
+        self::restrictToStory($qb, $aliases, ':story');
+    }
+
+    private static function restrictToStory(QueryBuilder $qb, EntryAliases $aliases, string $story): void
+    {
         $member = 'storyMember' . ucfirst($aliases->entry);
         $qb->andWhere(\sprintf(
-            'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.story = :story)',
+            'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.entry = %3$s AND %2$s.story = %4$s)',
             TrendingStoryEntry::class,
             $member,
             $aliases->entry,
+            $story,
         ));
         MutedEntryDql::restrict($qb, $aliases);
     }
