@@ -2240,7 +2240,7 @@ describe('ReaderViewComponent', () => {
     const fixture = mount(entry());
     expect(hero(fixture)).toBeNull();
 
-    TestBed.inject(ReaderModeService).toggle();
+    fixture.debugElement.injector.get(ReaderModeService).toggle();
     fixture.detectChanges();
 
     expect(hero(fixture)!.getAttribute('src')).toBe('https://img.test/feed.jpg');
@@ -2902,7 +2902,7 @@ describe('ReaderViewComponent', () => {
         );
         fakeBody.seedTranscript(1, '<p>Notes</p>', TRANSCRIPT);
         const fixture = mount(episode());
-        TestBed.inject(ReaderModeService).toggle();
+        fixture.debugElement.injector.get(ReaderModeService).toggle();
         fixture.detectChanges();
 
         const panel = root(fixture).querySelector('app-episode-transcript')!;

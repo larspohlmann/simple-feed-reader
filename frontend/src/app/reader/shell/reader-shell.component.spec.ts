@@ -34,7 +34,7 @@ import { ReaderShellComponent } from './reader-shell.component';
 import { ListHeaderComponent } from '../list/list-header/list-header.component';
 import { EntryListComponent } from '../list/entry-list/entry-list.component';
 import { ListScrollMemory } from '../scroll/list-scroll-memory';
-import { EntryDto, SavedSearchDto, SavedSearchWire, UnreadTotalsDto } from '../models';
+import { EntryDto, ReaderContent, SavedSearchDto, SavedSearchWire, UnreadTotalsDto } from '../models';
 import { SIDEBAR_RELOAD_INTERVAL_MS } from '../state/sidebar-freshness';
 import { PENDING_POLL_INTERVAL_MS } from './pending-entries-poll.service';
 import { LinkReaderNavigation } from './link-reader-navigation.service';
@@ -86,6 +86,7 @@ import {
   aStoryArticle,
   aStoryCard,
 } from '../../../testing/entry-testing';
+import { aReaderArticle, aReaderFailure } from '../../../testing/reader-content-testing';
 import { INCLUDED_EVERYWHERE } from '../tag-inclusion';
 import { OfflineSync } from '../../offline/sync/offline-sync.service';
 import { provideTrendingUnopenedStub } from '../../../testing/trending-unopened-testing';
@@ -1406,9 +1407,9 @@ describe('ReaderShellComponent', () => {
         );
     }
 
-    function answerEntry(fixture: Shell, id: number): void {
+    function answerEntry(fixture: Shell, id: number, overrides: Partial<EntryDto> = {}): void {
       ctrl.expectOne(`https://api.test/api/entries/${id}`).flush({
-        entry: { ...article(id), contentHtml: `<p>${id}</p>` },
+        entry: { ...article(id), ...overrides, contentHtml: `<p>${id}</p>` },
         completed: { id },
       });
       fixture.detectChanges();
@@ -1417,8 +1418,11 @@ describe('ReaderShellComponent', () => {
       fixture.detectChanges();
     }
 
-    function openFirst(params: Record<string, string> = { entry: '1' }): Shell {
-      const fixture = boot({ isHidden: true, isViewed: true });
+    function openFirst(
+      params: Record<string, string> = { entry: '1' },
+      overrides: Partial<EntryDto> = {},
+    ): Shell {
+      const fixture = boot({ isHidden: true, isViewed: true, ...overrides });
       routeTo(fixture, params);
       answerLinkPage();
       answerRelated(3);
@@ -1431,9 +1435,9 @@ describe('ReaderShellComponent', () => {
       routeTo(fixture, params);
     }
 
-    function jumpTo(fixture: Shell, id: number): void {
+    function jumpTo(fixture: Shell, id: number, overrides: Partial<EntryDto> = {}): void {
       startJump(fixture, { entry: `${id}` });
-      answerEntry(fixture, id);
+      answerEntry(fixture, id, overrides);
     }
 
     function pressBackOn(fixture: Shell, overlay: HTMLElement): void {
@@ -1637,6 +1641,79 @@ describe('ReaderShellComponent', () => {
       fixture.detectChanges();
 
       expect(left.entry()).toMatchObject({ id: 1, isFavorite: true });
+    });
+
+    describe('the reader and original views', () => {
+      const WITH_PAGE = { url: 'https://news.test/page' };
+      const bodyIn = (overlay: HTMLElement) => overlay.querySelector('.content')?.textContent;
+      const modeToggleIn = (overlay: HTMLElement) =>
+        overlay.querySelector<HTMLButtonElement>('button.mode');
+
+      async function answerReader(fixture: Shell, id: number, content: ReaderContent) {
+        await new Promise((resolve) => setTimeout(resolve));
+        ctrl.expectOne(`https://api.test/api/entries/${id}/reader`).flush(content);
+        fixture.detectChanges();
+      }
+
+      const extracted = (text: string) => aReaderArticle({ contentHtml: `<p>${text}</p>` });
+
+      function goBack(fixture: Shell): void {
+        navigations();
+        pressBackOn(fixture, overlays(fixture)[1]);
+        routeTo(fixture, { entry: '1' });
+      }
+
+      it('keeps the extracted article when the related one fails to extract', async () => {
+        const fixture = openFirst({ entry: '1' }, WITH_PAGE);
+        await answerReader(fixture, 1, extracted('First extracted'));
+        jumpTo(fixture, 2, WITH_PAGE);
+        await answerReader(fixture, 2, aReaderFailure());
+
+        const [first, second] = overlays(fixture);
+        expect(bodyIn(first)).toBe('First extracted');
+        expect(modeToggleIn(first)).not.toBeNull();
+        expect(modeToggleIn(second)).toBeNull();
+
+        goBack(fixture);
+
+        expect(bodyIn(overlays(fixture)[0])).toBe('First extracted');
+        expect(modeToggleIn(overlays(fixture)[0])).not.toBeNull();
+      });
+
+      it('keeps a failed article on its own body when the related one extracts', async () => {
+        const fixture = openFirst({ entry: '1' }, WITH_PAGE);
+        await answerReader(fixture, 1, aReaderFailure());
+        jumpTo(fixture, 2, WITH_PAGE);
+        await answerReader(fixture, 2, extracted('Second extracted'));
+
+        const [first, second] = overlays(fixture);
+        expect(bodyIn(second)).toBe('Second extracted');
+        expect(modeToggleIn(first)).toBeNull();
+        expect(first.querySelector('app-warning-box')).not.toBeNull();
+
+        goBack(fixture);
+
+        expect(modeToggleIn(overlays(fixture)[0])).toBeNull();
+        expect(overlays(fixture)[0].querySelector('app-warning-box')).not.toBeNull();
+      });
+
+      it('keeps an article switched to its original beneath a related one', async () => {
+        const fixture = openFirst({ entry: '1' }, WITH_PAGE);
+        await answerReader(fixture, 1, extracted('First extracted'));
+        modeToggleIn(overlays(fixture)[0])!.click();
+        fixture.detectChanges();
+        const original = bodyIn(overlays(fixture)[0]);
+        expect(original).not.toBe('First extracted');
+
+        jumpTo(fixture, 2, WITH_PAGE);
+        await answerReader(fixture, 2, extracted('Second extracted'));
+        expect(bodyIn(overlays(fixture)[0])).toBe(original);
+
+        goBack(fixture);
+
+        expect(bodyIn(overlays(fixture)[0])).toBe(original);
+        expect(modeToggleIn(overlays(fixture)[0])!.getAttribute('aria-pressed')).toBe('false');
+      });
     });
 
     it('reopens the related section in the split view when the next article fails', async () => {
