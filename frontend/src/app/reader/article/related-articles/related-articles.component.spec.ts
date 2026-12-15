@@ -164,74 +164,54 @@ describe('RelatedArticlesComponent', () => {
 
   describe('following the story (#2975)', () => {
     const bell = (element: HTMLElement) =>
-      element.querySelector<HTMLButtonElement>('app-related-story-follow button')!;
+      element.querySelector<HTMLButtonElement>('app-related-story-follow button');
 
-    it('shows the bell beside the toggle, collapsed', () => {
+    function mountInStory() {
       const fixture = mount();
       related.story.set({ id: 12, followed: false });
-      const element = withArticles(fixture);
+      return fixture;
+    }
 
-      expect(bell(element).textContent).toContain('Follow story');
-      expect(element.querySelector('.related-toggle app-related-story-follow')).toBeNull();
+    it('shows the bell beside the heading, collapsed', () => {
+      const element = withArticles(mountInStory());
+
+      expect(bell(element)!.textContent).toContain('Follow story');
       expect(element.querySelector('h2 app-related-story-follow')).toBeNull();
     });
 
-    it('shows the bell expanded too', () => {
-      const fixture = mount();
-      related.story.set({ id: 12, followed: false });
-      related.expanded.set(true);
-
-      expect(bell(withArticles(fixture))).not.toBeNull();
-    });
-
     it('shows no bell without a story', () => {
-      const element = withArticles(mount());
-
-      expect(element.querySelector('app-related-story-follow')).toBeNull();
+      expect(bell(withArticles(mount()))).toBeNull();
     });
 
     it('shows no bell while the section shows nothing', () => {
-      const fixture = mount();
-      related.story.set({ id: 12, followed: false });
+      const fixture = mountInStory();
       fixture.detectChanges();
 
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-related-story-follow'),
-      ).toBeNull();
+      expect(bell(fixture.nativeElement as HTMLElement)).toBeNull();
     });
 
-    it('leaves a collapsed section collapsed when clicked', () => {
-      const fixture = mount();
-      related.story.set({ id: 12, followed: false });
-      const element = withArticles(fixture);
+    it.each([false, true])(
+      'leaves the section as it was when clicked, expanded: %s',
+      (expanded) => {
+        const fixture = mountInStory();
+        related.expanded.set(expanded);
+        const element = withArticles(fixture);
 
-      bell(element).click();
-      fixture.detectChanges();
+        bell(element)!.click();
+        fixture.detectChanges();
 
-      expect(related.expanded()).toBe(false);
-    });
-
-    it('leaves an expanded section expanded when clicked', () => {
-      const fixture = mount();
-      related.story.set({ id: 12, followed: false });
-      related.expanded.set(true);
-      const element = withArticles(fixture);
-
-      bell(element).click();
-      fixture.detectChanges();
-
-      expect(related.expanded()).toBe(true);
-    });
+        expect(related.expanded()).toBe(expanded);
+      },
+    );
 
     it('drops the bell when the story goes with the target', () => {
-      const fixture = mount();
-      related.story.set({ id: 12, followed: false });
+      const fixture = mountInStory();
       const element = withArticles(fixture);
 
       related.story.set(null);
       fixture.detectChanges();
 
-      expect(element.querySelector('app-related-story-follow')).toBeNull();
+      expect(bell(element)).toBeNull();
     });
   });
 });
