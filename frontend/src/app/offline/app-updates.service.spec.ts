@@ -2,9 +2,13 @@ import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { SwUpdate, UnrecoverableStateEvent, VersionEvent } from '@angular/service-worker';
-import { Subject } from 'rxjs';
+import { Subject, firstValueFrom } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
-import { AppUpdates, UPDATE_CHECK_INTERVAL_MS } from './app-updates.service';
+import {
+  AppUpdates,
+  FRESH_FRONTEND_TIMEOUT_MS,
+  UPDATE_CHECK_INTERVAL_MS,
+} from './app-updates.service';
 import { ConnectivityService } from './connectivity.service';
 
 describe('AppUpdates', () => {
@@ -237,6 +241,53 @@ describe('AppUpdates', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  describe('reloadOntoFreshFrontend', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('reloads only once the worker holds the new frontend', async () => {
+      startWith(true);
+      const check = new Subject<boolean>();
+      checkForUpdate.mockReturnValueOnce(firstValueFrom(check));
+      TestBed.inject(AppUpdates).reloadOntoFreshFrontend();
+      await jest.advanceTimersByTimeAsync(FRESH_FRONTEND_TIMEOUT_MS - 1);
+      expect(reloadPage).not.toHaveBeenCalled();
+
+      check.next(true);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(FRESH_FRONTEND_TIMEOUT_MS);
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads when the check fails', async () => {
+      startWith(true);
+      checkForUpdate.mockRejectedValueOnce(new Error('check failed'));
+      TestBed.inject(AppUpdates).reloadOntoFreshFrontend();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads when the check takes too long', async () => {
+      startWith(true);
+      checkForUpdate.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+      TestBed.inject(AppUpdates).reloadOntoFreshFrontend();
+      await jest.advanceTimersByTimeAsync(FRESH_FRONTEND_TIMEOUT_MS);
+
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads at once without a service worker', () => {
+      startWith(false);
+      TestBed.inject(AppUpdates).reloadOntoFreshFrontend();
+
+      expect(checkForUpdate).not.toHaveBeenCalled();
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('subscribes to nothing when the service worker is disabled', () => {

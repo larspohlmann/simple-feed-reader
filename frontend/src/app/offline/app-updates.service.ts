@@ -16,12 +16,14 @@ import {
   switchMap,
   take,
   throttleTime,
+  timeout,
 } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
 import { isTabHidden } from '../core/tab-visibility';
 import { ConnectivityService } from './connectivity.service';
 
 export const UPDATE_CHECK_INTERVAL_MS = 5 * 60_000;
+export const FRESH_FRONTEND_TIMEOUT_MS = 20_000;
 
 /** Moves the app onto a new build the service worker has ready, never mid-article. */
 @Injectable({ providedIn: 'root' })
@@ -47,6 +49,20 @@ export class AppUpdates {
         filter((activated) => activated),
         take(1),
         takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.reloadPage());
+  }
+
+  /** A plain reload is answered with the old build, as long as the worker has not fetched the new one. */
+  reloadOntoFreshFrontend(): void {
+    if (!this.swUpdate.isEnabled) {
+      this.reloadPage();
+      return;
+    }
+    from(this.swUpdate.checkForUpdate())
+      .pipe(
+        timeout(FRESH_FRONTEND_TIMEOUT_MS),
+        catchError(() => of(false)),
       )
       .subscribe(() => this.reloadPage());
   }

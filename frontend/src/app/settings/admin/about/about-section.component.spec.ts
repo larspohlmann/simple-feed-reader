@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { NEVER } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
+import { AppUpdates } from '../../../offline/app-updates.service';
 import { AboutSectionComponent } from './about-section.component';
 import { ReleaseVersion, VersionService } from '../../../core/version.service';
 import { buildVersion } from '../../../../environments/version';
@@ -17,6 +18,7 @@ describe('AboutSectionComponent', () => {
     TestBed.configureTestingModule({
       imports: [provideTranslocoTesting()],
       providers: [
+        { provide: AppUpdates, useValue: { reloadOntoFreshFrontend: jest.fn() } },
         provideRouter([]),
         {
           provide: VersionService,
