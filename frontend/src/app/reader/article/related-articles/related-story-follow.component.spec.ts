@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideConnectivityForTest } from '../../../../testing/connectivity-testing';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { FollowedStoriesStore } from '../../state/followed-stories.store';
 import { TrendingFollowAction } from '../../trending/trending-follow-action';
@@ -10,12 +11,15 @@ describe('RelatedStoryFollowComponent (#2975)', () => {
   const toggle = jest.fn();
   let following: ReturnType<typeof signal<boolean>>;
 
-  function mount(story: StoryRef) {
+  function mount(story: StoryRef, offline = false) {
     toggle.mockReset();
     following = signal(story.followed);
     TestBed.configureTestingModule({
       imports: [RelatedStoryFollowComponent, provideTranslocoTesting()],
-      providers: [{ provide: FollowedStoriesStore, useValue: { isFollowed: () => following() } }],
+      providers: [
+        { provide: FollowedStoriesStore, useValue: { isFollowed: () => following() } },
+        provideConnectivityForTest(signal(offline)),
+      ],
     });
     TestBed.overrideComponent(RelatedStoryFollowComponent, {
       set: { providers: [{ provide: TrendingFollowAction, useValue: { toggle } }] },
@@ -62,5 +66,11 @@ describe('RelatedStoryFollowComponent (#2975)', () => {
 
     expect(toggle).toHaveBeenCalledTimes(1);
     expect(toggle).toHaveBeenCalledWith({ id: 12, followed: false });
+  });
+
+  it('waits for the server while offline', () => {
+    const { button } = mount({ id: 12, followed: false }, true);
+
+    expect(button.disabled).toBe(true);
   });
 });
