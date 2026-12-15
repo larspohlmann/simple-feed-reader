@@ -5,7 +5,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { provideTranslocoTesting } from '../../../../testing/transloco-testing';
 import { AdminApi } from '../../../admin/admin-api';
 import { RedisDecision, SelfUpdatePhase, SelfUpdateStatusDto } from '../../../admin/admin.models';
-import { PAGE_RELOAD } from '../../../core/page-reload';
+import { AppUpdates } from '../../../offline/app-updates.service';
 import { LatestRelease, VersionService } from '../../../core/version.service';
 import { ConfirmOutcome } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { ConfirmService } from '../../../shared/confirm-dialog/confirm.service';
@@ -45,7 +45,7 @@ describe('SelfUpdateComponent', () => {
       providers: [
         { provide: AdminApi, useValue: { updateStatus, requestUpdate, requestConfiguration } },
         { provide: VersionService, useValue: { checkNow, updateAvailable, latest } },
-        { provide: PAGE_RELOAD, useValue: reload },
+        { provide: AppUpdates, useValue: { reloadOntoFreshFrontend: reload } },
         { provide: ConfirmService, useValue: { ask, askWithCheckbox } },
       ],
     });

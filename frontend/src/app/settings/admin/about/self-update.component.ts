@@ -17,8 +17,8 @@ import { RedisDecision, SelfUpdateStatusDto } from '../../../admin/admin.models'
 import { parseProblem, problemMessage } from '../../../core/problem';
 import { isTabHidden, onTabVisibilityChange } from '../../../core/tab-visibility';
 import { LanguageService } from '../../../core/i18n/language.service';
-import { PAGE_RELOAD } from '../../../core/page-reload';
 import { VersionService } from '../../../core/version.service';
+import { AppUpdates } from '../../../offline/app-updates.service';
 import { formatLongDateTime } from '../../../reader/format';
 import { ButtonComponent } from '../../../shared/button/button.component';
 import { ConfirmOutcome } from '../../../shared/confirm-dialog/confirm-dialog.component';
@@ -48,7 +48,7 @@ export class SelfUpdateComponent implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(TranslocoService);
   private readonly language = inject(LanguageService);
-  private readonly reloadPage = inject(PAGE_RELOAD);
+  private readonly appUpdates = inject(AppUpdates);
   private readonly zone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -224,7 +224,7 @@ export class SelfUpdateComponent implements OnInit {
     this.reconnecting.set(false);
     if (previousPhase !== undefined && previousPhase !== status.phase) {
       this.refusal.set(null);
-      if (status.phase === 'succeeded') this.reloadPage();
+      if (status.phase === 'succeeded') this.appUpdates.reloadOntoFreshFrontend();
     }
     this.schedulePoll();
   }

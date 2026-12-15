@@ -2,9 +2,13 @@ import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { SwUpdate, UnrecoverableStateEvent, VersionEvent } from '@angular/service-worker';
-import { Subject } from 'rxjs';
+import { Subject, firstValueFrom } from 'rxjs';
 import { PAGE_RELOAD } from '../core/page-reload';
-import { AppUpdates, UPDATE_CHECK_INTERVAL_MS } from './app-updates.service';
+import {
+  AppUpdates,
+  FRESH_FRONTEND_TIMEOUT_MS,
+  UPDATE_CHECK_INTERVAL_MS,
+} from './app-updates.service';
 import { ConnectivityService } from './connectivity.service';
 
 describe('AppUpdates', () => {
@@ -63,8 +67,7 @@ describe('AppUpdates', () => {
     await router.navigateByUrl('/?view=kept');
     versionUpdates.next(versionReady);
     unreachable.set(true);
-    setVisibility('hidden');
-    setVisibility('visible');
+    resume();
     await router.navigateByUrl('/?view=all');
     await Promise.resolve();
 
@@ -72,8 +75,7 @@ describe('AppUpdates', () => {
     expect(reloadPage).not.toHaveBeenCalled();
 
     unreachable.set(false);
-    setVisibility('hidden');
-    setVisibility('visible');
+    resume();
     await Promise.resolve();
 
     expect(reloadPage).toHaveBeenCalledTimes(1);
@@ -105,8 +107,7 @@ describe('AppUpdates', () => {
     startWith(true);
     await router.navigateByUrl('/?view=kept&entry=12');
     versionUpdates.next(versionReady);
-    setVisibility('hidden');
-    setVisibility('visible');
+    resume();
     await Promise.resolve();
 
     expect(activateUpdate).not.toHaveBeenCalled();
@@ -181,23 +182,6 @@ describe('AppUpdates', () => {
     expect(checkForUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it('checks again only once the interval has passed', () => {
-    jest.useFakeTimers();
-    try {
-      startWith(true);
-      resume();
-      jest.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS - 1);
-      resume();
-      expect(checkForUpdate).toHaveBeenCalledTimes(1);
-
-      jest.advanceTimersByTime(1);
-      resume();
-      expect(checkForUpdate).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
   it('an unreachable server is not asked, and does not use up the interval', () => {
     startWith(true);
     unreachable.set(true);
@@ -209,9 +193,23 @@ describe('AppUpdates', () => {
     expect(checkForUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps checking after a check failed', async () => {
-    jest.useFakeTimers();
-    try {
+  describe('between two checks', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('checks again only once the interval has passed', () => {
+      startWith(true);
+      resume();
+      jest.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS - 1);
+      resume();
+      expect(checkForUpdate).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1);
+      resume();
+      expect(checkForUpdate).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps checking after a check failed', async () => {
       startWith(true);
       checkForUpdate.mockRejectedValueOnce(new Error('offline'));
       resume();
@@ -219,24 +217,54 @@ describe('AppUpdates', () => {
       resume();
 
       expect(checkForUpdate).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.useRealTimers();
-    }
+    });
   });
 
-  it('keeps checking after a check that never settled', () => {
-    jest.useFakeTimers();
-    try {
+  describe('reloadOntoFreshFrontend', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('reloads only once the worker holds the new frontend', async () => {
+      startWith(true);
+      const check = new Subject<boolean>();
+      checkForUpdate.mockReturnValueOnce(firstValueFrom(check));
+      TestBed.inject(AppUpdates).reloadOntoFreshFrontend();
+      await jest.advanceTimersByTimeAsync(FRESH_FRONTEND_TIMEOUT_MS - 1);
+      expect(reloadPage).not.toHaveBeenCalled();
+
+      check.next(true);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(FRESH_FRONTEND_TIMEOUT_MS);
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads when the check fails', async () => {
+      startWith(true);
+      checkForUpdate.mockRejectedValueOnce(new Error('check failed'));
+      TestBed.inject(AppUpdates).reloadOntoFreshFrontend();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads when the check takes too long', async () => {
       startWith(true);
       checkForUpdate.mockReturnValueOnce(new Promise<boolean>(() => undefined));
-      resume();
-      jest.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS);
-      resume();
+      TestBed.inject(AppUpdates).reloadOntoFreshFrontend();
+      await jest.advanceTimersByTimeAsync(FRESH_FRONTEND_TIMEOUT_MS);
 
-      expect(checkForUpdate).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.useRealTimers();
-    }
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads at once without a service worker', () => {
+      startWith(false);
+      TestBed.inject(AppUpdates).reloadOntoFreshFrontend();
+
+      expect(checkForUpdate).not.toHaveBeenCalled();
+      expect(reloadPage).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('subscribes to nothing when the service worker is disabled', () => {
