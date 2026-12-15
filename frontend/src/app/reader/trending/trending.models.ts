@@ -44,8 +44,7 @@ export type StorySources = Pick<StoryCard, 'outletCount' | 'shareCount'>;
 /** What Follow and Hide need of a story. */
 export type StoryRef = Pick<StoryCard, 'id' | 'followed'>;
 
-/** A story the reader follows, as the sidebar lists it (#2128). */
-/** The sidebar's view of a followed story; the store counts `unreadCount` from the wire's ids. */
+/** A followed story as the sidebar lists it (#2128); the store counts `unreadCount` from the wire's ids. */
 export interface FollowedStoryDto extends Omit<FollowedStoryWire, 'unreadEntryIds'> {
   unreadCount: number;
 }

@@ -84,6 +84,7 @@ function createActions(collaborators: Collaborators): EntryStateActions {
         useValue: collaborators.followedStories ?? {
           markEntryRead: jest.fn(),
           markEntryUnread: jest.fn(),
+          load: jest.fn(),
         },
       },
       { provide: ReaderRouteState, useValue: collaborators.routeState },
@@ -262,7 +263,11 @@ describe('EntryStateActions opening', () => {
 });
 
 describe('EntryStateActions reading counts (#1679)', () => {
-  const followedStories = { markEntryRead: jest.fn(), markEntryUnread: jest.fn() };
+  const followedStories = {
+    markEntryRead: jest.fn(),
+    markEntryUnread: jest.fn(),
+    load: jest.fn(),
+  };
   const markArticleRead = jest.fn();
   const markArticleUnread = jest.fn();
   const reloadCountsQuietly = jest.fn();
@@ -301,6 +306,16 @@ describe('EntryStateActions reading counts (#1679)', () => {
     expect(followedStories.markEntryUnread).not.toHaveBeenCalled();
     outcome().onFailed?.(aProblem);
     expect(followedStories.markEntryUnread).toHaveBeenCalledWith(41);
+  });
+
+  it('recounts the followed stories once the read is saved, for a copy they hold (#2982)', () => {
+    followedStories.load.mockClear();
+    actions.toggleRead(anEntry({ id: 41 }));
+    expect(followedStories.load).not.toHaveBeenCalled();
+
+    outcome().onSaved?.();
+
+    expect(followedStories.load).toHaveBeenCalledTimes(1);
   });
 
   it('ticking an unread entry reads the article, and a failed save puts it back', () => {
@@ -452,6 +467,7 @@ describe("EntryStateActions reading a row's folded shares with it (#2698)", () =
       markHiddenLocally.mock.invocationCallOrder[0],
     );
     expect(reloadCountsQuietly).toHaveBeenCalled();
+    expect(TestBed.inject(FollowedStoriesStore).load).toHaveBeenCalledTimes(2);
   });
 
   it('reads the unread shares when the row is ticked read', () => {

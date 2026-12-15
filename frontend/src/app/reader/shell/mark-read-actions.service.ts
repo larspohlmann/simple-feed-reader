@@ -81,9 +81,7 @@ export class MarkReadActions {
     list.entries.withMutatingCue(this.api.markEntriesRead(ids)).subscribe({
       next: () => {
         hideLocally();
-        this.subscriptions.reloadCountsQuietly();
-        this.savedSearches.load();
-        this.followedStories.load();
+        this.recount();
       },
       error: (error: HttpErrorResponse) =>
         list.entries.reportMutationFailure(error, () =>
@@ -101,10 +99,14 @@ export class MarkReadActions {
     list.entries.runThenReload(request, () => {
       this.rows.markHiddenLocally(list.entries.entries().map((entry) => entry.id));
       list.showMarkedAllRead();
-      this.subscriptions.reloadCountsQuietly();
-      this.savedSearches.load();
-      this.followedStories.load();
+      this.recount();
     });
+  }
+
+  private recount(): void {
+    this.subscriptions.reloadCountsQuietly();
+    this.savedSearches.load();
+    this.followedStories.load();
   }
 
   private markReadRequest(target: MarkReadTarget, until: string): Observable<void> {

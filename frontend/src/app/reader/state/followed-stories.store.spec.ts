@@ -181,6 +181,19 @@ describe('FollowedStoriesStore (#2128)', () => {
       expect(followed).toHaveBeenCalledTimes(2);
     });
 
+    it('loads before the next build is due, as reads elsewhere change the unread counts (#2982)', () => {
+      const followed = jest.fn(() =>
+        of({ ...reply(rows), nextBuildDueAt: '2026-11-16T13:00:00+00:00' }),
+      );
+      const store = setup({ followed });
+      store.load();
+
+      jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
+      store.reloadIfStale();
+
+      expect(followed).toHaveBeenCalledTimes(2);
+    });
+
     it('does not stack a request on one that is still out', () => {
       const response = new Subject<FollowedStoriesResponseDto>();
       const followed = jest.fn(() => response);
@@ -206,53 +219,6 @@ describe('FollowedStoriesStore (#2128)', () => {
 
       expect(followed).toHaveBeenCalledTimes(2);
       expect(ids(store)).toEqual([3, 5]);
-    });
-  });
-
-  describe('the next build', () => {
-    const FIVE_MINUTES_MS = 5 * 60 * 1000;
-    const dueIn = (milliseconds: number) =>
-      new Date(Date.now() + milliseconds).toISOString().replace('Z', '+00:00');
-
-    it('skips a stale tick until the next build is due', () => {
-      const followed = jest.fn(() =>
-        of({ ...reply(rows), nextBuildDueAt: dueIn(FIVE_MINUTES_MS) }),
-      );
-      const store = setup({ followed });
-      store.load();
-
-      jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
-      store.reloadIfStale();
-      expect(followed).toHaveBeenCalledTimes(1);
-
-      jest.advanceTimersByTime(FIVE_MINUTES_MS - SIDEBAR_RELOAD_INTERVAL_MS);
-      store.reloadIfStale();
-      expect(followed).toHaveBeenCalledTimes(2);
-    });
-
-    it('polls every stale tick while no build time is known', () => {
-      const followed = answering();
-      const store = setup({ followed });
-      store.load();
-
-      jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
-      store.reloadIfStale();
-      jest.advanceTimersByTime(SIDEBAR_RELOAD_INTERVAL_MS);
-      store.reloadIfStale();
-
-      expect(followed).toHaveBeenCalledTimes(3);
-    });
-
-    it('still loads on demand before the next build is due', () => {
-      const followed = jest.fn(() =>
-        of({ ...reply(rows), nextBuildDueAt: dueIn(FIVE_MINUTES_MS) }),
-      );
-      const store = setup({ followed });
-      store.load();
-
-      store.load();
-
-      expect(followed).toHaveBeenCalledTimes(2);
     });
   });
 

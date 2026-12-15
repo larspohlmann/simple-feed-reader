@@ -305,6 +305,8 @@ describe('MarkReadActions confirmation (#2768)', () => {
     expect(markRead).toHaveBeenCalledTimes(1);
     expect(preferences.confirmMarkRead()).toBe(true);
     expect(showToast).not.toHaveBeenCalled();
+    expect(TestBed.inject(SavedSearchesStore).load).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(FollowedStoriesStore).load).toHaveBeenCalledTimes(1);
   });
 
   it('turns the confirmation off when the user confirms for good', () => {
@@ -323,6 +325,8 @@ describe('MarkReadActions confirmation (#2768)', () => {
     actions.confirmMarkAboveRead([1, 2], jest.fn());
 
     expect(markEntriesRead).toHaveBeenCalledWith([1, 2]);
+    expect(TestBed.inject(SavedSearchesStore).load).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(FollowedStoriesStore).load).toHaveBeenCalledTimes(1);
     expect(preferences.confirmMarkRead()).toBe(false);
   });
 

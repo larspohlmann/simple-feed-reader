@@ -6,6 +6,7 @@ namespace App\Tests\Repository;
 
 use App\Entity\Entry;
 use App\Entity\EntryAuthor;
+use App\Entity\EntryState;
 use App\Entity\Feed;
 use App\Entity\InclusionChange;
 use App\Entity\Subscription;
@@ -108,6 +109,35 @@ final class TrendingStoryEntryListRepositoryTest extends DbTestCase
                 [$both->requireId(), $copyOnly->requireId()],
             ),
         );
+    }
+
+    public function testTheUnreadMembersAreTheOnesTheStoryPageCounts(): void
+    {
+        $reader = $this->fixtures->reader('story-entry-list-unread-tally@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $leader = $this->persistCrossPost($fixtures, 'games', '2031-05-14 08:00:00');
+        $readSurvivor = $this->copyOf($fixtures->feed('alpha'), 'Read');
+        $unsubscribed = $fixtures->entry($fixtures->feedNobodyFollows('gone'), 'Gone', '2031-05-14 08:00:00');
+        $story = $fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $leader,
+            $this->persistCrossPost($fixtures, 'retrogaming', '2031-05-14 08:30:00'),
+            $readSurvivor,
+            $this->copyOf($fixtures->feed('beta'), 'Unread copy of a read article'),
+            $unsubscribed,
+        );
+        $state = new EntryState($reader, $readSurvivor);
+        $state->hide(new \DateTimeImmutable('2031-05-14 10:00:00'));
+        $this->entityManager->persist($state);
+        $this->entityManager->flush();
+        $query = new TrendingStoryListQuery($reader->requireId(), $story->requireId());
+
+        self::assertSame(
+            [$story->requireId() => [$leader->requireId()]],
+            $this->entries->findUnreadMemberIdsByStory($reader->requireId(), [$story->requireId()]),
+        );
+        self::assertSame(1, $this->entries->countMembersAndUnread($query)->unreadCount);
     }
 
     public function testUnreadMembersOfNoStoriesAreNone(): void

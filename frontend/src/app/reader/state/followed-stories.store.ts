@@ -37,13 +37,11 @@ export class FollowedStoriesStore {
   private readonly loads = new StaleGatedLoad();
   /** Bumped by every change made here: a load sent before one predates it, so its answer is dropped. */
   private localChanges = 0;
-  private nextBuildDueAt: number | null = null;
 
   constructor() {
     onIdentityChange(() => {
       this.loads.forget();
       this.sending.clear();
-      this.nextBuildDueAt = null;
     });
     onTrendingSwitch(
       () => this.load(),
@@ -72,24 +70,17 @@ export class FollowedStoriesStore {
         const sent = new Map([...intents].filter(([id]) => this.sending.has(id)));
         return sent.size === intents.size ? intents : sent;
       });
-      this.nextBuildDueAt =
-        response.nextBuildDueAt === null ? null : Date.parse(response.nextBuildDueAt);
     });
   }
 
   reloadIfStale(): void {
-    if (this.loads.isStale() && this.buildIsDue()) this.load();
+    if (this.loads.isStale()) this.load();
   }
 
   private clear(): void {
     this.loads.forget();
     this.followed.set([]);
     this.answered.set(false);
-    this.nextBuildDueAt = null;
-  }
-
-  private buildIsDue(): boolean {
-    return this.nextBuildDueAt === null || Date.now() >= this.nextBuildDueAt;
   }
 
   isFollowed(story: Pick<TrendingStoryDto, 'id' | 'followed'>): boolean {

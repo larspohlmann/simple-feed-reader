@@ -15,7 +15,7 @@ use App\Service\Curation\Trending\Model\FollowedStoryModel;
 use App\Service\Curation\Trending\Model\FollowedStoryRowModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 
-/** A reader's followed Trending stories what joined each since they last opened it, and what is unread. */
+/** A reader's followed Trending stories, what joined each since they last opened it, and what is unread. */
 final readonly class TrendingStoryFollowing
 {
     private const int QUIET_AFTER_HOURS = 48;
