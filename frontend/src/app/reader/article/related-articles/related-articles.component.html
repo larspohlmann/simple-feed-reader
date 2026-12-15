@@ -18,7 +18,10 @@
       }
     </header>
     @if (related.expanded()) {
-      <div class="blocks" [class.airy]="airy()">
+      <div class="blocks" [class.airy]="airy()" [class.loading]="related.loadingFirstPage()">
+        @if (related.loadingFirstPage()) {
+          <app-skeleton [label]="'common.loading' | transloco" [rows]="6" />
+        }
         @for (block of blocks(); track blockKey(block)) {
           <app-magazine-block [block]="block" />
         }

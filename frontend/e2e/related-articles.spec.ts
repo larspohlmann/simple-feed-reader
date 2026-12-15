@@ -261,6 +261,10 @@ async function jumpToRelated(page: Page): Promise<void> {
 
   await expect(relatedToggle(page)).toHaveAttribute('aria-expanded', 'true');
   await expect(relatedBlocks(page).first()).toBeVisible();
+  await expectRelatedAtTop(page);
+}
+
+async function expectRelatedAtTop(page: Page): Promise<void> {
   const gap = async () =>
     (await relatedSection(page).boundingBox())!.y - (await readingPaneTop(page));
   await expect
@@ -572,6 +576,23 @@ test.describe('Related articles (#2919)', () => {
             'The linked bridge story',
           ),
       );
+    });
+
+    test('the meta link jumps before the related articles have loaded', async ({ page }) => {
+      await openArticleA(page);
+      const answerRelated = await holdAnswer(
+        page,
+        `/api/entries/${ARTICLE_A.id}/story-related`,
+        (route) => route.fallback(),
+      );
+
+      await relatedLink(page).click();
+      await expectRelatedAtTop(page);
+      await expect(relatedBlocks(page)).toHaveCount(0);
+
+      answerRelated();
+      await expect(relatedBlocks(page).first()).toBeVisible();
+      await expect(page.locator(`${LAYER} app-related-articles app-skeleton`)).toHaveCount(0);
     });
 
     test('a slow related article never shows the list', async ({ page }) => {

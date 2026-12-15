@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
 import { IconComponent } from '../../../shared/icon/icon.component';
 import { MagazineBlockComponent } from '../../list/magazine/magazine-block.component';
 import { planMagazine } from '../../list/magazine/magazine-planner';
@@ -25,7 +26,13 @@ import { LinkReaderNavigation } from '../../shell/link-reader-navigation.service
 /** The article footer's collapsed magazine of the other articles in the reader's stories. */
 @Component({
   selector: 'app-related-articles',
-  imports: [TranslocoPipe, IconComponent, MagazineBlockComponent, RelatedStoryFollowComponent],
+  imports: [
+    TranslocoPipe,
+    IconComponent,
+    MagazineBlockComponent,
+    RelatedStoryFollowComponent,
+    SkeletonComponent,
+  ],
   templateUrl: './related-articles.component.html',
   styleUrl: './related-articles.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
