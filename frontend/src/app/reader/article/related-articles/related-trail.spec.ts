@@ -75,17 +75,6 @@ describe('RelatedTrail', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('returns to the article a jump left, and otherwise where the caller says', () => {
-    setUp({ entry: 'A' });
-    expect(trail.returnsTo('list')).toBe('list');
-    expect(trail.returnsTo('article')).toBe('article');
-
-    trail.record();
-    routeTo({ entry: 'B' });
-
-    expect(trail.returnsTo('list')).toBe('article');
-  });
-
   it('steps back into the link reader a jump left', () => {
     setUp({ entry: 'A', link: 'L' });
 

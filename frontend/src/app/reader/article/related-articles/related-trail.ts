@@ -10,7 +10,6 @@ import {
   Event as RouterEvent,
   convertToParamMap,
 } from '@angular/router';
-import { ArticleReturn } from '../article-page/article-page.component';
 
 /** An open article as its raw query params name it; `link` is the link reader over it. */
 export interface TrailStop {
@@ -54,10 +53,6 @@ export class RelatedTrail {
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (leavesRouteUnchanged(event)) this.expected = null;
     });
-  }
-
-  returnsTo(otherwise: ArticleReturn): ArticleReturn {
-    return this.depth() === 0 ? otherwise : 'article';
   }
 
   record(): void {
