@@ -6,8 +6,10 @@
   } @else {
     <span class="msg">{{ message }}</span>
   }
-  @if (actionLabel) {
-    <button type="button" class="act" (click)="onAction()">{{ actionLabel }}</button>
-  }
-  <button type="button" class="close" (click)="svc.dismiss()" aria-label="✕">✕</button>
+  <span class="controls">
+    @if (actionLabel) {
+      <button type="button" class="act" (click)="onAction()">{{ actionLabel }}</button>
+    }
+    <button type="button" class="close" (click)="svc.dismiss()" aria-label="✕">✕</button>
+  </span>
 </div>

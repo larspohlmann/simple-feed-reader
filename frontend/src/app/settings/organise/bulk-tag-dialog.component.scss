@@ -26,6 +26,10 @@
   cursor: pointer;
 }
 
+.pill > span:not(.n) {
+  overflow-wrap: anywhere;
+}
+
 .pill.chosen {
   --rim-base: var(--accent);
   --rim-fill: var(--accent-soft);

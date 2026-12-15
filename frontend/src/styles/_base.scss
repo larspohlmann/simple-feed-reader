@@ -11,6 +11,11 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Not `anywhere`: a flex row would shrink a label to one letter per line (#2981). */
+button {
+  overflow-wrap: break-word;
+}
+
 h1,
 h2,
 h3 {

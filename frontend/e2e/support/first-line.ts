@@ -1,3 +1,4 @@
+import type { CurrentUser } from '../../src/app/core/auth/auth.service';
 import {
   BrowserContext,
   expect,
@@ -87,7 +88,10 @@ export async function measureContentHeight(element: Locator): Promise<number> {
 }
 
 /** The lines the text beside the icon spans, counted from its line boxes, whatever `text-box` trims. */
-async function countTextLines(host: Locator, icon: ElementHandle | null): Promise<number> {
+export async function countTextLines(
+  host: Locator,
+  icon: ElementHandle | null = null,
+): Promise<number> {
   return host.evaluate((element, iconElement) => {
     const lines: { top: number; bottom: number }[] = [];
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -201,7 +205,7 @@ export interface Surface {
   storage?: Record<string, string>;
   stub: (page: Page) => Promise<void>;
   /** Fields `/api/me` answers over the stub profile. */
-  profile?: Record<string, unknown>;
+  profile?: Partial<CurrentUser>;
   path: string;
 }
 

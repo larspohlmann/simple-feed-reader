@@ -1,5 +1,6 @@
 @use '../../theme/breakpoints' as bp;
 @use '../../theme/corner-circle-button' as circle;
+@use '../../theme/notice-row';
 @use '../../theme/spring';
 @use '../../theme/page-chrome';
 
@@ -378,17 +379,28 @@ app-audio-player-bar {
   z-index: 13;
 }
 
-/* The post-onboarding fetch banner: an in-flow strip inside `.under-header`. */
-.fetch-banner {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+.notice-message {
+  @include notice-row.message;
+}
+
+.notice-controls {
+  @include notice-row.controls;
+}
+
+.fetch-banner,
+.catalog-warning {
+  @include notice-row.row;
+
   margin: 0;
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+
+/* The post-onboarding fetch banner: an in-flow strip inside `.under-header`. */
+.fetch-banner {
   background: var(--accent-soft);
   color: var(--text-primary);
-  font-size: var(--fs-sm);
 
   button {
     border: 0;
@@ -399,7 +411,6 @@ app-audio-player-bar {
   }
 
   .fetch-banner-close {
-    margin-inline-start: auto;
     color: var(--text-secondary);
     font-size: var(--fs-lg);
     line-height: 1;
@@ -416,15 +427,8 @@ app-audio-player-bar {
 /* The admin-only warning that no catalog is imported: an in-flow strip inside
    `.under-header`, stacking under the fetch banner. */
 .catalog-warning {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border);
   background: var(--bg-danger);
   color: var(--danger);
-  font-size: var(--fs-sm);
 
   a {
     color: inherit;

@@ -1,4 +1,5 @@
 import { expect, Page } from '@playwright/test';
+import type { CurrentUser } from '../../src/app/core/auth/auth.service';
 import type { ReadingLayout } from '../../src/app/reader/reading-layout.service';
 
 // The seeded e2e admin (`bin/console app:e2e:seed-admin`, run by `bin/e2e.sh`);
@@ -126,7 +127,7 @@ export const ACCOUNT_PREFERENCES = {
 
 /** What a stubbed profile changes beyond its preferences, and the promise its answer waits for. */
 export interface AccountProfileStub {
-  profile?: Record<string, unknown>;
+  profile?: Partial<CurrentUser>;
   release?: Promise<void>;
 }
 
@@ -150,7 +151,12 @@ export async function stubAccountProfile(
           createdAt: '2026-07-01T00:00:00+00:00',
           locale: 'en',
           trialEndsAt: null,
-          ai: { ready: false, model: null, capabilities: null },
+          ai: {
+            ready: false,
+            model: null,
+            capabilities: null,
+            summaries: { available: false, model: null },
+          } satisfies CurrentUser['ai'],
           mail: { enabled: false },
           emailVerified: true,
           ...profile,

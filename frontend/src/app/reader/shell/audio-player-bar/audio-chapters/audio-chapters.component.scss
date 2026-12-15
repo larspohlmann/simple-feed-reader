@@ -37,6 +37,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.reader-chapters__title {
+  overflow-wrap: anywhere;
+}
+
 .reader-chapters__left {
   display: inline-flex;
   align-items: center;
