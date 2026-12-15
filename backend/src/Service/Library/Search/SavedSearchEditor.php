@@ -9,6 +9,7 @@ use App\Entity\User;
 use App\Repository\SavedSearchRepository;
 use App\Service\Library\Search\Membership\Model\SweepBudgetModel;
 use App\Service\Library\Search\Membership\SavedSearchMembershipSweep;
+use App\Service\Library\Search\Membership\SavedSearchResultFill;
 use App\Service\Library\Search\Model\SavedSearchDefinitionModel;
 use App\Service\Library\Search\Model\SavedSearchOutcomeModel;
 use Doctrine\ORM\EntityManagerInterface;
@@ -19,6 +20,7 @@ final readonly class SavedSearchEditor
 
     public function __construct(
         private SavedSearchRepository $savedSearches,
+        private SavedSearchResultFill $resultFill,
         private SavedSearchMembershipSweep $sweep,
         private SavedSearchSlug $slug,
         private EntityManagerInterface $entityManager,
@@ -59,6 +61,7 @@ final readonly class SavedSearchEditor
         $this->entityManager->flush();
         $this->slug->assignTo($savedSearch);
         $this->entityManager->flush();
+        $this->resultFill->fillFromSearchResult($savedSearch);
         $this->sweep->sweepOne($savedSearch, SweepBudgetModel::seconds(self::CREATE_SWEEP_BUDGET_SECONDS));
 
         return $savedSearch;
