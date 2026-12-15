@@ -105,10 +105,6 @@
           [showDigestToggles]="showDigestToggles()"
           (toggleDigest)="toggleDigest.emit($event)"
         />
-        <app-sidebar-followed-stories
-          [stories]="followedStories()"
-          [activeStoryId]="activeStoryId()"
-        />
         <app-sidebar-views
           section="for-you"
           [selection]="selection()"
@@ -121,6 +117,10 @@
           [selection]="selection()"
           [totalUnread]="totalUnread()"
           [trendingUnopened]="trendingUnopened()"
+        />
+        <app-sidebar-followed-stories
+          [stories]="followedStories()"
+          [activeStoryId]="activeStoryId()"
         />
       </div>
     }
