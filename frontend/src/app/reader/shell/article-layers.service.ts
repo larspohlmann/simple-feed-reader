@@ -31,8 +31,7 @@ export type ArticleLayer = EntryLayer | LinkLayer;
 
 type EntriesById = ReadonlyMap<number, EntryDto>;
 
-/** The open chain as page layers, one per article and link reader, the one on top last (#2969). Read off the
- *  chain alone: the route names the next article first, which would load it into the layer of the one left. */
+/** The open chain as page layers. Read off it alone: the route names the next article before the chain does. */
 @Injectable()
 export class ArticleLayers {
   private readonly trail = inject(RelatedTrail);
