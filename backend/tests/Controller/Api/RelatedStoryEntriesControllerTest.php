@@ -52,6 +52,26 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
         self::assertSame(2, $page['memberCount']);
     }
 
+    public function testItNamesTheStoryAndWhetherTheReaderFollowsIt(): void
+    {
+        $reader = $this->signInAsOwner('related-story@example.com');
+        [$alpha, $beta] = $this->followedFeeds($reader);
+        $entry = $this->fixtures->entry($alpha, 'Asked about', '2031-05-14 07:00:00');
+        $story = $this->fixtures->story(
+            TrendingWindow::Day,
+            '2031-05-14 09:00:00',
+            $entry,
+            $this->fixtures->entry($beta, 'Other', '2031-05-14 08:00:00'),
+        );
+
+        $page = $this->related($entry->requireId());
+        self::assertSame(['id' => $story->requireId(), 'followed' => false], $page['story']);
+
+        $this->fixtures->follow($reader, $story, '2031-05-14 09:30:00');
+        $page = $this->related($entry->requireId());
+        self::assertSame(['id' => $story->requireId(), 'followed' => true], $page['story']);
+    }
+
     public function testAHiddenStoryStillCounts(): void
     {
         $reader = $this->signInAsOwner('related-hidden@example.com');
@@ -75,7 +95,7 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
     {
         $reader = $this->signInAsOwner('related-link@example.com');
         [$alpha, $beta] = $this->followedFeeds($reader);
-        $this->fixtures->story(
+        $story = $this->fixtures->story(
             TrendingWindow::Day,
             '2031-05-14 09:00:00',
             $this->fixtures->postSharing($alpha, 'Sharing post', '2031-05-14 07:00:00', self::LINK),
@@ -86,6 +106,7 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
 
         self::assertSame(['Other member'], $this->titles($page));
         self::assertSame(1, $page['memberCount']);
+        self::assertSame(['id' => $story->requireId(), 'followed' => false], $page['story']);
     }
 
     public function testItPagesWithTheUsualCursor(): void
@@ -132,6 +153,7 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
             self::assertSame([], $page['entries']);
             self::assertNull($page['nextCursor']);
             self::assertSame(0, $page['memberCount']);
+            self::assertNull($page['story']);
         }
     }
 
@@ -144,6 +166,7 @@ final class RelatedStoryEntriesControllerTest extends ApiTestCase
         self::assertSame([], $page['entries']);
         self::assertNull($page['nextCursor']);
         self::assertSame(0, $page['memberCount']);
+        self::assertNull($page['story']);
     }
 
     public function testAnUnparsableUrlAnswersAnEmptyPage(): void

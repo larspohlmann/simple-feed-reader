@@ -8,6 +8,7 @@ use App\Entity\CanonicalItem;
 use App\Entity\Entry;
 use App\Entity\Subscription;
 use App\Entity\TrendingStoryEntry;
+use App\Service\Curation\Trending\Model\RelatedStoryModel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
@@ -60,6 +61,25 @@ final class RelatedStoryEntryListRepository extends ServiceEntityRepository
             [$urlHash, $userId, $urlHash, $userId],
             [ParameterType::STRING, ParameterType::INTEGER, ParameterType::STRING, ParameterType::INTEGER],
         );
+    }
+
+    /** @param list<int> $storyIds */
+    public function findLatestJoinedStory(int $userId, array $storyIds): ?RelatedStoryModel
+    {
+        if ($storyIds === []) {
+            return null;
+        }
+        /** @var array{id: int|string, followId: int|string|null}|false $row */
+        $row = $this->getEntityManager()->getConnection()->fetchAssociative(
+            'SELECT story.id AS id, follow.story_id AS followId FROM trending_story story'
+            . ' LEFT JOIN trending_story_follow follow ON follow.story_id = story.id AND follow.user_id = :user'
+            . ' WHERE story.user_id = :user AND story.id IN (:storyIds)'
+            . ' ORDER BY story.last_joined_at DESC, story.id DESC LIMIT 1',
+            ['user' => $userId, 'storyIds' => $storyIds],
+            ['user' => ParameterType::INTEGER, 'storyIds' => ArrayParameterType::INTEGER],
+        );
+
+        return $row === false ? null : new RelatedStoryModel((int) $row['id'], $row['followId'] !== null);
     }
 
     public function readEntryExclusion(int $entryId): RelatedStoryExclusion

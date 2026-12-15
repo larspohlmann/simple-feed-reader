@@ -37,6 +37,7 @@ final class RelatedStoryEntriesTest extends KernelTestCase
 
         self::assertSame([], $result->rows);
         self::assertSame(0, $result->memberCount);
+        self::assertNull($result->story);
     }
 
     public function testAnUnparsableLinkGivesNone(): void
@@ -47,5 +48,6 @@ final class RelatedStoryEntriesTest extends KernelTestCase
 
         self::assertSame([], $result->rows);
         self::assertSame(0, $result->memberCount);
+        self::assertNull($result->story);
     }
 }

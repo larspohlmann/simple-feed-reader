@@ -14,6 +14,7 @@ use App\Repository\EntryListRow;
 use App\Repository\RelatedStoryEntryListRepository;
 use App\Repository\RelatedStoryExclusion;
 use App\Repository\RelatedStoryListQuery;
+use App\Service\Curation\Trending\Model\RelatedStoryModel;
 use App\Service\Foundation\Url\UrlNormalizer;
 use App\Tests\DbTestCase;
 use App\Tests\Support\LemmyPostEntries;
@@ -48,6 +49,74 @@ final class RelatedStoryEntryListRepositoryTest extends DbTestCase
             [$first->requireId(), $second->requireId()],
             $this->related->findEntryStoryIds($reader->requireId(), $entry->requireId()),
         );
+    }
+
+    public function testFindLatestJoinedStoryPicksTheNewestJoin(): void
+    {
+        $reader = $this->fixtures->reader('related-latest@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $entry = $fixtures->entry($fixtures->feed('alpha'), 'Entry', '2031-05-14 08:00:00');
+        $lowerId = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $entry)->requireId();
+        $higherId = $fixtures->story(TrendingWindow::Week, '2031-05-14 07:00:00', $entry)->requireId();
+
+        foreach ([[$lowerId, $higherId], [$higherId, $lowerId]] as $storyIds) {
+            $story = $this->related->findLatestJoinedStory($reader->requireId(), $storyIds);
+
+            self::assertSame($lowerId, $story?->storyId);
+        }
+    }
+
+    public function testFindLatestJoinedStoryPrefersTheHigherIdOnATie(): void
+    {
+        $reader = $this->fixtures->reader('related-tie@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $entry = $fixtures->entry($fixtures->feed('alpha'), 'Entry', '2031-05-14 08:00:00');
+        $first = $fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $entry);
+        $second = $fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', $entry);
+
+        $story = $this->related->findLatestJoinedStory(
+            $reader->requireId(),
+            [$first->requireId(), $second->requireId()],
+        );
+
+        self::assertSame(max($first->requireId(), $second->requireId()), $story?->storyId);
+    }
+
+    public function testFindLatestJoinedStorySaysWhetherThisReaderFollowsIt(): void
+    {
+        $reader = $this->fixtures->reader('related-follows@example.com');
+        $other = $this->fixtures->reader('related-follows-other@example.com');
+        $fixtures = $this->fixtures->ownedBy($reader);
+        $entry = $fixtures->entry($fixtures->feed('alpha'), 'Entry', '2031-05-14 08:00:00');
+        $older = $fixtures->story(TrendingWindow::Day, '2031-05-14 07:00:00', $entry);
+        $newer = $fixtures->story(TrendingWindow::Week, '2031-05-14 09:00:00', $entry);
+        $storyIds = [$older->requireId(), $newer->requireId()];
+        $userId = $reader->requireId();
+
+        $fixtures->follow($reader, $older, '2031-05-14 10:00:00');
+        self::assertFalse($this->latestStory($userId, $storyIds)->followed);
+
+        $fixtures->follow($other, $newer, '2031-05-14 10:00:00');
+        self::assertFalse($this->latestStory($userId, $storyIds)->followed);
+
+        $fixtures->follow($reader, $newer, '2031-05-14 10:00:00');
+        self::assertTrue($this->latestStory($userId, $storyIds)->followed);
+    }
+
+    /** @param list<int> $storyIds */
+    private function latestStory(int $userId, array $storyIds): RelatedStoryModel
+    {
+        $story = $this->related->findLatestJoinedStory($userId, $storyIds);
+        self::assertNotNull($story);
+
+        return $story;
+    }
+
+    public function testFindLatestJoinedStoryFindsNoneWithoutStories(): void
+    {
+        $reader = $this->fixtures->reader('related-latest-none@example.com');
+
+        self::assertNull($this->related->findLatestJoinedStory($reader->requireId(), []));
     }
 
     public function testAnotherReadersStoryIsIgnored(): void
