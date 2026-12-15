@@ -23,6 +23,8 @@ export class PageOffsetHold {
   private readonly zone = inject(NgZone);
   private readonly scrollHosts = inject(ScrollHosts);
   private current: AbortController | null = null;
+  /** The offset before the frame's first hand-off: WebKit returns there when several layers leave at once. */
+  private frameOrigin: number | null = null;
 
   constructor(private readonly page: ScrollHost) {
     inject(DestroyRef).onDestroy(() => this.release());
@@ -32,6 +34,7 @@ export class PageOffsetHold {
    *  another offset. */
   handOff({ from, to }: PageOffsetHandoff): void {
     this.release();
+    const origins = [this.resolveFrameOrigin(from), from];
     this.page.scrollTop = to;
     let cutShort = !sameOffset(this.page.scrollTop, to);
     const handoff = new AbortController();
@@ -47,7 +50,7 @@ export class PageOffsetHold {
       if (cutShort && end + SAME_OFFSET_PX >= to) {
         cutShort = false;
         this.page.scrollTop = to;
-      } else if (this.returnedTo(from, to, end)) {
+      } else if (this.returnedTo(origins, to, end)) {
         this.page.scrollTop = to;
       }
       frame = this.view.requestAnimationFrame(step);
@@ -76,11 +79,20 @@ export class PageOffsetHold {
     this.current = null;
   }
 
-  /** Back at `from`, or at the end of the page when `from` no longer fits in it. */
-  private returnedTo(from: number, to: number, end: number): boolean {
+  private resolveFrameOrigin(from: number): number {
+    if (this.frameOrigin !== null) return this.frameOrigin;
+    this.frameOrigin = from;
+    this.zone.runOutsideAngular(() =>
+      this.view.requestAnimationFrame(() => (this.frameOrigin = null)),
+    );
+    return from;
+  }
+
+  /** Back at one of `origins`, or at the end of the page when that no longer fits in it. */
+  private returnedTo(origins: readonly number[], to: number, end: number): boolean {
     const current = this.page.scrollTop;
     if (sameOffset(current, to)) return false;
-    return sameOffset(current, Math.min(from, end));
+    return origins.some((origin) => sameOffset(current, Math.min(origin, end)));
   }
 
   private end(): number {

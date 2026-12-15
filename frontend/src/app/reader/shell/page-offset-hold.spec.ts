@@ -133,4 +133,30 @@ describe('PageOffsetHold', () => {
 
     expect(page.top).toBe(end);
   });
+
+  describe('several layers leaving in one task (#2969)', () => {
+    function leaveThree(): void {
+      offsetHold.handOff({ from: 900, to: 700 });
+      offsetHold.handOff({ from: 700, to: 500 });
+      offsetHold.handOff({ from: 500, to: 1200 });
+    }
+
+    it.each([900, 500])('puts the last offset back when the page returns to %i', (oldTop) => {
+      leaveThree();
+
+      webKitRevertsTo(oldTop);
+
+      expect(page.top).toBe(1200);
+    });
+
+    it('leaves an offset of an earlier frame alone', () => {
+      offsetHold.handOff({ from: 900, to: 700 });
+      jest.advanceTimersByTime(FRAME_MS);
+      offsetHold.handOff({ from: 700, to: 1200 });
+
+      webKitRevertsTo(900);
+
+      expect(page.top).toBe(900);
+    });
+  });
 });

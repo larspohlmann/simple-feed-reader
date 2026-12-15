@@ -196,5 +196,23 @@ describe('PageScrollOwner', () => {
 
       expect(page.top).toBe(lead);
     });
+
+    it('holds the list at its offset when three layers over it leave in one task (#2969)', () => {
+      const { article } = listUnderArticle();
+      const over = [article, layerAt(0), layerAt(0)];
+      over.slice(1).forEach((layer, index) => {
+        page.top = 300 * (index + 1);
+        owner.enter(layer);
+      });
+      jest.advanceTimersByTime(16);
+      page.top = 900;
+
+      over.reverse().forEach((layer) => owner.leave(layer));
+      jest.advanceTimersByTime(112);
+      page.top = 900;
+      jest.advanceTimersByTime(32);
+
+      expect(page.top).toBe(1200);
+    });
   });
 });
