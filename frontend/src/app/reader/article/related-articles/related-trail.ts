@@ -4,9 +4,14 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { ArticleReturn } from '../article-page/article-page.component';
 
 /** An open article as its raw query params name it; `link` is the link reader over it. */
-interface TrailStop {
-  entry: string | null;
-  link: string | null;
+export interface TrailStop {
+  readonly entry: string | null;
+  readonly link: string | null;
+}
+
+interface ExpectedReturn {
+  readonly stop: TrailStop;
+  readonly kept: readonly TrailStop[];
 }
 
 /** The articles a reader jumped through by related cards, so back steps through them. */
@@ -24,12 +29,13 @@ export class RelatedTrail {
     }),
     { equal: sameStop },
   );
-  private readonly stops = signal<readonly TrailStop[]>([]);
-  /** The route change this trail caused itself: `'jump'` accepts any, a stop only that one. */
-  private expected: TrailStop | 'jump' | null = null;
+  private readonly openChain = signal<readonly TrailStop[]>([this.current()]);
+  /** The route change this trail caused itself: `'jump'` accepts any, a return only that stop. */
+  private expected: ExpectedReturn | 'jump' | null = null;
   private returnedTo: TrailStop | null = null;
 
-  readonly depth: Signal<number> = computed(() => this.stops().length);
+  readonly chain: Signal<readonly TrailStop[]> = this.openChain.asReadonly();
+  readonly depth: Signal<number> = computed(() => this.chain().length - 1);
 
   constructor() {
     effect(() => {
@@ -43,10 +49,6 @@ export class RelatedTrail {
   }
 
   record(): void {
-    const current = this.current();
-    const last = this.stops().at(-1);
-    if (last === undefined || !sameStop(last, current))
-      this.stops.update((stops) => [...stops, current]);
     this.expected = 'jump';
   }
 
@@ -58,27 +60,46 @@ export class RelatedTrail {
   }
 
   stepBack(): boolean {
-    const stops = this.stops();
-    const previous = stops.at(-1);
-    if (previous === undefined) return false;
-    this.stops.set(stops.slice(0, -1));
-    this.expected = previous;
+    return this.stepBackFrom(this.depth());
+  }
+
+  stepBackFrom(depth: number): boolean {
+    const previous = this.chain()[depth - 1];
+    if (depth < 1 || previous === undefined) return false;
+    this.expected = { stop: previous, kept: this.chain().slice(0, depth - 1) };
     this.returnedTo = previous;
+    this.navigateTo(previous);
+    return true;
+  }
+
+  closeLinkAt(depth: number): void {
+    const stop = this.chain()[depth];
+    if (stop === undefined) return;
+    const withoutLink: TrailStop = { entry: stop.entry, link: null };
+    this.expected = { stop: withoutLink, kept: this.chain().slice(0, depth) };
+    this.navigateTo(withoutLink);
+  }
+
+  private navigateTo(stop: TrailStop): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { entry: previous.entry, link: previous.link },
+      queryParams: { entry: stop.entry, link: stop.link },
       queryParamsHandling: 'merge',
     });
-    return true;
   }
 
   private follow(current: TrailStop): void {
     const expected = this.expected;
     this.expected = null;
-    const returned = expected !== null && expected !== 'jump' && sameStop(expected, current);
+    const returned = expected !== null && expected !== 'jump' && sameStop(expected.stop, current);
     if (!returned) this.returnedTo = null;
-    if (expected === 'jump' || returned) return;
-    this.stops.set([]);
+    const chain = this.chain();
+    const top = chain.at(-1);
+    if (returned) this.openChain.set([...expected.kept, current]);
+    else if (top?.entry != null && top.entry === current.entry)
+      this.openChain.set([...chain.slice(0, -1), current]);
+    else if (expected === 'jump') this.openChain.set([...chain, current]);
+    else this.openChain.set([current]);
   }
 }
 
