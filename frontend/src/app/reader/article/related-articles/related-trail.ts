@@ -10,6 +10,7 @@ import {
   Event as RouterEvent,
   convertToParamMap,
 } from '@angular/router';
+import { entryIdFromParam } from '../../query/slug';
 
 /** An open article as its raw query params name it; `link` is the link reader over it. */
 export interface TrailStop {
@@ -74,27 +75,25 @@ export class RelatedTrail {
     const previous = this.chain()[depth - 1];
     if (depth < 1 || previous === undefined) return false;
     const kept = this.chain().slice(0, depth - 1);
-    if (sameStop(previous, this.current())) {
-      this.openChain.set([...kept, previous]);
-      return true;
-    }
-    this.expected = { stop: previous, kept };
-    this.returnedTo = previous;
-    this.navigateTo(previous);
+    if (!sameStop(previous, this.current())) this.returnedTo = previous;
+    this.reopen(previous, kept);
     return true;
   }
 
   closeLinkAt(depth: number): void {
     const stop = this.chain()[depth];
     if (stop === undefined) return;
-    const withoutLink: TrailStop = { entry: stop.entry, link: null };
-    const kept = this.chain().slice(0, depth);
-    if (sameStop(withoutLink, this.current())) {
-      this.openChain.set([...kept, withoutLink]);
+    this.reopen({ entry: stop.entry, link: null }, this.chain().slice(0, depth));
+  }
+
+  /** With the route already at `stop` there is nothing to navigate to, and no route change to follow. */
+  private reopen(stop: TrailStop, kept: readonly TrailStop[]): void {
+    if (sameStop(stop, this.current())) {
+      this.openChain.set([...kept, stop]);
       return;
     }
-    this.expected = { stop: withoutLink, kept };
-    this.navigateTo(withoutLink);
+    this.expected = { stop, kept };
+    this.navigateTo(stop);
   }
 
   private navigateTo(stop: TrailStop): void {
@@ -124,6 +123,10 @@ export class RelatedTrail {
     const reopened = chain.map((stop) => sameStop(stop, current)).lastIndexOf(true);
     return chain.slice(0, Math.max(0, reopened));
   }
+}
+
+export function collectEntryIds(chain: readonly TrailStop[]): number[] {
+  return chain.flatMap((stop) => entryIdFromParam(stop.entry) ?? []);
 }
 
 function isOpen(stop: TrailStop): boolean {

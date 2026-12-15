@@ -11,8 +11,7 @@ import { EntriesStore } from '../state/entries.store';
 import { DetailStateAdopter, EntryRowCache } from '../state/entry-row-cache';
 import { ListPreferences } from '../list/list-preferences.service';
 import { selectionFromRoute } from '../query/reader-matcher';
-import { entryIdFromParam } from '../query/slug';
-import { RelatedTrail } from '../article/related-articles/related-trail';
+import { RelatedTrail, collectEntryIds } from '../article/related-articles/related-trail';
 import { sameSelection, trendingWindowOf } from '../query/query';
 import { AccountViewContext } from '../query/account-view-context';
 import { SignedUrl } from '../query/link-param';
@@ -71,7 +70,7 @@ export class ReaderRouteState {
   readonly entryId = computed(() => this.parsed().entryId);
   /** The open article and every article of the related chain beneath it. */
   private readonly keptEntryIds = computed(() => {
-    const ids = this.trail.chain().flatMap((stop) => entryIdFromParam(stop.entry) ?? []);
+    const ids = collectEntryIds(this.trail.chain());
     const open = this.entryId();
     return new Set(open === null ? ids : [...ids, open]);
   });
@@ -85,6 +84,9 @@ export class ReaderRouteState {
   });
   /** Identity only: effects keyed on it fire once per opened entry, never on its flag changes. */
   readonly openEntryId = computed(() => this.openEntry()?.id ?? null);
+  private readonly openEntryMissing = computed(
+    () => this.entryId() !== null && this.openEntry() === null,
+  );
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.routeEntries.releaseUnlisted());
@@ -95,7 +97,7 @@ export class ReaderRouteState {
     effect(() => {
       const id = this.entryId();
       const entries = this.entries();
-      this.openEntryId(); // A reload that drops the open article asks for it again.
+      if (id === null || !this.openEntryMissing()) return;
       untracked(() => this.fetchUnlistedEntry(id, entries));
     });
     effect(() => {
@@ -138,8 +140,8 @@ export class ReaderRouteState {
     });
   }
 
-  private fetchUnlistedEntry(id: number | null, entries: EntriesStore): void {
-    if (!this.signedIn() || id == null || isListed(entries, id) || entries.entry(id)) return;
+  private fetchUnlistedEntry(id: number, entries: EntriesStore): void {
+    if (!this.signedIn()) return;
     const adoptState = this.rows.detailStateAdopter(id);
     this.api.entry(id).subscribe({
       next: (response) => {
@@ -171,8 +173,4 @@ export class ReaderRouteState {
     if (body !== null) this.bodyService.seed(id, body.detail, body.aiSummary);
     return true;
   }
-}
-
-function isListed(entries: EntriesStore, id: number): boolean {
-  return entries.entries().some((entry) => entry.id === id);
 }
