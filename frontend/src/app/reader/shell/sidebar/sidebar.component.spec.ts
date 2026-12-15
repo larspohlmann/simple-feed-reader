@@ -306,7 +306,7 @@ describe('SidebarComponent', () => {
         capabilities: null,
       });
       fixture.componentRef.setInput('followedStories', [
-        { id: 1, headline: 'Story', newCount: 0, quiet: false, lastJoinedAt: 'x' },
+        { id: 1, headline: 'Story', newCount: 0, unreadCount: 0, quiet: false, lastJoinedAt: 'x' },
       ]);
       fixture.detectChanges();
       const [first, second] = groups(fixture.nativeElement as HTMLElement);

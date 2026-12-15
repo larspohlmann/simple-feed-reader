@@ -14,6 +14,7 @@ const story = (id: number, over: Partial<FollowedStoryDto> = {}): FollowedStoryD
   id,
   headline: `Headline ${id}`,
   newCount: 0,
+  unreadCount: 0,
   quiet: false,
   lastJoinedAt: '2026-11-16T10:00:00+00:00',
   ...over,
@@ -68,19 +69,28 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
     expect(root(fixture).querySelector('.followed-head')).toBeNull();
   });
 
-  it('starts collapsed, with the head label and the summed new count', () => {
-    const fixture = mount([story(1, { newCount: 2 }), story(2, { newCount: 3 }), story(3)]);
+  const bubble = (within: Element | null): string | undefined =>
+    within?.querySelector('.badge')?.textContent?.trim();
+
+  it('starts collapsed, with the head label, the unread total and the new total on its bell', () => {
+    const fixture = mount([
+      story(1, { newCount: 2, unreadCount: 4 }),
+      story(2, { newCount: 1, unreadCount: 1 }),
+      story(3),
+    ]);
 
     expect(root(fixture).querySelector('.label')?.textContent).toContain('Followed stories');
     expect(root(fixture).querySelector('.section-count')?.textContent?.trim()).toBe('5');
+    expect(bubble(root(fixture).querySelector('.folder-head'))).toBe('3');
     expect(root(fixture).querySelector('.followed-row')).toBeNull();
     expect(root(fixture).querySelector('.chevzone')?.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('shows no head count when nothing is new', () => {
+  it('shows no head count when nothing is unread, and no bubble when nothing is new', () => {
     const fixture = mount([story(1)]);
 
     expect(root(fixture).querySelector('.section-count')).toBeNull();
+    expect(root(fixture).querySelector('.badge')).toBeNull();
   });
 
   it('opens on the chevron and closes again', () => {
@@ -106,7 +116,9 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
     const fixture = mount([story(1)]);
 
     expect(
-      root(fixture).querySelector('.folder-head .section-link > app-icon')?.textContent?.trim(),
+      root(fixture)
+        .querySelector('.folder-head .section-link > .lead app-icon')
+        ?.textContent?.trim(),
     ).toBe('notifications_active');
   });
 
@@ -150,14 +162,82 @@ describe('SidebarFollowedStoriesComponent (#2128)', () => {
     expect(TestBed.inject(Location).getState()).toEqual(expect.objectContaining(storyRootState(7)));
   });
 
-  it('shows the count on a row that has new members, and none on one that has not', () => {
-    const fixture = mount([story(1, { newCount: 4 }), story(2)]);
+  it('counts the unread in a row’s count column and the new ones in its bell’s bubble', () => {
+    const fixture = mount([
+      story(1, { newCount: 1, unreadCount: 4 }),
+      story(2, { unreadCount: 3 }),
+      story(3, { newCount: 120 }),
+      story(4),
+    ]);
     expand(fixture);
 
-    const counts = Array.from(root(fixture).querySelectorAll('.followed-row')).map((followed) =>
+    const shown = Array.from(root(fixture).querySelectorAll('.followed-row')).map((followed) => [
       followed.querySelector('.count')?.textContent?.trim(),
+      bubble(followed),
+    ]);
+    expect(shown).toEqual([
+      ['4', '1'],
+      ['3', undefined],
+      [undefined, '99+'],
+      [undefined, undefined],
+    ]);
+  });
+
+  it('says the new count to a screen reader', () => {
+    const fixture = mount([story(1, { newCount: 2 })]);
+    expand(fixture);
+
+    expect(root(fixture).querySelector('.followed-row .sr-only')?.textContent?.trim()).toBe(
+      '2 new',
     );
-    expect(counts).toEqual(['4', undefined]);
+  });
+
+  describe('past six stories (#2982)', () => {
+    const eight = Array.from({ length: 8 }, (_, index) => story(index + 1));
+    const showMore = (fixture: ComponentFixture<unknown>): HTMLButtonElement | null =>
+      root(fixture).querySelector<HTMLButtonElement>('.show-more');
+
+    it('shows the first six behind a "Show 2 more" link that opens and closes the rest', () => {
+      const fixture = mount(eight);
+      expand(fixture);
+      expect(rowTexts(fixture)).toHaveLength(6);
+      expect(showMore(fixture)?.querySelector('.name')?.textContent?.trim()).toBe('Show 2 more');
+
+      showMore(fixture)!.click();
+      fixture.detectChanges();
+      expect(rowTexts(fixture)).toHaveLength(8);
+
+      showMore(fixture)!.click();
+      fixture.detectChanges();
+      expect(rowTexts(fixture)).toHaveLength(6);
+    });
+
+    it('keeps the open story visible past the cap', () => {
+      const fixture = mount(eight, 8);
+      expand(fixture);
+
+      expect(rowTexts(fixture).at(-1)).toBe('Headline 8');
+      expect(showMore(fixture)?.querySelector('.name')?.textContent?.trim()).toBe('Show 1 more');
+    });
+
+    it('is cut again when the section reopens', () => {
+      const fixture = mount(eight);
+      expand(fixture);
+      showMore(fixture)!.click();
+      fixture.detectChanges();
+
+      expand(fixture);
+      expand(fixture);
+
+      expect(rowTexts(fixture)).toHaveLength(6);
+    });
+
+    it('shows no link for six', () => {
+      const fixture = mount(eight.slice(0, 6));
+      expand(fixture);
+
+      expect(showMore(fixture)).toBeNull();
+    });
   });
 
   it('marks a quiet story with its hint', () => {

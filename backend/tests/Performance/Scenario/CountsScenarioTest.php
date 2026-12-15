@@ -6,6 +6,7 @@ namespace App\Tests\Performance\Scenario;
 
 use App\Enum\TrendingWindow;
 use App\Service\Curation\Trending\TrendingStories;
+use App\Service\Curation\Trending\TrendingStoryFollowing;
 use App\Service\Library\Subscription\SubscriptionTallyReader;
 use App\Tests\Performance\Plan\PlanPin;
 use App\Tests\Performance\Plan\ScenarioKind;
@@ -33,6 +34,21 @@ final class CountsScenarioTest extends PerfTestCase
         $this->assertScenario(
             ScenarioKind::Request,
             static fn () => $stories->tallyUnopened($user, TrendingWindow::Day),
+        );
+    }
+
+    public function testFollowedStoriesPoll(): void
+    {
+        $following = $this->service(TrendingStoryFollowing::class);
+        $userId = $this->mainUser()->requireId();
+        foreach ($this->seededIds()->findBusiestStoryIds($userId, 10) as $storyId) {
+            $following->follow($userId, $storyId);
+        }
+
+        $this->assertScenario(
+            ScenarioKind::Request,
+            static fn () => $following->followedBy($userId),
+            new PlanPin('TrendingStoryEntryListRepository::findUnreadMemberIdsByStory', 'entry', 'PRIMARY'),
         );
     }
 }

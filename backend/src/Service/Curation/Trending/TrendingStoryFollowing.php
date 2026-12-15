@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service\Curation\Trending;
 
 use App\Repository\TrendingSnapshotRepository;
+use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryRepository;
 use App\Service\Curation\Trending\Exception\TrendingStoryNotFollowedException;
@@ -14,7 +15,7 @@ use App\Service\Curation\Trending\Model\FollowedStoryModel;
 use App\Service\Curation\Trending\Model\FollowedStoryRowModel;
 use App\Service\Foundation\Clock\NaiveUtcClock;
 
-/** A reader's followed Trending stories and what joined each since they last opened it. */
+/** A reader's followed Trending stories, what joined each since they last opened it, and what is unread. */
 final readonly class TrendingStoryFollowing
 {
     private const int QUIET_AFTER_HOURS = 48;
@@ -22,6 +23,7 @@ final readonly class TrendingStoryFollowing
     public function __construct(
         private TrendingStoryRepository $stories,
         private TrendingStoryFollowRepository $follows,
+        private TrendingStoryEntryListRepository $entries,
         private TrendingSnapshotRepository $snapshots,
         private NaiveUtcClock $clock,
     ) {
@@ -51,12 +53,20 @@ final readonly class TrendingStoryFollowing
     public function followedBy(int $userId): FollowedStoriesModel
     {
         $quietSince = $this->clock->now()->modify(\sprintf('-%d hours', self::QUIET_AFTER_HOURS));
+        $rows = $this->follows->followedBy($userId);
+        $unreadEntryIds = $this->entries->findUnreadMemberIdsByStory(
+            $userId,
+            array_map(static fn (FollowedStoryRowModel $row): int => $row->storyId, $rows),
+        );
 
         return new FollowedStoriesModel(
             array_map(
-                static fn (FollowedStoryRowModel $row): FollowedStoryModel
-                    => new FollowedStoryModel($row, $row->lastJoinedAt <= $quietSince),
-                $this->follows->followedBy($userId),
+                static fn (FollowedStoryRowModel $row): FollowedStoryModel => new FollowedStoryModel(
+                    $row,
+                    $row->lastJoinedAt <= $quietSince,
+                    $unreadEntryIds[$row->storyId] ?? [],
+                ),
+                $rows,
             ),
             $this->snapshots->lastBuilds($userId)->computeNextBuildDueAt(),
         );

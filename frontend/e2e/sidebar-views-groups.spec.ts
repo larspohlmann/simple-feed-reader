@@ -39,7 +39,8 @@ const FOLLOWED: FollowedStoriesResponseDto = {
     {
       id: 9,
       headline: 'A followed story',
-      newCount: 2,
+      newCount: 120,
+      unreadEntryIds: [1, 2, 3],
       quiet: false,
       lastJoinedAt: '2026-11-18T07:00:00Z',
     },
@@ -162,6 +163,20 @@ for (const [device, use] of Object.entries(VIEWPORTS)) {
           .locator('.taghead .count')
           .evaluate((count) => count.getBoundingClientRect().right);
         for (const { text, right } of rights) expectNear(right, tagRow, `${text?.trim()}`);
+      });
+
+      test('a bell’s bubble covers no title, however wide its count (#2982)', async ({ page }) => {
+        const sidebar = await openSidebar(page, style, { everyView: true });
+        await expandEveryHead(sidebar);
+        const bubbles = sidebar.locator('app-sidebar-followed-bell .badge');
+        await expect(bubbles).toHaveText(['99+', '99+']);
+        const gaps = await bubbles.evaluateAll((badges) =>
+          badges.map((badge) => {
+            const title = badge.closest('a, button')!.querySelector('.name, .label')!;
+            return title.getBoundingClientRect().left - badge.getBoundingClientRect().right;
+          }),
+        );
+        for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(2);
       });
 
       test('no view row is bold but the current one', async ({ page }) => {

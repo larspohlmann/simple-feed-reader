@@ -2,9 +2,10 @@ import { Injectable, computed, inject } from '@angular/core';
 import { EMPTY, Observable, defer, finalize, tap } from 'rxjs';
 import { accountSignal, onIdentityChange } from '../../core/auth/session-identity';
 import { PreferencesService } from '../../core/preferences/preferences.service';
-import { FollowedStoryDto, TrendingStoryDto } from '../trending/trending.models';
+import { FollowedStoryDto, FollowedStoryWire, TrendingStoryDto } from '../trending/trending.models';
 import { TrendingApi } from '../trending/trending-api';
 import { onTrendingSwitch } from '../trending/trending-switch';
+import { ReadSinceLoad } from './read-since-load';
 import { StaleGatedLoad } from './stale-gated-load';
 
 /** The Trending stories the reader follows (#2128), in the order the server ranks them. Asks nothing while the
@@ -14,10 +15,18 @@ export class FollowedStoriesStore {
   private readonly api = inject(TrendingApi);
   private readonly preferences = inject(PreferencesService);
 
-  private readonly followed = accountSignal<FollowedStoryDto[]>([], { equal: sameFollowedStories });
-  readonly stories = this.followed.asReadonly();
+  private readonly followed = accountSignal<FollowedStoryWire[]>([]);
+  private readonly readSinceLoad = new ReadSinceLoad();
+  readonly stories = computed<FollowedStoryDto[]>(
+    () =>
+      this.followed().map(({ unreadEntryIds, ...story }) => ({
+        ...story,
+        unreadCount: this.readSinceLoad.countUnread(unreadEntryIds),
+      })),
+    { equal: sameFollowedStories },
+  );
   private readonly storiesById = computed(
-    () => new Map(this.followed().map((story) => [story.id, story])),
+    () => new Map(this.stories().map((story) => [story.id, story])),
   );
 
   private readonly answered = accountSignal(false);
@@ -28,13 +37,11 @@ export class FollowedStoriesStore {
   private readonly loads = new StaleGatedLoad();
   /** Bumped by every change made here: a load sent before one predates it, so its answer is dropped. */
   private localChanges = 0;
-  private nextBuildDueAt: number | null = null;
 
   constructor() {
     onIdentityChange(() => {
       this.loads.forget();
       this.sending.clear();
-      this.nextBuildDueAt = null;
     });
     onTrendingSwitch(
       () => this.load(),
@@ -50,35 +57,30 @@ export class FollowedStoriesStore {
   load(): void {
     if (!this.preferences.trendingEnabled()) return;
     const changesWhenSent = this.localChanges;
+    const readsWhenSent = this.readSinceLoad.ids();
     this.loads.run(this.api.followed(), (response) => {
       if (this.localChanges !== changesWhenSent) {
         this.load();
         return;
       }
       this.followed.set(response.stories);
+      this.readSinceLoad.forget(readsWhenSent);
       this.answered.set(true);
       this.intents.update((intents) => {
         const sent = new Map([...intents].filter(([id]) => this.sending.has(id)));
         return sent.size === intents.size ? intents : sent;
       });
-      this.nextBuildDueAt =
-        response.nextBuildDueAt === null ? null : Date.parse(response.nextBuildDueAt);
     });
   }
 
   reloadIfStale(): void {
-    if (this.loads.isStale() && this.buildIsDue()) this.load();
+    if (this.loads.isStale()) this.load();
   }
 
   private clear(): void {
     this.loads.forget();
     this.followed.set([]);
     this.answered.set(false);
-    this.nextBuildDueAt = null;
-  }
-
-  private buildIsDue(): boolean {
-    return this.nextBuildDueAt === null || Date.now() >= this.nextBuildDueAt;
   }
 
   isFollowed(story: Pick<TrendingStoryDto, 'id' | 'followed'>): boolean {
@@ -124,6 +126,14 @@ export class FollowedStoriesStore {
     });
   }
 
+  markEntryRead(entryId: number): void {
+    this.readSinceLoad.mark(entryId);
+  }
+
+  markEntryUnread(entryId: number): void {
+    this.readSinceLoad.unmark(entryId);
+  }
+
   /** Zero at once; a failed POST keeps the zero and the next load puts the server's count back. The caller has
    *  just been served the story, so it posts even before the stories have loaded. A load sent before the POST
    *  answered counted without it, so the answer counts as a change too. */
@@ -147,6 +157,7 @@ function sameStory(left: FollowedStoryDto, right: FollowedStoryDto): boolean {
     left.id === right.id &&
     left.headline === right.headline &&
     left.newCount === right.newCount &&
+    left.unreadCount === right.unreadCount &&
     left.quiet === right.quiet &&
     left.lastJoinedAt === right.lastJoinedAt
   );

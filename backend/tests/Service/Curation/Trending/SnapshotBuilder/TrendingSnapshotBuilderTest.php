@@ -16,6 +16,7 @@ use App\Enum\TrendingWindow;
 use App\Repository\TrendingEntryRepository;
 use App\Repository\TrendingPlacementSql;
 use App\Repository\TrendingSnapshotRepository;
+use App\Repository\TrendingStoryEntryListRepository;
 use App\Repository\TrendingStoryFollowRepository;
 use App\Repository\TrendingStoryHistoryRepository;
 use App\Repository\TrendingStoryRepository;
@@ -1303,7 +1304,13 @@ final class TrendingSnapshotBuilderTest extends DbTestCase
         $snapshots = $this->entityManager->getRepository(TrendingSnapshot::class);
         self::assertInstanceOf(TrendingSnapshotRepository::class, $snapshots);
 
-        return new TrendingStoryFollowing($stories, $this->follows(), $snapshots, new NaiveUtcClock($this->clock));
+        return new TrendingStoryFollowing(
+            $stories,
+            $this->follows(),
+            self::getContainer()->get(TrendingStoryEntryListRepository::class),
+            $snapshots,
+            new NaiveUtcClock($this->clock),
+        );
     }
 
     private function follows(): TrendingStoryFollowRepository

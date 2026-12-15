@@ -6,7 +6,8 @@ namespace App\Service\Curation\Trending\Model;
 
 final readonly class FollowedStoryModel
 {
-    public function __construct(public FollowedStoryRowModel $row, public bool $quiet)
+    /** @param list<int> $unreadEntryIds */
+    public function __construct(public FollowedStoryRowModel $row, public bool $quiet, public array $unreadEntryIds)
     {
     }
 }

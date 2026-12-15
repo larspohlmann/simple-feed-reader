@@ -98,7 +98,7 @@ The grouped-card sidebar's own measures. The fixed ones sit on `:root`, not in t
 | `--sidebar-drawer-nav-w` | `336px` | the phone sheet's card column; with its 12/12/12/10 padding and right border the sheet is 359px, inside a 390pt iPhone |
 | `--sidebar-row-h` | `36px` | a row straight on a card: a view or view head, a root tag |
 | `--sidebar-sub-row-h` | `32px` | a section head, a row in a section (feeds, saved searches, a network's feeds), a child tag, a group's own feeds |
-| `--sidebar-leaf-row-h` | `30px` | a child tag's feeds, inside its box; the "Show more" under saved searches and a Kept or Favorites block (`<app-sidebar-show-more>`) |
+| `--sidebar-leaf-row-h` | `30px` | a child tag's feeds, inside its box; the "Show more" under saved searches, followed stories and a Kept or Favorites block (`<app-sidebar-show-more>`) |
 | `--sidebar-slot` | `28px` | the ⋯ and chevron columns |
 | `--sidebar-frame-h` | `36px` | the foot's stepper and segmented frames |
 | `--sidebar-card-pad` | `calc(var(--space-1) + var(--space-0))` | a card's padding, a group's bottom padding, the inner box's right and bottom margin |
@@ -1663,7 +1663,7 @@ menu renders outside the trigger's injector.
 
 ### `cappedRows` (`shared/row-limit.ts`, #2663)
 
-A list that shows six rows and a "Show N more" / "Show less" link: Saved searches and the
+A list that shows six rows and a "Show N more" / "Show less" link: Saved searches, Followed stories and the
 Kept and Favorites blocks in the sidebar (link: `<app-sidebar-show-more>`), and the label
 menu (a `role="menuitem"` of its own). `cappedRows({ rows, isPinned, showAll })` returns
 `visible`, `hiddenCount`, `expanded`, `toggle()` and `collapse()`. A pinned row past the cap
@@ -2231,6 +2231,8 @@ A network's notifications (`reader/notifications/notification-list`) take the en
 - **A row is a link** that opens the post or profile on the network, in a new tab.
 - **Hints** sit above the rows as `app-warning-box`, one per problem (a missing scope, a lapsed connection), with a warning glyph in `--warning`, `--fs-sm` text and an accent "Reconnect …" link to Settings → Social.
 - **The foot** is a sentinel while more is stored, then the muted, centred 30-day end line; an empty list says so in the same style instead.
+
+**Followed stories** (#2982). The count column holds a story's unread articles, as on its page, and falls as one is read; the head sums them. What joined since the last visit is a bubble on the bell (`<app-sidebar-followed-bell>`): the `count-badge.disc` the network bells wear, capped at `99+`, gone at 0 and once the story is opened. It is `aria-hidden`, with "3 new" beside it for a screen reader. It hangs from its right edge, so a wide count grows over the bell and not over the title. Past six stories the rest wait behind `<app-sidebar-show-more>`, the open story staying in view, as under saved searches.
 
 ### Account menu and avatar badge (#2240)
 

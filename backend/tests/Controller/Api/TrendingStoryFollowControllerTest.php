@@ -46,12 +46,9 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
     {
         $reader = $this->signInAsOwner('follow-listed@example.com');
         [$alpha, $beta] = $this->followedFeeds($reader);
-        $story = $this->fixtures->story(
-            TrendingWindow::Day,
-            '2031-05-14 09:00:00',
-            $this->fixtures->entry($alpha, 'Alpha leads', '2031-05-14 09:00:00'),
-            $this->fixtures->entry($beta, 'Beta follows', '2031-05-14 08:00:00'),
-        );
+        $alphaLeads = $this->fixtures->entry($alpha, 'Alpha leads', '2031-05-14 09:00:00');
+        $betaFollows = $this->fixtures->entry($beta, 'Beta follows', '2031-05-14 08:00:00');
+        $story = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $alphaLeads, $betaFollows);
 
         $this->follow($story);
 
@@ -60,9 +57,36 @@ final class TrendingStoryFollowControllerTest extends ApiTestCase
             'id' => $story->requireId(),
             'headline' => 'Alpha leads',
             'newCount' => 0,
+            'unreadEntryIds' => [$alphaLeads->requireId(), $betaFollows->requireId()],
             'quiet' => false,
             'lastJoinedAt' => '2031-05-14T09:00:00+00:00',
         ]], $this->followedStories());
+    }
+
+    public function testAReadArticleLeavesTheUnreadIdsAndAStoryReadThroughKeepsNone(): void
+    {
+        $reader = $this->signInAsOwner('follow-unread@example.com');
+        [$alpha, $beta] = $this->followedFeeds($reader);
+        $read = $this->fixtures->entry($alpha, 'Read', '2031-05-14 09:00:00');
+        $unread = $this->fixtures->entry($beta, 'Unread', '2031-05-14 08:00:00');
+        $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $read);
+        $partlyRead = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:30:00', $read, $unread);
+        $readThrough = $this->fixtures->story(TrendingWindow::Day, '2031-05-14 09:00:00', $read);
+        $this->follow($partlyRead);
+        $this->follow($readThrough);
+
+        $this->client->request(
+            'PATCH',
+            \sprintf('/api/entries/%d/state', $read->requireId()),
+            server: ['CONTENT_TYPE' => 'application/json'],
+            content: '{"isViewed":true}',
+        );
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            [[$unread->requireId()], []],
+            array_column($this->followedStories(), 'unreadEntryIds'),
+        );
     }
 
     public function testTheFollowedListSaysWhenTheNextBuildIsDue(): void

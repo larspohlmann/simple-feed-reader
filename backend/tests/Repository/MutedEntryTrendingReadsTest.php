@@ -172,6 +172,10 @@ final class MutedEntryTrendingReadsTest extends DbTestCase
             )),
         );
         self::assertSame([2, 2], [$tally->memberCount, $tally->unreadCount]);
+        self::assertSame(
+            [$story->requireId() => $this->sortedIds([$this->members[0], $this->members[1]])],
+            $this->entries()->findUnreadMemberIdsByStory($this->reader->requireId(), [$story->requireId()]),
+        );
     }
 
     public function testTheStorysSourcesLeaveMutedMembersOut(): void

@@ -86,6 +86,10 @@ final class ContinuationTrendingReadsTest extends DbTestCase
         self::assertSame(2, $this->entries()->countMembersAndUnread($query)->memberCount);
         self::assertSame(2, $this->entries()->countSourcesAndShares($query)->outletCount);
         self::assertSame($expected, $unread);
+        self::assertSame(
+            [$query->storyId => $expected],
+            $this->entries()->findUnreadMemberIdsByStory($query->userId, [$query->storyId]),
+        );
     }
 
     public function testANewerContinuationNeitherHeadlinesNorHidesItsRootsHeadline(): void

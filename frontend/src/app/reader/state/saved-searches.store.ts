@@ -2,6 +2,7 @@ import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, of } from 'rxjs';
 import { ReaderApi } from '../reader-api';
 import { SavedSearchDraft } from '../saved-search-api-shapes';
+import { ReadSinceLoad } from './read-since-load';
 import { StaleGatedLoad } from './stale-gated-load';
 import { SavedSearchDto, SavedSearchWire } from '../models';
 import { SOCIAL_NETWORKS, SocialNetworkName } from '../../core/social-network';
@@ -19,10 +20,7 @@ export class SavedSearchesStore {
   private readonly api = inject(ReaderApi);
 
   private readonly loaded = signal<SavedSearchWire[]>([]);
-  /** Entry ids read since the last load(), subtracted from every search's set
-   *  so a badge falls the instant a matching entry is read. Cleared on load(),
-   *  when the backend re-counts from scratch. */
-  private readonly readSinceLoad = signal<ReadonlySet<number>>(new Set());
+  private readonly readSinceLoad = new ReadSinceLoad();
 
   private readonly storedIncludedNetworks = signal<ReadonlySet<SocialNetworkName>>(new Set(), {
     equal: sameMembers,
@@ -42,32 +40,26 @@ export class SavedSearchesStore {
 
   /** The sidebar view: each search with its unread count, the matches read
    *  since the last load already subtracted. */
-  readonly savedSearches: Signal<SavedSearchDto[]> = computed(() => {
-    const read = this.readSinceLoad();
-    return this.loaded().map((wire) => ({
+  readonly savedSearches: Signal<SavedSearchDto[]> = computed(() =>
+    this.loaded().map((wire) => ({
       id: wire.id,
       slug: wire.slug,
       term: wire.term,
       wholeWord: wire.wholeWord,
       phrase: wire.phrase,
       position: wire.position,
-      unreadCount: wire.unreadEntryIds.reduce((count, id) => count + (read.has(id) ? 0 : 1), 0),
+      unreadCount: this.readSinceLoad.countUnread(wire.unreadEntryIds),
       memberCount: wire.memberCount,
       includeInDigest: wire.includeInDigest,
-    }));
-  });
+    })),
+  );
 
   load(): void {
-    const readsWhenSent = this.readSinceLoad();
+    const readsWhenSent = this.readSinceLoad.ids();
     this.loads.run(this.api.savedSearches(), (response) => {
       this.loaded.set(response.savedSearches);
       this.storedIncludedNetworks.set(new Set(response.includedNetworks));
-      // The server re-counted, so reads it already saw are spent. Ones that
-      // arrived while this request was in flight are NOT in its tally, and
-      // dropping them would put a knocked-down badge right back up (#708).
-      this.readSinceLoad.update(
-        (read) => new Set([...read].filter((id) => !readsWhenSent.has(id))),
-      );
+      this.readSinceLoad.forget(readsWhenSent);
     });
   }
 
@@ -83,18 +75,13 @@ export class SavedSearchesStore {
    *  churn the sidebar. One-way, matching read-stickiness; re-learned on load(). */
   markEntryRead(entryId: number): void {
     if (!this.loaded().some((wire) => wire.unreadEntryIds.includes(entryId))) return;
-    this.readSinceLoad.update((read) => new Set(read).add(entryId));
+    this.readSinceLoad.mark(entryId);
   }
 
   /** Undo a markEntryRead(): the read PATCH failed, so the entry is unread
    *  again and belongs back in the tallies. */
   markEntryUnread(entryId: number): void {
-    this.readSinceLoad.update((read) => {
-      if (!read.has(entryId)) return read;
-      const next = new Set(read);
-      next.delete(entryId);
-      return next;
-    });
+    this.readSinceLoad.unmark(entryId);
   }
 
   /** `onSuccess` fires once the row has been adopted, so a caller can toast a

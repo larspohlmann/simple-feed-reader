@@ -1,0 +1,5 @@
+<app-icon name="notifications_active" size="md" />
+@if (newCount() > 0) {
+  <span class="badge" aria-hidden="true">{{ badgeText() }}</span>
+  <span class="sr-only">{{ labelKey() | transloco: { count: newCount() } }}</span>
+}

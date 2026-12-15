@@ -15,6 +15,7 @@ import { Selection } from '../query/query';
 import { EntriesStore } from '../state/entries.store';
 import { EntryRowCache } from '../state/entry-row-cache';
 import { ListContext } from '../state/list-context';
+import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { SubscriptionsStore } from '../state/subscriptions.store';
 import { makeSubscription } from '../testing/subscription.factory';
@@ -81,6 +82,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
           currentSelection as Signal<Selection>,
         ),
         { provide: SavedSearchesStore, useValue: { load: jest.fn() } },
+        { provide: FollowedStoriesStore, useValue: { load: jest.fn() } },
         { provide: EntryRowCache, useValue: { markHiddenLocally: jest.fn() } },
       ],
     });
@@ -163,6 +165,7 @@ describe('MarkReadActions recounting after a mark-read', () => {
 
     expect(reloadCountsQuietly).toHaveBeenCalledTimes(1);
     expect(TestBed.inject(SavedSearchesStore).load).not.toHaveBeenCalled();
+    expect(TestBed.inject(FollowedStoriesStore).load).not.toHaveBeenCalled();
   });
 
   it('marks a feed group read through the mark-read endpoint', () => {
@@ -282,6 +285,7 @@ describe('MarkReadActions confirmation (#2768)', () => {
           signal<Selection>({ kind: 'all', unread: true }) as Signal<Selection>,
         ),
         { provide: SavedSearchesStore, useValue: { load: jest.fn() } },
+        { provide: FollowedStoriesStore, useValue: { load: jest.fn() } },
         { provide: EntryRowCache, useValue: { markHiddenLocally: jest.fn() } },
       ],
     });
@@ -301,6 +305,8 @@ describe('MarkReadActions confirmation (#2768)', () => {
     expect(markRead).toHaveBeenCalledTimes(1);
     expect(preferences.confirmMarkRead()).toBe(true);
     expect(showToast).not.toHaveBeenCalled();
+    expect(TestBed.inject(SavedSearchesStore).load).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(FollowedStoriesStore).load).toHaveBeenCalledTimes(1);
   });
 
   it('turns the confirmation off when the user confirms for good', () => {
@@ -319,6 +325,8 @@ describe('MarkReadActions confirmation (#2768)', () => {
     actions.confirmMarkAboveRead([1, 2], jest.fn());
 
     expect(markEntriesRead).toHaveBeenCalledWith([1, 2]);
+    expect(TestBed.inject(SavedSearchesStore).load).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(FollowedStoriesStore).load).toHaveBeenCalledTimes(1);
     expect(preferences.confirmMarkRead()).toBe(false);
   });
 

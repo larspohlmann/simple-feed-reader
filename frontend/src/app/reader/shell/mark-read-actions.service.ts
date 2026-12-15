@@ -9,6 +9,7 @@ import { ConfirmService } from '../../shared/confirm-dialog/confirm.service';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ReaderApi } from '../reader-api';
 import { SubscriptionsStore } from '../state/subscriptions.store';
+import { FollowedStoriesStore } from '../state/followed-stories.store';
 import { SavedSearchesStore } from '../state/saved-searches.store';
 import { MarkReadTarget, markReadTarget } from '../query/mark-read-target';
 import { isUnreadOnly } from '../query/query';
@@ -26,6 +27,7 @@ export class MarkReadActions {
   private readonly i18n = inject(TranslocoService);
   private readonly subscriptions = inject(SubscriptionsStore);
   private readonly savedSearches = inject(SavedSearchesStore);
+  private readonly followedStories = inject(FollowedStoriesStore);
   private readonly list = injectListOnScreen();
   private readonly rows = inject(EntryRowCache);
 
@@ -79,8 +81,7 @@ export class MarkReadActions {
     list.entries.withMutatingCue(this.api.markEntriesRead(ids)).subscribe({
       next: () => {
         hideLocally();
-        this.subscriptions.reloadCountsQuietly();
-        this.savedSearches.load();
+        this.recount();
       },
       error: (error: HttpErrorResponse) =>
         list.entries.reportMutationFailure(error, () =>
@@ -98,9 +99,14 @@ export class MarkReadActions {
     list.entries.runThenReload(request, () => {
       this.rows.markHiddenLocally(list.entries.entries().map((entry) => entry.id));
       list.showMarkedAllRead();
-      this.subscriptions.reloadCountsQuietly();
-      this.savedSearches.load();
+      this.recount();
     });
+  }
+
+  private recount(): void {
+    this.subscriptions.reloadCountsQuietly();
+    this.savedSearches.load();
+    this.followedStories.load();
   }
 
   private markReadRequest(target: MarkReadTarget, until: string): Observable<void> {

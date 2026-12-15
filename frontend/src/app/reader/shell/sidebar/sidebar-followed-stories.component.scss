@@ -24,7 +24,7 @@
 @include row.row-link('.nav');
 @include row.row-states('.followed-row', '.followed-row.active');
 
-.followed-row:not(.active) .nav > app-icon {
+.followed-row:not(.active) .nav > .lead {
   color: var(--text-muted);
 }
 

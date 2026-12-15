@@ -1784,6 +1784,8 @@
     "followedStoryQuiet": "calme",
     "followedStoryQuietHint": "Rien de nouveau depuis deux jours",
     "followedStoryMenu": "Actions du sujet suivi",
+    "followedStoryNewOne": "{{count}} nouveau",
+    "followedStoryNewOther": "{{count}} nouveaux",
     "saveSearch": "Enregistrer la recherche",
     "removeSavedSearch": "Supprimer la recherche enregistrée",
     "searchSaved": "Recherche enregistrée",
