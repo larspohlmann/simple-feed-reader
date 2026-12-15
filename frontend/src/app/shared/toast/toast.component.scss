@@ -1,9 +1,9 @@
 @use '../../theme/glass-rim';
+@use '../../theme/notice-row';
 
 .toast {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
+  @include notice-row.row;
+
   padding: var(--space-3) var(--space-4);
   background: var(--surface-2);
   border-radius: var(--radius-lg);
@@ -19,8 +19,16 @@
 }
 
 .msg {
-  flex: 1;
-  min-width: 0;
+  @include notice-row.message;
+}
+
+/* The pane fits its text, so a message shorter than the row's 20ch must not claim them. */
+span.msg {
+  max-width: max-content;
+}
+
+.controls {
+  @include notice-row.controls;
 }
 
 .act,
@@ -33,12 +41,10 @@
 }
 
 .act {
-  flex-shrink: 0;
   color: var(--accent);
   font-weight: 600;
 }
 
 .close {
-  flex-shrink: 0;
   color: var(--text-muted);
 }

@@ -1048,12 +1048,29 @@ keys (`admin.retry` / `admin.dismiss` today). Extracted in #180 when the
 markup and styles behind three admin screens' error banners had drifted into
 byte-identical copies.
 
-Where the message and the buttons don't fit side by side (a phone, a second
-action), the buttons wrap onto their own line, aligned right; the message keeps
-at least `20ch` (#2865).
+Its layout is the shared notification row (below).
 
 **Not for:** a toast or a non-blocking notification — this is a static block
 that occupies layout where it renders, not an overlay.
+
+---
+
+### The notification row (`theme/_notice-row.scss`)
+
+Every notification that puts controls beside a message lays them out with these
+three mixins: `row` on the surface, `message` on the text, `controls` around the
+buttons and links. The message keeps at least `20ch`; the controls never shrink,
+and wrap onto their own line, aligned right, where both don't fit (#2865, #2981).
+Used by the error banner, the toast, and the shell's refresh banner and
+empty-catalog warning. A new notification uses them too, and joins
+`e2e/notification-row-mobile.spec.ts`. Each surface keeps its own colours and
+padding.
+
+**Text in a button.** The body wraps text with `overflow-wrap: anywhere`, so an
+unbreakable word in feed text can't push a layout wide (#292). A `button` resets
+it to `break-word`, or a flex row would squeeze its label to one letter per line.
+A button that shows feed, user or tag text in a box that sizes to its content
+sets `anywhere` again on that text.
 
 ---
 

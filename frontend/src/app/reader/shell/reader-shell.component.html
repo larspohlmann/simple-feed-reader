@@ -21,18 +21,20 @@
        progress belongs to the onboarding sweep alone. -->
   @if (refresh.failureKey(); as failureKey) {
     <p class="fetch-banner" role="alert">
-      {{ failureKey | transloco }}
-      <button type="button" class="fetch-banner-retry" (click)="refreshSvc.retry()">
-        {{ 'reader.retryFetch' | transloco }}
-      </button>
-      <button
-        type="button"
-        class="fetch-banner-close"
-        [attr.aria-label]="'reader.dismiss' | transloco"
-        (click)="refreshSvc.dismissFailure()"
-      >
-        &times;
-      </button>
+      <span class="notice-message">{{ failureKey | transloco }}</span>
+      <span class="notice-controls">
+        <button type="button" class="fetch-banner-retry" (click)="refreshSvc.retry()">
+          {{ 'reader.retryFetch' | transloco }}
+        </button>
+        <button
+          type="button"
+          class="fetch-banner-close"
+          [attr.aria-label]="'reader.dismiss' | transloco"
+          (click)="refreshSvc.dismissFailure()"
+        >
+          &times;
+        </button>
+      </span>
     </p>
   } @else if (onboarding.showFetchProgress()) {
     <p class="fetch-banner" role="status" aria-live="polite">
@@ -41,8 +43,10 @@
   }
   @if (onboarding.showCatalogEmptyWarning()) {
     <p class="catalog-warning" role="status" data-testid="catalog-empty-warning">
-      {{ 'discover.adminEmptyWarning' | transloco }}
-      <a routerLink="/settings/admin/catalog">{{ 'discover.adminEmptyAction' | transloco }}</a>
+      <span class="notice-message">{{ 'discover.adminEmptyWarning' | transloco }}</span>
+      <span class="notice-controls">
+        <a routerLink="/settings/admin/catalog">{{ 'discover.adminEmptyAction' | transloco }}</a>
+      </span>
     </p>
   }
 </div>

@@ -108,3 +108,21 @@ test('an episode starts at a tapped chapter and the list follows it', async ({ p
   await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
   await expect(rows.nth(0)).not.toHaveAttribute('aria-current');
 });
+
+test('a long unbreakable chapter title wraps inside the chapter list', async ({ page }) => {
+  const word = 'Donaudampfschifffahrtsgesellschaftskapitaenswitwenversicherung'.repeat(3);
+  await page.route(
+    (url) => url.pathname === `/api/entries/${VIDEO.id}`,
+    (route) =>
+      route.fulfill({
+        json: entryDetailJson(VIDEO, VIDEO_BODY, [{ startSeconds: 0, title: word }, CHAPTERS[1]]),
+      }),
+  );
+  await page.locator('app-entry-list').getByText('A video', { exact: true }).click();
+  const article = page.locator('app-article-content');
+  await article.locator('app-embed-chapters .reader-panel__toggle').click();
+
+  const row = article.locator('.reader-chapters__row').first();
+  await expect(row).toBeVisible();
+  expect(await row.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+});

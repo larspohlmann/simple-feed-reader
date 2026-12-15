@@ -124,6 +124,11 @@
   cursor: pointer;
 }
 
+.article-title,
+.excerpt {
+  overflow-wrap: anywhere;
+}
+
 .article-title {
   font-size: var(--fs-base);
   color: var(--accent);

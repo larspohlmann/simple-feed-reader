@@ -74,6 +74,10 @@
   cursor: pointer;
 }
 
+.suggestion .label {
+  overflow-wrap: anywhere;
+}
+
 .suggestion:hover {
   border-color: var(--accent);
   color: var(--text-primary);
