@@ -217,6 +217,21 @@ describe('RelatedTrail', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('cuts the chain to the article it is on when back finds it already open', () => {
+    setUp({ entry: 'A' });
+    trail.record();
+    routeTo({ entry: 'B' });
+    trail.record();
+    routeTo({ entry: 'A' });
+    expect(trail.chain()).toEqual([stop('A'), stop('B'), stop('A')]);
+    navigate.mockClear();
+
+    expect(trail.stepBackFrom(1)).toBe(true);
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(trail.chain()).toEqual([stop('A')]);
+  });
+
   it('steps back once for a double tap on back', () => {
     setUp({ entry: 'A' });
     trail.record();

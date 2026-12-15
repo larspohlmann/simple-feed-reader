@@ -7,6 +7,8 @@ import { EntriesStore } from '../state/entries.store';
 import { DetailStateAdopter, EntryRowCache } from '../state/entry-row-cache';
 import { ListPreferences } from '../list/list-preferences.service';
 import { selectionFromRoute } from '../query/reader-matcher';
+import { entryIdFromParam } from '../query/slug';
+import { RelatedTrail } from '../article/related-articles/related-trail';
 import { sameSelection, trendingWindowOf } from '../query/query';
 import { AccountViewContext } from '../query/account-view-context';
 import { signedUrlFromParam, sameSignedUrl } from '../query/link-param';
@@ -36,6 +38,8 @@ export class ReaderRouteState {
   private readonly trendingWindow = inject(TrendingWindowService);
   private readonly preferences = inject(PreferencesService);
   private readonly offlineReading = inject(OfflineReading);
+  private readonly trail = inject(RelatedTrail);
+  private readonly requested = new Set<number>();
 
   private readonly queryParameters = toSignal(this.route.queryParamMap, {
     initialValue: convertToParamMap({}),
@@ -53,6 +57,12 @@ export class ReaderRouteState {
   });
   private readonly inSearch = computed(() => this.parsed().selection.kind === 'search');
   readonly entryId = computed(() => this.parsed().entryId);
+  /** The open article and every article of the related chain beneath it. */
+  private readonly keptEntryIds = computed(() => {
+    const ids = this.trail.chain().flatMap((stop) => entryIdFromParam(stop.entry) ?? []);
+    const open = this.entryId();
+    return new Set(open === null ? ids : [...ids, open]);
+  });
   readonly storyId = computed(() => this.parsed().storyId);
   readonly linkTarget = computed(() => signedUrlFromParam(this.queryParameters().get('link')), {
     equal: sameSignedUrl,
@@ -87,7 +97,8 @@ export class ReaderRouteState {
     effect(() => {
       const id = this.entryId();
       const entries = this.entries();
-      untracked(() => this.fetchUnlistedEntry(id, entries));
+      const kept = this.keptEntryIds();
+      untracked(() => this.fetchUnlistedEntry(id, entries, kept));
     });
     // Waits for the account, whose stored window a bare Trending link opens; only the
     // account's own switch, never a stale device cache, may take Trending out of the URL.
@@ -115,22 +126,27 @@ export class ReaderRouteState {
     });
   }
 
-  private fetchUnlistedEntry(id: number | null, entries: EntriesStore): void {
-    if (id == null || isListed(entries, id)) {
-      entries.releaseUnlisted();
-      return;
-    }
-    if (entries.entry(id)) return;
-    entries.releaseUnlisted();
+  private fetchUnlistedEntry(
+    id: number | null,
+    entries: EntriesStore,
+    kept: ReadonlySet<number>,
+  ): void {
+    entries.releaseUnlistedExcept(kept);
+    if (id == null || isListed(entries, id) || entries.entry(id) || this.requested.has(id)) return;
     const adoptState = this.rows.detailStateAdopter(id);
+    this.requested.add(id);
     this.api.entry(id).subscribe({
-      // Id-guarded: a slow answer for an abandoned deep link must not replace the entry now open.
+      // Kept-guarded: a slow answer for an abandoned deep link must not replace the entry now open.
       next: (response) => {
-        if (this.entryId() !== id) return;
+        this.requested.delete(id);
+        if (!this.keptEntryIds().has(id)) return;
         entries.holdUnlisted(response.entry, adoptState);
         this.bodyService.seed(response.entry.id, response.entry, response.aiSummary);
       },
-      error: () => void this.holdStoredEntry(id, entries, adoptState),
+      error: () => {
+        this.requested.delete(id);
+        void this.holdStoredEntry(id, entries, adoptState);
+      },
     });
   }
 
@@ -143,7 +159,7 @@ export class ReaderRouteState {
       this.offlineReading.findEntry(id),
       this.offlineReading.findBody(id),
     ]);
-    if (entry === null || this.entryId() !== id) return;
+    if (entry === null || !this.keptEntryIds().has(id)) return;
     entries.holdUnlisted(entry, adoptState);
     if (body !== null) this.bodyService.seed(id, body.detail, body.aiSummary);
   }
